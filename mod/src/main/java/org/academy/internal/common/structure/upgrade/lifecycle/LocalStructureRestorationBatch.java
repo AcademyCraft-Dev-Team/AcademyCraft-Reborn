@@ -19,6 +19,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureGridRestoration;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.internal.common.sublevel.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -231,8 +232,8 @@ public final class LocalStructureRestorationBatch {
         final List<ChunkPos> chunks = new ArrayList<>();
         final Map<String, String> retained = new LinkedHashMap<>();
         final int total;
-        StructureRef current;
-        ServerLevel host;
+        @Nullable StructureRef current;
+        @Nullable ServerLevel host;
         long started;
         int processed, restored, alreadyAbsent, recoveryPending;
         boolean running = true;

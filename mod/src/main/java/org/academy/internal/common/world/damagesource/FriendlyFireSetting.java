@@ -76,7 +76,7 @@ public final class FriendlyFireSetting {
         return false;
     }
 
-    static UUID getOwnerUuid(Entity entity) {
+    static @Nullable UUID getOwnerUuid(Entity entity) {
         var value = invoke(entity, "getOwnerUUID");
         if (value instanceof UUID uuid) return uuid;
         var owner = getOwnerEntity(entity);

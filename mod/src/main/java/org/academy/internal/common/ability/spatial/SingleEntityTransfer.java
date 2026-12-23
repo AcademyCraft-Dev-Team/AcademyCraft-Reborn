@@ -226,7 +226,7 @@ public final class SingleEntityTransfer {
         }
     }
 
-    private static EntitySpatialTransfers.Result result(Status status, Entity entity) {
+    private static EntitySpatialTransfers.Result result(Status status, @Nullable Entity entity) {
         return new EntitySpatialTransfers.Result(status, entity);
     }
 }

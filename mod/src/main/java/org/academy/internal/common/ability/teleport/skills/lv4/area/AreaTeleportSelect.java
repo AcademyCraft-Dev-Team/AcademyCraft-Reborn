@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -209,7 +210,7 @@ public final class AreaTeleportSelect extends Skill {
             return Math.min(designed, ProficiencyPolicy.server(player).maxAreaTeleportAxis());
         }
 
-        static BlockPos pickBlock(ServerPlayer player) {
+        static @Nullable BlockPos pickBlock(ServerPlayer player) {
             var reach = Skills.AREA_TELEPORT_SELECT.get().hasProficiencyMilestone(player, 1)
                     ? PROFICIENT_PICK_REACH : BASE_PICK_REACH;
             var hit = player.pick(reach, 1.0f, false);

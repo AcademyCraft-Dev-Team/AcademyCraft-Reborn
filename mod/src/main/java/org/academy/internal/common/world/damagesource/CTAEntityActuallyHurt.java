@@ -18,6 +18,7 @@ import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.jspecify.annotations.Nullable;
 
 public final class CTAEntityActuallyHurt {
     private static final float EPSILON = 0.05f;
@@ -41,7 +42,7 @@ public final class CTAEntityActuallyHurt {
         new CTAEntityActuallyHurt(entity).actuallyHurt(source, health + 1.0f, true);
     }
 
-    private static ServerPlayer resolveOwnerPlayer(DamageSource source) {
+    private static @Nullable ServerPlayer resolveOwnerPlayer(DamageSource source) {
         return PvpSetting.resolveAttacker(source);
     }
 

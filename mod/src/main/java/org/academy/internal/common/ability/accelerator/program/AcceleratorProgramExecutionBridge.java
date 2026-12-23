@@ -55,7 +55,7 @@ public final class AcceleratorProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            @Nullable ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -93,8 +93,8 @@ public final class AcceleratorProgramExecutionBridge {
             long gameTime,
             AcceleratorProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");

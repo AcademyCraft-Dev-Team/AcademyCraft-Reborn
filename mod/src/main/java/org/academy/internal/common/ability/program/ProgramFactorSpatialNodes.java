@@ -29,6 +29,7 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeCat
 import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -726,7 +727,7 @@ public final class ProgramFactorSpatialNodes {
         return entity(context, (ProgramFactor) inputs.requireCompatible(port, FACTOR).value());
     }
 
-    static Entity entity(ProgramVmContext context, ProgramFactor value) {
+    static @Nullable Entity entity(ProgramVmContext context, ProgramFactor value) {
         var player = caster(context);
         if (value instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
             var handle = ProgramProjection.handles(context).find(phase);

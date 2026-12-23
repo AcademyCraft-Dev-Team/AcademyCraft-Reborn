@@ -156,7 +156,7 @@ public final class DarkmatterRadiation extends Skill {
         private static final String LEGACY_CANONICAL_END = "darkmatter_interference_end";
         public static Config CONFIG = new Config();
         private static boolean active;
-        private static WeakReference<ClientLevel> exposureLevel = new WeakReference<>(null);
+        private static WeakReference<@Nullable ClientLevel> exposureLevel = new WeakReference<>(null);
         private static int exposurePercent = INACTIVE_EXPOSURE;
 
         private Client() {

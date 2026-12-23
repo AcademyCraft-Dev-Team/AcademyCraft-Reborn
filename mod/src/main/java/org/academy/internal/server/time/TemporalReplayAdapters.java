@@ -75,9 +75,9 @@ final class TemporalReplayAdapters {
     }
 
     static final class Frame {
-        private final byte[][] values;
+        private final byte[] @Nullable [] values;
 
-        private Frame(byte[][] values) { this.values = values; }
+        private Frame(byte[] @Nullable [] values) { this.values = values; }
     }
 
     final class Recording {
@@ -100,7 +100,7 @@ final class TemporalReplayAdapters {
         @Nullable Frame capture(Entity entity, @Nullable Frame previous) {
             var entries = byType.get(entity.getType());
             if (entries == null) return null;
-            byte[][] values = previous == null ? null : previous.values;
+            var values = previous == null ? null : previous.values;
             for (int i = 0; i < entries.size(); i++) {
                 var entry = entries.get(i);
                 var value = read(entry, entity);

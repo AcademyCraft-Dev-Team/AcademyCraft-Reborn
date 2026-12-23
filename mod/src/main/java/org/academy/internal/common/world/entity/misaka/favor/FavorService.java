@@ -31,7 +31,7 @@ public final class FavorService {
     private FavorService() {
     }
 
-    public static int adjustFavorDirectly(MisakaSisterRecord record, String name, int delta) {
+    public static int adjustFavorDirectly(MisakaSisterRecord record, @Nullable String name, int delta) {
         int current = record.favorByPlayerName.getOrDefault(name, 0);
         if (!record.awakened || name == null || name.isEmpty()) {
             return current;

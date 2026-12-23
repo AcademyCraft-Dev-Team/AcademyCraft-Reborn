@@ -23,6 +23,7 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -411,11 +412,11 @@ public final class KineticStructureFlight {
         Vec3 previousCenter;
         StructurePose previousPose;
         double travelled;
-        StructureDamage.Cell obstacle;
+        StructureDamage.@Nullable Cell obstacle;
         UUID directHit;
         Vec3 obstacleVelocity = Vec3.ZERO;
         long obstacleAt;
-        StructurePose obstaclePose, obstaclePrediction;
+        @Nullable StructurePose obstaclePose, obstaclePrediction;
         Vec3 obstacleMove = Vec3.ZERO;
         long obstacleContent;
         long lastTick = Long.MIN_VALUE;

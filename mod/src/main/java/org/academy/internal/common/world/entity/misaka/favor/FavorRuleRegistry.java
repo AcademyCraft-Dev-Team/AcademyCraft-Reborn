@@ -22,6 +22,7 @@ import org.academy.internal.common.world.entity.misaka.favor.rules.KilledByPlaye
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -154,7 +155,7 @@ public final class FavorRuleRegistry {
         MisakaSisterRoster.get(level.getServer()).setDirty();
     }
 
-    private static MinecraftServer resolveServer(FavorContext context) {
+    private static @Nullable MinecraftServer resolveServer(FavorContext context) {
         if (context.witness() != null) {
             return context.witness().level().getServer();
         }

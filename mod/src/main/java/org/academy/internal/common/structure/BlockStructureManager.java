@@ -22,6 +22,7 @@ import org.academy.api.common.structure.BlockStructureSettlementMode;
 import org.academy.api.common.structure.BlockStructureSnapshot;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -626,7 +627,7 @@ public final class BlockStructureManager {
 
     private static Optional<BlockStructure> spawn(
             ServerLevel level, BlockStructureSnapshot snapshot, Vec3 position,
-            boolean gravityEnabled, boolean restoreWhenSettled, BlockStructureTransferState transfer
+            boolean gravityEnabled, boolean restoreWhenSettled, @Nullable BlockStructureTransferState transfer
     ) {
         if (level == null || snapshot == null || snapshot.isEmpty() || !finite(position)) {
             return Optional.empty();
@@ -863,7 +864,7 @@ public final class BlockStructureManager {
     }
 
     private static void requireUnchanged(ServerLevel level, BlockPos position, BlockState state,
-                                         CompoundTag blockEntityData) {
+                                         @Nullable CompoundTag blockEntityData) {
         if (!level.isLoaded(position) || !level.getBlockState(position).equals(state)
                 || !Objects.equals(blockEntityData, saveBlockEntity(level.getBlockEntity(position), level))) {
             throw new IllegalStateException("Block changed during transfer at " + position);
@@ -893,7 +894,7 @@ public final class BlockStructureManager {
         }
     }
 
-    private static CompoundTag saveBlockEntity(BlockEntity blockEntity, ServerLevel level) {
+    private static @Nullable CompoundTag saveBlockEntity(BlockEntity blockEntity, ServerLevel level) {
         return blockEntity == null ? null
                 : blockEntity.saveWithFullMetadata(level.registryAccess());
     }

@@ -224,7 +224,7 @@ public final class CurrentRecharge extends Skill {
             return context;
         }
 
-        private static ChargeTarget resolveChargeTarget(ServerLevel level, ServerPlayer player, int milestone) {
+        private static @Nullable ChargeTarget resolveChargeTarget(ServerLevel level, ServerPlayer player, int milestone) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
             if (look.lengthSqr() <= 1.0E-6) return null;
@@ -349,7 +349,7 @@ public final class CurrentRecharge extends Skill {
     public static final class Context extends ChargeContext {
         private final ResourceKey<Level> dimension;
         private final ServerLevel startedLevel;
-        private BlockPos poweredBlock;
+        private @Nullable BlockPos poweredBlock;
         private int ticks;
         private boolean ended;
 
@@ -541,7 +541,7 @@ public final class CurrentRecharge extends Skill {
         }
     }
 
-    private record ChargeTarget(LivingEntity entity, BlockPos blockPos, Direction side) {
+    private record ChargeTarget(@Nullable LivingEntity entity, @Nullable BlockPos blockPos, @Nullable Direction side) {
         private static ChargeTarget forEntity(LivingEntity entity) {
             return new ChargeTarget(entity, null, null);
         }

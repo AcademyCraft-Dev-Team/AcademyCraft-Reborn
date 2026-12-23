@@ -50,7 +50,7 @@ public final class AeromanipProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            @Nullable ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -88,8 +88,8 @@ public final class AeromanipProgramExecutionBridge {
             long gameTime,
             AeromanipProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -387,7 +387,7 @@ public final class AeromanipProgramExecutionBridge {
                 port, ProgramValueTypes.DIRECTION).value();
     }
 
-    private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
+    private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
         return inputs.first(port)
                 .map(value -> (ProgramDirection) value.value())
                 .orElse(null);
@@ -401,7 +401,7 @@ public final class AeromanipProgramExecutionBridge {
         return number.doubleValue();
     }
 
-    private static ProgramWorldPosition optionalWorldPosition(
+    private static @Nullable ProgramWorldPosition optionalWorldPosition(
             ProgramInputView inputs,
             String port
     ) {

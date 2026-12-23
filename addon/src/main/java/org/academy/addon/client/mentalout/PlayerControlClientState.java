@@ -22,12 +22,12 @@ import java.util.UUID;
 import static org.academy.AcademyServices.ABILITIES;
 
 public final class PlayerControlClientState {
-    private static UUID sessionId;
-    private static UUID subjectUuid;
+    private static @Nullable UUID sessionId;
+    private static @Nullable UUID subjectUuid;
     private static int subjectEntityId = -1;
     private static long revision;
-    private static net.minecraft.client.multiplayer.ClientLevel clientLevel;
-    private static PlayerControlSessionManager.Role role;
+    private static net.minecraft.client.multiplayer.@Nullable ClientLevel clientLevel;
+    private static PlayerControlSessionManager.@Nullable Role role;
     private static PlayerControlFrame authorizedFrame = PlayerControlFrame.NEUTRAL;
     private static long authorizedSequence = -1L;
     private static long clientSequence;
@@ -53,7 +53,7 @@ public final class PlayerControlClientState {
     private static float controllerCp;
     private static float controllerMaxCp;
     private static long targetViewSequence = -1L;
-    private static PlayerControlSessionManager.TargetViewState targetViewState;
+    private static PlayerControlSessionManager.@Nullable TargetViewState targetViewState;
 
     private PlayerControlClientState() {
     }
@@ -269,7 +269,7 @@ public final class PlayerControlClientState {
         return isController() ? targetViewState : null;
     }
 
-    public static Entity controlledViewEntity() {
+    public static @Nullable Entity controlledViewEntity() {
         var minecraft = Minecraft.getInstance();
         if (!isController() || minecraft.level == null) return null;
         var entity = minecraft.level.getEntity(subjectEntityId);

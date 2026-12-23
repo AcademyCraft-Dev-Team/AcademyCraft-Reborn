@@ -14,6 +14,7 @@ import org.academy.api.common.ability.AbilityActorProfile;
 import org.academy.api.common.ability.AbilityActorState;
 import org.academy.AcademyServices;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class EntityAbilityService {
@@ -22,7 +23,7 @@ public final class EntityAbilityService {
     private static final Map<LivingEntity, Map<Identifier, Running>> RUNNING = new IdentityHashMap<>();
     private record Running(AbilityExecutionHandle handle, String reservation, AbilityActorState state, boolean permanent) {}
     private static final AbilityActorProvider ATTACHED = new AbilityActorProvider() {
-        public AbilityActorState state(LivingEntity actor) {
+        public @Nullable AbilityActorState state(LivingEntity actor) {
             return actor.hasData(AcademyServices.ABILITY_ACTOR)
                     ? actor.getData(AcademyServices.ABILITY_ACTOR).orElse(null) : null;
         }

@@ -22,6 +22,7 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.world.entity.misaka.OrbitalStrikeProxyEntity;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_GLOW_ADDITIVE;
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_GLOW_ADDITIVE;
@@ -295,19 +296,19 @@ public final class OrbitalStrikeProxyVfxClient {
     private static final class Bundle {
         private final boolean firing;
         private final boolean hyper;
-        private final ActiveEffect fire;
-        private final ActiveEffect field;
-        private final ActiveEffect stream;
-        private final ActiveEffect idle;
+        private final @Nullable ActiveEffect fire;
+        private final @Nullable ActiveEffect field;
+        private final @Nullable ActiveEffect stream;
+        private final @Nullable ActiveEffect idle;
         private int pulseTicker;
 
         private Bundle(
                 boolean firing,
                 boolean hyper,
-                ActiveEffect fire,
-                ActiveEffect field,
-                ActiveEffect stream,
-                ActiveEffect idle,
+                @Nullable ActiveEffect fire,
+                @Nullable ActiveEffect field,
+                @Nullable ActiveEffect stream,
+                @Nullable ActiveEffect idle,
                 int pulseTicker
         ) {
             this.firing = firing;

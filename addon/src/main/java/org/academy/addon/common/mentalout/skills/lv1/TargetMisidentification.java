@@ -32,6 +32,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -86,7 +87,7 @@ public final class TargetMisidentification extends Skill {
     public static ApplicationResult applyToSubjects(
             ServerPlayer player,
             LivingEntity target,
-            Set<UUID> subjectIds
+            @Nullable Set<UUID> subjectIds
     ) {
         var context = MentaloutControlContext.get(player);
         if (context == null || target == null) {

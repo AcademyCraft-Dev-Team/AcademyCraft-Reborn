@@ -7,6 +7,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -83,7 +84,7 @@ public final class MaterialGrid {
     private static final ThreadLocal<LinkedHashMap<AxisBore, MaterialGrid>> AXIS_MASKS =
             ThreadLocal.withInitial(LinkedHashMap::new);
 
-    private static AxisBore axisBore(Vec3 start, Vec3 end, double radius) {
+    private static @Nullable AxisBore axisBore(Vec3 start, Vec3 end, double radius) {
         int axis;
         if (start.x == end.x && start.z == end.z && spansUnit(start.y, end.y)) axis = 1;
         else if (start.y == end.y && start.z == end.z && spansUnit(start.x, end.x)) axis = 0;

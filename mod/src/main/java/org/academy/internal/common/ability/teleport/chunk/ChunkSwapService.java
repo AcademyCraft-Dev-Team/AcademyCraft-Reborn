@@ -189,7 +189,7 @@ public final class ChunkSwapService {
 
         private final List<CompletableFuture<Void>> lightingTasks = new ArrayList<>();
 
-        private CompletableFuture<Void> lightingCompletion;
+        private @Nullable CompletableFuture<Void> lightingCompletion;
         private boolean structureFailure;
         private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
 
@@ -885,7 +885,7 @@ public final class ChunkSwapService {
         return count;
     }
 
-    static String validateSelections(ChunkLeapSelection source, ChunkLeapSelection target) {
+    static @Nullable String validateSelections(@Nullable ChunkLeapSelection source, @Nullable ChunkLeapSelection target) {
         if (source == null || target == null) return "chunk_leap.reason.invalid_region";
         if (source.isEmpty() || target.isEmpty()) return "chunk_leap.reason.invalid_region";
         if (source.count() > MAX_SWAP_CHUNKS) return "chunk_leap.reason.too_large";
@@ -898,7 +898,7 @@ public final class ChunkSwapService {
         return null;
     }
 
-    static String validate(ChunkLeapSelection source, ChunkLeapSelection target,
+    static @Nullable String validate(ChunkLeapSelection source, ChunkLeapSelection target,
                            net.minecraft.server.MinecraftServer server) {
         var reason = validateSelections(source, target);
         if (reason != null) return reason;

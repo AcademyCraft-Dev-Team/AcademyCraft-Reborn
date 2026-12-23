@@ -69,7 +69,7 @@ public final class MisakaClientLifecycleGuard {
     private static final Map<Entity, Entry> ACTIVE = new IdentityHashMap<>();
     private static final RetiredEntities RETIRED = new RetiredEntities();
     private static final MisakaTrackingLedger LEDGER = new MisakaTrackingLedger();
-    private static final ThreadLocal<Scope> SCOPE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Scope> SCOPE = new ThreadLocal<>();
     private static @Nullable Connection connection;
     private static @Nullable ClientLevel world;
 

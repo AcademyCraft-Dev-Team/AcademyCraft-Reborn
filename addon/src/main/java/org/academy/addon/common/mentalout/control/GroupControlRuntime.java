@@ -41,6 +41,7 @@ import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.control.MentalControlMemory;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -428,7 +429,7 @@ public final class GroupControlRuntime {
         }
 
         private GroupControlHandle start(GroupControlRequest request, LivingEntity subject, int subjectIndex,
-                                         SharedWorkPlan sharedWork, WorkOrderData.Entry restored) {
+                                         SharedWorkPlan sharedWork, WorkOrderData.@Nullable Entry restored) {
             var key = new TaskKey(request.controller().getUUID(), request.source(), subject.getUUID());
             var previous = TASKS.remove(key);
             if (previous != null) previous.close();
@@ -461,7 +462,7 @@ public final class GroupControlRuntime {
         private final Identifier source;
         private final LivingEntity subject;
         private final GroupControlCommand command;
-        private final WorkSettings settings;
+        private final @Nullable WorkSettings settings;
         private boolean paused;
         private boolean faulted;
         private long revision;
@@ -482,19 +483,19 @@ public final class GroupControlRuntime {
         private final ArrayDeque<BlockPos> pendingBlocks = new ArrayDeque<>();
         private final HashSet<BlockPos> queuedBlocks = new HashSet<>();
         private final ArrayList<ItemStack> bufferedDrops = new ArrayList<>();
-        private ControlHandle movement;
-        private ControlHandle aiControl;
-        private BlockPos currentBlock;
-        private BlockPos workApproachBlock;
-        private Vec3 workApproachPoint;
-        private Entity workEntity;
-        private UUID entityCandidateCursor;
+        private @Nullable ControlHandle movement;
+        private @Nullable ControlHandle aiControl;
+        private @Nullable BlockPos currentBlock;
+        private @Nullable BlockPos workApproachBlock;
+        private @Nullable Vec3 workApproachPoint;
+        private @Nullable Entity workEntity;
+        private @Nullable UUID entityCandidateCursor;
         private boolean entitySelectionDeferred;
-        private GroupControlNavigation.Search workSearch;
-        private GroupControlNavigation.Search moveSearch;
+        private GroupControlNavigation.@Nullable Search workSearch;
+        private GroupControlNavigation.@Nullable Search moveSearch;
         private long workApproachRetry;
-        private Vec3 resolvedMovePoint;
-        private ControlDestination resolvedMoveDestination;
+        private @Nullable Vec3 resolvedMovePoint;
+        private @Nullable ControlDestination resolvedMoveDestination;
         private long nextFarmScanTick;
         private long movementStartedTick;
         private double lastMovementDistance = Double.MAX_VALUE;
@@ -776,7 +777,7 @@ public final class GroupControlRuntime {
             }
         }
 
-        private Vec3 resolveMove(ControlDestination destination, ServerPlayer controller) {
+        private @Nullable Vec3 resolveMove(ControlDestination destination, ServerPlayer controller) {
             if (!(destination instanceof ControlDestination.Position(var dimension, var value))) {
                 return resolve(destination, controller);
             }
@@ -1052,7 +1053,7 @@ public final class GroupControlRuntime {
             }
         }
 
-        private BlockPos nextMiningBlock() {
+        private @Nullable BlockPos nextMiningBlock() {
             int checked = 0;
             while (checked++ < 16 && (sharedWork != null ? sharedWork.hasPending() : !pendingBlocks.isEmpty())) {
                 var candidate = pollBlock();
@@ -1085,7 +1086,7 @@ public final class GroupControlRuntime {
             clearWorkApproach();
         }
 
-        private Vec3 workApproach(BlockPos block) {
+        private @Nullable Vec3 workApproach(BlockPos block) {
             var now = subject.level().getGameTime();
             if (block.equals(workApproachBlock) && (workApproachPoint != null || now < workApproachRetry)) return workApproachPoint;
             if (!block.equals(workApproachBlock)) {
@@ -1147,7 +1148,7 @@ public final class GroupControlRuntime {
             return Math.max(1, Mth.ceil(hardness * 30.0f / speed));
         }
 
-        private Vec3 resolve(ControlDestination destination, ServerPlayer controller) {
+        private @Nullable Vec3 resolve(ControlDestination destination, ServerPlayer controller) {
             if (destination instanceof ControlDestination.Position(var dimension, var value)) {
                 return dimension.equals(subject.level().dimension().identifier()) ? value : null;
             }
@@ -1729,7 +1730,7 @@ public final class GroupControlRuntime {
             clearWorkApproach();
         }
 
-        private Entity selectWorkEntity(Predicate<Entity> filter) {
+        private @Nullable Entity selectWorkEntity(Predicate<Entity> filter) {
             if (workEntity != null && sharedWork.validEntity(workEntity)
                     && subject.getUUID().equals(sharedWork.entityClaims.get(workEntity.getUUID())) && filter.test(workEntity)) return workEntity;
             releaseEntity();
@@ -1791,7 +1792,7 @@ public final class GroupControlRuntime {
         private String orderId = UUID.randomUUID().toString();
         private int workers;
         private int constructionIndex;
-        private UUID constructionOwner;
+        private @Nullable UUID constructionOwner;
         private static final int FARM_SCAN_INTERVAL_TICKS = 20;
         private final BlockWorkRegion region;
         private final boolean farming;
@@ -1804,16 +1805,16 @@ public final class GroupControlRuntime {
         private final Set<BlockPos> queued = new HashSet<>();
         private final Set<BlockPos> claimed = new HashSet<>();
         private final LinkedHashSet<BlockPos> containerPositions = new LinkedHashSet<>();
-        private Iterator<BlockPos> containerScan;
+        private @Nullable Iterator<BlockPos> containerScan;
         private long nextContainerScan, containerScanTick = Long.MIN_VALUE;
         private long nextFarmScanTick = Long.MIN_VALUE;
-        private Iterator<BlockPos> scan;
+        private @Nullable Iterator<BlockPos> scan;
         private long scanTick = Long.MIN_VALUE;
         private boolean scanCompleted, scanUnloaded;
         private final LinkedHashSet<BlockPos> changedBlocks = new LinkedHashSet<>();
         private final TreeMap<UUID, Entity> entities = new TreeMap<>();
         private final Map<UUID, UUID> entityClaims = new HashMap<>();
-        private org.academy.api.server.ability.SectionEntityIndex<Entity>.Cursor entityScan;
+        private org.academy.api.server.ability.SectionEntityIndex<Entity>.@Nullable Cursor entityScan;
         private long nextEntityScan, entityScanTick = Long.MIN_VALUE;
         private boolean entitiesScanned;
 
@@ -1821,7 +1822,7 @@ public final class GroupControlRuntime {
             return constructionIndex >= positions.size();
         }
 
-        private BlockPos claimConstruction(UUID worker) {
+        private @Nullable BlockPos claimConstruction(UUID worker) {
             if (constructionFinished() || constructionOwner != null && !constructionOwner.equals(worker)) return null;
             constructionOwner = worker;
             return positions.get(constructionIndex);
@@ -1873,7 +1874,7 @@ public final class GroupControlRuntime {
             nextContainerScan = 0;
         }
 
-        private static SharedWorkPlan create(GroupControlCommand command) {
+        private static @Nullable SharedWorkPlan create(GroupControlCommand command) {
             return switch (command) {
                 case GroupControlCommand.GatherResources gather ->
                         new SharedWorkPlan(gather.region(), false);
@@ -1932,7 +1933,7 @@ public final class GroupControlRuntime {
             pending.add(immutable);
         }
 
-        private synchronized BlockPos claimNearest(LivingEntity subject) {
+        private synchronized @Nullable BlockPos claimNearest(LivingEntity subject) {
             var budget = WorkScheduling.budget((ServerLevel) subject.level());
             if (!farming && scan != null && scanTick != subject.level().getGameTime()) {
                 scanTick = subject.level().getGameTime();
@@ -2015,7 +2016,7 @@ public final class GroupControlRuntime {
                     (pos, state) -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state));
         }
 
-        private synchronized BlockPos nextContainer(ServerLevel level) {
+        private synchronized @Nullable BlockPos nextContainer(ServerLevel level) {
             long now = level.getGameTime();
             if (containerScanTick != now && (containerScan != null || now >= nextContainerScan)) {
                 containerScanTick = now;

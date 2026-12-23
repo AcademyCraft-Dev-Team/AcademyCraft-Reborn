@@ -308,7 +308,7 @@ public final class DarkmatterDisassemble extends Skill {
             DarkmatterCut.Server.playSlashPose(player, roll);
         }
 
-        private static Hit pick(ServerLevel level, ServerPlayer player) {
+        private static @Nullable Hit pick(ServerLevel level, ServerPlayer player) {
             var range = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, RANGE);
             var start = player.getEyePosition();
             var direction = player.getLookAngle().normalize();
@@ -530,7 +530,7 @@ public final class DarkmatterDisassemble extends Skill {
         private static boolean disassembleAt(
                 ServerPlayer player,
                 Vec3 impact,
-                BlockPos requestedSeed,
+                @Nullable BlockPos requestedSeed,
                 Direction hitFace
         ) {
             if (player == null || impact == null
@@ -625,7 +625,7 @@ public final class DarkmatterDisassemble extends Skill {
             return executed && applied[0];
         }
 
-        private static BlockPos nearestBreakableSeed(
+        private static @Nullable BlockPos nearestBreakableSeed(
                 ServerLevel level,
                 ServerPlayer player,
                 Vec3 impact,
@@ -830,7 +830,7 @@ public final class DarkmatterDisassemble extends Skill {
             return tool;
         }
 
-        private record Hit(LivingEntity entity, BlockHitResult block, Vec3 location) {
+        private record Hit(@Nullable LivingEntity entity, @Nullable BlockHitResult block, Vec3 location) {
         }
     }
 

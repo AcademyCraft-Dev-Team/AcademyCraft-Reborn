@@ -14,6 +14,7 @@ import org.academy.internal.common.structure.physics.PhysicsBox;
 import org.academy.internal.common.structure.physics.PhysicsPose;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -28,8 +29,8 @@ public final class SubLevelRuntime {
     private final ServerLevel host;
     private final PlotStorage storage;
     private final SubLevelPhysicsUniverse universe;
-    private final SubLevelManifest manifest;
-    private final TerrainColliderCache terrain;
+    private final @Nullable SubLevelManifest manifest;
+    private final @Nullable TerrainColliderCache terrain;
     private static final StructureSimulationBudget.Limits BUDGET_LIMITS = new StructureSimulationBudget.Limits(
             Math.max(1_000_000L, Long.getLong("academy.sublevel.targetTickNanos", 6_000_000L)),
             Math.max(1, Integer.getInteger("academy.sublevel.terrainSections", 64)),
@@ -56,7 +57,7 @@ public final class SubLevelRuntime {
     }
 
     public SubLevelRuntime(ServerLevel host, PlotStorage storage, SubLevelPhysicsUniverse universe,
-                           SubLevelManifest manifest, TerrainColliderCache terrain) {
+                           @Nullable SubLevelManifest manifest, @Nullable TerrainColliderCache terrain) {
         this.host = Objects.requireNonNull(host, "host");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.universe = Objects.requireNonNull(universe, "universe");
@@ -333,7 +334,7 @@ public final class SubLevelRuntime {
 
     public enum MigrationPhase { COPY_SAVED, OWNER_SAVED }
     public record MigrationCheckpoint(SubLevelId id, PlotPos source, PlotPos destination, MigrationPhase phase) {}
-    private java.util.function.Consumer<MigrationCheckpoint> migrationObserver;
+    private java.util.function.@Nullable Consumer<MigrationCheckpoint> migrationObserver;
     public void observeMigration(java.util.function.Consumer<MigrationCheckpoint> observer) { migrationObserver = observer; }
 
     private boolean relocateLegacy(Managed managed, AABB requested) {
@@ -808,7 +809,7 @@ public final class SubLevelRuntime {
                     .thenComparingInt(TerrainDemand::activityPriority)
                     .thenComparing(demand -> !demand.covered());
 
-    static int terrainActivityPriority(boolean controlled, SubLevelPhysicsUniverse.Motion motion) {
+    static int terrainActivityPriority(boolean controlled, SubLevelPhysicsUniverse.@Nullable Motion motion) {
         if (controlled) return 0;
         if (motion == null || motion.sleeping()) return 2;
         var linear = motion.linearVelocity();

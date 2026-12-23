@@ -58,7 +58,7 @@ public abstract class MixinMisakaLifecycleEntity {
     }
 
     @WrapOperation(method = "teleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;teleportCrossDimension(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity;"))
-    private Entity academy$completeMisakaTransfer(Entity instance, ServerLevel oldLevel, ServerLevel newLevel,
+    private @Nullable Entity academy$completeMisakaTransfer(Entity instance, ServerLevel oldLevel, ServerLevel newLevel,
                                                    TeleportTransition transition, Operation<Entity> original) {
         MisakaLifecycleGuard.beginTransfer(instance, newLevel);
         Entity result = null;

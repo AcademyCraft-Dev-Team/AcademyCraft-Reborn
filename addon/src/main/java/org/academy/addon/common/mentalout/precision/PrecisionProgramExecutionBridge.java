@@ -9,6 +9,7 @@ import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.api.common.entitycontrol.MentalControlApi;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.LongSupplier;
@@ -522,7 +523,7 @@ final class PrecisionProgramExecutionBridge {
 
             private static ProgramNodeStep selectedOutput(
                     PrecisionGraph.NodeKind kind,
-                    Object value
+                    @Nullable Object value
             ) {
                 return value == null ? ProgramNodeStep.data(Map.of()) : dataOutput(kind, value);
             }

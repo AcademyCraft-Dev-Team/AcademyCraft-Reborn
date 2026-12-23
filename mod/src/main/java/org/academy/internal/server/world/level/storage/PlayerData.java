@@ -412,8 +412,7 @@ public final class PlayerData implements org.academy.api.server.ability.AbilityP
                         || !frame.getMethodName().equals(entryMethod))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class);
     }
 

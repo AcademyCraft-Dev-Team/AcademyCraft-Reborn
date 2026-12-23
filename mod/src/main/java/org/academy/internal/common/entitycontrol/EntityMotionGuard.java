@@ -37,9 +37,9 @@ public final class EntityMotionGuard {
             Set.of(StackWalker.Option.RETAIN_CLASS_REFERENCE)
     );
     private static final Map<UUID, Imprisonment> IMPRISONMENTS = new ConcurrentHashMap<>();
-    private static final ThreadLocal<IdentityHashMap<Entity, Integer>> INTERNAL_CORRECTIONS =
+    private static final ThreadLocal<@Nullable IdentityHashMap<Entity, Integer>> INTERNAL_CORRECTIONS =
             new ThreadLocal<>();
-    private static final ThreadLocal<ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
     private static final Set<String> GUARDED_ENTRY_METHODS = Set.of(
             "move", "setDeltaMovement", "addDeltaMovement", "lerpMotion",
             "teleport", "teleportTo", "teleportRelative", "teleportSetPosition",
@@ -111,7 +111,7 @@ public final class EntityMotionGuard {
         return value == 0 && protectReset(entity) ? entity.hurtTime : value;
     }
 
-    private static final ThreadLocal<ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
 
     public interface MotionScope extends AutoCloseable { @Override void close(); }
 

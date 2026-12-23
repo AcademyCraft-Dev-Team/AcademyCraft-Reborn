@@ -4,6 +4,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.jspecify.annotations.Nullable;
 
 public final class ElectromasterArcTargeting {
     private ElectromasterArcTargeting() {
@@ -15,7 +16,7 @@ public final class ElectromasterArcTargeting {
                 && !isProtectedPickupType(entity.getClass());
     }
 
-    static boolean isProtectedPickupType(Class<?> entityClass) {
+    static boolean isProtectedPickupType(@Nullable Class<?> entityClass) {
         return entityClass != null
                 && (ItemEntity.class.isAssignableFrom(entityClass)
                 || ExperienceOrb.class.isAssignableFrom(entityClass));

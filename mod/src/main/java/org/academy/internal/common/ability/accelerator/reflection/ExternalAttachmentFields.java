@@ -45,7 +45,7 @@ public final class ExternalAttachmentFields {
             throw new UnsupportedOperationException("Probe holder is immutable");
         }
     };
-    private static final ThreadLocal<List<Object>> BYPASS_HOLDERS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable List<Object>> BYPASS_HOLDERS = new ThreadLocal<>();
     private static final ExternalFieldSnapshots SNAPSHOTS = new ExternalFieldSnapshots();
     private static volatile boolean bytecodeHookActive;
     private static final Map<DefaultCacheKey, Map<String, Number>> PURE_DEFAULTS = new ConcurrentHashMap<>();

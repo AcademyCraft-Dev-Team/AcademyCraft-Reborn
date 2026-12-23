@@ -44,7 +44,7 @@ public final class PresetPlaylistStore {
     private PresetPlaylistStore() {
     }
 
-    private static PresetPlaylistStore instance;
+    private static @Nullable PresetPlaylistStore instance;
 
     public static PresetPlaylistStore getInstance() {
         if (instance == null) {

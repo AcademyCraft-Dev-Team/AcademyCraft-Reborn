@@ -36,6 +36,7 @@ import org.academy.internal.common.structure.BlockStructureSettlementMotion;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -74,9 +75,9 @@ public final class BlockStructureEntity extends Entity
             BlockStructureCollisionGeometry.EMPTY;
     private final Map<UUID, Long> genericImpactTicks = new HashMap<>();
     private final Set<UUID> supportedEntityIds = new HashSet<>();
-    private UUID motionControllerId;
+    private @Nullable UUID motionControllerId;
     private long motionControllerExpiresAt;
-    private BlockStructureTransferState pendingTransfer;
+    private @Nullable BlockStructureTransferState pendingTransfer;
     private long nextSettlementAttempt;
 
     public BlockStructureEntity(EntityType<? extends BlockStructureEntity> type, Level level) {
@@ -319,7 +320,7 @@ public final class BlockStructureEntity extends Entity
         });
     }
 
-    private Entity recentMotionController(ServerLevel level) {
+    private @Nullable Entity recentMotionController(ServerLevel level) {
         if (motionControllerId == null
                 || level.getGameTime() > motionControllerExpiresAt) {
             motionControllerId = null;
@@ -445,7 +446,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public boolean canBeCollidedWith(Entity other) {
+    public boolean canBeCollidedWith(@Nullable Entity other) {
         return other != this && !isRemoved() && !isTransferPending();
     }
 
@@ -603,7 +604,7 @@ public final class BlockStructureEntity extends Entity
         return pendingTransfer;
     }
 
-    public void setPendingTransfer(BlockStructureTransferState transfer) {
+    public void setPendingTransfer(@Nullable BlockStructureTransferState transfer) {
         pendingTransfer = transfer;
         entityData.set(TRANSFER_PENDING, transfer != null);
         if (transfer != null) {

@@ -21,6 +21,7 @@ import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -29,7 +30,7 @@ import static org.academy.AcademyServices.SKILL_ACTIONS;
 public final class DarkmatterFeatherProjectile extends AbstractArrow implements ItemSupplier {
     private static final EntityDataAccessor<Boolean> PASSED_TARGET = SynchedEntityData.defineId(
             DarkmatterFeatherProjectile.class, EntityDataSerializers.BOOLEAN);
-    private UUID targetId;
+    private @Nullable UUID targetId;
     private float damage = 1.0f;
     private float exposureBurstDamage;
     private int maximumLifetime = 40;

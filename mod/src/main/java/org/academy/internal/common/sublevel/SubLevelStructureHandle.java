@@ -12,6 +12,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureWriteResult;
 import org.academy.api.common.structure.StructureWorldAccess;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -182,7 +183,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
             }
         }
 
-        private CompoundTag saveBlockEntity(BlockPos local) {
+        private @Nullable CompoundTag saveBlockEntity(BlockPos local) {
             var entity = storage.blockEntity(subLevel.plot(), local);
             return entity == null ? null : entity.saveWithFullMetadata(storage.level().registryAccess());
         }

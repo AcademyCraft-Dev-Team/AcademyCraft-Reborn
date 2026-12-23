@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.util.WeakIdentityMap;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -166,7 +167,7 @@ public final class HealthLossGuards {
         }
     }
 
-    public static <T> T maintenance(LivingEntity subject, Supplier<T> action) {
+    public static <T extends @Nullable Object> T maintenance(LivingEntity subject, Supplier<T> action) {
         var added = WRITING.get().add(subject);
         try { return action.get(); }
         finally {
@@ -204,5 +205,5 @@ public final class HealthLossGuards {
     private record Protection(AbilityResourceAccount account, LossPolicy policy, Consumer<Resolution> onAbsorbed,
                               BooleanSupplier active) {}
     private record Payment(Protection protection, Resolution resolution,
-                           AbilityResourceAccount.@org.jspecify.annotations.Nullable Debit debit) {}
+                           AbilityResourceAccount.@Nullable Debit debit) {}
 }

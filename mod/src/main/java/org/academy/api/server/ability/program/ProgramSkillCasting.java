@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -13,7 +14,7 @@ import java.util.function.Predicate;
 
 public final class ProgramSkillCasting {
     private static final ConcurrentHashMap<Identifier, Entry> ENTRIES = new ConcurrentHashMap<>();
-    private static final ThreadLocal<UUID> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable UUID> ACTIVE = new ThreadLocal<>();
     private static final List<Identifier> BUILT_INS = List.of(
             AcademyCraft.academy("arc_generate"),
             AcademyCraft.academy("lightning_nova"),

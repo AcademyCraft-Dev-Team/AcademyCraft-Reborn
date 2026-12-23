@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -309,7 +310,7 @@ class ProgramSamplingVmTest {
             return compiled.program();
         }
 
-        private ProgramNodeExecutor<?> executor(Identifier id) {
+        private @Nullable ProgramNodeExecutor<?> executor(Identifier id) {
             var testExecutor = executors.get(id);
             return testExecutor == null ? CommonProgramExecutors.INSTANCE.find(id) : testExecutor;
         }

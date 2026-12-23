@@ -2,14 +2,15 @@ package org.academy.internal.common.structure.physics;
 
 import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructurePhysicsLease;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 final class NativeStructureControlSlot {
-    private StructurePhysicsControl control;
-    private Ticket lease;
+    private @Nullable StructurePhysicsControl control;
+    private @Nullable Ticket lease;
 
     Optional<StructurePhysicsControl> control() {
         return Optional.ofNullable(control);

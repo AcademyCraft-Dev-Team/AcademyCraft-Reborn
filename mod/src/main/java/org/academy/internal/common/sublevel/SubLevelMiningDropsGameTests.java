@@ -39,6 +39,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.space.NativeStructureBreakDrops;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -108,7 +109,7 @@ public final class SubLevelMiningDropsGameTests {
                 var state = Blocks.IRON_BLOCK.defaultBlockState();
                 storage.setBlock(position, state, SubLevelCaptureService.TRANSACTION_FLAGS);
                 int[] count = {0};
-                ItemEntity[] replacement = {null};
+                @Nullable ItemEntity[] replacement = {null};
                 Consumer<BlockDropsEvent> listener = event -> {
                     if (event.getLevel() != storage || !event.getPos().equals(position)) return;
                     count[0]++;

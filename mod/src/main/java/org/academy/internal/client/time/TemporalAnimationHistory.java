@@ -219,7 +219,7 @@ public final class TemporalAnimationHistory {
 
     static final class History {
 
-        private final Frame[] frames = new Frame[TemporalTimeline.MAX_TICKS + 1];
+        private final @Nullable Frame[] frames = new Frame[TemporalTimeline.MAX_TICKS + 1];
         private @Nullable EntityType<?> awaiting;
         private long newest = -1;
 
@@ -267,9 +267,9 @@ public final class TemporalAnimationHistory {
         float renderedPhase = -1;
         float age, walk, speed, headWalk, death, hitFeedback, attack, swim, useTicks;
         boolean hurt, inWater, spinning, crouching, flying, swimming, usingItem;
-        Pose pose;
-        HumanoidArm mainArm;
-        InteractionHand swingHand, useHand;
+        @Nullable Pose pose;
+        @Nullable HumanoidArm mainArm;
+        @Nullable InteractionHand swingHand, useHand;
         HumanoidModel.@Nullable ArmPose leftArm, rightArm;
         LivingEntity.@Nullable SwingDescription swing;
         TemporalAvatarPose avatar = TemporalAvatarPose.IDLE;

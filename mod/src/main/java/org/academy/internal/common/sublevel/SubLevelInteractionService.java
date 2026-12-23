@@ -34,12 +34,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.Nullable;
 
 public final class SubLevelInteractionService {
     private SubLevelInteractionService() {
     }
 
-    private static SubLevelRuntime interactionRuntime(MinecraftServer server, SubLevelId id, ServerPlayer player) {
+    private static @Nullable SubLevelRuntime interactionRuntime(MinecraftServer server, SubLevelId id, ServerPlayer player) {
         return SubLevelServer.runtime(server, id)
                 .filter(runtime -> player == null || player.level() == runtime.host())
                 .filter(runtime -> runtime.get(id).filter(SubLevelServer::published).isPresent())
@@ -122,7 +123,7 @@ public final class SubLevelInteractionService {
     }
 
     public static boolean breakBlock(MinecraftServer server, SubLevelId id, BlockPos local,
-                                     ServerPlayer player) {
+                                     @Nullable ServerPlayer player) {
         var runtime = interactionRuntime(server, id, player);
         if (runtime == null) return false;
         var subLevel = runtime.get(id).orElse(null);

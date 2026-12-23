@@ -21,6 +21,7 @@ import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,7 +42,7 @@ public final class SpatialTransferRuntime {
         return prepare(caster, request, authority, false);
     }
 
-    public static Handle prepare(LivingEntity caster, Request request, Authority authority, boolean residentOnly) {
+    public static @Nullable Handle prepare(LivingEntity caster, Request request, Authority authority, boolean residentOnly) {
         if (!(caster.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
             throw new IllegalStateException("Spatial operations require the owning server thread");
         }

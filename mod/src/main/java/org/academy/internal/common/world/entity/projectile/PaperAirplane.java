@@ -45,8 +45,8 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
     private static final EntityDataAccessor<Boolean> BOOSTED =
             SynchedEntityData.defineId(PaperAirplane.class, EntityDataSerializers.BOOLEAN);
 
-    private UUID attachedEntityUuid;
-    private UUID boosterUuid;
+    private @Nullable UUID attachedEntityUuid;
+    private @Nullable UUID boosterUuid;
     private int attachedTicks;
 
     public PaperAirplane(EntityType<? extends AbstractArrow> type, Level level) {

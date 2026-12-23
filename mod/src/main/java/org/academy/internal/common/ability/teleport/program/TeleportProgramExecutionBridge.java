@@ -10,6 +10,7 @@ import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -48,7 +49,7 @@ public final class TeleportProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            @Nullable ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -86,8 +87,8 @@ public final class TeleportProgramExecutionBridge {
             long gameTime,
             TeleportProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -190,7 +191,7 @@ public final class TeleportProgramExecutionBridge {
                 inputs.requireCompatible(port, ProgramValueTypes.BLOCK_POSITION).value();
     }
 
-    private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
+    private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
         return inputs.first(port).map(value -> (ProgramDirection) value.value()).orElse(null);
     }
 

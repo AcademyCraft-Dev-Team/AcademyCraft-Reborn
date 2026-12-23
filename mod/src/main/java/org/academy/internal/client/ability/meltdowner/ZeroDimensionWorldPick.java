@@ -18,13 +18,14 @@ import org.academy.api.client.input.MouseButtonEvent;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Settings;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Action;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(value = Dist.CLIENT)
 final class ZeroDimensionWorldPick {
     private record Pick(ZeroDimensionTransferScreen screen, ClientLevel level, LocalPlayer player,
                         Action action, Settings draft, Component hint) {}
-    private static Pick pick;
-    private static InputSystem.InputType consumedType;
+    private static @Nullable Pick pick;
+    private static InputSystem.@Nullable InputType consumedType;
     private static int consumedKey;
 
     private ZeroDimensionWorldPick() {}

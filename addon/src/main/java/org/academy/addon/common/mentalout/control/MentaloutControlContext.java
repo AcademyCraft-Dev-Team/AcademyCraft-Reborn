@@ -22,6 +22,7 @@ import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.ServerContext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -56,7 +57,7 @@ public final class MentaloutControlContext extends ServerContext {
     private final LinkedHashMap<UUID, Entry> entries = new LinkedHashMap<>();
     private boolean stuporEnabled;
     private boolean impressionEnabled;
-    private UUID misidentificationTargetUuid;
+    private @Nullable UUID misidentificationTargetUuid;
     private boolean misidentificationAutoTransferred;
     private boolean ended;
     private int syncTicker;
@@ -288,7 +289,7 @@ public final class MentaloutControlContext extends ServerContext {
     private static boolean isOverridden(
             LivingEntity subject,
             ControlCapability capability,
-            ControlHandle handle
+            @Nullable ControlHandle handle
     ) {
         if (handle == null || handle.isClosed()) return false;
         return MentalControlApi.inspect(subject, capability)
@@ -306,7 +307,7 @@ public final class MentaloutControlContext extends ServerContext {
         return REVISIONS.getOrDefault(controllerUuid, 0L);
     }
 
-    private static void close(ControlHandle handle) {
+    private static void close(@Nullable ControlHandle handle) {
         if (handle != null) handle.close();
     }
 
@@ -1222,12 +1223,12 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private static final class Entry {
-        private Projection projection;
+        private @Nullable Projection projection;
         private final LivingEntity subject;
         private final float costWeight;
-        private ControlHandle stupor;
-        private ControlHandle impression;
-        private ControlHandle misidentification;
+        private @Nullable ControlHandle stupor;
+        private @Nullable ControlHandle impression;
+        private @Nullable ControlHandle misidentification;
         private boolean globalMisidentification;
         private long stuporStartedAt = Long.MAX_VALUE;
         private long impressionBuffUntil;

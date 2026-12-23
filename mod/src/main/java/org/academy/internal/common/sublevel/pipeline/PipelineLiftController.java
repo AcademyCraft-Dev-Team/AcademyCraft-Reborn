@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel.pipeline;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructurePipeline;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 
@@ -13,7 +14,7 @@ public final class PipelineLiftController {
     private static final Set<Double> TIERS = Set.of(3.0, 5.0, 7.0);
 
     public StructurePipeline.LiftState advance(StructurePipeline.LiftRequest request,
-                                               StructurePipeline.LiftState previous,
+                                               StructurePipeline.@Nullable LiftState previous,
                                                StructureDynamics.State actual, long serverTick) {
         if (request == null) throw new IllegalArgumentException("Lift request is required");
         if (request.epoch() == null || request.epoch().reference() == null || request.epoch().runtimeId() == null) {

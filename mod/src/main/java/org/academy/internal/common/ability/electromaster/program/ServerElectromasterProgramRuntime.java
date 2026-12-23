@@ -554,7 +554,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             return StructureOperation.result(operationResult(result));
         }
         var session = MagneticStructureService.programSession(player).orElse(null);
-        if (session == null || !session.reference().equals(structure.reference())) {
+        if (session == null || !structure.reference().equals(session.reference())) {
             return StructureOperation.rejected("control_session_unavailable");
         }
         var token = new ProgramStructureControl(structure.reference(), structure.runtimeId(),
@@ -735,7 +735,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             return StructureOperation.result(subLevelControls.staticize(structure, target));
         }
         var cells = MagneticStructureService.programSession(player)
-                .filter(session -> session.reference().equals(structure.reference()))
+                .filter(session -> structure.reference().equals(session.reference()))
                 .map(MagneticStructureService.Session::capturedCells)
                 .orElse(List.of());
         return StructureOperation.result(StructureStaticizationRunner.staticize(
@@ -936,7 +936,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         return new ProgramActionTransaction.ProgramAction() {
             private LivingEntity entity;
             private BlockPos block;
-            private ProgramProjection projection;
+            private @Nullable ProgramProjection projection;
 
             @Override
             public void validate() {
@@ -1328,7 +1328,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             Map<String, Entity> roster,
             Vec3 destination,
             float power,
-            Map<Entity, Vec3> previous
+            @Nullable Map<Entity, Vec3> previous
     ) {
         for (var controlledTarget : roster.values()) {
             if (previous != null) {

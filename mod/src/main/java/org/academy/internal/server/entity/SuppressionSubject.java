@@ -1,6 +1,7 @@
 package org.academy.internal.server.entity;
 
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.Map;
@@ -20,5 +21,5 @@ final class SuppressionSubject {
         of(state, entity).entity = new WeakReference<>(entity);
     }
 
-    Entity get() { return entity.get(); }
+    @Nullable Entity get() { return entity.get(); }
 }

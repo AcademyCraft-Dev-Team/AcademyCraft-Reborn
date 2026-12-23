@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.VectorP
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
@@ -314,7 +315,7 @@ public final class VectorOperationRuntime {
                 || !actor.subject().getUUID().equals(VectorProjectileRedirects.get(projectile).redirectorId());
     }
 
-    private static Projectile resolve(ServerLevel level, State state, EffectHandle handle) {
+    private static @Nullable Projectile resolve(ServerLevel level, State state, EffectHandle handle) {
         if (!handle.serverSession().equals(state.session) || !handle.dimension().equals(level.dimension())) return null;
         var observed = state.observed.get(handle.entityId());
         var entity = observed == null ? null : observed.reference.get();
@@ -383,11 +384,11 @@ public final class VectorOperationRuntime {
 
     private record Observed(WeakReference<Projectile> reference, long generation) {}
     private record DeniedImpact(WeakReference<Projectile> reference, long tick) {}
-    private record Selection(ExternalEffectProvider provider, EffectDescriptor descriptor) {}
+    private record Selection(@Nullable ExternalEffectProvider provider, EffectDescriptor descriptor) {}
     private record RequestKey(UUID actorId, UUID requestId) {}
 
     private static final class Pending {
-        final PrecisionTarget binding;
+        final @Nullable PrecisionTarget binding;
         final VectorOperationPlan plan;
         final RequestKey key;
         final AbilityActorContext actor;
@@ -397,7 +398,7 @@ public final class VectorOperationRuntime {
         final ExternalEffectProvider provider;
         final long bindingGeneration;
         final long expires;
-        VectorOperationResult result;
+        @Nullable VectorOperationResult result;
 
         Pending(VectorOperationPlan plan, RequestKey key, AbilityActorContext actor, VectorOperationAuthority authority,
                 EffectHandle effect, VectorOperationRequest request, ExternalEffectProvider provider,
@@ -418,7 +419,7 @@ public final class VectorOperationRuntime {
     private static final class Claim {
         final Pending pending;
         final WeakReference<Projectile> reference;
-        VectorControlLease lease;
+        @Nullable VectorControlLease lease;
         Claim(Pending pending, WeakReference<Projectile> reference) {
             this.pending = pending;
             this.reference = reference;

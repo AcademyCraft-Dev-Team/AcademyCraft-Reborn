@@ -9,6 +9,7 @@ import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -111,7 +112,7 @@ public final class LiveStructureTeleport {
     }
 
     private static Plan prepare(ServerLevel host, Entity actor, StructureTeleports.Request request, Set<StructureRef> ignored,
-                                CarriedTerrain carriedTerrain) {
+                                @Nullable CarriedTerrain carriedTerrain) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure teleport requires the server thread");
         if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
                 || !host.dimension().identifier().equals(request.reference().dimension())) return Plan.failure(Result.UNAVAILABLE);

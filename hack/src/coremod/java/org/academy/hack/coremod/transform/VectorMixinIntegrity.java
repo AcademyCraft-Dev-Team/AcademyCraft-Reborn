@@ -3,6 +3,7 @@ package org.academy.hack.coremod.transform;
 import net.neoforged.neoforgespi.transformation.ClassProcessor;
 import net.neoforged.neoforgespi.transformation.ClassProcessorIds;
 import net.neoforged.neoforgespi.transformation.ProcessorName;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.Handle;
@@ -159,7 +160,7 @@ final class VectorMixinIntegrity {
         return changed;
     }
 
-    private static Gate sharedGate(String owner, MethodNode method) {
+    private static @Nullable Gate sharedGate(String owner, MethodNode method) {
         if (method.name.startsWith("<") || method.name.startsWith("academy$unprotected$")) return null;
         if (owner.startsWith("org/academy/internal/common/ability/accelerator/")) return null;
         var parameters = Type.getArgumentTypes(method.desc);
@@ -350,7 +351,7 @@ final class VectorMixinIntegrity {
         return origin(method.visibleAnnotations);
     }
 
-    private static String origin(List<AnnotationNode> annotations) {
+    private static @Nullable String origin(List<AnnotationNode> annotations) {
         if (annotations != null) for (var annotation : annotations) {
             if (!MERGED.equals(annotation.desc)) continue;
             var source = MixinInjectorMetadata.string(annotation, "mixin");

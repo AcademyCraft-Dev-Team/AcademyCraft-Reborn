@@ -1758,8 +1758,8 @@ public final class MentalControlRuntime {
         private final UUID id;
         private final Set<ControlDomain> requestedDomains;
         private final AtomicBoolean closed = new AtomicBoolean();
-        private volatile ControlFailureReason failureReason;
-        private volatile ControlState terminalState;
+        private volatile @Nullable ControlFailureReason failureReason;
+        private volatile @Nullable ControlState terminalState;
 
         private RuntimeHandle(MinecraftServer server, UUID id, Set<ControlDomain> requestedDomains) {
             this.server = new WeakReference<>(server);

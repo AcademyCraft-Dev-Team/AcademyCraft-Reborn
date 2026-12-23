@@ -70,7 +70,7 @@ public final class ErosionFragment extends Entity {
     public static final int LIFETIME_TICKS = 200;
     private static final int MAX_NEARBY = 64;
     private boolean loadedFromSave;
-    private AABB localBounds;
+    private @Nullable AABB localBounds;
     private List<Piece> cached;
     public ErosionFragment(EntityType<?> type, Level level) { super(type, level); }
 

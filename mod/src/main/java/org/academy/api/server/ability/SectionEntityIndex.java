@@ -3,6 +3,7 @@ package org.academy.api.server.ability;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.SectionPos;
+import org.jspecify.annotations.Nullable;
 
 import java.util.TreeMap;
 
@@ -61,7 +62,7 @@ public final class SectionEntityIndex<T> {
         }
         public boolean finished() { return shell > maximum; }
 
-        public T next() {
+        public @Nullable T next() {
             if (finished()) return null;
             int dx = 0, dy = 0, dz = 0;
             if (shell > 0) {

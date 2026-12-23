@@ -335,7 +335,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
 
     @Override public Identifier backendId() { return SubLevelStructureRefs.BACKEND; }
 
-    private SubLevelRuntime runtime(StructureRef target) {
+    private @Nullable SubLevelRuntime runtime(StructureRef target) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel capture requires the server thread");
         if (!SubLevelStructureRefs.isSubLevel(target)) return null;
         return SubLevelServer.runtime(server, new SubLevelId(target.id()))

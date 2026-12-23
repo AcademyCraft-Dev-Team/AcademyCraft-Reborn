@@ -98,7 +98,7 @@ public final class DarkmatterBeetle extends Monster {
     private static final EntityDataAccessor<Boolean> DEGRADED = SynchedEntityData.defineId(
             DarkmatterBeetle.class, EntityDataSerializers.BOOLEAN);
 
-    private UUID ownerUUID;
+    private @Nullable UUID ownerUUID;
     private int blueprintVersion = DarkmatterCreatureBlueprint.VERSION;
     private int blueprintSlot;
     private int investment = 5;
@@ -120,7 +120,7 @@ public final class DarkmatterBeetle extends Monster {
     private int outOfRangeTicks;
     private int outOfCombatTicks;
     private final BeetleFiringPositions firingPositions = new BeetleFiringPositions();
-    private UUID recentHeadTarget;
+    private @Nullable UUID recentHeadTarget;
     private int recentHeadAttackTick = Integer.MIN_VALUE;
     private int nextHeadAttackTick;
     private int nextExcavationTick;

@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -266,7 +267,7 @@ public final class FragmentBody {
         return new AABB(bounds.minimum(), bounds.maximum());
     }
 
-    private static Contact contact(Vec3 local, Vec3 start, Vec3 end, AABB box) {
+    private static @Nullable Contact contact(Vec3 local, Vec3 start, Vec3 end, AABB box) {
         if (inside(start, box)) {
             if (!inside(end, box)) return null;
             double[] distances = {end.x - box.minX, box.maxX - end.x, end.y - box.minY,

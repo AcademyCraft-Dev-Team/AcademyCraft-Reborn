@@ -3,6 +3,7 @@ package org.academy.internal.common.structure.physics;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,7 +31,7 @@ final class NativeStructureRecoveryBounds {
             }
             required = required == null ? box : required.minmax(box);
         }
-        var candidates = new ArrayList<AABB>();
+        var candidates = new ArrayList<@Nullable AABB>();
         if (required != null) {
 
             double width = Math.min(StructurePhysics.MAX_REGION_AXIS,
@@ -94,7 +95,7 @@ final class NativeStructureRecoveryBounds {
                 Math.clamp(oldMinimum, lower, upper), Math.clamp(oldMaximum - size, lower, upper));
     }
 
-    private static AABB fit(AABB preferred, AABB required, AABB limits) {
+    private static @Nullable AABB fit(AABB preferred, AABB required, AABB limits) {
         double x = Math.max(preferred.getXsize(), required.getXsize());
         double y = Math.max(preferred.getYsize(), required.getYsize());
         double z = Math.max(preferred.getZsize(), required.getZsize());

@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalRuntime;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -34,7 +35,7 @@ public abstract class MixinServerChunkCacheTemporalScaling {
         );
     }
 
-    private static TemporalRuntime academy$runtime(ServerLevel level) {
+    private static @Nullable TemporalRuntime academy$runtime(ServerLevel level) {
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) return null;
         return (TemporalRuntime) context.getAcademyCraftServer()

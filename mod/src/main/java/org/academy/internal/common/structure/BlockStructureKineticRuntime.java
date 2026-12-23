@@ -14,6 +14,7 @@ import org.academy.api.common.structure.BlockStructureKineticOptions;
 import org.academy.api.common.structure.BlockStructureWorldImpact;
 import org.academy.api.common.structure.BlockStructureWorldImpactHandler;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -77,7 +78,7 @@ public final class BlockStructureKineticRuntime {
             BlockStructureForceProvider forceProvider,
             BlockStructureKineticOptions options,
             BlockStructureImpactHandler impactHandler,
-            BlockStructureWorldImpactHandler worldImpactHandler,
+            @Nullable BlockStructureWorldImpactHandler worldImpactHandler,
             boolean gravityEnabledDuring
     ) {
         Objects.requireNonNull(structure, "structure");
@@ -156,7 +157,7 @@ public final class BlockStructureKineticRuntime {
         }
     }
 
-    public static Entity controller(BlockStructureEntity structure) {
+    public static @Nullable Entity controller(BlockStructureEntity structure) {
         var session = session(structure);
         return session == null ? null : session.controller;
     }
@@ -195,7 +196,7 @@ public final class BlockStructureKineticRuntime {
         ACTIVE.clear();
     }
 
-    private static Session session(BlockStructureEntity structure) {
+    private static @Nullable Session session(BlockStructureEntity structure) {
         var session = ACTIVE.get(structure.getUUID());
         return session != null && session.structure == structure && session.active
                 ? session
@@ -228,7 +229,7 @@ public final class BlockStructureKineticRuntime {
         private final BlockStructureForceProvider forceProvider;
         private final BlockStructureKineticOptions options;
         private final BlockStructureImpactHandler impactHandler;
-        private final BlockStructureWorldImpactHandler worldImpactHandler;
+        private final @Nullable BlockStructureWorldImpactHandler worldImpactHandler;
         private final Map<UUID, Long> lastImpactTicks = new HashMap<>();
         private Vec3 lastRequestedVelocity = Vec3.ZERO;
         private int remainingTicks;
@@ -240,7 +241,7 @@ public final class BlockStructureKineticRuntime {
                 BlockStructureForceProvider forceProvider,
                 BlockStructureKineticOptions options,
                 BlockStructureImpactHandler impactHandler,
-                BlockStructureWorldImpactHandler worldImpactHandler
+                @Nullable BlockStructureWorldImpactHandler worldImpactHandler
         ) {
             this.structure = structure;
             this.controller = controller;

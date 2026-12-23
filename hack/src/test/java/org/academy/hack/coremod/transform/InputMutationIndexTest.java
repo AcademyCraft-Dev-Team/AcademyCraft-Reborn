@@ -2,6 +2,7 @@ package org.academy.hack.coremod.transform;
 
 import net.neoforged.fml.jarcontents.JarResource;
 import net.neoforged.fml.jarcontents.JarResourceAttributes;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.*;
 
@@ -85,7 +86,7 @@ class InputMutationIndexTest {
         InputMutationIndex.inspect(bytes, new String(bytes, StandardCharsets.ISO_8859_1), targets);
     }
 
-    private static byte[] fixture(Object target, int opcode, String descriptor) {
+    private static byte[] fixture(@Nullable Object target, int opcode, String descriptor) {
         var writer = new ClassWriter(0);
         writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "fixture/Writer", null, "java/lang/Object", null);
         if (target != null) {

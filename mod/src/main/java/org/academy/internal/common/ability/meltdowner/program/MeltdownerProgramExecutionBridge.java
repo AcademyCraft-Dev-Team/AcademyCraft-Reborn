@@ -8,6 +8,7 @@ import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,7 +49,7 @@ public final class MeltdownerProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            @Nullable ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -86,8 +87,8 @@ public final class MeltdownerProgramExecutionBridge {
             long gameTime,
             MeltdownerProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -222,13 +223,13 @@ public final class MeltdownerProgramExecutionBridge {
                 port, ProgramValueTypes.DIRECTION).value();
     }
 
-    private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
+    private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
         return inputs.first(port)
                 .map(value -> (ProgramDirection) value.value())
                 .orElse(null);
     }
 
-    private static ProgramWorldPosition optionalWorldPosition(
+    private static @Nullable ProgramWorldPosition optionalWorldPosition(
             ProgramInputView inputs,
             String port
     ) {
@@ -237,7 +238,7 @@ public final class MeltdownerProgramExecutionBridge {
                 .orElse(null);
     }
 
-    private static ProgramBlockPosition optionalBlockPosition(
+    private static @Nullable ProgramBlockPosition optionalBlockPosition(
             ProgramInputView inputs,
             String port
     ) {

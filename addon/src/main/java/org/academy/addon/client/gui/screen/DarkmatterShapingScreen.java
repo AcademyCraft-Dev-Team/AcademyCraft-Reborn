@@ -17,6 +17,7 @@ import org.academy.api.client.gui.layout.Orientation;
 import org.academy.api.client.gui.layout.SizeMode;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.widget.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -135,7 +136,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private float blockResistance = DarkmatterBlockProfile.DEFAULT.explosionResistance();
     private boolean blockGravity = DarkmatterBlockProfile.DEFAULT.gravity();
     private DarkmatterBlockBehavior blockBehavior = DarkmatterBlockBehavior.NONE;
-    private DarkmatterLiquid blockLiquid;
+    private @Nullable DarkmatterLiquid blockLiquid;
     private boolean requestPending;
 
     public DarkmatterShapingScreen() {
@@ -391,7 +392,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         return field;
     }
 
-    static Float parseBlockNumber(String text, float minimum, float maximum) {
+    static @Nullable Float parseBlockNumber(String text, float minimum, float maximum) {
         try {
             var value = Float.parseFloat(text.strip().replace(',', '.'));
             return Float.isFinite(value) && value >= minimum && value <= maximum ? value : null;
@@ -467,7 +468,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         phaseWidgets.add(modifierBar);
     }
 
-    private void addBlockMaterial(FrameLayoutWidget panel, DarkmatterLiquid liquid, String key, int x, int y, int w) {
+    private void addBlockMaterial(FrameLayoutWidget panel, @Nullable DarkmatterLiquid liquid, String key, int x, int y, int w) {
         var button = textButton(Component.translatable("screen.academy.darkmatter_shaping.form." + key).getString(), w, 18);
         button.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(w, 18).gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
@@ -714,7 +715,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 row == selectedRow ? 0x507680DE : 0x28000000));
     }
 
-    private DarkmatterModifierType modifierAt(double mouseX, double mouseY) {
+    private @Nullable DarkmatterModifierType modifierAt(double mouseX, double mouseY) {
         if (modifierScroll == null || !modifierScroll.isMouseOver(mouseX, mouseY)) return null;
         for (var entry : modifierRows.entrySet()) {
             if (entry.getKey().isMouseOver(mouseX, mouseY)) return entry.getValue();
@@ -722,7 +723,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         return null;
     }
 
-    private FrameLayoutWidget rowFor(DarkmatterModifierType type) {
+    private @Nullable FrameLayoutWidget rowFor(DarkmatterModifierType type) {
         if (type == null) return null;
         for (var entry : modifierRows.entrySet()) {
             if (entry.getValue() == type) return entry.getKey();

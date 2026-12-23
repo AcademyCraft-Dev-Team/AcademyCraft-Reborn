@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaFoodTraits;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 
@@ -18,7 +19,7 @@ public final class MisakaCropGrazeGoal extends Goal {
     private static final int SEARCH_RADIUS = 6;
     private static final int CONTAINER_RADIUS = 8;
     private final MisakaSisterEntity sister;
-    private BlockPos targetPos;
+    private @Nullable BlockPos targetPos;
     private int cooldown;
 
     public MisakaCropGrazeGoal(MisakaSisterEntity sister) {
@@ -97,7 +98,7 @@ public final class MisakaCropGrazeGoal extends Goal {
         return false;
     }
 
-    private BlockPos findMatureCrop() {
+    private @Nullable BlockPos findMatureCrop() {
         var origin = sister.blockPosition();
         for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {
             for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {

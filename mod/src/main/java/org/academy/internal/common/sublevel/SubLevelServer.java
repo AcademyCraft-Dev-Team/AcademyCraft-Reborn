@@ -31,6 +31,7 @@ import org.academy.internal.common.structure.physics.PhysicsPose;
 import org.academy.internal.common.structure.physics.PhysicsQuaternion;
 import org.academy.internal.common.structure.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -670,7 +671,7 @@ public final class SubLevelServer {
                 = new java.util.LinkedHashMap<>();
 
         private SubLevelRuntime runtime;
-        private SubLevelId probe;
+        private @Nullable SubLevelId probe;
 
         private Runtime(PlotStorage storage) {
             this.storage = storage;

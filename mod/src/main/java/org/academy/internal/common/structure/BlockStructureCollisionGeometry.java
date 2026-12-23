@@ -10,6 +10,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
 import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,8 +26,8 @@ public final class BlockStructureCollisionGeometry {
     private static final int MAX_MERGE_PASSES = 6;
 
     private final List<AABB> localBoxes;
-    private final AABB collisionLocalBounds;
-    private Vec3 cachedPosition;
+    private final @Nullable AABB collisionLocalBounds;
+    private @Nullable Vec3 cachedPosition;
     private float cachedYaw = Float.NaN;
     private List<AABB> cachedWorldBoxes = List.of();
     private List<VoxelShape> cachedWorldShapes = List.of();
@@ -251,7 +252,7 @@ public final class BlockStructureCollisionGeometry {
         return resolvedMovement;
     }
 
-    public BlockStructureSweepHit firstSweepHit(
+    public @Nullable BlockStructureSweepHit firstSweepHit(
             AABB target,
             Vec3 position,
             float yawDegrees,
@@ -314,7 +315,7 @@ public final class BlockStructureCollisionGeometry {
         );
     }
 
-    static BlockStructureSweepHit sweep(AABB moving, AABB target, Vec3 movement) {
+    static @Nullable BlockStructureSweepHit sweep(AABB moving, AABB target, Vec3 movement) {
         if (moving.intersects(target)) {
             var normal = movement.lengthSqr() <= 1.0e-14
                     ? Vec3.ZERO
@@ -345,7 +346,7 @@ public final class BlockStructureCollisionGeometry {
         );
     }
 
-    private static AxisSweep axisSweep(
+    private static @Nullable AxisSweep axisSweep(
             double movingMinimum,
             double movingMaximum,
             double targetMinimum,
@@ -409,7 +410,7 @@ public final class BlockStructureCollisionGeometry {
         };
     }
 
-    private static AABB combine(AABB first, AABB second, Direction.Axis axis) {
+    private static @Nullable AABB combine(AABB first, AABB second, Direction.Axis axis) {
         return switch (axis) {
             case X -> same(first.minY, second.minY)
                     && same(first.maxY, second.maxY)

@@ -30,7 +30,7 @@ public final class NativeStructureMiningClient {
             || Boolean.getBoolean("academy.nativeStructureMultiplayerSmoke");
     private static final NativeStructureMiningUpdates UPDATES = new NativeStructureMiningUpdates();
     private static @Nullable ClientLevel level;
-    private static WeakReference<Connection> connection = new WeakReference<>(null);
+    private static WeakReference<@Nullable Connection> connection = new WeakReference<>(null);
     private static @Nullable Session session;
     private static long nextRequestId = 1, ticks, lastInputTick = -1, cooldownUntil;
     private static long lastStartedRequest;

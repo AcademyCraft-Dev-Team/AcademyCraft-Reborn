@@ -5,6 +5,7 @@ import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,7 @@ public record CompiledProgram(
         return inputs.getOrDefault(new InputKey(nodeId, port), List.of());
     }
 
-    public Integer flowTarget(int nodeId, String port) {
+    public @Nullable Integer flowTarget(int nodeId, String port) {
         var endpoint = flowEndpoint(nodeId, port);
         return endpoint == null ? null : endpoint.nodeId();
     }

@@ -32,6 +32,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -192,7 +193,7 @@ public final class DarkmatterGeneration extends Skill {
         private static final String LEGACY_KEY_ERASE_PRESS = AddonSkillNames.DARKMATTER_GENERATION + "_erase_press";
         private static final String LEGACY_KEY_ERASE_RELEASE = AddonSkillNames.DARKMATTER_GENERATION + "_erase_release";
         public static Config CONFIG = new Config();
-        private static Mode activeMode;
+        private static @Nullable Mode activeMode;
 
         private Client() {
         }

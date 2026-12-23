@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.*;
 
 import java.util.HashSet;
@@ -26,10 +27,10 @@ final class InputMutationIndex {
         var mixinTargets = new HashSet<String>();
         var writes = new boolean[1];
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
-            @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 if (!descriptor.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
                 return new AnnotationVisitor(Opcodes.ASM9) {
-                    @Override public AnnotationVisitor visitArray(String name) {
+                    @Override public @Nullable AnnotationVisitor visitArray(String name) {
                         if (!name.equals("value") && !name.equals("targets")) return null;
                         return new AnnotationVisitor(Opcodes.ASM9) {
                             @Override public void visit(String ignored, Object value) {
@@ -59,7 +60,7 @@ final class InputMutationIndex {
                             writes[0] = true;
                     }
 
-                    @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                    @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                         if (!descriptor.equals("Lorg/spongepowered/asm/mixin/gen/Accessor;")) return null;
                         if (Set.of("setKeyPresses", "setMoveVector", "setDetached").contains(name)) writes[0] = true;
                         return new AnnotationVisitor(Opcodes.ASM9) {

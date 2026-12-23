@@ -14,6 +14,7 @@ import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.ability.program.editor.PrecisionProgramExporter;
 import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -101,7 +102,7 @@ public final class PrecisionOperation {
         ));
         @SerializedName("programBook")
         private String encodedBook = "";
-        private transient ProgramBook cachedBook;
+        private transient @Nullable ProgramBook cachedBook;
 
         public long revision() {
             return revision;
@@ -116,7 +117,7 @@ public final class PrecisionOperation {
             return cachedBook;
         }
 
-        public AbilityProgram program(UUID ownerId, int slot) {
+        public @Nullable AbilityProgram program(UUID ownerId, int slot) {
             return programBook(ownerId).slot(Mth.clamp(slot, 0, SLOT_COUNT - 1)).program();
         }
 

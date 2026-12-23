@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -171,7 +172,7 @@ public final class QuickLocationTeleport extends Skill {
             });
         }
 
-        private static Entity pickEntity(ServerPlayer player, double reach) {
+        private static @Nullable Entity pickEntity(ServerPlayer player, double reach) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle().normalize();
             var selected = ViewTargetScanner.findFirst(

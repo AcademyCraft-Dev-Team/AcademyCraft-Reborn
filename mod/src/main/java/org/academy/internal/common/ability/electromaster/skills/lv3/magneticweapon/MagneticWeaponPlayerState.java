@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -30,7 +31,7 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
     private final double originalFallDistance;
     private final float syntheticFallDistance;
     private final Vec3 originalMovement;
-    private final Vec3 originalImpulseImpactPosition;
+    private final @Nullable Vec3 originalImpulseImpactPosition;
     private final Map<ModifierKey, ModifierSnapshot> originalModifiers;
     private final Map<ModifierKey, AttributeModifier> weaponModifiers;
     private final Set<ModifierKey> affectedModifiers;

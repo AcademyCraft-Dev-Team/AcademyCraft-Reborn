@@ -83,13 +83,13 @@ public class AbilityConfig implements org.academy.api.server.ability.AbilitySett
         return value == null ? defaults.get() : value;
     }
 
-    public SkillSettings skillSettings(String skillId) {
+    public @Nullable SkillSettings skillSettings(@Nullable String skillId) {
         if (skillId == null) return null;
         var settings = findSkill(skillId);
         return settings != null ? settings : findSkill(LEGACY_SKILL_IDS.get(skillId));
     }
 
-    private @Nullable SkillSettings findSkill(String skillId) {
+    private @Nullable SkillSettings findSkill(@Nullable String skillId) {
         if (skillId == null) return null;
         for (var group : skills.values()) {
             var settings = group.get(skillId);

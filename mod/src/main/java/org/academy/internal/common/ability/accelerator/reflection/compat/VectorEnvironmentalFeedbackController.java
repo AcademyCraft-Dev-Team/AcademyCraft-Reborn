@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -252,7 +253,7 @@ public final class VectorEnvironmentalFeedbackController {
             this.floorBiased = floorBiased;
         }
 
-        private static EnvironmentKind fromDamageType(String damageTypeId) {
+        private static @Nullable EnvironmentKind fromDamageType(String damageTypeId) {
             if (damageTypeId == null) return null;
             return switch (damageTypeId.toLowerCase(Locale.ROOT)) {
                 case "lava", "minecraft:lava" -> LAVA;
@@ -315,6 +316,6 @@ public final class VectorEnvironmentalFeedbackController {
         private long lastVisualTick = Long.MIN_VALUE;
         private long lastSoundTick = Long.MIN_VALUE;
         private long lastOriginTick = Long.MIN_VALUE;
-        private EnvironmentalFeedbackOrigin lastOrigin;
+        private @Nullable EnvironmentalFeedbackOrigin lastOrigin;
     }
 }

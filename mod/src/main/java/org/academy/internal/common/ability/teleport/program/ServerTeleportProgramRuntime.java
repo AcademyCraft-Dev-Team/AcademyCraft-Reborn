@@ -161,7 +161,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         }
         return new ProgramActionTransaction.ProgramAction() {
             private Entity target;
-            private ProgramActionTransaction.ProgramAction action;
+            private ProgramActionTransaction.@Nullable ProgramAction action;
 
             @Override
             public void validate() throws Exception {
@@ -441,9 +441,9 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             private BlockPos source;
             private BlockPos destination;
             private BlockState state;
-            private CompoundTag blockEntityTag;
+            private @Nullable CompoundTag blockEntityTag;
             private BlockState replacedState;
-            private CompoundTag replacedBlockEntityTag;
+            private @Nullable CompoundTag replacedBlockEntityTag;
 
             @Override
             public void validate() {
@@ -763,9 +763,9 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             private BlockPos target;
             private int inventorySlot;
             private BlockState replacedState;
-            private CompoundTag replacedBlockEntityTag;
+            private @Nullable CompoundTag replacedBlockEntityTag;
             private ItemStack transmitted;
-            private TeleportPlacement placement;
+            private @Nullable TeleportPlacement placement;
 
             @Override
             public void validate() {
@@ -852,7 +852,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos target;
             private BlockState state;
-            private CompoundTag blockEntityTag;
+            private @Nullable CompoundTag blockEntityTag;
 
             @Override
             public void validate() {

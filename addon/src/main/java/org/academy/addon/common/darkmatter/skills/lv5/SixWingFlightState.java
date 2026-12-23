@@ -2,6 +2,7 @@ package org.academy.addon.common.darkmatter.skills.lv5;
 
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.WingPose;
+import org.jspecify.annotations.Nullable;
 
 public enum SixWingFlightState {
     GROUND(WingPose.IDLE), HOVER(WingPose.IDLE),
@@ -14,7 +15,7 @@ public enum SixWingFlightState {
     }
 
     public static final class Tracker {
-        private Vec3 previous;
+        private @Nullable Vec3 previous;
         private SixWingFlightState state = GROUND;
         private int crossingTicks;
         private int stillTicks;

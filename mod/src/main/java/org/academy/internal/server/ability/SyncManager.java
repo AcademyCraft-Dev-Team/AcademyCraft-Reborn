@@ -43,7 +43,7 @@ public class SyncManager implements org.academy.api.server.ability.AbilitySync {
      * still mutate persistent data after the logout hook has removed that registration; those
      * late writes must remain valid without recreating an offline network queue.
      */
-    public boolean schedulePlayerSync(UUID uuid, Identifier syncType) {
+    public boolean schedulePlayerSync(@Nullable UUID uuid, @Nullable Identifier syncType) {
         if (uuid == null || syncType == null) return false;
         return playerSyncQueueMap.computeIfPresent(uuid, (_, syncQueue) -> {
             syncQueue.add(syncType);

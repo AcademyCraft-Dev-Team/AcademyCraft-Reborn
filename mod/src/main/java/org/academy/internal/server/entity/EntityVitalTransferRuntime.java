@@ -13,6 +13,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.entity.EntityVitalTransfers;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -22,7 +23,7 @@ import java.util.UUID;
 
 @EventBusSubscriber
 public final class EntityVitalTransferRuntime {
-    private static final ThreadLocal<ArrayDeque<Transfer>> PENDING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Transfer>> PENDING = new ThreadLocal<>();
     private static final Map<MinecraftServer, Map<UUID, Retained>> RETAINED = new HashMap<>();
     private static final int MAX_RETAINED = 8192;
 
@@ -95,7 +96,8 @@ public final class EntityVitalTransferRuntime {
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) { RETAINED.remove(event.getServer()); }
 
     private static final class Retained {
-        LivingEntity subject, previous;
+        LivingEntity subject;
+        @Nullable LivingEntity previous;
         final VitalSuppressionState health;
         final Map<Identifier, VitalSuppressionState> shields;
         Retained(LivingEntity subject, VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {

@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -44,7 +45,7 @@ public final class ProgramTriggers {
         return changeLoop(program, false);
     }
 
-    private static Optional<LoopToggle> changeLoop(AbilityProgram program, Boolean requested) {
+    private static Optional<LoopToggle> changeLoop(AbilityProgram program, @Nullable Boolean requested) {
         var entry = triggerEntry(program);
         if (entry == null || type(entry.type()) != Type.LOOP) return Optional.empty();
         var decoded = CommonProgramNodeCatalog.LoopTriggerConfiguration.CODEC
@@ -78,7 +79,7 @@ public final class ProgramTriggers {
     public static boolean matches(
             AbilityProgram program,
             Type expected,
-            CommonProgramNodeCatalog.MovementCondition movement,
+            CommonProgramNodeCatalog.@Nullable MovementCondition movement,
             long gameTime
     ) {
         var entry = triggerEntry(program);
@@ -191,14 +192,14 @@ public final class ProgramTriggers {
                 && skill.toString().equals(entry.configuration().getAsJsonObject().get("skill").getAsString());
     }
 
-    private static ProgramGraph.Node triggerEntry(AbilityProgram program) {
+    private static ProgramGraph.@Nullable Node triggerEntry(AbilityProgram program) {
         for (var node : program.graph().nodes()) {
             if (type(node.type()) != null) return node;
         }
         return null;
     }
 
-    private static Type type(Identifier id) {
+    private static @Nullable Type type(Identifier id) {
         if (id.equals(CommonProgramNodeIds.TRIGGER_HURT)) return Type.HURT;
         if (id.equals(CommonProgramNodeIds.TRIGGER_LOOP)) return Type.LOOP;
         if (id.equals(CommonProgramNodeIds.TRIGGER_MELEE)) return Type.MELEE;

@@ -32,7 +32,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
     private static final long OPEN_ANIMATION_MILLIS = 459L;
     private static final Map<LivingEntity, EnumMap<InteractionHand, HandAnimationState>> HAND_ANIMATIONS =
             new WeakHashMap<>();
-    private static final ThreadLocal<ArrayDeque<Long>> CURRENT_ANIMATION_TIMES = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Long>> CURRENT_ANIMATION_TIMES = new ThreadLocal<>();
 
     private AbilityControlTabletSpecialRenderer() {
     }
@@ -97,7 +97,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
 
     @Override
     public void submit(
-            AbilityControlTabletRenderState renderState,
+            @Nullable AbilityControlTabletRenderState renderState,
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             int packedLight,

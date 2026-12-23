@@ -293,7 +293,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         private static SummonResult prepareAndSummon(ServerPlayer player, int slot,
-                                                     DarkmatterCreatureBlueprint submitted) {
+                                                     @Nullable DarkmatterCreatureBlueprint submitted) {
             if (!isUsable(player) || !(player.level() instanceof ServerLevel level)) {
                 return SummonResult.UNAVAILABLE;
             }
@@ -385,7 +385,7 @@ public final class DarkmatterCreation extends Skill {
             return false;
         }
 
-        private static DarkmatterBeetle createCreature(ServerLevel level, ServerPlayer player,
+        private static @Nullable DarkmatterBeetle createCreature(ServerLevel level, ServerPlayer player,
                                                        Vec3 position,
                                                        DarkmatterCreatureBlueprint blueprint,
                                                        int slot) {
@@ -861,13 +861,13 @@ public final class DarkmatterCreation extends Skill {
                 buf -> new SummonPacket(ByteBufCodecs.VAR_INT.decode(buf),
                         buf.readBoolean() ? decodeBlueprint(buf) : null));
         public final int slot;
-        public final DarkmatterCreatureBlueprint blueprint;
+        public final @Nullable DarkmatterCreatureBlueprint blueprint;
 
         public SummonPacket(int slot) {
             this(slot, null);
         }
 
-        public SummonPacket(int slot, DarkmatterCreatureBlueprint blueprint) {
+        public SummonPacket(int slot, @Nullable DarkmatterCreatureBlueprint blueprint) {
             this.slot = Math.clamp(slot, 0, 3);
             this.blueprint = blueprint == null ? null : blueprint.copy();
         }

@@ -197,7 +197,7 @@ public final class AbilityProgramManager {
     public static void executeTriggered(
             ServerPlayer player,
             ProgramTriggers.Type trigger,
-            CommonProgramNodeCatalog.MovementCondition movement
+            CommonProgramNodeCatalog.@Nullable MovementCondition movement
     ) {
         if (trigger == ProgramTriggers.Type.OWNED_PROJECTILE
                 && AbilityProgramTriggerRuntime.currentLaunch(player).isEmpty()) return;
@@ -694,7 +694,7 @@ public final class AbilityProgramManager {
         return failureOutcome(execution.vmResult(), execution.transactionResult());
     }
 
-    private static CategoryExecutionAdapter executionAdapter(Identifier category) {
+    private static @Nullable CategoryExecutionAdapter executionAdapter(Identifier category) {
         var builtin = EXECUTION_ADAPTERS.get(category);
         if (builtin != null) return builtin;
         return AbilityProgramDefinitions.find(category) == null ? null : (program, player, costMultiplier, slot, invocation) -> {

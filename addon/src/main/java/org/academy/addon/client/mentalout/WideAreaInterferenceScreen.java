@@ -42,6 +42,7 @@ import org.academy.api.common.entitycontrol.BlockWorkRegion;
 import org.academy.api.common.entitycontrol.MentalRosterRole;
 import org.academy.api.common.entitycontrol.WorkSelection;
 import org.academy.api.common.entitycontrol.WorkSettings;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.*;
@@ -76,7 +77,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private final boolean[] zoomKeys = new boolean[2];
     private final boolean[] turnKeys = new boolean[2];
     private int enrollmentTimeout;
-    private String hoverText;
+    private @Nullable String hoverText;
     private int rosterScroll;
     private int rosterFilter;
     private Rect panel;
@@ -86,8 +87,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private Rect selectAllButton;
     private Rect viewModeButton;
     private Rect[] actionButtons;
-    private OverlaySurface overlaySurface;
-    private LayoutKey layout;
+    private @Nullable OverlaySurface overlaySurface;
+    private @Nullable LayoutKey layout;
     private float uiScale;
     private float bodyFontSize;
     private float captionFontSize;
@@ -101,7 +102,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private int controlsFooterHeight;
     private int controlsHeaderHeight;
     private int actionColumns;
-    private WideAreaInterference.Action armedAction;
+    private WideAreaInterference.@Nullable Action armedAction;
     private DragMode dragMode = DragMode.NONE;
     private double dragStartX;
     private double dragStartY;
@@ -109,12 +110,12 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private double dragEndY;
     private boolean additiveSelection;
     private boolean subtractSelection;
-    private Direction resizeFace;
-    private RtsWorkBox beforeResize;
+    private @Nullable Direction resizeFace;
+    private @Nullable RtsWorkBox beforeResize;
     private double resizeRemainder;
     private double selectionPlaneY;
-    private BlockPos regionFirst;
-    private BlockPos regionLast;
+    private @Nullable BlockPos regionFirst;
+    private @Nullable BlockPos regionLast;
     private int regionHeight = 1;
     private int regionVerticalOffset;
     private boolean workOpen;
@@ -133,11 +134,11 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private boolean workHarvest = true;
     private boolean workReplant = true;
     private boolean workDenyList;
-    private BlockPos workFirst;
-    private BlockPos workLast;
-    private BlockPos workInput;
-    private BlockPos workOutput;
-    private String pickingWorkPoint;
+    private @Nullable BlockPos workFirst;
+    private @Nullable BlockPos workLast;
+    private @Nullable BlockPos workInput;
+    private @Nullable BlockPos workOutput;
+    private @Nullable String pickingWorkPoint;
     private String workError = "";
 
     public WideAreaInterferenceScreen() {
@@ -389,7 +390,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 .toList());
     }
 
-    private AABB selectionBounds() {
+    private @Nullable AABB selectionBounds() {
         if (regionFirst == null || regionLast == null) return null;
         return WorkSelection.bounds(regionFirst, regionLast, regionHeight, regionVerticalOffset);
     }
@@ -1420,7 +1421,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         return project(point);
     }
 
-    private Direction hoveredFace(double x, double y) {
+    private @Nullable Direction hoveredFace(double x, double y) {
         if (!display.contains(x, y) || workPanelVisible() && workPanel.contains(x, y)) return null;
         Direction result = null;
         double distance = Math.max(5, scaled(7));
@@ -1476,7 +1477,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             WideAreaInterference.Action action,
             BlockPos first,
             BlockPos second,
-            UUID entityTarget
+            @Nullable UUID entityTarget
     ) {
         issue(action, first, second, entityTarget, List.copyOf(selectedTargets));
     }
@@ -1485,14 +1486,14 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             WideAreaInterference.Action action,
             BlockPos first,
             BlockPos second,
-            UUID entityTarget,
+            @Nullable UUID entityTarget,
             List<UUID> targets
     ) {
         issue(action, first, second, entityTarget, targets, "");
     }
 
     private void issue(WideAreaInterference.Action action, BlockPos first, BlockPos second,
-                       UUID entityTarget, List<UUID> targets, String workData) {
+                       @Nullable UUID entityTarget, List<UUID> targets, String workData) {
 
         if (action == WideAreaInterference.Action.QUERY_WORK && !targets.isEmpty()) targets = targets.subList(0, 1);
         for (int start = 0; start < targets.size(); start += WideAreaInterference.MAX_TARGETS) {
@@ -1551,7 +1552,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         }
     }
 
-    private LivingEntity raycastEntity(double mouseX, double mouseY) {
+    private @Nullable LivingEntity raycastEntity(double mouseX, double mouseY) {
         if (minecraft.level == null) return null;
         LivingEntity best = null;
         var bestDistance = Double.MAX_VALUE;
@@ -1569,17 +1570,17 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         return best;
     }
 
-    private BlockPos raycastBlock(double mouseX, double mouseY) {
+    private @Nullable BlockPos raycastBlock(double mouseX, double mouseY) {
         var hit = raycastBlockHit(mouseX, mouseY);
         return hit == null ? null : hit.getBlockPos().immutable();
     }
 
-    private BlockPos raycastMoveDestination(double mouseX, double mouseY) {
+    private @Nullable BlockPos raycastMoveDestination(double mouseX, double mouseY) {
         var hit = raycastBlockHit(mouseX, mouseY);
         return hit == null ? null : hit.getBlockPos().relative(hit.getDirection()).immutable();
     }
 
-    private BlockHitResult raycastBlockHit(double mouseX, double mouseY) {
+    private @Nullable BlockHitResult raycastBlockHit(double mouseX, double mouseY) {
         if (minecraft.level == null) return null;
         var camera = minecraft.gameRenderer.mainCamera();
         var origin = camera.position();
@@ -1625,11 +1626,11 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                         && player.distanceToSqr(entity) <= range * range);
     }
 
-    private ScreenPoint project(LivingEntity entity) {
+    private @Nullable ScreenPoint project(LivingEntity entity) {
         return project(entity.getBoundingBox().getCenter());
     }
 
-    private ScreenPoint project(Vec3 point) {
+    private @Nullable ScreenPoint project(Vec3 point) {
         var rendered = WideAreaInterferenceClientState.projectWorld(point, width, height);
         if (rendered != null) return new ScreenPoint(rendered.x(), rendered.y());
         var camera = minecraft.gameRenderer.mainCamera();
@@ -1646,7 +1647,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         return new ScreenPoint((nx + 1.0) * width / 2.0, (1.0 - ny) * height / 2.0);
     }
 
-    private ProjectedBounds projectBounds(AABB box) {
+    private @Nullable ProjectedBounds projectBounds(AABB box) {
         var minX = Double.POSITIVE_INFINITY;
         var minY = Double.POSITIVE_INFINITY;
         var maxX = Double.NEGATIVE_INFINITY;
@@ -1754,7 +1755,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         if (!selectedTargets.remove(id)) selectedTargets.add(id);
     }
 
-    private MentaloutRosterClientState.Entry findEntry(UUID id) {
+    private MentaloutRosterClientState.@Nullable Entry findEntry(UUID id) {
         return MentaloutRosterClientState.snapshot().entries().stream()
                 .filter(entry -> entry.targetUuid().equals(id)).findFirst().orElse(null);
     }

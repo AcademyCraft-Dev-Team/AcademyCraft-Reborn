@@ -15,6 +15,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -23,7 +24,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
     private static final double THREAT_RANGE = 32.0;
     private static final double MELEE_RANGE = 2.0;
     private final MisakaSisterEntity sister;
-    private LivingEntity threat;
+    private @Nullable LivingEntity threat;
 
     public MisakaPersonalityCombatGoal(MisakaSisterEntity sister) {
         this.sister = sister;
@@ -103,7 +104,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
         }
     }
 
-    private LivingEntity findThreat() {
+    private @Nullable LivingEntity findThreat() {
         List<LivingEntity> nearby = sister.level().getEntitiesOfClass(
                 LivingEntity.class,
                 sister.getBoundingBox().inflate(THREAT_RANGE),
@@ -121,7 +122,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
         return null;
     }
 
-    private LivingEntity findIndifferentPlayer() {
+    private @Nullable LivingEntity findIndifferentPlayer() {
         return sister.level().getEntitiesOfClass(
                 Player.class,
                 sister.getBoundingBox().inflate(THREAT_RANGE),

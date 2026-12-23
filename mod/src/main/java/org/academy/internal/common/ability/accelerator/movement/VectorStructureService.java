@@ -1668,7 +1668,7 @@ public final class VectorStructureService {
         return SubLevelStructureRefs.isSubLevel(reference);
     }
 
-    private static StructureHit lookedAtStructure(ServerPlayer player, StructureRef reference, double range) {
+    private static @Nullable StructureHit lookedAtStructure(ServerPlayer player, StructureRef reference, double range) {
         if (!(player.level() instanceof ServerLevel level)) return null;
         var look = player.getLookAngle();
         if (look.lengthSqr() <= 1.0e-8) return null;
@@ -1705,7 +1705,7 @@ public final class VectorStructureService {
         return false;
     }
 
-    private static NativeStructureProjectionEntity projection(ServerLevel level, StructureRef reference, AABB area) {
+    private static @Nullable NativeStructureProjectionEntity projection(ServerLevel level, StructureRef reference, AABB area) {
         for (var entity : level.getEntitiesOfClass(NativeStructureProjectionEntity.class, area)) {
             if (!entity.isRemoved() && entity.viewState().reference().equals(reference)) return entity;
         }
@@ -1854,7 +1854,7 @@ public final class VectorStructureService {
         return regionBounds(positions, lift, 0.0, minimumY, maximumY, limits);
     }
 
-    static AABB regionBounds(List<BlockPos> positions, int lift, double clearance,
+    static @Nullable AABB regionBounds(List<BlockPos> positions, int lift, double clearance,
                              double minimumY, double maximumY, AABB limits) {
         Objects.requireNonNull(positions, "positions");
         if (positions.isEmpty()) return null;
@@ -1886,7 +1886,7 @@ public final class VectorStructureService {
                         Math.min(box.minZ - bounds.minZ, bounds.maxZ - box.maxZ)));
     }
 
-    static AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
+    static @Nullable AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
                              double trailingMargin, double minimumY, double maximumY, AABB limits) {
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
@@ -1907,7 +1907,7 @@ public final class VectorStructureService {
         return Mth.clamp(desired, -maximum, maximum);
     }
 
-    private static AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
+    private static @Nullable AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
         double sizeX = bounds.getXsize(), sizeY = bounds.getYsize(), sizeZ = bounds.getZsize();
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
@@ -1932,15 +1932,15 @@ public final class VectorStructureService {
         private final UUID controllerId;
         private final ProgramOrientationHandoff angularHandoff;
         private final Map<UUID, Long> impactTicks = new HashMap<>();
-        private final StructurePhysicsRegion region;
-        private final StructureTractionSession traction;
+        private final @Nullable StructurePhysicsRegion region;
+        private final @Nullable StructureTractionSession traction;
         private Stage stage = Stage.AWAITING_PHYSICS;
-        private StructurePhysicsLease lease;
+        private @Nullable StructurePhysicsLease lease;
         private long expiresAt;
         private Vec3 liftTarget = Vec3.ZERO;
         private Vec3 controlTarget = Vec3.ZERO;
         private KineticLiftProfile.@Nullable LiftTarget liftPlan;
-        private StructurePose holdPose;
+        private @Nullable StructurePose holdPose;
         private double liftStartY;
         private double stiffness;
         private double damping;

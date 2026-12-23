@@ -58,7 +58,7 @@ public final class PerceptionService {
         return true;
     }
 
-    public static int gain(MinecraftServer server, MisakaSisterRecord record, int amount) {
+    public static int gain(@Nullable MinecraftServer server, MisakaSisterRecord record, int amount) {
         if (!record.awakened || amount <= 0) {
             return 0;
         }

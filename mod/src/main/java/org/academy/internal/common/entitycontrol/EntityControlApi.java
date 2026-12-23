@@ -6,6 +6,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -439,13 +440,13 @@ public final class EntityControlApi {
     }
 
     static final class NumericAccessor {
-        private final Method getter;
-        private final Method setter;
-        private final Field field;
+        private final @Nullable Method getter;
+        private final @Nullable Method setter;
+        private final @Nullable Field field;
         private final String description;
         private final boolean readsVisibleHealth;
 
-        private NumericAccessor(Method getter, Method setter, Field field, String description) {
+        private NumericAccessor(@Nullable Method getter, @Nullable Method setter, @Nullable Field field, String description) {
             this.getter = getter;
             this.setter = setter;
             this.field = field;
@@ -498,7 +499,7 @@ public final class EntityControlApi {
             return new NumericAccessor(null, null, null, "vanilla");
         }
 
-        private static Field findPreferredField(Class<?> type, String[] fieldNames, int preferredIndex) {
+        private static @Nullable Field findPreferredField(Class<?> type, String[] fieldNames, int preferredIndex) {
             if (preferredIndex >= 0 && preferredIndex < fieldNames.length - 1) {
                 var preferred = findField(type, fieldNames[preferredIndex]);
                 if (preferred != null) return preferred;
@@ -510,7 +511,7 @@ public final class EntityControlApi {
             return null;
         }
 
-        private static Method findGetter(Class<?> type, String name) {
+        private static @Nullable Method findGetter(Class<?> type, String name) {
             for (var current = type; current != null; current = current.getSuperclass()) {
                 try {
                     var method = current.getDeclaredMethod(name);
@@ -522,7 +523,7 @@ public final class EntityControlApi {
             return null;
         }
 
-        private static Method findSetter(Class<?> type, String name) {
+        private static @Nullable Method findSetter(Class<?> type, String name) {
             for (var current = type; current != null; current = current.getSuperclass()) {
                 for (var method : current.getDeclaredMethods()) {
                     if (!method.getName().equals(name) || method.getParameterCount() != 1) continue;
@@ -533,7 +534,7 @@ public final class EntityControlApi {
             return null;
         }
 
-        private static Field findField(Class<?> type, String name) {
+        private static @Nullable Field findField(Class<?> type, String name) {
             var normalized = normalize(name);
             for (var current = type; current != null && current != LivingEntity.class;
                  current = current.getSuperclass()) {

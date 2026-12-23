@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Optional;
@@ -14,7 +15,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class HealthDamageObservations {
-    private static final ThreadLocal<ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
 
     private HealthDamageObservations() {}
 
@@ -291,7 +292,7 @@ public final class HealthDamageObservations {
         return true;
     }
 
-    private static Observation observation(LivingEntity subject, DamageSource source) {
+    private static @Nullable Observation observation(LivingEntity subject, DamageSource source) {
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
             if (observation.subject == subject) return observation.source == source ? observation : null;
@@ -317,7 +318,7 @@ public final class HealthDamageObservations {
         }
     }
 
-    public static DamageSource currentSource(LivingEntity subject) {
+    public static @Nullable DamageSource currentSource(LivingEntity subject) {
         if (provider.isHurtNotification(subject)) return null;
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
@@ -381,8 +382,8 @@ public final class HealthDamageObservations {
         boolean lifecycleCompleted, feedbackCompleted, notifyTaken, finishing;
         boolean deferredDeath, deathDeclared, skillKillDeclared;
         DamageContainer completion;
-        LivingDamageIntentEvent event;
-        LethalReceipt lethal;
+        @Nullable LivingDamageIntentEvent event;
+        @Nullable LethalReceipt lethal;
         Intent(float health, float absorption, float damage, boolean bypassAbsorption, boolean vectorProtected) {
             this.beforeHealth = health;
             this.beforeAbsorption = Float.isFinite(absorption) ? Math.max(0, absorption) : 0;

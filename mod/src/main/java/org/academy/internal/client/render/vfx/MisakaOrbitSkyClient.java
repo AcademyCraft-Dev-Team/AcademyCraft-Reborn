@@ -25,6 +25,7 @@ import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.common.world.level.block.entity.OrbitSkyHooks;
 import org.academy.internal.server.misaka.MisakaRelayOrbits;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class MisakaOrbitSkyClient {
@@ -41,7 +42,7 @@ public final class MisakaOrbitSkyClient {
     private static final Map<BlockPos, OrbitMark> ORBITS = new ConcurrentHashMap<>();
     private static final ItemStackRenderState CACHED_NORMAL = new ItemStackRenderState();
     private static final ItemStackRenderState CACHED_HYPER = new ItemStackRenderState();
-    private static ClientLevel itemCacheLevel;
+    private static @Nullable ClientLevel itemCacheLevel;
     private static boolean itemCacheReady;
     private static int pruneTicker;
 

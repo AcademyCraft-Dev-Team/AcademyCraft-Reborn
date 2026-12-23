@@ -1,5 +1,8 @@
 package org.academy.internal.common.structure.physics;
 
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.academy.internal.common.sublevel.SubLevelPhysicsUniverse;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -29,6 +32,22 @@ class NativePhysicsLifecycleTest {
             assertEquals(position, body.pose().position());
             body.applyImpulse(new PhysicsVector(3, 0, 0), origin.add(new PhysicsVector(0.5, 1, 0)));
             assertArrayEquals(new double[]{3, 0, 0, 0.5, 1, 0}, access.impulse);
+        }
+    }
+
+    @Test
+    void invalidInertiaDoesNotLeaveAnUninitializedSubLevel() {
+        var access = new FakeAccess();
+        try (var library = new NativePhysicsLibrary(access, () -> {})) {
+            var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
+            var universe = new SubLevelPhysicsUniverse(world);
+            var id = SubLevelId.random();
+            var pose = new PhysicsPose(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY);
+
+            assertThrows(IllegalStateException.class, () -> universe.add(id, pose, BOX));
+            assertFalse(universe.contains(id));
+            assertTrue(universe.motion(id).isEmpty());
+            assertTrue(access.states.isEmpty());
         }
     }
 
@@ -158,7 +177,7 @@ class NativePhysicsLifecycleTest {
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             var body = body(world);
-            var error = new AtomicReference<Throwable>();
+            var error = new AtomicReference<@Nullable Throwable>();
             var thread = new Thread(() -> {
                 try {
                     assertThrows(IllegalStateException.class, body::state);

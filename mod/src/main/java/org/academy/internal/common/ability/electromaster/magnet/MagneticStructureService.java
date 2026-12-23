@@ -282,7 +282,7 @@ public final class MagneticStructureService {
         return List.copyOf(kept);
     }
 
-    static AABB regionBounds(List<BlockPos> positions, double minimumY, double maximumY, AABB limits) {
+    static @Nullable AABB regionBounds(List<BlockPos> positions, double minimumY, double maximumY, AABB limits) {
         Objects.requireNonNull(positions, "positions");
         if (positions.isEmpty()) return null;
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
@@ -309,7 +309,7 @@ public final class MagneticStructureService {
                         Math.min(box.minZ - bounds.minZ, bounds.maxZ - box.maxZ)));
     }
 
-    static AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
+    static @Nullable AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
                              double trailingMargin, double minimumY, double maximumY, AABB limits) {
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
@@ -863,7 +863,7 @@ public final class MagneticStructureService {
         return Mth.clamp(desired, -maximum, maximum);
     }
 
-    private static AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
+    private static @Nullable AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
         double sizeX = bounds.getXsize(), sizeY = bounds.getYsize(), sizeZ = bounds.getZsize();
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
@@ -880,7 +880,7 @@ public final class MagneticStructureService {
                 && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
     }
 
-    private static NativeStructureProjectionEntity projection(ServerLevel level, StructureRef reference, AABB area) {
+    private static @Nullable NativeStructureProjectionEntity projection(ServerLevel level, StructureRef reference, AABB area) {
         for (var entity : level.getEntitiesOfClass(NativeStructureProjectionEntity.class, area)) {
             if (!entity.isRemoved() && entity.viewState().reference().equals(reference)) return entity;
         }

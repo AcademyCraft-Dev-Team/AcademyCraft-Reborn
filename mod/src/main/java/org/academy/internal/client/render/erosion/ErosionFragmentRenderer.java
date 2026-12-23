@@ -20,6 +20,7 @@ import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.erosion.ZombieErosion;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
     private static final class FrozenBody {
         final List<MaterialSurface.FrozenFace> faces;
         final EntityVisualSnapshot original;
-        EntityVisualSnapshot cold;
+        @Nullable EntityVisualSnapshot cold;
         FrozenBody(List<MaterialSurface.FrozenFace> faces, EntityVisualSnapshot original) {
             this.faces = faces;
             this.original = original;

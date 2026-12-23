@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.accelerator.reflection.compat;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -55,7 +56,7 @@ public final class VectorDefenseFeedbackTickets {
         if (defender != null) TICKETS.remove(defender.getUUID());
     }
 
-    private static Ticket validTicket(ServerPlayer defender) {
+    private static @Nullable Ticket validTicket(ServerPlayer defender) {
         if (defender == null) return null;
         var ticket = TICKETS.get(defender.getUUID());
         if (ticket == null) return null;

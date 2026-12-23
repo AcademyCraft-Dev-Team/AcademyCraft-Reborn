@@ -160,8 +160,8 @@ public final class TemporalPlayerTickGameTests {
         private final ServerPlayer reference;
         @Nullable
         private TemporalFieldLease lease;
-        private ReactionSlowdown reactionA;
-        private ReactionSlowdown reactionB;
+        private @Nullable ReactionSlowdown reactionA;
+        private @Nullable ReactionSlowdown reactionB;
         private int controlledTicks;
         private int controlledPlayTime;
         private int referencePlayTime;

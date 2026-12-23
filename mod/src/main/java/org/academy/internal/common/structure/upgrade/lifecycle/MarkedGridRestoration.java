@@ -33,6 +33,7 @@ import org.academy.internal.common.structure.upgrade.control.StructureRestSuppor
 import org.academy.internal.common.sublevel.SubLevelCaptureService;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.sublevel.TargetedChunkDurability;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
@@ -353,7 +354,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         return metadata;
     }
 
-    private static ServerPlayer player(Access access) {
+    private static @Nullable ServerPlayer player(Access access) {
         return access.actor().ownerId().map(id -> access.host().getServer().getPlayerList().getPlayer(id)).orElse(null);
     }
 
@@ -369,7 +370,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 || org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap.INTERACTIONS.restorationBusy(access.host(), access.reference());
     }
 
-    private static Plan plan(Access access, boolean administrative) {
+    private static @Nullable Plan plan(Access access, boolean administrative) {
         var host = access.host();
         var target = target(host, access.reference()).orElse(null);
         var backend = StructureBackendRouter.orientationAccess(host, access.reference()).orElse(null);
@@ -405,7 +406,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         return null;
     }
 
-    private static OrientationBackendAccess.Body administrativeBody(Access access) {
+    private static OrientationBackendAccess.@Nullable Body administrativeBody(Access access) {
         var runtime = org.academy.internal.common.sublevel.SubLevelServer.runtime(access.host()).orElse(null);
         var id = new org.academy.internal.common.sublevel.SubLevelId(access.reference().id());
         var source = runtime == null ? null : runtime.get(id).orElse(null);
@@ -495,7 +496,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         return progress(published, Phase.RESTORED, StructureOperation.Status.COMPLETED, "restored");
     }
 
-    private static StructureTransactionJournal.Record record(Access access, StructureProvenance.@org.jspecify.annotations.Nullable Metadata metadata, Plan plan, CompoundTag sourceEvidence) {
+    private static StructureTransactionJournal.Record record(Access access, StructureProvenance.@Nullable Metadata metadata, Plan plan, CompoundTag sourceEvidence) {
         var cells = new ArrayList<StructureTransactionJournal.Cell>();
         for (var cell : plan.cells()) {
             var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, access.host().registryAccess());
@@ -574,12 +575,12 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 record.cells().size(), phase == Phase.RESTORED ? record.cells().size() : 0));
     }
 
-    private static <T> StructureOperation.Result<T> result(StructureOperation.Status status, String detail, UUID id, T value) {
+    private static <T> StructureOperation.Result<T> result(StructureOperation.Status status, String detail, @Nullable UUID id, @Nullable T value) {
         return new StructureOperation.Result<>(status, detail, Optional.ofNullable(id), Optional.ofNullable(value));
     }
     private static <T> StructureOperation.Result<T> failure(StructureOperation.Status status, String detail) { return result(status, detail, null, null); }
 
-    private static Registry registry(MinecraftServer server) {
+    private static @Nullable Registry registry(MinecraftServer server) {
         if (SERVERS.containsKey(server)) return SERVERS.get(server);
         try {
             var journal = StructureTransactionJournal.atomicOnly(server.getWorldPath(LevelResource.ROOT).resolve("data/academy/marked_restoration"));

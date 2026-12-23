@@ -15,12 +15,13 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class FlowSenseClient {
     private static final FlowObservationCache CACHE = new FlowObservationCache();
     private static final FlowSenseRenderer RENDERER = new FlowSenseRenderer();
-    private static ClientLevel level;
+    private static @Nullable ClientLevel level;
     private static long ticks;
     public static void init() { }
     public static int markerCount() { return CACHE.size(); }

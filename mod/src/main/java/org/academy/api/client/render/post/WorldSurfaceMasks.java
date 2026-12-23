@@ -40,9 +40,9 @@ public final class WorldSurfaceMasks {
 
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
     private static List<DirectionalArea> areas = List.of();
-    private static TextureTarget transparent, entities, selected;
-    private static FeatureRenderDispatcher dispatcher;
-    private static RenderBuffers buffers;
+    private static @Nullable TextureTarget transparent, entities, selected;
+    private static @Nullable FeatureRenderDispatcher dispatcher;
+    private static @Nullable RenderBuffers buffers;
     private static @Nullable TranslucentDraw translucent;
     private static boolean ready;
     private static boolean maskPassActive;

@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayDeque;
@@ -72,7 +73,7 @@ public final class ChunkMapViewService {
     private static final class ViewSession {
         private final UUID player;
         private ResourceKey<Level> dimension;
-        private ChunkLeapRegion region;
+        private @Nullable ChunkLeapRegion region;
         private int epoch;
         private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
 
@@ -199,7 +200,7 @@ public final class ChunkMapViewService {
         }
     }
 
-    private static ChunkLeapRegion intersect(ChunkLeapRegion a, ChunkLeapRegion b) {
+    private static @Nullable ChunkLeapRegion intersect(ChunkLeapRegion a, ChunkLeapRegion b) {
         if (!a.dimension().equals(b.dimension())) return null;
         var minX = Math.max(a.minChunkX(), b.minChunkX());
         var minZ = Math.max(a.minChunkZ(), b.minChunkZ());

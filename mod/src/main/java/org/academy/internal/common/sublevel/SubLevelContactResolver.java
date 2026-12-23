@@ -11,6 +11,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.StructureContactResolver;
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -141,7 +142,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     public static Vec3 carry(Level host, Entity entity, StructurePose previousPose, StructurePose currentPose,
-                             List<AABB> localBoxes, Set<Entity> applied, Limits limits) {
+                             List<AABB> localBoxes, Set<Entity> applied, @Nullable Limits limits) {
         if (entity == null || entity.isRemoved() || entity.noPhysics || entity.isPassenger()
                 || entity.isSpectator() || !entity.isAlive()) return Vec3.ZERO;
         if (applied.contains(entity)) return Vec3.ZERO;

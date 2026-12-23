@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.projectile.ThrownCoin;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -105,7 +106,7 @@ public class CoinItem extends Item {
             );
         }
 
-        private static InteractionHand findHeldCoin(Player player) {
+        private static @Nullable InteractionHand findHeldCoin(Player player) {
             for (var hand : InteractionHand.values()) {
                 if (player.getItemInHand(hand).is(Items.COIN.get())) return hand;
             }

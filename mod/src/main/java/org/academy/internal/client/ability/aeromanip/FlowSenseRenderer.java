@@ -19,6 +19,7 @@ import org.academy.AcademyCraft;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
@@ -36,12 +37,12 @@ public final class FlowSenseRenderer implements AutoCloseable {
                     .addAttribute("Color", GpuFormat.RGBA8_UNORM).addAttribute("MarkerSize", GpuFormat.R32_FLOAT).build())
             .withPrimitiveTopology(PrimitiveTopology.QUADS).withCull(false)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
-    private ByteBuffer bytes;
-    private GpuBuffer quad;
-    private MappableRingBuffer vertices, uniform;
+    private @Nullable ByteBuffer bytes;
+    private @Nullable GpuBuffer quad;
+    private @Nullable MappableRingBuffer vertices, uniform;
     private long lastNanos, prepareNanos, uploadNanos, frames;
     private int drawn;
-    private com.mojang.renderpearl.api.commands.GpuQueryPool profile;
+    private com.mojang.renderpearl.api.commands.@Nullable GpuQueryPool profile;
     private int profileSlots;
 
     public void beginGpuProfile() {

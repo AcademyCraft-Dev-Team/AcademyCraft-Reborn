@@ -28,11 +28,12 @@ import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
 public final class EntityDeathRuntime {
-    private static final ThreadLocal<Attempt> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Attempt> ACTIVE = new ThreadLocal<>();
     private static final WeakIdentitySet<LivingEntity> COMPLETED = new WeakIdentitySet<>();
     private static final WeakIdentitySet<LivingEntity> VANILLA_DEATH_OBSERVED = new WeakIdentitySet<>();
 
@@ -254,7 +255,7 @@ public final class EntityDeathRuntime {
         HealthLossGuards.maintenance(target, () -> EntityControlApi.forceSetTrueHealth(target, 0));
     }
 
-    private static Attempt attempt(LivingEntity target) {
+    private static @Nullable Attempt attempt(LivingEntity target) {
         for (var attempt = ACTIVE.get(); attempt != null; attempt = attempt.previous) {
             if (attempt.target == target) return attempt;
         }
@@ -264,7 +265,7 @@ public final class EntityDeathRuntime {
     private static final class Attempt {
         private final LivingEntity target;
         private final DamageSource source;
-        private final LivingEntity credit;
+        private final @Nullable LivingEntity credit;
         private final Component message;
         private final Attempt previous;
         private boolean accepted;

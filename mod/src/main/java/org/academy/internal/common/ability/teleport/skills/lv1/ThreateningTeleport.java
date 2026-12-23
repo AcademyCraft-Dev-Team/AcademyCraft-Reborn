@@ -133,7 +133,7 @@ public final class ThreateningTeleport extends Skill {
         public static final String KEY_NAME_START = SkillNames.THREATENING_TELEPORT + "_start";
         public static final String KEY_NAME_END = SkillNames.THREATENING_TELEPORT + "_end";
         public static Config CONFIG = new Config();
-        private static TargetContext currentContext;
+        private static @Nullable TargetContext currentContext;
 
         private static void start() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.THREATENING_TELEPORT.get())) {
@@ -190,7 +190,7 @@ public final class ThreateningTeleport extends Skill {
                 }
             }
 
-            private LivingEntity updateTarget() {
+            private @Nullable LivingEntity updateTarget() {
                 var target = TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
                 targetEntityId = target == null ? -1 : target.getId();
                 return target;

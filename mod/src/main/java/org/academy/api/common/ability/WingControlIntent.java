@@ -2,6 +2,7 @@ package org.academy.api.common.ability;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import org.jspecify.annotations.Nullable;
 
 public record WingControlIntent(int buttons, float yaw, float pitch, float remainingMomentum) {
     public static final StreamCodec<ByteBuf, WingControlIntent> CODEC =
@@ -34,7 +35,7 @@ public record WingControlIntent(int buttons, float yaw, float pitch, float remai
     public boolean has(int button) { return (buttons & button) != 0; }
 
     public static final class Sender {
-        private WingControlIntent previous;
+        private @Nullable WingControlIntent previous;
         private long lastNanos;
         public boolean shouldSend(WingControlIntent input, long nowNanos) {
             if (previous != null && nowNanos == lastNanos) return false;
@@ -52,7 +53,7 @@ public record WingControlIntent(int buttons, float yaw, float pitch, float remai
 
     public static final class Mailbox {
         private long sequence = -1, receivedNanos;
-        private WingControlIntent held;
+        private @Nullable WingControlIntent held;
         public boolean accept(long incomingSequence, WingControlIntent input, long nowNanos) {
             if (incomingSequence <= sequence) return false;
             sequence = incomingSequence;

@@ -15,6 +15,7 @@ import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.api.common.energy.AcademyEnergyItem;
 import org.academy.api.common.wireless.WirelessUser;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -174,11 +175,11 @@ public final class EnergyChargeHelper {
         return found;
     }
 
-    public static boolean chargeBlock(Level level, BlockPos pos, Direction side) {
+    public static boolean chargeBlock(Level level, BlockPos pos, @Nullable Direction side) {
         return chargeBlock(level, pos, side, Integer.MAX_VALUE);
     }
 
-    public static boolean chargeBlock(Level level, BlockPos pos, Direction side, int output) {
+    public static boolean chargeBlock(Level level, BlockPos pos, @Nullable Direction side, int output) {
         if (charge(level.getCapability(Capabilities.Energy.BLOCK, pos, side), output) > 0) return true;
         if (side == null) {
             for (var direction : Direction.values()) {

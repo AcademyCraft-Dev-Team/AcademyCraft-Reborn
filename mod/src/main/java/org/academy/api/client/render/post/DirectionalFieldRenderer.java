@@ -25,6 +25,7 @@ import org.academy.api.common.util.DirectionalArea;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 
 import java.util.List;
@@ -41,8 +42,8 @@ public final class DirectionalFieldRenderer {
     private static final RenderPipeline SURFACE = pipeline("directional_field_surface", MAXIMUM);
     private static final RenderPipeline VOLUME = pipeline("directional_field_volume", MAXIMUM);
     private static final RenderPipeline COMPOSITE = pipeline("directional_field_composite", BlendFunction.TRANSLUCENT);
-    private static GpuBuffer uniforms;
-    private static TextureTarget surface, volume;
+    private static @Nullable GpuBuffer uniforms;
+    private static @Nullable TextureTarget surface, volume;
     private static long renderedFrames;
 
     private record ScreenRect(int x, int y, int width, int height) {
@@ -192,7 +193,7 @@ public final class DirectionalFieldRenderer {
         return new ScreenRect(x, y, Math.max(0, x1 - x), Math.max(0, y1 - y));
     }
 
-    private static void draw(GpuTextureView output, RenderPipeline pipeline, ScreenRect bounds) {
+    private static void draw(GpuTextureView output, RenderPipeline pipeline, @Nullable ScreenRect bounds) {
         if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
         var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         var bindings = List.of(

@@ -100,7 +100,7 @@ public final class ProgramConfigurationPorts {
         }
     }
 
-    private static ProgramValueType valueType(Object configuration, RecordComponent component) {
+    private static @Nullable ProgramValueType valueType(Object configuration, RecordComponent component) {
         var javaType = component.getType();
         if (javaType == byte.class || javaType == Byte.class
                 || javaType == short.class || javaType == Short.class
@@ -115,7 +115,7 @@ public final class ProgramConfigurationPorts {
         return numeric == null ? ProgramValueTypes.TEXT : numeric;
     }
 
-    private static ProgramValueType numericKind(Object configuration) {
+    private static @Nullable ProgramValueType numericKind(Object configuration) {
         for (var component : configuration.getClass().getRecordComponents()) {
             if (!component.getName().equals("kind")) continue;
             try {

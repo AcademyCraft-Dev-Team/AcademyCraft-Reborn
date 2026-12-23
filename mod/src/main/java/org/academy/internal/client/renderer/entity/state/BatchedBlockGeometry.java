@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -183,7 +184,7 @@ final class BatchedBlockGeometry {
                 quad.direction(), quad.materialInfo(), quad.bakedNormals(), colors);
     }
 
-    record LightQuad(BakedQuad quad, boolean ambientOcclusion, Direction flatFace) {}
+    record LightQuad(BakedQuad quad, boolean ambientOcclusion, @Nullable Direction flatFace) {}
     record Cell(BlockPos position, ChunkSectionLayer layer, List<BakedQuad> quads, List<LightQuad> lightQuads) {}
     record Batch(List<Cell> cells, Set<BlockPos> positions) {}
 }

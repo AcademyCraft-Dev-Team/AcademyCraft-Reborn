@@ -39,7 +39,7 @@ public final class InputSystem {
     public static final int SIDE_RIGHT = 2;
 
     private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
-    private static final ThreadLocal<RawInputScope> RAW_INPUT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable RawInputScope> RAW_INPUT = new ThreadLocal<>();
     private static final Map<String, KeyBinding> KEY_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, MaintainedBinding> MAINTAINED_BINDINGS = new HashMap<>();
     private static final Map<String, BooleanSupplier> EXCLUSIVE_BINDINGS = new LinkedHashMap<>();

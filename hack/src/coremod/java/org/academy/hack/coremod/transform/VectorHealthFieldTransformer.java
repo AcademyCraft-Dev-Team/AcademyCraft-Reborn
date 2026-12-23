@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
@@ -73,7 +74,7 @@ final class VectorHealthFieldTransformer {
         return changed;
     }
 
-    private static AbstractInsnNode previousCode(AbstractInsnNode instruction) {
+    private static @Nullable AbstractInsnNode previousCode(AbstractInsnNode instruction) {
         var previous = instruction.getPrevious();
         while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
         return previous;

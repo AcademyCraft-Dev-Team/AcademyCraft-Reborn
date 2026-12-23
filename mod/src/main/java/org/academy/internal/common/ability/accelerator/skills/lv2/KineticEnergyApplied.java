@@ -985,8 +985,8 @@ public class KineticEnergyApplied extends Skill {
         private final @Nullable ProgramProjection projection;
         private final ResourceKey<Level> dimension;
         private final StructureDamage.Request request;
-        private StructureDamage.ActiveActor authority;
-        private UUID operation;
+        private StructureDamage.@Nullable ActiveActor authority;
+        private @Nullable UUID operation;
 
         private BreakTask(ResourceKey<Level> dimension, Vec3 center, float radius, int impactLevel, boolean dropBlocks,
                           @Nullable ProgramProjection projection) {
@@ -1116,7 +1116,7 @@ public class KineticEnergyApplied extends Skill {
             LAST_IMPACT_TRIGGER_TICKS.remove(player.getUUID());
         }
 
-        private static LivingEntity augmentingActor(DamageSource source, LivingEntity target) {
+        private static @Nullable LivingEntity augmentingActor(DamageSource source, LivingEntity target) {
             if (ReflectedSkillDamageSource.isReflected(source)) return null;
             if (source instanceof SkillDamageSource skillSource
                     && skillSource.getSkill() == Skills.KINETIC_ENERGY_APPLIED.get()) return null;

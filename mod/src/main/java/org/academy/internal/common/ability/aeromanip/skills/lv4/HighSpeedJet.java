@@ -65,6 +65,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -213,7 +214,7 @@ public final class HighSpeedJet extends Skill {
         public static final String KEY_NAME_LAUNCH_STRUCTURE =
                 SkillNames.HIGH_SPEED_JET + "_launch_structure";
         public static Config CONFIG = new Config();
-        private static PlacementContext placementContext;
+        private static @Nullable PlacementContext placementContext;
 
         private Client() {
         }
@@ -567,8 +568,8 @@ public final class HighSpeedJet extends Skill {
             return tryPlaceNozzle(player, target, temporary, costMultiplier, null);
         }
 
-        private static HighSpeedJetNozzle tryPlaceNozzle(ServerPlayer player, PlacementTarget target,
-                boolean temporary, float costMultiplier, @org.jspecify.annotations.Nullable ProgramProjection projection) {
+        private static @Nullable HighSpeedJetNozzle tryPlaceNozzle(ServerPlayer player, PlacementTarget target,
+                boolean temporary, float costMultiplier, @Nullable ProgramProjection projection) {
             var level = projection == null ? player.level() : projection.level();
             if (!Skills.HIGH_SPEED_JET.get().isEnabled(player)
                     || target == null) return null;
@@ -726,12 +727,12 @@ public final class HighSpeedJet extends Skill {
         return direction.normalize();
     }
 
-    private static PlacementTarget resolvePlacementTarget(Player player, float partialTick) {
+    private static @Nullable PlacementTarget resolvePlacementTarget(Player player, float partialTick) {
         if (player == null) return null;
         return resolvePlacementTarget(player, partialTick, player.getEyePosition(partialTick), player.getViewVector(partialTick));
     }
 
-    private static PlacementTarget resolvePlacementTarget(Player player, float partialTick, Vec3 eye, Vec3 look) {
+    private static @Nullable PlacementTarget resolvePlacementTarget(Player player, float partialTick, Vec3 eye, Vec3 look) {
         if (look.lengthSqr() <= 1.0e-8) return null;
         var end = eye.add(look.normalize().scale(PLACEMENT_RANGE));
         var blockHit = player.level().clip(new ClipContext(
@@ -779,7 +780,7 @@ public final class HighSpeedJet extends Skill {
     private sealed interface PlacementTarget permits BlockPlacement, EntityPlacement, StructurePlacement {
     }
 
-    private record StructurePlacement(@org.jspecify.annotations.Nullable StructureHit hit) implements PlacementTarget {
+    private record StructurePlacement(@Nullable StructureHit hit) implements PlacementTarget {
     }
 
     private record BlockPlacement(BlockPos pos, Direction face) implements PlacementTarget {

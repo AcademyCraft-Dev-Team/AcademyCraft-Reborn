@@ -14,6 +14,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -259,7 +260,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         return body;
     }
 
-    private static Entry owned(Registry registry, StructureOperation.Context context, UUID control, UUID operation) {
+    private static @Nullable Entry owned(Registry registry, StructureOperation.Context context, UUID control, UUID operation) {
         var entry = registry == null ? null : registry.receipts.get(operation);
         return entry != null && entry.context.equals(context) && entry.binding.controlId().equals(control) ? entry : null;
     }
@@ -317,7 +318,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         Plan plan;
         final Optional<SpinRequest> spin;
         final long createdTick;
-        OrientationSession session;
+        @Nullable OrientationSession session;
         boolean brakeQueued;
         StructureOperation.Result<Snapshot> result;
         int finishedAt = -1;
@@ -338,7 +339,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         final long sequence;
         final double seconds;
         final int[] cells;
-        OrientationWorldSnapshot world;
+        @Nullable OrientationWorldSnapshot world;
 
         Substep(Entry entry, OrientationBackendAccess.Body body, long sequence, double seconds, int[] cells) {
             this.entry = entry; this.body = body; this.sequence = sequence; this.seconds = seconds; this.cells = cells;

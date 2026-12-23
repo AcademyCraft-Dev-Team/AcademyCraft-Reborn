@@ -187,7 +187,7 @@ public final class EntityRadarThumbnailRenderer {
             extends PictureInPictureRenderer<ThumbnailState> {
         private final EntityRenderDispatcher dispatcher =
                 Minecraft.getInstance().getEntityRenderDispatcher();
-        private LivingEntity cachedPrototype;
+        private @Nullable LivingEntity cachedPrototype;
 
         @Override
         public Class<ThumbnailState> getRenderStateClass() {

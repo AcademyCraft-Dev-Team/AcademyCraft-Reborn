@@ -15,6 +15,7 @@ import org.academy.api.client.renderer.LineBoxRenderer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -25,7 +26,7 @@ import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensi
 
 @EventBusSubscriber(value = Dist.CLIENT)
 public final class ZeroDimensionTransferClient {
-    private static State state;
+    private static @Nullable State state;
     private static long receivedAt;
     private static boolean initialized;
     private static boolean awaitingOpen;

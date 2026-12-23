@@ -21,6 +21,7 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeCat
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -54,7 +55,7 @@ public final class ProgramConfigurationOptions {
     private ProgramConfigurationOptions() {
     }
 
-    public static JsonElement defaultsForConnection(
+    public static @Nullable JsonElement defaultsForConnection(
             ProgramEditorNodeCatalog catalog, ProgramEditorNodeCatalog.Entry entry,
             ProgramValueType anchorType, boolean anchorInput
     ) {
@@ -81,7 +82,7 @@ public final class ProgramConfigurationOptions {
 
     public static int connectionScore(
             ProgramEditorNodeCatalog catalog, ProgramEditorNodeCatalog.Entry entry,
-            JsonElement configuration,
+            @Nullable JsonElement configuration,
             ProgramValueType anchorType, boolean anchorInput
     ) {
         if (configuration == null) return 2;

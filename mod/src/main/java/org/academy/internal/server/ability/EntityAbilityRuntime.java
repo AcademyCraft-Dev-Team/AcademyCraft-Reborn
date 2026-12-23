@@ -22,6 +22,7 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.*;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -39,7 +40,7 @@ public final class EntityAbilityRuntime {
 
     public static void install() {
         EntityAbilityService.registerProvider(EntityTypes.MISAKA_SISTER.get(), new AbilityActorProvider() {
-            public AbilityActorState state(LivingEntity actor) {
+            public @Nullable AbilityActorState state(LivingEntity actor) {
                 var sister = (MisakaSisterEntity) actor;
                 var record = sister.rosterRecord().orElse(null);
                 if (record == null) return null;
@@ -118,7 +119,7 @@ public final class EntityAbilityRuntime {
             public double range() { return range; }
             public boolean requiresTarget() { return kind < 2; }
             public boolean permanent() { return kind == 3; }
-            public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request, Predicate<LivingEntity> allowed) {
+            public @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request, Predicate<LivingEntity> allowed) {
                 switch (kind) {
                     case 0 -> ElectromasterActions.fireArc(actor, request.target(), allowed);
                     case 1 -> ElectromasterActions.fireLance(actor, request.target(), allowed);

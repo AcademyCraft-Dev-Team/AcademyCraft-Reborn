@@ -14,6 +14,7 @@ import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
@@ -53,7 +54,7 @@ public final class MisakaNetManageSupport {
         }
     }
 
-    public static MisakaNetManageDataPacket buildManagePage(
+    public static @Nullable MisakaNetManageDataPacket buildManagePage(
             ServerPlayer player,
             UUID misakaUuid,
             int pageIndex

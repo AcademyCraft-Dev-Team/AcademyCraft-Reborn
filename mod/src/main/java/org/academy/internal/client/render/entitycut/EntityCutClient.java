@@ -29,6 +29,7 @@ import org.academy.api.client.render.entitycut.physics.CollisionWorld;
 import org.academy.api.client.render.entitycut.physics.FragmentBody;
 import org.academy.api.common.effect.EntityCutEffectRequest;
 import org.academy.internal.common.network.EntityCutEffectPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -49,7 +50,7 @@ public final class EntityCutClient {
     private static final Map<UUID, Effect> ACTIVE = new LinkedHashMap<>();
     private static final Map<UUID, Long> FINISHED = new HashMap<>();
     private static final Map<UUID, RetainedTarget> RETAINED = new LinkedHashMap<>();
-    private static ClientLevel scene;
+    private static @Nullable ClientLevel scene;
     private static long prepared, committed, renderedFrames;
     private static int lastCapTriangles, lastInputTriangles, lastOutputTriangles, lastOmittedSubmissions;
     private static long collisionContacts;
@@ -371,9 +372,9 @@ public final class EntityCutClient {
 
     private static final class Pending {
         final EntityCutEffectRequest request;
-        EntityVisualSnapshot snapshot;
-        LivingEntity target;
-        EntityCutEffectRequest commit;
+        @Nullable EntityVisualSnapshot snapshot;
+        @Nullable LivingEntity target;
+        @Nullable EntityCutEffectRequest commit;
         Pending(EntityCutEffectRequest request) { this.request = request; }
     }
 

@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.accelerator.vector.VectorOperationRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -77,7 +78,7 @@ public final class VectorProjectileTargeting {
         return owner == candidate || owner != null && owner.getUUID().equals(candidate.getUUID());
     }
 
-    private static Entity validReplacement(Projectile projectile, Entity candidate) {
+    private static @Nullable Entity validReplacement(Projectile projectile, Entity candidate) {
         return candidate != null && candidate.isAlive() && candidate != projectile.getOwner()
                 ? candidate : null;
     }
@@ -125,7 +126,7 @@ public final class VectorProjectileTargeting {
                 || type == long.class || type == Long.class;
     }
 
-    private static Object converted(Class<?> type, Entity replacement) {
+    private static @Nullable Object converted(Class<?> type, Entity replacement) {
         if (Entity.class.isAssignableFrom(type)) {
             return replacement == null || type.isInstance(replacement) ? replacement : null;
         }

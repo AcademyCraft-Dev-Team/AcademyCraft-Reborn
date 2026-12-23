@@ -1,6 +1,7 @@
 package org.academy.api.server.entity;
 
 import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -19,7 +20,7 @@ public final class CombatHealthAdapters {
         ADAPTERS.add(adapter);
     }
 
-    public static CombatHealthAdapter resolve(LivingEntity subject) {
+    public static @Nullable CombatHealthAdapter resolve(LivingEntity subject) {
         CombatHealthAdapter selected = null;
         for (var adapter : ADAPTERS) if (supports(adapter, subject)) {
             if (selected != null) return null;
@@ -39,7 +40,7 @@ public final class CombatHealthAdapters {
         catch (RuntimeException | LinkageError failure) { failed(adapter, failure); return Float.NaN; }
     }
 
-    public static Boolean write(CombatHealthAdapter adapter, LivingEntity subject, float value) {
+    public static @Nullable Boolean write(CombatHealthAdapter adapter, LivingEntity subject, float value) {
         try { return adapter.writeCurrent(subject, value); }
         catch (RuntimeException | LinkageError failure) { failed(adapter, failure); return null; }
     }

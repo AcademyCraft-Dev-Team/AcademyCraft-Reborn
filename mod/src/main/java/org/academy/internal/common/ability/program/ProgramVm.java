@@ -67,7 +67,7 @@ public final class ProgramVm {
             this(program, new HashMap<>(), List.of(), null);
         }
 
-        Session(CompiledProgram program, ProgramInvocationContext invocation) {
+        Session(CompiledProgram program, @Nullable ProgramInvocationContext invocation) {
             this(program, new HashMap<>(), List.of(), invocation == null || invocation.blockEvent().isEmpty()
                     ? null : new ProgramVmContext.PackageFrame(invocation.eventArguments()));
         }

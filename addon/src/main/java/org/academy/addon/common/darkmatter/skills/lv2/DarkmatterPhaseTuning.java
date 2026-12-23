@@ -35,6 +35,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -143,8 +144,8 @@ public final class DarkmatterPhaseTuning extends Skill {
         private static final String LEGACY_KEY_BETA_PRESS = AddonSkillNames.DARKMATTER_PHASE_TUNING + "_beta_press";
         private static final String LEGACY_KEY_BETA_RELEASE = AddonSkillNames.DARKMATTER_PHASE_TUNING + "_beta_release";
         public static Config CONFIG = new Config();
-        private static Direction activeDirection;
-        private static WeakReference<ClientLevel> targetLevel = new WeakReference<>(null);
+        private static @Nullable Direction activeDirection;
+        private static WeakReference<@Nullable ClientLevel> targetLevel = new WeakReference<>(null);
         private static int targetPercent = -1;
 
         private Client() {

@@ -16,6 +16,7 @@ import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -447,7 +448,7 @@ class AeromanipProgramExecutionBridgeTest {
                 float power,
                 AeromanipChargeTier chargeTier,
                 float chargeCostMultiplier,
-                ProgramDirection planeDirection,
+                @Nullable ProgramDirection planeDirection,
                 AeromanipProgramNodeCatalog.BladePlaneMode planeMode
         ) {
             return action("cut:" + origin.x() + "," + origin.y() + "," + origin.z()
@@ -474,7 +475,7 @@ class AeromanipProgramExecutionBridgeTest {
         public int ownedJetNozzleCount(
                 ProgramWorldPosition center,
                 double radius,
-                ProgramDirection direction
+                @Nullable ProgramDirection direction
         ) {
             return direction == null ? 4 : 3;
         }
@@ -510,8 +511,8 @@ class AeromanipProgramExecutionBridgeTest {
         @Override
         public StructureOperation moveStructure(
                 ProgramStructureControl control,
-                ProgramWorldPosition target,
-                ProgramStructureAnchor anchor,
+                @Nullable ProgramWorldPosition target,
+                @Nullable ProgramStructureAnchor anchor,
                 double seconds
         ) {
             throw new UnsupportedOperationException();
@@ -520,7 +521,7 @@ class AeromanipProgramExecutionBridgeTest {
         @Override
         public StructureOperation rotateStructure(
                 ProgramStructureControl control,
-                ProgramStructurePose pose
+                @Nullable ProgramStructurePose pose
         ) {
             throw new UnsupportedOperationException();
         }
@@ -543,7 +544,7 @@ class AeromanipProgramExecutionBridgeTest {
         @Override
         public StructureOperation staticizeStructure(
                 ProgramStructureReference structure,
-                ProgramBlockPosition target
+                @Nullable ProgramBlockPosition target
         ) {
             throw new UnsupportedOperationException();
         }

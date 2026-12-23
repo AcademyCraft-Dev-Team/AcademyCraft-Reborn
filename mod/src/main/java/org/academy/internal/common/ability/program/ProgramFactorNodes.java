@@ -12,6 +12,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -521,7 +522,7 @@ public final class ProgramFactorNodes {
             };
         }
 
-        private static Entity findEntity(ServerPlayer actor, java.util.UUID id) {
+        private static @Nullable Entity findEntity(ServerPlayer actor, java.util.UUID id) {
             var local = actor.level().getEntity(id);
             if (local != null) return local;
             if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)) return null;

@@ -19,9 +19,9 @@ import java.lang.invoke.MethodType;
 
 public final class TrueDamageCompatibility {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final ThreadLocal<HurtProbe> HURT_PROBE = new ThreadLocal<>();
-    private static final ThreadLocal<DeathAttempt> DEATH_ATTEMPT = new ThreadLocal<>();
-    private static final MethodHandle VANILLA_DIE = resolveVanillaDie();
+    private static final ThreadLocal<@Nullable HurtProbe> HURT_PROBE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable DeathAttempt> DEATH_ATTEMPT = new ThreadLocal<>();
+    private static final @Nullable MethodHandle VANILLA_DIE = resolveVanillaDie();
     private static final ClassValue<Boolean> CUSTOM_HURT_SERVER = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {

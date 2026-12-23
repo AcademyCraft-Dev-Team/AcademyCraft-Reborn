@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramN
 import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
@@ -203,7 +204,7 @@ final class ProgramCompilationCache {
         return true;
     }
 
-    private GraphUse inspectGraph(ProgramGraph graph) {
+    private @Nullable GraphUse inspectGraph(ProgramGraph graph) {
         long result = 128L + graph.nodes().size() * 128L + graph.edges().size() * 128L;
         var nodes = new ArrayList<NodeKey>();
         for (var node : graph.nodes()) {

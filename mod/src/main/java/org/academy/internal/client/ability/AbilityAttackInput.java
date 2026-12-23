@@ -14,7 +14,7 @@ import org.misaka.MisakaNetworkClient;
 import java.lang.ref.WeakReference;
 
 public final class AbilityAttackInput {
-    private static WeakReference<LocalPlayer> inputPlayer = new WeakReference<>(null);
+    private static WeakReference<@Nullable LocalPlayer> inputPlayer = new WeakReference<>(null);
     private static InputConstants.@Nullable Key heldKey;
     private static InputConstants.@Nullable Key pendingKey;
 

@@ -730,7 +730,7 @@ public final class NativeStructureRuntime implements StructureBackend {
         private final UUID runtimeId = UUID.randomUUID();
         private final NativeStructureViewCache viewCache = new NativeStructureViewCache();
         private final NativeStructurePoseHistory poseHistory = new NativeStructurePoseHistory();
-        private NativeStructureProjectionEntity projection;
+        private @Nullable NativeStructureProjectionEntity projection;
         private @Nullable StructurePose lastCarryPose;
         private StructurePresentationStatus presentation = StructurePresentationStatus.NOT_ACTIVE;
         private long geometryRevision;

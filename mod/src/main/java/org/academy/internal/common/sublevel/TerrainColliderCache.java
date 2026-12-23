@@ -14,6 +14,7 @@ import org.academy.internal.common.structure.physics.PhysicsPose;
 import org.academy.internal.common.structure.physics.PhysicsQuaternion;
 import org.academy.internal.common.structure.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,7 +49,7 @@ public final class TerrainColliderCache implements AutoCloseable {
     private final java.util.Set<SectionKey> invalidated = new LinkedHashSet<>();
     private final java.util.Set<ChunkPos> collisionTickets = new LinkedHashSet<>();
     private final CoveragePlanner coveragePlanner = new CoveragePlanner();
-    private CoveragePlan appliedPlan;
+    private @Nullable CoveragePlan appliedPlan;
     private int chunkLoadTick = Integer.MIN_VALUE;
     private int syncChunkLoads;
     private int updates;
@@ -311,7 +312,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         return estimate != null && estimate.chunk() == chunk ? estimate.boxes() : -1;
     }
 
-    private PreparedSection prepare(SectionKey key) {
+    private @Nullable PreparedSection prepare(SectionKey key) {
         var chunk = host.getChunkSource().getChunkNow(key.x(), key.z());
         if (chunk == null) return null;
         try {
@@ -567,7 +568,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         private List<SectionRange> footprint;
         private int minHeight;
         private int maxHeight;
-        private CoveragePlan cached;
+        private @Nullable CoveragePlan cached;
 
         CoveragePlan plan(Collection<AABB> bounds, int minHeight, int maxHeight) {
             var next = new ArrayList<SectionRange>(bounds.size());

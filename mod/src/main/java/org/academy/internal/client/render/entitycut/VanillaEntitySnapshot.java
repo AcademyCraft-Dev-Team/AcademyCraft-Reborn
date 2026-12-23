@@ -130,7 +130,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
 
         @Override
         public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type,
-                                    int light, int overlay, int color, UvMapping sprite, int outline) {
+                                    int light, int overlay, int color, @Nullable UvMapping sprite, int outline) {
             captureBatch(type, sprite, vertices -> {
                 model.setupAnim(state);
                 var visibility = net.neoforged.neoforge.client.ClientHooks.updateModelVisibility(model, state);
@@ -208,7 +208,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         }
         @Override public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress, boolean translucent) { omitted++; }
         @Override public void submitShadow(PoseStack pose, float radius, List<EntityRenderState.ShadowPiece> pieces) {}
-        @Override public void submitNameTag(PoseStack pose, Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
+        @Override public void submitNameTag(PoseStack pose, @Nullable Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
             var matrix = new org.joml.Matrix4f(pose.last().pose());
             auxiliary.add((root, out) -> {
                 root.pushPose();

@@ -47,9 +47,9 @@ public final class WideAreaInterferenceClientState {
     private static final Matrix4f FRAME_INVERSE_VIEW = new Matrix4f();
     private static final Matrix4f FRAME_INVERSE_PROJECTION = new Matrix4f();
     private static Mode mode = Mode.NONE;
-    private static Entity originalCamera;
-    private static CameraType originalCameraType;
-    private static UUID captureTargetUuid;
+    private static @Nullable Entity originalCamera;
+    private static @Nullable CameraType originalCameraType;
+    private static @Nullable UUID captureTargetUuid;
     private static int captureTargetEntityId = -1;
     private static int captureIndex;
     private static CapturePass capturePass = CapturePass.NONE;
@@ -433,7 +433,7 @@ public final class WideAreaInterferenceClientState {
         return godFocus;
     }
 
-    public static void setSelectionPreview(AABB box) {
+    public static void setSelectionPreview(@Nullable AABB box) {
         workPreviewBounds = box == null ? null : new Bounds(
                 BlockPos.containing(box.minX, box.minY, box.minZ),
                 BlockPos.containing(box.maxX - 1, box.maxY - 1, box.maxZ - 1));

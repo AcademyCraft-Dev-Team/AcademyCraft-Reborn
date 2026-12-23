@@ -4,6 +4,7 @@ import org.academy.api.common.ability.program.ProgramInputView;
 import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +54,7 @@ public final class ProgramRunTrace {
         return truncated;
     }
 
-    private static String scalar(ProgramValue<?> value) {
+    private static @Nullable String scalar(ProgramValue<?> value) {
         var raw = value.value();
         if (raw instanceof Boolean || raw instanceof Number) return raw.toString();
         if (raw instanceof String text) return '"' + bounded(text, 48) + '"';

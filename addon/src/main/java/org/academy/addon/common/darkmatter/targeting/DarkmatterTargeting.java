@@ -22,7 +22,7 @@ import java.util.UUID;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterTargeting {
-    private static final ThreadLocal<PvpBypass> PVP_BYPASS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable PvpBypass> PVP_BYPASS = new ThreadLocal<>();
 
     private DarkmatterTargeting() {
     }

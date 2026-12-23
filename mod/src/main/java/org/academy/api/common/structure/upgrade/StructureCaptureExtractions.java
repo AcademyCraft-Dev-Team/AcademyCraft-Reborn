@@ -13,6 +13,7 @@ import org.academy.api.common.structure.StructureCaptureResult;
 import org.academy.api.common.structure.StructureDirectControl;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTransactions;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -373,7 +374,7 @@ public final class StructureCaptureExtractions {
         long lastAttempt = Long.MIN_VALUE;
         long finishedAt;
         String detail = "capture_selection_pending";
-        StructureCaptureClearance.Selection selection;
+        StructureCaptureClearance.@Nullable Selection selection;
         StructureCaptureResult result;
         boolean sweepCleared;
         boolean cancelled;
@@ -424,9 +425,9 @@ public final class StructureCaptureExtractions {
         final StructureCaptureResult capture;
         final long startedAt;
         final Handle handle;
-        StructureOperation.Context context;
-        UUID operationId;
-        StructureOperation.Result<StructureExtraction.Snapshot> failure;
+        StructureOperation.@Nullable Context context;
+        @Nullable UUID operationId;
+        StructureOperation.@Nullable Result<StructureExtraction.Snapshot> failure;
 
         Session(ServerLevel host, Entity actor, StructureExtraction.CapturePlan preview, StructureCaptureResult capture) {
             this.host = host;

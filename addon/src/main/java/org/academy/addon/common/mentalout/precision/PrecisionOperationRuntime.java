@@ -48,7 +48,7 @@ public final class PrecisionOperationRuntime {
     private static Reach actionReach(ServerPlayer player) {
         return PROGRAM_RUNTIME.action(player, PrecisionProgramNodeCatalog.CONTROL);
     }
-    private static final Map<UUID, ActiveContext[]> ACTIVE = new HashMap<>();
+    private static final Map<UUID, @Nullable ActiveContext[]> ACTIVE = new HashMap<>();
     private static long nextContextSequence;
 
     private PrecisionOperationRuntime() {
@@ -87,7 +87,7 @@ public final class PrecisionOperationRuntime {
             CompiledProgram program,
             boolean feedback,
             float costMultiplier,
-            Invocation invocation
+            @Nullable Invocation invocation
     ) {
         if (player == null || slot < 0 || slot >= SLOT_COUNT || program == null) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
@@ -205,7 +205,7 @@ public final class PrecisionOperationRuntime {
     private static ExecutionResult completeNativeExecution(
             ServerPlayer player,
             int slot,
-            ActiveContext[] slots,
+            @Nullable ActiveContext[] slots,
             ActiveContext previous,
             boolean feedback,
             float costMultiplier,
@@ -1036,7 +1036,7 @@ public final class PrecisionOperationRuntime {
 
         private ProgramNodeStep selectedOutput(
                 PrecisionGraph.NodeKind kind,
-                Object value
+                @Nullable Object value
         ) {
             if (value instanceof LivingEntity living
                     && COMBAT.preventsPvp(player, living)) value = null;
@@ -1538,7 +1538,7 @@ public final class PrecisionOperationRuntime {
                 : List.of();
     }
 
-    private static Entity entity(Object value) {
+    private static @Nullable Entity entity(Object value) {
         return value instanceof Entity entity ? entity : null;
     }
 
@@ -1823,7 +1823,7 @@ public final class PrecisionOperationRuntime {
         return subjects.stream().filter(subject -> !subject.getUUID().equals(uuid)).toList();
     }
 
-    private static LivingEntity effectiveTarget(LivingEntity entity) {
+    private static @Nullable LivingEntity effectiveTarget(LivingEntity entity) {
         if (entity instanceof Mob mob) {
             var forced = MentalControlRuntime.getForcedTarget(mob);
             return forced != null ? forced : mob.getTarget();
@@ -1891,7 +1891,7 @@ public final class PrecisionOperationRuntime {
         MentaloutControlContext.releaseInterventionSubjects(player, subjects);
     }
 
-    private static float subjectCost(ActiveContext[] slots, Set<UUID> subjects) {
+    private static float subjectCost(@Nullable ActiveContext[] slots, Set<UUID> subjects) {
         if (subjects.isEmpty()) return 0.0f;
         var result = 0.0f;
         for (var context : slots) {
@@ -1901,15 +1901,16 @@ public final class PrecisionOperationRuntime {
     }
 
     private static float subjectCostExceptSlot(
-            ActiveContext[] slots,
+            @Nullable ActiveContext[] slots,
             int excludedSlot,
             Set<UUID> subjects
     ) {
         if (subjects.isEmpty()) return 0.0f;
         var result = 0.0f;
         for (var slot = 0; slot < slots.length; slot++) {
-            if (slot == excludedSlot || slots[slot] == null) continue;
-            result += slots[slot].subjectCost(subjects);
+            if (slot == excludedSlot) continue;
+            var context = slots[slot];
+            if (context != null) result += context.subjectCost(subjects);
         }
         return result;
     }
@@ -2076,7 +2077,7 @@ public final class PrecisionOperationRuntime {
         }
     }
 
-    private static void releaseController(UUID controllerId, ServerPlayer knownPlayer) {
+    private static void releaseController(UUID controllerId, @Nullable ServerPlayer knownPlayer) {
         var slots = ACTIVE.remove(controllerId);
         if (slots == null) return;
         for (var context : slots) {
@@ -2090,7 +2091,7 @@ public final class PrecisionOperationRuntime {
         }
     }
 
-    private static float permanentCost(ServerPlayer player, ActiveContext[] slots) {
+    private static float permanentCost(ServerPlayer player, @Nullable ActiveContext[] slots) {
         var share = true;
         var shared = new HashSet<SharedCostKey>();
         var result = 0.0f;
@@ -2115,7 +2116,7 @@ public final class PrecisionOperationRuntime {
 
     private static PrecisionOccupationPlan projectedOccupationPlan(
             ServerPlayer player,
-            ActiveContext[] slots,
+            @Nullable ActiveContext[] slots,
             int replacedSlot,
             Evaluation evaluated,
             Set<UUID> removedSubjects,
@@ -2128,8 +2129,9 @@ public final class PrecisionOperationRuntime {
         var permanentCost = 0.0f;
         var timedCharges = new ArrayList<ServerAbilities.TimedOccupationCharge>();
         var ordered = IntStream.range(0, slots.length)
-                .filter(slot -> slot != replacedSlot && slots[slot] != null)
+                .filter(slot -> slot != replacedSlot)
                 .mapToObj(slot -> slots[slot])
+                .filter(Objects::nonNull)
                 .sorted(Comparator.comparingLong(context -> context.sequence))
                 .toList();
         for (var context : ordered) {
@@ -2456,7 +2458,7 @@ public final class PrecisionOperationRuntime {
         private final Map<UUID, Float> subjectCosts;
         private final Set<UUID> targetIds;
         private float fixedCost;
-        private UUID intrusionSession;
+        private @Nullable UUID intrusionSession;
 
         private ActiveAction(
                 int nodeId,

@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -306,13 +307,13 @@ final class VectorHealthFieldIndex {
         fields.merge(field, direction, (previous, next) -> previous.equals(next) ? previous : 0);
     }
 
-    private static FieldKey parameter(VarInsnNode variable, MethodNode method, Frame<SourceValue>[] frames) {
+    private static @Nullable FieldKey parameter(VarInsnNode variable, MethodNode method, Frame<SourceValue>[] frames) {
         if (variable.getOpcode() < Opcodes.ILOAD || variable.getOpcode() > Opcodes.ALOAD
                 || !frames[method.instructions.indexOf(variable)].getLocal(variable.var).insns.isEmpty()) return null;
         return argument(method, variable.var);
     }
 
-    private static FieldKey argument(MethodNode method, int local) {
+    private static @Nullable FieldKey argument(MethodNode method, int local) {
         int slot = (method.access & Opcodes.ACC_STATIC) == 0 ? 1 : 0;
         var arguments = Type.getArgumentTypes(method.desc);
         for (int i = 0; i < arguments.length; i++) {

@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -47,7 +48,7 @@ final class VectorMixinNeutralizer {
         neutralize(method, MixinInjectorMetadata.direct(method), null);
     }
 
-    static void neutralize(MethodNode method, AnnotationNode injector, AbstractInsnNode redirectedOperation) {
+    static void neutralize(MethodNode method, AnnotationNode injector, @Nullable AbstractInsnNode redirectedOperation) {
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) return;
         Type result = Type.getReturnType(method.desc);
         Type[] arguments = Type.getArgumentTypes(method.desc);
@@ -107,7 +108,7 @@ final class VectorMixinNeutralizer {
         method.maxStack = 2;
     }
 
-    static AbstractInsnNode redirectOperation(ClassNode baseline, MethodNode handler, AnnotationNode injector) {
+    static @Nullable AbstractInsnNode redirectOperation(ClassNode baseline, MethodNode handler, AnnotationNode injector) {
         if (injector == null || !injector.desc.equals(MixinInjectorMetadata.REDIRECT)) return null;
         Object value = MixinInjectorMetadata.value(injector, "at");
         if (value instanceof List<?> values && values.size() == 1) value = values.getFirst();
@@ -195,7 +196,7 @@ final class VectorMixinNeutralizer {
         code.add(new InsnNode(result.getOpcode(Opcodes.IRETURN)));
     }
 
-    private static String wrapper(Type type) {
+    private static @Nullable String wrapper(Type type) {
         return switch (type.getSort()) {
             case Type.BOOLEAN -> "java/lang/Boolean";
             case Type.BYTE -> "java/lang/Byte";

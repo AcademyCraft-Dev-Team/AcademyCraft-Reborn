@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -40,7 +41,7 @@ public final class PlotStorage {
             || Boolean.getBoolean("academy.structureRestorationSmoke");
     private boolean reportedEntityWait;
     private boolean reportedEntityReady;
-    private PendingPrewarm pendingPrewarm;
+    private @Nullable PendingPrewarm pendingPrewarm;
 
     public PlotStorage(ServerLevel level) {
         this(level, new PlotLayout(LOG_SIZE, ORIGIN_CHUNK, ORIGIN_CHUNK, MAX_PLOTS));
@@ -179,7 +180,7 @@ public final class PlotStorage {
         return Optional.of(lease);
     }
 
-    private Lease reserve(PlotPos plot) {
+    private @Nullable Lease reserve(PlotPos plot) {
         var chunks = new ArrayList<ChunkPos>(layout.sideChunks() * layout.sideChunks());
         var acquired = new ArrayList<ChunkPos>(chunks.size());
         try {
@@ -386,7 +387,7 @@ public final class PlotStorage {
         return level.setBlock(worldPosition(plot, local), state, flags);
     }
 
-    public BlockEntity blockEntity(PlotPos plot, BlockPos local) {
+    public @Nullable BlockEntity blockEntity(PlotPos plot, BlockPos local) {
         return resident(plot, local) ? level.getBlockEntity(worldPosition(plot, local)) : null;
     }
 

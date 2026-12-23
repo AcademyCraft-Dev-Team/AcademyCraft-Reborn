@@ -79,7 +79,7 @@ public final class ControlTerminal {
     private static final Set<TemporalChannel> ENTITY_CHANNELS =
             Set.of(TemporalChannel.ENTITY, TemporalChannel.ACADEMY_SCHEDULER, TemporalChannel.CLIENT_VISUAL);
     private static final Map<MinecraftServer, RuntimeState> SERVERS = new IdentityHashMap<>();
-    private static final ThreadLocal<Removal> REMOVAL = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Removal> REMOVAL = new ThreadLocal<>();
 
     private ControlTerminal() {}
 

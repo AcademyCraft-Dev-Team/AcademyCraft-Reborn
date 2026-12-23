@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.academy.internal.common.world.item.ImagPhaseDowsingRodItem;
 import org.academy.internal.common.world.item.Items;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -12,7 +13,7 @@ import java.util.List;
 
 public final class ImagPhaseDowsingRodClient {
     private static List<BlockPos> targetSections = List.of();
-    private static ClientLevel lastLevel;
+    private static @Nullable ClientLevel lastLevel;
 
     private ImagPhaseDowsingRodClient() {
     }

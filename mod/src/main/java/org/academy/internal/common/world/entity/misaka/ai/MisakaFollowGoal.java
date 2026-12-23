@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 
@@ -15,7 +16,7 @@ public final class MisakaFollowGoal extends Goal {
     private static final double TIMID_STOP_RANGE = 1.25;
     private final MisakaSisterEntity sister;
     private boolean enabled = true;
-    private Player followTarget;
+    private @Nullable Player followTarget;
 
     public MisakaFollowGoal(MisakaSisterEntity sister) {
         this.sister = sister;
@@ -64,7 +65,7 @@ public final class MisakaFollowGoal extends Goal {
         sister.getNavigation().stop();
     }
 
-    private Player findFollowTarget() {
+    private @Nullable Player findFollowTarget() {
         var record = sister.rosterRecord().orElse(null);
         if (record == null) {
             return null;

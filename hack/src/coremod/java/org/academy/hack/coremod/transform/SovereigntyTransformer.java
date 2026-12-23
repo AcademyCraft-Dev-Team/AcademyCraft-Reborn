@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -95,7 +96,7 @@ final class SovereigntyTransformer {
         return false;
     }
 
-    private static AbstractInsnNode next(AbstractInsnNode node) {
+    private static @Nullable AbstractInsnNode next(AbstractInsnNode node) {
         var cursor = node.getNext();
         while (cursor != null && cursor.getOpcode() < 0) cursor = cursor.getNext();
         return cursor;

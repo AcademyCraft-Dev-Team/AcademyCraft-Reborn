@@ -22,7 +22,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
     private final MinecraftServer server;
     private final NativeStructureRuntime runtime;
     private final Map<UUID, Region> regions = new LinkedHashMap<>();
-    private NativePhysicsLibrary library;
+    private @Nullable NativePhysicsLibrary library;
     private boolean closed;
 
     public NativeStructurePhysics(MinecraftServer server, NativeStructureRuntime runtime) {
@@ -428,8 +428,8 @@ public final class NativeStructurePhysics implements AutoCloseable {
         private final Map<StructureRef, Member> members = new LinkedHashMap<>();
         private Status status = Status.READY;
         private String diagnostic = "waiting_for_attachment";
-        private NativePhysicsWorld world;
-        private NativeStructurePhysicsGeometry.Snapshot terrain;
+        private @Nullable NativePhysicsWorld world;
+        private NativeStructurePhysicsGeometry.@Nullable Snapshot terrain;
         private List<PhysicsBox> terrainBoxes = List.of();
         private boolean rebuildRequired = true;
         private boolean busy;
@@ -1146,16 +1146,16 @@ public final class NativeStructurePhysics implements AutoCloseable {
 
     private static final class Member {
         private final StructureRef reference;
-        private StructureHandle handle;
+        private @Nullable StructureHandle handle;
         private NativeStructurePhysicsGeometry.Snapshot geometry;
 
         private final List<NativePhysicsBody> bodies = new ArrayList<>();
-        private StructureMotionState published;
+        private @Nullable StructureMotionState published;
         private final NativeStructureControlSlot controls = new NativeStructureControlSlot();
-        private ActorBinding actorBinding;
+        private @Nullable ActorBinding actorBinding;
         private boolean invalidated;
         private boolean restoring;
-        private NativeStructurePhysicsAttachment.Motion restoreMotion;
+        private NativeStructurePhysicsAttachment.@Nullable Motion restoreMotion;
         private Member(StructureHandle handle) { reference = handle.reference(); this.handle = handle; }
         private Member(StructureRef reference, StructureHandle handle, NativeStructurePhysicsAttachment.Motion motion) {
             this.reference = reference;

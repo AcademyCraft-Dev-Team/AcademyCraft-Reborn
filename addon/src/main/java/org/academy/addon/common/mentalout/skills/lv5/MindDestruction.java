@@ -41,6 +41,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -261,7 +262,7 @@ public final class MindDestruction extends Skill {
         if (effect.reaction != null) effect.reaction.close();
     }
 
-    private static LivingEntity findLivingEntity(MinecraftServer server, UUID entityId) {
+    private static @Nullable LivingEntity findLivingEntity(MinecraftServer server, UUID entityId) {
         for (var level : server.getAllLevels()) {
             var entity = level.getEntity(entityId);
             if (entity instanceof LivingEntity living) return living;
@@ -481,7 +482,7 @@ public final class MindDestruction extends Skill {
         private int pulsesRemaining;
         private final int stacks;
         private final ControlHandle stupor;
-        private ReactionSlowdown reaction;
+        private @Nullable ReactionSlowdown reaction;
 
         private ActiveEffect(
                 EffectKey key,

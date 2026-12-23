@@ -18,6 +18,7 @@ import org.academy.api.client.gui.chrome.SkillTypography;
 import org.academy.internal.common.gui.AcademyTextStyle;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,12 +41,12 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private State state;
     private Settings draft;
     private Page page;
-    private Action pending;
+    private @Nullable Action pending;
     private final Map<String, String> edits = new HashMap<>();
     private final List<Field> inputs = new ArrayList<>();
     private final List<Control> controls = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
-    private Component error;
+    private @Nullable Component error;
     private int confirmDelete = -1;
     private int left, top, panelWidth, panelHeight, contentLeft, contentWidth, bodyTop, bodyBottom, rowHeight, rows, scroll;
     private boolean useSidebar;
@@ -370,7 +371,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         ZeroDimensionTransferClient.send(new Command(action, settings, "", -1, null, null));
     }
 
-    private void send(Action action, String argument, int slot, UUID target) {
+    private void send(Action action, String argument, int slot, @Nullable UUID target) {
         if (pending != null) return;
         boolean usesDraft = page != Page.REVIEW && action != Action.CONSENT;
         Settings settings = usesDraft ? settings(action) : null;
@@ -629,7 +630,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         final int row;
         final Style style;
         boolean available = true;
-        String symbol;
+        @Nullable String symbol;
         Control(int x, int width, Component title, Style style, int row, Runnable run) {
             super(x, 0, width, 17, title, ignored -> run.run(), DEFAULT_NARRATION);
             this.style = style;

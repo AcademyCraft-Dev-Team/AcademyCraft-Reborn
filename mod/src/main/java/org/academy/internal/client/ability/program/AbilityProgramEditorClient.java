@@ -46,7 +46,7 @@ public final class AbilityProgramEditorClient {
     private static final Map<String, State> STATES = new HashMap<>();
 
     private static Config config;
-    private static ModularProgramScreen screen;
+    private static @Nullable ModularProgramScreen screen;
     private static @Nullable Session activeSession;
     private static long executionSequence;
     private static boolean networkHandlersInitialized;
@@ -1001,7 +1001,7 @@ public final class AbilityProgramEditorClient {
         private final Map<Integer, Boolean> truncatedTraces = new HashMap<>();
         private final String storageKey;
         private final @Nullable String draftKey;
-        private final AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
+        private final @Nullable AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
         private final long[] graphSinceRevision = new long[SLOT_COUNT];
         private final boolean[] draftMatchesRunGraph = new boolean[SLOT_COUNT];
         private ProgramBook saved;

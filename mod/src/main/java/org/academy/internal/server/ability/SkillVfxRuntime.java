@@ -21,6 +21,7 @@ import org.academy.internal.common.network.SkillVfxPacket;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.HashMap;
@@ -109,7 +110,7 @@ public final class SkillVfxRuntime {
         visual.finish(target);
     }
 
-    static SkillVfxState.@org.jspecify.annotations.Nullable Beam beamFlash(Vec3 origin, Vec3 target) {
+    static SkillVfxState.@Nullable Beam beamFlash(Vec3 origin, Vec3 target) {
         var delta = target.subtract(origin);
         double length = delta.length();
         if (!Double.isFinite(length) || length < 1.0e-6) return null;
@@ -293,7 +294,7 @@ public final class SkillVfxRuntime {
         final long id;
         final Vec3 chargeOrigin;
         final Map<UUID, ServerPlayer> observers = new HashMap<>();
-        SkillVfxState last;
+        @Nullable SkillVfxState last;
         long revision, sampledAt, sentAt;
         int entityAge, phase = -1;
 

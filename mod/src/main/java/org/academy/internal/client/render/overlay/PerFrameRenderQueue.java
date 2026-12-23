@@ -1,11 +1,13 @@
 package org.academy.internal.client.render.overlay;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 
 final class PerFrameRenderQueue<T> {
     private final List<T> entries = new ArrayList<>();
-    private Object level;
+    private @Nullable Object level;
 
     void beginFrame(Object level) {
         entries.clear();

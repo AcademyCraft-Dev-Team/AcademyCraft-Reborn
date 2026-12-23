@@ -16,6 +16,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGenerati
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Predicate;
 
@@ -78,7 +79,7 @@ public final class VectorCombatEffectsBinding implements VectorCombatEffects.Pro
     }
 
     @Override
-    public PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume) {
+    public @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume) {
         var plasma = new Plasma(EntityTypes.PLASMA.get(), actor.level());
         plasma.setPos(focus);
         plasma.setOwnerEntityId(actor.subject().getId());

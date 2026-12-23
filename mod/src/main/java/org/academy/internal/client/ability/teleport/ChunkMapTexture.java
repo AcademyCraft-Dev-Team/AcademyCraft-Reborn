@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
+import org.jspecify.annotations.Nullable;
 
 public final class ChunkMapTexture {
     public static final int SIZE = 2048;
@@ -16,7 +17,7 @@ public final class ChunkMapTexture {
     private static final Identifier TEXTURE_ID = AcademyCraft.academy("chunk_leap/map");
 
     private final NativeImage image;
-    private DynamicTexture texture;
+    private @Nullable DynamicTexture texture;
     private int originChunkX;
     private int originChunkZ;
     private boolean dirty;

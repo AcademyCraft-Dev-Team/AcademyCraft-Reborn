@@ -109,7 +109,7 @@ public final class HighSpeedJetStructureService {
         return candidateNozzles(player, center, radius, desiredDirection, casterRange).size();
     }
 
-    public static int countOwnedNozzles(ServerPlayer player, Vec3 center, double radius, Vec3 desiredDirection,
+    public static int countOwnedNozzles(ServerPlayer player, Vec3 center, double radius, @Nullable Vec3 desiredDirection,
                                         org.academy.internal.common.ability.program.ProgramReach.Area area) {
         return candidateNozzles(player.level().getEntitiesOfClass(HighSpeedJetNozzle.class,
                         new AABB(center, center).inflate(radius),
@@ -765,7 +765,7 @@ public final class HighSpeedJetStructureService {
         return List.copyOf(kept);
     }
 
-    static AABB regionBounds(
+    static @Nullable AABB regionBounds(
             List<BlockPos> positions,
             Vec3 movementDirection,
             double minimumY,
@@ -1618,7 +1618,7 @@ public final class HighSpeedJetStructureService {
         session.impactCount = Math.incrementExact(session.impactCount);
     }
 
-    private static NativeStructureProjectionEntity projection(
+    private static @Nullable NativeStructureProjectionEntity projection(
             ServerLevel level,
             StructureRef reference,
             AABB area
@@ -1641,7 +1641,7 @@ public final class HighSpeedJetStructureService {
                         Math.min(box.minZ - bounds.minZ, bounds.maxZ - box.maxZ)));
     }
 
-    private static AABB followBounds(
+    private static @Nullable AABB followBounds(
             AABB region,
             AABB occupied,
             Vec3 velocity,
@@ -1716,7 +1716,7 @@ public final class HighSpeedJetStructureService {
         return Skills.HIGH_SPEED_JET.get().getEffectiveProficiencyMilestone(player);
     }
 
-    private static HighSpeedJetNozzle targetNozzle(
+    private static @Nullable HighSpeedJetNozzle targetNozzle(
             ServerPlayer player,
             LaunchRequest request
     ) {
@@ -1761,7 +1761,7 @@ public final class HighSpeedJetStructureService {
     }
 
     private static List<HighSpeedJetNozzle> candidateNozzles(List<HighSpeedJetNozzle> owned, Vec3 center,
-                                                             double radius, Vec3 desiredDirection) {
+                                                             double radius, @Nullable Vec3 desiredDirection) {
         var normalizedDirection = normalizeNullable(desiredDirection);
         var radiusSquared = radius * radius;
         var result = new ArrayList<HighSpeedJetNozzle>();
@@ -1813,12 +1813,12 @@ public final class HighSpeedJetStructureService {
         return new BlockPos(minimumX, minimumY, minimumZ);
     }
 
-    private static Vec3 normalizeNullable(Vec3 direction) {
+    private static @Nullable Vec3 normalizeNullable(@Nullable Vec3 direction) {
         if (!finite(direction) || direction.lengthSqr() <= 1.0e-8) return null;
         return direction.normalize();
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)
@@ -1834,8 +1834,8 @@ public final class HighSpeedJetStructureService {
 
     public record LaunchRequest(
             BlockPos seed,
-            Direction nozzleFace,
-            Vec3 desiredDirection,
+            @Nullable Direction nozzleFace,
+            @Nullable Vec3 desiredDirection,
             double structureRadius,
             float power,
             int durationTicks,
@@ -2006,7 +2006,7 @@ public final class HighSpeedJetStructureService {
         private final Map<UUID, Long> impactTicks = new HashMap<>();
         private final boolean program;
         private Stage stage = Stage.AWAITING_PHYSICS;
-        private StructurePhysicsLease lease;
+        private @Nullable StructurePhysicsLease lease;
         private int remainingTicks;
         private int graceTicks;
         private int impactCount;

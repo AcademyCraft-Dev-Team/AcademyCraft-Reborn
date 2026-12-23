@@ -6,6 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -35,7 +36,7 @@ public final class ProgramStructureOrientationNodes {
     public static ProgramNodeType<SpinConfiguration> groupSpinType(ProgramNodeScope scope) {
         return new OrientationNodeType<>(SpinConfiguration.CODEC, groupSchema("axis", ProgramValueTypes.DIRECTION), scope);
     }
-    private static ProgramNodeSchema groupSchema(String parameter, ProgramValueType type) {
+    private static ProgramNodeSchema groupSchema(@Nullable String parameter, ProgramValueType type) {
         var inputs = new java.util.ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.optionalInput("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.optionalInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE)));

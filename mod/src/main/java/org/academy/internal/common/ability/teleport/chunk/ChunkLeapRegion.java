@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int minChunkZ, int width, int height) {
     public static final int MAX_SIDE = 64;
@@ -68,7 +69,7 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return other != null && width == other.width && height == other.height;
     }
 
-    public boolean intersects(ChunkLeapRegion other) {
+    public boolean intersects(@Nullable ChunkLeapRegion other) {
         if (other == null || !other.dimension().equals(dimension)) return false;
         return minChunkX <= other.maxChunkX() && maxChunkX() >= other.minChunkX()
                 && minChunkZ <= other.maxChunkZ() && maxChunkZ() >= other.minChunkZ();
@@ -122,7 +123,7 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return new ChunkLeapRegion(dimension, newMinX, newMinZ, width, height);
     }
 
-    public ServerLevel resolve(MinecraftServer server) {
+    public @Nullable ServerLevel resolve(MinecraftServer server) {
         return server == null ? null : server.getLevel(dimension);
     }
 

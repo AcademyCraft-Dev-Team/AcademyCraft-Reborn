@@ -72,8 +72,7 @@ public final class PlayerDataManager implements AbilitySubsystem, org.academy.ap
                         || !frame.getMethodName().equals("setPlayerAbilityCategory"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;

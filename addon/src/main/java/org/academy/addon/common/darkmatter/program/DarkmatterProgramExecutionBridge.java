@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -46,7 +47,7 @@ public final class DarkmatterProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            Invocation invocation
+            @Nullable Invocation invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();

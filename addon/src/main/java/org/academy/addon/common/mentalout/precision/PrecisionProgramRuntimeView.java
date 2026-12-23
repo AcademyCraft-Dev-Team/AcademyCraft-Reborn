@@ -10,6 +10,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -228,7 +229,7 @@ interface PrecisionProgramRuntimeView {
             return List.copyOf(new LinkedHashSet<>(entities));
         }
 
-        private static LivingEntity effectiveTarget(LivingEntity entity) {
+        private static @Nullable LivingEntity effectiveTarget(LivingEntity entity) {
             if (entity instanceof Mob mob) {
                 var forced = MentalControlRuntime.getForcedTarget(mob);
                 return forced != null ? forced : mob.getTarget();

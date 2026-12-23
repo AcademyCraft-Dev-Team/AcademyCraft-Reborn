@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
 import java.lang.invoke.MethodType;
@@ -232,6 +233,6 @@ public final class MisakaCallProvenance {
         }
     }
 
-    private record Origin(String mixin, boolean synthetic) {
+    private record Origin(@Nullable String mixin, boolean synthetic) {
     }
 }

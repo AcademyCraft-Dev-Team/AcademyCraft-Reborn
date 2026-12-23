@@ -20,6 +20,7 @@ import org.academy.internal.common.sublevel.SubLevelContactResolver;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -46,7 +47,7 @@ public final class SubLevelClientState {
     private static final Map<ClientLevel, long[]> PACKET_COUNTS = new WeakHashMap<>();
     private static final AtomicInteger ENTITY_IDS = new AtomicInteger(-1_000_000);
     private static List<CarryFrame> pendingCarry = List.of();
-    private static ClientLevel carryLevel;
+    private static @Nullable ClientLevel carryLevel;
     private static ClientLevel retainedCurrentLevel;
     private static long discardedOnLevelChange;
 
@@ -199,7 +200,7 @@ public final class SubLevelClientState {
         }
     }
 
-    public static synchronized SubLevelId subLevelOf(NativeStructureProjectionEntity entity) {
+    public static synchronized @Nullable SubLevelId subLevelOf(NativeStructureProjectionEntity entity) {
         return entity == null ? null : PROJECTION_IDS.get(entity.getId());
     }
 
@@ -267,7 +268,7 @@ public final class SubLevelClientState {
                 : snapshot.view().getBlockState(local);
     }
 
-    public static synchronized Hit raycast(ClientLevel level, Vec3 from, Vec3 to) {
+    public static synchronized @Nullable Hit raycast(ClientLevel level, Vec3 from, Vec3 to) {
         var states = STATES.get(level);
         if (states == null || from == null || to == null) return null;
         double best = Double.POSITIVE_INFINITY;

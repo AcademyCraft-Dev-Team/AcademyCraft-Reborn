@@ -850,7 +850,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
                 payment.commit();
                 return true;
             }
-            @Override public Debit debit(double amount) {
+            @Override public @Nullable Debit debit(double amount) {
                 if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
                 if (!Double.isFinite(amount) || amount < 0 || amount > current() || amount > Float.MAX_VALUE) return null;
                 var data = playerDataManager.getData(uuid);
@@ -1114,8 +1114,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
                         || !frame.getMethodName().equals("setStatus"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;
@@ -1140,8 +1139,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
                         || !frame.getMethodName().equals("setStateTimer"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;

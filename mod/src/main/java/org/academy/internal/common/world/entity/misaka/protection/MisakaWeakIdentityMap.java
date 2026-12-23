@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
+import org.jspecify.annotations.Nullable;
+
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -45,7 +47,7 @@ final class MisakaWeakIdentityMap<K, V> {
     private static final class Key<T> extends WeakReference<T> {
         private final int hash;
 
-        private Key(T object, ReferenceQueue<T> queue) {
+        private Key(T object, @Nullable ReferenceQueue<T> queue) {
             super(object, queue);
             hash = System.identityHashCode(object);
         }

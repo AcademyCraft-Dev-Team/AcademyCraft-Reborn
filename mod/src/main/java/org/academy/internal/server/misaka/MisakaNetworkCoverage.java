@@ -82,7 +82,7 @@ public final class MisakaNetworkCoverage {
         return false;
     }
 
-    public static boolean canUseMisakaService(ServerLevel sampleLevel, UUID networkId, BlockPos pos) {
+    public static boolean canUseMisakaService(@Nullable ServerLevel sampleLevel, UUID networkId, BlockPos pos) {
         if (sampleLevel == null) {
             return resolveServiceAccess(false, false, MisakaRelayAccess.get().grantsAccess(null, pos, networkId));
         }

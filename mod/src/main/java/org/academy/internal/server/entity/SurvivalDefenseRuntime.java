@@ -14,6 +14,7 @@ import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
@@ -277,7 +278,7 @@ public final class SurvivalDefenseRuntime {
         return entity != null && !entity.level().isClientSide();
     }
 
-    private static Entity.RemovalReason rawRemovalReason(Entity entity) {
+    private static Entity.@Nullable RemovalReason rawRemovalReason(Entity entity) {
         return entity == null ? null : entity.removalReason;
     }
 

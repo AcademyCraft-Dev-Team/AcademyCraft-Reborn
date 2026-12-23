@@ -144,7 +144,7 @@ public final class MisakaRelayEntry {
     public transient @Nullable UUID strikeProxyUuid;
     public transient @Nullable UUID strikeDesignatorPlayer;
     public transient int strikeLavaReplacements;
-    public transient Vec3 strikeApproachFrom;
+    public transient @Nullable Vec3 strikeApproachFrom;
 
     public transient @Nullable UUID forceCrashInitiator;
 

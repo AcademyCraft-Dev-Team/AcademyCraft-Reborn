@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -138,7 +139,7 @@ public final class SubLevelTerrainBreaker {
         }
     }
 
-    private static Entity resolveActor(ServerLevel host, SubLevelId id, long now) {
+    private static @Nullable Entity resolveActor(ServerLevel host, SubLevelId id, long now) {
         var grant = GRANTS.get(id);
         if (grant == null) return null;
         if (grant.expiresAt() < now || !grant.dimension().equals(host.dimension())) {

@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -64,7 +65,7 @@ public final class AreaQueryService {
         private final Effect effect;
         private final Int2ObjectOpenHashMap<Target> known = new Int2ObjectOpenHashMap<>();
         private final ArrayDeque<Target> queue = new ArrayDeque<>();
-        private SectionEntityIndex<LivingEntity>.Cursor cursor;
+        private SectionEntityIndex<LivingEntity>.@Nullable Cursor cursor;
         private Vec3 center = Vec3.ZERO;
         private Vec3 scanCenter = Vec3.ZERO;
         private double radius;

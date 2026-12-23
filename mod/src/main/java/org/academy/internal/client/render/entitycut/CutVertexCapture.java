@@ -20,7 +20,7 @@ public final class CutVertexCapture implements VertexConsumer {
     private final int material, verticesPerFace;
     private int component, segmentStart;
     private boolean segmentExplicit;
-    private Vec3 position;
+    private @Nullable Vec3 position;
     private Vec3 normal = new Vec3(0, 1, 0);
     private int color = -1, light, overlay;
     private float u, v;

@@ -26,6 +26,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaGuardedCollections {
     private MisakaGuardedCollections() {
@@ -123,7 +124,7 @@ public final class MisakaGuardedCollections {
         @Override public boolean containsKey(Object key) { return source.containsKey(key); }
         @Override public int size() { return source.size(); }
 
-        @Override public V put(K key, V value) {
+        @Override public @Nullable V put(K key, V value) {
             V old = source.get(key);
             return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, protectValue.apply(value));
         }
@@ -141,7 +142,7 @@ public final class MisakaGuardedCollections {
             return value;
         }
 
-        @Override public V remove(Object key) {
+        @Override public @Nullable V remove(Object key) {
             V old = source.get(key);
             return old != null && !mayRemove.test(old) ? null : source.remove(key);
         }
@@ -193,7 +194,7 @@ public final class MisakaGuardedCollections {
         private final Int2ObjectMap<V> source;
         private final Predicate<? super V> mayRemove;
         private final boolean cacheKeys;
-        private int[] cachedKeys;
+        private int @Nullable [] cachedKeys;
 
         private GuardedInts(Int2ObjectMap<V> source, Predicate<? super V> mayRemove, boolean cacheKeys) {
             this.source = source;
@@ -417,7 +418,7 @@ public final class MisakaGuardedCollections {
         @Override public boolean remove(long value) { return mayRemove.test(value) && source.remove(value); }
         @Override public long firstLong() { return source.firstLong(); }
         @Override public long lastLong() { return source.lastLong(); }
-        @Override public LongComparator comparator() { return source.comparator(); }
+        @Override public @Nullable LongComparator comparator() { return source.comparator(); }
         @Override public LongSortedSet subSet(long from, long to) { return new GuardedLongSet(source.subSet(from, to), mayRemove); }
         @Override public LongSortedSet headSet(long to) { return new GuardedLongSet(source.headSet(to), mayRemove); }
         @Override public LongSortedSet tailSet(long from) { return new GuardedLongSet(source.tailSet(from), mayRemove); }

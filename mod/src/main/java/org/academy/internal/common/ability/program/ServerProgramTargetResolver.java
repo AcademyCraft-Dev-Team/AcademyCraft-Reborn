@@ -26,6 +26,7 @@ import org.academy.api.common.structure.StructureLifecycle;
 import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.common.structure.StructureSpaces;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -273,7 +274,7 @@ public final class ServerProgramTargetResolver implements Targets {
             var origin = projected ? requireLoadedSameDimensionPosition(center) : requireLocalPosition(center, area);
             var boundedRadius = projected ? requireNonNegativeFinite(radius) : requireRange(radius, area);
             var localRadius = projected ? Math.min(boundedRadius, Math.max(ProjectedQuery.SEARCH_LIMIT, area.maximumRadius())) : boundedRadius;
-            int[] counts = profile.enabled() ? new int[2] : null;
+            var counts = profile.enabled() ? new int[2] : null;
             var candidates = new java.util.ArrayList<Entity>(SpatialSelection.local(
                             player,
                             new AABB(origin, origin).inflate(localRadius),

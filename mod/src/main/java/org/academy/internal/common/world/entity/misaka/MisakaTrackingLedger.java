@@ -1,11 +1,13 @@
 package org.academy.internal.common.world.entity.misaka;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 public final class MisakaTrackingLedger {
-    private UUID session;
+    private @Nullable UUID session;
     private long sequence;
     private final Map<Integer, Lease> leases = new HashMap<>();
 

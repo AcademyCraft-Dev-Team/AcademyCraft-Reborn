@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -13,7 +14,7 @@ public final class StructureCapturePhysics {
 
     private StructureCapturePhysics() {}
 
-    public static AABB regionBounds(ServerLevel level, List<BlockPos> positions) {
+    public static @Nullable AABB regionBounds(ServerLevel level, List<BlockPos> positions) {
         if (positions == null || positions.isEmpty()) return null;
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -36,7 +37,7 @@ public final class StructureCapturePhysics {
         return bounded != null && contains(bounded, required) ? bounded : null;
     }
 
-    private static AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
+    private static @Nullable AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
         double sizeX = bounds.getXsize(), sizeY = bounds.getYsize(), sizeZ = bounds.getZsize();
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;

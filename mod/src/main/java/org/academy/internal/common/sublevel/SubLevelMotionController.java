@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -124,7 +125,7 @@ public final class SubLevelMotionController {
         return value != null && Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
-    static Vec3 normalized(Vec3 direction) {
+    static @Nullable Vec3 normalized(Vec3 direction) {
         if (!finite(direction)) return null;
         double scale = Math.max(Math.abs(direction.x), Math.max(Math.abs(direction.y), Math.abs(direction.z)));
         if (scale < 1.0E-12) return null;

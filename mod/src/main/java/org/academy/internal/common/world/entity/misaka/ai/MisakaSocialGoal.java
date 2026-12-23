@@ -5,6 +5,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.List;
 public final class MisakaSocialGoal extends Goal {
     private static final double SOCIAL_RANGE = 6.0;
     private final MisakaSisterEntity sister;
-    private MisakaSisterEntity partner;
+    private @Nullable MisakaSisterEntity partner;
     private int socialTicks;
 
     public MisakaSocialGoal(MisakaSisterEntity sister) {
@@ -76,7 +77,7 @@ public final class MisakaSocialGoal extends Goal {
         socialTicks = 0;
     }
 
-    private MisakaSisterEntity findNearbySister() {
+    private @Nullable MisakaSisterEntity findNearbySister() {
         List<MisakaSisterEntity> nearby = sister.level().getEntitiesOfClass(
                 MisakaSisterEntity.class,
                 sister.getBoundingBox().inflate(SOCIAL_RANGE),

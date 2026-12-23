@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 public final class CTADamageUtil {
     public static final float CTA_DAMAGE_AMOUNT = 4.0f;
     private static final ThreadLocal<Boolean> IN_CTA = ThreadLocal.withInitial(() -> false);
-    private static final ThreadLocal<LivingEntity> CTA_ATTACKER = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable LivingEntity> CTA_ATTACKER = new ThreadLocal<>();
 
     private CTADamageUtil() {
     }

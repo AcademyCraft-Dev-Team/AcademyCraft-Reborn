@@ -11,13 +11,14 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 
 public final class MisakaSleepInBedGoal extends Goal {
     private static final int SEARCH_RADIUS = 10;
     private final MisakaSisterEntity sister;
-    private BlockPos bedPos;
+    private @Nullable BlockPos bedPos;
     private int cooldown;
 
     public MisakaSleepInBedGoal(MisakaSisterEntity sister) {
@@ -97,7 +98,7 @@ public final class MisakaSleepInBedGoal extends Goal {
         }
     }
 
-    private BlockPos findBed() {
+    private @Nullable BlockPos findBed() {
         if (!(sister.level() instanceof ServerLevel level)) return null;
         var origin = sister.blockPosition();
         for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {

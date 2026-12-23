@@ -123,7 +123,7 @@ public final class VectorTimeRuntime {
         return session.start();
     }
 
-    static boolean validCenter(Vec3 eye, Vec3 center, int ticks) {
+    static boolean validCenter(Vec3 eye, @Nullable Vec3 center, int ticks) {
         return ticks >= 1 && ticks <= 30 && center != null && eye.distanceToSqr(center) <= 16 * 16 + 1.0e-6;
     }
 

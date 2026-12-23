@@ -1,6 +1,7 @@
 package org.academy.internal.common.authority;
 
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -255,10 +256,10 @@ public final class CallerAuthority {
         connection.setUseCaches(false);
         try (var stream = connection.getInputStream()) {
             new ClassReader(stream).accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                     if (!descriptor.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
                     return new AnnotationVisitor(Opcodes.ASM9) {
-                        @Override public AnnotationVisitor visitArray(String name) {
+                        @Override public @Nullable AnnotationVisitor visitArray(String name) {
                             if (!name.equals("value") && !name.equals("targets")) return null;
                             return new AnnotationVisitor(Opcodes.ASM9) {
                                 @Override public void visit(String ignored, Object value) {

@@ -18,6 +18,7 @@ import org.academy.api.server.damage.ShieldDamageCommitEvent;
 import org.academy.api.server.damage.ShieldDamageIntentEvent;
 import org.academy.api.server.entity.*;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.DoubleConsumer;
@@ -35,10 +36,10 @@ public final class ShieldSuppressionRuntime {
         public boolean refresh(int durationTicks) { requireDuration(durationTicks); return false; }
         public void close() {}
     };
-    private static final ThreadLocal<IdentityHashMap<Entity, Integer>> RAW = new ThreadLocal<>();
-    private static final ThreadLocal<IdentityHashMap<Entity, Integer>> RECONCILING = new ThreadLocal<>();
-    private static final ThreadLocal<Set<LivingEntity>> WRITING = new ThreadLocal<>();
-    private static final ThreadLocal<ArrayDeque<Observation>> OBSERVATIONS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<Entity, Integer>> RAW = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<Entity, Integer>> RECONCILING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Set<LivingEntity>> WRITING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Observation>> OBSERVATIONS = new ThreadLocal<>();
     static {
         register(AnalyzedShieldPools.ADAPTER);
         register(new ShieldPoolAdapter() {
@@ -348,7 +349,7 @@ public final class ShieldSuppressionRuntime {
             observation.notified = Math.min(observation.notified, remaining);
     }
 
-    private static VitalSuppressionState state(Entity subject, Identifier pool) {
+    private static @Nullable VitalSuppressionState state(Entity subject, Identifier pool) {
         synchronized (STATES) { var states = STATES.get(subject); return states == null ? null : states.get(pool); }
     }
     static Map<Identifier, VitalSuppressionState> captureTransfer(Entity subject) {

@@ -302,7 +302,7 @@ public final class MeltdownerBeamActions {
             boolean spawnParticles,
             boolean canBlock,
             ServerPlayer breaker,
-            LevelUtil.BlockDropHandler dropHandler
+            LevelUtil.@Nullable BlockDropHandler dropHandler
     ) {
         executeBlocksAlongSegment(
                 level,
@@ -353,7 +353,7 @@ public final class MeltdownerBeamActions {
             boolean canBlock,
             boolean simulate,
             ServerPlayer breaker,
-            LevelUtil.BlockDropHandler dropHandler
+            LevelUtil.@Nullable BlockDropHandler dropHandler
     ) {
         var result = BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(),
                 radius, miningLevel, dropBlocks, spawnParticles, canBlock, simulate, dropHandler);

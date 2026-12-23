@@ -55,6 +55,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -747,7 +748,7 @@ public final class WideAreaInterference extends Skill {
         private final List<UUID> targets;
         private final BlockPos first;
         private final BlockPos second;
-        private final UUID entityTarget;
+        private final @Nullable UUID entityTarget;
         private final String workData;
 
         public WorkSettings workSettings() {
@@ -761,13 +762,13 @@ public final class WideAreaInterference extends Skill {
                 List<UUID> targets,
                 BlockPos first,
                 BlockPos second,
-                UUID entityTarget
+                @Nullable UUID entityTarget
         ) {
             this(sequence, action, targets, first, second, entityTarget, "");
         }
 
         public CommandPacket(long sequence, Action action, List<UUID> targets, BlockPos first,
-                             BlockPos second, UUID entityTarget, String workData) {
+                             BlockPos second, @Nullable UUID entityTarget, String workData) {
             this.workData = workData == null ? "" : workData;
             if (this.workData.length() > 8192) throw new IllegalArgumentException("Work configuration too large");
             this.sequence = sequence;

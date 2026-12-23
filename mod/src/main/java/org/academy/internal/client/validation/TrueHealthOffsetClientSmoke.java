@@ -15,6 +15,7 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -27,7 +28,7 @@ public final class TrueHealthOffsetClientSmoke {
     private static boolean sawProjection;
     private static volatile int entityId = -1;
     private static volatile long startedAt;
-    private static volatile String failure;
+    private static volatile @Nullable String failure;
     private static int waited;
 
     private TrueHealthOffsetClientSmoke() {

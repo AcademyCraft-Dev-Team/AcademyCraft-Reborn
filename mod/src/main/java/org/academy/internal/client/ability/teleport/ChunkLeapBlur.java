@@ -19,6 +19,7 @@ import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
 import org.academy.api.client.render.post.PostEffect;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 
 import java.util.List;
@@ -32,8 +33,8 @@ public final class ChunkLeapBlur {
                     .withUniform("Transition", UniformType.UNIFORM_BUFFER).build())
             .withColorTargetState(ColorTargetState.DEFAULT)
             .build();
-    private static TextureTarget departure;
-    private static GpuBuffer uniform;
+    private static @Nullable TextureTarget departure;
+    private static @Nullable GpuBuffer uniform;
 
     private ChunkLeapBlur() {}
 

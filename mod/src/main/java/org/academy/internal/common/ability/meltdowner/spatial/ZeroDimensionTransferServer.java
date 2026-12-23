@@ -29,6 +29,7 @@ import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.program.ProgramProjection;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -141,12 +142,12 @@ public final class ZeroDimensionTransferServer {
         if (current != null) current.commit();
     }
 
-    private static SpatialTransferOperations.Handle manualOperation(ServerPlayer player) {
+    private static SpatialTransferOperations.@Nullable Handle manualOperation(ServerPlayer player) {
         var handle = SpatialTransferOperations.current(player);
         return handle != null && MANUAL_OPERATIONS.contains(handle.id()) ? handle : null;
     }
 
-    public static SpatialTransferOperations.Handle prepare(ServerPlayer player) {
+    public static SpatialTransferOperations.@Nullable Handle prepare(ServerPlayer player) {
         var skill = Skills.ZERO_DIMENSION_POINT.get();
         if (!skill.isEnabled(player) || player.isSpectator() || !player.isAlive() || SpatialTransferOperations.current(player) != null) {
             send(player, false, "skill_unavailable", null);
@@ -178,7 +179,7 @@ public final class ZeroDimensionTransferServer {
         return prepareAuthorized(player, request, active, costMultiplier, false);
     }
 
-    private static SpatialTransferOperations.Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
+    private static SpatialTransferOperations.@Nullable Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
                                                                       java.util.function.BooleanSupplier active, float costMultiplier,
                                                                       boolean manual) {
         if (!Float.isFinite(costMultiplier) || costMultiplier <= 0) throw new IllegalArgumentException("Cost multiplier");
@@ -314,7 +315,7 @@ public final class ZeroDimensionTransferServer {
         return new Point(player.level().dimension().identifier().toString(), position.getX(), position.getY(), position.getZ());
     }
 
-    public static void send(ServerPlayer player, boolean open, String message, SpatialTransferOperations.Handle handle) {
+    public static void send(ServerPlayer player, boolean open, String message, SpatialTransferOperations.@Nullable Handle handle) {
         if (player.hasDisconnected()) return;
         var profile = profile(player);
         if (handle == null) handle = manualOperation(player);

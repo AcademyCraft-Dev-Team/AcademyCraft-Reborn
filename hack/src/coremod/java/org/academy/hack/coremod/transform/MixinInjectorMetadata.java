@@ -2,6 +2,7 @@ package org.academy.hack.coremod.transform;
 
 import net.neoforged.neoforgespi.transformation.BytecodeProvider;
 import net.neoforged.fml.loading.FMLLoader;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -43,7 +44,7 @@ final class MixinInjectorMetadata {
         }
     }
 
-    AnnotationNode find(ClassNode target, MethodNode handler) {
+    @Nullable AnnotationNode find(ClassNode target, MethodNode handler) {
         var direct = direct(handler);
         if (direct != null) return direct;
         String source = string(annotation(handler.visibleAnnotations, MERGED), "mixin");
@@ -74,7 +75,7 @@ final class MixinInjectorMetadata {
                 || annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;"));
     }
 
-    static AnnotationNode direct(MethodNode method) {
+    static @Nullable AnnotationNode direct(MethodNode method) {
         for (var annotations : List.of(method.visibleAnnotations == null ? List.<AnnotationNode>of() : method.visibleAnnotations,
                 method.invisibleAnnotations == null ? List.<AnnotationNode>of() : method.invisibleAnnotations)) {
             for (var annotation : annotations) if (condition(annotation) || annotation.desc.equals(REDIRECT)) return annotation;
@@ -82,18 +83,18 @@ final class MixinInjectorMetadata {
         return null;
     }
 
-    static Object value(AnnotationNode annotation, String key) {
+    static @Nullable Object value(AnnotationNode annotation, String key) {
         if (annotation != null && annotation.values != null) for (int i = 0; i + 1 < annotation.values.size(); i += 2)
             if (key.equals(annotation.values.get(i))) return annotation.values.get(i + 1);
         return null;
     }
 
-    static String string(AnnotationNode annotation, String key) {
+    static @Nullable String string(AnnotationNode annotation, String key) {
         Object value = value(annotation, key);
         return value instanceof String string ? string : null;
     }
 
-    private static AnnotationNode annotation(List<AnnotationNode> annotations, String descriptor) {
+    private static @Nullable AnnotationNode annotation(List<AnnotationNode> annotations, String descriptor) {
         if (annotations != null) for (var annotation : annotations) if (annotation.desc.equals(descriptor)) return annotation;
         return null;
     }

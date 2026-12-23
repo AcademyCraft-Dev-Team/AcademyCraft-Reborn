@@ -186,7 +186,7 @@ public final class OutputControl extends Skill {
         }
     }
 
-    public static <T> T callWithoutOutputAdjustment(Supplier<T> action) {
+    public static <T extends @Nullable Object> T callWithoutOutputAdjustment(Supplier<T> action) {
         OUTPUT_ADJUSTMENT_BYPASS_DEPTH.set(OUTPUT_ADJUSTMENT_BYPASS_DEPTH.get() + 1);
         try {
             return action.get();

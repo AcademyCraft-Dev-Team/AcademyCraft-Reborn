@@ -48,10 +48,10 @@ public final class TemporalClientRuntime {
     private static final Set<UUID> SCALED_TICK_STACK = new HashSet<>();
     private static Map<UUID, Integer> immunityMasks = Map.of();
     private static Map<UUID, Float> playerScales = Map.of();
-    private static UUID serverSessionId;
+    private static @Nullable UUID serverSessionId;
     private static long revision = Long.MIN_VALUE;
     private static long serverHeartbeat = Long.MIN_VALUE;
-    private static UUID sessionPlayerId;
+    private static @Nullable UUID sessionPlayerId;
     private static boolean hadWorld;
     private static @Nullable LocalPlayer clockPlayer;
     private static int localFrameTick;
@@ -255,7 +255,7 @@ public final class TemporalClientRuntime {
     }
 
     public static final class InputBoundaryScope implements AutoCloseable {
-        private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
+        private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
         private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
         private InputSystem.@Nullable TemporalDispatchScope raw;
         private boolean consumed;

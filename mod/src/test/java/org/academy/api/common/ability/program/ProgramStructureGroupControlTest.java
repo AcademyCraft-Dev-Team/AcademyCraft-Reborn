@@ -2,6 +2,7 @@ package org.academy.api.common.ability.program;
 
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -116,7 +117,7 @@ class ProgramStructureGroupControlTest {
         ProgramStructureReference reject, throwAcquire, failStart, throwRelease;
         boolean changedReceipt, throwStatus, throwStart;
         private String event(String action, ProgramStructureGroupControl.Member member) { return action + ":" + member.target().reference().id().getLeastSignificantBits(); }
-        @Override public String rejection(ProgramStructureGroupControl.Member member, boolean acquired) {
+        @Override public @Nullable String rejection(ProgramStructureGroupControl.Member member, boolean acquired) {
             return member.target().equals(reject) ? "unavailable" : null;
         }
         @Override public boolean acquire(ProgramStructureGroupControl.Member member) {

@@ -45,8 +45,8 @@ public final class MisakaLifecycleGuard {
     private static final Map<Entity, Entry> ENTRIES = new IdentityHashMap<>();
     private static final MisakaWeakIdentityMap<Entity, Entity.RemovalReason> REMOVED = new MisakaWeakIdentityMap<>();
     private static final Map<MinecraftServer, Map<UUID, Reservation>> OFFLINE = new java.util.WeakHashMap<>();
-    private static final ThreadLocal<Entry> REPAIR = new ThreadLocal<>();
-    private static final ThreadLocal<Logout> LOGOUT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Entry> REPAIR = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Logout> LOGOUT = new ThreadLocal<>();
     private static volatile @Nullable ClientPolicy clientPolicy;
     private static long nextGeneration;
     private static final java.util.Set<String> SMOKE_DECISIONS = new java.util.HashSet<>();
@@ -405,7 +405,8 @@ public final class MisakaLifecycleGuard {
         for (var frame : MisakaCallProvenance.stack()) {
             var owner = frame.getDeclaringClass();
             if (owner == MisakaLifecycleGuard.class && frame.getMethodName().equals("repair")) {
-                return REPAIR.get() != null && REPAIR.get().entity == sister;
+                var repair = REPAIR.get();
+                return repair != null && repair.entity == sister;
             }
             if (owner == MisakaLifecycleGuard.class || owner == MisakaCallProvenance.class
                     || owner.getNestHost() == MisakaGuardedCollections.class || owner == MisakaLoadedSisterIndex.class
@@ -587,8 +588,11 @@ public final class MisakaLifecycleGuard {
                     && (MisakaCallProvenance.contains(frames, Entity.class, "removeAfterChangingDimensions")
                     || MisakaCallProvenance.contains(frames, net.minecraft.world.entity.Mob.class, "removeAfterChangingDimensions"))
                     && ENTRIES.get(entity) != null && ENTRIES.get(entity).transferTarget != null;
-            case UNLOADED_WITH_PLAYER -> MisakaCallProvenance.trustedPath(frames, PlayerList.class, "remove")
-                    && LOGOUT.get() != null && LOGOUT.get().player.level() == level && LOGOUT.get().passengers.contains(entity);
+            case UNLOADED_WITH_PLAYER -> {
+                if (!MisakaCallProvenance.trustedPath(frames, PlayerList.class, "remove")) yield false;
+                var logout = LOGOUT.get();
+                yield logout != null && logout.player.level() == level && logout.passengers.contains(entity);
+            }
             default -> false;
         };
     }
@@ -691,7 +695,7 @@ public final class MisakaLifecycleGuard {
         }
     }
 
-    private static final ThreadLocal<MisakaSisterEntity> TERMINAL_RETIREMENT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable MisakaSisterEntity> TERMINAL_RETIREMENT = new ThreadLocal<>();
 
     public static void retireAfterTerminalRemoval(ServerPlayer actor, MisakaSisterEntity sister) {
         if (!(sister.level() instanceof ServerLevel level) || !level.getServer().isSameThread()

@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class BlockStructureCollisionRuntime {
-    private static final ThreadLocal<BlockStructureCollision> IGNORED = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable BlockStructureCollision> IGNORED = new ThreadLocal<>();
     private static final Map<Level, BlockStructureSpatialIndex<Entity>> LEVEL_INDEXES =
             new IdentityHashMap<>();
 

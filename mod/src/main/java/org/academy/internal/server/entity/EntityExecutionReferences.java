@@ -2,6 +2,7 @@ package org.academy.internal.server.entity;
 
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -85,14 +86,14 @@ final class EntityExecutionReferences {
         return value == target || target.getUUID().equals(value);
     }
 
-    private boolean contains(Object value) {
+    private boolean contains(@Nullable Object value) {
         if (value instanceof Map<?, ?> map) {
             return map.entrySet().stream().anyMatch(entry -> matches(entry.getKey()) || matches(entry.getValue()));
         }
         return value instanceof Collection<?> collection && collection.stream().anyMatch(this::matches);
     }
 
-    private void purge(Object value) {
+    private void purge(@Nullable Object value) {
         try {
             if (value instanceof Map<?, ?> map) {
                 map.entrySet().removeIf(entry -> matches(entry.getKey()) || matches(entry.getValue()));
@@ -113,7 +114,7 @@ final class EntityExecutionReferences {
         return fields;
     }
 
-    private static Object read(Field field, Object owner) {
+    private static @Nullable Object read(Field field, @Nullable Object owner) {
         try {
             return field.trySetAccessible() ? field.get(owner) : null;
         } catch (ReflectiveOperationException | RuntimeException ignored) {

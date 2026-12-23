@@ -22,8 +22,8 @@ public final class NativeStructureClientInteraction {
             || Boolean.getBoolean("academy.nativeStructurePlacementSmoke")
             || Boolean.getBoolean("academy.nativeStructureChestSmoke");
     private static long lastUseTick = Long.MIN_VALUE;
-    private static WeakReference<ClientLevel> lastLevel = new WeakReference<>(null);
-    private static WeakReference<Connection> connection = new WeakReference<>(null);
+    private static WeakReference<@Nullable ClientLevel> lastLevel = new WeakReference<>(null);
+    private static WeakReference<@Nullable Connection> connection = new WeakReference<>(null);
     private static NativeStructureRequestSequence requests = new NativeStructureRequestSequence();
     private static @Nullable NativeStructureUseResultPacket lastAcknowledgement;
 

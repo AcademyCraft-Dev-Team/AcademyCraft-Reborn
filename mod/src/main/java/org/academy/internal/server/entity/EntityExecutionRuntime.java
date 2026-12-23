@@ -42,7 +42,7 @@ public final class EntityExecutionRuntime {
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
     private static final Map<Identifier, EntityExecutionProvider> PROVIDERS = new ConcurrentHashMap<>();
     private static final AtomicLong GENERATIONS = new AtomicLong();
-    private static final ThreadLocal<Session> DEATH_SCOPE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Session> DEATH_SCOPE = new ThreadLocal<>();
     private static volatile Predicate<Entity> clientTerminal = entity -> false;
 
     private EntityExecutionRuntime() {
@@ -316,7 +316,7 @@ public final class EntityExecutionRuntime {
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
-        private final org.academy.api.server.ability.program.PrecisionTarget binding;
+        private final org.academy.api.server.ability.program.@Nullable PrecisionTarget binding;
         private final Set<UUID> waitingClients = new HashSet<>();
         private volatile EntityExecutionState state = EntityExecutionState.PREPARING;
         private volatile EntityExecutionReceipt receipt;

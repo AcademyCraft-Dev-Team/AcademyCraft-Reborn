@@ -279,7 +279,7 @@ public final class BlockTransferRuntime {
                 && (data.state().isAir() || data.state().canBeReplaced());
     }
 
-    private static String rejection(ServerLevel source, BlockPos position, TransferBlockData image, boolean allowBeds) {
+    private static @Nullable String rejection(ServerLevel source, BlockPos position, TransferBlockData image, boolean allowBeds) {
         if (image.state().getDestroySpeed(source, position) < 0) return "unbreakable";
         if (!image.state().getFluidState().isEmpty() && !image.state().hasProperty(BlockStateProperties.WATERLOGGED)) return "fluid_unsupported";
         if (source.getBlockTicks().hasScheduledTick(position, image.state().getBlock()) && !TransferCellPayload.container(image.state())) {
@@ -309,7 +309,7 @@ public final class BlockTransferRuntime {
         return adapter == null ? null : adapter.rejection(source, position, image);
     }
 
-    private static synchronized BlockSpatialTransfers.Adapter adapter(TransferBlockData image) {
+    private static synchronized BlockSpatialTransfers.@Nullable Adapter adapter(TransferBlockData image) {
         for (var adapter : ADAPTERS.values()) if (adapter.supports(image)) return adapter;
         return null;
     }

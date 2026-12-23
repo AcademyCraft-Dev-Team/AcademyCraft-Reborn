@@ -3,6 +3,7 @@ package org.academy.api.server.ability.accelerator;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityActorContext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Predicate;
 
@@ -40,7 +41,7 @@ public final class VectorCombatEffects {
         provider.reverseBloodflow(actor, target);
     }
 
-    public static PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume) {
+    public static @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume) {
         return provider.chargePlasma(actor, focus, volume);
     }
 
@@ -52,7 +53,7 @@ public final class VectorCombatEffects {
         void stomp(AbilityActorContext actor, Vec3 ground, Predicate<LivingEntity> permitted);
         void hit(AbilityActorContext actor, LivingEntity target, float damage);
         void reverseBloodflow(AbilityActorContext actor, LivingEntity target);
-        PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume);
+        @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume);
     }
 
     private static volatile Provider provider;

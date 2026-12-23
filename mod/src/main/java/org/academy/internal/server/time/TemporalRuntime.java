@@ -340,7 +340,7 @@ public final class TemporalRuntime implements TemporalService {
     public TemporalTickDiagnostics debugSnapshot(
             ServerLevel level,
             BlockPos position,
-            Entity entity
+            @Nullable Entity entity
     ) {
         requireServerThread();
         if (level == null || level.getServer() != server) {
@@ -1646,7 +1646,7 @@ public final class TemporalRuntime implements TemporalService {
         );
     }
 
-    private static TemporalChannel scheduledChannel(
+    private static @Nullable TemporalChannel scheduledChannel(
             ServerLevel level,
             LevelTicks<?> queue
     ) {
@@ -1655,7 +1655,7 @@ public final class TemporalRuntime implements TemporalService {
         return null;
     }
 
-    private static TemporalChannel scheduledChannel(Object type) {
+    private static @Nullable TemporalChannel scheduledChannel(Object type) {
         if (type instanceof Block) return TemporalChannel.SCHEDULED_BLOCK;
         if (type instanceof Fluid) return TemporalChannel.SCHEDULED_FLUID;
         return null;
@@ -1680,8 +1680,8 @@ public final class TemporalRuntime implements TemporalService {
 
     private double resolveScale(
             ResourceKey<Level> dimension,
-            Vec3 position,
-            Entity subject,
+            @Nullable Vec3 position,
+            @Nullable Entity subject,
             TemporalChannel channel
     ) {
         if (temporalFields.isEmpty()) return 1.0D;
@@ -1860,7 +1860,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     private void snapshotTrackedEntities(
-            ServerLevel expectedLevel,
+            @Nullable ServerLevel expectedLevel,
             Map<UUID, TickSnapshot> destination
     ) {
         destination.clear();
@@ -1876,7 +1876,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     private void runFallbacks(
-            ServerLevel expectedLevel,
+            @Nullable ServerLevel expectedLevel,
             Map<UUID, TickSnapshot> snapshots,
             ForcedTickReason reason,
             boolean onePerHeartbeat
@@ -1986,7 +1986,7 @@ public final class TemporalRuntime implements TemporalService {
         ));
     }
 
-    private Entity resolveEntity(UUID entityId) {
+    private @Nullable Entity resolveEntity(UUID entityId) {
         var player = server.getPlayerList().getPlayer(entityId);
         if (player != null) return player;
         for (var level : server.getAllLevels()) {
@@ -1996,7 +1996,7 @@ public final class TemporalRuntime implements TemporalService {
         return null;
     }
 
-    private boolean shouldTrack(Entity entity, ServerLevel expectedLevel) {
+    private boolean shouldTrack(Entity entity, @Nullable ServerLevel expectedLevel) {
         if (entity == null || entity.isRemoved() || entity.isPassenger()) return false;
         if (!(entity.level() instanceof ServerLevel level) || level.getServer() != server) {
             return false;

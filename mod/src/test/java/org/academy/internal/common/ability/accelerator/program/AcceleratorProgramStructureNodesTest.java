@@ -14,6 +14,7 @@ import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -637,8 +638,8 @@ class AcceleratorProgramStructureNodesTest {
         @Override
         public StructureOperation moveStructure(
                 ProgramStructureControl token,
-                ProgramWorldPosition target,
-                ProgramStructureAnchor anchor,
+                @Nullable ProgramWorldPosition target,
+                @Nullable ProgramStructureAnchor anchor,
                 double seconds
         ) {
             requireControl(token);
@@ -653,7 +654,7 @@ class AcceleratorProgramStructureNodesTest {
         @Override
         public StructureOperation rotateStructure(
                 ProgramStructureControl token,
-                ProgramStructurePose pose
+                @Nullable ProgramStructurePose pose
         ) {
             if (!controlActive || !token.equals(control)) {
                 controlBroken = true;
@@ -709,7 +710,7 @@ class AcceleratorProgramStructureNodesTest {
         @Override
         public StructureOperation staticizeStructure(
                 ProgramStructureReference target,
-                ProgramBlockPosition destination
+                @Nullable ProgramBlockPosition destination
         ) {
             if (staticizeRejected) {
                 applied.add("staticize:" + target.reference() + ":rejected");

@@ -10,6 +10,7 @@ import org.academy.internal.common.ability.program.registry.DeclaredProgramDefin
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmResult;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -320,7 +321,7 @@ class TeleportProgramExecutionBridgeTest {
         public ProgramActionTransaction.ProgramAction teleportEntity(
                 Object target,
                 Object destination,
-                ProgramDirection direction,
+                @Nullable ProgramDirection direction,
                 float power,
                 TeleportProgramNodeCatalog.TargetType targetType
         ) {
@@ -340,7 +341,7 @@ class TeleportProgramExecutionBridgeTest {
                 TeleportProgramNodeCatalog.BlockItemTeleportMode mode,
                 boolean damage,
                 float power,
-                ProgramDirection direction
+                @Nullable ProgramDirection direction
         ) {
             placementDirection = direction;
             return action("block_item:" + position.x() + "," + position.y() + ","

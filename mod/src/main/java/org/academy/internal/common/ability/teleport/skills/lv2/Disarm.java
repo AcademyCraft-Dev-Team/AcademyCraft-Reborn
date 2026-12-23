@@ -96,7 +96,7 @@ public class Disarm extends Skill {
         public static final String KEY_NAME_START = SkillNames.DISARM + "_start";
         public static final String KEY_NAME_END = SkillNames.DISARM + "_end";
         public static Config CONFIG = new Config();
-        private static TargetContext currentContext;
+        private static @Nullable TargetContext currentContext;
 
         private static void start() {
             if (ClientUtil.hasScreen() || currentContext != null

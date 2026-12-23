@@ -21,6 +21,7 @@ import org.academy.internal.common.ability.accelerator.reflection.ActorVectorRef
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -32,9 +33,9 @@ import java.util.function.Supplier;
 public final class VitalSuppressionRuntime {
     private static final Map<LivingEntity, VitalSuppressionState> STATES = new IdentityHashMap<>();
     private static volatile boolean hasStates;
-    private static final ThreadLocal<RawRead> RAW_READS = new ThreadLocal<>();
-    private static final ThreadLocal<IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
-    private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable RawRead> RAW_READS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
 
     private VitalSuppressionRuntime() {}
 
@@ -211,7 +212,7 @@ public final class VitalSuppressionRuntime {
         }
     }
 
-    private static VitalSuppressionState state(LivingEntity subject) {
+    private static @Nullable VitalSuppressionState state(LivingEntity subject) {
         if (!hasStates) return null;
         synchronized (STATES) { return STATES.get(subject); }
     }
