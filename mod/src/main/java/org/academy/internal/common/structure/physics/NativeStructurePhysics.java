@@ -481,7 +481,8 @@ public final class NativeStructurePhysics implements AutoCloseable {
 
             for (var member : members.values()) {
                 if (member.geometry == null || member.geometry.boxes().isEmpty()) continue;
-                var pose = member.published != null ? member.published.pose() : member.handle.pose();
+                var pose = rebindPose(member.published, member.handle).orElse(null);
+                if (pose == null) return false;
                 var occupied = BlockStructureOrientedBox.transform(member.geometry.bounds(), pose).bounds();
                 if (!contains(newBounds, occupied) || occupied.minY < host.getMinY() || occupied.maxY > host.getMaxY()
                         || !host.getWorldBorder().isWithinBounds(BlockPos.containing(occupied.minX, occupied.minY, occupied.minZ))
@@ -1188,6 +1189,11 @@ public final class NativeStructurePhysics implements AutoCloseable {
         private void checkActor(NativeStructureControlSlot.Ticket ticket) {
             if (actorBinding != null && actorBinding.ticket == ticket) checkActor();
         }
+    }
+
+    static Optional<StructurePose> rebindPose(@Nullable StructureMotionState published, @Nullable StructureHandle handle) {
+        if (published != null) return Optional.of(published.pose());
+        return Optional.ofNullable(handle).map(StructureHandle::pose);
     }
 
     static boolean contains(AABB outer, AABB inner) {

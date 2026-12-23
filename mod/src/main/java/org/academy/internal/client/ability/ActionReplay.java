@@ -1,6 +1,7 @@
 package org.academy.internal.client.ability;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
@@ -69,23 +70,27 @@ public final class ActionReplay {
         if (!armed) return;
         armed = false;
         try {
-            if (!allowed(mc) || mc.hitResult == null || mc.player.isUsingItem() || using) return;
-            if (missing(attack, attacked, false, Math.max(miss, mc.missTime))) attack(mc);
-            if (missing(use, used, mc.gameMode.isDestroying() || mc.player.isUsingItem(), mc.rightClickDelay)) use(mc);
+            if (!allowed(mc)) return;
+            var player = mc.player;
+            var hit = mc.hitResult;
+            if (hit == null || player == null || player.isUsingItem() || using) return;
+            if (missing(attack, attacked, false, Math.max(miss, mc.missTime))) attack(mc, player, hit);
+            if (mc.gameMode == null || mc.player == null || mc.level == null) return;
+            if (missing(use, used, mc.gameMode.isDestroying() || mc.player.isUsingItem(), mc.rightClickDelay)) use(mc, mc.player);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("action replay", failure);
         }
     }
 
-    private static void attack(Minecraft mc) {
-        var player = mc.player;
+    private static void attack(Minecraft mc, LocalPlayer player, HitResult hit) {
+        if (mc.level == null) return;
         var stack = player.getMainHandItem();
         var hand = InteractionHand.MAIN_HAND;
-        var hit = mc.hitResult;
         if (!stack.isItemEnabled(mc.level.enabledFeatures()) || player.cannotAttackWithItem(stack, 0)) return;
         var piercing = stack.get(DataComponents.PIERCING_WEAPON);
         if (!pressed && (hit.getType() != HitResult.Type.BLOCK || piercing != null)) return;
         var event = ClientHooks.onClickInput(0, mc.options.keyAttack, hand);
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (event.isCanceled()) {
             if (event.shouldSwingHand()) player.swing(hand, stack.getAttackAnimation(), false);
             return;
@@ -112,14 +117,15 @@ public final class ActionReplay {
         }
     }
 
-    private static void use(Minecraft mc) {
-        var player = mc.player;
+    private static void use(Minecraft mc, LocalPlayer player) {
         mc.rightClickDelay = 4;
         for (var hand : InteractionHand.values()) {
+            if (mc.level == null) return;
             var stack = player.getItemInHand(hand);
             if (!stack.isItemEnabled(mc.level.enabledFeatures())) return;
             var animation = stack.getInteractAnimation();
             var event = ClientHooks.onClickInput(1, mc.options.keyUse, hand);
+            if (mc.player == null || mc.level == null || mc.gameMode == null) return;
             if (event.isCanceled()) {
                 if (event.shouldSwingHand()) player.swing(hand, animation, false);
                 return;
@@ -135,12 +141,13 @@ public final class ActionReplay {
                 result = mc.gameMode.useItemOn(player, hand, block);
                 if (result instanceof InteractionResult.Fail) return;
             } else if (stack.isEmpty()) CommonHooks.onEmptyClick(player, hand);
+            if (mc.player == null || mc.level == null || mc.gameMode == null) return;
             boolean air = !(result instanceof InteractionResult.Success);
             if (air && !stack.isEmpty()) result = mc.gameMode.useItem(player, hand);
             if (result instanceof InteractionResult.Success success) {
                 boolean swing = success.swingSource() == InteractionResult.SwingSource.PREDICTED && event.shouldSwingHand();
                 if (swing) player.swing(hand, animation, false);
-                if (air || swing && mc.hitResult.getType() == HitResult.Type.BLOCK && !stack.isEmpty()
+                if (air || swing && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK && !stack.isEmpty()
                         && (stack.getCount() != count || player.hasInfiniteMaterials())) player.itemUsed(hand);
                 return;
             }
