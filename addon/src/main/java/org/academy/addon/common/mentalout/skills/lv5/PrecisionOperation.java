@@ -23,12 +23,13 @@ import java.util.UUID;
 
 public final class PrecisionOperation {
     private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
+    private static final UUID LEGACY_OWNER = new UUID(0L, 0L);
 
     private PrecisionOperation() {
     }
 
     public static Data normalizeData(Data data) {
-        return normalizeData(new UUID(0L, 0L), data);
+        return normalizeData(LEGACY_OWNER, data);
     }
 
     public static Data normalizeData(UUID ownerId, Data data) {
@@ -80,9 +81,11 @@ public final class PrecisionOperation {
                 || book.slots().size() > SLOT_COUNT) {
             return false;
         }
-        return book.slots().stream().allMatch(slot -> slot.empty()
-                || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                && slot.program().category().equals(AddonAbilityCategories.MENTALOUT.get().getKey()));
+        return book.slots().stream().allMatch(slot -> {
+            var program = slot.program();
+            return program == null || program.schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
+                    && program.category().equals(AddonAbilityCategories.MENTALOUT.get().getKey());
+        });
     }
 
     public static final class Data extends SkillData {
@@ -128,8 +131,8 @@ public final class PrecisionOperation {
         }
 
         public PrecisionGraph slot(int slot) {
-            normalizeData(this);
-            var exported = PrecisionProgramExporter.export(cachedBook.slot(Mth.clamp(slot, 0, 3)).program());
+            var book = programBook(LEGACY_OWNER);
+            var exported = PrecisionProgramExporter.export(book.slot(Mth.clamp(slot, 0, 3)).program());
             return exported.valid() ? exported.graph() : PrecisionGraph.EMPTY;
         }
 

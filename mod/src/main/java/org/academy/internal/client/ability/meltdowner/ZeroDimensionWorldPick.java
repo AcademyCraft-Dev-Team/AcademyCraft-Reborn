@@ -23,7 +23,12 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(value = Dist.CLIENT)
 final class ZeroDimensionWorldPick {
     private record Pick(ZeroDimensionTransferScreen screen, ClientLevel level, LocalPlayer player,
-                        Action action, Settings draft, Component hint) {}
+                        Action action, Settings draft, Component hint) {
+        boolean matches(Minecraft mc) {
+            return mc.level == level && mc.player == player;
+        }
+    }
+
     private static @Nullable Pick pick;
     private static InputSystem.@Nullable InputType consumedType;
     private static int consumedKey;
@@ -42,9 +47,10 @@ final class ZeroDimensionWorldPick {
         };
         var hint = Component.translatable("screen.academy.zero_transfer.pick_world." + label,
                 InputSystem.formatKeyBinding(ZeroDimensionPoint.Client.KEY));
-        pick = new Pick(screen, mc.level, mc.player, action, draft, hint);
+        var current = new Pick(screen, mc.level, mc.player, action, draft, hint);
+        pick = current;
         mc.gui.setScreen(null);
-        mc.player.sendOverlayMessage(hint);
+        if (pick == current && current.matches(mc)) current.player.sendOverlayMessage(hint);
     }
 
     static boolean active() { return pick != null; }
@@ -53,14 +59,15 @@ final class ZeroDimensionWorldPick {
         var current = pick;
         pick = null;
         var mc = Minecraft.getInstance();
-        if (current == null || mc.level != current.level || mc.player != current.player || !mc.player.isAlive()) return;
-        mc.player.sendOverlayMessage(Component.empty());
+        if (current == null || !current.matches(mc) || !current.player.isAlive()) return;
+        var player = current.player;
+        player.sendOverlayMessage(Component.empty());
         if (mc.gui.screen() != null) return;
         mc.gui.setScreen(current.screen);
-        if (confirm && mc.isWindowActive()) {
+        if (confirm && current.matches(mc) && mc.isWindowActive()) {
 
-            mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(mc.player.getYRot(), mc.player.getXRot(),
-                    mc.player.onGround(), mc.player.horizontalCollision));
+            player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
+                    player.onGround(), player.horizontalCollision));
             current.screen.submitWorldPick(current.action, current.draft);
         }
     }
@@ -68,10 +75,10 @@ final class ZeroDimensionWorldPick {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (pick == null) return;
         var mc = Minecraft.getInstance();
-        if (mc.player != pick.player || mc.level != pick.level || !mc.player.isAlive()
+        if (!pick.matches(mc) || !pick.player.isAlive()
                 || mc.gui.screen() != null || !mc.isWindowActive()) {
             finish(false);
-        } else if (mc.player.tickCount % 20 == 0) mc.player.sendOverlayMessage(pick.hint);
+        } else if (pick.player.tickCount % 20 == 0) pick.player.sendOverlayMessage(pick.hint);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

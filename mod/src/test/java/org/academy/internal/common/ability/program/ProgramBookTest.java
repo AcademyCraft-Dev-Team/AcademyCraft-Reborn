@@ -1,17 +1,50 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramPackage;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramBookTest {
+    @Test
+    void compatibleProgramsAllowEmptySlotsButCheckFilledSlotSchemaAndCategory() {
+        var category = PrecisionProgramNodeCatalog.CONTROL;
+        var other = Identifier.parse("academy:other");
+        var current = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
+                "Current", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
+        var future = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION + 1, UUID.randomUUID(),
+                "Future", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
+        var empty = ProgramBook.empty(4);
+        var filled = empty.replaceSlot(3, current);
+
+        assertTrue(empty.hasCompatiblePrograms(category));
+        assertTrue(filled.hasCompatiblePrograms(category));
+        assertFalse(filled.hasCompatiblePrograms(other));
+        assertFalse(filled.replaceSlot(1, future).hasCompatiblePrograms(category));
+    }
+
+    @Test
+    void packageCompatibilityChecksCategoryWithoutApplyingSlotSchemaRules() {
+        var category = PrecisionProgramNodeCatalog.CONTROL;
+        var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION + 1, UUID.randomUUID(),
+                "Library", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
+        var library = new ProgramPackage("library", program, List.of(), List.of());
+        var book = ProgramBook.empty(1).withPackages(Map.of(library.name(), library));
+
+        assertTrue(book.hasCompatiblePrograms(category));
+        assertFalse(book.hasCompatiblePrograms(Identifier.parse("academy:other")));
+    }
+
     @Test
     void replacementIsImmutableAndIncrementsSemanticRevision() {
         var empty = ProgramBook.empty(4);

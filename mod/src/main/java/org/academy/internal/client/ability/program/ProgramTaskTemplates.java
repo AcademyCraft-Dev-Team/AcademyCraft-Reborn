@@ -468,9 +468,9 @@ public final class ProgramTaskTemplates {
             configure.accept(configuration);
             var before = document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
                     .collect(java.util.stream.Collectors.toSet());
-            var result = document.addNode(type, x, y, configuration);
-            if (!result.successful()) throw new IllegalStateException("Task template node could not be added: " + type);
-            document = result.document();
+            var updated = document.addNode(type, x, y, configuration).document();
+            if (updated == null) throw new IllegalStateException("Task template node could not be added: " + type);
+            document = updated;
             return document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
                     .filter(id -> !before.contains(id)).findFirst().orElseThrow();
         }

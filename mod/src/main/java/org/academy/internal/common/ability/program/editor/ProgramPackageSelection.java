@@ -15,8 +15,10 @@ public final class ProgramPackageSelection {
         var catalog = document.catalog();
         var selected = original.graph().nodes().stream()
                 .filter(node -> selection.contains(node.id()))
-                .filter(node -> catalog.entry(node.type()) != null
-                        && catalog.entry(node.type()).type().role() != ProgramNodeRole.ENTRY)
+                .filter(node -> {
+                    var entry = catalog.entry(node.type());
+                    return entry != null && entry.type().role() != ProgramNodeRole.ENTRY;
+                })
                 .sorted(Comparator.comparingInt(ProgramGraph.Node::id)).toList();
         if (selected.isEmpty()) throw new IllegalArgumentException("Package selection is empty");
         var ids = selected.stream().map(ProgramGraph.Node::id).collect(Collectors.toUnmodifiableSet());

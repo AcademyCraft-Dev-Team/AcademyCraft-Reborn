@@ -210,14 +210,18 @@ public final class EntityExecutionRuntime {
     }
 
     public static boolean isDeathCommit(LivingEntity entity) {
+        return deathCommit(entity) != null;
+    }
+
+    private static @Nullable Session deathCommit(LivingEntity entity) {
         var session = DEATH_SCOPE.get();
         return session != null && session.context.target() == entity
-                && session.level.getServer().isSameThread();
+                && session.level.getServer().isSameThread() ? session : null;
     }
 
     public static boolean tryBeginDeathProcedure(LivingEntity entity) {
-        if (!isDeathCommit(entity)) return !isTerminal(entity);
-        var session = DEATH_SCOPE.get();
+        var session = deathCommit(entity);
+        if (session == null) return !isTerminal(entity);
         if (session.deathProcedureEntered) return false;
         session.deathProcedureEntered = true;
         return true;
@@ -229,8 +233,8 @@ public final class EntityExecutionRuntime {
     }
 
     public static boolean tryBeginDeathLoot(LivingEntity entity) {
-        if (!isDeathCommit(entity)) return !isTerminal(entity);
-        var session = DEATH_SCOPE.get();
+        var session = deathCommit(entity);
+        if (session == null) return !isTerminal(entity);
         if (session.deathLootObserved) return false;
         session.deathLootObserved = true;
         return true;

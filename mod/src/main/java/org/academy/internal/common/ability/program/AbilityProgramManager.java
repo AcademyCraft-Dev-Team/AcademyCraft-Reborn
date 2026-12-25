@@ -135,10 +135,7 @@ public final class AbilityProgramManager {
                 || book.slots().size() != SLOT_COUNT) {
             return false;
         }
-        return book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
-                && book.slots().stream().allMatch(slot -> slot.empty()
-                || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                && slot.program().category().equals(category));
+        return book.hasCompatiblePrograms(category);
     }
 
     static ProgramBook decodeStoredBook(Identifier category, @Nullable String encoded) {
@@ -160,10 +157,7 @@ public final class AbilityProgramManager {
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
                         && book.slots().size() > 0
                         && book.slots().size() <= SLOT_COUNT
-                        && book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
-                        && book.slots().stream().allMatch(slot -> slot.empty()
-                        || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                        && slot.program().category().equals(category))) {
+                        && book.hasCompatiblePrograms(category)) {
                     var definition = AbilityProgramDefinitions.find(category);
                     try (var ignored = ProgramAutomaticMetrics.stage(ProgramAutomaticMetrics.Stage.BOOK_MIGRATE)) {
                         return (definition == null ? book

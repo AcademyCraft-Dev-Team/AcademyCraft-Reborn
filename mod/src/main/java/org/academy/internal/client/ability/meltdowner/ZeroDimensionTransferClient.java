@@ -7,14 +7,14 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.renderer.LineBoxRenderer;
+import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
-import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -42,18 +42,23 @@ public final class ZeroDimensionTransferClient {
         ToggleStatusHud.Companion.registerDetailProvider(skill, ZeroDimensionTransferClient::statusText);
     }
 
-    public static State state() { return state; }
+    public static @Nullable State state() { return state; }
 
     public static boolean active() {
-        if (state == null || state.session() == null) return false;
-        return switch (state.session().status()) {
-            case LOADING, SELECTING, CHARGING, READY -> true;
-            default -> false;
+        return activeSession() != null;
+    }
+
+    private static @Nullable Session activeSession() {
+        var session = state == null ? null : state.session();
+        if (session == null) return null;
+        return switch (session.status()) {
+            case LOADING, SELECTING, CHARGING, READY -> session;
+            default -> null;
         };
     }
 
     public static void send(Command command) {
-        if (Minecraft.getInstance().player != null) MisakaNetworkClient.send(new ZeroDimensionTransferPackets.Request(command));
+        if (Minecraft.getInstance().player != null) MisakaNetworkClient.send(new Request(command));
     }
 
     public static void open() {
@@ -86,7 +91,7 @@ public final class ZeroDimensionTransferClient {
         send(Command.action(minecraft.gui.screen() == null ? Action.RELEASE : Action.CANCEL));
     }
 
-    @SubscribePacket public static void handle(ZeroDimensionTransferPackets.Response packet) {
+    @SubscribePacket public static void handle(Response packet) {
         state = packet.state;
         var minecraft = Minecraft.getInstance();
         receivedAt = minecraft.level == null ? 0 : minecraft.level.getGameTime();
@@ -95,17 +100,18 @@ public final class ZeroDimensionTransferClient {
 
             if (state.enabled() && !active()) return;
             ZeroDimensionWorldPick.finish(false);
+            if (state == null) return;
         }
         if (minecraft.gui.screen() instanceof ZeroDimensionTransferScreen screen) {
             screen.accept(state);
         } else if (minecraft.gui.screen() == null && state.enabled()
                 && AbilitySystemClient.canToggleSkill(Skills.ZERO_DIMENSION_POINT.get())
-                && (state.open() || state.session() != null && state.session().status()
-                == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.SELECTING)) {
+                && (state.open() || state.session() != null && state.session().status() == Status.SELECTING)) {
             minecraft.gui.setScreen(new ZeroDimensionTransferScreen(state));
         }
-        if (!state.message().isEmpty() && minecraft.player != null && minecraft.gui.screen() == null) {
-            minecraft.player.sendOverlayMessage(Component.translatable("message.academy.zero_transfer." + state.message()));
+        var current = state;
+        if (current != null && !current.message().isEmpty() && minecraft.player != null && minecraft.gui.screen() == null) {
+            minecraft.player.sendOverlayMessage(Component.translatable("message.academy.zero_transfer." + current.message()));
         }
     }
 
@@ -133,8 +139,8 @@ public final class ZeroDimensionTransferClient {
 
     @SubscribeEvent public static void render(LevelRenderEvent event) {
         var minecraft = Minecraft.getInstance();
-        if (!active() || minecraft.level == null) return;
-        var session = state.session();
+        var session = activeSession();
+        if (session == null || minecraft.level == null) return;
         var dimension = minecraft.level.dimension().identifier().toString();
         var boxes = new ArrayList<AABB>();
         for (var point : session.sourceBlocks()) if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
@@ -161,7 +167,7 @@ public final class ZeroDimensionTransferClient {
         var camera = event.getCameraPosition();
         matrix.pushPose();
         matrix.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
-        float alpha = session.status() == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.READY ? 1 : .55f;
+        float alpha = session.status() == Status.READY ? 1 : .55f;
         event.submitCustomGeometry(Render.RenderTypes.MINE_DETECT_LINES, (snapshot, vertices) -> {
             for (var box : boxes) LineBoxRenderer.renderWireframeBox(snapshot, vertices, box, .55f, 1, .65f, alpha);
         });

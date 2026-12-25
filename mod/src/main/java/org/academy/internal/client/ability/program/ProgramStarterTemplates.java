@@ -69,9 +69,8 @@ public final class ProgramStarterTemplates {
     ) {
         var before = document.program().graph().nodes().stream()
                 .map(ProgramGraph.Node::id).collect(java.util.stream.Collectors.toSet());
-        var result = document.addNode(type, x, y, configuration);
-        if (!result.successful()) throw new IllegalStateException("Starter template node is unavailable");
-        var updated = result.document();
+        var updated = document.addNode(type, x, y, configuration).document();
+        if (updated == null) throw new IllegalStateException("Starter template node is unavailable");
         var id = updated.program().graph().nodes().stream()
                 .map(ProgramGraph.Node::id).filter(candidate -> !before.contains(candidate))
                 .findFirst().orElseThrow();
