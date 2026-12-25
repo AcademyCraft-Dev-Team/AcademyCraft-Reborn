@@ -3,7 +3,6 @@ package org.academy.internal.client.structure;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.Connection;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -42,38 +41,42 @@ public final class NativeStructureMiningClient {
 
     public static boolean startAttack(Minecraft mc, int missTime) {
         synchronizeLevel(mc);
-        var picked = pick(mc);
+        var input = StructureInput.capture(mc);
+        if (input == null) { abort(mc); return false; }
+        var picked = pick(input);
+        if (!input.current()) { abort(mc); return true; }
         if (picked == null) { abort(mc); return false; }
-        mc.gameMode.stopDestroyBlock();
-        if (!allowed(mc, missTime) || !eligible(mc, picked)) { abort(mc); return true; }
+        input.gameMode().stopDestroyBlock();
+        if (!eligible(input, missTime, picked)) { abort(mc); return true; }
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
-        if (!click(mc, picked)) { abort(mc); return true; }
-        picked = pick(mc);
-        if (picked == null) { abort(mc); return true; }
-        if (!allowed(mc, missTime) || !eligible(mc, picked)) { abort(mc); return true; }
-        if (session != null && matches(mc, picked)) return true;
-        begin(mc, picked);
+        if (!click(mc, picked) || !input.current()) { abort(mc); return true; }
+        picked = pick(input);
+        if (picked == null || !eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (session != null && matches(input, picked)) return true;
+        begin(input, picked);
         return true;
     }
 
     public static boolean continueAttack(Minecraft mc, boolean down, int missTime) {
         synchronizeLevel(mc);
         if (!down) { abort(mc); return false; }
-        var picked = pick(mc);
+        var input = StructureInput.capture(mc);
+        if (input == null) { abort(mc); return false; }
+        var picked = pick(input);
+        if (!input.current()) { abort(mc); return true; }
         if (picked == null) { abort(mc); return false; }
-        mc.gameMode.stopDestroyBlock();
-        if (!allowed(mc, missTime) || !eligible(mc, picked)) { abort(mc); return true; }
-        if (session != null && !matches(mc, picked)) abort(mc);
+        input.gameMode().stopDestroyBlock();
+        if (!eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (session != null && !matches(input, picked)) abort(mc);
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
-        if (!click(mc, picked)) { abort(mc); return true; }
-        picked = pick(mc);
-        if (picked == null) { abort(mc); return true; }
-        if (!allowed(mc, missTime) || !eligible(mc, picked)) { abort(mc); return true; }
-        if (session != null && !matches(mc, picked)) abort(mc);
+        if (!click(mc, picked) || !input.current()) { abort(mc); return true; }
+        picked = pick(input);
+        if (picked == null || !eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (session != null && !matches(input, picked)) abort(mc);
         if (session == null) {
-            begin(mc, picked);
+            begin(input, picked);
         } else if (!session.stopSent) {
             if (session.ready) {
                 send(mc, NativeStructureMinePacket.Action.STOP, session.requestId, picked.structureHit());
@@ -85,14 +88,15 @@ public final class NativeStructureMiningClient {
         return true;
     }
 
-    private static void begin(Minecraft mc, NativeStructureRaycast.Hit picked) {
+    private static void begin(StructureInput input, NativeStructureRaycast.Hit picked) {
+        var mc = input.client();
         abort(mc);
-        if (nextRequestId == Long.MAX_VALUE) return;
+        if (nextRequestId == Long.MAX_VALUE || !input.current()) return;
 
-        mc.gameMode.stopDestroyBlock();
+        input.gameMode().stopDestroyBlock();
         var hit = picked.structureHit();
-        session = new Session(nextRequestId++, hit, mc.player.getInventory().getSelectedSlot(),
-                mc.player.getMainHandItem().copy(), Block.getId(picked.projection().view().getBlockState(picked.localPosition())), ticks);
+        session = new Session(nextRequestId++, hit, input.player().getInventory().getSelectedSlot(),
+                input.player().getMainHandItem().copy(), Block.getId(picked.projection().view().getBlockState(picked.localPosition())), ticks);
         lastStartedRequest = session.requestId;
         lastStartedHit = hit;
         lastStatus = null;
@@ -137,13 +141,14 @@ public final class NativeStructureMiningClient {
         synchronizeLevel(mc);
         UPDATES.active(ticks);
         if (session == null) return;
-        if (mc.player == null || !allowed(mc, 0) || !mc.options.keyAttack.isDown()
+        var input = StructureInput.capture(mc);
+        if (input == null || !input.canMine() || session == null || !mc.options.keyAttack.isDown()
                 || !mc.mouseHandler.isMouseGrabbed() || ticks - session.lastUpdateTick > 100) {
             abort(mc);
             return;
         }
-        var picked = pick(mc);
-        if (picked == null || !matches(mc, picked)) abort(mc);
+        var picked = pick(input);
+        if (picked == null || !input.current() || !matches(input, picked)) abort(mc);
     }
 
     public static void accept(NativeStructureMiningProgressPacket packet) {
@@ -191,33 +196,24 @@ public final class NativeStructureMiningClient {
         return result;
     }
 
-    private static NativeStructureRaycast.@Nullable Hit pick(Minecraft mc) {
-        return mc.level == null || mc.player == null || mc.gameMode == null ? null
-                : NativeStructureRaycast.pick(mc.player, mc.player.blockInteractionRange(), 1).orElse(null);
+    private static NativeStructureRaycast.@Nullable Hit pick(StructureInput input) {
+        var player = input.player();
+        return NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1).orElse(null);
     }
 
-    private static boolean eligible(Minecraft mc, NativeStructureRaycast.Hit picked) {
-        return NativeStructureMiningPolicy.canMine(mc.player.getMainHandItem(),
-                picked.projection().view().getBlockState(picked.localPosition()));
+    private static boolean eligible(StructureInput input, int missTime, NativeStructureRaycast.Hit picked) {
+        return missTime <= 0 && input.canMine()
+                && NativeStructureMiningPolicy.canMine(input.player().getMainHandItem(),
+                        picked.projection().view().getBlockState(picked.localPosition()));
     }
 
-    private static boolean allowed(Minecraft mc, int missTime) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.gui.screen() != null
-                || missTime > 0 || mc.getCameraEntity() != mc.player || !mc.player.isAlive()
-                || mc.player.isSpectator() || mc.player.isPassenger() || !mc.player.getAbilities().mayBuild || mc.player.isHandsBusy()
-                || mc.player.isUsingItem() || org.academy.api.client.ability.ClientAddonHooks.blocksWorldInteraction(false)) return false;
-        var held = mc.player.getMainHandItem();
-        return held.isItemEnabled(mc.level.enabledFeatures()) && !held.has(DataComponents.PIERCING_WEAPON)
-                && !mc.player.cannotAttackWithItem(held, 0);
-    }
-
-    private static boolean matches(Minecraft mc, NativeStructureRaycast.Hit picked) {
+    private static boolean matches(StructureInput input, NativeStructureRaycast.Hit picked) {
         return session != null && session.hit.block().structure().equals(picked.reference())
                 && session.hit.runtimeId().equals(picked.runtimeId())
                 && session.hit.block().localPosition().equals(picked.localPosition())
                 && session.stateId == Block.getId(picked.projection().view().getBlockState(picked.localPosition()))
-                && session.slot == mc.player.getInventory().getSelectedSlot()
-                && ItemStack.matches(session.tool, mc.player.getMainHandItem());
+                && session.slot == input.player().getInventory().getSelectedSlot()
+                && ItemStack.matches(session.tool, input.player().getMainHandItem());
     }
 
     private static void synchronizeLevel(Minecraft mc) {

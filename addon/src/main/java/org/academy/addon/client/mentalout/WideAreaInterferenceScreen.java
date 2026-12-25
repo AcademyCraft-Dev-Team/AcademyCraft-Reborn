@@ -1141,11 +1141,15 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 }
                 if (armedAction == WideAreaInterference.Action.GATHER
                         || armedAction == WideAreaInterference.Action.FARM || armedAction == WideAreaInterference.Action.WORK) {
+                    var level = minecraft.level;
+                    if (level == null) return true;
                     regionHeight = 1;
                     regionVerticalOffset = 0;
-                    regionFirst = raycastBlock(x, y);
+                    var first = raycastBlock(x, y);
+                    if (minecraft.level != level) return true;
+                    regionFirst = first;
                     if (armedAction == WideAreaInterference.Action.WORK && workMode == WorkSettings.Mode.FARMING
-                            && regionFirst != null && !(minecraft.level.getBlockState(regionFirst).getBlock()
+                            && regionFirst != null && !(level.getBlockState(regionFirst).getBlock()
                             instanceof CropBlock)) {
                         regionFirst = regionFirst.above();
                         regionHeight = 2;
