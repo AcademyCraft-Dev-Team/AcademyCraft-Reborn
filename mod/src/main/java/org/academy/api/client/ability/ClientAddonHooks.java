@@ -25,6 +25,12 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class ClientAddonHooks {
+    public interface CameraOverrides {
+        void academy$applyAddonView();
+
+        boolean academy$ignoreViewCollision();
+    }
+
     public interface AddonHudOverlay {
         String id();
 

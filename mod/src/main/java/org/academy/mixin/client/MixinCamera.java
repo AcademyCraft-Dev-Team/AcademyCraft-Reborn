@@ -3,18 +3,20 @@ package org.academy.mixin.client;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
 import org.academy.internal.client.render.camera.CameraShakeManager;
+import org.academy.internal.client.time.ProtectedView;
 import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalClientRuntime;
-import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.client.time.TemporalReplayClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -25,6 +27,9 @@ public abstract class MixinCamera {
     @Shadow private float eyeHeight;
     @Shadow private float eyeHeightOld;
     @Shadow protected abstract void setRotation(float yaw, float pitch, float roll);
+    @Shadow protected abstract void move(float forwards, float up, float right);
+    @Shadow private boolean detached;
+    @Shadow private float getMaxZoom(float distance) { throw new AssertionError(); }
 
     @Inject(method = {"setPosition", "setRotation", "move", "setEntity"}, at = @At("HEAD"), cancellable = true)
     private void academy$guardCameraMutation(CallbackInfo ci) {
@@ -34,7 +39,8 @@ public abstract class MixinCamera {
 
     @Inject(method = "isDetached", at = @At("RETURN"), cancellable = true)
     private void academy$guardCameraMode(CallbackInfoReturnable<Boolean> cir) {
-        if (!TemporalClientRuntime.useMixinInput() || !TemporalClientRuntime.isLocalExternallyImmune()) return;
+        if (!TemporalClientRuntime.useMixinInput()
+                || !TemporalClientRuntime.protectsCamera((Camera) (Object) this)) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.gameRenderer.mainCamera() == (Object) this) {
             cir.setReturnValue(!minecraft.options.getCameraType().isFirstPerson());
@@ -43,17 +49,60 @@ public abstract class MixinCamera {
 
     @Inject(method = "getCameraEntityPartialTicks", at = @At("RETURN"), cancellable = true)
     private void academy$sampleTemporalCamera(DeltaTracker deltaTracker, CallbackInfoReturnable<Float> cir) {
-        var entity = ((Camera) (Object) this).entity();
-        if (entity != null && TemporalEntityPresentation.hold(entity)) {
-            cir.setReturnValue(1.0F);
-        } else if (entity instanceof LocalPlayer player) {
-            cir.setReturnValue(TemporalClientRuntime.sampleLocalPlayerPhase(player, cir.getReturnValueF()));
+        cir.setReturnValue(TemporalClientRuntime.cameraPhase(cir.getReturnValueF(), (Camera) (Object) this));
+    }
+
+    @Inject(method = "alignWithEntity", at = @At("HEAD"), cancellable = true)
+    private void academy$protectAlignment(float phase, CallbackInfo ci) {
+        if (!TemporalClientRuntime.protectsCamera((Camera) (Object) this)) return;
+        academy$alignPlayer(phase);
+        ci.cancel();
+    }
+
+    @Unique
+    private void academy$alignProtected(float phase) {
+        academy$alignPlayer(phase);
+        if ((Object) this instanceof ClientAddonHooks.CameraOverrides addon) addon.academy$applyAddonView();
+        academy$applyGodView();
+        academy$shake();
+        academy$applyPod(Minecraft.getInstance().getDeltaTracker());
+    }
+
+    @Unique
+    private void academy$alignPlayer(float phase) {
+        var camera = (Camera) (Object) this;
+        var entity = camera.entity();
+        if (entity == null) return;
+        setRotation(entity.getViewYRot(phase), entity.getViewXRot(phase), 0);
+        camera.setPosition(ProtectedView.eye(entity, phase, Mth.lerp(phase, eyeHeightOld, eyeHeight)));
+        academy$applyReplay(phase);
+        var mode = Minecraft.getInstance().options.getCameraType();
+        detached = !mode.isFirstPerson();
+        if (detached) {
+            if (mode.isMirrored()) setRotation(camera.yRot() + 180.0F, -camera.xRot(), -camera.getRoll());
+            float distance = ProtectedView.distance(entity);
+            move(academy$skipCollision() ? -distance : -getMaxZoom(distance), 0, 0);
+        } else if (entity instanceof LivingEntity living && living.isSleeping()) {
+            var direction = living.getBedOrientation();
+            setRotation(direction == null ? 0 : direction.toYRot() - 180.0F, 0, 0);
+            move(0, 0.15F, 0);
         }
+    }
+
+    @Unique
+    private boolean academy$skipCollision() {
+        return ChunkLeapGodView.shouldOverrideCamera()
+                || (Object) this instanceof ClientAddonHooks.CameraOverrides addon && addon.academy$ignoreViewCollision();
     }
 
     @Inject(method = "alignWithEntity", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/Camera;setPosition(DDD)V", shift = At.Shift.AFTER))
     private void academy$alignReplayCamera(float partialTick, CallbackInfo ci) {
+        academy$applyReplay(partialTick);
+    }
+
+    @Unique
+    private void academy$applyReplay(float partialTick) {
         var camera = (Camera) (Object) this;
         var entity = camera.entity();
         if (entity == null || !TemporalAnimationHistory.playing(entity)) return;
@@ -69,6 +118,13 @@ public abstract class MixinCamera {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void academy$sampleReplayCamera(CameraRenderState renderState, DeltaTracker tracker, CallbackInfo ci) {
+        academy$finishProtected(renderState, tracker);
+    }
+
+    @Unique
+    private void academy$finishProtected(CameraRenderState renderState, DeltaTracker tracker) {
+        if (academy$skipCollision()) renderState.smartCull = false;
+        AbilityDeveloperSleepClient.stabilizeCamera((Camera) (Object) this, renderState);
         float partialTick = tracker.getGameTimeDeltaPartialTick(false);
         if (!TemporalReplayClient.active()) return;
         var entity = ((Camera) (Object) this).entity();
@@ -83,6 +139,11 @@ public abstract class MixinCamera {
     private float depthFar;
     @Inject(method = "update", at = @At("TAIL"))
     private void academy$applySkyStrikeShake(DeltaTracker deltaTracker, CallbackInfo ci) {
+        academy$shake();
+    }
+
+    @Unique
+    private void academy$shake() {
         var offset = CameraShakeManager.sample();
         var castImpulse = org.academy.internal.client.animation.SkillCastCameraImpulse.sample();
         if (offset.isZero() && castImpulse.isZero()) return;
@@ -93,6 +154,11 @@ public abstract class MixinCamera {
 
     @Inject(method = "update", at = @At("TAIL"))
     private void academy$alignWithAbilityDeveloperPod(DeltaTracker deltaTracker, CallbackInfo ci) {
+        academy$applyPod(deltaTracker);
+    }
+
+    @Unique
+    private void academy$applyPod(DeltaTracker deltaTracker) {
         var camera = (Camera) (Object) this;
         if (camera.entity() == null) return;
         var adjustment = AbilityDeveloperSleepClient.cameraAdjustment(
@@ -107,6 +173,11 @@ public abstract class MixinCamera {
     @Inject(method = "update", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V", shift = At.Shift.AFTER))
     private void academy$applyChunkLeapGodView(DeltaTracker deltaTracker, CallbackInfo ci) {
+        academy$applyGodView();
+    }
+
+    @Unique
+    private void academy$applyGodView() {
         if (!ChunkLeapGodView.shouldOverrideCamera()) return;
         depthFar = Math.max(depthFar, (float) ChunkLeapGodView.farExtra());
         ((Camera) (Object) this).setPosition(ChunkLeapGodView.cameraPosition());
@@ -123,23 +194,4 @@ public abstract class MixinCamera {
         }
     }
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void academy$disableDetachedViewOcclusion(
-            CameraRenderState cameraState,
-            DeltaTracker deltaTracker,
-            CallbackInfo ci
-    ) {
-        if (ChunkLeapGodView.shouldOverrideCamera()) {
-            cameraState.smartCull = false;
-        }
-    }
-
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void academy$stabilizeAbilityDeveloperView(
-            CameraRenderState cameraState,
-            DeltaTracker deltaTracker,
-            CallbackInfo ci
-    ) {
-        AbilityDeveloperSleepClient.stabilizeCamera((Camera) (Object) this, cameraState);
-    }
 }

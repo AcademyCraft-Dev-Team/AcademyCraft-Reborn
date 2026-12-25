@@ -1,6 +1,8 @@
 package org.academy.internal.server.time;
 
+import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
 import java.lang.invoke.MethodType;
@@ -40,6 +42,38 @@ public final class TemporalControlProvenance {
     public static boolean isExternalControl() {
         return WALKER.walk(frames -> frames.filter(frame -> !infrastructure(frame))
                 .findFirst().map(frame -> !trusted(frame)).orElse(true));
+    }
+
+    public static boolean isExternalCameraControl() {
+        return WALKER.walk(frames -> frames.map(CallerAuthority::frame)
+                .filter(caller -> !cameraInfrastructure(caller))
+                .findFirst().map(caller -> !caller.isAcademy()
+                        && (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class))
+                        && !addonCamera(caller)).orElse(true));
+    }
+
+    private static boolean cameraInfrastructure(CallerAuthority.Caller caller) {
+        if (caller.isAcademy()) {
+            if (caller.merged()) return caller.method().contains("academy$guardCamera");
+            return caller.declaringClass() == TemporalControlProvenance.class
+                    || caller.declaringClass().getName().equals("org.academy.internal.client.time.TemporalClientRuntime");
+        }
+        if (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class)) return false;
+        var type = caller.declaringClass().getName();
+        return type.equals("net.minecraft.client.Camera") && MUTATION_WRAPPERS.contains(caller.method())
+                || type.equals("net.minecraft.client.Minecraft") && caller.method().equals("setCameraEntity");
+    }
+
+    private static boolean addonCamera(CallerAuthority.Caller caller) {
+        var type = caller.declaringClass();
+        var name = caller.merged() ? MIXIN_SOURCES.get(type).get(caller.method() + caller.descriptor()) : type.getName();
+        if (name == null || !name.startsWith("org.academy.addon.")) return false;
+        var mods = net.neoforged.fml.loading.FMLLoader.getCurrent().getLoadingModList();
+        var addon = mods.getModFileById("academy_addon");
+        var path = name.replace('.', '/') + ".class";
+        return addon != null && addon.getFile().getContents().containsFile(path)
+                && mods.getModFiles().stream().noneMatch(file -> file.getFile() != addon.getFile()
+                        && file.getFile().getContents().containsFile(path));
     }
 
     private static boolean infrastructure(StackWalker.StackFrame frame) {
