@@ -91,7 +91,7 @@ public final class ChunkMapTexture {
         if (!force && now - lastUploadMs < UPLOAD_INTERVAL_MS) return;
         dirty = false;
         lastUploadMs = now;
-        texture.upload();
+        if (texture != null) texture.upload();
     }
 
     public Identifier textureId() {

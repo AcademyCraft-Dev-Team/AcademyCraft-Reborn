@@ -234,10 +234,16 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
 
     @Override
     public StructureWriteResult clearData(StructureRef target, BlockPos local, StructureBlockData expected) {
-        if (!readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isPresent()) return StructureWriteResult.CONFLICT;
         var runtime = runtime(target);
-        var body = runtime.get(new SubLevelId(target.id())).orElseThrow();
-        StructureCellPayload.write(runtime.storage().level(), runtime.storage().worldPosition(body.plot(), local),
+        var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
+        if (body == null || !inside(body, local)) return StructureWriteResult.CONFLICT;
+        var plot = body.plot();
+        var storage = runtime.storage();
+        var pos = storage.worldPosition(plot, local);
+        var current = StructureCellPayload.read(storage.level(), pos);
+        if (!current.equals(StructureCellPayload.normalize(expected)) || runtime(target) != runtime
+                || runtime.get(body.id()).orElse(null) != body || !body.plot().equals(plot)) return StructureWriteResult.CONFLICT;
+        StructureCellPayload.write(storage.level(), pos,
                 new StructureBlockData(Blocks.AIR.defaultBlockState()), SubLevelCaptureService.TRANSACTION_FLAGS);
         return StructureWriteResult.APPLIED;
     }

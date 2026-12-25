@@ -154,15 +154,17 @@ public final class EntityCutClient {
     }
 
     private static void present(Pending pending) {
-        if (pending.commit == null || pending.snapshot == null) return;
+        if (pending.commit == null || pending.snapshot == null || scene == null
+                || PENDING.get(pending.request.sessionId()) != pending) return;
+        long now = scene.getGameTime();
         if (ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(pending.request.targetId()))) {
             PENDING.remove(pending.request.sessionId());
-            FINISHED.put(pending.request.sessionId(), scene.getGameTime() + 160);
+            FINISHED.put(pending.request.sessionId(), now + 160);
             return;
         }
         if (ACTIVE.size() >= MAX_ACTIVE) {
             var oldest = ACTIVE.entrySet().stream().filter(entry -> entry.getValue().split()
-                    && entry.getValue().presentation.ready() && scene.getGameTime() - entry.getValue().splitStarted >= 6).findFirst().orElse(null);
+                    && entry.getValue().presentation.ready() && now - entry.getValue().splitStarted >= 6).findFirst().orElse(null);
             if (oldest == null) return;
             ACTIVE.remove(oldest.getKey());
         }
@@ -171,9 +173,9 @@ public final class EntityCutClient {
         try {
             var split = MeshBisector.split(snapshot.mesh(), request.plane().point().subtract(snapshot.origin()), request.plane().normal());
             if (!split.intersects() || split.positive().isEmpty() || split.negative().isEmpty()) return;
-            ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), scene.getGameTime()));
+            ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), now));
             PENDING.remove(request.sessionId());
-            FINISHED.put(request.sessionId(), scene.getGameTime() + 160);
+            FINISHED.put(request.sessionId(), now + 160);
             lastCapTriangles = split.capTriangleCount();
             lastInputTriangles = snapshot.mesh().triangles().size();
             lastOutputTriangles = split.positive().triangles().size() + split.negative().triangles().size();

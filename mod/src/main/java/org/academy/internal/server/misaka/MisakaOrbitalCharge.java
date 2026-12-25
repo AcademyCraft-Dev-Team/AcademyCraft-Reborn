@@ -90,7 +90,8 @@ public final class MisakaOrbitalCharge {
             return false;
         }
 
-        var entry = MisakaRelayRegistry.get(server).get(satelliteId);
+        var registry = MisakaRelayRegistry.get(server);
+        var entry = registry.get(satelliteId);
         if (entry == null) {
             softBlock(player, session, need, "message.academy.laser_designator_sat_missing");
             return false;
@@ -137,10 +138,11 @@ public final class MisakaOrbitalCharge {
             return false;
         }
 
-        var result = MisakaRelayRegistry.get(server)
-                .beginOrbitalStrike(server, satelliteId, target.impact(), player);
+        var result = registry.get(satelliteId) == entry
+                ? registry.beginOrbitalStrike(server, satelliteId, target.impact(), player)
+                : MisakaOrbitalStrikeSupport.BeginResult.NOT_FOUND;
         if (result == MisakaOrbitalStrikeSupport.BeginResult.OK) {
-            MisakaRelayRegistry.get(server).get(satelliteId).strikeTerrainTarget = target.terrain();
+            entry.strikeTerrainTarget = target.terrain();
         }
         clear(player);
         player.sendOverlayMessage(Component.translatable(MisakaOrbitalStrikeSupport.messageKey(result)));

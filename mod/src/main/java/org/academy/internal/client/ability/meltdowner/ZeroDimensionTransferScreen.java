@@ -87,10 +87,6 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             draft = editable(next.settings());
             edits.keySet().removeIf(key -> !key.equals("mark_name") && !key.equals("player"));
         }
-        if (success && acknowledged == Action.SAVE) {
-            super.onClose();
-            return;
-        }
         Page nextPage = page;
         if (inSession(next)) nextPage = Page.REVIEW;
         else if (page == Page.REVIEW || success && acknowledged == Action.LOAD_MARK) nextPage = Page.HOME;
@@ -107,6 +103,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             confirmDelete = -1;
             if (minecraft != null && minecraft.gui.screen() == this) rebuild();
         }
+        if (success && acknowledged == Action.SAVE && minecraft.gui.screen() == this) super.onClose();
     }
 
     @Override protected void onInit() { rebuild(); }

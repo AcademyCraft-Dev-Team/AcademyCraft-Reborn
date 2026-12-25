@@ -2,10 +2,14 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -46,18 +50,17 @@ final class SubLevelContainer implements Container {
         var body = runtime == null ? null : runtime.get(subLevelId).orElse(null);
         var entity = body == null ? null : runtime.storage().blockEntity(body.plot(), local);
         if (entity == null || entity.isRemoved() || !SubLevelServer.published(body)
-                || org.academy.internal.common.structure.transaction.PayloadIsolation.denied(entity)
+                || PayloadIsolation.denied(entity)
                 || !(entity instanceof Container container)
-                || !(chest == entity || chest instanceof net.minecraft.world.CompoundContainer pair && pair.contains(container))) return false;
-        if (chest instanceof net.minecraft.world.CompoundContainer pair) {
+                || !(chest == entity || chest instanceof CompoundContainer pair && pair.contains(container))) return false;
+        if (chest instanceof CompoundContainer pair) {
             var state = entity.getBlockState();
-            if (!(state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock)
-                    || state.getValue(net.minecraft.world.level.block.ChestBlock.TYPE)
-                    == net.minecraft.world.level.block.state.properties.ChestType.SINGLE) return false;
-            var partner = entity.getLevel().getBlockEntity(entity.getBlockPos().relative(
-                    net.minecraft.world.level.block.ChestBlock.getConnectedDirection(state)));
+            if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return false;
+            var level = entity.getLevel();
+            if (level == null) return false;
+            var partner = level.getBlockEntity(entity.getBlockPos().relative(ChestBlock.getConnectedDirection(state)));
             if (!(partner instanceof Container other) || partner.isRemoved() || !pair.contains(other)
-                    || org.academy.internal.common.structure.transaction.PayloadIsolation.denied(partner)) return false;
+                    || PayloadIsolation.denied(partner)) return false;
         }
         return player.level() == host
                 && player.distanceToSqr(worldCenter.get()) <= 64.0;
