@@ -48,7 +48,7 @@ object TextReloadListener : PreparableReloadListener {
                 LOGGER.error("[TextReloadListener] one or more fonts failed to load", error)
             }
         }
-        return all.thenCompose { future ->
+        return all.thenComposeAsync({ future ->
             FontRepository.setFontSearchOrder(resources.toList())
 
             GlyphStrikeCache.clear()
@@ -64,7 +64,7 @@ object TextReloadListener : PreparableReloadListener {
             LOGGER.info("[TextReloadListener] reload prepared; state={}", FontRepository.snapshot())
 
             preparationBarrier.wait(future)
-        }
+        }, reloadExecutor)
     }
 
     private fun loadFont(resource: Identifier, taskExecutor: Executor): CompletableFuture<Void> =

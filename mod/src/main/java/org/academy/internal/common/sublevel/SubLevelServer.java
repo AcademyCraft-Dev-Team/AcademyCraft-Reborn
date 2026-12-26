@@ -32,7 +32,12 @@ import org.academy.internal.common.network.SubLevelPoseBatchPacket;
 import org.academy.internal.common.network.SubLevelStatePacket;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.structure.physics.*;
+import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
+import org.academy.nativebridge.physics.NativePhysicsLibrary;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.jspecify.annotations.Nullable;
@@ -697,7 +702,7 @@ public final class SubLevelServer {
         }
 
         private static HostRuntime open(ServerLevel host, PlotStorage storage, SubLevelManifest manifest) throws IOException {
-            var library = NativePhysicsLibrary.openConfigured();
+            var library = NativePhysicsRuntime.openConfigured();
             try {
                 var world = library.createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0));
                 var universe = new SubLevelPhysicsUniverse(world);

@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.physics;
 
+import org.academy.nativebridge.physics.*;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.junit.jupiter.api.Test;
 

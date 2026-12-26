@@ -6,7 +6,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.structure.physics.*;
+import org.academy.nativebridge.physics.BodyType;
+import org.academy.nativebridge.physics.NativePhysicsBody;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.jspecify.annotations.Nullable;
 

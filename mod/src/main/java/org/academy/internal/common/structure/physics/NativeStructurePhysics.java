@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.physics;
 
+import org.academy.nativebridge.physics.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -129,7 +130,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     host.getWorldBorder().getMaxX(), host.getMaxY(), host.getWorldBorder().getMaxZ());
             var bounds = NativeStructureRecoveryBounds.plan(id, host.dimension().identifier(),
                     expected.getFirst().physicsAttachment().bounds(), occupied, reservations(), limits);
-            if (library == null) library = NativePhysicsLibrary.openConfigured();
+            if (library == null) library = NativePhysicsRuntime.openConfigured();
             candidate = new Region(host, id, bounds);
             candidate.busy = true;
             var geometry = new LinkedHashMap<Member, NativeStructurePhysicsGeometry.Snapshot>();
@@ -287,7 +288,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         }
         if (library == null) {
             try {
-                library = NativePhysicsLibrary.openConfigured();
+                library = NativePhysicsRuntime.openConfigured();
             } catch (IOException | RuntimeException failure) {
 
                 throw new IllegalStateException("Structure physics is unavailable: " + failure.getMessage(), failure);

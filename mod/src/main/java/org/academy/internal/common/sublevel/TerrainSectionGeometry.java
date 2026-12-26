@@ -4,9 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 
 import java.util.ArrayList;
 import java.util.Comparator;

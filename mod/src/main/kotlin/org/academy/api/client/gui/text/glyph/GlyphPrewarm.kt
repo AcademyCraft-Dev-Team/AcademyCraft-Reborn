@@ -88,14 +88,15 @@ object GlyphPrewarm {
             return false
         }
         val font = FontRepository.getFont(codepoint)
-        if (font.glyphIndex(codepoint) == 0) {
+        val glyphIndex = font.glyphIndex(codepoint)
+        if (glyphIndex == 0) {
             LOGGER.debug(
                 "[GlyphPrewarm] skip U+{}: font '{}' has no glyph (glyphIndex=0)",
                 String.format("%04X", codepoint), font.descriptor.identifier
             )
             return false
         }
-        MsdfGlyphCache.of(font).getGlyph(codepoint)
+        MsdfGlyphCache.of(font).getGlyphByIndex(glyphIndex, codepoint)
         return true
     }
 }

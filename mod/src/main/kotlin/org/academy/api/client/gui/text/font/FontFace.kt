@@ -1,11 +1,11 @@
 package org.academy.api.client.gui.text.font
 
-import lovely.cane.jmsdfgen.ImportFont
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap
 import net.minecraft.resources.Identifier
+import org.lwjgl.system.MemoryStack
 import org.lwjgl.util.freetype.FT_Face
 import org.lwjgl.util.freetype.FreeType
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
@@ -24,10 +24,7 @@ class FontFace(identifier: Identifier, val face: FT_Face) {
     private val bboxBottom: Long = face.bbox().yMin()
 
     private val lineMetricsCache = ConcurrentHashMap<Int, FontLineMetrics>()
-
-    val fontHandle: ImportFont.FontHandle = ImportFont.adoptFreetypeFont(face)
-
-    val faceLock: ReentrantLock = ReentrantLock()
+    private val glyphIndices = buildGlyphIndices()
 
     fun lineMetrics(fontSize: Float): FontLineMetrics {
         val key = (fontSize * 1000f).toInt()
@@ -51,30 +48,24 @@ class FontFace(identifier: Identifier, val face: FT_Face) {
         )
     }
 
-    fun hasGlyph(character: Int): Boolean {
-        faceLock.lock()
-        try {
-            return FreeType.FT_Get_Char_Index(face, character.toLong()) != 0
-        } finally {
-            faceLock.unlock()
-        }
-    }
+    fun hasGlyph(character: Int): Boolean = glyphIndices.containsKey(character)
 
-    fun glyphIndex(character: Int): Int {
-        faceLock.lock()
-        try {
-            return ImportFont.getGlyphIndex(fontHandle, character.toLong()).index()
-        } finally {
-            faceLock.unlock()
-        }
-    }
+    fun glyphIndex(character: Int): Int = glyphIndices.get(character)
 
     fun close() {
-        faceLock.lock()
-        try {
-            FreeType.FT_Done_Face(face)
-        } finally {
-            faceLock.unlock()
+        FontRepository.closeFace(face)
+    }
+
+    private fun buildGlyphIndices(): Int2IntOpenHashMap {
+        val result = Int2IntOpenHashMap()
+        MemoryStack.stackPush().use { stack ->
+            val glyphIndex = stack.mallocInt(1)
+            var character = FreeType.FT_Get_First_Char(face, glyphIndex)
+            while (glyphIndex.get(0) != 0) {
+                result.put(character.toInt(), glyphIndex.get(0))
+                character = FreeType.FT_Get_Next_Char(face, character, glyphIndex)
+            }
         }
+        return result
     }
 }

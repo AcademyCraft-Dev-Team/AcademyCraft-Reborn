@@ -40,12 +40,16 @@ object AtlasManager {
 
     fun msdfPageCount(): Int = msdfAtlases.values.sumOf { it.pageCount() }
 
+    fun closeMsdf() {
+        msdfAtlases.values.forEach(MsdfAtlas::close)
+        msdfAtlases.clear()
+    }
+
     fun closeAll() {
         synchronized(this) {
             bitmapAtlas?.close()
             bitmapAtlas = null
         }
-        msdfAtlases.values.forEach(MsdfAtlas::close)
-        msdfAtlases.clear()
+        closeMsdf()
     }
 }

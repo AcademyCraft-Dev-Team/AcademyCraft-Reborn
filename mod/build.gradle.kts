@@ -9,8 +9,6 @@ plugins {
     alias(libs.plugins.download)
 }
 
-apply(from = rootProject.file("gradle/native-physics.gradle.kts"))
-
 val verifyApiBoundary = tasks.register("verifyApiBoundary") {
     val sources = fileTree("src/main") {
         include("java/org/academy/api/**/*.java", "kotlin/org/academy/api/**/*.kt")
@@ -39,6 +37,12 @@ val isCompat = (System.getProperty("isCompat") ?: System.getenv("IS_COMPAT") ?: 
 val modId = project.property("mod_id").toString()
 
 val renderDocVersion = libs.versions.renderdoc.get()
+
+evaluationDependsOn(":native")
+val nativeMainOutput = project(":native").extensions.getByType<SourceSetContainer>().main.get().output
+tasks.named<Jar>("jar") {
+    from(nativeMainOutput)
+}
 
 val renderDocDownloadDir = layout.buildDirectory.dir("renderdoc/download")
 val renderDocInstallDir = layout.buildDirectory.dir("renderdoc/installation").get().asFile
@@ -207,14 +211,6 @@ fun DependencyHandler.apiAndJarJar(dep: Any) {
     jarJar(dep)
 }
 
-fun DependencyHandler.apiAndJarJar(
-    dep: Provider<*>,
-    config: Action<ExternalModuleDependency>
-) {
-    api(dep, config)
-    jarJar(dep, config)
-}
-
 fun DependencyHandler.implAndJarJar(
     dep: Provider<*>,
     config: Action<ExternalModuleDependency>? = null
@@ -267,6 +263,8 @@ fun DependencyHandler.dev(
 }
 
 dependencies {
+    implementation(project(":native"))
+    testImplementation(testFixtures(project(":native")))
     implementation(libs.kotlinforforge)
 
     compileOnly(libs.jei.api)
@@ -281,11 +279,6 @@ dependencies {
     apiAndJarJar(libs.misaka)
     apiAndJarJar(libs.geckolib)
     interfaceInjectionData(libs.geckolib)
-
-    apiAndJarJar(libs.jmsdfgen.core)
-    apiAndJarJar(libs.jmsdfgen.ext) {
-        exclude(group = "org.lwjgl")
-    }
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

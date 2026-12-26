@@ -4,7 +4,6 @@ import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.font.FontRepository
 import org.lwjgl.util.freetype.FT_Face
-import org.lwjgl.util.freetype.FreeType
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 
@@ -19,7 +18,7 @@ object BitmapFacePool {
         locks.computeIfAbsent(font.descriptor.identifier) { ReentrantLock() }
 
     fun clear() {
-        faces.values.forEach(FreeType::FT_Done_Face)
+        faces.values.forEach(FontRepository::closeFace)
         faces.clear()
         locks.clear()
     }

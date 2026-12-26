@@ -151,10 +151,6 @@ dependencies {
     implementation(libs.misaka)
     implementation(libs.geckolib)
 
-    runtimeOnly(libs.jmsdfgen.core)
-    runtimeOnly(libs.jmsdfgen.ext) {
-        exclude(group = "org.lwjgl")
-    }
     runtimeOnly(libs.jflac)
     runtimeOnly(libs.jlayer)
     runtimeOnly(libs.imgui.binding)

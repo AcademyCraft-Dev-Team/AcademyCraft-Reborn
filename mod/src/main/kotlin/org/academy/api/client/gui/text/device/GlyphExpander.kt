@@ -32,7 +32,9 @@ object GlyphExpander {
         fadeViewportWidth: Float = 0f,
         fadeLength: Float = 0f,
         fadeLeftStrength: Float = 0f,
-        fadeRightStrength: Float = 0f
+        fadeRightStrength: Float = 0f,
+        bitmapOriginX: Double = 0.0,
+        bitmapOriginY: Double = 0.0
     ): List<DeviceGlyph> {
         if (blob.runs.isEmpty()) return emptyList()
 
@@ -42,7 +44,8 @@ object GlyphExpander {
 
         val rasterPx = GlyphRasterizer.quantize(fontSize * deviceScale * maxOf(guiScale, 0f))
         val ctmScale = if (contentScale > 0f && deviceScale > 0f) deviceScale / contentScale else 1f
-        val unitDevice = contentScale * ctmScale * guiScale
+        val pixelsPerLocalUnit = ctmScale.toDouble() * guiScale
+        val pixelsPerTextUnit = contentScale * pixelsPerLocalUnit
         val subpixelSteps = (1 shl RasterSpec.BITMAP_SUBPIXEL_BITS).toDouble()
         val subpixelMask = (1L shl RasterSpec.BITMAP_SUBPIXEL_BITS) - 1L
         val subpixelInv = 1.0 / subpixelSteps
@@ -76,26 +79,25 @@ object GlyphExpander {
 
                 if (runBitmap) {
                     if (rasterPx < 1f) continue
-                    val penPhysX = penX * unitDevice
+                    val penPhysX = penX * pixelsPerTextUnit + bitmapOriginX
                     val qx = (penPhysX * subpixelSteps).roundToLong()
                     val phaseX = (qx and subpixelMask).toInt()
                     val basePhysX = (qx - phaseX) * subpixelInv
 
-                    val penPhysY = baselineY * unitDevice
+                    val penPhysY = baselineY * pixelsPerTextUnit + bitmapOriginY
                     val qy = (penPhysY * subpixelSteps).roundToLong()
                     val phaseY = (qy and subpixelMask).toInt()
                     val basePhysY = (qy - phaseY) * subpixelInv
 
                     val bg = GlyphStrikeCache.getGlyph(font, glyphIndex, rasterPx, phaseX, phaseY)
                         ?: continue
-                    val unit = fontSize / rasterPx
-                    val x = (((basePhysX + bg.bearingLeft) / guiScale) / ctmScale).toFloat()
-                    val y = (((basePhysY - bg.bearingTop) / guiScale) / ctmScale).toFloat()
-                    val w = bg.widthPx * unit * contentScale
+                    val x = ((basePhysX + bg.bearingLeft - bitmapOriginX) / pixelsPerLocalUnit).toFloat()
+                    val y = ((basePhysY - bg.bearingTop - bitmapOriginY) / pixelsPerLocalUnit).toFloat()
+                    val w = (bg.widthPx / pixelsPerLocalUnit).toFloat()
                     out.add(
                         DeviceGlyph(
                             GlyphKind.BITMAP, bg.page.textureView,
-                            x, y, w, bg.heightPx * unit * contentScale,
+                            x, y, w, (bg.heightPx / pixelsPerLocalUnit).toFloat(),
                             bg.u0, bg.v0, bg.u1, bg.v1,
                             FadeMask.fadeFactor(
                                 x,

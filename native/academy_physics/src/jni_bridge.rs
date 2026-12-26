@@ -113,21 +113,21 @@ impl Arrays {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeAbiVersion(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeAbiVersion(
     _: Env, _: JObject,
 ) -> i32 {
     guarded(|| Ok(academy_physics_abi_version()))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeEngineVersion(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeEngineVersion(
     _: Env, _: JObject,
 ) -> i32 {
     guarded(|| Ok(academy_physics_engine_version()))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeCreateWorld(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeCreateWorld(
     env: Env, _: JObject, gravity: JObject, out: JObject,
 ) -> i32 {
     guarded(|| {
@@ -140,21 +140,21 @@ pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeDestroyWorld(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeDestroyWorld(
     _: Env, _: JObject, world: i64,
 ) -> i32 {
     guarded(|| Ok(academy_physics_world_destroy(world as u64)))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeStep(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeStep(
     _: Env, _: JObject, world: i64, duration: f64, substeps: i32,
 ) -> i32 {
     guarded(|| Ok(academy_physics_world_step(world as u64, duration, substeps)))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeCreateBody(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeCreateBody(
     env: Env, _: JObject, world: i64, kind: i32, description: JObject, boxes: JObject, out: JObject,
 ) -> i32 {
     guarded(|| {
@@ -171,7 +171,7 @@ pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeState(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeState(
     env: Env, _: JObject, world: i64, body: i64, out: JObject,
 ) -> i32 {
     guarded(|| {
@@ -192,7 +192,7 @@ pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeSetPose(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeSetPose(
     env: Env, _: JObject, world: i64, body: i64, pose: JObject,
 ) -> i32 {
     guarded(|| {
@@ -202,7 +202,7 @@ pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeSetVelocity(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeSetVelocity(
     env: Env, _: JObject, world: i64, body: i64, velocity: JObject,
 ) -> i32 {
     guarded(|| {
@@ -212,7 +212,7 @@ pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeImpulse(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeImpulse(
     env: Env, _: JObject, world: i64, body: i64, impulse: JObject,
 ) -> i32 {
     guarded(|| {
@@ -222,35 +222,35 @@ pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeSleep(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeSleep(
     _: Env, _: JObject, world: i64, body: i64,
 ) -> i32 {
     guarded(|| Ok(academy_physics_body_sleep(world as u64, body as u64)))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeWake(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeWake(
     _: Env, _: JObject, world: i64, body: i64,
 ) -> i32 {
     guarded(|| Ok(academy_physics_body_wake(world as u64, body as u64)))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeSetSimulationPaused(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeSetSimulationPaused(
     _: Env, _: JObject, world: i64, body: i64, paused: u8,
 ) -> i32 {
     guarded(|| Ok(academy_physics_body_set_simulation_paused(world as u64, body as u64, paused.into())))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeRemoveBody(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeRemoveBody(
     _: Env, _: JObject, world: i64, body: i64,
 ) -> i32 {
     guarded(|| Ok(academy_physics_body_remove(world as u64, body as u64)))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeCreateFixedJoint(
+pub unsafe extern "system" fn Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeCreateFixedJoint(
     env: Env, _: JObject, world: i64, first: i64, second: i64, anchors: JObject,
 ) -> i32 {
     guarded(|| {
@@ -291,7 +291,7 @@ mod tests {
         let mut table = null();
         for env in [null_mut(), &mut table as Env] {
             let status = unsafe {
-                Java_org_academy_internal_common_structure_physics_JniPhysicsAccess_nativeCreateWorld(
+                Java_org_academy_nativebridge_physics_JniPhysicsAccess_nativeCreateWorld(
                     env, null_mut(), null_mut(), null_mut(),
                 )
             };

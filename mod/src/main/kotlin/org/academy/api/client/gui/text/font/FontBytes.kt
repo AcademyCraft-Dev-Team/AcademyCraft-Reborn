@@ -26,11 +26,9 @@ object FontBytes {
     fun buffer(id: Identifier): ByteBuffer? {
         buffers[id]?.let { return it }
         val data = bytes(id) ?: return null
-        val buffer = MemoryUtil.memAlloc(data.size)
-        buffer.put(data)
-        buffer.flip()
-        buffers[id] = buffer
-        return buffer
+        return buffers.computeIfAbsent(id) {
+            MemoryUtil.memAlloc(data.size).put(data).flip()
+        }
     }
 
     fun clear() {

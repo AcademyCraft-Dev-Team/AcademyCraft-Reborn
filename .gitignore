@@ -131,6 +131,7 @@ runs/
 # Local
 *.py
 *.txt
+!/native/msdfgen/CMakeLists.txt
 !mod/src/main/resources/assets/academy/gui/ability_developer_gui_layout.txt
 !addon/src/main/resources/assets/academy/gui/ability_developer_extension.txt
 *.exe
