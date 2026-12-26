@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.util.ProblemReporter;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.jspecify.annotations.Nullable;
@@ -86,7 +87,7 @@ public final class StructureCellPayload {
 
     public static StructureBlockData decode(ServerLevel level, CompoundTag tag) {
         var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
-        var state = input.read("state", BlockState.CODEC).orElseThrow();
+        var state = input.read("state", SavedBlockState.CODEC).orElseThrow();
         var entity = tag.getCompound("block_entity").orElse(null);
         if (state.hasBlockEntity() != (entity != null)) throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new StructureBlockData(state, entity));

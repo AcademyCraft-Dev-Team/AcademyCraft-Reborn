@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.common.ability.accelerator.KineticLiftProfile;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.api.common.ability.accelerator.KineticStructureControl;
@@ -1561,7 +1562,6 @@ public final class VectorStructureService {
 
         held.enhancedFlight = true;
         if (StructureProjectileFlight.observeKinetic(player, held.reference, held.tier)) {
-            org.academy.api.server.ability.AcceleratorVisualEffects.kineticThrowLift(player, player.position(), 1.0f);
             playKineticCue(player.level(), player.position());
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, false);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
@@ -1723,9 +1723,7 @@ public final class VectorStructureService {
             double width = bounds.maxX() - bounds.minX() + 1.0;
             double depth = bounds.maxZ() - bounds.minZ() + 1.0;
             var bottomCenter = new Vec3(bounds.minX() + width * 0.5, bounds.minY(), bounds.minZ() + depth * 0.5);
-            player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
-                    bottomCenter.x, bottomCenter.y, bottomCenter.z, Math.min(128, positions.size()),
-                    width * 0.3, 0.2, depth * 0.3, 0.05);
+            AcceleratorVisualEffects.kineticThrowLift(player, bottomCenter, (float) (Math.hypot(width, depth) * 0.5));
         });
     }
 

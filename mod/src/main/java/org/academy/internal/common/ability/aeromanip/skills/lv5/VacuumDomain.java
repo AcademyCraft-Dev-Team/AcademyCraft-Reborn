@@ -7,6 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
@@ -28,6 +29,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AreaQueryService;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.server.damage.AbilityDamageService;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -310,7 +312,11 @@ public final class VacuumDomain extends Skill {
                 Server.disable(player, skill);
                 return;
             }
-            if (opened) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+            if (opened) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_DOMAIN.get(),
+                        SoundSource.PLAYERS, 0.55f, 0.9f + player.getRandom().nextFloat() * 0.2f);
+            }
             Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));
         }
 

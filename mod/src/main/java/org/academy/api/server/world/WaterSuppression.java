@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.academy.api.common.structure.SavedBlockState;
 
 /**
  * Temporary, overlapping water suppression leases for skills and non-player callers.
@@ -32,8 +33,8 @@ import java.util.UUID;
 public final class WaterSuppression extends SavedData {
     private static final Codec<Entry> ENTRY_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
-            BlockState.CODEC.fieldOf("original").forGetter(Entry::original),
-            BlockState.CODEC.fieldOf("dry").forGetter(Entry::dry)
+            SavedBlockState.CODEC.fieldOf("original").forGetter(Entry::original),
+            SavedBlockState.CODEC.fieldOf("dry").forGetter(Entry::dry)
     ).apply(instance, Entry::new));
     public static final Codec<WaterSuppression> CODEC = ENTRY_CODEC.listOf().xmap(WaterSuppression::new, WaterSuppression::entries);
     public static final SavedDataType<WaterSuppression> SAVED_DATA_TYPE = new SavedDataType<>(

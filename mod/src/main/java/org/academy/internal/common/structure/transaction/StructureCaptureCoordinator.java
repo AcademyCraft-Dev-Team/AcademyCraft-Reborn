@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.api.common.structure.StructureBackendStatus;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureCaptureResult;
@@ -1181,7 +1182,7 @@ public final class StructureCaptureCoordinator {
         var states = new ArrayList<BlockState>(record.cells().size());
         for (var cell : record.cells()) {
             var input = TagValueInput.create(ProblemReporter.DISCARDING, host.registryAccess(), cell.payload());
-            states.add(input.read("state", BlockState.CODEC).orElseThrow(() ->
+            states.add(input.read("state", SavedBlockState.CODEC).orElseThrow(() ->
                     new IllegalStateException("Missing structure transaction state payload")));
         }
         return List.copyOf(states);

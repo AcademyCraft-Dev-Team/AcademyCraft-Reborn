@@ -150,7 +150,7 @@ public final class BlockStructureSnapshot {
         var blocks = new ArrayList<BlockData>();
         for (var child : input.childrenListOrEmpty("blocks")) {
             if (blocks.size() >= MAX_BLOCKS) return EMPTY;
-            var state = child.read("state", BlockState.CODEC).orElse(Blocks.AIR.defaultBlockState());
+            var state = child.read("state", SavedBlockState.CODEC).orElse(Blocks.AIR.defaultBlockState());
             if (state.isAir()) continue;
             var position = new BlockPos(
                     child.getIntOr("x", 0),

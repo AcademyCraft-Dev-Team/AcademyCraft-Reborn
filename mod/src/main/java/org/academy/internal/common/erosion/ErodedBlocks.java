@@ -17,6 +17,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
@@ -30,7 +31,7 @@ public final class ErodedBlocks {
     public record Cell(BlockState state, MaterialGrid solid, int melted, MaterialGrid hiddenMissing, int referenceVolume,
                        long repairAt) {
         static final Codec<Cell> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BlockState.CODEC.fieldOf("state").forGetter(Cell::state),
+                SavedBlockState.CODEC.fieldOf("state").forGetter(Cell::state),
                 MaterialGrid.CODEC.fieldOf("solid").forGetter(Cell::solid),
                 Codec.intRange(0, MaterialGrid.VOLUME).fieldOf("melted").forGetter(Cell::melted),
                 MaterialGrid.CODEC.optionalFieldOf("hidden_missing", MaterialGrid.EMPTY).forGetter(Cell::hiddenMissing),
