@@ -12,8 +12,9 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.AcademyCraft;
+import org.academy.api.common.entitycontrol.WorkScheduling;
 import org.academy.api.server.ability.SectionEntityIndex;
+
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -27,7 +28,7 @@ public final class WorkEntityIndex {
     private static void update(Entity entity) {
         if (entity.level() instanceof ServerLevel level && !entity.isRemoved()
                 && (entity instanceof Animal || entity instanceof ItemEntity)) {
-            try (var ignored = org.academy.api.common.entitycontrol.WorkScheduling.budget(level).measure()) {
+            try (var ignored = WorkScheduling.budget(level).measure()) {
                 get(level).update(entity.getId(), entity.getX(), entity.getY(), entity.getZ(), entity);
             }
         }
@@ -39,7 +40,7 @@ public final class WorkEntityIndex {
     @SubscribeEvent public static void left(EntityLeaveLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level) {
             var index = LEVELS.get(level);
-            if (index != null) try (var ignored = org.academy.api.common.entitycontrol.WorkScheduling.budget(level).measure()) {
+            if (index != null) try (var ignored = WorkScheduling.budget(level).measure()) {
                 index.remove(event.getEntity().getId());
             }
         }

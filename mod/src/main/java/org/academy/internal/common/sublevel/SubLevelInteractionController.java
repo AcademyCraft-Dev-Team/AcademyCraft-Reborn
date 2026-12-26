@@ -1,11 +1,12 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -14,37 +15,23 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.SpaceBlockRef;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureContexts;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureInteractionController;
-import org.academy.api.common.structure.StructureMiningEvent;
-import org.academy.api.common.structure.StructurePlacementEvent;
-import org.academy.api.common.structure.StructureRef;
+import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.space.NativeStructureBreakDrops;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class SubLevelInteractionController implements StructureInteractionController {
     private static final long LEASE_TICKS = 10L;
@@ -499,7 +486,7 @@ public final class SubLevelInteractionController implements StructureInteraction
                 throw new IllegalStateException("SubLevel mining removal was refused");
             }
             var replacement = level.getBlockState(position);
-            if (!replacement.isAir() && !(replacement.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) {
+            if (!replacement.isAir() && !(replacement.getBlock() instanceof LiquidBlock)) {
                 throw new IllegalStateException("SubLevel mining callback did not remove the solid block");
             }
             block.destroy(level, position, adjusted);
@@ -512,10 +499,10 @@ public final class SubLevelInteractionController implements StructureInteraction
             var center = hit.pose().localToWorldPoint(Vec3.atCenterOf(session.local));
             var sound = adjusted.getSoundType(level, position, actor);
             session.host.playSound(null, center.x, center.y, center.z, sound.getBreakSound(),
-                    net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
+                    SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
                     sound.getPitch() * 0.8F);
-            session.host.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                            net.minecraft.core.particles.ParticleTypes.BLOCK, adjusted),
+            session.host.sendParticles(new BlockParticleOption(
+                            ParticleTypes.BLOCK, adjusted),
                     center.x, center.y, center.z, 24, 0.25, 0.25, 0.25, 0.05);
             return true;
         } catch (RuntimeException | Error failure) {
@@ -524,7 +511,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
     }
 
-    private @Nullable StructureHit validateTarget(ServerPlayer actor, StructureHit observation) {
+    private @Nullable StructureHit validateTarget(ServerPlayer actor, @Nullable StructureHit observation) {
         if (actor == null || observation == null) return null;
         var server = actor.level().getServer();
         if (server == null || !server.isSameThread()) return null;
@@ -561,7 +548,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         var localEye = pose.worldToLocalPoint(eye);
         var structureClip = runtime.view(id).clip(new ClipContext(localEye, Vec3.atCenterOf(local),
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE,
-                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                CollisionContext.empty()));
         if (structureClip.getType() == HitResult.Type.BLOCK && !structureClip.getBlockPos().equals(local)) {
             return null;
         }
@@ -572,7 +559,7 @@ public final class SubLevelInteractionController implements StructureInteraction
                 subLevel.geometryRevision(), pose, observation.localFace(), localPoint, worldPoint, observation.inside());
     }
 
-    private boolean hostAllows(ServerPlayer actor, org.academy.api.common.structure.StructurePose pose, BlockPos local) {
+    private boolean hostAllows(ServerPlayer actor, StructurePose pose, BlockPos local) {
         var bounds = BlockStructureOrientedBox.transform(
                 new AABB(local), pose).bounds();
         if (bounds.minX < -30_000_000 || bounds.maxX > 30_000_000
@@ -590,7 +577,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         return true;
     }
 
-    private boolean entityBlocksPlacement(ServerPlayer actor, org.academy.api.common.structure.StructurePose pose, BlockPos local) {
+    private boolean entityBlocksPlacement(ServerPlayer actor, StructurePose pose, BlockPos local) {
         var bounds = BlockStructureOrientedBox.transform(
                 new AABB(local), pose).bounds().inflate(1.0E-4);
         for (var entity : actor.level().getEntities(actor, bounds)) {
@@ -640,7 +627,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         if (state == null || state.active.get(session.actor) != session) return;
         state.active.remove(session.actor);
         session.finished = true;
-        session.detail = status.name().toLowerCase(java.util.Locale.ROOT);
+        session.detail = status.name().toLowerCase(Locale.ROOT);
         publish(session, status, feedback);
         closeMenu(session.actor, state);
     }
@@ -678,7 +665,7 @@ public final class SubLevelInteractionController implements StructureInteraction
 
     private MiningReceipt terminalReceipt(Session session, MiningStatus status) {
         return new MiningReceipt(session.requestId, session.nextSequence(), session.target(), status,
-                (float) Math.clamp(session.progress, 0.0, 1.0), -1, status.name().toLowerCase(java.util.Locale.ROOT));
+                (float) Math.clamp(session.progress, 0.0, 1.0), -1, status.name().toLowerCase(Locale.ROOT));
     }
 
     private static MiningReceipt rejected(long requestId, String detail) {

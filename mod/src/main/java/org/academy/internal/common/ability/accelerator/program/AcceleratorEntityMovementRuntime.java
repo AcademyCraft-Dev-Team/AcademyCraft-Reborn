@@ -161,7 +161,7 @@ public final class AcceleratorEntityMovementRuntime {
     }
 
     private static void setVelocity(
-            ServerPlayer controller,
+            @Nullable ServerPlayer controller,
             Entity target,
             Vec3 velocity
     ) {

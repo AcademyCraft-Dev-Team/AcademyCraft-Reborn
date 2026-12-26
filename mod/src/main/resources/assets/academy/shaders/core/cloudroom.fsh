@@ -5,7 +5,7 @@
 
 uniform sampler2D Sampler0;
 layout(location = 0) in vec2 texCoord0;
-layout(location = 33) in vec3 viewPosition;
+layout(location = 2) in vec3 viewPosition;
 layout(location = 0) out vec4 fragColor;
 
 float hash(vec3 p) {

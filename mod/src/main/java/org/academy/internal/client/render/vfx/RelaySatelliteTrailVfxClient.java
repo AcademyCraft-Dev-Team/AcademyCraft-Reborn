@@ -25,6 +25,7 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class RelaySatelliteTrailVfxClient {
@@ -413,13 +414,13 @@ public final class RelaySatelliteTrailVfxClient {
         private final ActiveEffect coreFire;
         private final ActiveEffect plumeFire;
         private final ActiveEffect engineSmoke;
-        private final Vector3f padOrigin;
+        private final @Nullable Vector3f padOrigin;
         private final SmokeParams smokeParams = new SmokeParams();
         private int steamPulseTicks;
         private int ageTicks;
 
         private TrailBundle(TrailMode mode, ActiveEffect coreFire, ActiveEffect plumeFire,
-                ActiveEffect engineSmoke, Vector3f padOrigin) {
+                ActiveEffect engineSmoke, @Nullable Vector3f padOrigin) {
             this.mode = mode;
             this.coreFire = coreFire;
             this.plumeFire = plumeFire;

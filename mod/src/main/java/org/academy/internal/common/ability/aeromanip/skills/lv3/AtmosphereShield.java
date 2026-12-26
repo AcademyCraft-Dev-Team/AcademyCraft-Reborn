@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -34,22 +31,25 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.*;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.*;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
-import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
+import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -58,14 +58,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class AtmosphereShield extends Skill {
     private static final float[] REDUCTION = {0.20f, 0.28f, 0.35f};
@@ -390,12 +383,12 @@ public final class AtmosphereShield extends Skill {
 
         private static boolean canAffordEffectAir(ServerPlayer player) {
             var cost = configuredEffectAirCost(player);
-            return org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService()
+            return Aeromanip.resourceService()
                     .getCurrent(player) + 1.0e-4f >= cost;
         }
 
         private static boolean tryConsumeEffectAir(ServerPlayer player) {
-            var consumed = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService()
+            var consumed = Aeromanip.resourceService()
                     .tryConsume(player, configuredEffectAirCost(player));
             if (consumed) Skills.ATMOSPHERE_SHIELD.get().reportActivity(player, true);
             return consumed;
@@ -456,7 +449,7 @@ public final class AtmosphereShield extends Skill {
         }
 
         private static void syncModifier(
-                AttributeInstance attribute,
+                @Nullable AttributeInstance attribute,
                 Identifier id,
                 double amount,
                 boolean enabled

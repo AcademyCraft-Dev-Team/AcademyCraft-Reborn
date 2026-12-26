@@ -1,13 +1,15 @@
 package org.academy.api.server.entity;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
-import java.util.List;
 
 public final class ShieldSuppressionService {
     public static final int UNTIL_RELEASED = VitalSuppressionService.UNTIL_RELEASED;
@@ -109,10 +111,10 @@ public final class ShieldSuppressionService {
         Scope beginDamage(Entity subject, DamageSource source, Identifier pool, float damage);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("ShieldSuppressionService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

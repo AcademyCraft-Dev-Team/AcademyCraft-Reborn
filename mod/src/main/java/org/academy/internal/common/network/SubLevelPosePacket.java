@@ -1,12 +1,14 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -77,8 +79,8 @@ public final class SubLevelPosePacket extends Packet<ClientPacketListener, SubLe
 
     public static final class Client {
         @SubscribePacket public static void handle(SubLevelPosePacket packet) {
-            net.minecraft.client.Minecraft.getInstance().execute(
-                    () -> org.academy.internal.client.sublevel.SubLevelClientState.acceptPose(packet));
+            Minecraft.getInstance().execute(
+                    () -> SubLevelClientState.acceptPose(packet));
         }
     }
 }

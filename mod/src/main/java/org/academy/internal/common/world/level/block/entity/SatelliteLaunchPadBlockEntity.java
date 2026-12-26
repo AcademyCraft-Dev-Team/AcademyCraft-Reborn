@@ -40,11 +40,7 @@ import org.academy.internal.server.misaka.MisakaRelayOrbits;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         implements WirelessUser, Container, GeoBlockEntity, OwnedDevice {
@@ -214,7 +210,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         var updated = stack.copy();
         var current = HyperNetworkRelaySatelliteItem.targetDimension(updated);
         var keys = new ArrayList<>(serverLevel.getServer().levelKeys());
-        keys.removeIf(net.minecraft.world.level.Level.OVERWORLD::equals);
+        keys.removeIf(Level.OVERWORLD::equals);
         keys.sort(Comparator.comparing(key -> key.identifier().toString()));
         if (keys.isEmpty()) {
             return;
@@ -305,12 +301,12 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         var networkId = MisakaNAT.get().resolveNetworkId(level, connectedNodePos);
         var targetDim = NetworkRelaySatelliteItem.targetDimension(satellite);
         boolean hyper = NetworkRelaySatelliteItem.isHyper(satellite);
-        if (!hyper && !net.minecraft.world.level.Level.OVERWORLD.equals(targetDim)) {
+        if (!hyper && !Level.OVERWORLD.equals(targetDim)) {
             setLaunchFeedback("gui.academy.satellite_launch_pad.bad_dim");
             markAndSync();
             return false;
         }
-        if (hyper && net.minecraft.world.level.Level.OVERWORLD.equals(targetDim)) {
+        if (hyper && Level.OVERWORLD.equals(targetDim)) {
             setLaunchFeedback("gui.academy.satellite_launch_pad.bad_dim");
             markAndSync();
             return false;

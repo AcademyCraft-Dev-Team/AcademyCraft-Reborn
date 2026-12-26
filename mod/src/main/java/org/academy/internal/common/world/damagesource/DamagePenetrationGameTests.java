@@ -51,6 +51,7 @@ import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
@@ -100,6 +101,7 @@ public final class DamagePenetrationGameTests {
     }
 
     public static void reset(LivingEntity target, boolean protection, float absorption) {
+        AeromanipSuffocationRuntime.clear(target);
         TrueHealthOffsetRuntime.clear(target);
         EntityControlApi.clearTemporaryTrueHealthCap(target);
         target.removeAllEffects();
@@ -194,6 +196,9 @@ public final class DamagePenetrationGameTests {
                         label + " must bypass hurt cooldown on consecutive hits");
                 helper.assertTrue(target.damageCooldownTime == 0, label + " must clear the hurt cooldown");
             }
+            var compression = hit.type == DamageTypes.ADIABATIC_COMPRESSION;
+            closeTo(helper, AeromanipSuffocationRuntime.value(target), compression ? 360 : 0,
+                    label + " consecutive suffocation buildup");
             closeTo(helper, target.getHealth(), 960, label + " retains armor bypass");
             helper.assertTrue(target.getLastDamageSource().is(hit.type), label + " retains type");
             for (var slot : ARMOR) {
@@ -213,7 +218,9 @@ public final class DamagePenetrationGameTests {
                 defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
             }
             target.hurtServer(helper.getLevel(), source, 20);
-            closeTo(helper, target.getHealth(), target instanceof ServerPlayer ? 987.2f : 984,
+            var firstHit = compression ? 23.6f : 20;
+            var reduction = target instanceof ServerPlayer ? 0.64f : 0.8f;
+            closeTo(helper, target.getHealth(), 1000 - firstHit * reduction,
                     label + " retains potion and true resistance");
         }
     }

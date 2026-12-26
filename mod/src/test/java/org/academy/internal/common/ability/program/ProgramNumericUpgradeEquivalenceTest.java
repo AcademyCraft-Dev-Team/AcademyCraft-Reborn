@@ -11,6 +11,7 @@ import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDe
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigInteger;
@@ -169,7 +170,7 @@ class ProgramNumericUpgradeEquivalenceTest {
                         edge(3, "result", 4, "value"), edge(3, "result", 7, "value"), edge(6, "value", 5, "ticks"))));
     }
     private record Run(ProgramVm.Session session, ProgramVmResult result, ProgramExecutionFrame frame, ProgramActionTransaction transaction) {}
-    private static Run run(AbilityProgram program, LongSupplier clock, ProgramExecutorLookup lookup, long tick) {
+    private static Run run(AbilityProgram program, LongSupplier clock, @Nullable ProgramExecutorLookup lookup, long tick) {
         var definition = AbilityProgramDefinitions.require(CATEGORY);
         var compiled = ProgramCompiler.compile(program.graph(), new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), definition.nodeLookup());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());

@@ -26,14 +26,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.level.block.entity.MultiBlockEntity;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 final class ChunkRegionSwap {
@@ -52,7 +45,7 @@ final class ChunkRegionSwap {
     }
 
     static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB,
-                        ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, ServerPlayer actor) {
+                        ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
         if (chunkA == chunkB) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
         return applyBatch(level, level, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
     }
@@ -65,7 +58,7 @@ final class ChunkRegionSwap {
 
     static Result applyAcrossLevels(ServerLevel levelA, LevelChunk chunkA,
                                     ServerLevel levelB, LevelChunk chunkB,
-                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, ServerPlayer actor) {
+                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
         var band = ChunkVerticalBand.overlap(levelA, levelB);
         if (band.isEmpty()) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
         return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
@@ -133,7 +126,7 @@ final class ChunkRegionSwap {
     }
 
     static Result applyBatch(ServerLevel levelA, ServerLevel levelB, List<Pair> pairs,
-                             boolean movePlayers, ServerPlayer actor) {
+                             boolean movePlayers, @Nullable ServerPlayer actor) {
         var plan = plan(levelA, levelB, pairs);
         var band = plan.band;
         var deltaAtoB = plan.delta;
@@ -395,12 +388,12 @@ final class ChunkRegionSwap {
         }
     }
 
-    private static net.minecraft.world.phys.Vec3 clampY(net.minecraft.world.phys.Vec3 position,
+    private static Vec3 clampY(Vec3 position,
                                                          ServerLevel level) {
         var minY = level.getMinY();
         var maxY = level.getMaxY() - 1.0;
         if (position.y >= minY && position.y <= maxY) return position;
-        return new net.minecraft.world.phys.Vec3(position.x, Math.clamp(position.y, minY, maxY), position.z);
+        return new Vec3(position.x, Math.clamp(position.y, minY, maxY), position.z);
     }
 
     static void resend(ServerLevel level, LevelChunk chunk) {

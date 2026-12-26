@@ -3,6 +3,7 @@ package org.academy.internal.common.world.entity.misaka;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.academy.internal.common.world.entity.misaka.favor.FavorContext;
@@ -96,7 +97,7 @@ public final class SisterFoodData {
                 PerceptionService.gain(sister.level().getServer(), record, 2);
                 FavorRuleRegistry.trigger(FavorContext.feedFavorite(record, sister.getMisakaUuid(), player));
             }
-            if (stack.is(net.minecraft.world.item.Items.CAKE)) {
+            if (stack.is(Items.CAKE)) {
                 FavorRuleRegistry.trigger(FavorContext.anniversaryCake(record, sister.getMisakaUuid(), player));
             }
             MisakaSisterRoster.get(sister.level().getServer()).setDirty();

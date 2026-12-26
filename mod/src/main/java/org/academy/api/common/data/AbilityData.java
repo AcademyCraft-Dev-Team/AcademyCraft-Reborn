@@ -164,8 +164,7 @@ public class AbilityData {
                         || !frame.getMethodName().equals(entryMethod))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class)
                 || sameStateCodeSource(caller, owner);
     }
@@ -456,8 +455,7 @@ public class AbilityData {
                             || !frame.getMethodName().equals(entryMethod))
                     .skip(1)
                     .map(StackWalker.StackFrame::getDeclaringClass)
-                    .findFirst()
-                    .orElse(null));
+                    .findFirst()).orElse(null);
             return AbilityData.sameStateCodeSource(caller, AcademyCraft.class);
         }
     }

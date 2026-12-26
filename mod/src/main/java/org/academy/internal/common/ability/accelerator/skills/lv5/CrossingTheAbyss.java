@@ -9,9 +9,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -20,47 +22,42 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.api.server.ability.AcceleratorVisualEffects;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.api.server.ability.AbilityActorContext;
-import org.academy.api.server.ability.AbilityCastRequest;
-import org.academy.api.server.ability.AbilityExecutionHandle;
-import org.academy.api.server.ability.AbilitySkillExecutor;
-import org.academy.api.server.ability.EntityAbilityService;
-import org.academy.api.server.ability.WorldBlockTargets;
-import org.academy.api.server.entity.EntityExecutionHandle;
-import org.academy.api.server.entity.EntityExecutionState;
-import org.academy.api.server.entity.EntityExecutionService;
-import org.academy.api.server.entity.VitalSuppressionLease;
-import org.academy.api.server.entity.VitalSuppressionService;
+import org.academy.api.server.ability.*;
+import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.api.server.damage.*;
+import org.academy.api.server.entity.*;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.entity.EntityVitalTransferRuntime;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -69,11 +66,8 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.HashMap;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 import static com.mojang.blaze3d.platform.InputConstants.*;
@@ -94,7 +88,7 @@ public final class CrossingTheAbyss extends Skill {
                 .initiallyDisabled()
                 .maintenanceCost(RESERVED_CP)
                 .cpCost(SEPARATION_CP)
-                .iterationTicks(SEPARATION_ITERATION_POINTS)
+                .longIterationTicks(SEPARATION_ITERATION_POINTS)
                 .maxStacks(NO_STACK_LIMIT)
                 .dependsOn(Skills.WHITE_WING)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL5))
@@ -130,7 +124,7 @@ public final class CrossingTheAbyss extends Skill {
             @Override public int cooldownTicks() { return 0; }
             @Override public double range() { return SEPARATION_RANGE; }
             @Override
-            public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
+            public @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
                                                 Predicate<LivingEntity> permittedTarget) {
                 var target = request.target();
                 if (target == null || !permittedTarget.test(target)) return null;
@@ -139,7 +133,7 @@ public final class CrossingTheAbyss extends Skill {
                         skill().getKey(), SEPARATION_DELAY_TICKS,
                         () -> permittedTarget.test(target) && EntityAbilityService.canAct(actor.subject())
                                 && actor.subject().distanceToSqr(target) <= Math.pow(SEPARATION_RANGE
-                                * org.academy.api.server.ability.SkillTuning.rangeMultiplier(actor.subject().level(), skill()), 2)
+                                * SkillTuning.rangeMultiplier(actor.subject().level(), skill()), 2)
                                 && StructureQueries.clearSightline((ServerLevel) actor.subject().level(),
                                 actor.subject().getEyePosition(), target.getBoundingBox().getCenter()));
                 if (handle != null) Server.playSeparationLock(actor.subject(), target, handle);
@@ -182,7 +176,7 @@ public final class CrossingTheAbyss extends Skill {
     }
 
     public static final class Server {
-        private static final java.util.Map<java.util.UUID, Long> EPOCHS = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final Map<UUID, Long> EPOCHS = new ConcurrentHashMap<>();
         private static final int MAX_SUPPRESSIONS = 4096;
         private static final List<SeparationPresentation> SEPARATION_POSES = new ArrayList<>();
 
@@ -212,26 +206,26 @@ public final class CrossingTheAbyss extends Skill {
             if (target != null) trySeparate(player, target, 1.0f);
         }
 
-        public static boolean isActive(ServerPlayer player) {
+        public static boolean isActive(@Nullable ServerPlayer player) {
             return player != null && player.isAlive() && !player.hasDisconnected()
                     && Skills.CROSSING_THE_ABYSS.get().isEnabled(player)
                     && player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get());
         }
 
-        public static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
+        public static @Nullable EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
             return trySeparate(player, target, costMultiplier, false);
         }
 
-        public static EntityExecutionHandle tryProgramSeparation(ServerPlayer player, LivingEntity target, float costMultiplier) {
+        public static @Nullable EntityExecutionHandle tryProgramSeparation(ServerPlayer player, LivingEntity target, float costMultiplier) {
             return trySeparate(player, target, costMultiplier, true);
         }
 
-        private static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
+        private static @Nullable EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
                 float costMultiplier, boolean precision) {
             var skill = Skills.CROSSING_THE_ABYSS.get();
             if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision)) return null;
             var accepted = new EntityExecutionHandle[1];
-            var binding = precision ? org.academy.api.server.ability.program.PrecisionTarget.current(player) : null;
+            var binding = precision ? PrecisionTarget.current(player) : null;
             SkillAction action = (context, actualCost) -> {
                 if (!canSeparate(player, target, precision)) return;
                 var source = SkillDamageSource.of(player, skill, DamageTypes.CTA);
@@ -240,7 +234,7 @@ public final class CrossingTheAbyss extends Skill {
                         () -> binding == null ? permittedSeparation(player, target, precision)
                                 : binding.valid() && binding.within(() -> permittedSeparation(player, target, true)));
             };
-            if (precision) skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
+            if (precision) skill.executeLearnedProgramActive(player, context -> SEPARATION_CP * costMultiplier, action);
             else skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
             if (accepted[0] != null) playSeparationLock(player, target, accepted[0]);
             return accepted[0];
@@ -272,10 +266,10 @@ public final class CrossingTheAbyss extends Skill {
                     || target.isSpectator() || CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || PvpSetting.shouldPrevent(player, target)) return false;
             if (precision) {
-                var binding = org.academy.api.server.ability.program.PrecisionTarget.current(player);
+                var binding = PrecisionTarget.current(player);
                 if (binding != null) return binding.entity() == target && binding.valid();
                 return target.level() == player.level()
-                        && org.academy.internal.common.ability.program.ProgramReach.action(player).contains(target.position());
+                        && ProgramReach.action(player).contains(target.position());
             }
             if (target.level() != player.level()) return false;
             var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
@@ -284,7 +278,7 @@ public final class CrossingTheAbyss extends Skill {
                     target.getBoundingBox().getCenter());
         }
 
-        private static LivingEntity pickTarget(ServerPlayer player) {
+        private static @Nullable LivingEntity pickTarget(ServerPlayer player) {
             if (!isActive(player)) return null;
             var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
             var origin = player.getEyePosition();
@@ -335,14 +329,14 @@ public final class CrossingTheAbyss extends Skill {
         private static void commitDamage(LivingDamageEvent.Post event) {
             var target = event.getEntity();
             if (!(target.level() instanceof ServerLevel) || !(event.getHealthDamage() > 0)) return;
-            float committedHealth = org.academy.api.server.damage.HealthDamageObservations
+            float committedHealth = HealthDamageObservations
                     .committedDamageHealth(target, event.getSource());
             suppressCommittedDamage(target, event.getSource(), committedHealth);
         }
 
         private static void suppressCommittedDamage(LivingEntity target, DamageSource source, float committedHealth) {
             if (!Float.isFinite(committedHealth)) return;
-            if (!(org.academy.api.server.damage.HealthDamageObservations.admittedDamage(target, source, 1.0f) > 0)) return;
+            if (!(HealthDamageObservations.admittedDamage(target, source, 1.0f) > 0)) return;
             var attacker = resolvePlayer(source);
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
                     || CtaFriendlyFireWhitelist.shouldProtect(attacker, target)) return;
@@ -367,13 +361,13 @@ public final class CrossingTheAbyss extends Skill {
             }
         }
 
-        private static ServerPlayer resolvePlayer(DamageSource source) {
+        private static @Nullable ServerPlayer resolvePlayer(DamageSource source) {
             return PvpSetting.resolveAttacker(source);
         }
 
-        private static void suppressCommittedShield(org.academy.api.server.damage.ShieldDamageCommitEvent event) {
+        private static void suppressCommittedShield(ShieldDamageCommitEvent event) {
             var target = event.getEntity();
-            if (target instanceof LivingEntity living && !(org.academy.api.server.damage.HealthDamageObservations
+            if (target instanceof LivingEntity living && !(HealthDamageObservations
                     .admittedDamage(living, event.source(), event.before() - event.remaining()) > 0)) return;
             var attacker = resolvePlayer(event.source());
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker
@@ -383,7 +377,7 @@ public final class CrossingTheAbyss extends Skill {
             var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
             var existing = SHIELD_SUPPRESSIONS.get(key);
             if (existing == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
-            var lease = org.academy.api.server.entity.ShieldSuppressionService.acquireCommitted(target,
+            var lease = ShieldSuppressionService.acquireCommitted(target,
                     Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
                     duration, event.pool(), event.remaining());
             if (existing != null) existing.lease.close();
@@ -391,14 +385,14 @@ public final class CrossingTheAbyss extends Skill {
             else SHIELD_SUPPRESSIONS.remove(key);
         }
 
-        private static void suppressIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+        private static void suppressIntendedDamage(LivingDamageIntentEvent event) {
             var target = event.getEntity();
             var attacker = resolvePlayer(event.source());
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
                     || CtaFriendlyFireWhitelist.shouldProtect(attacker, target) || PvpSetting.shouldPrevent(attacker, target)) return;
             float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
-            if (absorbed > 0) suppressIntendedShield(new org.academy.api.server.damage.ShieldDamageIntentEvent(
-                    target, org.academy.api.server.entity.ShieldSuppressionService.ABSORPTION,
+            if (absorbed > 0) suppressIntendedShield(new ShieldDamageIntentEvent(
+                    target, ShieldSuppressionService.ABSORPTION,
                     event.source(), event.beforeAbsorption(), absorbed));
             float healthDamage = Math.max(0, event.damage() - absorbed);
             if (!(healthDamage > 0)) return;
@@ -416,7 +410,7 @@ public final class CrossingTheAbyss extends Skill {
             SUPPRESSIONS.put(key, new Suppression(attacker, target, lease));
         }
 
-        private static void suppressIntendedShield(org.academy.api.server.damage.ShieldDamageIntentEvent event) {
+        private static void suppressIntendedShield(ShieldDamageIntentEvent event) {
             var target = event.getEntity();
             var attacker = resolvePlayer(event.source());
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
@@ -428,10 +422,10 @@ public final class CrossingTheAbyss extends Skill {
             var previous = SHIELD_SUPPRESSIONS.get(key);
             if (previous == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
             float damage = target instanceof LivingEntity living
-                    ? org.academy.api.server.damage.HealthDamageObservations.admittedDamage(living, event.source(), event.damage())
+                    ? HealthDamageObservations.admittedDamage(living, event.source(), event.damage())
                     : event.damage();
             if (!(damage > 0)) return;
-            var lease = org.academy.api.server.entity.ShieldSuppressionService.acquireExpected(target,
+            var lease = ShieldSuppressionService.acquireExpected(target,
                     Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
                     duration, event.pool(), Math.max(0, event.before() - damage));
             if (previous != null) previous.lease.close();
@@ -440,7 +434,7 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private static void clearForAttacker(ServerPlayer attacker) {
-            org.academy.internal.common.ability.program.ProgramDamage.releaseInactive(attacker);
+            ProgramDamage.releaseInactive(attacker);
             SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
                 if (!entry.getKey().attacker.equals(attacker.getUUID())) return false;
                 entry.getValue().lease.close();
@@ -490,8 +484,8 @@ public final class CrossingTheAbyss extends Skill {
             SUPPRESSIONS.clear();
         }
 
-        private static boolean retainedTarget(net.minecraft.world.entity.Entity target) {
-            return !target.isRemoved() || org.academy.internal.server.entity.EntityVitalTransferRuntime.retainedOnUnload(target);
+        private static boolean retainedTarget(Entity target) {
+            return !target.isRemoved() || EntityVitalTransferRuntime.retainedOnUnload(target);
         }
 
         private static void spreadHealingReduction(LivingDeathEvent event) {
@@ -514,9 +508,9 @@ public final class CrossingTheAbyss extends Skill {
             }
         }
         private record ShieldKey(UUID attacker, UUID target, Identifier pool) {}
-        private record ShieldSuppression(ServerPlayer attacker, net.minecraft.world.entity.Entity originalTarget,
-                                         org.academy.api.server.entity.ShieldSuppressionLease lease) {
-            net.minecraft.world.entity.Entity target() {
+        private record ShieldSuppression(ServerPlayer attacker, Entity originalTarget,
+                                         ShieldSuppressionLease lease) {
+            Entity target() {
                 var current = lease.subject();
                 return current != null ? current : originalTarget;
             }
@@ -535,23 +529,23 @@ public final class CrossingTheAbyss extends Skill {
         @SubscribeEvent
         public static void onDamageApplied(LivingDamageEvent.Post event) { Server.commitDamage(event); }
 
-        @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-        public static void onHealthCommitted(org.academy.api.server.damage.LivingHealthCommitEvent event) {
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onHealthCommitted(LivingHealthCommitEvent event) {
             Server.suppressCommittedDamage(event.getEntity(), event.source(), event.health());
         }
 
         @SubscribeEvent
-        public static void onShieldCommitted(org.academy.api.server.damage.ShieldDamageCommitEvent event) {
+        public static void onShieldCommitted(ShieldDamageCommitEvent event) {
             Server.suppressCommittedShield(event);
         }
 
-        @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-        public static void onIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onIntendedDamage(LivingDamageIntentEvent event) {
             Server.suppressIntendedDamage(event);
         }
 
-        @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-        public static void onIntendedShieldDamage(org.academy.api.server.damage.ShieldDamageIntentEvent event) {
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onIntendedShieldDamage(ShieldDamageIntentEvent event) {
             Server.suppressIntendedShield(event);
         }
 
@@ -586,8 +580,8 @@ public final class CrossingTheAbyss extends Skill {
     }
 
     public static void installProgramPolicy() {
-        org.academy.api.server.ability.program.ProgramSpacePolicy.register(
-                org.academy.AcademyCraft.academy(SkillNames.CROSSING_THE_ABYSS), Server::isActive,
+        ProgramSpacePolicy.register(
+                AcademyCraft.academy(SkillNames.CROSSING_THE_ABYSS), Server::isActive,
                 Server::isActive, player -> Server.EPOCHS.getOrDefault(player.getUUID(), 0L),
                 player -> Skills.CROSSING_THE_ABYSS.get().getRuntimeData(player).isPresent());
     }

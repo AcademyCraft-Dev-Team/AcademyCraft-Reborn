@@ -7,6 +7,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -81,7 +82,7 @@ public final class PrecisionPerformanceGraphs {
                 "Precision C " + name, definition.category(), graph, new ProgramEditorLayout(positions));
     }
 
-    private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, JsonObject config) {
+    private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, @Nullable JsonObject config) {
         var entry = Objects.requireNonNull(definition.editorCatalog().entry(type), type.toString());
         var configuration = entry.defaultConfiguration().getAsJsonObject();
         if (config != null) config.entrySet().forEach(field -> configuration.add(field.getKey(), field.getValue().deepCopy()));

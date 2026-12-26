@@ -3,6 +3,7 @@ package org.academy.mixin.client;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.client.ability.EntityExecutionClient;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,7 +14,7 @@ public abstract class MixinClientEntityExecution {
     @Inject(method = "removeEntity", at = @At("HEAD"))
     private void academy$retainCutSource(int id, Entity.RemovalReason reason, CallbackInfo ci) {
         var target = ((ClientLevel) (Object) this).getEntity(id);
-        if (target != null) org.academy.internal.client.render.entitycut.EntityCutClient.retainBeforeRemoval(target);
+        if (target != null) EntityCutClient.retainBeforeRemoval(target);
     }
 
     @Inject(method = "addEntity", at = @At("HEAD"), cancellable = true)

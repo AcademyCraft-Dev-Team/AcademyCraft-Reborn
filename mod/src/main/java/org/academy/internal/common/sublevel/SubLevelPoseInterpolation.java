@@ -1,13 +1,14 @@
 package org.academy.internal.common.sublevel;
 
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
 public final class SubLevelPoseInterpolation {
     private StructurePose previous;
     private StructurePose current;
-    private StructurePose target;
+    private @Nullable StructurePose target;
 
     public void accept(StructurePose pose) {
         Objects.requireNonNull(pose, "pose");

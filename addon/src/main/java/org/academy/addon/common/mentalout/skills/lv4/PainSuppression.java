@@ -19,10 +19,7 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.common.mentalout.MentaloutDefenseEffects;
 import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -37,6 +34,7 @@ import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -46,11 +44,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 
 import static org.academy.AcademyServices.ABILITIES;
 
@@ -99,7 +93,7 @@ public final class PainSuppression extends Skill {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AddonAbilityCategories.MENTALOUT.get(), new AbilitySystemClient.SkillInfo(
                         AddonSkills.PAIN_SUPPRESSION.get(), List.of(SensoryDistortion.Client.SKILL_INFO),
-                        org.academy.AcademyCraft.academy("textures/ability/mentalout/skill/pain_suppression/icon.png"), NODE_X, NODE_Y));
+                        AcademyCraft.academy("textures/ability/mentalout/skill/pain_suppression/icon.png"), NODE_X, NODE_Y));
         public static final String KEY_NAME_TOGGLE = AddonSkillNames.PAIN_SUPPRESSION + "_toggle";
         public static Config CONFIG = new Config();
 
@@ -148,7 +142,7 @@ public final class PainSuppression extends Skill {
             if (wasEnabled != active) skill.toggle(player);
             sync(player);
             if (!wasEnabled && skill.isEnabled(player)) {
-                AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
             }
         }
@@ -182,7 +176,7 @@ public final class PainSuppression extends Skill {
             var finalDamage = before == null ? container.getNewDamage()
                     : Math.max(0.0f, before - player.getHealth());
             var cost = damageCpCost(finalDamage);
-            if (org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player)) {
+            if (CoordinatedEmpowermentQuery.isCoordinated(player)) {
                 cost *= 0.5f;
             }
             if (cost <= 0.0f) return;
@@ -192,7 +186,7 @@ public final class PainSuppression extends Skill {
             } else {
                 AddonSkills.PAIN_SUPPRESSION.get().reportActivity(player, true);
                 AbilitySoundFeedback.playThrottled(player, "academy:pain_suppression", 8,
-                        org.academy.addon.registry.AddonSoundEvents.MENTAL_PAIN_BLOCK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                        AddonSoundEvents.MENTAL_PAIN_BLOCK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                 sync(player);
             }
         }

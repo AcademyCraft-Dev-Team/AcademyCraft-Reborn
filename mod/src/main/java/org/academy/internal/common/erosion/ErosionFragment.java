@@ -3,9 +3,11 @@ package org.academy.internal.common.erosion;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -19,32 +21,32 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public final class ErosionFragment extends Entity {
     public record Source(UUID entity, Identifier type) {
         static final Codec<Source> CODEC = RecordCodecBuilder.create(i -> i.group(
-                net.minecraft.core.UUIDUtil.CODEC.fieldOf("entity").forGetter(Source::entity),
+                UUIDUtil.CODEC.fieldOf("entity").forGetter(Source::entity),
                 Identifier.CODEC.fieldOf("type").forGetter(Source::type)).apply(i, Source::new));
     }
-    public record Piece(Vec3 offset, Vec3 size, org.joml.Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid,
+    public record Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid,
                         Optional<Source> source) {
         public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Vec3.CODEC.fieldOf("offset").forGetter(Piece::offset), Vec3.CODEC.fieldOf("size").forGetter(Piece::size),
-                net.minecraft.util.ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(Piece::rotation),
-                BlockState.CODEC.fieldOf("material").forGetter(Piece::material),
+                ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(Piece::rotation),
+                SavedBlockState.CODEC.fieldOf("material").forGetter(Piece::material),
                 Codec.INT.fieldOf("part").forGetter(Piece::bodyPart), MaterialGrid.CODEC.fieldOf("grid").forGetter(Piece::grid),
                 Source.CODEC.optionalFieldOf("source").forGetter(Piece::source)
         ).apply(i, Piece::new));
 
-        public Piece(Vec3 offset, Vec3 size, org.joml.Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid) {
+        public Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid) {
             this(offset, size, rotation, material, bodyPart, grid, Optional.empty());
         }
         static Piece block(BlockPos offset, BlockState state, MaterialGrid grid) {
@@ -70,8 +72,8 @@ public final class ErosionFragment extends Entity {
     public static final int LIFETIME_TICKS = 200;
     private static final int MAX_NEARBY = 64;
     private boolean loadedFromSave;
-    private AABB localBounds;
-    private List<Piece> cached;
+    private @Nullable AABB localBounds;
+    private @Nullable List<Piece> cached;
     public ErosionFragment(EntityType<?> type, Level level) { super(type, level); }
 
     public static boolean spawn(ServerLevel level, Vec3 origin, List<Piece> pieces, Vec3 velocity, float yaw) {
@@ -79,11 +81,11 @@ public final class ErosionFragment extends Entity {
         var bounds = pieces.stream().map(Piece::bounds).reduce(AABB::minmax).orElseThrow();
         var base = new Vec3(bounds.getCenter().x, bounds.minY, bounds.getCenter().z);
         var position = origin.add(base);
-        var nearby = new java.util.ArrayList<ErosionFragment>();
+        var nearby = new ArrayList<ErosionFragment>();
         level.getEntities(EntityTypes.EROSION_FRAGMENT.get(), new AABB(position, position).inflate(8),
                 Entity::isAlive, nearby, MAX_NEARBY);
         if (nearby.size() >= MAX_NEARBY) {
-            java.util.Collections.max(nearby, java.util.Comparator.comparingInt(fragment -> fragment.tickCount)).discard();
+            Collections.max(nearby, Comparator.comparingInt(fragment -> fragment.tickCount)).discard();
         }
         var entity = new ErosionFragment(EntityTypes.EROSION_FRAGMENT.get(), level);
         entity.setData(AttachmentTypes.FRAGMENT_PIECES, pieces.stream().map(p -> p.relativeTo(base)).toList());

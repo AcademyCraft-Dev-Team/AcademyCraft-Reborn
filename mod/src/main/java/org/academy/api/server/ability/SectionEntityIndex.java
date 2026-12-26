@@ -1,14 +1,17 @@
 package org.academy.api.server.ability;
 
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.SectionPos;
+import org.jspecify.annotations.Nullable;
 
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 public final class SectionEntityIndex<T> {
     private final Int2LongOpenHashMap locations = new Int2LongOpenHashMap();
-    private final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<T> entities = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+    private final Int2ObjectOpenHashMap<T> entities = new Int2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<TreeMap<Integer, T>> sections = new Long2ObjectOpenHashMap<>();
 
     public void update(int id, double x, double y, double z, T value) {
@@ -31,7 +34,7 @@ public final class SectionEntityIndex<T> {
 
     public int size() { return locations.size(); }
 
-    public boolean anyInBox(double x, double y, double z, double radius, java.util.function.Predicate<T> predicate) {
+    public boolean anyInBox(double x, double y, double z, double radius, Predicate<T> predicate) {
         if (!Double.isFinite(radius) || radius < 0 || radius > 16) throw new IllegalArgumentException("Protection radius");
         for (int sx = section(x - radius); sx <= section(x + radius); sx++)
             for (int sy = section(y - radius); sy <= section(y + radius); sy++)
@@ -61,7 +64,7 @@ public final class SectionEntityIndex<T> {
         }
         public boolean finished() { return shell > maximum; }
 
-        public T next() {
+        public @Nullable T next() {
             if (finished()) return null;
             int dx = 0, dy = 0, dz = 0;
             if (shell > 0) {

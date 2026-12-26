@@ -11,10 +11,12 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
+import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.PreeditEvent
 import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
+import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.client.event.ScreenEvent
@@ -176,8 +178,15 @@ class TerminalHud private constructor() {
 
         val mc = Minecraft.getInstance()
         val w = mc.window
+        heldOnClose.clear()
+        for (mapping in listOf(mc.options.keyAttack, mc.options.keyUse, mc.options.keyPickItem)) {
+            if (!isActive && InputSystem.isPhysicalDown(mapping)) heldOnClose.add(mapping.key)
+            mapping.setDown(false)
+            mapping.clickCount = 0
+        }
         context.reset()
         if (isActive) {
+            mc.gameMode?.stopDestroyBlock()
             ClientUtil.playDownSound()
             val m = mc.mouseHandler
             val width = w.guiScaledWidth
@@ -306,6 +315,16 @@ class TerminalHud private constructor() {
 
     fun closeApp() {
         context.closeApp()
+    }
+
+    @MainThread
+    @JvmOverloads
+    fun openApp(id: Identifier, target: Identifier? = null): Boolean {
+        val app = LINKS[id] ?: return false
+        if (ClientUtil.hasScreen() || (app is App.Conditional && !app.isAvailable())) return false
+        if (!isActive) toggleActive()
+        context.openApp(app, target)
+        return true
     }
 
     @SubscribeEvent
@@ -542,7 +561,8 @@ class TerminalHud private constructor() {
                 }
             }
 
-            (APPS + LAST_APPS).chunked(R.ui.terminal_hud.apps_per_row).forEachIndexed { rowIndex, rowApps ->
+            val visible = (APPS + LAST_APPS).filter { it !is App.Conditional || it.isAvailable() }
+            visible.chunked(R.ui.terminal_hud.apps_per_row).forEachIndexed { rowIndex, rowApps ->
                 val row = appRows.row("app_row_$rowIndex") {
                     lp {
                         sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
@@ -606,7 +626,8 @@ class TerminalHud private constructor() {
             return root
         }
 
-        fun openApp(app: App) {
+        @JvmOverloads
+        fun openApp(app: App, target: Identifier? = null) {
             content.isEnabled = false
 
             val fadeOut = animateAlpha(content, 0f, baseDuration = 100)
@@ -619,7 +640,8 @@ class TerminalHud private constructor() {
             appContainer.isEnabled = true
             appContainer.visibility = Widget.Visibility.VISIBLE
             appContainer.clearChildren()
-            appContainer.addChild("current_app", app.createContext().get())
+            val page = if (target != null && app is App.Targeted) app.createContext(target) else app.createContext()
+            appContainer.addChild("current_app", page.get())
             animateAlpha(appContainer, 1f, baseDuration = 100, startDelay = 100)
 
             animateMain(1f, root, main)
@@ -793,6 +815,14 @@ class TerminalHud private constructor() {
         var isActive: Boolean = false
             private set
 
+        private val heldOnClose = mutableSetOf<InputConstants.Key>()
+
+        fun blocksWorldAction(mapping: KeyMapping): Boolean = isActive || mapping.key in heldOnClose
+
+        fun releaseWorldAction(key: InputConstants.Key) {
+            heldOnClose.remove(key)
+        }
+
         lateinit var INSTANCE: TerminalHud
 
         fun handleCharacterInput(event: CharacterEvent): Boolean {
@@ -805,9 +835,20 @@ class TerminalHud private constructor() {
 
         private val APPS: MutableList<App> = ArrayList<App>()
         private val LAST_APPS: MutableList<App> = ArrayList<App>()
+        private val LINKS = mutableMapOf<Identifier, App>()
+
+        fun addApp(id: Identifier, app: App) {
+            val previous = LINKS.putIfAbsent(id, app)
+            check(previous == null || previous === app) { "Duplicate terminal link: $id" }
+            addApp(app)
+        }
 
         fun addApp(app: App) {
             if (app !in APPS && app !in LAST_APPS) APPS.add(app)
+        }
+
+        fun addLastApp(app: App) {
+            if (app !in APPS && app !in LAST_APPS) LAST_APPS.add(app)
         }
 
         fun initMain() {

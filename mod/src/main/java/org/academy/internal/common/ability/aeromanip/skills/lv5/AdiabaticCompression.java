@@ -1,19 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv5;
 
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.ability.program.ProgramDamage;
-import net.minecraft.world.entity.player.Player;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.WorldBlockTargets;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.internal.server.damage.AbilityDamageService;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -27,6 +13,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -43,23 +30,28 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.server.ability.AreaEffectTargets;
-import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.*;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse;
+import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.damage.AbilityDamageService;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -71,6 +63,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
+import java.util.function.Predicate;
 
 public final class AdiabaticCompression extends Skill {
     static final double BASE_RADIUS = 6.0;
@@ -198,7 +191,7 @@ public final class AdiabaticCompression extends Skill {
         }
     }
 
-    private static final java.util.Map<LivingEntity, Integer> LAST_HEALTH_BONUS = new java.util.WeakHashMap<>();
+    private static final Map<LivingEntity, Integer> LAST_HEALTH_BONUS = new WeakHashMap<>();
     static float healthBonus(float maximumHealth) {
         return Math.clamp(maximumHealth * 0.01f, 0.0f, 12.0f);
     }
@@ -225,13 +218,13 @@ public final class AdiabaticCompression extends Skill {
         }
 
         public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks,
-                                                java.util.function.Predicate<Vec3> reachable) {
+                                                Predicate<Vec3> reachable) {
             if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || !pointVisible(player, center)) return null;
             var context = start(player, center, durationTicks, reachable);
             return context == null ? null : context::end;
         }
 
-        private static java.util.function.Predicate<Vec3> manualReach(ServerPlayer player) {
+        private static Predicate<Vec3> manualReach(ServerPlayer player) {
             return point -> {
                 var range = BloodflowReverse.targetRange(player, 0.0);
                 return point.distanceToSqr(player.getEyePosition()) <= range * range + 1.0e-6;
@@ -239,7 +232,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                                               java.util.function.Predicate<Vec3> reachable) {
+                                               Predicate<Vec3> reachable) {
             return start(player, center, durationTicks, reachable, null);
         }
 
@@ -250,7 +243,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+                Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
             var skill = Skills.ADIABATIC_COMPRESSION.get();
             if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return null;
             if (center != null && !OutputControl.callWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
@@ -288,8 +281,8 @@ public final class AdiabaticCompression extends Skill {
             private final @Nullable LivingEntity lockedTarget;
             private final Vec3 lockedPoint;
             private final int durationTicks;
-            private final org.academy.api.server.ability.AbilityResourceUsage usageLease;
-            private final java.util.function.Predicate<Vec3> reachable;
+            private final AbilityResourceUsage usageLease;
+            private final Predicate<Vec3> reachable;
             private final @Nullable ProgramProjection projection;
             private final ProgramDamage.@Nullable Origin origin = ProgramDamage.capture();
             private final Map<UUID, DamageStack> damageStacks = new HashMap<>();
@@ -297,7 +290,7 @@ public final class AdiabaticCompression extends Skill {
             private boolean ended;
 
             private Context(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                            java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+                            Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
                 super(player);
                 this.projection = projection;
                 dimension = player.level().dimension();
@@ -311,7 +304,7 @@ public final class AdiabaticCompression extends Skill {
                 lockedPoint = center != null ? center : lockedTarget == null
                         ? WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position()
                         : lockedTarget.getBoundingBox().getCenter();
-                usageLease = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService().beginUse(player);
+                usageLease = Aeromanip.resourceService().beginUse(player);
             }
 
             private void end() {
@@ -457,7 +450,7 @@ public final class AdiabaticCompression extends Skill {
                 new SlowState(new WeakReference<>(target), serverTicks + DEBUFF_DURATION_TICKS));
     }
 
-    private static void syncSlowModifier(AttributeInstance attribute, Identifier id) {
+    private static void syncSlowModifier(@Nullable AttributeInstance attribute, Identifier id) {
         if (attribute == null) return;
         var current = attribute.getModifier(id);
         var amount = movementModifierAmount();

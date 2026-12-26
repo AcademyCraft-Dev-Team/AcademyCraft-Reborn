@@ -23,6 +23,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -96,7 +97,7 @@ _ -> Client.handler());
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
+        ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
     }
 
     public static final class Client {
@@ -119,7 +120,7 @@ _ -> Client.handler());
                 }
 
                 @Override
-                public ArcGenerate.Client.ArcGenerateConfig getDefault() {
+                public ArcGenerateConfig getDefault() {
                     return new ArcGenerateConfig();
                 }
 

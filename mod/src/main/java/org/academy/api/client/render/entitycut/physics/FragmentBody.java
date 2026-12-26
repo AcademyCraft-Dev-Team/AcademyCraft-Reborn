@@ -5,11 +5,9 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 public final class FragmentBody {
     public static final double GRAVITY = 9.81;
@@ -266,7 +264,7 @@ public final class FragmentBody {
         return new AABB(bounds.minimum(), bounds.maximum());
     }
 
-    private static Contact contact(Vec3 local, Vec3 start, Vec3 end, AABB box) {
+    private static @Nullable Contact contact(Vec3 local, Vec3 start, Vec3 end, AABB box) {
         if (inside(start, box)) {
             if (!inside(end, box)) return null;
             double[] distances = {end.x - box.minX, box.maxX - end.x, end.y - box.minY,
@@ -332,7 +330,7 @@ public final class FragmentBody {
         if (candidates.size() <= MAX_COLLISION_POINTS) return List.copyOf(candidates);
         var result = new ArrayList<Vec3>(MAX_COLLISION_POINTS);
         var nearest = new double[candidates.size()];
-        java.util.Arrays.fill(nearest, Double.POSITIVE_INFINITY);
+        Arrays.fill(nearest, Double.POSITIVE_INFINITY);
         int selected = 0;
         for (int i = 1; i < candidates.size(); i++) {
             if (candidates.get(i).distanceToSqr(center) > candidates.get(selected).distanceToSqr(center)) selected = i;

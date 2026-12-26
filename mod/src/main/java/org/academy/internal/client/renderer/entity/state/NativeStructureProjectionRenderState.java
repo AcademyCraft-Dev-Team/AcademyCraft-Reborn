@@ -1,13 +1,13 @@
 package org.academy.internal.client.renderer.entity.state;
 
 import com.mojang.blaze3d.vertex.QuadInstance;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockModelLighter;
+import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,13 +21,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.neoforged.neoforge.client.model.ao.EnhancedBlockModelLighter;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 import java.util.function.ToDoubleFunction;
 
 public final class NativeStructureProjectionRenderState extends EntityRenderState {
@@ -44,11 +46,11 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
     public CardinalLighting batchLighting = CardinalLighting.DEFAULT;
 
     private NativeStructureView cachedView = NativeStructureView.EMPTY;
-    private Object cachedModels;
+    private @Nullable Object cachedModels;
     private boolean cachedAmbientOcclusion;
     private boolean cachedCutoutLeaves;
     private final BlockModelLighter batchLighter =
-            net.neoforged.neoforge.client.model.ao.EnhancedBlockModelLighter.newInstance();
+            EnhancedBlockModelLighter.newInstance();
     private final QuadInstance batchLightInstance = new QuadInstance();
 
     public void updateBlocks(NativeStructureView view, ClientLevel level, StructurePose currentPose,

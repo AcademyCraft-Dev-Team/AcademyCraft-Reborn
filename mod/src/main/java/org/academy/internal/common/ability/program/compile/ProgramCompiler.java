@@ -1,13 +1,15 @@
 package org.academy.internal.common.ability.program.compile;
 
+import com.mojang.serialization.JsonOps;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
-import com.mojang.serialization.JsonOps;
-import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 public final class ProgramCompiler {
     private ProgramCompiler() {
@@ -121,7 +123,7 @@ public final class ProgramCompiler {
 
         if (entryNodeId < 0) {
             var incoming = flowTargets.values().stream().map(ProgramGraph.Endpoint::nodeId)
-                    .collect(java.util.stream.Collectors.toSet());
+                    .collect(Collectors.toSet());
             var roots = nodes.values().stream()
                     .filter(node -> node.role().requiresFlow())
                     .filter(node -> !incoming.contains(node.id()))
@@ -154,7 +156,7 @@ public final class ProgramCompiler {
         );
     }
 
-    private static <C> CompiledProgram.CompiledNode compileNode(
+    private static <C> CompiledProgram.@Nullable CompiledNode compileNode(
             ProgramNodeType<C> type,
             ProgramGraph.Node node
     ) {

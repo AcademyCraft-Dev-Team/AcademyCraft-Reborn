@@ -2,6 +2,7 @@ package org.academy.api.common.ability;
 
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramSpatialLimits;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
 import org.jspecify.annotations.Nullable;
@@ -10,6 +11,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class AbilityDescriptionFormatter {
     private AbilityDescriptionFormatter() {
@@ -323,9 +325,9 @@ public final class AbilityDescriptionFormatter {
 
     private record Limits(int maxAreaTeleportAxis, int maxCapturedProjectiles, int maxBonusEntitiesPerTick) implements Policy {}
 
-    private static volatile java.util.function.Supplier<Policy> policy = () -> Policy.DEFAULT;
-    private static volatile java.util.function.Function<Identifier, org.academy.api.common.ability.program.ProgramSpatialLimits> ranges =
-            category -> org.academy.api.common.ability.program.ProgramSpatialLimits.uniform(switch (category.getPath()) {
+    private static volatile Supplier<Policy> policy = () -> Policy.DEFAULT;
+    private static volatile Function<Identifier, ProgramSpatialLimits> ranges =
+            category -> ProgramSpatialLimits.uniform(switch (category.getPath()) {
                 case "teleport" -> 64;
                 case "accelerator" -> 24;
                 case "electromaster" -> 48;
@@ -334,8 +336,8 @@ public final class AbilityDescriptionFormatter {
 
     public static Policy clientPolicy() { return policy.get(); }
 
-    public static void install(java.util.function.Supplier<Policy> client,
-                               java.util.function.Function<Identifier, org.academy.api.common.ability.program.ProgramSpatialLimits> limits) {
+    public static void install(Supplier<Policy> client,
+                               Function<Identifier, ProgramSpatialLimits> limits) {
         policy = client;
         ranges = limits;
     }

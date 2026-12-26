@@ -1,17 +1,19 @@
 package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SyncedDataHolder;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.entity.AnalyzedShieldPools;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.entitycontrol.HealthDataOwner;
 import org.academy.internal.common.entitycontrol.ShieldDataOwner;
-import org.academy.api.server.entity.AnalyzedShieldPools;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -24,9 +26,9 @@ public abstract class MixinSynchedHealthOwner {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$bindHealthItem(SyncedDataHolder holder, SynchedEntityData.DataItem<?>[] items, CallbackInfo ci) {
         if (holder instanceof LivingEntity living) {
-            var id = net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID.id();
+            var id = LivingEntity.DATA_HEALTH_ID.id();
             if (id < items.length) ((HealthDataOwner) items[id]).academy$bindHealthOwner(living);
-        } else if (holder instanceof net.minecraft.world.entity.Entity subject) {
+        } else if (holder instanceof Entity subject) {
             AnalyzedShieldPools.accessor(subject).ifPresent(accessor -> {
                 if (accessor.id() < items.length) ((ShieldDataOwner) items[accessor.id()]).academy$bindShieldOwner(subject);
             });
@@ -35,7 +37,7 @@ public abstract class MixinSynchedHealthOwner {
 
     @ModifyReturnValue(method = "get", at = @At("RETURN"))
     private Object academy$projectAnalyzedShield(Object observed, EntityDataAccessor<?> accessor) {
-        if (entity instanceof net.minecraft.world.entity.Entity subject && !(subject instanceof LivingEntity)) {
+        if (entity instanceof Entity subject && !(subject instanceof LivingEntity)) {
             return AnalyzedShieldPools.projectRead(subject, accessor, observed);
         }
         return observed;
@@ -54,10 +56,10 @@ public abstract class MixinSynchedHealthOwner {
         return academy$boundHealth(accessor, requested);
     }
 
-    @org.spongepowered.asm.mixin.Unique
+    @Unique
     private Object academy$boundHealth(EntityDataAccessor<?> accessor, Object requested) {
         if (entity instanceof LivingEntity living && requested instanceof Float health
-                && accessor.id() == net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID.id()) {
+                && accessor.id() == LivingEntity.DATA_HEALTH_ID.id()) {
             return VitalSuppressionService.clampHealthWrite(living, health);
         }
         return requested;

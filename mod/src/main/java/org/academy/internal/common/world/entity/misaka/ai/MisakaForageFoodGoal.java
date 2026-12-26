@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaFoodTraits;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -17,7 +18,7 @@ import java.util.List;
 public final class MisakaForageFoodGoal extends Goal {
     private static final int SEARCH_RADIUS = 8;
     private final MisakaSisterEntity sister;
-    private BlockPos targetPos;
+    private @Nullable BlockPos targetPos;
     private int cooldown;
 
     public MisakaForageFoodGoal(MisakaSisterEntity sister) {
@@ -75,7 +76,7 @@ public final class MisakaForageFoodGoal extends Goal {
         sister.getNavigation().stop();
     }
 
-    private BlockPos findForageTarget() {
+    private @Nullable BlockPos findForageTarget() {
         var origin = sister.blockPosition();
         List<BlockPos> favorites = new ArrayList<>();
         List<BlockPos> others = new ArrayList<>();

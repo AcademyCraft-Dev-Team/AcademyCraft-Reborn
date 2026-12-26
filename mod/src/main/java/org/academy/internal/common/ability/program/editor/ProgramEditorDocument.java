@@ -1,11 +1,11 @@
 package org.academy.internal.common.ability.program.editor;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import com.google.gson.JsonElement;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
+import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -57,7 +57,7 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
             throw new IllegalArgumentException("Program editor catalog category does not match the program");
         }
         this.program = applyEditorDefaults(
-                org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations
+                ProgramGraphMigrations
                         .migrate(program, catalog).program(),
                 catalog);
         this.catalog = catalog;

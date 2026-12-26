@@ -1,5 +1,7 @@
 package org.academy.internal.server.time;
 
+import org.jspecify.annotations.Nullable;
+
 final class TemporalScheduledTickMath {
     private TemporalScheduledTickMath() {
     }
@@ -17,7 +19,7 @@ final class TemporalScheduledTickMath {
             long now,
             long triggerTick,
             double oldRelativeScale,
-            Double frozenRemaining
+            @Nullable Double frozenRemaining
     ) {
         requireScale(oldRelativeScale, "oldRelativeScale");
         if (frozenRemaining != null) {

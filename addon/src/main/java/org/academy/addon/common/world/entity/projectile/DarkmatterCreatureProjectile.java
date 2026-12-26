@@ -29,6 +29,7 @@ import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -38,8 +39,8 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
     private static final Identifier PENETRATION_ID =
             AcademyCraft.academy("darkmatter_creature_projectile_penetration");
 
-    private UUID creatorId;
-    private UUID targetId;
+    private @Nullable UUID creatorId;
+    private @Nullable UUID targetId;
     private boolean homing;
     private float damage = 1.0f;
     private float penetration;
@@ -218,7 +219,7 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
-    private static UUID parseUuid(String value) {
+    private static @Nullable UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException ignored) {

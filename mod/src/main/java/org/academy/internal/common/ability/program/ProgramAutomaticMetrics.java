@@ -1,13 +1,11 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.management.ManagementFactory;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.lang.management.ThreadMXBean;
+import java.util.*;
 
 final class ProgramAutomaticMetrics {
     enum Stage {
@@ -25,7 +23,7 @@ final class ProgramAutomaticMetrics {
         BUDGET_REJECTED, ADMISSION_ATTEMPT, ACCEPTED_IMMEDIATE, ACCEPTED_DEFERRED, EXECUTION_REJECTED,
         SESSION_ADMITTED, SESSION_REJECTED, SESSION_TICK, SESSION_COMPLETED, SESSION_FAILED,
         SESSION_EXPIRED, SESSION_CANCELLED, BOOK_DECODE_HIT, BOOK_DECODE_MISS, BOOK_DECODE_BYPASS, BOOK_DECODE_EVICT;
-        final String label = "program.trigger." + name().toLowerCase(java.util.Locale.ROOT);
+        final String label = "program.trigger." + name().toLowerCase(Locale.ROOT);
     }
 
     private static final Scope DISABLED = new Scope(null, false, false, false, false);
@@ -33,8 +31,8 @@ final class ProgramAutomaticMetrics {
     private static final long[] counts = new long[Counter.values().length];
     private static Set<UUID> owners = Set.of();
     private static boolean dispatchRecorded;
-    private static java.lang.management.ThreadMXBean cpu;
-    private static com.sun.management.ThreadMXBean allocation;
+    private static @Nullable ThreadMXBean cpu;
+    private static com.sun.management.@Nullable ThreadMXBean allocation;
     private static boolean restoreCpuDisabled, restoreAllocationDisabled;
 
     private ProgramAutomaticMetrics() {}
@@ -134,12 +132,12 @@ final class ProgramAutomaticMetrics {
         var stages = new LinkedHashMap<String, Object>();
         for (var stage : Stage.values()) {
             var row = totals[stage.ordinal()];
-            stages.put(stage.name().toLowerCase(java.util.Locale.ROOT), Map.of(
+            stages.put(stage.name().toLowerCase(Locale.ROOT), Map.of(
                     "calls", row[0], "wall_ns", row[1], "cpu_ns", cpu == null ? -1L : row[2],
                     "allocated_bytes", allocation == null ? -1L : row[3]));
         }
         var counters = new LinkedHashMap<String, Long>();
-        for (var counter : Counter.values()) counters.put(counter.name().toLowerCase(java.util.Locale.ROOT), counts[counter.ordinal()]);
+        for (var counter : Counter.values()) counters.put(counter.name().toLowerCase(Locale.ROOT), counts[counter.ordinal()]);
         result.put("stages", stages); result.put("counters", counters);
         reset();
         return result;
@@ -151,12 +149,12 @@ final class ProgramAutomaticMetrics {
     }
 
     static final class Scope implements AutoCloseable {
-        private final Stage stage;
+        private final @Nullable Stage stage;
         private final boolean recording, profiling, restoreContext, previousContext;
         private final long wall, cpuStart, allocationStart;
         private boolean closed;
 
-        private Scope(Stage stage, boolean recording, boolean profiling, boolean restoreContext, boolean previousContext) {
+        private Scope(@Nullable Stage stage, boolean recording, boolean profiling, boolean restoreContext, boolean previousContext) {
             this.stage = stage; this.recording = recording; this.profiling = profiling;
             this.restoreContext = restoreContext; this.previousContext = previousContext;
             cpuStart = recording ? cpuNow() : -1;

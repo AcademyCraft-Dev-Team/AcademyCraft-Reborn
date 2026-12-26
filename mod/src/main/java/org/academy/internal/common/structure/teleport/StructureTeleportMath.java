@@ -2,12 +2,13 @@ package org.academy.internal.common.structure.teleport;
 
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.Nullable;
 
 public final class StructureTeleportMath {
     private StructureTeleportMath() {}
 
     public static StructurePose destination(StructurePose source, Vec3 localCenter,
-                                             Vec3 destinationCenter, StructurePose rotation) {
+                                             Vec3 destinationCenter, @Nullable StructurePose rotation) {
         var orientation = rotation == null ? source : rotation;
         var unit = new StructurePose(Vec3.ZERO, orientation.rotation());
         return new StructurePose(destinationCenter.subtract(unit.localToWorldDirection(localCenter)), unit.rotation());

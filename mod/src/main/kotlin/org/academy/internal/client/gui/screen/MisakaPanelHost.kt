@@ -1,6 +1,5 @@
 package org.academy.internal.client.gui.screen
 
-import net.minecraft.network.chat.Component
 import org.academy.api.client.gui.drawable.StateListDrawable
 import org.academy.api.client.gui.widget.*
 import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket

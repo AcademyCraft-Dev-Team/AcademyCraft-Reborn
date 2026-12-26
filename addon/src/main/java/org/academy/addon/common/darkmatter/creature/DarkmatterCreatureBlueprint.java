@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.addon.common.darkmatter.DarkmatterCreaturePartType;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -35,14 +36,14 @@ public final class DarkmatterCreatureBlueprint {
     @SerializedName("additionalAlpha")
     private int additionalAlpha = 25;
     @SerializedName("modules")
-    private List<String> modules = new ArrayList<>();
+    private @Nullable List<String> modules = new ArrayList<>();
 
     public DarkmatterCreatureBlueprint() {
     }
 
     public DarkmatterCreatureBlueprint(String name, int investment, String head, String torso,
                                        String limbs, String additional, int headAlpha, int torsoAlpha,
-                                       int limbsAlpha, int additionalAlpha, List<String> modules) {
+                                       int limbsAlpha, int additionalAlpha, @Nullable List<String> modules) {
         this.name = name;
         this.investment = investment;
         this.head = head;

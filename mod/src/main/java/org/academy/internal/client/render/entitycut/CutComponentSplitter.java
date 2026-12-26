@@ -2,6 +2,7 @@ package org.academy.internal.client.render.entitycut;
 
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutTriangle;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -125,7 +126,7 @@ final class CutComponentSplitter {
         }
     }
 
-    private static boolean isOpposingCoplanarSheet(Group group, long reverseEdge, Vec3 incomingNormal) {
+    private static boolean isOpposingCoplanarSheet(Group group, long reverseEdge, @Nullable Vec3 incomingNormal) {
         if (incomingNormal == null) return false;
         var existingNormal = group.openEdgeNormals.get(reverseEdge);
         return existingNormal != null && existingNormal.dot(incomingNormal) < -0.999;
@@ -219,7 +220,7 @@ final class CutComponentSplitter {
     }
 
     private static void applyEdge(Group group, long directed, long reverse, long undirected,
-                                  Vec3 normal, Map<Long, Deque<Group>> index) {
+                                  @Nullable Vec3 normal, Map<Long, Deque<Group>> index) {
         if (group.openHalfEdges.remove(reverse)) {
             group.openEdgeNormals.remove(reverse);
             removeOpenEdge(index, reverse, group);
@@ -231,7 +232,7 @@ final class CutComponentSplitter {
         }
     }
 
-    private static Vec3 triangleNormal(Vec3 a, Vec3 b, Vec3 c) {
+    private static @Nullable Vec3 triangleNormal(Vec3 a, Vec3 b, Vec3 c) {
         var cross = b.subtract(a).cross(c.subtract(a));
         double lenSq = cross.lengthSqr();
         return lenSq > 1.0e-18 ? cross.scale(1.0 / Math.sqrt(lenSq)) : null;

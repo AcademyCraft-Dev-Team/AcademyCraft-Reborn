@@ -1,10 +1,13 @@
 package org.academy.internal.common.world.item;
 
-import org.academy.AcademyCraft;
-import org.academy.internal.common.world.entity.EntityTypes;
-import net.minecraft.world.item.*;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.AbilityResourceItem;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.level.block.Blocks;
 
 import static org.academy.AcademyCraft.MOD_ID;
@@ -15,10 +18,10 @@ public final class Items {
             ITEMS.registerItem("academy_control_terminal", properties -> new Item(properties.stacksTo(1)));
     public static final DeferredHolder<Item, ResourceContainerItem> COMPRESSED_AIR_CANISTER =
             ITEMS.registerItem("compressed_air_canister", properties -> new ResourceContainerItem(properties,
-                    org.academy.api.common.ability.AbilityResourceItem.Type.COMPRESSED_AIR));
+                    AbilityResourceItem.Type.COMPRESSED_AIR));
     public static final DeferredHolder<Item, ResourceContainerItem> IRON_SAND_UNIT =
             ITEMS.registerItem("iron_sand_unit", properties -> new ResourceContainerItem(properties,
-                    org.academy.api.common.ability.AbilityResourceItem.Type.IRON_SAND));
+                    AbilityResourceItem.Type.IRON_SAND));
 
     public static final DeferredHolder<Item, GeoMultiBlockItem> HIBERNATION_POD =
             ITEMS.registerItem("hibernation_pod",

@@ -9,9 +9,13 @@ import java.io.IOException;
 public final class NativePhysicsRuntime {
     private NativePhysicsRuntime() {}
 
-    public static NativePhysicsLibrary openConfigured() throws IOException {
+    public static NativePhysicsArtifact configuredArtifact() throws IOException {
         var game = FMLPaths.GAMEDIR.get();
-        if (game == null) return NativePhysicsLibrary.openConfigured();
-        return NativePhysicsLibrary.openConfigured(game.resolve(NativePhysicsArtifact.CONVENTIONAL_DIRECTORY));
+        if (game == null) return NativePhysicsArtifact.configured();
+        return NativePhysicsArtifact.configured(game.resolve(NativePhysicsArtifact.CONVENTIONAL_DIRECTORY));
+    }
+
+    public static NativePhysicsLibrary openConfigured() throws IOException {
+        return NativePhysicsLibrary.open(configuredArtifact());
     }
 }

@@ -46,7 +46,7 @@ public final class EntityRadarThumbnailRenderer {
     private final Set<Integer> unavailableTypes = new HashSet<>();
     private final Set<MarkerKey> admittedMarkers = new HashSet<>();
     private final Set<MarkerKey> visibleMarkers = new HashSet<>();
-    private ClientLevel prototypeLevel;
+    private @Nullable ClientLevel prototypeLevel;
     private int newThumbnailsThisFrame;
 
     @SubscribeEvent
@@ -187,7 +187,7 @@ public final class EntityRadarThumbnailRenderer {
             extends PictureInPictureRenderer<ThumbnailState> {
         private final EntityRenderDispatcher dispatcher =
                 Minecraft.getInstance().getEntityRenderDispatcher();
-        private LivingEntity cachedPrototype;
+        private @Nullable LivingEntity cachedPrototype;
 
         @Override
         public Class<ThumbnailState> getRenderStateClass() {

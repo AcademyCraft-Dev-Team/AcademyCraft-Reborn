@@ -4,10 +4,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import org.academy.api.common.structure.upgrade.*;
-
-import java.util.UUID;
-import java.util.function.BiPredicate;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
@@ -16,6 +12,9 @@ import org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRes
 import org.academy.internal.common.sublevel.SubLevelDirectControl;
 import org.academy.internal.common.sublevel.SubLevelOrientationAccess;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+
+import java.util.UUID;
+import java.util.function.BiPredicate;
 
 public final class RuntimeStructureControls implements StructureServices.Controls {
     @Override
@@ -35,7 +34,7 @@ public final class RuntimeStructureControls implements StructureServices.Control
     }
 
     @Override
-    public boolean active(net.minecraft.server.MinecraftServer server, StructureRef source) {
+    public boolean active(MinecraftServer server, StructureRef source) {
         return KineticStructureFlight.active(server, source);
     }
 

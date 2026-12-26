@@ -1,5 +1,6 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,7 +39,7 @@ final class ShapingInventory {
         if (!pay.getAsBoolean()) return Result.INSUFFICIENT_MP;
         buckets.forEach(ItemStack::shrink);
         for (var output : outputs) {
-            inventory.placeItemBackInInventory(output.copyWithCount(output.getCount() * batches), net.minecraft.util.Prediction.SERVER_ONLY);
+            inventory.placeItemBackInInventory(output.copyWithCount(output.getCount() * batches), Prediction.SERVER_ONLY);
         }
         return Result.SHAPED;
     }

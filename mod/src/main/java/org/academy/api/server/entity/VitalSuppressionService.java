@@ -2,13 +2,14 @@ package org.academy.api.server.entity;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.damage.LivingDamageIntentEvent;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
-import java.util.function.BooleanSupplier;
-import org.academy.api.server.damage.LivingDamageIntentEvent;
-import org.academy.api.server.damage.HealthDamageObservations;
-import org.jspecify.annotations.Nullable;
 
 public final class VitalSuppressionService {
 
@@ -21,6 +22,7 @@ public final class VitalSuppressionService {
 
     public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
             Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
+        if (event.wasProjectedBy(source)) return null;
         if (!(HealthDamageObservations.admittedDamage(event.getEntity(), event.source(), event.damage())
                 >= event.damage())) return null;
         float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
@@ -95,10 +97,10 @@ public final class VitalSuppressionService {
         void recordCommittedHealth(LivingEntity subject, float health);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VitalSuppressionService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

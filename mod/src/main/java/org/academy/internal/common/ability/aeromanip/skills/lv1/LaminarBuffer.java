@@ -1,12 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv1;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.ability.program.ProgramReach;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -19,6 +12,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,9 +28,13 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilityResourceUsage;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -48,6 +46,8 @@ import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeConte
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.level.block.Blocks;
@@ -335,7 +335,7 @@ public final class LaminarBuffer extends Skill {
                 var handle = ProgramProjection.requirePoint(player, address.center());
                 level = handle.level();
                 handle.requireBlock(player);
-                if (!ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(pos).inflate(1))) return false;
+                if (!ProgramProjection.loadedArea(level, new AABB(pos).inflate(1))) return false;
             }
             return tryPlacePlatform(player, level, pos);
         }

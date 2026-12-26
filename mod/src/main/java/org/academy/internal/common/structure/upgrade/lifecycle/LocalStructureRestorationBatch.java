@@ -2,6 +2,7 @@ package org.academy.internal.common.structure.upgrade.lifecycle;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -9,6 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -17,8 +19,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureGridRestoration;
+import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
+import org.academy.internal.common.structure.transaction.SubLevelCaptureTarget;
 import org.academy.internal.common.sublevel.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -118,18 +124,18 @@ public final class LocalStructureRestorationBatch {
                     return;
                 }
                 var image = runtime.view(id).cells();
-                if (new org.academy.internal.common.structure.transaction.SubLevelCaptureTarget(server)
+                if (new SubLevelCaptureTarget(server)
                         .restorationCells(job.current).isEmpty()) {
                     retain(job, "unsupported_or_unavailable_payload"); return;
                 }
-                if (image.size() > org.academy.internal.common.structure.transaction.StructureTransactionJournal.MAX_CELLS) {
+                if (image.size() > StructureTransactionJournal.MAX_CELLS) {
                     retain(job, "content_budget_exceeded"); return;
                 }
 
                 var area = body.worldBounds();
                 if (!image.isEmpty()) {
                     var alignment = RestorationGrid.align(body.pose(), image.stream().map(cell -> cell.position()).toList());
-                    for (var cell : image) area = area.minmax(new net.minecraft.world.phys.AABB(alignment.target(cell.position())));
+                    for (var cell : image) area = area.minmax(new AABB(alignment.target(cell.position())));
                 }
                 area = area.inflate(2);
                 int minX = (int) Math.floor(area.minX) >> 4, maxX = (int) Math.floor(area.maxX) >> 4;
@@ -168,7 +174,7 @@ public final class LocalStructureRestorationBatch {
                 if (phase == StructureGridRestoration.Phase.RESTORED) { done(job, false); return; }
                 if (phase == StructureGridRestoration.Phase.RECOVERY_REQUIRED) { done(job, true); return; }
             }
-            if (result.status() == org.academy.api.common.structure.upgrade.StructureOperation.Status.DENIED) retain(job, result.detail());
+            if (result.status() == StructureOperation.Status.DENIED) retain(job, result.detail());
         } catch (RuntimeException failure) {
             AcademyCraft.LOGGER.error("Local structure batch retained {}", job.current, failure);
             if (job.current != null) retain(job, "exception_see_server_log");
@@ -177,11 +183,13 @@ public final class LocalStructureRestorationBatch {
     }
 
     private static void retain(Job job, String detail) {
-        String key = job.current.dimension() + "/" + job.current.id();
+        var current = job.current;
+        if (current == null) return;
+        String key = current.dimension() + "/" + current.id();
         if (job.host != null) {
             var runtime = SubLevelServer.runtime(job.host).orElse(null);
-            var body = runtime == null ? null : runtime.get(new SubLevelId(job.current.id())).orElse(null);
-            if (body != null) detail += " at " + net.minecraft.core.BlockPos.containing(body.pose().worldOrigin()).toShortString();
+            var body = runtime == null ? null : runtime.get(new SubLevelId(current.id())).orElse(null);
+            if (body != null) detail += " at " + BlockPos.containing(body.pose().worldOrigin()).toShortString();
         }
         job.retained.put(key, detail);
         AcademyCraft.LOGGER.warn("Local restoration retained {}: {}", key, detail);
@@ -231,8 +239,8 @@ public final class LocalStructureRestorationBatch {
         final List<ChunkPos> chunks = new ArrayList<>();
         final Map<String, String> retained = new LinkedHashMap<>();
         final int total;
-        StructureRef current;
-        ServerLevel host;
+        @Nullable StructureRef current;
+        @Nullable ServerLevel host;
         long started;
         int processed, restored, alreadyAbsent, recoveryPending;
         boolean running = true;

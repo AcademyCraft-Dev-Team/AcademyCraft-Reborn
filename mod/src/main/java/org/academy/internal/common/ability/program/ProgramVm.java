@@ -1,32 +1,23 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramActionSound;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
-import org.academy.api.common.ability.program.ProgramBindings;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.ProgramActionRejection;
-import org.academy.api.common.ability.program.ProgramConfigurationPorts;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramNodeRole;
-import org.academy.api.common.ability.program.ProgramInputView;
-import org.academy.api.common.ability.program.ProgramNodeStep;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.regex.Pattern;
 
 public final class ProgramVm {
+    private static final Identifier FACTOR_SELECT = AcademyCraft.academy("program/core/logic/factor_select");
     private static final ProgramInputView NO_INPUTS = new ProgramInputView(Map.of());
     private static final ProgramValue<?> EMPTY_COLLECTION = new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION,
             new ProgramFactor.Collection(List.of()));
@@ -59,15 +50,15 @@ public final class ProgramVm {
         private int suspensionSource = -1;
         private @Nullable ProgramInputView retryInputs;
         private ProgramNodeStep.@Nullable Directive pendingLoopControl;
-        private org.academy.api.common.ability.program.ProgramRunStatus.WaitKind suspensionKind =
-                org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE;
+        private ProgramRunStatus.WaitKind suspensionKind =
+                ProgramRunStatus.WaitKind.NONE;
         private @Nullable ProgramVmResult lastObservationResult;
 
         public Session(CompiledProgram program) {
             this(program, new HashMap<>(), List.of(), null);
         }
 
-        Session(CompiledProgram program, ProgramInvocationContext invocation) {
+        Session(CompiledProgram program, @Nullable ProgramInvocationContext invocation) {
             this(program, new HashMap<>(), List.of(), invocation == null || invocation.blockEvent().isEmpty()
                     ? null : new ProgramVmContext.PackageFrame(invocation.eventArguments()));
         }
@@ -126,14 +117,14 @@ public final class ProgramVm {
                 );
             }
             if (completeAfterWake) return complete();
-            suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE;
+            suspensionKind = ProgramRunStatus.WaitKind.NONE;
             suspensionSource = -1;
 
             var context = new ProgramVmContext(gameTime, variables, executorState, attachment);
             var invocation = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation);
             if (invocation.isPresent() && context.targetResolver()
-                    .map(org.academy.api.common.ability.program.ProgramTargetResolver::caster)
-                    .orElse(null) instanceof net.minecraft.server.level.ServerPlayer player) {
+                    .map(ProgramTargetResolver::caster)
+                    .orElse(null) instanceof ServerPlayer player) {
                 invocation.get().captureAttention(player);
                 invocation.get().captureCasterSight(player);
             }
@@ -150,7 +141,7 @@ public final class ProgramVm {
                 var node = program.nodes().get(currentNodeId);
                 if (node == null) return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
                 if (!budget.tryConsume()) {
-                    suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.FUEL;
+                    suspensionKind = ProgramRunStatus.WaitKind.FUEL;
                     suspensionSource = currentNodeId;
                     return new ProgramVmResult(
                             ProgramVmResult.Status.FUEL_EXHAUSTED,
@@ -202,7 +193,7 @@ public final class ProgramVm {
                             latchedOutputs.put(new CompiledProgram.OutputKey(node.id(), port), value));
                     switch (step.directive()) {
                         case RETRY -> {
-                            suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.RETRY;
+                            suspensionKind = ProgramRunStatus.WaitKind.RETRY;
                             suspensionSource = node.id();
                             wakeAt = gameTime + step.delayTicks();
                             return new ProgramVmResult(ProgramVmResult.Status.SUSPENDED,
@@ -260,7 +251,7 @@ public final class ProgramVm {
                                 enter(target);
                             }
                             if (step.directive() == ProgramNodeStep.Directive.YIELD) {
-                                suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.WAIT;
+                                suspensionKind = ProgramRunStatus.WaitKind.WAIT;
                                 suspensionSource = node.id();
                                 wakeAt = gameTime + step.delayTicks();
                                 completeAfterWake = terminalYield;
@@ -273,7 +264,7 @@ public final class ProgramVm {
                         }
                     }
                 } catch (FuelExhausted exception) {
-                    suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.FUEL;
+                    suspensionKind = ProgramRunStatus.WaitKind.FUEL;
                     suspensionSource = currentNodeId;
                     return new ProgramVmResult(
                             ProgramVmResult.Status.FUEL_EXHAUSTED,
@@ -442,18 +433,18 @@ public final class ProgramVm {
         ObservationView observationView() {
             var kind = lastObservationResult != null && (lastObservationResult.status() == ProgramVmResult.Status.SUSPENDED
                     || lastObservationResult.status() == ProgramVmResult.Status.FUEL_EXHAUSTED)
-                    ? suspensionKind : org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE;
-            int source = kind == org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE ? -1 : suspensionSource;
+                    ? suspensionKind : ProgramRunStatus.WaitKind.NONE;
+            int source = kind == ProgramRunStatus.WaitKind.NONE ? -1 : suspensionSource;
             int actual = lastObservationResult != null && lastObservationResult.status() == ProgramVmResult.Status.FAILED
                     ? lastObservationResult.nodeId() : currentNodeId;
             var node = program.nodes().get(source >= 0 ? source : actual);
             return new ObservationView(source, node == null ? null : node.typeId(), lastRunLogicalTick,
-                    kind == org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.WAIT
-                            || kind == org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.RETRY ? wakeAt : -1, kind);
+                    kind == ProgramRunStatus.WaitKind.WAIT
+                            || kind == ProgramRunStatus.WaitKind.RETRY ? wakeAt : -1, kind);
         }
 
         record ObservationView(int sourceNodeId, @Nullable Identifier nodeType, long logicalTick, long wakeAt,
-                               org.academy.api.common.ability.program.ProgramRunStatus.WaitKind kind) {}
+                               ProgramRunStatus.WaitKind kind) {}
 
         private ProgramInputView resolveInputs(
                 CompiledProgram.CompiledNode node,
@@ -476,8 +467,10 @@ public final class ProgramVm {
                 return NO_INPUTS;
             }
             var values = new HashMap<String, List<ProgramValue<?>>>();
+            String selectedBranch = null;
             for (var input : node.schema().inputs()) {
                 if (input.type().equals(ProgramValueTypes.FLOW)) continue;
+                if (selectedBranch != null && !input.name().equals(selectedBranch)) continue;
                 if (planningFilter && input.type().equals(ProgramValueTypes.FACTOR_COLLECTION)) {
                     values.put(input.name(), List.of(EMPTY_COLLECTION));
                     continue;
@@ -499,7 +492,7 @@ public final class ProgramVm {
                             if (input.type().equals(ProgramValueTypes.VECTOR)
                                     && value.value() instanceof ProgramFactor.Projection phase) {
                                 var handle = ProgramProjection.handles(context).find(phase);
-                                if (handle == null || !(context.targetResolver().orElseThrow().caster() instanceof net.minecraft.server.level.ServerPlayer actor)
+                                if (handle == null || !(context.targetResolver().orElseThrow().caster() instanceof ServerPlayer actor)
                                         || !handle.blockAvailable(actor, false)) {
                                     throw new ExecutionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, node.id(), input.name(), null);
                                 }
@@ -508,8 +501,8 @@ public final class ProgramVm {
                         } catch (IllegalArgumentException exception) {
                             if (value.value() == ProgramFactor.Empty.INSTANCE) {
                                 if (program.nodes().get(output.nodeId()).typeId().equals(AcademyCraft.academy("program/core/query/phase_coordinate"))
-                                        && context.targetResolver().orElseThrow().caster() instanceof net.minecraft.server.level.ServerPlayer actor) {
-                                    var reason = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)
+                                        && context.targetResolver().orElseThrow().caster() instanceof ServerPlayer actor) {
+                                    var reason = ProgramSpacePolicy.canProject(actor)
                                             ? ProgramVmDiagnostic.WORLD_UNAVAILABLE : ProgramVmDiagnostic.QUERY_OUT_OF_RANGE;
                                     throw new ExecutionFailure(reason, output.nodeId(), "position", null);
                                 }
@@ -544,6 +537,9 @@ public final class ProgramVm {
                             ProgramVmDiagnostic.MISSING_INPUT_VALUE, node.id(), input.name(), null);
                 }
                 if (!resolved.isEmpty()) values.put(input.name(), resolved);
+                if (node.typeId().equals(FACTOR_SELECT) && input.name().equals("condition")) {
+                    selectedBranch = ProgramFactorNodes.selectedPort((Boolean) resolved.getFirst().value());
+                }
             }
             return new ProgramInputView(values);
         }
@@ -642,7 +638,7 @@ public final class ProgramVm {
             if (port == null) return null;
             var replacement = redirectedEntity(context);
             if (replacement == null || port.type().equals(ProgramValueTypes.LIVING_ENTITY_REFERENCE)
-                    && !(replacement instanceof net.minecraft.world.entity.LivingEntity)) return null;
+                    && !(replacement instanceof LivingEntity)) return null;
             return ProgramNodeStep.data(Map.of(port.name(), new ProgramValue<>(port.type(), replacement)));
         }
 
@@ -701,11 +697,11 @@ public final class ProgramVm {
         }
     }
 
-    static net.minecraft.world.entity.@Nullable Entity redirectedEntity(ProgramVmContext context) {
+    static @Nullable Entity redirectedEntity(ProgramVmContext context) {
         var invocation = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation).orElse(null);
         var targets = context.targetResolver().orElse(null);
         if (invocation == null || targets == null
-                || !(targets.caster() instanceof net.minecraft.server.level.ServerPlayer player)) return null;
+                || !(targets.caster() instanceof ServerPlayer player)) return null;
         var uuid = invocation.consumeAttention();
         if (uuid == null) return null;
         var target = player.level().getEntity(uuid);
@@ -720,7 +716,7 @@ public final class ProgramVm {
     ) {
         @SuppressWarnings("unchecked") var configuration = (C) node.configuration();
         @SuppressWarnings("unchecked") var type =
-                (org.academy.api.common.ability.program.ProgramNodeType<C>) node.type();
+                (ProgramNodeType<C>) node.type();
         try (var sound = ProgramActionSound.enter(context.attachment(ProgramExecutionFrame.class)
                 .map(ProgramExecutionFrame::soundsMuted).orElse(false))) {
             if (node.role() == ProgramNodeRole.ACTION && context.attachment(ProgramExecutionFrame.class)

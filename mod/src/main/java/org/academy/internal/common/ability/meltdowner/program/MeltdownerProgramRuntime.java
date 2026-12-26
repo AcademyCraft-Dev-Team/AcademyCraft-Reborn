@@ -1,22 +1,20 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction destroyProjectile(Object projectile) {
         throw new UnsupportedOperationException("Projectile destruction is unavailable");
     }
-    default org.academy.api.server.ability.spatial.SpatialTransferOperations.Handle prepareTransfer(
+    default SpatialTransferOperations.@Nullable Handle prepareTransfer(
             boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
             @Nullable ProgramWorldPosition secondCorner,
-            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
+            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, BooleanSupplier active) {
         throw new UnsupportedOperationException("Spatial transfer is unavailable in this runtime");
     }
 

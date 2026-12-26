@@ -1,23 +1,19 @@
 package org.academy.api.common.structure.upgrade;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.api.common.structure.StructureCaptureRequest;
-import org.academy.api.common.structure.StructureCaptureResult;
-import org.academy.api.common.structure.StructureDirectControl;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureTransactions;
+import org.academy.api.common.structure.*;
+import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 @EventBusSubscriber
 public final class StructureCaptureExtractions {
@@ -107,7 +103,7 @@ public final class StructureCaptureExtractions {
         var actor = preparation.actor;
         if (!preparation.active()) return preparation.finish(rejected("extraction_preparation_cancelled"));
         if (actor == null || !actor.isAlive() || actor.isRemoved() || actor.level() != host
-                || actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected()) {
+                || actor instanceof ServerPlayer player && player.hasDisconnected()) {
             return preparation.finish(rejected("capture_actor_unavailable"));
         }
         long now = host.getGameTime();
@@ -184,7 +180,7 @@ public final class StructureCaptureExtractions {
 
     public static boolean tracked(StructureRef reference) { return SESSIONS.containsKey(reference); }
 
-    public static Optional<java.util.List<net.minecraft.core.BlockPos>> sourcePositions(Entity actor, StructureRef reference) {
+    public static Optional<List<BlockPos>> sourcePositions(Entity actor, StructureRef reference) {
         var session = SESSIONS.get(reference);
         if (session == null) return Optional.empty();
         requireThread(session.host);
@@ -323,7 +319,7 @@ public final class StructureCaptureExtractions {
             if (preparation.host.getServer() != event.getServer()) continue;
             long now = preparation.host.getGameTime();
             if (!preparation.actor.isAlive() || preparation.actor.isRemoved() || preparation.actor.level() != preparation.host
-                    || preparation.actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected()) {
+                    || preparation.actor instanceof ServerPlayer player && player.hasDisconnected()) {
                 preparation.cancelled = true;
             }
             if (preparation.result != null && preparation.result.pending()) {
@@ -373,8 +369,8 @@ public final class StructureCaptureExtractions {
         long lastAttempt = Long.MIN_VALUE;
         long finishedAt;
         String detail = "capture_selection_pending";
-        StructureCaptureClearance.Selection selection;
-        StructureCaptureResult result;
+        StructureCaptureClearance.@Nullable Selection selection;
+        @Nullable StructureCaptureResult result;
         boolean sweepCleared;
         boolean cancelled;
         boolean facade;
@@ -390,7 +386,7 @@ public final class StructureCaptureExtractions {
 
         boolean actorValid() {
             return actor != null && actor.isAlive() && !actor.isRemoved() && actor.level() == host
-                    && !(actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected());
+                    && !(actor instanceof ServerPlayer player && player.hasDisconnected());
         }
 
         boolean active() { return !cancelled && actorValid() && PREPARATIONS.get(id) == this; }
@@ -424,9 +420,9 @@ public final class StructureCaptureExtractions {
         final StructureCaptureResult capture;
         final long startedAt;
         final Handle handle;
-        StructureOperation.Context context;
-        UUID operationId;
-        StructureOperation.Result<StructureExtraction.Snapshot> failure;
+        StructureOperation.@Nullable Context context;
+        @Nullable UUID operationId;
+        StructureOperation.@Nullable Result<StructureExtraction.Snapshot> failure;
 
         Session(ServerLevel host, Entity actor, StructureExtraction.CapturePlan preview, StructureCaptureResult capture) {
             this.host = host;

@@ -3,14 +3,18 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonElement;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.compile.*;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
-import org.academy.internal.common.ability.program.compile.*;
-import org.academy.internal.common.ability.program.editor.*;
-import org.academy.internal.common.ability.program.registry.*;
+import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -76,7 +80,7 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
     }
 
     private static Map<Identifier, ProgramEditorNodeCatalog.Entry> nativeEntries(Map<Identifier, Entry> entries) {
-        var result = new java.util.LinkedHashMap<Identifier, ProgramEditorNodeCatalog.Entry>();
+        var result = new LinkedHashMap<Identifier, ProgramEditorNodeCatalog.Entry>();
         entries.forEach((id, entry) -> result.put(id, (ProgramEditorNodeCatalog.Entry) entry));
         return result;
     }

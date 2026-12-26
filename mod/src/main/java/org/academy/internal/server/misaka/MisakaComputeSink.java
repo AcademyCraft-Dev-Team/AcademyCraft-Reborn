@@ -1,5 +1,7 @@
 package org.academy.internal.server.misaka;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Locale;
 
 public enum MisakaComputeSink {
@@ -28,7 +30,7 @@ public enum MisakaComputeSink {
         return appliesEffect;
     }
 
-    public static MisakaComputeSink byId(int id) {
+    public static @Nullable MisakaComputeSink byId(int id) {
         var values = values();
         if (id < 0 || id >= values.length) {
             return null;
@@ -36,7 +38,7 @@ public enum MisakaComputeSink {
         return values[id];
     }
 
-    public static int[] clampAllocations(int[] raw) {
+    public static int[] clampAllocations(int @Nullable [] raw) {
         var result = new int[COUNT];
         if (raw == null) {
             return result;

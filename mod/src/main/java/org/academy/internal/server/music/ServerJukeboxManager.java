@@ -10,6 +10,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.internal.common.music.*;
 import org.academy.internal.common.network.MusicJukeboxPackets;
 import org.academy.internal.server.config.MusicConfig;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.*;
@@ -26,10 +27,10 @@ public final class ServerJukeboxManager {
     private static final Map<UUID, Long> requestCooldowns = new ConcurrentHashMap<>();
     private static final Set<UUID> subscribers = ConcurrentHashMap.newKeySet();
     private static final SharedPlaybackChannel channel = new SharedPlaybackChannel();
-    private static SkipVoteSession votes;
+    private static @Nullable SkipVoteSession votes;
     private static volatile boolean playingPreset;
 
-    private static MinecraftServer server;
+    private static @Nullable MinecraftServer server;
     private static MusicConfig.JukeboxSettings settings = new MusicConfig.JukeboxSettings();
     private static boolean initialized;
     private static long lastHeartbeatTick = Long.MIN_VALUE;

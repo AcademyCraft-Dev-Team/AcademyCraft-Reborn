@@ -22,12 +22,15 @@ public final class NativePhysicsLibrary implements AutoCloseable {
     }
 
     public static NativePhysicsLibrary openConfigured() throws IOException {
-        return new NativePhysicsLibrary(JniPhysicsAccess.open(NativePhysicsArtifact.configured()), () -> {});
+        return open(NativePhysicsArtifact.configured());
     }
 
     public static NativePhysicsLibrary openConfigured(Path conventionalDirectory) throws IOException {
-        return new NativePhysicsLibrary(
-                JniPhysicsAccess.open(NativePhysicsArtifact.configured(conventionalDirectory)), () -> {});
+        return open(NativePhysicsArtifact.configured(conventionalDirectory));
+    }
+
+    public static NativePhysicsLibrary open(NativePhysicsArtifact artifact) throws IOException {
+        return new NativePhysicsLibrary(JniPhysicsAccess.open(artifact), () -> {});
     }
 
     public String bindingModuleName() {

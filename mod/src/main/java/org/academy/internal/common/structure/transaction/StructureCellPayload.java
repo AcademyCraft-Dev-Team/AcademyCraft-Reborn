@@ -1,22 +1,32 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.util.ProblemReporter;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.TreeSet;
 
 public final class StructureCellPayload {
     private StructureCellPayload() {}
@@ -29,8 +39,8 @@ public final class StructureCellPayload {
         if (state.hasBlockEntity() || entity != null) {
             if (!container(state)) return "block_entity_not_supported";
             if (entity == null || !entity.getType().isValid(state)) return "block_entity_missing_or_invalid";
-            if (entity instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
-                    && net.minecraft.world.level.block.entity.ChestBlockEntity.getOpenCount(level, pos) > 0
+            if (entity instanceof ChestBlockEntity
+                    && ChestBlockEntity.getOpenCount(level, pos) > 0
                     || state.is(Blocks.BARREL) && state.getValue(BlockStateProperties.OPEN)) return "container_in_use";
         }
         return classifyAdmission(state.hasBlockEntity() || entity != null, container(state),
@@ -86,7 +96,7 @@ public final class StructureCellPayload {
 
     public static StructureBlockData decode(ServerLevel level, CompoundTag tag) {
         var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
-        var state = input.read("state", BlockState.CODEC).orElseThrow();
+        var state = input.read("state", SavedBlockState.CODEC).orElseThrow();
         var entity = tag.getCompound("block_entity").orElse(null);
         if (state.hasBlockEntity() != (entity != null)) throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new StructureBlockData(state, entity));
@@ -106,9 +116,9 @@ public final class StructureCellPayload {
         if (tag == null) return "";
         tag.putInt("x", 0); tag.putInt("y", 0); tag.putInt("z", 0);
         try {
-            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(canonical(tag).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical(tag).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 
     private static String canonical(Tag tag) {

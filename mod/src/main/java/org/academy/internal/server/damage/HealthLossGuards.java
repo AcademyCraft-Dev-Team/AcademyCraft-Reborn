@@ -4,30 +4,28 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.util.WeakIdentityMap;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.DoublePredicate;
-import java.util.function.Consumer;
+import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
 
 public final class HealthLossGuards {
     private static final WeakIdentityMap<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakIdentityMap<>();
     private static final ThreadLocal<Set<LivingEntity>> WRITING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
-    private static final ThreadLocal<Map<LivingEntity, java.util.List<DeathProtection>>> DEATH_PROTECTIONS =
+    private static final ThreadLocal<Map<LivingEntity, List<DeathProtection>>> DEATH_PROTECTIONS =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
     private HealthLossGuards() {}
 
     public static boolean hasProtection(LivingEntity subject) {
-        var protections = protections(subject);
+        var protections = PROTECTIONS.get(subject);
         if (subject.level().isClientSide() || EntityExecutionService.isTerminal(subject) || protections == null) return false;
         for (var protection : protections.values()) {
             if (protection.active.getAsBoolean()) return true;
@@ -101,7 +99,7 @@ public final class HealthLossGuards {
     }
 
     public static void remove(LivingEntity subject, Identifier source) {
-        var protections = protections(subject);
+        var protections = PROTECTIONS.get(subject);
         if (protections != null) {
             protections.remove(source);
             if (protections.isEmpty()) PROTECTIONS.remove(subject);
@@ -111,7 +109,7 @@ public final class HealthLossGuards {
     public static float preview(LivingEntity subject, float current, float requested) {
         if (EntityExecutionService.isTerminal(subject)) return 0.0f;
         if (WRITING.get().contains(subject) || subject.level().isClientSide()) return requested;
-        var protections = protections(subject);
+        var protections = PROTECTIONS.get(subject);
         current = effectiveCurrent(subject, current);
         var result = requested;
         if (protections != null) for (var protection : protections.values()) {
@@ -127,7 +125,7 @@ public final class HealthLossGuards {
                 || !Float.isFinite(current) || !Float.isFinite(requested) || requested >= current) {
             return writer.test(requested);
         }
-        var protections = protections(subject);
+        var protections = PROTECTIONS.get(subject);
         if ((protections == null || protections.isEmpty()) && !DEATH_PROTECTIONS.get().containsKey(subject)) {
             return writer.test(requested);
         }
@@ -138,7 +136,7 @@ public final class HealthLossGuards {
         var success = false;
         WRITING.get().add(subject);
         try {
-            if (protections != null) for (var protection : java.util.List.copyOf(protections.values())) {
+            if (protections != null) for (var protection : List.copyOf(protections.values())) {
                 if (!protection.active.getAsBoolean()) continue;
                 var resolution = protection.policy.resolve(current, result, protection.account.current());
                 if (!(resolution.absorbed() > 0)) continue;
@@ -166,7 +164,7 @@ public final class HealthLossGuards {
         }
     }
 
-    public static <T> T maintenance(LivingEntity subject, Supplier<T> action) {
+    public static <T extends @Nullable Object> T maintenance(LivingEntity subject, Supplier<T> action) {
         var added = WRITING.get().add(subject);
         try { return action.get(); }
         finally {
@@ -176,9 +174,9 @@ public final class HealthLossGuards {
     }
 
     private static float effectiveCurrent(LivingEntity subject, float rawCurrent) {
-        if (((org.academy.internal.common.entitycontrol.HealthOffsetAccess) subject).academy$getHealthOffset() == null) return rawCurrent;
+        if (((HealthOffsetAccess) subject).academy$getHealthOffset() == null) return rawCurrent;
 
-        return Math.min(rawCurrent, org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(subject));
+        return Math.min(rawCurrent, TrueHealthOffsetRuntime.effectiveHealth(subject));
     }
 
     private static float protectLethalSubmission(LivingEntity subject, float current, float requested) {
@@ -197,12 +195,8 @@ public final class HealthLossGuards {
         private DeathProtection(float remainingHealth) { this.remainingHealth = remainingHealth; }
     }
 
-    private static Map<Identifier, Protection> protections(LivingEntity subject) {
-        return PROTECTIONS.get(subject);
-    }
-
     private record Protection(AbilityResourceAccount account, LossPolicy policy, Consumer<Resolution> onAbsorbed,
                               BooleanSupplier active) {}
     private record Payment(Protection protection, Resolution resolution,
-                           AbilityResourceAccount.@org.jspecify.annotations.Nullable Debit debit) {}
+                           AbilityResourceAccount.@Nullable Debit debit) {}
 }

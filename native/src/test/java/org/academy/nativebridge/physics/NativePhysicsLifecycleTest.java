@@ -1,14 +1,12 @@
 package org.academy.nativebridge.physics;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,7 +17,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void convertsFarOriginPositionsAndImpulsePointsWithoutFloatRounding() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var origin = new PhysicsVector(29_999_000, 100, -29_999_000);
             var world = library.createWorld(origin, PhysicsVector.ZERO);
@@ -34,7 +32,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void pauseRejectsMotionCommandsWithoutFailingWorldAndRemainsIdempotent() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             var body = body(world);
@@ -60,7 +58,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void destroysWorldsInReverseOrderBeforeReleasingCodeAndInvalidatesBodies() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         var library = new NativePhysicsLibrary(access, () -> access.events.add("release"));
         var first = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
         var body = body(first);
@@ -78,7 +76,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void destroyFailureRetainsWorldAndAllowsOnlyCloseRetry() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         var library = new NativePhysicsLibrary(access, () -> access.events.add("release"));
         var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
         var body = body(world);
@@ -94,7 +92,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void accessCloseFailureCanBeRetried() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         var library = new NativePhysicsLibrary(access, () -> access.events.add("release"));
         library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
         access.closeFails = true;
@@ -108,7 +106,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void nativePanicPoisonsOnlyThatWorldButItCanStillBeDestroyed() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             var body = body(world);
@@ -124,7 +122,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void rejectedCapacityAndArgumentsDoNotPoisonWorld() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             for (int i = 0; i < NativePhysicsWorld.MAX_BODIES; i++) body(world);
@@ -139,7 +137,7 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void removedBodyCannotReachReusedWorldButCapacityIsReleased() {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             var old = body(world);
@@ -154,11 +152,11 @@ class NativePhysicsLifecycleTest {
 
     @Test
     void wrongThreadCannotQueryOrCloseNativeObjects() throws InterruptedException {
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             var body = body(world);
-            var error = new AtomicReference<Throwable>();
+            var error = new AtomicReference<@Nullable Throwable>();
             var thread = new Thread(() -> {
                 try {
                     assertThrows(IllegalStateException.class, body::state);
@@ -177,61 +175,12 @@ class NativePhysicsLifecycleTest {
         return world.createBody(BodyType.DYNAMIC, PhysicsPose.IDENTITY, BOX, 1, 0.5, 0, false);
     }
 
-    private static final class FakeAccess implements PhysicsNativeAccess {
-        long next = 1;
-        final List<String> events = new ArrayList<>();
-        final Map<Long, double[]> states = new HashMap<>();
-        double[] description = new double[0];
-        double[] impulse = new double[0];
-        boolean destroyFails;
-        boolean stepFails;
-        boolean closeFails;
-
-        @Override public void close() {
-            if (closeFails) throw new IllegalStateException("synthetic access close failure");
-            events.add("close-access");
-        }
-
-        @Override public long createWorld(double[] gravity) { return next++; }
-        @Override public void destroyWorld(long world) {
-            if (destroyFails) throw new NativePhysicsException("world_destroy", 5);
-            events.add("destroy:" + world);
-        }
-        @Override public void step(long world, double duration, int substeps) {
-            if (stepFails) throw new NativePhysicsException("world_step", 6);
-        }
-        @Override public long createBody(long world, int kind, double[] description, double[] boxes) {
-            this.description = description.clone();
-            long id = next++;
-            var state = new double[26];
-            System.arraycopy(description, 0, state, 0, 13);
-            state[13] = 1;
-            state[23] = 1;
-            state[25] = kind;
-            states.put(id, state);
-            return id;
-        }
-        @Override public double[] state(long world, long body) { return states.get(body).clone(); }
-        @Override public void setPose(long world, long body, double[] pose) { System.arraycopy(pose, 0, states.get(body), 0, 7); }
-        @Override public void setVelocity(long world, long body, double[] velocity) { System.arraycopy(velocity, 0, states.get(body), 7, 6); }
-        @Override public void impulse(long world, long body, double[] impulseAndPoint) { impulse = impulseAndPoint.clone(); }
-        @Override public void sleep(long world, long body) { states.get(body)[24] = 1; }
-        @Override public void wake(long world, long body) { states.get(body)[24] = 0; }
-        @Override public void setSimulationPaused(long world, long body, boolean paused) {
-            events.add("pause:" + body + ":" + paused);
-        }
-        @Override public void removeBody(long world, long body) { states.remove(body); }
-        @Override public void createFixedJoint(long world, long body1, long body2, double[] anchors) {
-            events.add("joint:" + body1 + ":" + body2);
-        }
-    }
-
     @Test
     @ResourceLock("systemProperties")
     void traceSetupFailureDoesNotAllocateNativeWorld(@TempDir Path directory) {
         var key = "academy.nativePhysics.trace";
         var previous = System.setProperty(key, directory.resolve("missing/trace").toString());
-        var access = new FakeAccess();
+        var access = new FakePhysicsAccess();
         try (var library = new NativePhysicsLibrary(access, () -> {})) {
             assertThrows(IllegalStateException.class, () -> library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO));
             assertEquals(1, access.next);

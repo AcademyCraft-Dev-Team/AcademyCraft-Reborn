@@ -1,10 +1,10 @@
 package org.academy.internal.common.structure;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -22,35 +22,21 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
-import org.academy.internal.common.structure.space.NativeStructureDimensions;
-import org.academy.internal.common.structure.space.NativeStructureManifest;
-import org.academy.internal.common.structure.space.NativeStructureManifest.Entry;
-import org.academy.internal.common.structure.space.NativeStructureTickets;
-import org.academy.internal.common.structure.space.NativeStructureStorageErrors;
-import org.academy.internal.common.structure.space.NativeStructureChanges;
-import org.academy.internal.common.structure.space.NativeStructureViewCache;
-import org.academy.internal.common.structure.space.NativeStructureChestSessions;
-import org.academy.internal.common.structure.space.NativeStructureMiningSessions;
-import org.academy.internal.common.structure.space.NativeStructurePoseHistory;
+import org.academy.api.server.time.TemporalApi;
 import org.academy.internal.common.structure.physics.NativeStructurePhysics;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsAttachment;
+import org.academy.internal.common.structure.space.*;
+import org.academy.internal.common.structure.space.NativeStructureManifest.Entry;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 
 @EventBusSubscriber
@@ -730,7 +716,7 @@ public final class NativeStructureRuntime implements StructureBackend {
         private final UUID runtimeId = UUID.randomUUID();
         private final NativeStructureViewCache viewCache = new NativeStructureViewCache();
         private final NativeStructurePoseHistory poseHistory = new NativeStructurePoseHistory();
-        private NativeStructureProjectionEntity projection;
+        private @Nullable NativeStructureProjectionEntity projection;
         private @Nullable StructurePose lastCarryPose;
         private StructurePresentationStatus presentation = StructurePresentationStatus.NOT_ACTIVE;
         private long geometryRevision;
@@ -988,7 +974,7 @@ public final class NativeStructureRuntime implements StructureBackend {
 
     @SubscribeEvent public static void started(ServerStartedEvent event) {
         if (!StructureBackendRouter.nativeEnabled(event.getServer())) return;
-        StructureTemporalReplayAdapter.register(org.academy.api.server.time.TemporalApi.get(event.getServer()));
+        StructureTemporalReplayAdapter.register(TemporalApi.get(event.getServer()));
         var runtime = backend(event.getServer());
         for (var entry : runtime.manifest.entries()) if (entry.active()) runtime.load(entry.reference());
         for (var level : event.getServer().getAllLevels()) {

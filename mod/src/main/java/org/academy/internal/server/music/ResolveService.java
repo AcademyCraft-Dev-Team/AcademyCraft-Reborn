@@ -81,6 +81,9 @@ public final class ResolveService {
         }
         var existing = IN_FLIGHT.get(key);
         if (existing != null) return existing;
+        if (credential == null) {
+            return CompletableFuture.completedFuture(ResolveResult.failure(ERROR_NO_ACCOUNT));
+        }
 
         var future = CompletableFuture.supplyAsync(() -> doResolve(providerApi, trackId, credential),
                         AcademyCraft.executorService)

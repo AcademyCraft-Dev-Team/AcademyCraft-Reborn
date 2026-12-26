@@ -1,33 +1,23 @@
 package org.academy.internal.client.ability.program;
 
-import org.academy.api.client.ability.program.ProgramEditors.Kind;
-import org.academy.api.client.ability.program.ProgramEditors.Shape;
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramNodeRole;
-import org.academy.api.common.ability.program.ProgramValueType;
-import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.client.ability.program.ProgramEditors.Kind;
+import org.academy.api.client.ability.program.ProgramEditors.Shape;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.api.common.entitycontrol.ControlCapability;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
-import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public final class ProgramTaskTemplates {
     private static final Identifier LOOK_FACTOR = AcademyCraft.academy("program/core/query/factor_look_target");
@@ -405,7 +395,7 @@ public final class ProgramTaskTemplates {
             case TELEPORT -> List.of(kind.action(), CASTER, ENTITY_POSITION, LOOK_DIRECTION,
                     CommonProgramNodeIds.FLOAT_CONSTANT, VECTOR_OPERATION);
             case OWNED_STRUCTURE_SET, NOZZLE_STRUCTURE_SET -> {
-                var types = new java.util.ArrayList<>(List.of(kind.action(), CommonProgramNodeIds.CASTER,
+                var types = new ArrayList<>(List.of(kind.action(), CommonProgramNodeIds.CASTER,
                         CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SCALAR_CONSTANT,
                         CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
                         CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("structure", "size"),
@@ -442,7 +432,7 @@ public final class ProgramTaskTemplates {
     private static Identifier manualEntry(AbilityProgramDefinition definition) {
         return definition.categoryNodeTypes().entrySet().stream()
                 .filter(entry -> entry.getValue().role() == ProgramNodeRole.ENTRY)
-                .map(java.util.Map.Entry::getKey).findFirst()
+                .map(Map.Entry::getKey).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Task template requires a manual program entry"));
     }
 
@@ -467,10 +457,10 @@ public final class ProgramTaskTemplates {
             var configuration = entry.defaultConfiguration().getAsJsonObject();
             configure.accept(configuration);
             var before = document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
-                    .collect(java.util.stream.Collectors.toSet());
-            var result = document.addNode(type, x, y, configuration);
-            if (!result.successful()) throw new IllegalStateException("Task template node could not be added: " + type);
-            document = result.document();
+                    .collect(Collectors.toSet());
+            var updated = document.addNode(type, x, y, configuration).document();
+            if (updated == null) throw new IllegalStateException("Task template node could not be added: " + type);
+            document = updated;
             return document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
                     .filter(id -> !before.contains(id)).findFirst().orElseThrow();
         }

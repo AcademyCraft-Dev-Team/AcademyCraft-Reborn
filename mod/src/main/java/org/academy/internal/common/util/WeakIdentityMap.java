@@ -1,6 +1,7 @@
 package org.academy.internal.common.util;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
@@ -11,7 +12,7 @@ public final class WeakIdentityMap<K, V> {
     private final Int2ObjectOpenHashMap<Entry<K, V>> buckets = new Int2ObjectOpenHashMap<>();
     private final ReferenceQueue<K> collected = new ReferenceQueue<>();
 
-    public synchronized V get(K key) {
+    public synchronized @Nullable V get(K key) {
         drain();
         var entry = find(Objects.requireNonNull(key));
         return entry == null ? null : entry.value;
@@ -35,7 +36,7 @@ public final class WeakIdentityMap<K, V> {
         if (entry != null) unlink(entry);
     }
 
-    private Entry<K, V> find(K key) {
+    private @Nullable Entry<K, V> find(K key) {
         for (var entry = buckets.get(System.identityHashCode(key)); entry != null; entry = entry.next) {
             if (entry.get() == key) return entry;
         }
@@ -65,9 +66,9 @@ public final class WeakIdentityMap<K, V> {
     private static final class Entry<K, V> extends WeakReference<K> {
         private final int hash;
         private final V value;
-        private Entry<K, V> next;
+        private @Nullable Entry<K, V> next;
 
-        private Entry(K key, ReferenceQueue<K> queue, int hash, V value, Entry<K, V> next) {
+        private Entry(K key, ReferenceQueue<K> queue, int hash, V value, @Nullable Entry<K, V> next) {
             super(key, queue);
             this.hash = hash;
             this.value = value;

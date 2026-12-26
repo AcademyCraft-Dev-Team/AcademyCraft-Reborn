@@ -119,7 +119,7 @@ public final class PvpSetting {
         return remainingTicks > 0 ? ChangeResult.COOLDOWN : ChangeResult.APPLIED;
     }
 
-    public static ProtectionReason protectionReason(@org.jspecify.annotations.Nullable Player attacker, LivingEntity target) {
+    public static ProtectionReason protectionReason(@Nullable Player attacker, LivingEntity target) {
         if (attacker == null) return ProtectionReason.NONE;
         var playerTarget = target instanceof Player;
         var samePlayer = target == attacker;
@@ -159,7 +159,7 @@ public final class PvpSetting {
         return ProtectionReason.NONE;
     }
 
-    public static boolean shouldPrevent(Player attacker, LivingEntity target) {
+    public static boolean shouldPrevent(@Nullable Player attacker, LivingEntity target) {
         var reason = protectionReason(attacker, target);
         if (reason == ProtectionReason.NONE) return false;
         if (attacker instanceof ServerPlayer serverPlayer) notifyBlocked(serverPlayer, reason);

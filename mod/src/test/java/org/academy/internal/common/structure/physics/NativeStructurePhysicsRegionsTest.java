@@ -4,6 +4,7 @@ import org.academy.nativebridge.physics.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructureMotionState;
 import org.academy.api.common.structure.StructurePhysicsRegionInfo;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -21,6 +22,14 @@ class NativeStructurePhysicsRegionsTest {
     private static final UUID SECOND = new UUID(1, 2);
     private static final AABB FIRST_BOUNDS = new AABB(0, 64, 0, 24, 88, 24);
     private static final AABB SECOND_BOUNDS = new AABB(25, 64, 0, 49, 88, 24);
+
+    @Test
+    void parkedMemberNeedsAPublishedPoseToRebind() {
+        assertTrue(NativeStructurePhysics.rebindPose(null, null).isEmpty());
+        var pose = StructurePose.identity(new Vec3(8, 70, 8));
+        var published = new StructureMotionState(pose, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 1, false, 0, 0);
+        assertSame(pose, NativeStructurePhysics.rebindPose(published, null).orElseThrow());
+    }
 
     @Test
     void groupsInterleavedMembersByStableIdentityIncludingInactiveFailedCheckpoints() {

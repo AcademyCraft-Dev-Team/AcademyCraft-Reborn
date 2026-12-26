@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.sim;
 
+import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
@@ -257,7 +258,7 @@ public final class ParticleBuffer {
     public float surfacePenetration(int i) { return surfacePenetration[i]; }
 
     public void setSurfaceDetail(int i, int detail) {
-        surfaceDetail[i] = (byte) org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector.validDetail(detail);
+        surfaceDetail[i] = (byte) SurfaceDetailSelector.validDetail(detail);
     }
     public int surfaceDetail(int i) { return surfaceDetail[i]; }
 

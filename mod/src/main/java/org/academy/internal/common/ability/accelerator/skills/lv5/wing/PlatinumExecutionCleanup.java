@@ -300,7 +300,7 @@ final class PlatinumExecutionCleanup {
         if (throwable instanceof VirtualMachineError error) throw error;
     }
 
-    private record Node(Object value, int depth) {
+    private record Node(@Nullable Object value, int depth) {
     }
 
     private record Graph(Set<Object> objects, Set<ServerBossEvent> bossEvents, boolean controllerBacked) {

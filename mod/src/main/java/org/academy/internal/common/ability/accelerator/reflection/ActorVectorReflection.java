@@ -1,16 +1,20 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import org.academy.internal.server.entity.SurvivalDefense;
-import org.academy.internal.server.ability.HostileTargets;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.entitycontrol.MentalImmunity;
-import org.academy.api.server.ability.*;
-import org.academy.api.server.entity.*;
+import org.academy.api.server.ability.AbilityActorContext;
+import org.academy.api.server.ability.AbilityExecutionHandle;
+import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.entity.SurvivalDefenseLease;
+import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalImmunityLease;
 import org.academy.internal.common.ability.accelerator.reflection.compat.*;
@@ -19,8 +23,14 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.server.ability.HostileTargetRuntime;
+import org.academy.internal.server.ability.HostileTargets;
+import org.academy.internal.server.ability.SkillVfxService;
+import org.academy.internal.server.entity.SurvivalDefense;
+
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class ActorVectorReflection implements AbilityExecutionHandle {
     private static final Map<LivingEntity, ActorVectorReflection> ACTIVE = new IdentityHashMap<>();
@@ -37,7 +47,7 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         temporal = TemporalApi.get(entity).acquireTimeControlImmunity(entity);
         EntityControlApi.protectFromExternalRemoval(entity);
         MentalImmunity.set(entity, actor.skill().getKey(),
-                net.minecraft.network.chat.Component.translatable("message.academy.misaka.protected.vector_filter"), true);
+                Component.translatable("message.academy.misaka.protected.vector_filter"), true);
         ACTIVE.put(entity, this);
     }
 
@@ -49,12 +59,12 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         return entity instanceof ServerPlayer player ? VectorReflection.Server.usesFullInstanceProtection(player) : active(entity);
     }
 
-    public static boolean blocksEffect(LivingEntity entity, net.minecraft.world.effect.MobEffectInstance effect) {
+    public static boolean blocksEffect(LivingEntity entity, MobEffectInstance effect) {
         return active(entity) && EntityMotionGuard.currentMotionSourceEntity() != entity
                 && !ReflectionFilter.shouldAcceptEffect(ACTIVE.get(entity).filter, effect);
     }
 
-    public static boolean blocksFilter(LivingEntity entity, java.util.function.Predicate<ReflectionFilter.Data> filter) {
+    public static boolean blocksFilter(LivingEntity entity, Predicate<ReflectionFilter.Data> filter) {
         return active(entity) && filter.test(ACTIVE.get(entity).filter);
     }
 
@@ -72,7 +82,7 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         if (entity.tickCount % 20 == 0 && actor.level().getEntity(entity.getUUID()) == entity
                 && !actor.level().getChunkSource().hasEntityWithId(entity.getId()))
             actor.level().getChunkSource().addEntity(entity);
-        for (var effect : java.util.List.copyOf(entity.getActiveEffects())) {
+        for (var effect : List.copyOf(entity.getActiveEffects())) {
             if (blocksEffect(entity, effect)) entity.removeEffect(effect.getEffect());
         }
         return true;
@@ -83,7 +93,7 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         if (!ACTIVE.remove(entity, this)) return;
         survival.close();
         temporal.close();
-        MentalImmunity.set(entity, actor.skill().getKey(), net.minecraft.network.chat.Component.empty(), false);
+        MentalImmunity.set(entity, actor.skill().getKey(), Component.empty(), false);
         EntityControlApi.allowExternalRemoval(entity);
         VectorHealthLedger.disarm(entity);
         VectorDefenseCpBudget.clear(entity);
@@ -168,7 +178,7 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
             HostileTargets.mark(player, defender);
         }
         VectorReflection.Server.turnProjectile(defender, projectile);
-        org.academy.internal.server.ability.SkillVfxService.distortionRing(session.actor.level(), projectile.position(), velocity.scale(-1), defender.getId());
+        SkillVfxService.distortionRing(session.actor.level(), projectile.position(), velocity.scale(-1), defender.getId());
         VectorReflection.Server.tryPlayReflectionSound(defender);
         session.releaseIfDepleted();
         return true;

@@ -14,13 +14,13 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.gui.imgui.ImGuiUtilApi;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.sdl.SDLKeycode;
-import org.lwjgl.sdl.SDLScancode;
 import org.lwjgl.sdl.SDLKeyboard;
+import org.lwjgl.sdl.SDLKeycode;
 import org.lwjgl.sdl.SDLMouse;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.lwjgl.sdl.SDLScancode;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.*;
@@ -39,7 +39,7 @@ public final class InputSystem {
     public static final int SIDE_RIGHT = 2;
 
     private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
-    private static final ThreadLocal<RawInputScope> RAW_INPUT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable RawInputScope> RAW_INPUT = new ThreadLocal<>();
     private static final Map<String, KeyBinding> KEY_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, MaintainedBinding> MAINTAINED_BINDINGS = new HashMap<>();
     private static final Map<String, BooleanSupplier> EXCLUSIVE_BINDINGS = new LinkedHashMap<>();
@@ -83,6 +83,34 @@ public final class InputSystem {
         MAINTAINED_BINDINGS.remove(keyName);
         KEY_BINDINGS.put(keyName, new KeyBinding(combo, handler, true));
         bindingRevision++;
+    }
+
+    public static void addScreenKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
+        addKeyBinding(keyName, combo, context -> {
+            var binding = KEY_BINDINGS.get(keyName);
+            afterSharedInput(() -> {
+                if (KEY_BINDINGS.get(keyName) == binding && isKeyBindingEnabled(keyName)) handler.accept(context);
+            });
+        });
+    }
+
+    public static void afterSharedInput(Runnable action) {
+        var raw = RAW_INPUT.get();
+        if (raw == null) {
+            action.run();
+        } else {
+            var client = Minecraft.getInstance();
+            var screen = client.gui.screen();
+            var overlay = client.gui.overlay();
+            var player = client.player;
+            var level = client.level;
+            raw.afterInput.add(() -> {
+                if (client.isWindowActive() && client.gui.screen() == screen && client.gui.overlay() == overlay
+                        && client.player == player && client.level == level) {
+                    action.run();
+                }
+            });
+        }
     }
 
     public static void addMaintainedKeyBinding(
@@ -1006,7 +1034,7 @@ public final class InputSystem {
     ) {
         stateOf(type).put(input, action);
         var dispatchModifiers = modifiersForDispatch(type, input, action, modifiers);
-        var client = net.minecraft.client.Minecraft.getInstance();
+        var client = Minecraft.getInstance();
         var screenBlocksBindings = client != null && (client.gui.screen() != null || client.gui.overlay() != null);
         var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get(),
                 screenBlocksBindings, frozen && gameplayInput && !screenBlocksBindings && !UiInputContext.isActive());
@@ -1043,6 +1071,7 @@ public final class InputSystem {
         private final boolean screenBlocksBindings;
         private final boolean independentOnly;
         private final Set<String> dispatched = new HashSet<>();
+        private final List<Runnable> afterInput = new ArrayList<>();
         private boolean closed;
 
         private RawInputScope(BindingContext context, @Nullable RawInputScope previous, boolean screenBlocksBindings,
@@ -1060,6 +1089,7 @@ public final class InputSystem {
         @Override public void close() {
             if (closed) return;
             abort();
+            afterInput.forEach(Runnable::run);
         }
 
         @Override public void abort() {

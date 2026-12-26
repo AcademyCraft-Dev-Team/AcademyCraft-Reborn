@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -62,7 +63,7 @@ final class DeathCallbackDispatcherTransformer {
         return changes;
     }
 
-    private static Boolean stopOnTrue(MethodNode method, JumpInsnNode branch, Payload payload) {
+    private static @Nullable Boolean stopOnTrue(MethodNode method, JumpInsnNode branch, Payload payload) {
         int opcode = branch.getOpcode();
         if (opcode != IFEQ && opcode != IFNE) return null;
         var taken = codeAtOrAfter(branch.label);
@@ -145,32 +146,32 @@ final class DeathCallbackDispatcherTransformer {
         return call.getOpcode() == INVOKEVIRTUAL || call.getOpcode() == INVOKEINTERFACE;
     }
 
-    private static AbstractInsnNode nextCode(AbstractInsnNode node) {
+    private static @Nullable AbstractInsnNode nextCode(@Nullable AbstractInsnNode node) {
         return node == null ? null : codeAtOrAfter(node.getNext());
     }
 
-    private static AbstractInsnNode codeAtOrAfter(AbstractInsnNode node) {
+    private static @Nullable AbstractInsnNode codeAtOrAfter(AbstractInsnNode node) {
         while (node != null && node.getOpcode() < 0) node = node.getNext();
         return node;
     }
 
-    private static AbstractInsnNode previousCode(AbstractInsnNode node) {
+    private static @Nullable AbstractInsnNode previousCode(@Nullable AbstractInsnNode node) {
         if (node == null) return null;
         var previous = node.getPrevious();
         while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
         return previous;
     }
 
-    private static boolean loads(AbstractInsnNode node, int slot) {
+    private static boolean loads(@Nullable AbstractInsnNode node, int slot) {
         return node instanceof VarInsnNode load && load.getOpcode() == ALOAD && load.var == slot;
     }
 
-    private static int opcode(AbstractInsnNode node) {
+    private static int opcode(@Nullable AbstractInsnNode node) {
         return node == null ? -1 : node.getOpcode();
     }
 
     private record Payload(int first, int second, boolean reflective) {
-        static Payload from(MethodNode method) {
+        static @Nullable Payload from(MethodNode method) {
             int entity = -1, source = -1, callback = -1, arguments = -1;
             int slot = (method.access & ACC_STATIC) == 0 ? 1 : 0;
             for (var type : Type.getArgumentTypes(method.desc)) {

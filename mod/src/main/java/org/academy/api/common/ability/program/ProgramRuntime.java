@@ -2,6 +2,7 @@ package org.academy.api.common.ability.program;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -14,7 +15,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
-import org.academy.api.common.ability.program.compile.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -23,11 +25,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.LongSupplier;
-import java.util.function.Predicate;
+import java.util.function.*;
 
 public interface ProgramRuntime {
     int SLOT_COUNT = 10;
@@ -56,8 +54,8 @@ public interface ProgramRuntime {
     }
 
     interface Frame {
-        void markWorkPending(java.util.UUID order);
-        boolean isWorkPending(java.util.UUID order);
+        void markWorkPending(UUID order);
+        boolean isWorkPending(UUID order);
         void stage(NodeContext context, ProgramActionTransaction.ProgramAction action);
         <T> Optional<T> environment(Class<T> type);
         Optional<? extends Invocation> invocation();
@@ -79,8 +77,8 @@ public interface ProgramRuntime {
         Object caster();
         Optional<Object> lookTarget();
         Optional<ProgramBlockPosition> lookBlockTarget();
-        Optional<ProgramWorldPosition> positionOf(Object entityReference);
-        Optional<ProgramDirection> lookDirectionOf(Object entityReference);
+        Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference);
+        Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);
         List<?> entitiesAround(ProgramWorldPosition center, double radius);
         Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
         Optional<Object> raycastEntity(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
@@ -131,7 +129,7 @@ public interface ProgramRuntime {
     }
 
     record BookMigration<T extends SkillData>(String legacyKey, String replacementKey, Class<T> type,
-                                             java.util.function.BiFunction<T, UUID, ProgramBook> reader) {}
+                                             BiFunction<T, UUID, ProgramBook> reader) {}
 
     record ExecutionOutcome(boolean successful, boolean deferred, int nodeId, ProgramVmDiagnostic vmDiagnostic,
                             @Nullable String port, @Nullable String detail) {
@@ -161,7 +159,7 @@ public interface ProgramRuntime {
         }
 
         public JsonObject encodeDefault() {
-            return configurationCodec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, defaultValue)
+            return configurationCodec.encodeStart(JsonOps.INSTANCE, defaultValue)
                     .getOrThrow().getAsJsonObject();
         }
 
@@ -218,7 +216,7 @@ public interface ProgramRuntime {
 
     ProgramValidationResult validate(ProgramGraph graph, ProgramCompileContext context, ProgramNodeLookup lookup);
 
-    void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer, java.util.function.Predicate<Entity> acceptMore);
+    void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer, Predicate<Entity> acceptMore);
 
     void settled(@Nullable Invocation invocation, ProgramRunStatus.Phase phase, int nodeId, ProgramVmDiagnostic diagnostic, @Nullable String port, @Nullable String detail, boolean rollbackIncomplete, long worldTick);
 
@@ -243,7 +241,7 @@ public interface ProgramRuntime {
                    BiConsumer<SessionKey, Termination> listener);
 
     Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
-                      Handlers executors, Frame frame, ProgramActionTransaction transaction, Invocation invocation);
+                      Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation);
 
     boolean hurt(LivingEntity target, SkillDamageSource original, float amount, float percentage, @Nullable Projection projection, BooleanSupplier ordinary);
 

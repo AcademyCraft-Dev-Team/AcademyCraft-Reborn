@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.ability.SkillTuningCore;
 import org.academy.internal.server.config.AbilityConfig;
+import org.jspecify.annotations.Nullable;
 
 public final class AeromanipConfig {
     private AeromanipConfig() {
@@ -45,7 +46,7 @@ public final class AeromanipConfig {
         return clamp(settings(player).pvpControlDurationMultiplier, 0.0f, 1.0f);
     }
 
-    private static AbilityConfig abilityConfig(ServerPlayer player) {
+    private static @Nullable AbilityConfig abilityConfig(ServerPlayer player) {
         var server = player.level().getServer();
         return server instanceof MinecraftServerContext context
                 ? context.getAcademyCraftServer().getAbilityConfig()

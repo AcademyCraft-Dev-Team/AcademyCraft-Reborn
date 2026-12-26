@@ -15,14 +15,16 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
-import org.academy.internal.server.team.TeamRelations;
-import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
+import org.academy.api.server.entity.EntityVitalTransfers;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
+import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -42,7 +44,7 @@ public final class SingleEntityTransfer {
 
     public static @Nullable Status residentRejection(LivingEntity caster, LivingEntity target, AABB destination,
                                                      EntitySpatialTransfers.Admission admission) {
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+        var binding = PrecisionTarget.current(caster);
         if (!(target.level() instanceof ServerLevel level) || caster.level() != level
                 && (binding == null || binding.entity() != target || !binding.valid())
                 || !supported(target, admission)) return Status.UNSUPPORTED;
@@ -54,7 +56,7 @@ public final class SingleEntityTransfer {
 
     public static EntitySpatialTransfers.Result transferResident(LivingEntity caster, LivingEntity target,
             Vec3 destination, EntitySpatialTransfers.Admission admission) {
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+        var binding = PrecisionTarget.current(caster);
         if (target.level() != caster.level() && (binding == null || binding.entity() != target || !binding.valid()))
             return result(Status.DENIED, null);
         var dimension = target.level().dimension();
@@ -128,7 +130,7 @@ public final class SingleEntityTransfer {
                 var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, source.registryAccess());
                 entity.saveWithoutId(output);
                 var snapshot = output.buildResult();
-                try (var vitalState = org.academy.api.server.entity.EntityVitalTransfers.begin((LivingEntity) entity, targetLevel)) {
+                try (var vitalState = EntityVitalTransfers.begin((LivingEntity) entity, targetLevel)) {
                     Entity arrived = null;
                     try {
                         arrived = EntityMotionGuard.callWithMotionSource(caster, () ->
@@ -226,7 +228,7 @@ public final class SingleEntityTransfer {
         }
     }
 
-    private static EntitySpatialTransfers.Result result(Status status, Entity entity) {
+    private static EntitySpatialTransfers.Result result(Status status, @Nullable Entity entity) {
         return new EntitySpatialTransfers.Result(status, entity);
     }
 }

@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -17,13 +16,14 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.vector.*;
 import org.academy.api.common.registries.AcademyRegistrationsReadyEvent;
 import org.academy.api.server.ability.AbilityActorContext;
-import org.academy.api.server.ability.AbilityExecutionHandle;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.vector.*;
-import org.academy.internal.server.team.TeamRelations;
-import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
+import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
@@ -251,7 +251,7 @@ public final class VectorOperationRuntime {
     }
 
     private static String admission(AbilityActorContext actor, VectorOperationAuthority authority,
-                                    Projectile projectile, VectorOperationRequest request, PrecisionTarget binding) {
+                                    Projectile projectile, VectorOperationRequest request, @Nullable PrecisionTarget binding) {
         var subject = actor.subject();
         if (!subject.isAlive() || subject.isRemoved() || subject.isSpectator()
                 || subject instanceof ServerPlayer player && player.hasDisconnected()) return "actor_unavailable";
@@ -314,7 +314,7 @@ public final class VectorOperationRuntime {
                 || !actor.subject().getUUID().equals(VectorProjectileRedirects.get(projectile).redirectorId());
     }
 
-    private static Projectile resolve(ServerLevel level, State state, EffectHandle handle) {
+    private static @Nullable Projectile resolve(ServerLevel level, State state, EffectHandle handle) {
         if (!handle.serverSession().equals(state.session) || !handle.dimension().equals(level.dimension())) return null;
         var observed = state.observed.get(handle.entityId());
         var entity = observed == null ? null : observed.reference.get();
@@ -383,11 +383,11 @@ public final class VectorOperationRuntime {
 
     private record Observed(WeakReference<Projectile> reference, long generation) {}
     private record DeniedImpact(WeakReference<Projectile> reference, long tick) {}
-    private record Selection(ExternalEffectProvider provider, EffectDescriptor descriptor) {}
+    private record Selection(@Nullable ExternalEffectProvider provider, EffectDescriptor descriptor) {}
     private record RequestKey(UUID actorId, UUID requestId) {}
 
     private static final class Pending {
-        final PrecisionTarget binding;
+        final @Nullable PrecisionTarget binding;
         final VectorOperationPlan plan;
         final RequestKey key;
         final AbilityActorContext actor;
@@ -397,7 +397,7 @@ public final class VectorOperationRuntime {
         final ExternalEffectProvider provider;
         final long bindingGeneration;
         final long expires;
-        VectorOperationResult result;
+        @Nullable VectorOperationResult result;
 
         Pending(VectorOperationPlan plan, RequestKey key, AbilityActorContext actor, VectorOperationAuthority authority,
                 EffectHandle effect, VectorOperationRequest request, ExternalEffectProvider provider,
@@ -418,7 +418,7 @@ public final class VectorOperationRuntime {
     private static final class Claim {
         final Pending pending;
         final WeakReference<Projectile> reference;
-        VectorControlLease lease;
+        @Nullable VectorControlLease lease;
         Claim(Pending pending, WeakReference<Projectile> reference) {
             this.pending = pending;
             this.reference = reference;

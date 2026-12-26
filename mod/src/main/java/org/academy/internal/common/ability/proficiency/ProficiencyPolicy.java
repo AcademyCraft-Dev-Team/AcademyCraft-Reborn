@@ -9,6 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.server.ability.Abilities;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.config.AbilityConfig;
@@ -21,15 +22,19 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+
 public final class ProficiencyPolicy {
     public static final int HARD_MAX_AREA_TELEPORT_AXIS = 40;
     public static final int HARD_MAX_CAPTURED_PROJECTILES = 16;
     public static final int HARD_MAX_BONUS_ENTITIES_PER_TICK = 96;
     private static volatile Snapshot clientSnapshot = Snapshot.DEFAULT;
-    private static final java.util.Map<String, java.util.function.Predicate<Snapshot>> RESTRICTIONS =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Predicate<Snapshot>> RESTRICTIONS =
+            new ConcurrentHashMap<>();
 
-    public static void registerRestriction(String skill, java.util.function.Predicate<Snapshot> restriction) {
+    public static void registerRestriction(String skill, Predicate<Snapshot> restriction) {
         if (RESTRICTIONS.putIfAbsent(skill, restriction) != null) {
             throw new IllegalStateException("Duplicate restriction for " + skill);
         }
@@ -89,7 +94,7 @@ public final class ProficiencyPolicy {
             int maxAreaTeleportAxis,
             int maxCapturedProjectiles,
             int maxBonusEntitiesPerTick
-    ) implements org.academy.api.server.ability.Abilities.Policy {
+    ) implements Abilities.Policy {
         public static final Snapshot DEFAULT = new Snapshot(
                 true, true, true, true, true,
                 HARD_MAX_AREA_TELEPORT_AXIS,

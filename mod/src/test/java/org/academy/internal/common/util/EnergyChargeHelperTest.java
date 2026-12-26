@@ -98,7 +98,7 @@ class EnergyChargeHelperTest {
         }
 
         @Override
-        public void setConnectedNodePosition(BlockPos nodePos) {
+        public void setConnectedNodePosition(@Nullable BlockPos nodePos) {
         }
 
         @Override

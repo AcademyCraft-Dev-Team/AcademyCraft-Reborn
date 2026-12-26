@@ -7,16 +7,9 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsVector;
-import org.academy.internal.common.structure.upgrade.control.ExtractionPlanner;
-import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
-import org.academy.internal.common.structure.upgrade.control.OrientationController;
-import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
-import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
+import org.academy.internal.common.structure.upgrade.control.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public final class SubLevelOrientationAccess implements OrientationBackendAccess {
     public static final SubLevelOrientationAccess INSTANCE = new SubLevelOrientationAccess();
@@ -106,7 +99,7 @@ public final class SubLevelOrientationAccess implements OrientationBackendAccess
                 .map(motion -> new LinearBody(body.get(), motion.mass()));
     }
 
-    @Override public void cancelQueuedTranslation(ServerLevel host, StructureRef reference, java.util.UUID controlId) {
+    @Override public void cancelQueuedTranslation(ServerLevel host, StructureRef reference, UUID controlId) {
         requireServerThread(host);
         SubLevelDirectControl.cancel(reference, controlId);
     }

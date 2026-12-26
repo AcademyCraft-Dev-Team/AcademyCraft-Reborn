@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,7 +46,7 @@ public final class ChunkTicketLeaseManager {
 
     private static final class ViewLease {
         private final ServerLevel level;
-        private ChunkLeapRegion region;
+        private @Nullable ChunkLeapRegion region;
         private final Set<Long> held = new HashSet<>();
 
         private ViewLease(ServerLevel level, ChunkLeapRegion region) {
@@ -69,19 +70,19 @@ public final class ChunkTicketLeaseManager {
     private ChunkTicketLeaseManager() {
     }
 
-    public static synchronized Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region) {
+    public static synchronized @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region) {
         return acquire(level, owner, region, 0);
     }
 
-    public static synchronized Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
+    public static synchronized @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
         return acquire(level, owner, region, radius, ChunkLeapTickets.MAP_VIEW.get());
     }
 
-    public static synchronized Lease acquireSpatial(ServerLevel level, String owner, ChunkLeapRegion region) {
+    public static synchronized @Nullable Lease acquireSpatial(ServerLevel level, String owner, ChunkLeapRegion region) {
         return acquire(level, owner, region, 0, ChunkLeapTickets.SPATIAL_TRANSFER.get());
     }
 
-    private static Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius, TicketType type) {
+    private static @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius, TicketType type) {
         if (level == null || owner == null || owner.isBlank() || region == null) return null;
         var chunks = new ArrayList<ChunkPos>();
         for (var x = region.minChunkX(); x <= region.maxChunkX() && chunks.size() < IMMEDIATE_LEASE_CAP; x++) {
@@ -135,7 +136,7 @@ public final class ChunkTicketLeaseManager {
         return load(owner, acquireSpatial(level, owner, region));
     }
 
-    private static CompletableFuture<Void> load(String owner, Lease lease) {
+    private static CompletableFuture<Void> load(String owner, @Nullable Lease lease) {
         if (lease == null) return CompletableFuture.failedFuture(
                 new IllegalArgumentException("Invalid chunk preload lease"));
         var level = lease.level;

@@ -3,6 +3,7 @@ package org.academy.addon.common.mentalout.control;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -13,21 +14,20 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.academy.addon.common.mentalout.network.MentaloutRosterPackets;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.ProgramRuntime.Projection;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.ServerContext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.AcademyServices.*;
 
 public final class MentaloutControlContext extends ServerContext {
     public static final int CONTROL_PRIORITY = 100;
@@ -56,7 +56,7 @@ public final class MentaloutControlContext extends ServerContext {
     private final LinkedHashMap<UUID, Entry> entries = new LinkedHashMap<>();
     private boolean stuporEnabled;
     private boolean impressionEnabled;
-    private UUID misidentificationTargetUuid;
+    private @Nullable UUID misidentificationTargetUuid;
     private boolean misidentificationAutoTransferred;
     private boolean ended;
     private int syncTicker;
@@ -66,7 +66,7 @@ public final class MentaloutControlContext extends ServerContext {
         super(player);
     }
 
-    public static MentaloutControlContext get(ServerPlayer player) {
+    public static @Nullable MentaloutControlContext get(ServerPlayer player) {
         return BY_CONTROLLER.get(player.getUUID());
     }
 
@@ -169,7 +169,7 @@ public final class MentaloutControlContext extends ServerContext {
         REVISIONS.clear();
     }
 
-    public static ToggleResult toggleTarget(ServerPlayer player, LivingEntity target) {
+    public static ToggleResult toggleTarget(ServerPlayer player, @Nullable LivingEntity target) {
         var existing = get(player);
         if (existing != null && target != null && existing.entries.containsKey(target.getUUID())) {
             MentalControlMemory.forget(player, target);
@@ -288,7 +288,7 @@ public final class MentaloutControlContext extends ServerContext {
     private static boolean isOverridden(
             LivingEntity subject,
             ControlCapability capability,
-            ControlHandle handle
+            @Nullable ControlHandle handle
     ) {
         if (handle == null || handle.isClosed()) return false;
         return MentalControlApi.inspect(subject, capability)
@@ -306,7 +306,7 @@ public final class MentaloutControlContext extends ServerContext {
         return REVISIONS.getOrDefault(controllerUuid, 0L);
     }
 
-    private static void close(ControlHandle handle) {
+    private static void close(@Nullable ControlHandle handle) {
         if (handle != null) handle.close();
     }
 
@@ -797,7 +797,7 @@ public final class MentaloutControlContext extends ServerContext {
         var entry = new Entry(subject, costWeight(subject));
         if (subject.level() != player.level()) {
             entry.projection = PROGRAM_RUNTIME.target(player,
-                    (net.minecraft.server.level.ServerLevel) subject.level(), subject.position(), subject);
+                    (ServerLevel) subject.level(), subject.position(), subject);
             if (entry.projection == null) return ToggleResult.INVALID;
         }
         var applyStupor = stuporEnabled
@@ -1222,12 +1222,12 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private static final class Entry {
-        private Projection projection;
+        private @Nullable Projection projection;
         private final LivingEntity subject;
         private final float costWeight;
-        private ControlHandle stupor;
-        private ControlHandle impression;
-        private ControlHandle misidentification;
+        private @Nullable ControlHandle stupor;
+        private @Nullable ControlHandle impression;
+        private @Nullable ControlHandle misidentification;
         private boolean globalMisidentification;
         private long stuporStartedAt = Long.MAX_VALUE;
         private long impressionBuffUntil;
@@ -1278,7 +1278,7 @@ public final class MentaloutControlContext extends ServerContext {
         private MentaloutTargetValidation() {
         }
 
-        private static boolean isValidRosterTarget(ServerPlayer player, LivingEntity subject) {
+        private static boolean isValidRosterTarget(ServerPlayer player, @Nullable LivingEntity subject) {
             if (player == null || subject == null || subject == player) return false;
             if (subject instanceof ServerPlayer targetPlayer) {
                 if (!MentaloutConfig.allowPlayerRoster(player)
@@ -1290,8 +1290,8 @@ public final class MentaloutControlContext extends ServerContext {
             return subject.isAlive()
                     && !subject.isRemoved()
                     && (subject.level() == player.level()
-                    || org.academy.addon.server.ability.mentalout.MentaloutEffects.inProgram(player)
-                    && subject.level() instanceof net.minecraft.server.level.ServerLevel level
+                    || MentaloutEffects.inProgram(player)
+                    && subject.level() instanceof ServerLevel level
                     && PROGRAM_RUNTIME.target(player, level, subject.position(), subject) != null);
         }
 
@@ -1301,7 +1301,7 @@ public final class MentaloutControlContext extends ServerContext {
         }
 
         private static boolean isRetained(ServerPlayer player, LivingEntity subject,
-                Projection projection) {
+                @Nullable Projection projection) {
             return subject.isAlive()
                     && !subject.isRemoved()
                     && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))

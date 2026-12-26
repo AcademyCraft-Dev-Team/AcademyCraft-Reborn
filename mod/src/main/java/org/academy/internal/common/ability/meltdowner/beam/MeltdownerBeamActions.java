@@ -1,30 +1,31 @@
 package org.academy.internal.common.ability.meltdowner.beam;
 
-import net.minecraft.world.entity.projectile.Projectile;
-import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.api.server.ability.SkillTuning;
-import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.internal.server.ability.AbilityEffectPolicy;
-import org.jspecify.annotations.Nullable;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.meltdowner.BeamMeltEffects;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
+import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
+import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.util.LevelUtil;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.server.ability.AbilityEffectPolicy;
+import org.jspecify.annotations.Nullable;
 
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 public final class MeltdownerBeamActions {
@@ -55,7 +56,7 @@ public final class MeltdownerBeamActions {
         }
         var hitIndex = new AtomicInteger();
         var skill = pulse.skill();
-        boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(owner);
+        boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(owner);
         boolean coordinatedBeamSkill = coordinated
                 && (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()
                 || skill == Skills.PARTICLE_WAVE_CANNON.get());
@@ -69,7 +70,7 @@ public final class MeltdownerBeamActions {
                 .targetFilter(target -> skill != Skills.MINING_BEAM.get() || MiningBeam.canDamageEntity(target))
                 .outboundTargetFilter(target -> !target.getUUID().equals(pulse.ignoredTarget())
                         && (!coordinatedBeamSkill || !(target instanceof LivingEntity living)
-                        || !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, living))
+                        || !CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, living))
                         && MeltdownerTargeting.canAffectNegatively(owner, target))
                 .damage(target -> {
                     var living = target instanceof LivingEntity entity ? entity : null;
@@ -116,7 +117,7 @@ public final class MeltdownerBeamActions {
         }
         LinearAttackExecutor.executeReturn(level, attack, payload, outbound);
         if (coordinatedBeamSkill) {
-            var hostiles = org.academy.api.server.ability.CoordinatedEmpowermentQuery
+            var hostiles = CoordinatedEmpowermentQuery
                     .hostileTargetsForCoordinatedPair(owner, 128.0, 8);
             var start = path.start();
             for (var hostile : hostiles) {
@@ -140,7 +141,7 @@ public final class MeltdownerBeamActions {
         int miningLevel = SkillTuning.miningLevel(level, skill);
         if (hasMeltingSurface(skill)) {
             float radius = skill == Skills.PARTICLE_WAVE_CANNON.get()
-                    ? org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon.terrainRadius(pulse.proficiencyMilestone())
+                    ? ParticleWaveCannon.terrainRadius(pulse.proficiencyMilestone())
                     : coreRadius(skill);
             return BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(), radius,
                     miningLevel, false, true, true, false, null);
@@ -302,7 +303,7 @@ public final class MeltdownerBeamActions {
             boolean spawnParticles,
             boolean canBlock,
             ServerPlayer breaker,
-            LevelUtil.BlockDropHandler dropHandler
+            LevelUtil.@Nullable BlockDropHandler dropHandler
     ) {
         executeBlocksAlongSegment(
                 level,
@@ -353,7 +354,7 @@ public final class MeltdownerBeamActions {
             boolean canBlock,
             boolean simulate,
             ServerPlayer breaker,
-            LevelUtil.BlockDropHandler dropHandler
+            LevelUtil.@Nullable BlockDropHandler dropHandler
     ) {
         var result = BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(),
                 radius, miningLevel, dropBlocks, spawnParticles, canBlock, simulate, dropHandler);

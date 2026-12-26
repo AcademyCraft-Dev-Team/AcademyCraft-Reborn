@@ -1,40 +1,44 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
-import org.academy.internal.server.ability.AbilitySystemServer;
-
 import io.netty.buffer.ByteBuf;
-import org.academy.api.common.ability.WingControlIntent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
-import org.academy.internal.client.config.WingFlightConfig;
-import org.academy.internal.client.ability.WingFlightClient;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.*;
+import org.academy.api.common.ability.event.AbilityOverloadEvent;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.*;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.WingFlightClient;
+import org.academy.internal.client.config.WingFlightConfig;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
+import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -44,12 +48,7 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
-import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.common.ability.WhiteWingAction;
-import org.academy.api.server.ability.*;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import java.util.function.Predicate;
 
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
@@ -106,7 +105,7 @@ public final class WhiteWing extends Skill {
             public boolean requiresTarget() { return false; }
             public boolean permanent() { return true; }
             public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
-                    java.util.function.Predicate<LivingEntity> permitted) {
+                    Predicate<LivingEntity> permitted) {
                 WhiteWingActionsRuntime.activate(actor.subject());
                 return new AbilityExecutionHandle() {
                     public boolean tick() {
@@ -118,8 +117,8 @@ public final class WhiteWing extends Skill {
                     public void stop() { WhiteWingActionsRuntime.stop(actor.subject()); }
                 };
             }
-            public AbilityCastResult tryAction(AbilityActorContext actor, net.minecraft.resources.Identifier id,
-                    AbilityCastRequest request, java.util.function.Predicate<LivingEntity> permitted) {
+            public AbilityCastResult tryAction(AbilityActorContext actor, Identifier id,
+                    AbilityCastRequest request, Predicate<LivingEntity> permitted) {
                 var action = WhiteWingAction.fromId(id);
                 if (action == null) return AbilityCastResult.UNSUPPORTED;
                 var result = WhiteWingActionsRuntime.check(actor, action, request.target(), 1);
@@ -161,14 +160,14 @@ public final class WhiteWing extends Skill {
             var input = WingFlightClient.readControl();
             var intent = new WingControlIntent(input.buttons(), input.yaw(), input.pitch(), CONFIG.getRemainingMomentum());
             if (CONTROL_SENDER.shouldSend(intent, System.nanoTime())) MisakaNetworkClient.send(new ControlPacket(intent,
-                    org.academy.internal.client.render.vfx.WhiteWingVfxClient.epoch(player.getId()), ++controlSequence));
+                    WhiteWingVfxClient.epoch(player.getId()), ++controlSequence));
         }
 
         private static void action(WhiteWingAction action) {
             var player = Minecraft.getInstance().player;
             if (player != null && player.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get()))
                 MisakaNetworkClient.send(new ActionPacket(action,
-                        org.academy.internal.client.render.vfx.WhiteWingVfxClient.epoch(player.getId())));
+                        WhiteWingVfxClient.epoch(player.getId())));
         }
 
         private static void toggle() {
@@ -208,14 +207,14 @@ public final class WhiteWing extends Skill {
             var enabling = !skill.isEnabled(player);
             var upgradingFromBlack = enabling
                     && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get());
-
-            skill.toggle(player);
-            if (enabling && skill.isEnabled(player)) {
+            if (enabling) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.BLACK_WING.get(), Skills.PLATINUM_WING.get()))) return;
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
-            }
+            } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_WHITE_WING.get(),
                     skill.isEnabled(player));
             if (skill.isEnabled(player)) WhiteWingActionsRuntime.activate(player);
@@ -271,8 +270,8 @@ public final class WhiteWing extends Skill {
             boolean active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected()
                     && !player.isSpectator() && !player.isPassenger()
                     && AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID())
-                    != org.academy.api.common.data.AbilityData.Status.OVERLOAD
-                    && org.academy.internal.common.world.damagesource.CategoryDamageRuntime.electricalInterruptionTicks(player) == 0
+                    != AbilityData.Status.OVERLOAD
+                    && CategoryDamageRuntime.electricalInterruptionTicks(player) == 0
                     && AbilitySystemServer.getSystem(player)
                     .ensurePermanentOccupation(player.getUUID(), skill.getMaintenanceCost(player), skill);
             if (!active) { forceDeactivate(player); return; }
@@ -297,7 +296,7 @@ public final class WhiteWing extends Skill {
         @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.suspend(player);
         }
-        @SubscribeEvent public static void onOverload(org.academy.api.common.ability.event.AbilityOverloadEvent event) {
+        @SubscribeEvent public static void onOverload(AbilityOverloadEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) {
                 WhiteWingActionsRuntime.close(player);
                 Server.forceDeactivate(player);

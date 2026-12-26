@@ -1,9 +1,5 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv2;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.SkillTuning;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -12,10 +8,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -35,14 +31,21 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.util.EnchantmentUtil;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.meltdowner.beam.*;
+import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
+import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeamReflection;
+import org.academy.internal.common.ability.meltdowner.beam.ContinuousReflectionSession;
+import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
@@ -54,8 +57,9 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
-import org.academy.api.common.util.EnchantmentUtil;
+import org.academy.internal.server.ability.AbilityBlockDrops;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -365,7 +369,7 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
         var skill = Skills.MINING_BEAM.get();
@@ -381,11 +385,11 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
         if (!Skills.MINING_BEAM.get().hasProficiencyMilestone(player, 3)) {
-            Block.dropResources(state, level, pos, blockEntity, player, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
+            Block.dropResources(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
             return true;
         }
         return switch (getHarvestMode(player)) {
@@ -393,7 +397,7 @@ public final class MiningBeam extends Skill {
                 if (ProficiencyPolicy.server(player).allowMiningBeamSmelting()) {
                     yield dropSmeltedResources(level, pos, state, blockEntity, player);
                 }
-                Block.dropResources(state, level, pos, blockEntity, player, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
+                Block.dropResources(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
                 yield true;
             }
             case FORTUNE_III -> dropEnchantedResources(
@@ -412,10 +416,10 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
-        var drops = Block.getDrops(state, level, pos, blockEntity, player, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
+        var drops = Block.getDrops(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
         if (drops.isEmpty()) return false;
         for (var drop : drops) {
             var input = new SingleRecipeInput(drop.copyWithCount(1));
@@ -443,12 +447,12 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player,
             ResourceKey<Enchantment> enchantment,
             int enchantmentLevel
     ) {
-        var tool = org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state);
+        var tool = AbilityBlockDrops.miningTool(state);
         EnchantmentUtil.setEnchantmentLevel(
                 level.registryAccess(), tool, enchantment, enchantmentLevel);
         for (var drop : Block.getDrops(state, level, pos, blockEntity, player, tool)) {
@@ -496,7 +500,7 @@ public final class MiningBeam extends Skill {
         }
     }
 
-    public static boolean canDamageEntity(net.minecraft.world.entity.Entity entity) {
-        return !(entity instanceof net.minecraft.world.entity.item.ItemEntity) && !(entity instanceof net.minecraft.world.entity.ExperienceOrb);
+    public static boolean canDamageEntity(Entity entity) {
+        return !(entity instanceof ItemEntity) && !(entity instanceof ExperienceOrb);
     }
 }

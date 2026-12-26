@@ -1,9 +1,5 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.ability.program.ProgramProjection;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -16,6 +12,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -35,12 +32,14 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -193,15 +192,15 @@ public final class CurrentRecharge extends Skill {
             return context;
         }
 
-        public static ServerContext startRedstoneCharge(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
-            var context = new RedstoneChargeContext(player, player.level(), blocks, duration, java.util.List.of());
+        public static ServerContext startRedstoneCharge(ServerPlayer player, List<BlockPos> blocks, int duration) {
+            var context = new RedstoneChargeContext(player, player.level(), blocks, duration, List.of());
             AbilitySystemServer.registerContext(context);
             context.setChanneling(true);
             return context;
         }
 
         public static boolean signalAreaLoaded(ServerLevel level, BlockPos block) {
-            if (!level.isPositionTickingWithEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(block))) return false;
+            if (!level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(block))) return false;
             for (var direction : Direction.values()) {
                 var neighbor = block.relative(direction);
                 if (level.isInWorldBounds(neighbor) && level.getChunkSource()
@@ -210,7 +209,7 @@ public final class CurrentRecharge extends Skill {
             return level.getChunkSource().getChunkNow(block.getX() >> 4, block.getZ() >> 4) != null;
         }
 
-        public static ServerContext startProjectedSignal(ServerPlayer player, java.util.List<ProgramProjection> targets,
+        public static ServerContext startProjectedSignal(ServerPlayer player, List<ProgramProjection> targets,
                                                           int duration) {
             var level = targets.getFirst().level();
             var blocks = targets.stream().map(target -> {
@@ -224,7 +223,7 @@ public final class CurrentRecharge extends Skill {
             return context;
         }
 
-        private static ChargeTarget resolveChargeTarget(ServerLevel level, ServerPlayer player, int milestone) {
+        private static @Nullable ChargeTarget resolveChargeTarget(ServerLevel level, ServerPlayer player, int milestone) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
             if (look.lengthSqr() <= 1.0E-6) return null;
@@ -349,7 +348,7 @@ public final class CurrentRecharge extends Skill {
     public static final class Context extends ChargeContext {
         private final ResourceKey<Level> dimension;
         private final ServerLevel startedLevel;
-        private BlockPos poweredBlock;
+        private @Nullable BlockPos poweredBlock;
         private int ticks;
         private boolean ended;
 
@@ -443,16 +442,16 @@ public final class CurrentRecharge extends Skill {
 
     private static final class RedstoneChargeContext extends ChargeContext {
         private final ServerLevel level;
-        private final java.util.List<BlockPos> blocks;
-        private final java.util.List<ProgramProjection> projections;
+        private final List<BlockPos> blocks;
+        private final List<ProgramProjection> projections;
         private final long expires;
 
-        private RedstoneChargeContext(ServerPlayer player, ServerLevel level, java.util.List<BlockPos> blocks,
-                                      int duration, java.util.List<ProgramProjection> projections) {
+        private RedstoneChargeContext(ServerPlayer player, ServerLevel level, List<BlockPos> blocks,
+                                      int duration, List<ProgramProjection> projections) {
             super(player);
             this.level = level;
-            this.projections = java.util.List.copyOf(projections);
-            this.blocks = java.util.List.copyOf(blocks);
+            this.projections = List.copyOf(projections);
+            this.blocks = List.copyOf(blocks);
             expires = level.getGameTime() + duration;
             this.blocks.forEach(block -> Server.addArtificialSignal(level, block));
         }
@@ -541,7 +540,7 @@ public final class CurrentRecharge extends Skill {
         }
     }
 
-    private record ChargeTarget(LivingEntity entity, BlockPos blockPos, Direction side) {
+    private record ChargeTarget(@Nullable LivingEntity entity, @Nullable BlockPos blockPos, @Nullable Direction side) {
         private static ChargeTarget forEntity(LivingEntity entity) {
             return new ChargeTarget(entity, null, null);
         }

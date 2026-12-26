@@ -11,6 +11,7 @@ import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramN
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -112,7 +113,7 @@ class ProgramSpatialTransferExecutorsTest {
         public UUID id() { return id; }
         public SpatialTransferOperations.Status status() { return status; }
         public String detail() { return detail; }
-        public SpatialTransferOperations.Preview preview() { return null; }
+        public SpatialTransferOperations.@Nullable Preview preview() { return null; }
         public int remainingTicks() { return 1; }
         public boolean select(UUID target) { return false; }
         public boolean commit() { commits++; status = SpatialTransferOperations.Status.TRANSFERRED; return true; }

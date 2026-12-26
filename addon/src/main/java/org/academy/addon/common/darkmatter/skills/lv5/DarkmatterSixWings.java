@@ -20,15 +20,12 @@ import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonAttachmentTypes;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -59,6 +56,7 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static org.academy.AcademyServices.ABILITIES;
@@ -173,7 +171,7 @@ public final class DarkmatterSixWings extends Skill {
     }
 
     public static final class Server {
-        private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new java.util.WeakHashMap<>();
+        private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new WeakHashMap<>();
         private Server() {
         }
 
@@ -189,7 +187,7 @@ public final class DarkmatterSixWings extends Skill {
                 var activationCost = activationMatterCost(
                         skill.getEffectiveProficiencyMilestone(player));
                 if (system.getPlayerAvailableCP(player.getUUID()) + 1.0e-5f < required
-                        || !org.academy.addon.common.darkmatter.Darkmatter.resourceService().consume(
+                        || !Darkmatter.resourceService().consume(
                         player,
                         activationCost,
                         skill,
@@ -201,10 +199,10 @@ public final class DarkmatterSixWings extends Skill {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.WINGS_SPREAD, 13);
             }
             if (skill.isEnabled(player) != wasEnabled) {
-                AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                AbilitySoundFeedback.play(player, AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
             }
             sync(player);
-            org.academy.addon.common.darkmatter.Darkmatter.resourceService().requestSync(player);
+            Darkmatter.resourceService().requestSync(player);
         }
 
         public static boolean isActive(ServerPlayer player) {
@@ -233,7 +231,7 @@ public final class DarkmatterSixWings extends Skill {
             var system = ABILITIES.system(player);
             if (!active) system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
             sync(player);
-            org.academy.addon.common.darkmatter.Darkmatter.resourceService().requestSync(player);
+            Darkmatter.resourceService().requestSync(player);
             return isActive(player) == active;
         }
 
@@ -364,7 +362,7 @@ public final class DarkmatterSixWings extends Skill {
                 DarkmatterGraphEffects.lightContact(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.WINGS_SPREAD, 6, 0.0f, false);
                 AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_wing_strike", 8,
-                        org.academy.addon.registry.AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+                        AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
             }
         }
 

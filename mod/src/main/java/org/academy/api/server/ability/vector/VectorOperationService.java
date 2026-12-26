@@ -8,6 +8,9 @@ import org.academy.api.common.ability.vector.EffectHandle;
 import org.academy.api.common.ability.vector.EffectObservation;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 
 public final class VectorOperationService {
     private VectorOperationService() {}
@@ -59,10 +62,10 @@ public final class VectorOperationService {
         boolean mayAffect(Projectile projectile, Entity target);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorOperationService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

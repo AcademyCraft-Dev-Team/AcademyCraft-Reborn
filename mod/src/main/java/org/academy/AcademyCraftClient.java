@@ -1,11 +1,5 @@
 package org.academy;
 
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import org.academy.internal.client.misaka.MisakaPickupClient;
-import org.academy.internal.common.network.misaka.MisakaPackets;
-import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
-import org.academy.internal.client.gui.screen.MisakaDiningTableScreen;
-import org.academy.internal.common.world.inventory.MenuTypes;
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -27,6 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -49,6 +44,7 @@ import org.academy.api.client.gui.text.atlas.AtlasManager;
 import org.academy.api.client.gui.text.font.FontRepository;
 import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
 import org.academy.api.client.gui.text.glyph.GlyphPrewarm;
+import org.academy.api.client.hud.HudLayoutConfig;
 import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.Render;
@@ -58,12 +54,17 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.renderer.CylinderRenderer;
 import org.academy.api.client.sync.ClientSyncManager;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
+import org.academy.api.common.ability.AbilityDescriptionFormatter;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.util.FileUtil;
 import org.academy.api.common.util.UncheckedUtil;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.client.ability.ProficiencySkillSettingsClient;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
+import org.academy.internal.client.animation.SkillCastAnimationClient;
+import org.academy.internal.client.animation.WingFlightAnimationClient;
+import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
 import org.academy.internal.client.app.music.backend.MusicPlayerBackend;
 import org.academy.internal.client.app.music.ui.MusicApp;
 import org.academy.internal.client.app.props.PropsApp;
@@ -76,24 +77,27 @@ import org.academy.internal.client.commands.ClientMusicCommand;
 import org.academy.internal.client.commands.ClientProfileCommand;
 import org.academy.internal.client.gui.imgui.ImGuiUtilInternal;
 import org.academy.internal.client.gui.screen.AbilityDeveloperLayoutEditor;
+import org.academy.internal.client.gui.screen.MisakaDiningTableScreen;
 import org.academy.internal.client.gui.screen.Screens;
 import org.academy.internal.client.gui.text.debug.BitmapAtlasDebugger;
 import org.academy.internal.client.gui.text.debug.BitmapGlyphDebug;
 import org.academy.internal.client.gui.text.debug.MsdfAtlasDebugger;
-import org.academy.api.client.hud.HudLayoutConfig;
 import org.academy.internal.client.hud.HudManager;
+import org.academy.internal.client.misaka.MisakaEquipmentClient;
+import org.academy.internal.client.misaka.MisakaPickupClient;
 import org.academy.internal.client.particle.*;
 import org.academy.internal.client.profiler.ProfilerClientHooks;
 import org.academy.internal.client.render.effect.VfxContexts;
-import org.academy.internal.client.render.vfx.AcceleratorAuraVfx;
-import org.academy.internal.client.render.vfx.VectorAccelSonicRingVfx;
-import org.academy.internal.client.render.vfx.ZeroDimensionCutVfx;
-import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
+import org.academy.internal.client.render.erosion.ErodedZombieModel;
 import org.academy.internal.client.render.fluid.ImagPhaseFluidRenderer;
+import org.academy.internal.client.render.vfx.*;
 import org.academy.internal.client.renderer.blockentity.WindGenPillarRenderer;
+import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
 import org.academy.internal.client.renderer.entity.layers.CloudroomLayer;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumInterferenceLayer;
 import org.academy.internal.client.renderer.special.*;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.client.world.item.ImagPhaseDowsingRodClient;
 import org.academy.internal.common.ability.accelerator.Accelerator;
@@ -105,7 +109,9 @@ import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.network.*;
+import org.academy.internal.common.network.misaka.MisakaPackets;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.MultiBlock;
@@ -138,43 +144,43 @@ public final class AcademyCraftClient {
         HudLayoutConfig.init();
         ProfilerClientHooks.INSTANCE.initMain();
         TerminalHud.Companion.addApp(SettingsApp.INSTANCE);
-        TerminalHud.Companion.addApp(SkillSettingsApp.INSTANCE);
+        TerminalHud.Companion.addApp(academy("skill_settings"), SkillSettingsApp.INSTANCE);
         TerminalHud.Companion.addApp(TutorialApp.INSTANCE);
         TerminalHud.Companion.addApp(MusicApp.INSTANCE);
         PropsIcon.INSTANCE.init();
         TerminalHud.Companion.addApp(PropsApp.INSTANCE);
-        TerminalHud.Companion.addApp(MisakaDeviceQuotaApp.INSTANCE);
+        TerminalHud.Companion.addApp(academy("misaka_device_quota"), MisakaDeviceQuotaApp.INSTANCE);
         PropsClientState.INSTANCE.init();
 
         MusicPlayerBackend.Companion.init();
         Screens.register();
-        org.academy.internal.common.network.NativeStructureMiningProgressPacket.initClient();
-        org.academy.internal.common.network.NativeStructureUseResultPacket.initClient();
-        org.academy.internal.common.network.SubLevelStatePacket.initClient();
-        org.academy.internal.common.network.SubLevelPosePacket.initClient();
-        org.academy.internal.common.network.SubLevelPoseBatchPacket.initClient();
-        org.academy.internal.common.network.SubLevelMiningProgressPacket.initClient();
-        org.academy.internal.common.network.EntityExecutionStatePacket.initClient();
+        NativeStructureMiningProgressPacket.initClient();
+        NativeStructureUseResultPacket.initClient();
+        SubLevelStatePacket.initClient();
+        SubLevelPosePacket.initClient();
+        SubLevelPoseBatchPacket.initClient();
+        SubLevelMiningProgressPacket.initClient();
+        EntityExecutionStatePacket.initClient();
         MisakaPackets.initClient();
-        org.academy.internal.client.render.vfx.AcceleratorVfxClient.init();
-        org.academy.internal.client.misaka.MisakaEquipmentClient.init();
+        AcceleratorVfxClient.init();
+        MisakaEquipmentClient.init();
         MisakaPickupClient.init();
 
         AbilitySystemClient.init();
-        org.academy.internal.client.animation.SkillCastAnimationClient.init();
+        SkillCastAnimationClient.init();
         HudManager.INSTANCE.initMain();
         AbilityProgramEditorClient.init();
         InstantTeleportSyncPacket.initClient();
-        org.academy.internal.client.render.entitycut.EntityCutClient.init();
-        org.academy.internal.client.render.vfx.BeamMeltClient.init();
+        EntityCutClient.init();
+        BeamMeltClient.init();
         TemporalImmunitySyncPacket.initClient();
         SpawnVfxGraphPacket.initClient();
         SkillVfxPacket.initClient();
         MagneticSupportPacket.initClient();
         ClientAddonHooks.runClientInits();
         ProficiencyPolicy.initClient();
-        org.academy.api.common.ability.AbilityDescriptionFormatter.install(ProficiencyPolicy::client,
-                org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges::forCategory);
+        AbilityDescriptionFormatter.install(ProficiencyPolicy::client,
+                AbilityProgramSpatialRanges::forCategory);
         SkillTuning.initClient();
         PvpSetting.initClient();
         ProficiencySkillSettingsClient.init();
@@ -569,9 +575,9 @@ public final class AcademyCraftClient {
             @Override
             public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState renderState) {
                 AbilityDeveloperSleepClient.extract(avatar, renderState);
-                if (!org.academy.internal.client.time.TemporalAnimationHistory.playing(avatar)) {
-                    org.academy.internal.client.animation.WingFlightAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
-                    org.academy.internal.client.animation.SkillCastAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
+                if (!TemporalAnimationHistory.playing(avatar)) {
+                    WingFlightAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
+                    SkillCastAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
                 }
                 renderState.setRenderData(LightShieldEffectRenderer.CONTEXT_KEY,
                         avatar.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()));
@@ -588,8 +594,8 @@ public final class AcademyCraftClient {
 
     private static BiConsumer<LivingEntity, LivingEntityRenderState> living() {
         return (livingEntity, livingEntityRenderState) -> {
-            if (livingEntity instanceof net.minecraft.world.entity.monster.zombie.Zombie) {
-                livingEntityRenderState.setRenderData(org.academy.internal.client.render.erosion.ErodedZombieModel.WOUNDS,
+            if (livingEntity instanceof Zombie) {
+                livingEntityRenderState.setRenderData(ErodedZombieModel.WOUNDS,
                         livingEntity.getExistingDataOrNull(AttachmentTypes.ZOMBIE_EROSION.get()));
             }
             livingEntityRenderState.setRenderData(

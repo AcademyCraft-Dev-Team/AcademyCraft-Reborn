@@ -111,6 +111,7 @@ val generateMissingPackageInfo = tasks.register("generateMissingPackageInfo") {
     val sourceRoots = listOf(
         layout.projectDirectory.dir("native/src/main/java").asFile,
         layout.projectDirectory.dir("native/src/test/java").asFile,
+        layout.projectDirectory.dir("native/src/testFixtures/java").asFile,
         layout.projectDirectory.dir("mod/src/main/java").asFile,
         layout.projectDirectory.dir("mod/src/test/java").asFile,
         layout.projectDirectory.dir("editor/src/main/java").asFile,

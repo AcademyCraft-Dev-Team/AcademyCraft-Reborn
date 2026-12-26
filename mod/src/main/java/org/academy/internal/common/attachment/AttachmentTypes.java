@@ -1,28 +1,32 @@
 package org.academy.internal.common.attachment;
 
-import org.academy.api.common.ability.WingPose;
-import net.minecraft.core.BlockPos;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
-import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import com.mojang.serialization.Codec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.academy.api.common.ability.AbilityActorState;
+import org.academy.api.common.ability.WingPose;
+import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirectData;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
+import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
+import org.academy.internal.common.erosion.ErodedBlocks;
+import org.academy.internal.common.erosion.ErosionFragment;
+import org.academy.internal.common.erosion.ZombieErosion;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 
-import java.util.Optional;
-import java.util.Set;
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Supplier;
 
 import static org.academy.AcademyCraft.MOD_ID;
@@ -40,26 +44,29 @@ public final class AttachmentTypes {
             REGISTER.register("teleported_items", () -> AttachmentType.<List<TeleportedItems.Deposit>>builder(() -> List.of())
                     .serialize(TeleportedItems.Deposit.CODEC.listOf(0, TeleportedItems.MAX_STACKS).fieldOf("items")).build());
 
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.api.common.geometry.MaterialGrid>> LIVING_EROSION =
-            REGISTER.register("living_erosion", () -> AttachmentType.builder(() -> org.academy.api.common.geometry.MaterialGrid.FULL)
-                    .serialize(org.academy.api.common.geometry.MaterialGrid.CODEC.fieldOf("solid"))
-                    .sync(ByteBufCodecs.fromCodec(org.academy.api.common.geometry.MaterialGrid.CODEC)).build());
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>> ZOMBIE_EROSION =
-            REGISTER.register("zombie_erosion", () -> AttachmentType.<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>builder(Map::of)
-                    .serialize(org.academy.internal.common.erosion.ZombieErosion.CODEC.fieldOf("parts"))
-                    .sync(ByteBufCodecs.fromCodec(org.academy.internal.common.erosion.ZombieErosion.CODEC)).build());
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>> FRAGMENT_PIECES =
-            REGISTER.register("erosion_fragment_pieces", () -> AttachmentType.<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>builder(() -> java.util.List.of())
-                    .serialize(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64).fieldOf("pieces"))
-                    .sync(ByteBufCodecs.fromCodecWithRegistries(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64))).build());
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.internal.common.erosion.ErodedBlocks.ChunkData>> ERODED_CELLS =
-            REGISTER.register("eroded_cells", () -> AttachmentType.builder(() -> org.academy.internal.common.erosion.ErodedBlocks.ChunkData.EMPTY)
-                    .serialize(org.academy.internal.common.erosion.ErodedBlocks.ChunkData.CODEC.fieldOf("cells"))
-                    .sync(org.academy.internal.common.erosion.ErodedBlocks.SYNC).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<MaterialGrid>> LIVING_EROSION =
+            REGISTER.register("living_erosion", () -> AttachmentType.builder(() -> MaterialGrid.FULL)
+                    .serialize(MaterialGrid.CODEC.fieldOf("solid"))
+                    .sync(ByteBufCodecs.fromCodec(MaterialGrid.CODEC)).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<ZombieErosion.Part, MaterialGrid>>> ZOMBIE_EROSION =
+            REGISTER.register("zombie_erosion", () -> AttachmentType.<Map<ZombieErosion.Part, MaterialGrid>>builder(Map::of)
+                    .serialize(ZombieErosion.CODEC.fieldOf("parts"))
+                    .sync(ByteBufCodecs.fromCodec(ZombieErosion.CODEC)).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<ErosionFragment.Piece>>> FRAGMENT_PIECES =
+            REGISTER.register("erosion_fragment_pieces", () -> AttachmentType.<List<ErosionFragment.Piece>>builder(() -> List.of())
+                    .serialize(ErosionFragment.Piece.CODEC.listOf(0, 64).fieldOf("pieces"))
+                    .sync(ByteBufCodecs.fromCodecWithRegistries(ErosionFragment.Piece.CODEC.listOf(0, 64))).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<ErodedBlocks.ChunkData>> ERODED_CELLS =
+            REGISTER.register("eroded_cells", () -> AttachmentType.builder(() -> ErodedBlocks.ChunkData.EMPTY)
+                    .serialize(ErodedBlocks.ChunkData.CODEC.fieldOf("cells"))
+                    .sync(ErodedBlocks.SYNC).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> TRUE_HEALTH_CEILING = REGISTER.register(
             "true_health_ceiling", () -> AttachmentType.builder(() -> -1.0f).sync(ByteBufCodecs.FLOAT).build());
     public static final Supplier<Boolean> DEFAULT_FALSE = () -> false;
     public static final Supplier<Boolean> DEFAULT_TRUE = () -> true;
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<CompoundTag>>> LEGACY_IMAGINARY_DISTRICT_ANCHOR =
+            REGISTER.register("imaginary_district_anchor", () -> AttachmentType.<Optional<CompoundTag>>builder(Optional::empty)
+                    .serialize(CompoundTag.CODEC.optionalFieldOf("anchor")).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<ImaginaryDistrictFragmentChunk>>> IMAGINARY_DISTRICT_FRAGMENT =
             REGISTER.register("imaginary_district_fragment", () -> AttachmentType.<Optional<ImaginaryDistrictFragmentChunk>>builder(Optional::empty)
                     .serialize(ImaginaryDistrictFragmentChunk.CODEC.optionalFieldOf("fragment")).build());
@@ -69,7 +76,7 @@ public final class AttachmentTypes {
                             blocks -> blocks.stream().sorted().toList()).fieldOf("blocks")).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<String>>> REMOVED_PLAYER_TAGS =
             REGISTER.register("removed_player_tags", () -> AttachmentType.builder(() -> List.<String>of())
-                    .serialize(Codec.STRING.listOf(0, net.minecraft.world.entity.Entity.MAX_ENTITY_TAG_COUNT).fieldOf("tags"))
+                    .serialize(Codec.STRING.listOf(0, Entity.MAX_ENTITY_TAG_COUNT).fieldOf("tags"))
                     .copyOnDeath().build());
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> IMAGINARY_DISTRICT_PERCEPTION =
@@ -242,11 +249,11 @@ public final class AttachmentTypes {
                     .build()
     );
 
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.internal.common.ability.teleport.effect.NeedleDamage.Progress>> NEEDLE_PROGRESS =
-            REGISTER.register("needle_progress", () -> AttachmentType.builder(() -> org.academy.internal.common.ability.teleport.effect.NeedleDamage.Progress.EMPTY)
-                    .serialize(org.academy.internal.common.ability.teleport.effect.NeedleDamage.Progress.CODEC).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<NeedleDamage.Progress>> NEEDLE_PROGRESS =
+            REGISTER.register("needle_progress", () -> AttachmentType.builder(() -> NeedleDamage.Progress.EMPTY)
+                    .serialize(NeedleDamage.Progress.CODEC).build());
 
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>> ABILITY_ACTOR = REGISTER.register(
-            "ability_actor", () -> AttachmentType.<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>builder(java.util.Optional::empty)
-                    .serialize(org.academy.api.common.ability.AbilityActorState.CODEC.optionalFieldOf("state")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<AbilityActorState>>> ABILITY_ACTOR = REGISTER.register(
+            "ability_actor", () -> AttachmentType.<Optional<AbilityActorState>>builder(Optional::empty)
+                    .serialize(AbilityActorState.CODEC.optionalFieldOf("state")).build());
 }

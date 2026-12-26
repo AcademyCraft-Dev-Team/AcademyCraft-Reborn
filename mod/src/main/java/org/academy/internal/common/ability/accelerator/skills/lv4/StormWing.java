@@ -171,16 +171,14 @@ public final class StormWing extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.STORM_WING.get();
-            var enabling = !skill.isEnabled(player);
-            if (enabling) {
+            if (!skill.isEnabled(player)) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.BLACK_WING.get(), Skills.WHITE_WING.get(), Skills.PLATINUM_WING.get()))) return;
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
-            }
-            skill.toggle(player);
-            if (enabling && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
-            }
+            } else skill.toggle(player);
             sync(player);
         }
 

@@ -6,9 +6,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX, int originChunkZ,
@@ -88,8 +90,8 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         return new BlockPos(chunk.getMinBlockX() + 8, y, chunk.getMinBlockZ() + 8);
     }
 
-    public static ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
-        var unique = new java.util.LinkedHashSet<ChunkPos>();
+    public static @Nullable ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
+        var unique = new LinkedHashSet<ChunkPos>();
         var minX = Integer.MAX_VALUE;
         var minZ = Integer.MAX_VALUE;
         for (var chunk : chunks) {

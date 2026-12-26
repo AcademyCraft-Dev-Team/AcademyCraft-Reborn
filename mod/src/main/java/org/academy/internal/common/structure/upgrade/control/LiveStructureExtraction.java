@@ -7,31 +7,21 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.StructureDirectControl;
-import org.academy.api.common.structure.StructureCaptureRequest;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureWorldAccess;
+import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class LiveStructureExtraction implements StructureExtraction {
@@ -313,7 +303,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
     @SubscribeEvent
     public static void afterTick(ServerTickEvent.Post event) { LiveExtractionMotion.afterTick(event.getServer()); }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void beforeTick(ServerTickEvent.Pre event) { LiveExtractionMotion.beforeTerrain(event.getServer()); }
 
     public static boolean hasActive(ServerLevel host) { return LiveExtractionMotion.hasActive(host); }
@@ -356,7 +346,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         try {
             for (var cell : expected.cells()) {
                 var data = access.read(cell.position());
-                actual.add(new CaptureSourceSnapshot.Cell(cell.position(), data.state().toString(), org.academy.internal.common.structure.transaction.StructureCellPayload.digest(data)));
+                actual.add(new CaptureSourceSnapshot.Cell(cell.position(), data.state().toString(), StructureCellPayload.digest(data)));
             }
         } catch (IllegalStateException | IllegalArgumentException unavailable) {
             return StructureOperation.Status.TERRAIN_PENDING;
@@ -369,7 +359,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
                                                       int hoverTicks, ExtractionPlanBuilder.Geometry geometry,
                                                       List<BlockPos> excluded, List<AABB> localBoxes,
                                                       StructurePose pose, double retreat,
-                                                      StructureRef controlled) {
+                                                      @Nullable StructureRef controlled) {
         var offset = pose.worldOrigin();
         AABB envelope = null;
         for (var box : localBoxes) {
@@ -415,7 +405,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
 
     private static boolean actorAvailable(ServerLevel host, Entity actor) {
         return actor != null && actor.isAlive() && !actor.isRemoved() && actor.level() == host
-                && !(actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected());
+                && !(actor instanceof ServerPlayer player && player.hasDisconnected());
     }
 
     private static void requireThread(ServerLevel host) {

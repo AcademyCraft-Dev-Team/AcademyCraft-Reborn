@@ -10,6 +10,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,10 +51,10 @@ class StandardProjectileEffectProviderTest {
     }
     private static final class CustomOwnerArrow extends InheritedArrow {
         CustomOwnerArrow(Level level) { super(level); }
-        @Override public void setOwner(Entity owner) { super.setOwner(owner); }
+        @Override public void setOwner(@Nullable Entity owner) { super.setOwner(owner); }
     }
     private static final class CustomOwnerStorageArrow extends InheritedArrow {
         CustomOwnerStorageArrow(Level level) { super(level); }
-        @Override protected void setOwner(EntityReference<Entity> owner) { super.setOwner(owner); }
+        @Override protected void setOwner(@Nullable EntityReference<Entity> owner) { super.setOwner(owner); }
     }
 }

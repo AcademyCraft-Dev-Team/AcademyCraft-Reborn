@@ -1,24 +1,25 @@
 package org.academy.internal.server.damage;
 
-import org.academy.internal.common.world.damagesource.*;
-import org.academy.internal.common.ability.program.ProgramDamage;
-import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
-import org.academy.api.server.damage.HealthDamageObservations;
-
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
-import org.academy.internal.common.authority.CallerAuthority;
-import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.server.entity.CommittedDeathNotifications;
+
+import java.util.Optional;
 
 
 public final class DamageObservationBinding implements HealthDamageObservations.Provider {
     @Override
-    public java.util.Optional<Boolean> reduceSkill(LivingEntity subject, DamageSource source, float amount) {
+    public Optional<Boolean> reduceSkill(LivingEntity subject, DamageSource source, float amount) {
+        if (DamageTypes.usesVerifiedTrueHealth(source)) return Optional.empty();
         return ProgramDamage.reduceSkill(subject, source, amount);
     }
 

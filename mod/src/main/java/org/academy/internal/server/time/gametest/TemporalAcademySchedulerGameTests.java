@@ -28,6 +28,7 @@ import org.academy.internal.common.ability.program.ProgramSessionScheduler;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.gametest.GameTestData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -102,9 +103,9 @@ public final class TemporalAcademySchedulerGameTests {
                 UUID.randomUUID()
         );
         var pausedTermination =
-                new AtomicReference<ProgramSessionScheduler.TerminationKind>();
+                new AtomicReference<ProgramSessionScheduler.@Nullable TerminationKind>();
         var normalTermination =
-                new AtomicReference<ProgramSessionScheduler.TerminationKind>();
+                new AtomicReference<ProgramSessionScheduler.@Nullable TerminationKind>();
         var lease = TemporalApi.get(server).acquireField(TemporalField.pause(
                 TemporalScope.entities(Set.of(pausedOwner.getUUID())),
                 Set.of(TemporalChannel.ACADEMY_SCHEDULER),
@@ -149,8 +150,8 @@ public final class TemporalAcademySchedulerGameTests {
             Entity normalOwner,
             ServerProgramScheduler.SessionKey pausedKey,
             ServerProgramScheduler.SessionKey normalKey,
-            AtomicReference<ProgramSessionScheduler.TerminationKind> pausedTermination,
-            AtomicReference<ProgramSessionScheduler.TerminationKind> normalTermination,
+            AtomicReference<ProgramSessionScheduler.@Nullable TerminationKind> pausedTermination,
+            AtomicReference<ProgramSessionScheduler.@Nullable TerminationKind> normalTermination,
             TemporalFieldLease lease
     ) {
         var server = helper.getLevel().getServer();
@@ -200,7 +201,7 @@ public final class TemporalAcademySchedulerGameTests {
     private static boolean start(
             MinecraftServer server,
             ServerProgramScheduler.SessionKey key,
-            AtomicReference<ProgramSessionScheduler.TerminationKind> termination
+            AtomicReference<ProgramSessionScheduler.@Nullable TerminationKind> termination
     ) {
         return ServerProgramScheduler.start(
                 server,

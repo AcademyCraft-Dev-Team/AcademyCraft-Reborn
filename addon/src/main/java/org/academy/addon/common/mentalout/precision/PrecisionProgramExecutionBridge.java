@@ -1,7 +1,9 @@
 package org.academy.addon.common.mentalout.precision;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
@@ -9,6 +11,7 @@ import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.api.common.entitycontrol.MentalControlApi;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.LongSupplier;
@@ -55,8 +58,8 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            Invocation invocation,
-            LongSupplier worldGameTime
+            @Nullable Invocation invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         var execution = prepareNative(
                 program,
@@ -76,8 +79,8 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            Invocation invocation,
-            LongSupplier worldGameTime
+            @Nullable Invocation invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         var environment = new NativeEnvironment(runtimeView, targetResolver, nodeHandler);
         return new NativeExecution(
@@ -164,7 +167,7 @@ final class PrecisionProgramExecutionBridge {
         result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, _, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
             var env = frame.environment(NativeEnvironment.class).orElse(null);
-            if (env == null || !(env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player)) {
+            if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
                 return ProgramNodeStep.next("flow");
             }
             var targetObj = inputs.requireCompatible("target", ProgramValueTypes.ENTITY_REFERENCE).value();
@@ -172,9 +175,9 @@ final class PrecisionProgramExecutionBridge {
                 frame.stage(context, new ProgramActionTransaction.ProgramAction() {
                     @Override public void validate() {}
                     @Override public ProgramActionTransaction.Undo apply() {
-                        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        MentaloutEmpowermentRuntime
                                 .startCoordinated(player, living);
-                        return () -> org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        return () -> MentaloutEmpowermentRuntime
                                 .stop(player);
                     }
                 });
@@ -184,7 +187,7 @@ final class PrecisionProgramExecutionBridge {
         result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, _, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
             var env = frame.environment(NativeEnvironment.class).orElse(null);
-            if (env == null || !(env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player)) {
+            if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
                 return ProgramNodeStep.next("flow");
             }
             var rawValue = inputs.requireCompatible("subjects", ProgramValueTypes.ENTITY_SET).value();
@@ -197,9 +200,9 @@ final class PrecisionProgramExecutionBridge {
                 frame.stage(context, new ProgramActionTransaction.ProgramAction() {
                     @Override public void validate() {}
                     @Override public ProgramActionTransaction.Undo apply() {
-                        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        MentaloutEmpowermentRuntime
                                 .startWideArea(player, targets);
-                        return () -> org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        return () -> MentaloutEmpowermentRuntime
                                 .stop(player);
                     }
                 });
@@ -522,7 +525,7 @@ final class PrecisionProgramExecutionBridge {
 
             private static ProgramNodeStep selectedOutput(
                     PrecisionGraph.NodeKind kind,
-                    Object value
+                    @Nullable Object value
             ) {
                 return value == null ? ProgramNodeStep.data(Map.of()) : dataOutput(kind, value);
             }
@@ -558,12 +561,12 @@ final class PrecisionProgramExecutionBridge {
             }
 
             @Override
-            public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
                 return targetResolver.positionOf(entityReference);
             }
 
             @Override
-            public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
                 return targetResolver.lookDirectionOf(entityReference);
             }
 
@@ -633,12 +636,12 @@ final class PrecisionProgramExecutionBridge {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return targetResolver.positionOf(entityReference);
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return targetResolver.lookDirectionOf(entityReference);
         }
 
@@ -692,12 +695,12 @@ final class PrecisionProgramExecutionBridge {
         INSTANCE;
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 

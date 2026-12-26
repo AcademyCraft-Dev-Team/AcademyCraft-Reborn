@@ -1,58 +1,5 @@
 package org.academy.internal.common.world.entity.misaka;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.BreathAirGoal;
-import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaArcZapGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaCropGrazeGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaEscapeHazardGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaFollowGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaForageFoodGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaLivelyGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaNetworkWanderGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaPersonalityCombatGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaSleepInBedGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaSocialGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaStarveGuardGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaSwimAshoreGoal;
-import org.academy.internal.common.world.entity.misaka.ai.MisakaUnawakenedStrollGoal;
-import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
-import org.academy.internal.server.misaka.MisakaPanelSupport;
-import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
-import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
@@ -60,7 +7,51 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.BreathAirGoal;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.entity.misaka.ai.*;
+import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.common.world.item.FavorAdjustmentToolItem;
+import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.academy.internal.server.misaka.MisakaPanelSupport;
+import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
+import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -416,7 +407,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 || isStarving()
                 || isIncapacitated()
                 || isPassenger()
-                || getSleepingPos().filter(pos -> level().getBlockState(pos).is(net.minecraft.tags.BlockTags.BEDS)).isEmpty()) {
+                || getSleepingPos().filter(pos -> level().getBlockState(pos).is(BlockTags.BEDS)).isEmpty()) {
             stopSleeping();
         } else {
             setDeltaMovement(Vec3.ZERO);
@@ -431,7 +422,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         if (!level().isClientSide()) {
             setPersistenceRequired();
             MisakaSisterRosterSync.ensureRegistered(this);
-            org.academy.internal.server.misaka.MisakaLoadedSisterIndex.put(this);
+            MisakaLoadedSisterIndex.put(this);
         }
         MisakaVitalState.added(this);
     }
@@ -449,7 +440,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public final void die(DamageSource source) {
-        if (org.academy.api.server.entity.EntityExecutionService.isDeathCommit(this)) {
+        if (EntityExecutionService.isDeathCommit(this)) {
             super.die(source);
             return;
         }
@@ -459,7 +450,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     protected void tickDeath() {
-        if (org.academy.api.server.entity.EntityExecutionService.isTerminal(this)) {
+        if (EntityExecutionService.isTerminal(this)) {
             super.tickDeath();
             return;
         }
@@ -572,8 +563,8 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             ItemStack held = player.getItemInHand(hand);
             if (shouldClientRelayHandInteract(held)
                     || isIncapacitated() && MisakaFoodTraits.isTower(player.getOffhandItem())) {
-                org.misaka.MisakaNetworkClient.send(
-                        new org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket(
+                MisakaNetworkClient.send(
+                        new MisakaSisterHandInteractPacket(
                                 getUUID(), hand));
             }
             return handledWithoutItemClient();
@@ -595,7 +586,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         String name = serverPlayer.getGameProfile().name();
         ItemStack stack = player.getItemInHand(hand);
 
-        if (stack.getItem() instanceof org.academy.internal.common.world.item.FavorAdjustmentToolItem tool) {
+        if (stack.getItem() instanceof FavorAdjustmentToolItem tool) {
             tool.adjustFavor(serverPlayer, this, stack);
             return handledWithoutItem();
         }
@@ -756,7 +747,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     private static boolean shouldClientRelayHandInteract(ItemStack stack) {
-        if (stack.getItem() instanceof org.academy.internal.common.world.item.FavorAdjustmentToolItem) {
+        if (stack.getItem() instanceof FavorAdjustmentToolItem) {
             return true;
         }
         if (stack.isEmpty()) {
@@ -771,13 +762,13 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         return stack.is(Items.CAKE) || stack.get(DataComponents.FOOD) != null;
     }
 
-    public static java.util.Optional<MisakaSisterEntity> findAimedSister(Player player) {
+    public static Optional<MisakaSisterEntity> findAimedSister(Player player) {
         double range = player.entityInteractionRange();
         Vec3 from = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0f);
         Vec3 to = from.add(look.scale(range));
         var box = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
-        var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+        var hit = ProjectileUtil.getEntityHitResult(
                 player,
                 from,
                 to,
@@ -786,9 +777,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 range * range
         );
         if (hit != null && hit.getEntity() instanceof MisakaSisterEntity sister) {
-            return java.util.Optional.of(sister);
+            return Optional.of(sister);
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     public static boolean isPlayerAimingAtSister(Player player) {

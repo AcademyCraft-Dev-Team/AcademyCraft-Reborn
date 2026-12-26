@@ -1,6 +1,7 @@
 package org.academy.addon.common.mentalout.precision;
 
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,11 +64,11 @@ public record CompiledPrecisionProgram(
         );
     }
 
-    public PrecisionGraph.Edge input(int nodeId, int port) {
+    public PrecisionGraph.@Nullable Edge input(int nodeId, int port) {
         return inputs.get(new InputKey(nodeId, port));
     }
 
-    public Integer flowTarget(int nodeId, int outputPort) {
+    public @Nullable Integer flowTarget(int nodeId, int outputPort) {
         return flowTargets.get(new FlowKey(nodeId, outputPort));
     }
 
@@ -78,7 +79,7 @@ public record CompiledPrecisionProgram(
     }
 
     public record CompileResult(
-            CompiledPrecisionProgram program,
+            @Nullable CompiledPrecisionProgram program,
             PrecisionGraph.Diagnostic diagnostic,
             int nodeId,
             int port

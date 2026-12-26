@@ -1,36 +1,31 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramRuntime.Targets;
+import org.academy.api.common.entitycontrol.MentalPerceptionApi;
+import org.academy.api.common.entitycontrol.PerceptionDecision;
+import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.upgrade.StructureProvenance;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
-import org.academy.api.common.entitycontrol.PerceptionDecision;
-import org.academy.api.common.entitycontrol.MentalPerceptionApi;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramRuntime.Targets;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.StructureDynamics;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.common.structure.StructureSpaces;
+import org.academy.internal.common.erosion.ErosionFragment;
+import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalDouble;
+import java.util.*;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Counter.*;
@@ -92,7 +87,7 @@ public final class ServerProgramTargetResolver implements Targets {
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
@@ -100,7 +95,7 @@ public final class ServerProgramTargetResolver implements Targets {
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
@@ -167,7 +162,7 @@ public final class ServerProgramTargetResolver implements Targets {
 
     @Override
     public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
-                                                           java.util.function.Predicate<ProgramStructureReference> accepts) {
+                                                           Predicate<ProgramStructureReference> accepts) {
         try (var profile = ProgramQueryProfiling.begin(STRUCTURES_AROUND)) {
             var area = queryArea.get();
             var projected = canProject();
@@ -225,7 +220,7 @@ public final class ServerProgramTargetResolver implements Targets {
                 .isPresent());
     }
 
-    @Override public Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
+    @Override public Optional<StructureBlockSummary> structureContents(ProgramStructureReference reference) {
         try (var profile = ProgramQueryProfiling.begin(STRUCTURE_CONTENTS)) {
             if (!isStructureValid(reference)) { profile.count(UNAVAILABLE, 1); return Optional.empty(); }
             var result = StructureSpaces.resolve(level().getServer(), reference.reference()).filter(reference::matches)
@@ -235,12 +230,12 @@ public final class ServerProgramTargetResolver implements Targets {
         }
     }
 
-    @Override public Optional<org.academy.api.common.ability.program.ProgramStructureSource> structureSource(ProgramStructureReference reference) {
+    @Override public Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) {
         if (!isStructureValid(reference)
-                || !org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.healthy(level().getServer())) return Optional.empty();
-        var metadata = org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.metadata(level().getServer(), reference.reference());
-        return Optional.of(new org.academy.api.common.ability.program.ProgramStructureSource(metadata,
-                metadata.flatMap(org.academy.api.common.structure.upgrade.StructureProvenance.Metadata::ownerId)
+                || !LiveStructureProvenance.healthy(level().getServer())) return Optional.empty();
+        var metadata = LiveStructureProvenance.metadata(level().getServer(), reference.reference());
+        return Optional.of(new ProgramStructureSource(metadata,
+                metadata.flatMap(StructureProvenance.Metadata::ownerId)
                         .filter(player.getUUID()::equals).isPresent()));
     }
 
@@ -266,15 +261,15 @@ public final class ServerProgramTargetResolver implements Targets {
     }
 
     @Override
-    public List<?> entitiesAround(ProgramWorldPosition center, double radius, java.util.function.Predicate<Entity> accepts) {
+    public List<?> entitiesAround(ProgramWorldPosition center, double radius, Predicate<Entity> accepts) {
         try (var profile = ProgramQueryProfiling.begin(ENTITIES_AROUND)) {
             var area = queryArea.get();
             var projected = canProject();
             var origin = projected ? requireLoadedSameDimensionPosition(center) : requireLocalPosition(center, area);
             var boundedRadius = projected ? requireNonNegativeFinite(radius) : requireRange(radius, area);
             var localRadius = projected ? Math.min(boundedRadius, Math.max(ProjectedQuery.SEARCH_LIMIT, area.maximumRadius())) : boundedRadius;
-            int[] counts = profile.enabled() ? new int[2] : null;
-            var candidates = new java.util.ArrayList<Entity>(SpatialSelection.local(
+            var counts = profile.enabled() ? new int[2] : null;
+            var candidates = new ArrayList<Entity>(SpatialSelection.local(
                             player,
                             new AABB(origin, origin).inflate(localRadius),
                             accepts,
@@ -283,7 +278,7 @@ public final class ServerProgramTargetResolver implements Targets {
                                 var accepted = entity.isAlive()
                                     && !entity.isRemoved()
                                     && !entity.isSpectator()
-                                    && !(entity instanceof org.academy.internal.common.erosion.ErosionFragment)
+                                    && !(entity instanceof ErosionFragment)
                                     && perceives(entity)
                                     && !PvpSetting.shouldPrevent(player, entity)
                                     && isWithinRadius(origin, entity.position(), localRadius)
@@ -300,7 +295,7 @@ public final class ServerProgramTargetResolver implements Targets {
                             && entity.isAlive()
                             && !entity.isRemoved()
                             && !entity.isSpectator()
-                            && !(entity instanceof org.academy.internal.common.erosion.ErosionFragment)
+                            && !(entity instanceof ErosionFragment)
                             && accepts.test(entity)
                             && perceives(entity)
                             && !PvpSetting.shouldPrevent(player, entity)

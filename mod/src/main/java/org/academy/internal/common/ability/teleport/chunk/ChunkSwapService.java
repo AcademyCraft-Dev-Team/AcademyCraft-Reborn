@@ -1,21 +1,5 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
-import org.academy.internal.common.ability.teleport.TeleportDevices;
-import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
-import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
-import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
-import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.StructureTeleports;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.structure.teleport.StructureTeleportMath;
-import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -25,37 +9,46 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructurePose;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.spatial.SpatialTransferProtection;
-import org.academy.api.server.entity.EntityVitalTransfers;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.teleport.TeleportDevices;
+import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
+import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.academy.internal.common.ability.teleport.skills.lv5.ChunkLeap;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
+import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.teleport.StructureTeleportMath;
+import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid = org.academy.AcademyCraft.MOD_ID)
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ChunkSwapService {
 
     public static final int MAX_SWAP_CHUNKS = 9;
@@ -189,7 +182,7 @@ public final class ChunkSwapService {
 
         private final List<CompletableFuture<Void>> lightingTasks = new ArrayList<>();
 
-        private CompletableFuture<Void> lightingCompletion;
+        private @Nullable CompletableFuture<Void> lightingCompletion;
         private boolean structureFailure;
         private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
 
@@ -209,12 +202,12 @@ public final class ChunkSwapService {
 
     private static final List<ActiveSwap> ACTIVE_SWAPS = new ArrayList<>();
 
-    @net.neoforged.bus.api.SubscribeEvent
-    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
         var tick = event.getServer().getTickCount();
         drainCarrierResyncs(tick);
         if (ACTIVE_SWAPS.isEmpty()) return;
-        var deadline = net.minecraft.util.Util.getMillis() + SWAP_TIME_BUDGET_MS;
+        var deadline = Util.getMillis() + SWAP_TIME_BUDGET_MS;
         var iterator = ACTIVE_SWAPS.iterator();
         while (iterator.hasNext()) {
             var swap = iterator.next();
@@ -286,7 +279,7 @@ public final class ChunkSwapService {
             swap.carriedPlayers.addAll(result.playersMoved());
             swap.lightingTasks.add(result.lightingTask());
             swap.cursor++;
-            if (net.minecraft.util.Util.getMillis() >= deadline) return;
+            if (Util.getMillis() >= deadline) return;
         }
     }
 
@@ -304,7 +297,7 @@ public final class ChunkSwapService {
         }
     }
 
-    private record CarrierResync(ServerPlayer player, ResourceKey<net.minecraft.world.level.Level> dimension,
+    private record CarrierResync(ServerPlayer player, ResourceKey<Level> dimension,
                                  boolean resetCacheCenter, long dueTick) {
     }
 
@@ -501,7 +494,7 @@ public final class ChunkSwapService {
             return "chunk_leap.reason.entity_missing";
         }
         if (!target.getWorldBorder().isWithinBounds(column)
-                || !net.minecraft.world.level.Level.isInSpawnableBounds(column)
+                || !Level.isInSpawnableBounds(column)
                 || SpatialTransferProtection.isTeleportBlocked(player, subject)
                 || (subject.isPassenger() || subject.isVehicle())) {
             return "chunk_leap.reason.blocked";
@@ -521,20 +514,20 @@ public final class ChunkSwapService {
         return true;
     }
 
-    @net.neoforged.bus.api.SubscribeEvent
-    public static void onEntityTeleportLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+    @SubscribeEvent
+    public static void onEntityTeleportLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         var uuid = event.getEntity().getUUID();
         var owner = ENTITY_PRELOADS.get(uuid);
         if (owner != null) releaseEntityPreload(uuid, owner);
     }
 
-    @net.neoforged.bus.api.SubscribeEvent
+    @SubscribeEvent
     public static void onEntityTeleportStop(ServerStoppingEvent event) {
         ENTITY_PRELOADS.forEach(ChunkSwapService::releaseEntityPreload);
     }
 
     private static void commitStructureTeleport(ServerPlayer player, ChunkLeapPackets.EntityTeleportPacket packet,
-                                                ServerLevel level, BlockPos target, StructurePose structureRotation) {
+                                                ServerLevel level, BlockPos target, @Nullable StructurePose structureRotation) {
         if (player.isRemoved() || player.hasDisconnected()) return;
         if (packet.structure() != null) {
             var advertised = ChunkMapViewService.advertisedStructure(player, packet.structure());
@@ -560,7 +553,7 @@ public final class ChunkSwapService {
     }
 
     private static boolean teleportStructure(ServerPlayer player, ProgramStructureReference target,
-                                             Vec3 destinationCenter, StructurePose rotation) {
+                                             Vec3 destinationCenter, @Nullable StructurePose rotation) {
         if (!target.reference().dimension().equals(player.level().dimension().identifier())) return false;
         var request = new StructureTeleports.Request(target.reference(), target.runtimeId(), destinationCenter,
                 rotation);
@@ -654,14 +647,14 @@ public final class ChunkSwapService {
         }, () -> reportPreloadFailure(player));
     }
 
-    private static Vec3 landingPosition(ServerLevel level, net.minecraft.core.BlockPos target) {
+    private static Vec3 landingPosition(ServerLevel level, BlockPos target) {
         var surface = MapTileBuilder.visibleSurfaceY(level, target.getX(), target.getZ());
         var y = surface >= level.getMinY() ? surface + 1 : target.getY();
         return new Vec3(target.getX() + 0.5, y, target.getZ() + 0.5);
     }
 
     private static final class StreamedView {
-        private final ResourceKey<net.minecraft.world.level.Level> dimension;
+        private final ResourceKey<Level> dimension;
         private int minChunkX;
         private int minChunkZ;
         private int side;
@@ -670,7 +663,7 @@ public final class ChunkSwapService {
 
         private final Set<Integer> writtenSlots = new HashSet<>();
 
-        private StreamedView(ResourceKey<net.minecraft.world.level.Level> dimension, int cacheRadius) {
+        private StreamedView(ResourceKey<Level> dimension, int cacheRadius) {
             this.dimension = dimension;
             this.cacheRadius = cacheRadius;
         }
@@ -885,7 +878,7 @@ public final class ChunkSwapService {
         return count;
     }
 
-    static String validateSelections(ChunkLeapSelection source, ChunkLeapSelection target) {
+    static @Nullable String validateSelections(@Nullable ChunkLeapSelection source, @Nullable ChunkLeapSelection target) {
         if (source == null || target == null) return "chunk_leap.reason.invalid_region";
         if (source.isEmpty() || target.isEmpty()) return "chunk_leap.reason.invalid_region";
         if (source.count() > MAX_SWAP_CHUNKS) return "chunk_leap.reason.too_large";
@@ -898,8 +891,8 @@ public final class ChunkSwapService {
         return null;
     }
 
-    static String validate(ChunkLeapSelection source, ChunkLeapSelection target,
-                           net.minecraft.server.MinecraftServer server) {
+    static @Nullable String validate(ChunkLeapSelection source, ChunkLeapSelection target,
+                           MinecraftServer server) {
         var reason = validateSelections(source, target);
         if (reason != null) return reason;
         var levelA = server.getLevel(source.dimension());

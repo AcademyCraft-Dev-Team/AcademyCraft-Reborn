@@ -2,38 +2,39 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 
-import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
-import static org.academy.api.common.ability.program.ProgramPortDefinition.output;
-import static org.academy.api.common.ability.program.ProgramPortDefinition.requiredInput;
+import static org.academy.api.common.ability.program.ProgramPortDefinition.*;
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
 public final class ProgramFactorNodes {
     private static final Codec<VoidConfig> UNIT = MapCodec.unit(VoidConfig.INSTANCE).codec();
     private static final Codec<String> NAME = Codec.STRING.fieldOf("name").codec();
     private static final Codec<String> TARGET_KIND = Codec.STRING.validate(kind -> switch (kind) {
-        case "any", "entity", "block", "structure" -> com.mojang.serialization.DataResult.success(kind);
-        default -> com.mojang.serialization.DataResult.error(() -> "Unknown factor target kind");
+        case "any", "entity", "block", "structure" -> DataResult.success(kind);
+        default -> DataResult.error(() -> "Unknown factor target kind");
     }).optionalFieldOf("kind").xmap(value -> value.orElse("any"), Optional::of).codec();
     private static final Codec<String> SKILL = Codec.STRING.validate(name ->
-            Identifier.tryParse(name) != null ? com.mojang.serialization.DataResult.success(name)
-                    : com.mojang.serialization.DataResult.error(() -> "Invalid skill identifier")).fieldOf("skill").codec();
+            Identifier.tryParse(name) != null ? DataResult.success(name)
+                    : DataResult.error(() -> "Invalid skill identifier")).fieldOf("skill").codec();
 
     private static final List<Entry<?>> ENTRIES = List.of(
 
@@ -103,7 +104,7 @@ public final class ProgramFactorNodes {
                             requiredInput("true_value", FACTOR), requiredInput("false_value", FACTOR)),
                             output("value", FACTOR)),
                     (context, config, inputs) -> data(factor(inputs,
-                            (Boolean) inputs.require("condition", BOOLEAN).value() ? "true_value" : "false_value"))),
+                            selectedPort((Boolean) inputs.require("condition", BOOLEAN).value())))),
             variable("query/factor_variable", false, false, false),
             variable("query/factor_shared_variable", true, false, false),
             variable("action/factor_variable_set", false, true, false),
@@ -269,6 +270,10 @@ public final class ProgramFactorNodes {
         return new ProgramPortDefinition(port, FLOW, false, 1);
     }
 
+    static String selectedPort(boolean condition) {
+        return condition ? "true_value" : "false_value";
+    }
+
     private static ProgramFactor factor(ProgramInputView inputs, String port) {
         return (ProgramFactor) inputs.requireCompatible(port, FACTOR).value();
     }
@@ -310,7 +315,7 @@ public final class ProgramFactorNodes {
 
     private static ProgramNodeStep nearest(ProgramVmContext context, String kind, ProgramInputView inputs, boolean ray) {
         var candidates = measured(context, kind, inputs, ray, true);
-        return data(candidates.stream().min(java.util.Comparator.comparingDouble(Measured::distance))
+        return data(candidates.stream().min(Comparator.comparingDouble(Measured::distance))
                 .map(Measured::factor).orElse(ProgramFactor.Empty.INSTANCE));
     }
 
@@ -321,7 +326,7 @@ public final class ProgramFactorNodes {
             if (ray) inputs.add(requiredInput("direction", VECTOR));
             return schema(inputs, output("result", FACTOR_COLLECTION));
         }, ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, kind, inputs) -> {
-            var order = java.util.Comparator.comparingDouble(Measured::distance);
+            var order = Comparator.comparingDouble(Measured::distance);
             if (inputs.first("descending").map(value -> (boolean) value.value()).orElse(false)) order = order.reversed();
             return result(new ProgramFactor.Collection(measured(context, kind, inputs, ray, false).stream().sorted(order)
                     .map(Measured::factor).toList()));
@@ -396,10 +401,10 @@ public final class ProgramFactorNodes {
         return ProgramNodeStep.data(Map.of("result", new ProgramValue<>(FACTOR_COLLECTION, value)));
     }
 
-    private enum TemplateFactor implements net.minecraft.util.StringRepresentable {
+    private enum TemplateFactor implements StringRepresentable {
         BLOCK("block"), POSITION("position"), ENTITIES("entities");
 
-        static final Codec<TemplateFactor> CODEC = net.minecraft.util.StringRepresentable
+        static final Codec<TemplateFactor> CODEC = StringRepresentable
                 .fromEnum(TemplateFactor::values).fieldOf("kind").codec();
         private final String name;
 
@@ -486,7 +491,7 @@ public final class ProgramFactorNodes {
                     if (factor instanceof ProgramFactor.Entity ref && node.getNamespace().equals(AcademyCraft.MOD_ID)
                             && projectedAction(node.getPath())) {
                         var candidate = findEntity(actor, ref.id());
-                        if (candidate != null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)
+                        if (candidate != null && ProgramSpacePolicy.canProject(actor)
                                 && (candidate.level() != actor.level() || !ProgramReach.action(actor).contains(candidate.position()))
                                 && candidate.level() instanceof ServerLevel targetLevel) {
                             var projection = ProgramProjection.targetAny(actor, targetLevel, candidate.position(), candidate);
@@ -506,7 +511,7 @@ public final class ProgramFactorNodes {
                     }
                     var entity = findEntity(actor, require(factor, ProgramFactor.Entity.class).id());
                     if (entity == null || entity.isRemoved() || (this == LIVING
-                            && !(entity instanceof net.minecraft.world.entity.LivingEntity))) {
+                            && !(entity instanceof LivingEntity))) {
                         throw new IllegalArgumentException("Factor entity is unavailable in this dimension");
                     }
                     yield entity;
@@ -521,10 +526,10 @@ public final class ProgramFactorNodes {
             };
         }
 
-        private static Entity findEntity(ServerPlayer actor, java.util.UUID id) {
+        private static @Nullable Entity findEntity(ServerPlayer actor, UUID id) {
             var local = actor.level().getEntity(id);
             if (local != null) return local;
-            if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)) return null;
+            if (!ProgramSpacePolicy.canProject(actor)) return null;
             for (var other : actor.level().getServer().getAllLevels()) {
                 if (other == actor.level()) continue;
                 var candidate = other.getEntity(id);
@@ -599,7 +604,7 @@ public final class ProgramFactorNodes {
         }
 
         public JsonObject encodeDefault() {
-            return configurationCodec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, defaultValue)
+            return configurationCodec.encodeStart(JsonOps.INSTANCE, defaultValue)
                     .getOrThrow().getAsJsonObject();
         }
 

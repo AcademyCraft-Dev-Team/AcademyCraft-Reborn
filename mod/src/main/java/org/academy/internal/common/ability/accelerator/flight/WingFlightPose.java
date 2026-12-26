@@ -1,13 +1,11 @@
 package org.academy.internal.common.ability.accelerator.flight;
 
-import org.academy.api.common.ability.WingPose;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.WingPose;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Synchronizes wing-flight animation state. Fast flight reuses the vanilla compact
@@ -21,7 +19,7 @@ public final class WingFlightPose {
     private WingFlightPose() {
     }
 
-    public static boolean isBoosting(long now, Long lastBoostTick) {
+    public static boolean isBoosting(long now, @Nullable Long lastBoostTick) {
         return lastBoostTick != null
                 && now >= lastBoostTick
                 && now - lastBoostTick <= BOOST_GRACE_TICKS;

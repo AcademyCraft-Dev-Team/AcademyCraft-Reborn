@@ -6,6 +6,7 @@ import org.gradle.api.file.DuplicatesStrategy
 plugins {
     alias(libs.plugins.idea)
     alias(libs.plugins.java.library)
+    `java-test-fixtures`
 }
 
 base {
@@ -62,6 +63,8 @@ val supportedPlatform = family in setOf("windows", "linux", "macos", "android")
 dependencies {
     api(libs.lwjgl.freetype)
     compileOnly(libs.jspecify)
+    testCompileOnly(libs.jspecify)
+    testFixturesCompileOnly(libs.jspecify)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

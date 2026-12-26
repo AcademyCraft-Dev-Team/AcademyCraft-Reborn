@@ -1,9 +1,8 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -11,6 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureDirectControl {
     private static final Map<StructureRef, Lease> LEASES = new HashMap<>();
@@ -135,7 +136,7 @@ public final class StructureDirectControl {
                 if (!(actor.level() instanceof ServerLevel host) || host.getServer() != server) continue;
                 var lease = LEASES.get(reference);
                 if (lease == null) { ACTORS.remove(reference); continue; }
-                boolean disconnected = actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected();
+                boolean disconnected = actor instanceof ServerPlayer player && player.hasDisconnected();
                 if (actorLeaseEnded(actor.isAlive(), actor.isRemoved(), disconnected,
                         reference.dimension().equals(host.dimension().identifier()))) {
                     release(reference, lease.controlId());

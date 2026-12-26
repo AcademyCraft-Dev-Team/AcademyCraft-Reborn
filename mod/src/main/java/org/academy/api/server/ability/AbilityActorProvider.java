@@ -1,11 +1,12 @@
 package org.academy.api.server.ability;
 
-import org.academy.AcademyServices;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyServices;
 import org.academy.api.common.ability.AbilityActorState;
+import org.jspecify.annotations.Nullable;
 
 public interface AbilityActorProvider {
-    @org.jspecify.annotations.Nullable AbilityActorState state(LivingEntity actor);
+    @Nullable AbilityActorState state(LivingEntity actor);
     void setState(LivingEntity actor, AbilityActorState state);
     default void changed(LivingEntity actor) {}
     default boolean canAct(LivingEntity actor) { return actor.isAlive() && !actor.isSleeping(); }

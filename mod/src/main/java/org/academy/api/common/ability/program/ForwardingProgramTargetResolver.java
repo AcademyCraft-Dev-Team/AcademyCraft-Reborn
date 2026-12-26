@@ -1,8 +1,14 @@
 package org.academy.api.common.ability.program;
 
+import net.minecraft.world.entity.Entity;
+import org.academy.api.common.structure.StructureBlockSummary;
+import org.academy.api.common.structure.StructureDynamics;
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Predicate;
 
 public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
     ProgramTargetResolver targetResolver();
@@ -15,25 +21,25 @@ public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
         return targetResolver().structuresAround(center, radius);
     }
     @Override default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
-                                                                      java.util.function.Predicate<ProgramStructureReference> accepts) {
+                                                                      Predicate<ProgramStructureReference> accepts) {
         return targetResolver().structuresAround(center, radius, accepts);
     }
     @Override default OptionalDouble structureDistanceTo(ProgramStructureReference reference, ProgramWorldPosition point) {
         return targetResolver().structureDistanceTo(reference, point);
     }
     @Override default boolean isStructureValid(ProgramStructureReference reference) { return targetResolver().isStructureValid(reference); }
-    @Override default Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
+    @Override default Optional<StructureBlockSummary> structureContents(ProgramStructureReference reference) {
         return targetResolver().structureContents(reference);
     }
     @Override default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) { return targetResolver().structureSource(reference); }
-    @Override default Optional<org.academy.api.common.structure.StructureDynamics.State> structureMotion(ProgramStructureReference reference) {
+    @Override default Optional<StructureDynamics.State> structureMotion(ProgramStructureReference reference) {
         return targetResolver().structureMotion(reference);
     }
-    @Override default Optional<ProgramWorldPosition> positionOf(Object entity) { return targetResolver().positionOf(entity); }
-    @Override default Optional<ProgramWorldPosition> positionOf(Object entity, ProgramEntityPositionAnchor anchor) {
+    @Override default Optional<ProgramWorldPosition> positionOf(@Nullable Object entity) { return targetResolver().positionOf(entity); }
+    @Override default Optional<ProgramWorldPosition> positionOf(@Nullable Object entity, ProgramEntityPositionAnchor anchor) {
         return targetResolver().positionOf(entity, anchor);
     }
-    @Override default Optional<ProgramDirection> lookDirectionOf(Object entity) { return targetResolver().lookDirectionOf(entity); }
+    @Override default Optional<ProgramDirection> lookDirectionOf(@Nullable Object entity) { return targetResolver().lookDirectionOf(entity); }
     @Override default Optional<ProgramVector> motionOf(Object entity) { return targetResolver().motionOf(entity); }
     @Override default Optional<ProgramDirection> movementDirectionOf(Object entity) { return targetResolver().movementDirectionOf(entity); }
     @Override default OptionalDouble heightOf(Object entity) { return targetResolver().heightOf(entity); }
@@ -41,7 +47,7 @@ public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
         return targetResolver().entitiesAround(center, radius);
     }
     @Override default List<?> entitiesAround(ProgramWorldPosition center, double radius,
-                                             java.util.function.Predicate<net.minecraft.world.entity.Entity> accepts) {
+                                             Predicate<Entity> accepts) {
         return targetResolver().entitiesAround(center, radius, accepts);
     }
     @Override default Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) {

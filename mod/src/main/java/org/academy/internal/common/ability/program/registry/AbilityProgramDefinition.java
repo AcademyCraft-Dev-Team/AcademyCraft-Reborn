@@ -1,23 +1,21 @@
 package org.academy.internal.common.ability.program.registry;
 
+import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramGroupAction;
 import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
-import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
-import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.profiler.AcademyProfiler;
+import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 public final class AbilityProgramDefinition {
     private final Identifier category;
@@ -89,7 +87,7 @@ public final class AbilityProgramDefinition {
                 throw new IllegalArgumentException("Editor catalog is missing common node " + id);
             }
         });
-        var factorTypes = new java.util.HashMap<>(this.categoryNodeTypes);
+        var factorTypes = new HashMap<>(this.categoryNodeTypes);
         for (var entry : editorCatalog.entries()) {
             if (entry.type() instanceof ProgramFactorCatalog.Adapter<?> || entry.type() instanceof ProgramGroupAction<?>) {
                 factorTypes.put(entry.id(), entry.type());
@@ -112,7 +110,7 @@ public final class AbilityProgramDefinition {
                     return registration == null ? null : registration.executor();
                 }
         );
-        var factorExecutors = new java.util.HashMap<Identifier, ProgramNodeExecutor<?>>();
+        var factorExecutors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
         for (var entry : categoryAndFactorTypes.entrySet()) {
             var type = entry.getValue();
             if (!(type instanceof ProgramFactorCatalog.Adapter<?>) && !(type instanceof ProgramGroupAction<?>)) continue;
@@ -126,7 +124,7 @@ public final class AbilityProgramDefinition {
         executors = ProgramExecutorLookup.firstOf(Map.copyOf(factorExecutors)::get, originalExecutors);
     }
 
-    private static boolean hasEditorType(ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
+    private static boolean hasEditorType(@Nullable ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
         if (editor instanceof ProgramGroupAction<?> group) return hasEditorType(group.original(), declared);
         return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
     }

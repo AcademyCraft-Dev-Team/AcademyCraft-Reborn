@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -564,8 +565,8 @@ class AcceleratorProgramExecutionBridgeTest {
         @Override
         public StructureOperation moveStructure(
                 ProgramStructureControl control,
-                ProgramWorldPosition target,
-                ProgramStructureAnchor anchor,
+                @Nullable ProgramWorldPosition target,
+                @Nullable ProgramStructureAnchor anchor,
                 double seconds
         ) {
             return StructureOperation.unavailable("not_used_by_this_fixture");
@@ -574,7 +575,7 @@ class AcceleratorProgramExecutionBridgeTest {
         @Override
         public StructureOperation rotateStructure(
                 ProgramStructureControl control,
-                ProgramStructurePose pose
+                @Nullable ProgramStructurePose pose
         ) {
             return StructureOperation.unavailable("not_used_by_this_fixture");
         }
@@ -596,7 +597,7 @@ class AcceleratorProgramExecutionBridgeTest {
         @Override
         public StructureOperation staticizeStructure(
                 ProgramStructureReference structure,
-                ProgramBlockPosition target
+                @Nullable ProgramBlockPosition target
         ) {
             return StructureOperation.unavailable("not_used_by_this_fixture");
         }

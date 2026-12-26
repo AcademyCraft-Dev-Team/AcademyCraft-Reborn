@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.misaka.MisakaRelayAccess;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -14,7 +15,7 @@ public final class SatelliteMisakaRelayAccess implements MisakaRelayAccess {
     }
 
     @Override
-    public boolean grantsAccess(ServerLevel level, BlockPos samplePos, UUID networkId) {
+    public boolean grantsAccess(@Nullable ServerLevel level, BlockPos samplePos, UUID networkId) {
         if (level == null || networkId == null) {
             return false;
         }

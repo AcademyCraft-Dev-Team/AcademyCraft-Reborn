@@ -464,8 +464,9 @@ class AbilityInfoHud private constructor() {
             }
 
             addCombatStatus(HudLayout.Region.AEROMANIP_CHARGE, AeromanipChargeHud::laminarStatus)
-            addCombatStatus(HudLayout.Region.DARKMATTER_COMBAT) {
-                ClientAddonHooks.combatStatus(HudLayout.Region.DARKMATTER_COMBAT.configKey)
+            val darkmatter = HudLayout.Region.DARKMATTER_COMBAT
+            if (ClientAddonHooks.hasCombatStatus(darkmatter.configKey)) {
+                addCombatStatus(darkmatter) { ClientAddonHooks.combatStatus(darkmatter.configKey) }
             }
 
             val wheelBase = HudLayout.Region.SKILL_WHEEL.baseRect()

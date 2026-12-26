@@ -1,6 +1,7 @@
 package org.academy.internal.client.render.erosion;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -11,15 +12,23 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.common.geometry.EntityMaterialProfiles;
+import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.geometry.MaterialHeat;
+import org.academy.internal.client.render.entitycut.EntitySnapshotCapture;
 import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
+import org.academy.internal.common.erosion.BeamErosion;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.erosion.ZombieErosion;
+import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,11 +36,11 @@ import java.util.WeakHashMap;
 
 public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragment, ErosionFragmentRenderer.State> {
     private static final Identifier SKIN = Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
-    record Surface(ErosionFragment.Piece piece, TextureAtlasSprite sprite, TextureAtlasSprite charred, TextureAtlasSprite molten) {}
+    record Surface(ErosionFragment.Piece piece, @Nullable TextureAtlasSprite sprite, @Nullable TextureAtlasSprite charred, @Nullable TextureAtlasSprite molten) {}
     private static final class FrozenBody {
         final List<MaterialSurface.FrozenFace> faces;
         final EntityVisualSnapshot original;
-        EntityVisualSnapshot cold;
+        @Nullable EntityVisualSnapshot cold;
         FrozenBody(List<MaterialSurface.FrozenFace> faces, EntityVisualSnapshot original) {
             this.faces = faces;
             this.original = original;
@@ -40,7 +49,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             if (cold != null) return cold;
             var mesh = MaterialSurface.shade(faces, piece.grid(), now);
             var result = new EntityVisualSnapshot(mesh, original.materials(), Vec3.ZERO, 0);
-            if (now >= piece.grid().heat().lastTick() + org.academy.api.common.geometry.MaterialHeat.LIFETIME) cold = result;
+            if (now >= piece.grid().heat().lastTick() + MaterialHeat.LIFETIME) cold = result;
             return result;
         }
     }
@@ -68,15 +77,15 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
                     var source = p.source().get();
                     var actor = level.getEntity(source.entity());
                     if (actor == null) {
-                        actor = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(source.type())
-                                .map(t -> t.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD)).orElse(null);
+                        actor = BuiltInRegistries.ENTITY_TYPE.getOptional(source.type())
+                                .map(t -> t.create(level, EntitySpawnReason.LOAD)).orElse(null);
                         if (actor != null) {
 
                             actor.setId(-entity.getId());
                         }
                     }
                     if (actor instanceof LivingEntity living) {
-                        var snap = org.academy.internal.client.render.entitycut.EntitySnapshotCapture.custom(living,partialTick)
+                        var snap = EntitySnapshotCapture.custom(living,partialTick)
                                 .or(() -> new VanillaEntitySnapshot().capture(living,partialTick,false));
                         if (snap.isPresent()) {
                             var frame = LivingErosion.Frame.of(living,partialTick);
@@ -91,8 +100,8 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             }
             var sprite = p.bodyPart() < 0 ? models.getParticleMaterial(p.material(), level, entity.blockPosition()).sprite() : null;
             state.surfaces.add(new Surface(p, sprite,
-                    sprite == null ? null : ThermalFinish.sprite(org.academy.api.common.geometry.MaterialGrid.Finish.CHARRED, level, entity.blockPosition()),
-                    sprite == null ? null : ThermalFinish.sprite(org.academy.api.common.geometry.MaterialGrid.Finish.MOLTEN, level, entity.blockPosition())));
+                    sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, level, entity.blockPosition()),
+                    sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, entity.blockPosition())));
         }
     }
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector output, CameraRenderState camera) {
@@ -100,7 +109,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             var piece = body.piece();
             poses.pushPose();
             poses.translate(piece.offset().x,piece.offset().y,piece.offset().z);
-            poses.rotate(new org.joml.Quaternionf(piece.rotation()));
+            poses.rotate(new Quaternionf(piece.rotation()));
             poses.scale((float)piece.size().x,(float)piece.size().y,(float)piece.size().z);
             MaterialSurface.submit(body.mesh(), poses, output);
             poses.popPose();
@@ -109,7 +118,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             var piece = surface.piece;
             poses.pushPose();
             poses.translate(piece.offset().x, piece.offset().y, piece.offset().z);
-            poses.rotate(new org.joml.Quaternionf(piece.rotation()));
+            poses.rotate(new Quaternionf(piece.rotation()));
             poses.scale((float)piece.size().x,(float)piece.size().y,(float)piece.size().z);
             var sprite = surface.sprite;
             output.submitCustomGeometry(poses, RenderTypes.entityCutout(sprite == null ? SKIN : TextureAtlas.LOCATION_BLOCKS), (pose, buffer) -> {
@@ -124,12 +133,12 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
     }
 
     static void drawBlock(Surface surface, double now, int light, PoseStack.Pose pose,
-                          com.mojang.blaze3d.vertex.VertexConsumer buffer) {
+                          VertexConsumer buffer) {
         var piece = surface.piece();
-        for (var face : piece.grid().thermalFaces(org.academy.internal.common.erosion.BeamErosion.original(piece.material()))) {
+        for (var face : piece.grid().thermalFaces(BeamErosion.original(piece.material()))) {
             var dir = face.normal();
             var heat = piece.grid().heat().at(face.a().lerp(face.c(), .5), now);
-            var skin = face.finish() == org.academy.api.common.geometry.MaterialGrid.Finish.ORIGINAL
+            var skin = face.finish() == MaterialGrid.Finish.ORIGINAL
                     ? surface.sprite() : heat > .06f ? surface.molten() : surface.charred();
             for (var v : face.vertices()) {
                 float u = (float)(dir.getStepX() != 0 ? v.z : v.x);

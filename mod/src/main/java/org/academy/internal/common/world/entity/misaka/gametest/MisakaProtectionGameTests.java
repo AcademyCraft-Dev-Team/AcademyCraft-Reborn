@@ -34,6 +34,7 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,7 @@ import java.util.Map;
 @EventBusSubscriber
 public final class MisakaProtectionGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("misaka_protection_function");
-    private static MisakaSisterEntity attackedDuringEvent;
+    private static @Nullable MisakaSisterEntity attackedDuringEvent;
 
     private MisakaProtectionGameTests() {}
 

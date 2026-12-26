@@ -2,6 +2,7 @@ package org.academy.addon.client.mentalout;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState.HandRenderSelection;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.entity.HumanoidArm;
@@ -17,7 +18,7 @@ public final class ControlledItemInHandRendererBridge {
         var client = Minecraft.getInstance();
         if (!client.options.getCameraType().isFirstPerson()) return;
         var renderer = client.getEntityRenderDispatcher().getRenderer(player);
-        if (!(renderer.createRenderState(player, partialTick) instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar)) return;
+        if (!(renderer.createRenderState(player, partialTick) instanceof AvatarRenderState avatar)) return;
         state.avatarRenderState = avatar;
         var hands = state.firstPersonHandsAndItems;
         hands.mainHandItem = view.selectedItem();

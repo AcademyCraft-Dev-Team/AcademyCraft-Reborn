@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSourceInfo;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -328,7 +329,7 @@ public final class VectorExternalAttackClassifier {
                 : Vec3.ZERO;
     }
 
-    private static boolean isFinite(Vec3 value) {
+    private static boolean isFinite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

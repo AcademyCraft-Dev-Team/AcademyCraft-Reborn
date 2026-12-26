@@ -13,6 +13,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber
 public final class VectorExternalInterceptionService {
@@ -147,7 +148,7 @@ public final class VectorExternalInterceptionService {
         VectorCompatibilityDiagnostics.record(attack, "no_vector_defense");
     }
 
-    public static boolean tryFullReflection(VectorAttackDescriptor attack) {
+    public static boolean tryFullReflection(@Nullable VectorAttackDescriptor attack) {
         if (attack == null) return false;
         var defender = attack.defender();
         if (!VectorReflection.Server.isActive(defender)) return false;
@@ -239,7 +240,7 @@ public final class VectorExternalInterceptionService {
         VectorReflection.Server.maintainProtection(defender);
     }
 
-    public static boolean tryFullRefraction(VectorAttackDescriptor attack) {
+    public static boolean tryFullRefraction(@Nullable VectorAttackDescriptor attack) {
         if (attack == null) return false;
         var defender = attack.defender();
         if (!VectorDeviation.Server.isActive(defender)

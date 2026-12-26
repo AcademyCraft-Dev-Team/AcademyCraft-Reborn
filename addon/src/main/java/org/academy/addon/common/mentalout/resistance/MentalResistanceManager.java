@@ -16,6 +16,7 @@ import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
 import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.api.common.entitycontrol.MentalControlTags;
 import org.academy.api.common.entitycontrol.MentalImmunity;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -242,7 +243,7 @@ public final class MentalResistanceManager {
         }
     }
 
-    private static LivingEntity findSubject(MinecraftServer server, UUID subjectId) {
+    private static @Nullable LivingEntity findSubject(MinecraftServer server, UUID subjectId) {
         for (var level : server.getAllLevels()) {
             if (level.getEntity(subjectId) instanceof LivingEntity subject) return subject;
         }

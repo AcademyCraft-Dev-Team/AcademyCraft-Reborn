@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class ImaginaryDistrictVisibility {
-    private static final ThreadLocal<ChunkView> CHUNK_VIEW = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ChunkView> CHUNK_VIEW = new ThreadLocal<>();
 
     private ImaginaryDistrictVisibility() {
     }

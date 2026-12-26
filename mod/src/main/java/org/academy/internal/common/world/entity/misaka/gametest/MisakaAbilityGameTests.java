@@ -18,6 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.ability.*;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -126,7 +127,7 @@ public final class MisakaAbilityGameTests {
             var forced = new ArrayList<net.minecraft.world.level.ChunkPos>();
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
                 var chunk = new net.minecraft.world.level.ChunkPos(center.x() + x, center.z() + z);
-                if (level.setChunkForced(chunk.x(), chunk.z(), true)) {
+                if (GameTestData.forceTickingChunk(level, chunk)) {
                     forced.add(chunk);
                 }
             }

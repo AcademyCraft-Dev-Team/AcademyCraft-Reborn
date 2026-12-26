@@ -7,11 +7,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.academy.AcademyCraft;
-import org.academy.addon.common.mentalout.control.MentalControlMemory;
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.registry.AddonSkills;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.addon.server.ability.mentalout.MentaloutEffects;
+import org.academy.api.common.ability.program.ProgramRuntime.Projection;
 import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +18,7 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static org.academy.AcademyServices.COMBAT;
@@ -42,9 +42,9 @@ public final class MentalControlRuntime {
         var controller = request.controller();
         var subject = request.subject();
         var server = controller.level().getServer();
-        var projection = controller.level() != subject.level() && subject.level() instanceof net.minecraft.server.level.ServerLevel level
-                && (request.source().equals(org.academy.AcademyCraft.academy("precision_operation"))
-                || org.academy.addon.server.ability.mentalout.MentaloutEffects.inProgram(controller))
+        var projection = controller.level() != subject.level() && subject.level() instanceof ServerLevel level
+                && (request.source().equals(AcademyCraft.academy("precision_operation"))
+                || MentaloutEffects.inProgram(controller))
                 ? PROGRAM_RUNTIME.target(controller, level, subject.position(), subject) : null;
         if (server == null || subject.level().getServer() != server || controller.level() != subject.level() && projection == null
                 && !GroupControlRuntime.ownsWorkScope(controller.getUUID(), subject.getUUID(), request.scopeId())) {
@@ -1758,8 +1758,8 @@ public final class MentalControlRuntime {
         private final UUID id;
         private final Set<ControlDomain> requestedDomains;
         private final AtomicBoolean closed = new AtomicBoolean();
-        private volatile ControlFailureReason failureReason;
-        private volatile ControlState terminalState;
+        private volatile @Nullable ControlFailureReason failureReason;
+        private volatile @Nullable ControlState terminalState;
 
         private RuntimeHandle(MinecraftServer server, UUID id, Set<ControlDomain> requestedDomains) {
             this.server = new WeakReference<>(server);
@@ -2136,7 +2136,7 @@ public final class MentalControlRuntime {
             return removeAll(Set.copyOf(leasesBySubject.getOrDefault(subjectId, Set.of())));
         }
 
-        synchronized RemovalResult removeBySubject(UUID subjectId, java.util.function.Predicate<LeaseRecord> filter) {
+        synchronized RemovalResult removeBySubject(UUID subjectId, Predicate<LeaseRecord> filter) {
             var matching = new HashSet<UUID>();
             for (var id : leasesBySubject.getOrDefault(subjectId, Set.of())) {
                 var lease = leases.get(id);

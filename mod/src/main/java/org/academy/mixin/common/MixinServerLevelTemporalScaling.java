@@ -16,6 +16,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalDimensionClock;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.academy.internal.server.time.TemporalRuntime;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +34,7 @@ import java.util.function.BiConsumer;
 @Mixin(value = ServerLevel.class, priority = 1900)
 public abstract class MixinServerLevelTemporalScaling {
     @Unique
-    private static TemporalRuntime.EntityTickHook academy$entityTickHook;
+    private static TemporalRuntime.@Nullable EntityTickHook academy$entityTickHook;
 
     @Shadow
     protected abstract void tickTime();

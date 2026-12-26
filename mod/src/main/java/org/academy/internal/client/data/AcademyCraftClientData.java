@@ -10,6 +10,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import org.misaka.MisakaNetwork;
 
 import java.util.List;
 import java.util.Set;
@@ -36,5 +37,6 @@ public final class AcademyCraftClientData {
         ));
         builder.add(RecipeProvider.asBootstrap(AcademyCraftRecipeProvider::new));
         event.getDefaultPackGenerator().createReloadableRegistryObjects(builder);
+        MisakaNetwork.shutdownExecutorService();
     }
 }

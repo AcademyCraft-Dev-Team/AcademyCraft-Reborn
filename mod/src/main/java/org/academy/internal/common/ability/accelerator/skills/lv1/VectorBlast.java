@@ -11,9 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -27,11 +24,11 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.HostileTargets;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -39,8 +36,11 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.ability.HostileTargets;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -51,6 +51,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class VectorBlast extends Skill {
     private static final String BLAST_STACK_GROUP = "vector_blast:blast";
@@ -187,8 +188,8 @@ public final class VectorBlast extends Skill {
         }
 
         public static void fire(LivingEntity player, ServerLevel level, int milestone, double rangeScale,
-                                float power, java.util.function.Predicate<LivingEntity> hostile,
-                                java.util.function.Predicate<LivingEntity> movable) {
+                                float power, Predicate<LivingEntity> hostile,
+                                Predicate<LivingEntity> movable) {
             var skill = Skills.VECTOR_BLAST.get();
             var origin = player.getEyePosition();
             var direction = player.getLookAngle();

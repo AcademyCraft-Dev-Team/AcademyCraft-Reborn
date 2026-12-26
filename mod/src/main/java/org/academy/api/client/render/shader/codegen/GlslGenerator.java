@@ -6,6 +6,7 @@ import org.academy.api.client.render.graph.type.Curve;
 import org.academy.api.client.render.graph.type.Gradient;
 import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.shader.pipeline.SamplerBinding;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -224,12 +225,12 @@ public final class GlslGenerator {
         }
 
         @Override
-        public Curve curve(String parameterId) {
+        public @Nullable Curve curve(String parameterId) {
             return curves.get(parameterId);
         }
 
         @Override
-        public Gradient gradient(String parameterId) {
+        public @Nullable Gradient gradient(String parameterId) {
             return gradients.get(parameterId);
         }
 

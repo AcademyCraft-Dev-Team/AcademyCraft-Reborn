@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.Level;
 import org.academy.internal.client.renderer.item.MisakaTowerRenderer;
 import org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.function.Consumer;
@@ -40,7 +42,7 @@ public final class MisakaTowerItem extends Item implements GeoItem {
     public InteractionResult interactLivingEntity(
             ItemStack stack,
             Player player,
-            net.minecraft.world.entity.LivingEntity target,
+            LivingEntity target,
             InteractionHand hand
     ) {
         if (!(target instanceof MisakaSisterEntity sister)) {
@@ -71,7 +73,7 @@ public final class MisakaTowerItem extends Item implements GeoItem {
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
         consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
+            private @Nullable GeoItemRenderer<?> renderer;
 
             @Override
             public GeoItemRenderer<?> getGeoItemRenderer() {

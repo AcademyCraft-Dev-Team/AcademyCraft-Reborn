@@ -1,23 +1,30 @@
 package org.academy.internal.common.world.damagesource;
 
-import org.academy.api.common.damage.DamageComposition;
-import org.academy.api.server.damage.HealthDamageObservations;
-import org.academy.api.server.entity.VitalSuppressionService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.gameevent.GameEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.entity.VitalSuppressionService;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.server.damage.HealthLossGuards;
+import org.jspecify.annotations.Nullable;
 
 public final class CTAEntityActuallyHurt {
     private static final float EPSILON = 0.05f;
@@ -41,7 +48,7 @@ public final class CTAEntityActuallyHurt {
         new CTAEntityActuallyHurt(entity).actuallyHurt(source, health + 1.0f, true);
     }
 
-    private static ServerPlayer resolveOwnerPlayer(DamageSource source) {
+    private static @Nullable ServerPlayer resolveOwnerPlayer(DamageSource source) {
         return PvpSetting.resolveAttacker(source);
     }
 
@@ -72,13 +79,13 @@ public final class CTAEntityActuallyHurt {
             if (notifyCustomHurt) {
                 TrueDamageCompatibility.notifyCustomHurt(entity, level, source, amplified);
             }
-            if (notifyCustomHurt && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
-                amplified = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, amplified);
+            if (notifyCustomHurt && ActorVectorReflection.active(entity)) {
+                amplified = ActorVectorReflection.intercept(entity, source, amplified);
             }
-            if (notifyCustomHurt && entity instanceof net.minecraft.server.level.ServerPlayer player
-                    && org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+            if (notifyCustomHurt && entity instanceof ServerPlayer player
+                    && VectorReflection.Server
                     .usesFullInstanceProtection(player)) {
-                org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+                VectorReflection.Server
                         .hurtServer(player, level, source, amplified);
             }
             if (!(amplified > 0.0f) || !Float.isFinite(amplified)) return false;
@@ -95,34 +102,34 @@ public final class CTAEntityActuallyHurt {
             adjustedAmount = reducedAmount + (adjustedAmount - reducedAmount) * (1.0f - percentage / amount);
         }
         adjustedAmount = CategoryDamageRuntime.outgoingDamage(source, adjustedAmount);
-        adjustedAmount = org.academy.api.server.ability.SkillTuning.scaleSkillDamage(
+        adjustedAmount = SkillTuning.scaleSkillDamage(
                 source, adjustedAmount, DamageComposition.maximumHealthPart(entity, source));
         if (!(adjustedAmount > 0.0f) || !Float.isFinite(adjustedAmount)) return false;
         adjustedAmount = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, adjustedAmount);
         if ((source.is(DamageTypes.CTA) || source.is(DamageTypes.VEC))
                 && source.getEntity() instanceof ServerPlayer attackerPlayer
-                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(attackerPlayer)) {
+                && CoordinatedEmpowermentQuery.isCoordinated(attackerPlayer)) {
             adjustedAmount *= 1.3f;
         }
         if (AtmosphereShield.Server.negateDamage(entity, source, adjustedAmount)) return false;
         if (notifyCustomHurt) {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);
         }
-        try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(entity, source, adjustedAmount)) {
-            if (notifyCustomHurt && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
-                adjustedAmount = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, adjustedAmount);
+        try (var ignored = HealthDamageObservations.begin(entity, source, adjustedAmount)) {
+            if (notifyCustomHurt && ActorVectorReflection.active(entity)) {
+                adjustedAmount = ActorVectorReflection.intercept(entity, source, adjustedAmount);
             }
-            if (notifyCustomHurt && entity instanceof net.minecraft.server.level.ServerPlayer player
-                    && org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+            if (notifyCustomHurt && entity instanceof ServerPlayer player
+                    && VectorReflection.Server
                     .usesFullInstanceProtection(player)) {
-                org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+                VectorReflection.Server
                         .hurtServer(player, level, source, adjustedAmount);
             }
-            adjustedAmount = org.academy.api.server.damage.HealthDamageObservations
+            adjustedAmount = HealthDamageObservations
                     .admittedDamage(entity, source, adjustedAmount);
             if (!(adjustedAmount > 0)) return false;
             float before = readTrueHealth(entity);
-            org.academy.api.server.damage.HealthDamageObservations.freezeIntendedDamage(entity, source, adjustedAmount, true);
+            HealthDamageObservations.freezeIntendedDamage(entity, source, adjustedAmount, true);
             var finalAmount = adjustedAmount;
             var applied = new boolean[1];
             OutputControl.runWithoutDamageScaling(
@@ -131,17 +138,17 @@ public final class CTAEntityActuallyHurt {
                     )
             );
 
-            float intendedHealth = org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, source);
+            float intendedHealth = HealthDamageObservations.commitIntendedDamage(entity, source);
             boolean settled = applied[0] || Float.isFinite(intendedHealth) && intendedHealth < before;
             return settled;
         }
     }
 
     private boolean apply(ServerLevel level, DamageSource source, float amount) {
-        try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(entity, source, amount)) {
+        try (var ignored = HealthDamageObservations.begin(entity, source, amount)) {
             var before = readTrueHealth(entity);
             if (!Float.isFinite(before) || before <= 0.0f) return false;
-            org.academy.api.server.damage.HealthDamageObservations.resolveIntendedDamage(entity, source, amount, true);
+            HealthDamageObservations.resolveIntendedDamage(entity, source, amount, true);
             var expected = Math.max(0.0f, before - amount);
             var settledHealth = new float[]{expected};
             boolean accepted;
@@ -151,7 +158,7 @@ public final class CTAEntityActuallyHurt {
                 accepted = MisakaVitalState.trueDamage(entity, source, expected);
                 settledHealth[0] = readTrueHealth(entity);
             } else {
-                accepted = org.academy.internal.server.damage.HealthLossGuards.commit(entity, before, expected, protectedHealth -> {
+                accepted = HealthLossGuards.commit(entity, before, expected, protectedHealth -> {
                     var resolved = (float) protectedHealth;
                     settledHealth[0] = resolved;
                     var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
@@ -166,7 +173,7 @@ public final class CTAEntityActuallyHurt {
                             && Math.abs(observedHealth - resolved) <= EPSILON;
                 });
             }
-            float intendedHealth = org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, source);
+            float intendedHealth = HealthDamageObservations.commitIntendedDamage(entity, source);
             if (Float.isFinite(intendedHealth) && intendedHealth < before) {
                 accepted = true;
                 settledHealth[0] = intendedHealth;
@@ -202,7 +209,7 @@ public final class CTAEntityActuallyHurt {
                 entity.gameEvent(GameEvent.ENTITY_DAMAGE);
                 if (entity instanceof Player player) player.getFoodData().addExhaustion(source.getFoodExhaustion());
             } catch (RuntimeException error) {
-                org.academy.AcademyCraft.LOGGER.warn("Completed true-health feedback failed for {}", entity.getUUID(), error);
+                AcademyCraft.LOGGER.warn("Completed true-health feedback failed for {}", entity.getUUID(), error);
             }
             DamageCompletionDeclaration.publish(entity, source, amount, declarationDamage);
             return true;

@@ -5,6 +5,7 @@ import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramNodeStep;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -13,7 +14,7 @@ public final class ProgramSpatialTransferExecutors {
     private ProgramSpatialTransferExecutors() {}
 
     public static ProgramNodeStep run(ProgramVmContext context,
-            Function<BooleanSupplier, SpatialTransferOperations.Handle> prepare) {
+            Function<BooleanSupplier, SpatialTransferOperations.@Nullable Handle> prepare) {
         var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
         if (frame.transaction().settlementMode() != ProgramActionTransaction.SettlementMode.SEQUENTIAL) {
             throw new IllegalStateException("Spatial operations require sequential server execution");

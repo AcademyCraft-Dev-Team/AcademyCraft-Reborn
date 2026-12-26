@@ -1,15 +1,12 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.vector.VectorOperationService;
-import org.academy.api.server.ability.vector.VectorOperationService.*;
-import org.academy.api.server.ability.vector.*;
-
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.ability.vector.EffectDescriptor;
 import org.academy.api.common.ability.vector.EffectHandle;
 import org.academy.api.common.ability.vector.EffectObservation;
 import org.academy.api.server.ability.AbilityActorContext;
+import org.academy.api.server.ability.vector.*;
 import org.academy.internal.common.ability.accelerator.vector.VectorOperationRuntime;
 
 public final class VectorOperationServiceBinding implements VectorOperationService.Provider {

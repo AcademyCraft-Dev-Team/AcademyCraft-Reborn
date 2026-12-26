@@ -1,6 +1,7 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -53,8 +54,10 @@ public final class MusicRoomPackets {
 
         private static final RoomAction[] VALUES = values();
 
-        public static StreamCodec<ByteBuf, RoomAction> CODEC = ByteBufCodecs.idMapper(index ->
-                index >= 0 && index < VALUES.length ? VALUES[index] : null, RoomAction::ordinal);
+        public static StreamCodec<ByteBuf, RoomAction> CODEC = ByteBufCodecs.idMapper(index -> {
+            if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid room action: " + index);
+            return VALUES[index];
+        }, RoomAction::ordinal);
     }
 
     @PacketTarget(ThreadType.SERVER)

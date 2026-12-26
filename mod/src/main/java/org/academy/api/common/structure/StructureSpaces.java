@@ -1,8 +1,10 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.MinecraftServer;
+
+import java.util.Optional;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureSpaces {
     private StructureSpaces() {
@@ -16,7 +18,7 @@ public final class StructureSpaces {
         return STRUCTURES.world().status(server);
     }
 
-    public static java.util.Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
+    public static Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
         return STRUCTURES.world().resolve(server, reference);
     }
 

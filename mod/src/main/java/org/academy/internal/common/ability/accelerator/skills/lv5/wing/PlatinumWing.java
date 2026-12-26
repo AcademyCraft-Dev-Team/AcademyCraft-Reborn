@@ -46,6 +46,7 @@ import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -60,11 +61,9 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -283,7 +282,7 @@ public final class PlatinumWing extends Skill {
 
         @SubscribePacket
         public static void handleExecutionVisual(ExecutionVisualPacket packet) {
-            Client.PlatinumExecutionVfxClient.enqueue(
+            PlatinumExecutionVfxClient.enqueue(
                     packet.executionId,
                     packet.entityId,
                     packet.x,
@@ -333,16 +332,15 @@ public final class PlatinumWing extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.PLATINUM_WING.get();
-            var enabling = !skill.isEnabled(player);
-            if (enabling) {
+            if (!skill.isEnabled(player)) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.BLACK_WING.get(), Skills.WHITE_WING.get()))) return;
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
-            }
-            skill.toggle(player);
-            if (enabling && skill.isEnabled(player)) {
+                WingFlightSupport.playDeploySound(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
-            }
+            } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
                     skill.isEnabled(player));
         }
@@ -409,7 +407,7 @@ public final class PlatinumWing extends Skill {
                 if (applied) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
                 return;
             }
-            var execution = org.academy.api.server.entity.EntityExecutionService.authorize(player, living,
+            var execution = EntityExecutionService.authorize(player, living,
                     SkillDamageSource.of(player, skill, DamageTypes.CTA), skill.getKey(), 20,
                     () -> isActive(player) && player.distanceToSqr(living)
                             <= Math.pow(skill.scaledRange(player, EXECUTION_REACH), 2));

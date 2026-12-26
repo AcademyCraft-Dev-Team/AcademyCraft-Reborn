@@ -5,9 +5,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.academy.api.common.structure.SavedBlockState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -150,13 +152,13 @@ public final class BlockTransferState {
 
     private static void writePrepared(ServerLevel level, BlockPos position, PreparedWrite prepared,
                                        int flags) {
-        org.academy.internal.common.ability.spatial.PayloadIsolation.write(level, position,
+        PayloadIsolation.write(level, position,
                 () -> writePermitted(level, position, prepared, flags));
     }
 
     private static void writePermitted(ServerLevel level, BlockPos position, PreparedWrite prepared, int flags) {
         var old = level.getBlockEntity(position);
-        if (old instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity container) {
+        if (old instanceof RandomizableContainerBlockEntity container) {
             container.setLootTable(null);
             container.clearContent();
         }
@@ -224,10 +226,10 @@ public final class BlockTransferState {
         result.imageVersion = input.getIntOr("image_version", 0);
         result.rollbackBlocked = input.getBooleanOr("rollback_blocked", false);
         for (var child : input.childrenListOrEmpty("attempted")) {
-            var afterState = child.read("after_state", BlockState.CODEC).orElse(null);
+            var afterState = child.read("after_state", SavedBlockState.CODEC).orElse(null);
             var cell = new Cell(new BlockPos(child.getIntOr("x", 0),
                     child.getIntOr("y", 0), child.getIntOr("z", 0)),
-                    new Image(child.read("state", BlockState.CODEC).orElseThrow(),
+                    new Image(child.read("state", SavedBlockState.CODEC).orElseThrow(),
                             child.read("block_entity", CompoundTag.CODEC).orElse(null)),
                     afterState == null ? null : new Image(afterState,
                             child.read("after_block_entity", CompoundTag.CODEC).orElse(null)));

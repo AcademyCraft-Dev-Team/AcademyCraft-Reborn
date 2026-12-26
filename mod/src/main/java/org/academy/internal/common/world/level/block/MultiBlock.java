@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -47,7 +48,7 @@ public abstract class MultiBlock extends BaseEntityBlock {
         return subjectBlocks;
     }
 
-    public static void setSubBlocks(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state, List<BlockPos> subBlocks) {
+    public static void setSubBlocks(LevelAccessor level, BlockPos pos, BlockState state, List<BlockPos> subBlocks) {
         for (var subjectBlock : subBlocks) {
             level.setBlock(subjectBlock, state.setValue(TYPE, MultiBlockType.SUBJECT), UPDATE_CLIENTS);
             var blockEntity = level.getBlockEntity(subjectBlock);

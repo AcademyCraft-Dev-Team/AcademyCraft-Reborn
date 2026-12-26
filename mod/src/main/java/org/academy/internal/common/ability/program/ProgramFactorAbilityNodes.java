@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.structure.upgrade.StructureOrientation;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -14,22 +13,24 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.api.server.ability.accelerator.VectorBlockThrow;
 import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramRuntime;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramStrength;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramRuntime;
+import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
+import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramRuntime;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramRuntime;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog.RelativeMode;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramRuntime;
+import org.academy.internal.server.ability.AbilitySystemServer;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
@@ -79,7 +80,7 @@ public final class ProgramFactorAbilityNodes {
                         var velocity = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
                         var direction = pushDirection(inputs, velocity);
                         var runtime = frame(context)
-                                .environment(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramRuntime.class)
+                                .environment(AeromanipProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(entity, direction, velocity,
                                 number(inputs, "power", ProgramPowerScale.DEFAULT)));
@@ -97,7 +98,7 @@ public final class ProgramFactorAbilityNodes {
                     kind -> List.of(requiredInput(kind, FACTOR), requiredInput("direction", VECTOR),
                             requiredInput("velocity", FLOAT)), (context, kind, inputs) -> {
                         var speed = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
-                        var runtime = frame(context).environment(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramRuntime.class)
+                        var runtime = frame(context).environment(AcceleratorProgramRuntime.class)
                                 .orElseThrow();
                         var direction = pushDirection(inputs, speed);
                         var target = factor(inputs, kind);
@@ -133,7 +134,7 @@ public final class ProgramFactorAbilityNodes {
                     ignored -> signedPushPorts(), (context, forced, inputs) -> {
                         var target = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
                         var speed = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
-                        var runtime = frame(context).environment(org.academy.internal.common.ability.electromaster.program.ElectromasterProgramRuntime.class)
+                        var runtime = frame(context).environment(ElectromasterProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(target, pushDirection(inputs, speed), speed, forced));
                     }),
@@ -142,7 +143,7 @@ public final class ProgramFactorAbilityNodes {
                     (context, config, inputs) -> {
                         var entity = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
                         var runtime = frame(context)
-                                .environment(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramRuntime.class)
+                                .environment(MeltdownerProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.destroyProjectile(entity));
                     }),
@@ -154,11 +155,11 @@ public final class ProgramFactorAbilityNodes {
                     },
                     (context, mode, inputs) -> {
                         var runtime = frame(context)
-                                .environment(org.academy.internal.common.ability.electromaster.program.ElectromasterProgramRuntime.class)
+                                .environment(ElectromasterProgramRuntime.class)
                                 .orElseThrow();
                         if (mode.equals("entity")) {
                             return stage(context, runtime.currentRecharge(BridgeKind.LIVING.unpack(context, factor(inputs, "entity")),
-                                    org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog
+                                    ElectromasterProgramNodeCatalog
                                             .EnergyTargetType.ENTITY));
                         }
                         var factors = (ProgramFactor.Collection) inputs.require("blocks", FACTOR_COLLECTION).value();
@@ -197,7 +198,7 @@ public final class ProgramFactorAbilityNodes {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
-                if (id.equals(org.academy.api.common.ability.program.registry.CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
+                if (id.equals(CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
                     config.addProperty("kind", "entity");
                 } else if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
                     config.addProperty("force_magnetize", false);

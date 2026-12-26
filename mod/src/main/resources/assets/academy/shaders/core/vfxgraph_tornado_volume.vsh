@@ -17,8 +17,8 @@ layout(location = 7) in float InstanceAge;
 
 layout(location = 0) out vec2 texCoord;
 layout(location = 1) out vec4 vertexColor;
-layout(location = 35) out float windTime;
-layout(location = 34) out float windSeed;
+layout(location = 3) out float windTime;
+layout(location = 2) out float windSeed;
 
 void main() {
     vec4 viewPos = View * vec4(InstancePos, 1.0);

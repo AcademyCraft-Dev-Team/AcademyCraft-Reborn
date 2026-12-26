@@ -1,11 +1,58 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
+import org.academy.api.client.render.vfxgraph.curve.CurveFactories;
+import org.academy.internal.client.render.vfxgraph.arc.ArcCurve;
+import org.academy.internal.client.render.vfxgraph.arc.ArcCurveFactory;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class MagnetManipulationTest {
+    @Test
+    void hoveringConnectsBothFeetToTheSameSupportWithAlignedHalosAndCores() {
+        var previous = CurveFactories.get();
+        CurveFactories.register(new ArcCurveFactory());
+        try {
+            var first = supportArcs(42);
+            var next = supportArcs(43);
+            assertEquals(4, first.count());
+            for (int i = 0; i < 4; i += 2) {
+                var halo = assertInstanceOf(ArcCurve.class, first.arc(i));
+                var core = assertInstanceOf(ArcCurve.class, first.arc(i + 1));
+                assertEquals(17, halo.size());
+                assertEquals(halo.size(), core.size());
+                assertEquals((i - 1) * 0.144f, halo.x(0), 1e-6f);
+                assertEquals(0.18f, halo.y(0));
+                assertEquals(-1.25f, halo.y(halo.size() - 1));
+                assertEquals(0f, halo.x(halo.size() - 1));
+                assertEquals(0f, halo.z(halo.size() - 1));
+                assertEquals(0.06f, halo.width(0), 1e-6f);
+                assertEquals(0.0168f, core.width(0), 1e-6f);
+                assertTrue(halo.r() < core.r() && halo.a() < core.a());
+                assertEquals(0f, halo.driftSpeed());
+                assertEquals(0f, core.noiseStrength());
+                assertNotEquals(halo.x(4), next.arc(i).x(4));
+                for (int point = 0; point < halo.size(); point++) {
+                    assertEquals(halo.x(point), core.x(point));
+                    assertEquals(halo.y(point), core.y(point));
+                    assertEquals(halo.z(point), core.z(point));
+                }
+            }
+        } finally {
+            CurveFactories.register(previous);
+        }
+    }
+
+    private static CurveBuffer supportArcs(long seed) {
+        var buffer = new CurveBuffer();
+        MagnetManipulation.Client.MagneticLevitationVfxClient.emitSupport(
+                new CurveEmission(buffer, 1, 4, 96, "electricity"), new Vec3(0, -1.25, 0), 0, 0.6f, seed);
+        return buffer;
+    }
+
     @Test
     void movementUsesTheReferenceSpeedTowardTheServerTarget() {
         var velocity = MagnetManipulation.calculateMoveVelocity(

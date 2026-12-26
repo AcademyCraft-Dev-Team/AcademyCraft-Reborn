@@ -2,6 +2,7 @@ package org.academy.internal.common.structure;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -9,6 +10,7 @@ import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -21,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,6 +46,7 @@ import org.academy.api.common.structure.BlockStructureRestoreResult;
 import org.academy.api.common.structure.BlockStructureSettlementMode;
 import org.academy.api.common.structure.BlockStructureSettlementResult;
 import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 
 import java.util.List;
@@ -72,6 +76,7 @@ public final class BlockStructureSafetyGameTests {
     }
 
     private static void verify(GameTestHelper helper) {
+        verifyLegacyBlockStates(helper);
         verifyContainerCaptureAndRetainedSettlement(helper);
         verifyCanceledCaptureLeavesSource(helper);
         verifyAdmissionMutationPreservesNewInventory(helper);
@@ -83,6 +88,23 @@ public final class BlockStructureSafetyGameTests {
         verifyChangedAfterImageBlocksRollback(helper);
         assertNoItemDrops(helper, "All structure safety scenarios must preserve inventory without drops");
         helper.succeed();
+    }
+
+    private static void verifyLegacyBlockStates(GameTestHelper helper) {
+        var state = new CompoundTag();
+        state.putString("Name", "minecraft:air");
+        helper.assertTrue(SavedBlockState.CODEC.parse(NbtOps.INSTANCE, state).getOrThrow().isAir(),
+                "Legacy fragment materials must decode without properties");
+        state.putString("Name", "minecraft:oak_log");
+        var properties = new CompoundTag();
+        properties.putString("axis", "x");
+        state.put("Properties", properties);
+        var log = SavedBlockState.CODEC.parse(NbtOps.INSTANCE, state).getOrThrow();
+        helper.assertTrue(log.is(Blocks.OAK_LOG) && log.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.X,
+                "Legacy structure cells must retain non-default block properties");
+        var saved = SavedBlockState.CODEC.encodeStart(NbtOps.INSTANCE, log).getOrThrow();
+        helper.assertTrue(BlockState.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow() == log,
+                "Migrated cells must save in the current vanilla format");
     }
 
     private static void verifyContainerCaptureAndRetainedSettlement(GameTestHelper helper) {

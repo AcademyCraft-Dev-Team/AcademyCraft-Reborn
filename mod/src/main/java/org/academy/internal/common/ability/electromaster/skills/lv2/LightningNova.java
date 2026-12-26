@@ -22,6 +22,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -77,7 +78,7 @@ public class LightningNova extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryActivate);
+        ProgramSkillCasting.register(this, Server::tryActivate);
     }
 
     public static final class Client {
@@ -99,7 +100,7 @@ public class LightningNova extends Skill {
                 }
 
                 @Override
-                public LightningNova.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 

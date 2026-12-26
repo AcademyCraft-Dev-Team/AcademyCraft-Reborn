@@ -1,31 +1,24 @@
 package org.academy.internal.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
-import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
 import com.google.gson.JsonElement;
 import com.google.gson.internal.LazilyParsedNumber;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
-import org.academy.internal.common.ability.program.ProgramSamplingNodes;
-import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.function.Supplier;
 
 final class ProgramCompilationCache {
@@ -43,14 +36,14 @@ final class ProgramCompilationCache {
             CommonProgramNodeCatalog.NumericConversionConfiguration.class,
             CommonProgramNodeCatalog.NumericArithmeticConfiguration.class,
             CommonProgramNodeCatalog.LoopTriggerConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramTriggers.ThresholdConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAlgebra.RandomConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAlgebra.HealthConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.BoxConfiguration.class,
-            org.academy.api.common.ability.program.ProgramPowerScale.Configuration.class,
-            org.academy.internal.common.ability.program.ProgramGroupAction.Configuration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.ThrowConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.SpatialInterferenceConfiguration.class,
+            ProgramTriggers.ThresholdConfiguration.class,
+            ProgramFactorAlgebra.RandomConfiguration.class,
+            ProgramFactorAlgebra.HealthConfiguration.class,
+            ProgramFactorSpatialNodes.BoxConfiguration.class,
+            ProgramPowerScale.Configuration.class,
+            ProgramGroupAction.Configuration.class,
+            ProgramFactorAbilityNodes.ThrowConfiguration.class,
+            ProgramFactorAbilityNodes.SpatialInterferenceConfiguration.class,
             CommonProgramNodeCatalog.ValueTypeConfiguration.class,
             CommonProgramNodeCatalog.CollectionBuilderConfiguration.class,
             CommonProgramNodeCatalog.EntityPositionConfiguration.class,
@@ -203,7 +196,7 @@ final class ProgramCompilationCache {
         return true;
     }
 
-    private GraphUse inspectGraph(ProgramGraph graph) {
+    private @Nullable GraphUse inspectGraph(ProgramGraph graph) {
         long result = 128L + graph.nodes().size() * 128L + graph.edges().size() * 128L;
         var nodes = new ArrayList<NodeKey>();
         for (var node : graph.nodes()) {
@@ -265,10 +258,10 @@ final class ProgramCompilationCache {
         output.append(value.length()).append(':').append(value);
     }
 
-    static boolean immutableConfiguration(Object value, int depth) {
+    static boolean immutableConfiguration(@Nullable Object value, int depth) {
         if (value == null || depth > 8) return false;
-        if (value instanceof org.academy.internal.common.ability.program.ProgramPackageNodes.Signature
-                || value instanceof org.academy.internal.common.ability.program.ProgramPackageNodes.Call) return true;
+        if (value instanceof ProgramPackageNodes.Signature
+                || value instanceof ProgramPackageNodes.Call) return true;
         var type = value.getClass();
         if (IMMUTABLE_LEAVES.contains(type)) return true;
         try {

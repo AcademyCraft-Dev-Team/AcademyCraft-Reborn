@@ -5,13 +5,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public final class SubLevelCollisionIndex {
     private static final int LINEAR_THRESHOLD = 96;
@@ -91,7 +85,7 @@ public final class SubLevelCollisionIndex {
     public static final class Entry {
         private final SubLevelId id;
         private final List<AABB> localBoxes;
-        private final AABB localUnion;
+        private final @Nullable AABB localUnion;
         private StructurePose pose;
         private StructurePose previousPose;
         private @Nullable AABB worldBounds;
@@ -149,7 +143,7 @@ public final class SubLevelCollisionIndex {
             return navigationBoxes;
         }
 
-        private static AABB union(List<AABB> boxes) {
+        private static @Nullable AABB union(List<AABB> boxes) {
             AABB result = null;
             for (var box : boxes) result = result == null ? box : result.minmax(box);
             return result;
@@ -198,7 +192,7 @@ public final class SubLevelCollisionIndex {
             }
             int current = ++stamp;
             if (current == 0) {
-                java.util.Arrays.fill(marks, 0);
+                Arrays.fill(marks, 0);
                 current = ++stamp;
             }
 
@@ -234,7 +228,7 @@ public final class SubLevelCollisionIndex {
         private int size;
 
         private void add(int value) {
-            if (size == values.length) values = java.util.Arrays.copyOf(values, size * 2);
+            if (size == values.length) values = Arrays.copyOf(values, size * 2);
             values[size++] = value;
         }
     }

@@ -4,16 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureWriteResult;
-import org.academy.api.common.structure.StructureWorldAccess;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.*;
+import org.academy.internal.common.structure.space.StructureBlockSummaries;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class SubLevelStructureHandle implements StructureHandle {
@@ -111,17 +109,17 @@ public final class SubLevelStructureHandle implements StructureHandle {
         }
 
         @Override
-        public java.util.Optional<org.academy.api.common.structure.StructureBlockSummary> summarize(int maximumCells) {
+        public Optional<StructureBlockSummary> summarize(int maximumCells) {
             requireReady();
             var bounds = subLevel.localBounds();
-            return org.academy.internal.common.structure.space.StructureBlockSummaries.scan(
+            return StructureBlockSummaries.scan(
                     BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                     BlockPos.containing(Math.ceil(bounds.maxX) - 1, Math.ceil(bounds.maxY) - 1, Math.ceil(bounds.maxZ) - 1),
                     maximumCells, local -> {
-                        if (!storage.resident(subLevel.plot(), local)) return java.util.Optional.empty();
+                        if (!storage.resident(subLevel.plot(), local)) return Optional.empty();
                         var world = storage.worldPosition(subLevel.plot(), local);
                         var chunk = storage.level().getChunkSource().getChunkNow(world.getX() >> 4, world.getZ() >> 4);
-                        return chunk == null ? java.util.Optional.empty() : java.util.Optional.of(chunk.getBlockState(world));
+                        return chunk == null ? Optional.empty() : Optional.of(chunk.getBlockState(world));
                     });
         }
 
@@ -130,7 +128,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
                                                   StructureBlockData replacement) {
             var current = read(localPosition);
             if (storage.resident(subLevel.plot(), localPosition)
-                    && org.academy.internal.common.structure.transaction.PayloadIsolation.denied(storage.level(), storage.worldPosition(subLevel.plot(), localPosition))) return StructureWriteResult.NOT_READY;
+                    && PayloadIsolation.denied(storage.level(), storage.worldPosition(subLevel.plot(), localPosition))) return StructureWriteResult.NOT_READY;
             if (!same(current, expected)) return StructureWriteResult.CONFLICT;
             if (same(current, replacement)) return StructureWriteResult.APPLIED;
             var runtime = SubLevelServer.runtime(storage.level().getServer(), subLevel.id()).orElse(null);
@@ -182,7 +180,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
             }
         }
 
-        private CompoundTag saveBlockEntity(BlockPos local) {
+        private @Nullable CompoundTag saveBlockEntity(BlockPos local) {
             var entity = storage.blockEntity(subLevel.plot(), local);
             return entity == null ? null : entity.saveWithFullMetadata(storage.level().registryAccess());
         }

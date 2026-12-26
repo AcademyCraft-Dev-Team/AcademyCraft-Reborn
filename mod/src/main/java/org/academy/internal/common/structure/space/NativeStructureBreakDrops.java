@@ -38,7 +38,7 @@ public final class NativeStructureBreakDrops {
     private static final int MAX_EXPERIENCE = 32_767;
     private static final int MAX_OUTPUT_BYTES = 262_144;
     private static final int MAX_EVIDENCE_BYTES = 900_000;
-    private static final ThreadLocal<Scope> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Scope> CURRENT = new ThreadLocal<>();
 
     private NativeStructureBreakDrops() {}
 

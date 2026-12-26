@@ -4,9 +4,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.client.render.cut.*;
+import org.academy.api.client.render.cut.CutMesh;
+import org.academy.api.client.render.cut.CutTriangle;
+import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.erosion.LivingErosion.Frame;
@@ -86,7 +89,7 @@ public final class MaterialSurface {
     private static double high(double value) { return value == 1 ? Double.POSITIVE_INFINITY : value; }
 
     private static CutVertex local(CutVertex v, Frame frame) {
-        var n = v.normal().yRot(frame.yaw() * net.minecraft.util.Mth.DEG_TO_RAD).multiply(frame.size()).normalize();
+        var n = v.normal().yRot(frame.yaw() * Mth.DEG_TO_RAD).multiply(frame.size()).normalize();
         return new CutVertex(frame.unit(v.position()),v.u(),v.v(),n,v.color(),v.light(),v.overlay());
     }
 

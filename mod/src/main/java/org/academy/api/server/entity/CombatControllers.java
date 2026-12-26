@@ -9,6 +9,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.neoforged.neoforge.entity.PartEntity;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
@@ -37,7 +38,7 @@ public final class CombatControllers {
     }
 
     public static AutoCloseable registerSource(InstanceSource source) {
-        SOURCES.add(java.util.Objects.requireNonNull(source));
+        SOURCES.add(Objects.requireNonNull(source));
         return () -> SOURCES.remove(source);
     }
 

@@ -20,13 +20,13 @@ public final class ProgramDiagnosticText {
     }
 
     public static Component describe(
-            AbilityProgram program, ProgramEditorNodeCatalog catalog, ProgramDiagnostic diagnostic
+            @Nullable AbilityProgram program, ProgramEditorNodeCatalog catalog, ProgramDiagnostic diagnostic
     ) {
         return locate(program, catalog, diagnostic.nodeId(), diagnostic.port(), describe(diagnostic));
     }
 
     public static Component locate(
-            AbilityProgram program, ProgramEditorNodeCatalog catalog,
+            @Nullable AbilityProgram program, ProgramEditorNodeCatalog catalog,
             int nodeId, @Nullable String port, Component reason
     ) {
         var result = reason.copy();
@@ -45,7 +45,7 @@ public final class ProgramDiagnosticText {
     }
 
     public static Component locateRuntimeFailure(
-            AbilityProgram program, ProgramEditorNodeCatalog catalog,
+            @Nullable AbilityProgram program, ProgramEditorNodeCatalog catalog,
             int nodeId, @Nullable String port, @Nullable String detail, ProgramVmDiagnostic diagnostic
     ) {
         var key = diagnostic.translationKey();

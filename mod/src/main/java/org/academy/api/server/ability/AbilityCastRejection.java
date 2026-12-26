@@ -1,5 +1,7 @@
 package org.academy.api.server.ability;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public final class AbilityCastRejection extends RuntimeException {
@@ -9,7 +11,7 @@ public final class AbilityCastRejection extends RuntimeException {
         this(result, null);
     }
 
-    public AbilityCastRejection(AbilityCastResult result, Throwable cause) {
+    public AbilityCastRejection(AbilityCastResult result, @Nullable Throwable cause) {
         super(Objects.requireNonNull(result).name(), cause);
         if (result == AbilityCastResult.ACCEPTED) {
             throw new IllegalArgumentException("Acceptance is not a cast rejection");

@@ -65,9 +65,11 @@ public final class MineDetectRenderer implements AutoCloseable {
         @Override public void close() { vertices.close(); }
     }
 
+    private record Targets(TextureTarget mask, TextureTarget horizontal) {
+    }
+
     private final Map<OreScanCache.Cell, MeshBuffer> buffers = new IdentityHashMap<>();
-    private @Nullable TextureTarget mask;
-    private @Nullable TextureTarget horizontal;
+    private @Nullable Targets targets;
     private @Nullable GpuBuffer viewUniform;
     private long frames;
 
@@ -78,7 +80,7 @@ public final class MineDetectRenderer implements AutoCloseable {
     }
 
     public long frames() { return frames; }
-    public @Nullable TextureTarget mask() { return mask; }
+    public @Nullable TextureTarget mask() { return targets == null ? null : targets.mask; }
 
     public void render(OreScanCache scan, Vec3 camera, Matrix4fc view, Matrix4fc projection) {
         buffers.entrySet().removeIf(entry -> {
@@ -108,7 +110,9 @@ public final class MineDetectRenderer implements AutoCloseable {
             if (System.nanoTime() >= deadline) break;
         }
         if (buffers.isEmpty()) return;
-        ensureTarget();
+        var current = ensureTarget();
+        var mask = current.mask;
+        var horizontal = current.horizontal;
         var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         var encoder = RenderSystem.getDevice().createCommandEncoder();
 
@@ -163,25 +167,36 @@ public final class MineDetectRenderer implements AutoCloseable {
         frames++;
     }
 
-    private void ensureTarget() {
+    private Targets ensureTarget() {
         var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (viewUniform == null) viewUniform = RenderSystem.getDevice().createBuffer(() -> "Mine detect view",
                 GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 80);
-        if (mask != null && mask.width == main.width && mask.height == main.height) return;
-        if (mask != null) mask.destroyBuffers();
-        if (horizontal != null) horizontal.destroyBuffers();
-        mask = new TextureTarget("Mine detect silhouette mask", main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
-        horizontal = new TextureTarget("Mine detect horizontal outline", main.width, main.height, GpuFormat.RGBA8_UNORM, null);
+        if (targets != null && targets.mask.width == main.width && targets.mask.height == main.height) return targets;
+        releaseTargets();
+        var mask = new TextureTarget("Mine detect silhouette mask", main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+        try {
+            targets = new Targets(mask, new TextureTarget("Mine detect horizontal outline",
+                    main.width, main.height, GpuFormat.RGBA8_UNORM, null));
+            return targets;
+        } catch (RuntimeException | Error failure) {
+            mask.destroyBuffers();
+            throw failure;
+        }
+    }
+
+    private void releaseTargets() {
+        if (targets == null) return;
+        var previous = targets;
+        targets = null;
+        previous.mask.destroyBuffers();
+        previous.horizontal.destroyBuffers();
     }
 
     @Override public void close() {
         buffers.values().forEach(MeshBuffer::close);
         buffers.clear();
-        if (mask != null) mask.destroyBuffers();
-        if (horizontal != null) horizontal.destroyBuffers();
+        releaseTargets();
         if (viewUniform != null) viewUniform.close();
-        mask = null;
-        horizontal = null;
         viewUniform = null;
     }
 }

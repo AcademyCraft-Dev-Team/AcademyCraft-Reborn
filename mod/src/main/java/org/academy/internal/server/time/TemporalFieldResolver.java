@@ -8,6 +8,7 @@ import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScale;
 import org.academy.api.server.time.TemporalScope;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -19,7 +20,7 @@ final class TemporalFieldResolver {
     static double resolve(
             Iterable<TemporalField> fields,
             ResourceKey<Level> dimension,
-            Vec3 position,
+            @Nullable Vec3 position,
             TemporalChannel channel,
             Predicate<TemporalPauseSource> pauseImmunity
     ) {
@@ -29,8 +30,8 @@ final class TemporalFieldResolver {
     static double resolve(
             Iterable<TemporalField> fields,
             ResourceKey<Level> dimension,
-            Vec3 position,
-            UUID entityId,
+            @Nullable Vec3 position,
+            @Nullable UUID entityId,
             TemporalChannel channel,
             Predicate<TemporalPauseSource> pauseImmunity
     ) {
@@ -48,8 +49,8 @@ final class TemporalFieldResolver {
     static double resolve(
             Iterable<TemporalField> fields,
             ResourceKey<Level> dimension,
-            Vec3 position,
-            UUID entityId,
+            @Nullable Vec3 position,
+            @Nullable UUID entityId,
             TemporalChannel channel,
             Predicate<TemporalPauseSource> pauseImmunity,
             Predicate<TemporalPauseSource> rateImmunity

@@ -1,26 +1,24 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
 public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> targetPorts,
-                                    @Nullable String destinationPort, boolean nativeCollection)
+                                    @Nullable String pairedPort, boolean nativeCollection)
         implements ProgramNodeType<ProgramGroupAction.Configuration<C>> {
     public static final String MODE = "group_mode";
     private static final String DESTINATIONS = "group_destinations";
@@ -52,8 +50,9 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                  "program/aeromanip/action/adiabatic_compression",
                  "program/aeromanip/action/place_temporary_jet_nozzle", "program/electromaster/action/magnetic_move",
                  "program/teleport/action/block_item_teleport" -> scalar(original, "position", "block", "entity");
-            case "program/aeromanip/action/laminar_cut",
-                 "program/meltdowner/action/electron_beam", "program/meltdowner/action/mining_beam",
+            case "program/aeromanip/action/laminar_cut" ->
+                    new ProgramGroupAction<>(original, List.of("direction"), "origin", false);
+            case "program/meltdowner/action/electron_beam", "program/meltdowner/action/mining_beam",
                  "program/meltdowner/action/dimension_cut" ->
                     scalar(original, "target_position", "block", "direction");
             case "program/teleport/action/entity_teleport" ->
@@ -83,8 +82,8 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                                 .orElseGet(() -> DataResult.success(nativeCollection))
                                 .flatMap(enabled -> original.configurationCodec().parse(encoded.remove(MODE))
                                         .map(action -> new Configuration<>(action, enabled)))),
-                config -> original.configurationCodec().encodeStart(com.mojang.serialization.JsonOps.INSTANCE, config.action())
-                        .<Dynamic<?>>map(value -> new Dynamic<>(com.mojang.serialization.JsonOps.INSTANCE, value))
+                config -> original.configurationCodec().encodeStart(JsonOps.INSTANCE, config.action())
+                        .<Dynamic<?>>map(value -> new Dynamic<>(JsonOps.INSTANCE, value))
                         .map(encoded -> config.enabled() == nativeCollection ? encoded
                                 : setMode(encoded, config.enabled())));
     }
@@ -120,14 +119,17 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
 
     private ProgramNodeSchema groupSchema(ProgramNodeSchema originalSchema, boolean enabled) {
         var target = target(originalSchema);
-        if (target == null || enabled == nativeCollection && (!enabled || destinationPort == null)) {
+        if (target == null || enabled == nativeCollection && (!enabled || pairedPort == null)) {
             return originalSchema;
         }
         var ports = new ArrayList<ProgramPortDefinition>();
         for (var port : originalSchema.inputs()) {
-            if (port.name().equals(target.name())) {
+            if (enabled && "origin".equals(pairedPort)
+                    && (port.name().equals(target.name()) || port.name().equals(pairedPort))) {
+                ports.add(new ProgramPortDefinition(port.name(), FACTOR, port.required(), port.maxConnections()));
+            } else if (port.name().equals(target.name())) {
                 ports.add(ProgramPortDefinition.requiredInput(port.name(), enabled ? FACTOR_COLLECTION : FACTOR));
-            } else if (enabled && port.name().equals(destinationPort)) {
+            } else if (enabled && port.name().equals(pairedPort)) {
                 ports.add(ProgramPortDefinition.optionalInput(port.name(), port.type()));
                 ports.add(ProgramPortDefinition.optionalInput(DESTINATIONS, FACTOR_COLLECTION));
             } else {
@@ -168,16 +170,22 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             return executor.execute(context, action, new ProgramInputView(arguments));
         }
 
-        var members = collection(inputs, target.name());
-        var destinations = inputs.first(DESTINATIONS).isPresent() ? collection(inputs, DESTINATIONS) : null;
-        if (destinations != null && members.size() != destinations.size()) {
-            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, DESTINATIONS, "group_size_mismatch");
+        boolean pairOrigins = "origin".equals(pairedPort);
+        var pairedInput = pairOrigins ? "origin" : DESTINATIONS;
+        var paired = pairedPort == null ? null : schema.input(pairedPort).orElseThrow();
+        var members = members(inputs, target.name(), pairOrigins);
+        var partners = paired != null && inputs.first(pairedInput).isPresent()
+                ? members(inputs, pairedInput, pairOrigins) : null;
+        if (pairOrigins && partners != null) {
+            if (members.size() == 1) members = Collections.nCopies(partners.size(), members.getFirst());
+            else if (partners.size() == 1) partners = Collections.nCopies(members.size(), partners.getFirst());
+        }
+        if (partners != null && members.size() != partners.size()) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, pairedInput, "group_size_mismatch");
         }
         if (members.isEmpty()) return ProgramNodeStep.next("flow");
-        var destination = destinationPort == null ? null : schema.input(destinationPort).orElseThrow();
-        if (destination != null && destinations == null && destination.required()
-                && inputs.first(destination.name()).isEmpty()) {
-            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, destination.name(), "group_destination_missing");
+        if (paired != null && partners == null && paired.required() && inputs.first(paired.name()).isEmpty()) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, paired.name(), "group_destination_missing");
         }
 
         var key = "group_action:" + context.nodeId();
@@ -185,20 +193,24 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         for (int count = 0; count < MEMBERS_PER_TICK; count++, index++) {
             ProgramNodeStep step;
             try {
-                bindTarget(context, target, members.get(index), arguments, inputs);
-                if (destination != null && destinations != null) {
-                    arguments.put(destination.name(), List.of(memberValue(context, destination, destinations.get(index))));
+                if (paired != null && partners != null) {
+                    arguments.put(paired.name(), List.of(memberValue(context, paired, partners.get(index))));
                 }
+                bindTarget(context, target, members.get(index), arguments, inputs);
                 step = executor.execute(context, action, new ProgramInputView(arguments));
             } catch (ProgramActionFailure failure) {
-                var port = destinations != null && Objects.equals(destinationPort, failure.port())
-                        ? DESTINATIONS : failure.port();
+                var port = partners != null && Objects.equals(pairedPort, failure.port())
+                        ? pairedInput : failure.port();
                 throw new ProgramActionFailure(failure.diagnostic(), port,
                         "group[" + (index + 1) + "]: " + failure.detail());
             }
             if (step.directive() == ProgramNodeStep.Directive.RETRY) {
                 context.setExecutorState(key, index);
                 return step;
+            }
+            if (pairOrigins && step.directive() == ProgramNodeStep.Directive.YIELD && index + 1 < members.size()) {
+                context.setExecutorState(key, index + 1);
+                return ProgramNodeStep.retry(step.delayTicks());
             }
             if (step.directive() != ProgramNodeStep.Directive.CONTINUE || index + 1 == members.size()) {
                 context.removeExecutorState(key);
@@ -209,8 +221,11 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         return ProgramNodeStep.retry(1);
     }
 
-    private static List<ProgramFactor> collection(ProgramInputView inputs, String port) {
-        return ((ProgramFactor.Collection) inputs.require(port, FACTOR_COLLECTION).value()).values();
+    private static List<ProgramFactor> members(ProgramInputView inputs, String port, boolean allowScalar) {
+        if (!allowScalar) return ((ProgramFactor.Collection) inputs.require(port, FACTOR_COLLECTION).value()).values();
+        var value = inputs.requireCompatible(port, FACTOR);
+        var factor = (ProgramFactor) ProgramValueTypes.bindFactor(value, FACTOR).value();
+        return factor instanceof ProgramFactor.Collection collection ? collection.values() : List.of(factor);
     }
 
     private void bindTarget(ProgramVmContext context, ProgramPortDefinition port, ProgramFactor member,
@@ -220,7 +235,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             arguments.put("entity", inputs.all("entity"));
             arguments.put("source_dimension", inputs.all("source_dimension"));
             if (member instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
-                var player = (net.minecraft.server.level.ServerPlayer) context.targetResolver().orElseThrow().caster();
+                var player = (ServerPlayer) context.targetResolver().orElseThrow().caster();
                 var subject = ProgramProjection.resolve(context, phase).requireLiving(player);
                 arguments.put("entity", List.of(new ProgramValue<>(FACTOR, phase)));
                 arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, subject.level().dimension().identifier().toString())));
@@ -230,7 +245,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         if (original instanceof ProgramFactorCatalog.Adapter<?> adapted && member instanceof ProgramFactor.Entity entity) {
             var id = adapted.source().getPath();
             if (id.equals("program/meltdowner/action/entity_transfer")) {
-                var target = (net.minecraft.world.entity.Entity) ProgramFactorNodes.BridgeKind.ENTITY.unpack(context, entity);
+                var target = (Entity) ProgramFactorNodes.BridgeKind.ENTITY.unpack(context, entity);
                 arguments.put("entity", List.of(new ProgramValue<>(FACTOR, entity)));
                 arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, target.level().dimension().identifier().toString())));
                 member = vectorFactor(target.position());
@@ -238,10 +253,10 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                 var target = (LivingEntity) ProgramFactorNodes.BridgeKind.LIVING.unpack(context, entity);
                 var aim = target.getBoundingBox().getCenter();
                 if (port.name().equals("direction")) {
-                    var source = inputs.first("origin").map(value -> {
+                    var source = arguments.getOrDefault("origin", List.of()).stream().findFirst().map(value -> {
                         var point = (ProgramVector) value.value();
                         return new Vec3(point.x(), point.y(), point.z());
-                    }).orElseGet(() -> ((net.minecraft.world.entity.Entity) context.targetResolver()
+                    }).orElseGet(() -> ((Entity) context.targetResolver()
                             .orElseThrow().caster()).getEyePosition());
                     aim = aim.subtract(source).normalize();
                 }
@@ -268,7 +283,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             return new ProgramValue<>(VECTOR, vector.value());
         }
         if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
-            var actor = (net.minecraft.server.level.ServerPlayer) context.targetResolver().orElseThrow().caster();
+            var actor = (ServerPlayer) context.targetResolver().orElseThrow().caster();
             if (!ProgramProjection.resolve(context, phase).blockAvailable(actor, false)) throw ProgramProjection.unavailable();
             return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
         }

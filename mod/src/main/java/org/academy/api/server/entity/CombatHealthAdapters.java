@@ -1,12 +1,17 @@
 package org.academy.api.server.entity;
 
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class CombatHealthAdapters {
     private static final CopyOnWriteArrayList<CombatHealthAdapter> ADAPTERS = new CopyOnWriteArrayList<>();
-    private static final java.util.Set<CombatHealthAdapter> FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<CombatHealthAdapter> FAILED = ConcurrentHashMap.newKeySet();
     private CombatHealthAdapters() {}
 
     public static synchronized void register(CombatHealthAdapter adapter) {
@@ -19,7 +24,7 @@ public final class CombatHealthAdapters {
         ADAPTERS.add(adapter);
     }
 
-    public static CombatHealthAdapter resolve(LivingEntity subject) {
+    public static @Nullable CombatHealthAdapter resolve(LivingEntity subject) {
         CombatHealthAdapter selected = null;
         for (var adapter : ADAPTERS) if (supports(adapter, subject)) {
             if (selected != null) return null;
@@ -39,13 +44,13 @@ public final class CombatHealthAdapters {
         catch (RuntimeException | LinkageError failure) { failed(adapter, failure); return Float.NaN; }
     }
 
-    public static Boolean write(CombatHealthAdapter adapter, LivingEntity subject, float value) {
+    public static @Nullable Boolean write(CombatHealthAdapter adapter, LivingEntity subject, float value) {
         try { return adapter.writeCurrent(subject, value); }
         catch (RuntimeException | LinkageError failure) { failed(adapter, failure); return null; }
     }
 
     private static void failed(CombatHealthAdapter adapter, Throwable failure) {
-        if (FAILED.add(adapter)) org.academy.AcademyCraft.LOGGER.warn(
+        if (FAILED.add(adapter)) AcademyCraft.LOGGER.warn(
                 "Combat health adapter {} disabled after failure", adapter.getClass().getName(), failure);
     }
 }

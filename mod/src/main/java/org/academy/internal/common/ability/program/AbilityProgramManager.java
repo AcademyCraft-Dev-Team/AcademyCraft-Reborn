@@ -1,19 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramBlockEvent;
-import org.academy.api.common.ability.program.ProgramRunTrace;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
-import org.academy.api.common.ability.data.SkillData;
-import org.academy.api.common.ability.program.compile.CompiledProgram;
-import org.academy.api.common.ability.program.compile.ProgramBookCodec;
-import org.academy.api.common.ability.program.compile.ProgramCompileResult;
-import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
-import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -24,27 +10,23 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramActionRejection;
-import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.api.common.ability.program.ProgramDiagnosticCode;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramRunStatus;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.data.CommonSkillData;
+import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.profiler.AcademyProfiler;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.AbilityProgramService;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
-import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramExecutionBridge;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramExecutionBridge;
@@ -55,11 +37,14 @@ import org.academy.internal.common.ability.electromaster.program.ServerElectroma
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramExecutionBridge;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
-import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramExecutionBridge;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.api.common.ability.data.CommonSkillData;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
@@ -69,11 +54,14 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 
 @EventBusSubscriber
 public final class AbilityProgramManager {
-    public static final int SLOT_COUNT = org.academy.api.common.ability.program.ProgramRuntime.SLOT_COUNT;
+    public static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
     private static final int MAX_AUTOMATIC_RUNS_PER_PLAYER_TICK = 4;
     private static final long FAILED_LOOP_RETRY_TICKS = 100L;
     private static final int MAX_CATEGORY_LENGTH = 128;
@@ -87,7 +75,7 @@ public final class AbilityProgramManager {
     private static final Set<UUID> ACTIVE_BLOCK_EVENTS = new HashSet<>();
     private static final Map<UUID, Integer> NEXT_AUTOMATIC_SLOT = new HashMap<>();
     private static final ProgramStoredBookCache STORED_BOOKS = new ProgramStoredBookCache();
-    private static final Map<Identifier, CategoryExecutionAdapter> EXECUTION_ADAPTERS = new java.util.concurrent.ConcurrentHashMap<>(Map.of(
+    private static final Map<Identifier, CategoryExecutionAdapter> EXECUTION_ADAPTERS = new ConcurrentHashMap<>(Map.of(
             AcceleratorProgramNodeCatalog.ACCELERATOR,
             AbilityProgramManager::executeAccelerator,
             AeromanipProgramNodeCatalog.AEROMANIP,
@@ -135,10 +123,7 @@ public final class AbilityProgramManager {
                 || book.slots().size() != SLOT_COUNT) {
             return false;
         }
-        return book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
-                && book.slots().stream().allMatch(slot -> slot.empty()
-                || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                && slot.program().category().equals(category));
+        return book.hasCompatiblePrograms(category);
     }
 
     static ProgramBook decodeStoredBook(Identifier category, @Nullable String encoded) {
@@ -160,10 +145,7 @@ public final class AbilityProgramManager {
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
                         && book.slots().size() > 0
                         && book.slots().size() <= SLOT_COUNT
-                        && book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
-                        && book.slots().stream().allMatch(slot -> slot.empty()
-                        || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                        && slot.program().category().equals(category))) {
+                        && book.hasCompatiblePrograms(category)) {
                     var definition = AbilityProgramDefinitions.find(category);
                     try (var ignored = ProgramAutomaticMetrics.stage(ProgramAutomaticMetrics.Stage.BOOK_MIGRATE)) {
                         return (definition == null ? book
@@ -197,7 +179,7 @@ public final class AbilityProgramManager {
     public static void executeTriggered(
             ServerPlayer player,
             ProgramTriggers.Type trigger,
-            CommonProgramNodeCatalog.MovementCondition movement
+            CommonProgramNodeCatalog.@Nullable MovementCondition movement
     ) {
         if (trigger == ProgramTriggers.Type.OWNED_PROJECTILE
                 && AbilityProgramTriggerRuntime.currentLaunch(player).isEmpty()) return;
@@ -461,14 +443,14 @@ public final class AbilityProgramManager {
 
     public record BookMigration<T extends SkillData>(
             String legacyKey, String replacementKey, Class<T> type,
-            java.util.function.BiFunction<T, UUID, ProgramBook> reader
+            BiFunction<T, UUID, ProgramBook> reader
     ) {
         private ProgramBook read(SkillData data, UUID ownerId) {
             return reader.apply(type.cast(data), ownerId);
         }
     }
 
-    private static final Map<Identifier, BookMigration<?>> BOOK_MIGRATIONS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<Identifier, BookMigration<?>> BOOK_MIGRATIONS = new ConcurrentHashMap<>();
 
     public static void registerBookMigration(Identifier category, BookMigration<?> migration) {
         BOOK_MIGRATIONS.put(category, migration);
@@ -578,7 +560,7 @@ public final class AbilityProgramManager {
         if (behavior == null) return;
         var level = owner.level();
         var keyText = event.dimension() + "/" + event.position().asLong();
-        var key = UUID.nameUUIDFromBytes(keyText.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var key = UUID.nameUUIDFromBytes(keyText.getBytes(StandardCharsets.UTF_8));
         if (ServerProgramScheduler.contains(level.getServer(),
                 new ServerProgramScheduler.SessionKey(owner.getUUID(), category, key, 0))
                 || !ACTIVE_BLOCK_EVENTS.add(owner.getUUID())) return;
@@ -605,7 +587,7 @@ public final class AbilityProgramManager {
                     var uuid = entityIndex++ == 0 ? event.actor() : event.hit();
                     var entity = uuid == null ? null : level.getEntity(uuid);
                     if (entity != null && event.contains(entity)
-                            && (type.equals(ProgramValueTypes.ENTITY_REFERENCE) || entity instanceof net.minecraft.world.entity.LivingEntity)) {
+                            && (type.equals(ProgramValueTypes.ENTITY_REFERENCE) || entity instanceof LivingEntity)) {
                         value = new ProgramValue<>(type, entity);
                     }
                 } else if (type.equals(ProgramValueTypes.FACTOR)) {
@@ -694,7 +676,7 @@ public final class AbilityProgramManager {
         return failureOutcome(execution.vmResult(), execution.transactionResult());
     }
 
-    private static CategoryExecutionAdapter executionAdapter(Identifier category) {
+    private static @Nullable CategoryExecutionAdapter executionAdapter(Identifier category) {
         var builtin = EXECUTION_ADAPTERS.get(category);
         if (builtin != null) return builtin;
         return AbilityProgramDefinitions.find(category) == null ? null : (program, player, costMultiplier, slot, invocation) -> {
@@ -1626,7 +1608,7 @@ public final class AbilityProgramManager {
             var bytes = readBytes(buf, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES);
             if (bytes.length > ProgramBookCodec.MAX_PROGRAM_ENCODED_BYTES
                     && !ProgramBookCodec.isPackageEdit(bytes)) {
-                throw new io.netty.handler.codec.DecoderException("Program exceeds packet limit");
+                throw new DecoderException("Program exceeds packet limit");
             }
             return bytes;
         }

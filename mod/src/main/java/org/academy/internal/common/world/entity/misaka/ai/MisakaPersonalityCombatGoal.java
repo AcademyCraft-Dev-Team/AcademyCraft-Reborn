@@ -1,21 +1,23 @@
 package org.academy.internal.common.world.entity.misaka.ai;
 
-import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.server.ability.AbilityCastResult;
-import org.academy.api.server.ability.AbilityCastRequest;
-import org.academy.api.server.ability.EntityAbilityService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.server.ability.AbilityCastRequest;
+import org.academy.api.server.ability.AbilityCastResult;
+import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -23,7 +25,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
     private static final double THREAT_RANGE = 32.0;
     private static final double MELEE_RANGE = 2.0;
     private final MisakaSisterEntity sister;
-    private LivingEntity threat;
+    private @Nullable LivingEntity threat;
 
     public MisakaPersonalityCombatGoal(MisakaSisterEntity sister) {
         this.sister = sister;
@@ -82,7 +84,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
             cast(Skills.THUNDER_LANCE.get(), target);
     }
 
-    private boolean cast(Skill skill, LivingEntity target) {
+    private boolean cast(Skill skill, @Nullable LivingEntity target) {
         return EntityAbilityService.tryCast(sister,
                 AbilityCastRequest.autonomous(skill.getKey(), target))
                 == AbilityCastResult.ACCEPTED;
@@ -103,14 +105,14 @@ public final class MisakaPersonalityCombatGoal extends Goal {
         }
     }
 
-    private LivingEntity findThreat() {
+    private @Nullable LivingEntity findThreat() {
         List<LivingEntity> nearby = sister.level().getEntitiesOfClass(
                 LivingEntity.class,
                 sister.getBoundingBox().inflate(THREAT_RANGE),
                 entity -> entity != sister && entity.isAlive() && isHostile(entity)
         );
         if (!nearby.isEmpty()) {
-            return nearby.stream().min(java.util.Comparator
+            return nearby.stream().min(Comparator
                     .comparingInt((LivingEntity entity) -> entity instanceof Mob mob && mob.getTarget() == sister ? 0 : 1)
                     .thenComparingDouble(sister::distanceToSqr)).orElse(null);
         }
@@ -121,7 +123,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
         return null;
     }
 
-    private LivingEntity findIndifferentPlayer() {
+    private @Nullable LivingEntity findIndifferentPlayer() {
         return sister.level().getEntitiesOfClass(
                 Player.class,
                 sister.getBoundingBox().inflate(THREAT_RANGE),

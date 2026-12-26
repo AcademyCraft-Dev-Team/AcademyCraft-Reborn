@@ -1,6 +1,9 @@
 package org.academy.internal.common.world.entity.misaka.ai;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 
@@ -31,10 +34,10 @@ public final class MisakaUnawakenedStrollGoal extends Goal {
         for (int attempt = 0; attempt < 10; attempt++) {
             int x = pos.getX() + sister.getRandom().nextInt(13) - 6;
             int z = pos.getZ() + sister.getRandom().nextInt(13) - 6;
-            int y = sister.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            var feet = new net.minecraft.core.BlockPos(x, y, z);
-            if (sister.level().getBlockState(feet).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)
-                    || sister.level().getBlockState(feet.below()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) {
+            int y = sister.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            var feet = new BlockPos(x, y, z);
+            if (sister.level().getBlockState(feet).is(Blocks.POWDER_SNOW)
+                    || sister.level().getBlockState(feet.below()).is(Blocks.POWDER_SNOW)) {
                 continue;
             }
             var candidate = new Vec3(x + 0.5, y, z + 0.5);

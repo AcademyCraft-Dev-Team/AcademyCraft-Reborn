@@ -3,9 +3,11 @@ package org.academy;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import org.academy.api.common.structure.upgrade.StructureDropHandler;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.upgrade.StructureDropHandler;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.network.BeamMeltPacket;
 import org.academy.internal.common.util.LevelUtil;
 import org.jspecify.annotations.Nullable;
@@ -57,13 +59,13 @@ public final class AcademyBeamEffects {
     }
 
     public static void meltHit(ServerLevel level, LivingEntity target, Vec3 start, Vec3 end, float radius) {
-        org.academy.internal.common.erosion.LivingErosion.hit(level, target, start, end, radius);
+        LivingErosion.hit(level, target, start, end, radius);
         hit(level, target, start, end);
     }
 
-    public static boolean contacts(net.minecraft.world.entity.Entity target, Vec3 start, Vec3 end, float radius) {
+    public static boolean contacts(Entity target, Vec3 start, Vec3 end, float radius) {
         return !(target instanceof LivingEntity living)
-                || org.academy.internal.common.erosion.LivingErosion.contacts(living, start, end, radius);
+                || LivingErosion.contacts(living, start, end, radius);
     }
 
     public static void hit(ServerLevel level, LivingEntity target, Vec3 start, Vec3 end) {

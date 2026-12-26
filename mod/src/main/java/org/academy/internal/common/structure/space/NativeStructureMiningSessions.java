@@ -86,7 +86,7 @@ public final class NativeStructureMiningSessions {
             reject(player, client, requestId, proposed);
             return;
         }
-        Session[] created = {null};
+        @Nullable Session[] created = {null};
         client.dispatching = true;
         boolean ran;
         try {

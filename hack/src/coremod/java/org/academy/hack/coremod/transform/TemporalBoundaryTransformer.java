@@ -3,6 +3,7 @@ package org.academy.hack.coremod.transform;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -46,7 +47,7 @@ public final class TemporalBoundaryTransformer {
 
     static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
                        String guardMethod, int entityLocal, Predicate<String> authorized) {
-        var foreignHandlers = new java.util.HashSet<String>();
+        var foreignHandlers = new HashSet<String>();
         for (var method : owner.methods) {
             if (method.visibleAnnotations == null) continue;
             for (var annotation : method.visibleAnnotations) {

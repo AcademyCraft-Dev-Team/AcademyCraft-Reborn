@@ -2,18 +2,19 @@ package org.academy.internal.common.ability.spatial;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -24,23 +25,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.server.ability.spatial.TransferBlockData;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
+import org.academy.api.server.ability.spatial.TransferBlockData;
 import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
-import org.academy.internal.common.ability.spatial.BlockTransferState;
-import org.academy.internal.common.ability.spatial.PayloadIsolation;
-import org.academy.internal.common.ability.spatial.TransferCellPayload;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 import static org.academy.api.server.ability.spatial.BlockSpatialTransfers.Status;
@@ -80,7 +71,7 @@ public final class BlockTransferRuntime {
     public static BlockSpatialTransfers.Result directTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
             BiPredicate<ServerLevel, BlockPos> permission, boolean execute) {
         var mode = execute ? Preparation.DIRECT : Preparation.DIRECT_PREVIEW;
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor);
+        var binding = PrecisionTarget.current(actor);
         var world = binding == null ? actor.level().dimension() : binding.level().dimension();
         var request = new BlockSpatialTransfers.Request(world, List.of(source), world, source.offset(offset), Rotation.NONE);
         var result = prepare(actor, request, permission, mode);
@@ -279,7 +270,7 @@ public final class BlockTransferRuntime {
                 && (data.state().isAir() || data.state().canBeReplaced());
     }
 
-    private static String rejection(ServerLevel source, BlockPos position, TransferBlockData image, boolean allowBeds) {
+    private static @Nullable String rejection(ServerLevel source, BlockPos position, TransferBlockData image, boolean allowBeds) {
         if (image.state().getDestroySpeed(source, position) < 0) return "unbreakable";
         if (!image.state().getFluidState().isEmpty() && !image.state().hasProperty(BlockStateProperties.WATERLOGGED)) return "fluid_unsupported";
         if (source.getBlockTicks().hasScheduledTick(position, image.state().getBlock()) && !TransferCellPayload.container(image.state())) {
@@ -297,7 +288,7 @@ public final class BlockTransferRuntime {
         }
         if (image.state().hasBlockEntity()) {
             if (entity == null || image.blockEntityData() == null) return "block_entity_missing";
-            var type = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType());
+            var type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType());
             boolean bed = allowBeds && image.state().getBlock() instanceof BedBlock && type != null && type.getPath().equals("bed");
             if (bed && image.state().getValue(BedBlock.OCCUPIED)) return "bed_occupied";
             if (type == null || !type.getNamespace().equals("minecraft") || !bed && !VANILLA_ENTITIES.contains(type.getPath())) {
@@ -309,7 +300,7 @@ public final class BlockTransferRuntime {
         return adapter == null ? null : adapter.rejection(source, position, image);
     }
 
-    private static synchronized BlockSpatialTransfers.Adapter adapter(TransferBlockData image) {
+    private static synchronized BlockSpatialTransfers.@Nullable Adapter adapter(TransferBlockData image) {
         for (var adapter : ADAPTERS.values()) if (adapter.supports(image)) return adapter;
         return null;
     }
@@ -374,7 +365,7 @@ public final class BlockTransferRuntime {
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) { PLANS.values().removeIf(plan -> plan.server == event.getServer()); }
 
     record Cell(BlockPos from, BlockPos to, TransferBlockData source, TransferBlockData before,
-                TransferBlockData after, BlockEntity sourceEntity) {
+                TransferBlockData after, @Nullable BlockEntity sourceEntity) {
         Cell(BlockPos from, BlockPos to, TransferBlockData source, TransferBlockData before, TransferBlockData after) {
             this(from, to, source, before, after, null);
         }

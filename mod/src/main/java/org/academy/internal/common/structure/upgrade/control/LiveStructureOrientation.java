@@ -2,6 +2,7 @@ package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -10,18 +11,14 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureDirectControl;
+import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.jspecify.annotations.Nullable;
 
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class LiveStructureOrientation implements StructureOrientation {
@@ -68,7 +65,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
     }
 
     private StructureOperation.Result<Snapshot> submit(StructureOperation.Context context, UUID control,
-            Kind kind, BaselineSource baseline, Optional<org.academy.api.common.structure.StructurePose> target,
+            Kind kind, BaselineSource baseline, Optional<StructurePose> target,
             Optional<SpinRequest> spin, Limits limits) {
         requireThread(context.host());
         if (LiveStructureExtraction.controls(context.host(), context.reference())) {
@@ -259,7 +256,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         return body;
     }
 
-    private static Entry owned(Registry registry, StructureOperation.Context context, UUID control, UUID operation) {
+    private static @Nullable Entry owned(@Nullable Registry registry, StructureOperation.Context context, UUID control, UUID operation) {
         var entry = registry == null ? null : registry.receipts.get(operation);
         return entry != null && entry.context.equals(context) && entry.binding.controlId().equals(control) ? entry : null;
     }
@@ -291,7 +288,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
 
     private static boolean actorAvailable(ServerLevel host, Entity actor) {
         return actor != null && actor.isAlive() && !actor.isRemoved() && actor.level() == host
-                && !(actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected());
+                && !(actor instanceof ServerPlayer player && player.hasDisconnected());
     }
 
     private static void requireThread(ServerLevel host) {
@@ -317,7 +314,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         Plan plan;
         final Optional<SpinRequest> spin;
         final long createdTick;
-        OrientationSession session;
+        @Nullable OrientationSession session;
         boolean brakeQueued;
         StructureOperation.Result<Snapshot> result;
         int finishedAt = -1;
@@ -338,7 +335,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         final long sequence;
         final double seconds;
         final int[] cells;
-        OrientationWorldSnapshot world;
+        @Nullable OrientationWorldSnapshot world;
 
         Substep(Entry entry, OrientationBackendAccess.Body body, long sequence, double seconds, int[] cells) {
             this.entry = entry; this.body = body; this.sequence = sequence; this.seconds = seconds; this.cells = cells;

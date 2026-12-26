@@ -2,25 +2,24 @@ package org.academy.internal.client.render.vfx;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.Render;
+import org.academy.api.client.render.post.GlowEffect;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
+import org.academy.internal.common.network.TemporalVisualFields;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.client.multiplayer.ClientLevel;
-import org.academy.api.client.render.Render;
-import org.academy.api.client.render.post.GlowEffect;
-import org.academy.internal.common.network.TemporalVisualFields;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 
 public final class VectorAccelSonicRingVfx {

@@ -11,17 +11,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
-import org.academy.internal.common.world.entity.misaka.favor.rules.AnniversaryCakeRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.AttackedByPlayerRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.FeedFavoriteFoodRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.HotSpringSoakRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.KilledByPlayerRule;
+import org.academy.internal.common.world.entity.misaka.favor.rules.*;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,7 +83,7 @@ public final class FavorRuleRegistry {
 
         if (event.getEntity() instanceof MisakaSisterEntity sister) {
             event.setCanceled(true);
-            org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
+            MisakaVitalState.maintain(sister);
             return;
         }
 
@@ -101,7 +98,7 @@ public final class FavorRuleRegistry {
     private static void applyKilledBenevolentLan(
             MinecraftServer server,
             Player victim,
-            LivingEntity killer
+            @Nullable LivingEntity killer
     ) {
         if (!(killer instanceof Player)) {
             return;
@@ -125,7 +122,7 @@ public final class FavorRuleRegistry {
         }
     }
 
-    private static void propagateWitnessDeaths(ServerLevel level, LivingEntity killer, LivingEntity victim) {
+    private static void propagateWitnessDeaths(ServerLevel level, @Nullable LivingEntity killer, LivingEntity victim) {
         if (killer == null || !(killer instanceof Player player)) {
             return;
         }
@@ -154,7 +151,7 @@ public final class FavorRuleRegistry {
         MisakaSisterRoster.get(level.getServer()).setDirty();
     }
 
-    private static MinecraftServer resolveServer(FavorContext context) {
+    private static @Nullable MinecraftServer resolveServer(FavorContext context) {
         if (context.witness() != null) {
             return context.witness().level().getServer();
         }

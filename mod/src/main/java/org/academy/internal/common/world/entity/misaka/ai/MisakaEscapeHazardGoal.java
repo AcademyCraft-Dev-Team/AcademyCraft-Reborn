@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.level.block.PowderSnowBlock;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaEscapeHazardGoal extends PanicGoal {
     private static final double SPEED = 1.35;
@@ -81,7 +82,7 @@ public final class MisakaEscapeHazardGoal extends PanicGoal {
                 .getBlock() instanceof PowderSnowBlock;
     }
 
-    private BlockPos findNearestNonSnowStand() {
+    private @Nullable BlockPos findNearestNonSnowStand() {
         var origin = sister.blockPosition();
         BlockPos best = null;
         var bestDist = Double.MAX_VALUE;

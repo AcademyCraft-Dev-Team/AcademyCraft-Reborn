@@ -2,6 +2,7 @@ package org.academy.hack.coremod.transform;
 
 import net.neoforged.fml.jarcontents.JarResourceVisitor;
 import net.neoforged.fml.loading.FMLLoader;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,7 +14,7 @@ import java.util.function.Consumer;
 
 final class StartupClassIndexes {
     private static final Logger LOGGER = LoggerFactory.getLogger(StartupClassIndexes.class);
-    private Indexes indexes;
+    private @Nullable Indexes indexes;
 
     synchronized Indexes get() {
         if (indexes == null) {

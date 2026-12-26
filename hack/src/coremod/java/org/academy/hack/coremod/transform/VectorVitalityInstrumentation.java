@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
@@ -10,7 +11,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 public final class VectorVitalityInstrumentation {
-    private static volatile VectorHealthFieldIndex index;
+    private static volatile @Nullable VectorHealthFieldIndex index;
 
     private VectorVitalityInstrumentation() {}
 
@@ -31,10 +32,10 @@ public final class VectorVitalityInstrumentation {
             return Map.of("targets", metadata.targets(), "known", metadata.knownTypes());
         }
 
-        byte[] transform(byte[] bytes) { return rewrite(bytes, metadata.policies()); }
+        byte @Nullable [] transform(byte[] bytes) { return rewrite(bytes, metadata.policies()); }
     }
 
-    private static byte[] rewrite(byte[] bytes, Map<VectorHealthFieldIndex.FieldKey, Integer> policies) {
+    private static byte @Nullable [] rewrite(byte[] bytes, Map<VectorHealthFieldIndex.FieldKey, Integer> policies) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
         int changed = VectorHealthFieldTransformer.apply(node,

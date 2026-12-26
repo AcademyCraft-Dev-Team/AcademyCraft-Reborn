@@ -1,5 +1,6 @@
 package org.academy.internal.client.time;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -20,9 +21,9 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.internal.common.network.TemporalClockState;
+import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalEntityState.Look;
 import org.academy.internal.common.network.TemporalEntityState.Sample;
-import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalReplayState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
@@ -302,7 +303,7 @@ public final class TemporalEntityPresentation {
         return true;
     }
 
-    public static boolean deferDeathRemoval(Entity entity) {
+    public static boolean deferDeathRemoval(@Nullable Entity entity) {
         var tail = DEATH_TAILS.get(entity);
         if (tail == null) return false;
         tail.removeRequested = true;
@@ -315,7 +316,7 @@ public final class TemporalEntityPresentation {
 
     @SubscribeEvent
     public static void finishDeaths(ClientTickEvent.Post event) {
-        if (DEATH_TAILS.isEmpty() || net.minecraft.client.Minecraft.getInstance().isPaused()) return;
+        if (DEATH_TAILS.isEmpty() || Minecraft.getInstance().isPaused()) return;
         for (var entity : List.copyOf(DEATH_TAILS.keySet())) {
             var tail = DEATH_TAILS.get(entity);
             if (tail == null || entity.isRemoved()) continue;

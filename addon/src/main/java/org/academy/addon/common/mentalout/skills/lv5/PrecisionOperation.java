@@ -14,6 +14,7 @@ import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.ability.program.editor.PrecisionProgramExporter;
 import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -22,12 +23,13 @@ import java.util.UUID;
 
 public final class PrecisionOperation {
     private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
+    private static final UUID LEGACY_OWNER = new UUID(0L, 0L);
 
     private PrecisionOperation() {
     }
 
     public static Data normalizeData(Data data) {
-        return normalizeData(new UUID(0L, 0L), data);
+        return normalizeData(LEGACY_OWNER, data);
     }
 
     public static Data normalizeData(UUID ownerId, Data data) {
@@ -79,9 +81,11 @@ public final class PrecisionOperation {
                 || book.slots().size() > SLOT_COUNT) {
             return false;
         }
-        return book.slots().stream().allMatch(slot -> slot.empty()
-                || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                && slot.program().category().equals(AddonAbilityCategories.MENTALOUT.get().getKey()));
+        return book.slots().stream().allMatch(slot -> {
+            var program = slot.program();
+            return program == null || program.schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
+                    && program.category().equals(AddonAbilityCategories.MENTALOUT.get().getKey());
+        });
     }
 
     public static final class Data extends SkillData {
@@ -93,15 +97,15 @@ public final class PrecisionOperation {
         @SerializedName("revision")
         private long revision;
         @SerializedName("slots")
-        private List<PrecisionGraph> slots = new ArrayList<>(List.of(
+        private @Nullable List<PrecisionGraph> slots = new ArrayList<>(List.of(
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY
         ));
         @SerializedName("programBook")
-        private String encodedBook = "";
-        private transient ProgramBook cachedBook;
+        private @Nullable String encodedBook = "";
+        private transient @Nullable ProgramBook cachedBook;
 
         public long revision() {
             return revision;
@@ -116,19 +120,19 @@ public final class PrecisionOperation {
             return cachedBook;
         }
 
-        public AbilityProgram program(UUID ownerId, int slot) {
+        public @Nullable AbilityProgram program(UUID ownerId, int slot) {
             return programBook(ownerId).slot(Mth.clamp(slot, 0, SLOT_COUNT - 1)).program();
         }
 
-        public void replaceProgram(UUID ownerId, int slot, AbilityProgram program) {
+        public void replaceProgram(UUID ownerId, int slot, @Nullable AbilityProgram program) {
             var changed = programBook(ownerId).replaceSlot(
                     Mth.clamp(slot, 0, SLOT_COUNT - 1), program);
             installBook(changed);
         }
 
         public PrecisionGraph slot(int slot) {
-            normalizeData(this);
-            var exported = PrecisionProgramExporter.export(cachedBook.slot(Mth.clamp(slot, 0, 3)).program());
+            var book = programBook(LEGACY_OWNER);
+            var exported = PrecisionProgramExporter.export(book.slot(Mth.clamp(slot, 0, 3)).program());
             return exported.valid() ? exported.graph() : PrecisionGraph.EMPTY;
         }
 

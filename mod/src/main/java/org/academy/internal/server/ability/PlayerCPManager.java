@@ -1,50 +1,40 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
-import net.minecraft.world.item.Item;
-import org.academy.api.common.ability.AbilityResourceItem;
-import org.academy.api.server.ability.PortableAbilityResources;
-import org.academy.internal.server.misaka.*;
-import org.academy.api.server.ability.AbilityResourceAccount;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.LearningHelper;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.event.AbilityOverloadEvent;
 import org.academy.api.common.ability.event.AbilityRecoveryEvent;
 import org.academy.api.common.ability.packet.SyncAbilityDataPacket;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.AbilityCapacity;
+import org.academy.api.server.ability.AbilityResourceAccount;
+import org.academy.api.server.ability.AbilitySubsystem;
+import org.academy.api.server.ability.PortableAbilityResources;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
 import org.academy.internal.server.config.AbilityConfig;
+import org.academy.internal.server.misaka.*;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.function.ToIntFunction;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.*;
 
-public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server.ability.AbilityCapacity {
+public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
@@ -152,6 +142,13 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
         return Float.isFinite(additionalRequired) && available >= additionalRequired;
     }
 
+    static boolean isMaintenanceExchangeAffordable(float available, float released, float required) {
+        if (!isAtomicReplacementAffordable(available, released, required)) return false;
+        var credited = available + released;
+        return required == 0 ? Float.isFinite(credited) && credited >= 0
+                : Skill.hasSufficientCpToEnable(credited, required, 1);
+    }
+
     private static int getSkillLevel(
             PlayerData playerData,
             Skill skill
@@ -222,8 +219,8 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
         MisakaComputeIndex.get(player.level().getServer()).removePlayerName(player.getGameProfile().name());
         ServerMisakaComputeAccess.INSTANCE.clearPlayer(player.getUUID());
         MisakaComputeUsageTracker.clearPlayer(player.getUUID());
-        org.academy.internal.server.misaka.MisakaOrbitalCharge.clear(player.getUUID());
-        org.academy.internal.server.misaka.MisakaEquipmentRuntime.clear(player.getUUID());
+        MisakaOrbitalCharge.clear(player.getUUID());
+        MisakaEquipmentRuntime.clear(player.getUUID());
         skillDebugPlayers.remove(player.getUUID());
         cpIterationProgress.remove(player.getUUID());
     }
@@ -753,6 +750,49 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
         );
     }
 
+    public interface MaintenanceExchange extends AutoCloseable {
+        void commit();
+        @Override void close();
+    }
+
+    public @Nullable MaintenanceExchange exchangeMaintenance(UUID uuid, Map<Skill, Float> actualAmounts) {
+        var plan = createAtomicOccupationPlan(uuid, actualAmounts, null, 0, 0, false);
+        if (plan == null) return null;
+        var data = plan.playerData();
+        var cp = data.getCpData();
+        var occupations = data.getMutableCpOccupations();
+        var previous = occupations.stream().filter(occupation -> occupation.isPermanent()
+                && plan.replacementIds().contains(occupation.getSkillId())).toList();
+        var added = new ArrayList<AbilityData.CpOccupationData>();
+        for (var entry : plan.permanentAmounts().entrySet()) {
+            if (entry.getValue() > 0) added.add(new AbilityData.CpOccupationData(
+                    entry.getValue(), 0, entry.getKey().getKeyString(), true));
+        }
+        occupations.removeAll(previous);
+        occupations.addAll(added);
+        cp.setAvailableCP(plan.availableAfterRelease() - plan.totalRequired(), getMaxCP(uuid));
+        return new MaintenanceExchange() {
+            private boolean completed;
+            @Override public void commit() {
+                if (completed) return;
+                completed = true;
+                data.markDirty();
+                syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+            }
+            @Override public void close() {
+                if (completed) return;
+                completed = true;
+                occupations.removeAll(added);
+                occupations.addAll(previous);
+                float restored = 0;
+                for (var occupation : previous) restored += occupation.getAmount();
+                cp.setAvailableCP(cp.getAvailableCP() + plan.totalRequired() - restored, getMaxCP(uuid));
+                data.markDirty();
+                syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+            }
+        };
+    }
+
     private @Nullable AtomicOccupationPlan createAtomicOccupationPlan(
             UUID uuid,
             Map<Skill, Float> permanentAmounts,
@@ -760,12 +800,19 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
             float timedAmount,
             int iterationTicks
     ) {
+        return createAtomicOccupationPlan(uuid, permanentAmounts, timedSkill, timedAmount, iterationTicks, true);
+    }
+
+    private @Nullable AtomicOccupationPlan createAtomicOccupationPlan(
+            UUID uuid, Map<Skill, Float> permanentAmounts, @Nullable Skill timedSkill,
+            float timedAmount, int iterationTicks, boolean enterOverload
+    ) {
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return null;
 
         var cpData = playerData.getCpData();
         if (cpData.getStatus() == AbilityData.Status.OVERLOAD) return null;
-        if (enterOverloadIfDepleted(uuid, cpData)) return null;
+        if (enterOverload && enterOverloadIfDepleted(uuid, cpData)) return null;
         if (!Float.isFinite(timedAmount) || timedAmount < 0) return null;
         if (timedAmount > 0 && timedSkill == null) return null;
 
@@ -803,10 +850,10 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
             }
         }
         var totalRequired = replacementTotal + timedAmount;
-        if (!Float.isFinite(totalRequired)
-                || !isAtomicReplacementAffordable(cpData.getAvailableCP(), released, totalRequired)) {
-            return null;
-        }
+        var affordable = enterOverload
+                ? isAtomicReplacementAffordable(cpData.getAvailableCP(), released, totalRequired)
+                : isMaintenanceExchangeAffordable(cpData.getAvailableCP(), released, totalRequired);
+        if (!affordable) return null;
         var effectiveIterationTicks = timedAmount <= 0
                 ? 0
                 : iterationTicks > 0
@@ -850,7 +897,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
                 payment.commit();
                 return true;
             }
-            @Override public Debit debit(double amount) {
+            @Override public @Nullable Debit debit(double amount) {
                 if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
                 if (!Double.isFinite(amount) || amount < 0 || amount > current() || amount > Float.MAX_VALUE) return null;
                 var data = playerDataManager.getData(uuid);
@@ -1114,8 +1161,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
                         || !frame.getMethodName().equals("setStatus"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;
@@ -1140,8 +1186,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
                         || !frame.getMethodName().equals("setStateTimer"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;

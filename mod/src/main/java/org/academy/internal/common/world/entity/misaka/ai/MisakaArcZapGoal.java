@@ -11,6 +11,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 
@@ -18,7 +19,7 @@ public final class MisakaArcZapGoal extends Goal {
     private static final double ZAP_RANGE = 2.5;
     private static final int COOLDOWN_TICKS = 40;
     private final MisakaSisterEntity sister;
-    private LivingEntity target;
+    private @Nullable LivingEntity target;
     private int cooldown;
 
     public MisakaArcZapGoal(MisakaSisterEntity sister) {
@@ -72,7 +73,7 @@ public final class MisakaArcZapGoal extends Goal {
         target = null;
     }
 
-    private LivingEntity findZapTarget() {
+    private @Nullable LivingEntity findZapTarget() {
         return sister.level().getEntitiesOfClass(
                 LivingEntity.class,
                 sister.getBoundingBox().inflate(ZAP_RANGE),

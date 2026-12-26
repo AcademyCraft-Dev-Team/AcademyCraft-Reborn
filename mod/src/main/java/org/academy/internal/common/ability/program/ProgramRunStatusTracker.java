@@ -75,8 +75,8 @@ final class ProgramRunStatusTracker {
         return sub != null && sub.token.equals(handle.token) && sub.target.equals(handle.target)
                 && sub.currentRun == handle.runSequence && !sub.latest.terminal();
     }
-    void finish(Handle handle, ProgramRunStatus.Phase phase, int nodeId, String diagnostic, String port,
-                String reason, boolean rollbackIncomplete, long worldTick, long now) {
+    void finish(Handle handle, ProgramRunStatus.Phase phase, int nodeId, String diagnostic, @Nullable String port,
+                @Nullable String reason, boolean rollbackIncomplete, long worldTick, long now) {
         var sub = current(handle.owner, now);
         if (sub == null) return;
         var old = sub.latest;
@@ -109,7 +109,7 @@ final class ProgramRunStatusTracker {
     record Handle(UUID owner, UUID token, ProgramRunStatus.Target target, long runSequence) {}
     record Progress(ProgramRunStatus.Phase phase, ProgramRunStatus.WaitKind waitKind, int nodeId, int sourceNodeId,
                     @Nullable Identifier nodeType, long logicalTick, long wakeAt, long worldTick,
-                    String diagnostic, String port, String reason, boolean rollbackIncomplete) {}
+                    String diagnostic, @Nullable String port, @Nullable String reason, boolean rollbackIncomplete) {}
 
     private static final class Subscription {
         final UUID token;

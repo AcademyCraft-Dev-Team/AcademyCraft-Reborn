@@ -8,6 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.BlockHitResult;
 import org.academy.addon.common.mentalout.control.MentalIntrusionManager;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.HashMap;
@@ -17,13 +18,13 @@ import java.util.UUID;
 public final class MentalIntrusionClientState {
     private static final Map<UUID, FilterState> FILTERS = new HashMap<>();
     private static final Map<UUID, Long> FILTER_REVISIONS = new HashMap<>();
-    private static UUID sessionId;
-    private static UUID targetUuid;
+    private static @Nullable UUID sessionId;
+    private static @Nullable UUID targetUuid;
     private static int targetEntityId = -1;
     private static long revision;
-    private static ClientLevel clientLevel;
-    private static Entity originalCamera;
-    private static CameraType originalCameraType;
+    private static @Nullable ClientLevel clientLevel;
+    private static @Nullable Entity originalCamera;
+    private static @Nullable CameraType originalCameraType;
 
     private MentalIntrusionClientState() {
     }
@@ -91,7 +92,7 @@ public final class MentalIntrusionClientState {
         return isActive();
     }
 
-    public static boolean isHidden(Entity entity) {
+    public static boolean isHidden(@Nullable Entity entity) {
         return entity != null && FILTERS.containsKey(entity.getUUID());
     }
 

@@ -19,15 +19,14 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.Darkmatter;
+import org.academy.addon.common.darkmatter.RepairVisualParts;
 import org.academy.addon.common.darkmatter.resource.DarkmatterAbsorption;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -217,7 +216,7 @@ public final class DarkmatterRepair extends Skill {
 
             var system = ABILITIES.system(player);
             var cost = matterCost(snapshot.betaRatio(), milestone);
-            if (org.academy.addon.common.darkmatter.Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-5f < cost) {
+            if (Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-5f < cost) {
                 return false;
             }
             var productive = new boolean[1];
@@ -233,7 +232,7 @@ public final class DarkmatterRepair extends Skill {
                     boolean healed = COMBAT.restoreHealth(player, healingAmount(
                             snapshot.alphaRatio(), milestone, outputMultiplier, player.getMaxHealth())) > 0.0f;
                     changed |= healed;
-                    if (healed) visualParts |= org.academy.addon.common.darkmatter.RepairVisualParts.BODY;
+                    if (healed) visualParts |= RepairVisualParts.BODY;
                 }
                 var repaired = false;
                 if (hasAlphaWork) {
@@ -243,7 +242,7 @@ public final class DarkmatterRepair extends Skill {
                         var stack = damagedEquipment.get(index);
                         if (DarkmatterItemUtil.repairIntegrity(stack, fraction)) {
                             repaired = true;
-                            visualParts |= org.academy.addon.common.darkmatter.RepairVisualParts.visibleSlot(player, stack);
+                            visualParts |= RepairVisualParts.visibleSlot(player, stack);
                         }
                     }
                     changed |= repaired;
@@ -260,14 +259,14 @@ public final class DarkmatterRepair extends Skill {
                             ? player.removeEffect(harmful.getEffect())
                             : shortenEffect(player, harmful, effectReductionTicks(phase.beta(), milestone));
                     changed |= cleansed;
-                    if (cleansed) visualParts |= org.academy.addon.common.darkmatter.RepairVisualParts.BODY;
+                    if (cleansed) visualParts |= RepairVisualParts.BODY;
                 }
                 if (!changed) {
                     productive[0] = false;
                     return;
                 }
 
-                if (!org.academy.addon.common.darkmatter.Darkmatter.resourceService().consume(
+                if (!Darkmatter.resourceService().consume(
                         player, cost, skill, skill.getIterationTicks(player))) {
                     productive[0] = false;
                     return;
@@ -276,7 +275,7 @@ public final class DarkmatterRepair extends Skill {
                 productive[0] = true;
                 DarkmatterGraphEffects.repair(player, visualParts);
                 AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_repair", 20,
-                        org.academy.addon.registry.AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 0.5f, 1.2f);
+                        AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 0.5f, 1.2f);
                 player.getInventory().setChanged();
             }, true);
             return executed && productive[0];

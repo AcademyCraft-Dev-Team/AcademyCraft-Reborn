@@ -13,14 +13,11 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.server.ability.MagneticStructureData;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.Collection;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class LiveStructureProvenance implements StructureProvenance {
@@ -34,7 +31,7 @@ public final class LiveStructureProvenance implements StructureProvenance {
     }
 
     public static Collection<StructureProvenanceLedger.Entry> entries(MinecraftServer server) {
-        return ledger(server).map(StructureProvenanceLedger::entries).orElseGet(java.util.List::of);
+        return ledger(server).map(StructureProvenanceLedger::entries).orElseGet(List::of);
     }
 
     public static Optional<Metadata> metadata(MinecraftServer server, StructureRef reference) {
@@ -92,7 +89,7 @@ public final class LiveStructureProvenance implements StructureProvenance {
         if (ledger == null || !ledger.healthy()) return false;
         try {
             if (!ledger.remove(reference, creationOperationId)) return false;
-            org.academy.internal.server.ability.MagneticStructureData.get(server).remove(reference);
+            MagneticStructureData.get(server).remove(reference);
             return true;
         } catch (IOException | RuntimeException failure) {
             AcademyCraft.LOGGER.error("Structure creation metadata could not be retired: {}", reference, failure);

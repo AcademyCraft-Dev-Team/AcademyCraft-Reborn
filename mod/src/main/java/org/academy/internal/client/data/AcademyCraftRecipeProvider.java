@@ -4,6 +4,7 @@ import net.minecraft.advancements.Advancement;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.Recipe;
 import org.academy.internal.common.world.item.Items;
 
@@ -16,6 +17,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes() {
+        buildLaboratoryRecipes();
         shaped(RecipeCategory.TOOLS, Items.COMPRESSED_AIR_CANISTER.get())
                 .define('P', Items.IMAG_PHASE_PLATE.get()).define('I', IRON_INGOT)
                 .define('L', LEVER).define('G', GLASS)
@@ -243,6 +245,61 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .pattern("IGI")
                 .pattern(" I ")
                 .unlockedBy("has_iron_ingot", has(IRON_INGOT))
+                .save(output);
+    }
+
+    private void buildLaboratoryRecipes() {
+        laboratoryWallPanel(Items.LABORATORY_LIGHT_WALL_PANEL.get(), DYE.white());
+        laboratoryWallPanel(Items.LABORATORY_GRAY_WALL_PANEL.get(), DYE.gray());
+        laboratoryWallPanel(Items.LABORATORY_DARK_WALL_PANEL.get(), DYE.black());
+
+        laboratoryGrate(Items.LABORATORY_LIGHT_GRATE.get(), DYE.white());
+        laboratoryGrate(Items.LABORATORY_GRAY_GRATE.get(), DYE.gray());
+        laboratoryGrate(Items.LABORATORY_DARK_GRATE.get(), DYE.black());
+
+        laboratoryBricks(Items.LABORATORY_LIGHT_BRICKS.get(), DYE.white());
+        laboratoryBricks(Items.LABORATORY_DARK_BRICKS.get(), DYE.black());
+
+        shaped(RecipeCategory.REDSTONE, Items.LABORATORY_METAL_TRAPDOOR.get(), 2)
+                .define('P', Items.LABORATORY_GRAY_WALL_PANEL.get())
+                .define('I', IRON_INGOT)
+                .pattern("PP")
+                .pattern("II")
+                .unlockedBy("has_laboratory_gray_wall_panel", has(Items.LABORATORY_GRAY_WALL_PANEL.get()))
+                .save(output);
+    }
+
+    private void laboratoryWallPanel(Item panel, Item dye) {
+        shaped(RecipeCategory.BUILDING_BLOCKS, panel, 4)
+                .define('S', SMOOTH_STONE)
+                .define('I', IRON_NUGGET)
+                .define('D', dye)
+                .pattern("ISI")
+                .pattern("SDS")
+                .pattern("ISI")
+                .unlockedBy("has_smooth_stone", has(SMOOTH_STONE))
+                .save(output);
+    }
+
+    private void laboratoryGrate(Item grate, Item dye) {
+        shaped(RecipeCategory.BUILDING_BLOCKS, grate, 4)
+                .define('I', IRON_NUGGET)
+                .define('D', dye)
+                .pattern("III")
+                .pattern(" D ")
+                .pattern("III")
+                .unlockedBy("has_iron_nugget", has(IRON_NUGGET))
+                .save(output);
+    }
+
+    private void laboratoryBricks(Item bricks, Item dye) {
+        shaped(RecipeCategory.BUILDING_BLOCKS, bricks, 4)
+                .define('B', STONE_BRICKS)
+                .define('D', dye)
+                .pattern(" B ")
+                .pattern("BDB")
+                .pattern(" B ")
+                .unlockedBy("has_stone_bricks", has(STONE_BRICKS))
                 .save(output);
     }
 }

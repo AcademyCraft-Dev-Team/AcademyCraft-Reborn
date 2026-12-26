@@ -22,7 +22,7 @@ import java.util.UUID;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterTargeting {
-    private static final ThreadLocal<PvpBypass> PVP_BYPASS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable PvpBypass> PVP_BYPASS = new ThreadLocal<>();
 
     private DarkmatterTargeting() {
     }
@@ -31,7 +31,7 @@ public final class DarkmatterTargeting {
         return entity instanceof DarkmatterBeetle;
     }
 
-    public static boolean areAllied(Entity first, Entity second) {
+    public static boolean areAllied(@Nullable Entity first, @Nullable Entity second) {
         if (first == null || second == null) return false;
         if (first == second
                 || COMBAT.areAllied(first, second)

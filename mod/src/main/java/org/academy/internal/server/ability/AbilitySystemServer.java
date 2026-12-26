@@ -1,7 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
-import org.academy.api.server.ability.AbilityResourceAccount;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -10,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,6 +18,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.event.*;
+import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.profiler.AcademyProfiler;
@@ -26,9 +26,7 @@ import org.academy.api.common.registries.AcademyKeys;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.common.util.MathUtil;
 import org.academy.api.common.wireless.WirelessUser;
-import org.academy.api.server.ability.AbilityResourceLedger;
-import org.academy.api.server.ability.ServerContext;
-import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.*;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.development.AbilityDevelopmentAccess;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
@@ -51,7 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class AbilitySystemServer implements SkillSystem, org.academy.api.server.ability.ServerAbilities {
+public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
@@ -854,6 +852,56 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
         }
     }
 
+    @Override
+    public boolean enableSkillReplacingMaintenance(ServerPlayer player, Skill target, Collection<Skill> replacedSkills) {
+        if (target == null || replacedSkills == null || !minecraftServer.isSameThread() || player.level().getServer() != minecraftServer
+                || !player.isAlive() || player.isSpectator() || player.hasDisconnected()
+                || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", target.getClass())
+                || Registries.SKILLS.get(target.getKey()).map(reference -> reference.value() != target).orElse(true)) return false;
+        var uuid = player.getUUID();
+        var data = getPlayerData(uuid);
+        var targetData = data.getSkillDataMap().get(target.getKeyString());
+        if (targetData == null || targetData.isEnabled() || getPlayerStatus(uuid) == AbilityData.Status.OVERLOAD
+                || !LearningHelper.isSkillAvailableForCategory(getPlayerAbilityCategory(uuid), target)
+                || !target.isAccessible(player) || !SkillTuning.isSkillEnabled(player, target)) return false;
+        var actual = new LinkedHashMap<Skill, Float>();
+        var originalStates = new LinkedHashMap<Skill, Boolean>();
+        originalStates.put(target, false);
+        for (var replaced : replacedSkills) {
+            if (replaced == null || replaced == target
+                    || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", replaced.getClass())
+                    || Registries.SKILLS.get(replaced.getKey()).map(reference -> reference.value() != replaced).orElse(true)) return false;
+            var runtime = data.getSkillDataMap().get(replaced.getKeyString());
+            if (runtime == null) continue;
+            originalStates.put(replaced, runtime.isEnabled());
+            actual.put(replaced, 0.0f);
+        }
+        var cost = target.getMaintenanceCost(player) * SkillTuning.costMultiplier(player, target)
+                * getPlayerCalculationIntensity(uuid);
+        if (!Float.isFinite(cost) || cost < 0) return false;
+        actual.put(target, cost);
+        var exchange = playerCPManager.exchangeMaintenance(uuid, actual);
+        if (exchange == null) return false;
+        boolean successful = false;
+        try (exchange) {
+            for (var entry : originalStates.entrySet()) {
+                var skill = entry.getKey();
+                boolean enabled = skill == target;
+                skillDataManager.mutate(uuid, skill.getKeyString(), SkillData.class, runtime -> runtime.setEnabled(enabled));
+            }
+            successful = target.isEnabled(player) && originalStates.keySet().stream()
+                    .filter(skill -> skill != target)
+                    .noneMatch(skill -> data.getSkillDataMap().get(skill.getKeyString()).isEnabled());
+            if (successful) exchange.commit();
+            return successful;
+        } finally {
+            if (!successful) for (var entry : originalStates.entrySet()) {
+                skillDataManager.mutate(uuid, entry.getKey().getKeyString(), SkillData.class,
+                        runtime -> runtime.setEnabled(entry.getValue()));
+            }
+        }
+    }
+
     public void releaseMaintenanceOccupation(UUID uuid, String skillId) {
         var id = Identifier.tryParse(skillId);
         var skill = id == null ? null : Registries.SKILLS.get(id)
@@ -887,7 +935,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
     public boolean castCpIfPossible(ServerPlayer player, Skill skill,
                                     Skill.CostCalculator calculator,
                                     Skill.SkillAction action) {
-        return castCpIfPossible(player, skill, calculator, action, true, true, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT);
+        return castCpIfPossible(player, skill, calculator, action, true, true, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT, false);
     }
 
     public boolean castCpIfPossible(ServerPlayer player, Skill skill,
@@ -895,14 +943,14 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                                     Skill.SkillAction action,
                                     String stackGroup,
                                     int stackLimit) {
-        return castCpIfPossible(player, skill, calculator, action, true, true, stackGroup, stackLimit);
+        return castCpIfPossible(player, skill, calculator, action, true, true, stackGroup, stackLimit, false);
     }
 
     public boolean castContinuousCpIfPossible(ServerPlayer player, Skill skill,
                                               Skill.CostCalculator calculator,
                                               Skill.SkillAction action,
                                               boolean effective) {
-        return castCpIfPossible(player, skill, calculator, action, false, effective, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT);
+        return castCpIfPossible(player, skill, calculator, action, false, effective, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT, false);
     }
 
     public boolean castCpAndMpIfPossible(
@@ -944,13 +992,21 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                 false, effective, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT);
     }
 
+    @Override
+    public boolean castProgramCpIfPossible(ServerPlayer player, Skill skill,
+                                           Skill.CostCalculator calculator, Skill.SkillAction action) {
+        return castCpIfPossible(player, skill, calculator, action,
+                true, true, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT, true);
+    }
+
     private boolean castCpIfPossible(ServerPlayer player, Skill skill,
                                      Skill.CostCalculator calculator,
                                      Skill.SkillAction action,
                                      boolean discreteTrigger,
                                      boolean effective,
                                      String stackGroup,
-                                     int stackLimit) {
+                                     int stackLimit,
+                                     boolean reportInsufficientCp) {
         var uuid = player.getUUID();
         var level = getPlayerSkillLevel(uuid, skill.getKeyString());
         var proficiency = skill.getProficiency(player);
@@ -971,9 +1027,12 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                 * playerCPManager.getCalculationIntensity(uuid));
         var skillPath = skill.getKey().getPath();
         final var actualCost = (("vector_reflection".equals(skillPath) || "vector_deviation".equals(skillPath))
-                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player))
+                && CoordinatedEmpowermentQuery.isCoordinated(player))
                 ? rawActualCost * 0.5f : rawActualCost;
         var iterationPoints = resolveIterationPoints(skill.getIterationTicks(player), baseCost);
+        boolean insufficientCp = reportInsufficientCp && Float.isFinite(actualCost)
+                && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD
+                && actualCost > playerCPManager.getAvailableCP(uuid);
         boolean paid = playerCPManager.tryOccupation(
                 uuid, actualCost, skill, iterationPoints, false, stackGroup, stackLimit
         );
@@ -981,7 +1040,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                 && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD) {
             float available = Math.max(0.0f, playerCPManager.getAvailableCP(uuid));
             float shortfall = actualCost - available;
-            if (shortfall > 0.0f && org.academy.api.server.ability.CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
+            if (shortfall > 0.0f && CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
                 paid = available <= 0.0f || playerCPManager.tryOccupation(
                         uuid, available, skill, iterationPoints, false, stackGroup, stackLimit);
             }
@@ -995,6 +1054,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
             else reportSkillActivity(uuid, skill, effective ? SkillActivity.EFFECTIVE : SkillActivity.ACTIVE);
             return true;
         }
+        if (insufficientCp) throw new ProgramActionRejection(ProgramActionRejection.Reason.INSUFFICIENT_CP);
         return false;
     }
 
@@ -1480,8 +1540,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                         || !frame.getMethodName().equals(entryMethod))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class)
                 || sameStateCodeSource(caller, owner);
     }
@@ -1582,7 +1641,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
         playerCPManager.refreshCommonSkillBonuses(uuid);
     }
 
-    public AbilityResourceAccount itemCpAccount(ServerPlayer player, net.minecraft.world.item.Item item, int iterationPoints) {
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, Item item, int iterationPoints) {
         return playerCPManager.itemCpAccount(player, item, iterationPoints);
     }
 }

@@ -1,12 +1,10 @@
 package org.academy.internal.common.ability.meltdowner.spatial;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,27 +14,33 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.ProficiencyEvent;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.event.SkillExecutionPreEvent;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.spatial.SpatialTransferRuntime;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.*;
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.*;
@@ -132,7 +136,7 @@ public final class ZeroDimensionTransferServer {
             return;
         }
         if (profile(player).settings().mode() == Mode.CUT) {
-            org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, player.getLookAngle());
+            ZeroDimensionPoint.Server.tryCast(player, player.getLookAngle());
         } else prepare(player);
     }
 
@@ -141,12 +145,12 @@ public final class ZeroDimensionTransferServer {
         if (current != null) current.commit();
     }
 
-    private static SpatialTransferOperations.Handle manualOperation(ServerPlayer player) {
+    private static SpatialTransferOperations.@Nullable Handle manualOperation(ServerPlayer player) {
         var handle = SpatialTransferOperations.current(player);
         return handle != null && MANUAL_OPERATIONS.contains(handle.id()) ? handle : null;
     }
 
-    public static SpatialTransferOperations.Handle prepare(ServerPlayer player) {
+    public static SpatialTransferOperations.@Nullable Handle prepare(ServerPlayer player) {
         var skill = Skills.ZERO_DIMENSION_POINT.get();
         if (!skill.isEnabled(player) || player.isSpectator() || !player.isAlive() || SpatialTransferOperations.current(player) != null) {
             send(player, false, "skill_unavailable", null);
@@ -168,33 +172,33 @@ public final class ZeroDimensionTransferServer {
         }
     }
 
-    public static SpatialTransferOperations.Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
-                                                                     java.util.function.BooleanSupplier active, float costMultiplier) {
+    public static SpatialTransferOperations.@Nullable Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
+                                                                     BooleanSupplier active, float costMultiplier) {
         return prepareAuthorized(player, request, active, costMultiplier, true);
     }
 
-    public static SpatialTransferOperations.Handle prepareProgram(ServerPlayer player, SpatialTransferOperations.Request request,
-                                                                  java.util.function.BooleanSupplier active, float costMultiplier) {
+    public static SpatialTransferOperations.@Nullable Handle prepareProgram(ServerPlayer player, SpatialTransferOperations.Request request,
+                                                                  BooleanSupplier active, float costMultiplier) {
         return prepareAuthorized(player, request, active, costMultiplier, false);
     }
 
-    private static SpatialTransferOperations.Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
-                                                                      java.util.function.BooleanSupplier active, float costMultiplier,
+    private static SpatialTransferOperations.@Nullable Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
+                                                                      BooleanSupplier active, float costMultiplier,
                                                                       boolean manual) {
         if (!Float.isFinite(costMultiplier) || costMultiplier <= 0) throw new IllegalArgumentException("Cost multiplier");
         var skill = Skills.ZERO_DIMENSION_POINT.get();
         var pre = new SkillExecutionPreEvent(skill, player, false);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(pre);
+        NeoForge.EVENT_BUS.post(pre);
         if (pre.isCanceled()) return null;
         var system = AbilitySystemServer.getSystem(player);
         var previousStatus = new SpatialTransferOperations.Status[1];
-        var projected = !manual && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var projected = !manual && ProgramSpacePolicy.canProject(player);
         var authority = new SpatialTransferOperations.Authority(() -> skill.isEnabled(player) && active.getAsBoolean()
-                && (!projected || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)),
+                && (!projected || ProgramSpacePolicy.canProject(player)),
                 (base, iterations) -> AbilitySystemServer.resourceAccount(player, skill, iterations)
                         .debit(system.quoteTimedOccupation(player, base, skill) * SkillTuning.costMultiplier(player, skill) * costMultiplier),
                 entity -> canTarget(player, entity) && (!projected || cooperative(player, entity)
-                        || entity instanceof LivingEntity living && entity.level() instanceof net.minecraft.server.level.ServerLevel level
+                        || entity instanceof LivingEntity living && entity.level() instanceof ServerLevel level
                         && ProgramProjection.target(player, level, living.position(), living) != null),
                 entity -> cooperative(player, entity),
                 (level, position) -> !projected || player.mayBuild() && level.mayInteract(player, position),
@@ -208,12 +212,12 @@ public final class ZeroDimensionTransferServer {
                         ZeroDimensionTransferVisuals.emit(player, handle);
                         if (handle.status() == SpatialTransferOperations.Status.TRANSFERRED) {
                             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_ZERO_POINT_CUT, 12, 0f, false);
-                            system.addPlayerSkillProficiency(player.getUUID(), skill, org.academy.api.common.ability.ProficiencyEvent.TRIGGER);
+                            system.addPlayerSkillProficiency(player.getUUID(), skill, ProficiencyEvent.TRIGGER);
                         }
                     }
                     previousStatus[0] = handle.status();
                 });
-        return org.academy.internal.common.ability.spatial.SpatialTransferRuntime.prepare(player, request, authority, projected);
+        return SpatialTransferRuntime.prepare(player, request, authority, projected);
     }
 
     public static EntitySpatialTransfers.Address landingAddress(ServerPlayer player, Settings settings) {
@@ -314,12 +318,12 @@ public final class ZeroDimensionTransferServer {
         return new Point(player.level().dimension().identifier().toString(), position.getX(), position.getY(), position.getZ());
     }
 
-    public static void send(ServerPlayer player, boolean open, String message, SpatialTransferOperations.Handle handle) {
+    public static void send(ServerPlayer player, boolean open, String message, SpatialTransferOperations.@Nullable Handle handle) {
         if (player.hasDisconnected()) return;
         var profile = profile(player);
         if (handle == null) handle = manualOperation(player);
         var dimensions = player.level().getServer().levelKeys().stream()
-                .filter(key -> !org.academy.internal.common.structure.space.NativeStructureDimensions.isStorageLevel(key))
+                .filter(key -> !NativeStructureDimensions.isStorageLevel(key))
                 .map(key -> key.identifier().toString()).sorted().limit(128).toList();
         var consent = profile.consent().stream().map(id -> {
             var online = player.level().getServer().getPlayerList().getPlayer(id);

@@ -9,6 +9,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.CommonHooks;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.server.ability.VectorDefenseProtection;
 import org.jspecify.annotations.Nullable;
 
@@ -71,7 +72,7 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
             if (snapshot.matches(before)) continue;
             var replacement = snapshot.create(type);
             if (entity instanceof ServerPlayer player && VectorDefenseProtection.usesFilterBackedProtection(player)
-                    && org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter.shouldReflectEffect(player, replacement)
+                    && ReflectionFilter.shouldReflectEffect(player, replacement)
                     || !CommonHooks.canMobEffectBeApplied(entity, replacement, null)) {
                 restored = false;
                 continue;

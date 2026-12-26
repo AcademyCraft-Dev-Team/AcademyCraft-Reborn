@@ -645,7 +645,8 @@ public final class VfxGraphRenderer {
         writeInstancedParams(particleSpecs);
 
         try (var renderPass = encoder.createRenderPass(
-                () -> "VfxGraph " + particleSpecs, target,
+                () -> particleSpecs.isEmpty() ? "VfxGraph Surfaces" : "VfxGraph " + particleSpecs.getFirst().fragmentShader(),
+                target,
                 clear ? Optional.of(CLEAR_COLOR) : Optional.empty(),
                 depth, clearDepth
         )) {

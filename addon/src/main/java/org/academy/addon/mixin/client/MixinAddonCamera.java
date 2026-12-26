@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.academy.addon.client.mentalout.CameraSmoothingBridge;
 import org.academy.addon.client.mentalout.PlayerControlClientState;
 import org.academy.addon.client.mentalout.WideAreaInterferenceClientState;
+import org.academy.api.client.ability.ClientAddonHooks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
-public abstract class MixinAddonCamera implements CameraSmoothingBridge {
+public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientAddonHooks.CameraOverrides {
     @Shadow
     private float depthFar;
     @Shadow
@@ -48,17 +49,22 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge {
             )
     )
     private void academy$applyControlledPlayerView(DeltaTracker deltaTracker, CallbackInfo ci) {
+        academy$applyAddonView();
+    }
+
+    @Override
+    public boolean academy$ignoreViewCollision() {
+        return WideAreaInterferenceClientState.hasCameraOverride();
+    }
+
+    @Override
+    public void academy$applyAddonView() {
         if (PlayerControlClientState.hasControllerView()) {
             ((Camera) (Object) this).setRotation(
                     PlayerControlClientState.controllerViewYaw(),
                     PlayerControlClientState.controllerViewPitch()
             );
         }
-    }
-
-    @Inject(method = "update", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V", shift = At.Shift.AFTER))
-    private void academy$applyWideAreaInterferenceCamera(DeltaTracker deltaTracker, CallbackInfo ci) {
         if (!WideAreaInterferenceClientState.hasCameraOverride()) return;
         if (WideAreaInterferenceClientState.isRtsView()) {
             depthFar = Math.max(depthFar, (float) WideAreaInterferenceClientState.pickDistance());

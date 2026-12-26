@@ -1,19 +1,22 @@
 package org.academy;
 
-import java.util.Optional;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
 import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
+import org.academy.internal.client.render.entitycut.EntitySnapshotCapture;
 import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
-import org.academy.internal.client.render.entitycut.EntityCutClient;
-import org.academy.internal.client.render.entitycut.EntitySnapshotCapture;
+
+import java.util.Optional;
+import java.util.function.Consumer;
 
 public final class AcademyVisualServices {
     private AcademyVisualServices() {}
@@ -35,7 +38,7 @@ public final class AcademyVisualServices {
     public static float rate(ActiveEffect effect) {
         var actor = effect.replaySubject();
         if (actor != null) return (float) TemporalPresentationClock.effectiveEntityRate(actor);
-        var level = net.minecraft.client.Minecraft.getInstance().level;
+        var level = Minecraft.getInstance().level;
         if (level == null) return 1;
         var center = effect.cullingCenter();
         return (float) TemporalPresentationClock.effectiveSpatialRate(level, TemporalVisualFields.PARTICLE,
@@ -52,7 +55,7 @@ public final class AcademyVisualServices {
         TemporalEffectHistory.clearGraphs();
     }
 
-    public static void replayGraphs(float partialTick, java.util.function.Consumer<TemporalGraphFrame> draw) {
+    public static void replayGraphs(float partialTick, Consumer<TemporalGraphFrame> draw) {
         TemporalEffectHistory.replayGraphs(partialTick, draw);
     }
 

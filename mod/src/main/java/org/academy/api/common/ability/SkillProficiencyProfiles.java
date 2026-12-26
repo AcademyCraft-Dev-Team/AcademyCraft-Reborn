@@ -3,6 +3,7 @@ package org.academy.api.common.ability;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -10,7 +11,7 @@ import static org.academy.api.common.ability.SkillProficiencyProfile.CostKind.*;
 
 public final class SkillProficiencyProfiles {
     private static final String PREFIX = "academy:";
-    private static final Set<String> DECLARED_SKILLS = new java.util.HashSet<>(Set.of(
+    private static final Set<String> DECLARED_SKILLS = new HashSet<>(Set.of(
             "airflow_jet", "laminar_buffer", "flow_sense", "atmosphere_shield", "breathing_bubble",
             "pneumatic_grasp", "tailwind_field", "laminar_cutter", "rejecting_wind", "vortex_pull",
             "high_speed_jet", "turbulent_cavitation", "flight", "vacuum_domain", "adiabatic_compression",
@@ -53,7 +54,7 @@ public final class SkillProficiencyProfiles {
     }
 
     public static synchronized void register(Map<String, SkillProficiencyProfile> profiles, Map<String, String> custom) {
-        var paths = new java.util.HashSet<>(profiles.keySet());
+        var paths = new HashSet<>(profiles.keySet());
         paths.addAll(custom.keySet());
         if (paths.size() != profiles.size() + custom.size() || paths.stream().anyMatch(DECLARED_SKILLS::contains)) {
             throw new IllegalArgumentException("Duplicate skill proficiency plan");

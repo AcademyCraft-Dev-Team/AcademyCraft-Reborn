@@ -1,12 +1,16 @@
 package org.academy.mixin.common;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.internal.common.erosion.ErodedBlocks;
+import org.academy.internal.common.erosion.ProjectileClearance;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -30,10 +34,10 @@ abstract class MixinErodedBlockShape {
         if (result.getReturnValue().isEmpty()) return;
         var cell = ErodedBlocks.at(level, pos);
         if (cell == null || cell.state() != (Object)this) return;
-        if (context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext actor
-                && actor.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
-            double radius = org.academy.internal.common.erosion.ProjectileClearance.radius(projectile);
-            result.setReturnValue(cell.solid().sweptBlockShape(new net.minecraft.world.phys.Vec3(radius, radius, radius)));
+        if (context instanceof EntityCollisionContext actor
+                && actor.getEntity() instanceof Projectile projectile) {
+            double radius = ProjectileClearance.radius(projectile);
+            result.setReturnValue(cell.solid().sweptBlockShape(new Vec3(radius, radius, radius)));
         } else result.setReturnValue(cell.solid().shape());
     }
 

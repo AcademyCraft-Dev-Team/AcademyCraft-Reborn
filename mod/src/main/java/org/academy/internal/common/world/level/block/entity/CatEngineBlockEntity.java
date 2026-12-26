@@ -23,7 +23,7 @@ public final class CatEngineBlockEntity extends BlockEntity implements WirelessU
     public float tRot;
     public boolean enable = false;
     public float rH = 0;
-    private BlockPos connectedNodePos = null;
+    private @Nullable BlockPos connectedNodePos = null;
 
     public CatEngineBlockEntity(BlockPos p_155229_, BlockState p_155230_) {
         super(BlockEntityTypes.CAT_ENGINE.get(), p_155229_, p_155230_);

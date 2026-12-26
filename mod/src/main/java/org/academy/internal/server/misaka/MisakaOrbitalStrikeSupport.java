@@ -10,9 +10,14 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.OrbitalStrikeProxyEntity;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
@@ -116,6 +121,10 @@ public final class MisakaOrbitalStrikeSupport {
         proxy.configure(satelliteId, entry.hyper, target.immutable());
         proxy.moveToSlot(from);
         level.addFreshEntity(proxy);
+        if (registry.get(satelliteId) != entry) {
+            proxy.discard();
+            return BeginResult.NOT_FOUND;
+        }
 
         entry.strikeMode = MisakaRelayEntry.StrikeMode.APPROACHING;
         entry.strikeTarget = target.immutable();
@@ -208,7 +217,7 @@ public final class MisakaOrbitalStrikeSupport {
         }
     }
 
-    public static void cancel(MinecraftServer server, UUID satelliteId) {
+    public static void cancel(@Nullable MinecraftServer server, UUID satelliteId) {
         if (server == null || satelliteId == null) {
             return;
         }
@@ -299,7 +308,7 @@ public final class MisakaOrbitalStrikeSupport {
 
     public static Vec3 strikeApex(ServerLevel level, BlockPos impact, double orbitY) {
         int groundY = level.getHeight(
-                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 impact.getX(),
                 impact.getZ()
         );
@@ -350,7 +359,7 @@ public final class MisakaOrbitalStrikeSupport {
         double radius = entry.hyper ? HYPER_COLUMN_RADIUS : BASE_COLUMN_RADIUS;
 
         int groundY = level.getHeight(
-                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 impact.getX(),
                 impact.getZ()
         );
@@ -372,7 +381,7 @@ public final class MisakaOrbitalStrikeSupport {
         var owner = designatorPlayer(level, entry);
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
             if (owner == null || owner.level() != level || living == owner
-                    || org.academy.internal.common.world.damagesource.FriendlyFireSetting.shouldPrevent(owner, living)) continue;
+                    || FriendlyFireSetting.shouldPrevent(owner, living)) continue;
             living.hurtServer(level, source, damage);
         }
 
@@ -445,7 +454,7 @@ public final class MisakaOrbitalStrikeSupport {
         ServerPlayer breaker = designatorPlayer(level, entry);
 
         if (breaker == null || breaker.level() != level
-                || !org.academy.internal.common.world.damagesource.DestroyBlocksSetting.canDestroyBlocks(breaker)
+                || !DestroyBlocksSetting.canDestroyBlocks(breaker)
                 || !breaker.mayBuild() || !level.mayInteract(breaker, pos)) {
             return false;
         }
@@ -456,8 +465,8 @@ public final class MisakaOrbitalStrikeSupport {
                 || state.is(Blocks.COBBLESTONE)
                 || state.is(Blocks.COBBLED_DEEPSLATE);
         if (stoneLike && entry.strikeLavaReplacements < MAX_LAVA_REPLACEMENTS) {
-            var event = new net.neoforged.neoforge.event.level.block.BreakBlockEvent(level, pos, state, breaker);
-            if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event).isCanceled()) return false;
+            var event = new BreakBlockEvent(level, pos, state, breaker);
+            if (NeoForge.EVENT_BUS.post(event).isCanceled()) return false;
             if (!level.setBlock(pos, Blocks.MAGMA_BLOCK.defaultBlockState(), 3)) return false;
             entry.strikeLavaReplacements++;
             return true;

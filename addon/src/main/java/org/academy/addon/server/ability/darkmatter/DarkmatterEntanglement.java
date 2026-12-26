@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterGeneration;
@@ -53,7 +54,7 @@ public final class DarkmatterEntanglement {
         var system = ABILITIES.system(owner);
         var player = owner.getUUID();
         var cp = system.getPlayerAvailableCP(player);
-        var resources = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+        var resources = Darkmatter.resourceService();
         var view = resources.getView(owner);
         return data(owner).collect(player, id, Math.max(0, system.getPlayerMaxCP(player) - cp),
                 Math.max(0, view.effectiveCapacity() - view.totalMatter()), amount -> {
@@ -117,7 +118,7 @@ public final class DarkmatterEntanglement {
         var gammaMagnitude = 1.0f;
         var milestone = 0;
         if (owner != null && enabled(owner)) {
-            var resources = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resources = Darkmatter.resourceService();
             var phase = resources.getPhaseSnapshot(owner);
             alpha = phase.alphaPower();
             gamma = phase.activeGammaPower();

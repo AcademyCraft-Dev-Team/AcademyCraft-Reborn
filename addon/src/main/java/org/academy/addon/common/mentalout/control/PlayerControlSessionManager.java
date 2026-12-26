@@ -592,7 +592,7 @@ public final class PlayerControlSessionManager {
         }
     }
 
-    private static void ready(ServerPlayer sender, ReadyPacket packet, MobSession session) {
+    private static void ready(ServerPlayer sender, ReadyPacket packet, @Nullable MobSession session) {
         if (!matches(session, packet.sessionId, packet.revision)
                 || session.state != State.HANDSHAKE || sender != session.controller) return;
         if (!packet.ready) {
@@ -624,7 +624,7 @@ public final class PlayerControlSessionManager {
         if (frame.use()) useCurrentItem(session, frame, InteractionHand.MAIN_HAND);
     }
 
-    private static void intent(ServerPlayer sender, IntentPacket packet, MobSession session) {
+    private static void intent(ServerPlayer sender, IntentPacket packet, @Nullable MobSession session) {
         if (!matches(session, packet.sessionId, packet.revision)
                 || session.state != State.ACTIVE
                 || packet.sequence <= session.lastControllerSequence) return;
@@ -1040,7 +1040,7 @@ public final class PlayerControlSessionManager {
         }
     }
 
-    private static Session findSession(ServerPlayer player) {
+    private static @Nullable Session findSession(ServerPlayer player) {
         var session = BY_CONTROLLER.get(player.getUUID());
         return session != null ? session : BY_SUBJECT.get(player.getUUID());
     }
@@ -1062,11 +1062,11 @@ public final class PlayerControlSessionManager {
         return next;
     }
 
-    private static boolean matches(Session session, UUID id, long revision) {
+    private static boolean matches(@Nullable Session session, UUID id, long revision) {
         return session != null && session.id.equals(id) && session.revision == revision;
     }
 
-    private static boolean matches(MobSession session, UUID id, long revision) {
+    private static boolean matches(@Nullable MobSession session, UUID id, long revision) {
         return session != null && session.id.equals(id) && session.revision == revision;
     }
 

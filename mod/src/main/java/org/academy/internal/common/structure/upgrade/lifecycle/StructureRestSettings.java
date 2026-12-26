@@ -2,6 +2,7 @@ package org.academy.internal.common.structure.upgrade.lifecycle;
 
 import net.minecraft.server.MinecraftServer;
 import org.academy.internal.server.config.GenericConfig;
+import org.jspecify.annotations.Nullable;
 
 public record StructureRestSettings(boolean enabled, boolean allowOfflineOwners, int restTicks,
                                     int checkIntervalTicks, int candidatesPerTick, int retryTicks) {
@@ -10,7 +11,7 @@ public record StructureRestSettings(boolean enabled, boolean allowOfflineOwners,
                 .structureRestoration);
     }
 
-    static StructureRestSettings from(GenericConfig.StructureRestorationSettings config) {
+    static StructureRestSettings from(GenericConfig.@Nullable StructureRestorationSettings config) {
         if (config == null) return new StructureRestSettings(false, false, 100, 20, 4, 100);
         return new StructureRestSettings(config.enabled, config.allowOfflineOwners,
                 clamp(config.restTicks, 20, 72_000), clamp(config.checkIntervalTicks, 1, 200),

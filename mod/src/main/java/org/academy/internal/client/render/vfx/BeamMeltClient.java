@@ -9,8 +9,11 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,13 +21,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
+import org.academy.api.client.render.Render;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.client.render.erosion.BlockDebrisVisual;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.BeamMeltPacket;
 import org.academy.internal.common.network.BlockDebrisPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -34,13 +40,13 @@ import java.util.List;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class BeamMeltClient {
-    private static final net.minecraft.resources.Identifier LIP = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_lip.png");
-    private static final net.minecraft.resources.Identifier DROPS = AcademyCraft.academy("vfxgraph/beam_melt_drops");
-    private static final net.minecraft.resources.Identifier SCAR = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_scar.png");
+    private static final Identifier LIP = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_lip.png");
+    private static final Identifier DROPS = AcademyCraft.academy("vfxgraph/beam_melt_drops");
+    private static final Identifier SCAR = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_scar.png");
     private static final LinkedHashMap<BlockPos, Hole> holes = new LinkedHashMap<>();
     private static final LinkedHashMap<Integer, Wound> wounds = new LinkedHashMap<>();
     private static final LinkedHashMap<BlockPos, Contact> contacts = new LinkedHashMap<>();
-    private static ClientLevel scene;
+    private static @Nullable ClientLevel scene;
     private static long dropTick;
     private static int dropsThisTick;
     private static int poseCursor;
@@ -89,7 +95,7 @@ public final class BeamMeltClient {
         } else if (packet.entityId == BeamMeltPacket.OPENED_CELLS) {
             var mc = Minecraft.getInstance();
             boolean reduced = Runtime.getRuntime().availableProcessors() <= 4
-                    || mc.options.particles().get() == net.minecraft.server.level.ParticleStatus.MINIMAL;
+                    || mc.options.particles().get() == ParticleStatus.MINIMAL;
             for (var cell : packet.cells) {
                 if (reduced && (mc.player == null || mc.player.distanceToSqr(Vec3.atCenterOf(cell)) > 16 * 16)) continue;
                 if (holes.size() >= (reduced ? 12 : 96)) holes.pollFirstEntry();
@@ -112,8 +118,8 @@ public final class BeamMeltClient {
     }
 
     private static boolean hasPhysicalWound(LivingEntity living) {
-        return living.hasData(org.academy.internal.common.attachment.AttachmentTypes.ZOMBIE_EROSION)
-                || living.hasData(org.academy.internal.common.attachment.AttachmentTypes.LIVING_EROSION);
+        return living.hasData(AttachmentTypes.ZOMBIE_EROSION)
+                || living.hasData(AttachmentTypes.LIVING_EROSION);
     }
 
     private static void drop(Vec3 position) {
@@ -185,7 +191,7 @@ public final class BeamMeltClient {
         }
     }
 
-    private static double extent(net.minecraft.world.phys.AABB box, Vec3 axis) {
+    private static double extent(AABB box, Vec3 axis) {
         return Math.abs(axis.x)*box.getXsize()+Math.abs(axis.y)*box.getYsize()+Math.abs(axis.z)*box.getZsize();
     }
 
@@ -248,7 +254,7 @@ public final class BeamMeltClient {
                 }
             });
             double heat = Math.clamp(1-(time-hole.born)/30,0,1);
-            event.submitPoseGeometry(org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE,
+            event.submitPoseGeometry(Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE,
                     (pose,buffer) -> {
                 for (var r : ridges) {
                     var a = r.crestA().subtract(camera);

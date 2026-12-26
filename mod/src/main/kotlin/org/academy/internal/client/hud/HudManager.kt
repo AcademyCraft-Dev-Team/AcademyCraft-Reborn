@@ -126,13 +126,15 @@ object HudManager {
             val drewStencil = AtomicBoolean()
 
             AcademyProfiler.push("academy.hud.terminal")
-            AcademyProfiler.popPush("academy.hud.ability")
-            AbilityInfoHud.instance.render(main)
-            AcademyProfiler.popPush("academy.hud.toggle")
-            ToggleStatusHud.instance.render(main)
-            EquipmentLockHud.render(main)
-            for (overlay in ClientAddonHooks.hudOverlays()) {
-                overlay.render(main)
+            if (!mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden) {
+                AcademyProfiler.popPush("academy.hud.ability")
+                AbilityInfoHud.instance.render(main)
+                AcademyProfiler.popPush("academy.hud.toggle")
+                ToggleStatusHud.instance.render(main)
+                EquipmentLockHud.render(main)
+                for (overlay in ClientAddonHooks.hudOverlays()) {
+                    overlay.render(main)
+                }
             }
             TerminalHud.INSTANCE.render(width, height, uiColor, uiDepth, drewStencil)
             AcademyProfiler.pop()

@@ -1,15 +1,18 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.neoforgespi.transformation.BytecodeProvider;
 import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.neoforgespi.transformation.BytecodeProvider;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class MixinInjectorMetadata {
@@ -22,10 +25,10 @@ final class MixinInjectorMetadata {
     MixinInjectorMetadata() { this(MixinInjectorMetadata::readSource); }
     MixinInjectorMetadata(BytecodeProvider bytecode) { this.bytecode = bytecode; }
 
-    static java.util.Optional<String> mergedSource(MethodNode method) {
+    static Optional<String> mergedSource(MethodNode method) {
         var annotation = annotation(method.visibleAnnotations, MERGED);
         if (annotation == null) annotation = annotation(method.invisibleAnnotations, MERGED);
-        return java.util.Optional.ofNullable(string(annotation, "mixin"));
+        return Optional.ofNullable(string(annotation, "mixin"));
     }
 
     private static byte[] readSource(String name) throws ClassNotFoundException {
@@ -38,12 +41,12 @@ final class MixinInjectorMetadata {
                 if (stream == null) throw new ClassNotFoundException(name);
                 return stream.readAllBytes();
             }
-        } catch (java.io.IOException | RuntimeException unavailable) {
+        } catch (IOException | RuntimeException unavailable) {
             throw new ClassNotFoundException(name, unavailable);
         }
     }
 
-    AnnotationNode find(ClassNode target, MethodNode handler) {
+    @Nullable AnnotationNode find(ClassNode target, MethodNode handler) {
         var direct = direct(handler);
         if (direct != null) return direct;
         String source = string(annotation(handler.visibleAnnotations, MERGED), "mixin");
@@ -69,12 +72,12 @@ final class MixinInjectorMetadata {
         return matches.size() == 1 ? matches.getFirst() : null;
     }
 
-    static boolean condition(AnnotationNode annotation) {
+    static boolean condition(@Nullable AnnotationNode annotation) {
         return annotation != null && (annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/WrapWithCondition;")
                 || annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;"));
     }
 
-    static AnnotationNode direct(MethodNode method) {
+    static @Nullable AnnotationNode direct(MethodNode method) {
         for (var annotations : List.of(method.visibleAnnotations == null ? List.<AnnotationNode>of() : method.visibleAnnotations,
                 method.invisibleAnnotations == null ? List.<AnnotationNode>of() : method.invisibleAnnotations)) {
             for (var annotation : annotations) if (condition(annotation) || annotation.desc.equals(REDIRECT)) return annotation;
@@ -82,18 +85,18 @@ final class MixinInjectorMetadata {
         return null;
     }
 
-    static Object value(AnnotationNode annotation, String key) {
+    static @Nullable Object value(@Nullable AnnotationNode annotation, String key) {
         if (annotation != null && annotation.values != null) for (int i = 0; i + 1 < annotation.values.size(); i += 2)
             if (key.equals(annotation.values.get(i))) return annotation.values.get(i + 1);
         return null;
     }
 
-    static String string(AnnotationNode annotation, String key) {
+    static @Nullable String string(@Nullable AnnotationNode annotation, String key) {
         Object value = value(annotation, key);
         return value instanceof String string ? string : null;
     }
 
-    private static AnnotationNode annotation(List<AnnotationNode> annotations, String descriptor) {
+    private static @Nullable AnnotationNode annotation(List<AnnotationNode> annotations, String descriptor) {
         if (annotations != null) for (var annotation : annotations) if (annotation.desc.equals(descriptor)) return annotation;
         return null;
     }

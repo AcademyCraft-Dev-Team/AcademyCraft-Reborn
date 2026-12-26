@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv4;
 
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.SkillTuning;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -21,14 +19,18 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.meltdowner.BeamMeltEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeamReflection;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousReflectionSession;
@@ -159,6 +161,8 @@ public final class ParticleWaveCannon extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                    ParticleWaveCannon.class, 0f);
         }
 
         @SubscribePacket
@@ -214,6 +218,8 @@ public final class ParticleWaveCannon extends Skill {
                 }
                 lastPaidTick = ticks;
             }
+            AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                    ParticleWaveCannon.class, Math.min(1f, ticks / (float) CHARGE_TICKS));
             if (!beaming) return;
 
             if (!ContinuousBeam.followFromMainHand(player, visual, maximumLength, 0.2f)) {
@@ -258,7 +264,7 @@ public final class ParticleWaveCannon extends Skill {
             if (DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
                 skill.reportActivity(player, true);
                 var segment = attack.outbound();
-                attack = attack.limitOutboundLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
+                attack = attack.limitOutboundLength(BeamMeltEffects.perforate(
                         initialLevel, player, segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
             LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
@@ -267,7 +273,7 @@ public final class ParticleWaveCannon extends Skill {
             }
             if (attack.isRedirected() && DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
                 var segment = attack.returnSegment().orElseThrow();
-                attack = attack.limitReturnLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
+                attack = attack.limitReturnLength(BeamMeltEffects.perforate(
                         initialLevel, attack.reflectionCandidate().orElseThrow().terrainActor(player),
                         segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
@@ -315,6 +321,7 @@ public final class ParticleWaveCannon extends Skill {
         }
 
         private void updateVisual(ResolvedLinearAttack attack) {
+            visual.setBeamLength((float) attack.outbound().length());
             if (attack.isRedirected()) {
                 var returnSegment = attack.returnSegment().orElseThrow();
                 visual.setReflection(
@@ -340,6 +347,7 @@ public final class ParticleWaveCannon extends Skill {
         protected void onUnregistered() {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ParticleWaveCannon.class);
             ContinuousBeam.kill(visual);
         }
     }

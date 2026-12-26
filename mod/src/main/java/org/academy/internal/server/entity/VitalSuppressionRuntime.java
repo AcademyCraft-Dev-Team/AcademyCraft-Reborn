@@ -10,17 +10,20 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.VitalSuppressionLease;
 import org.academy.api.server.entity.VitalSuppressionService;
-import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.server.damage.HealthLossGuards;
-import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.server.damage.HealthLossGuards;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -32,9 +35,9 @@ import java.util.function.Supplier;
 public final class VitalSuppressionRuntime {
     private static final Map<LivingEntity, VitalSuppressionState> STATES = new IdentityHashMap<>();
     private static volatile boolean hasStates;
-    private static final ThreadLocal<RawRead> RAW_READS = new ThreadLocal<>();
-    private static final ThreadLocal<IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
-    private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable RawRead> RAW_READS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
 
     private VitalSuppressionRuntime() {}
 
@@ -109,7 +112,7 @@ public final class VitalSuppressionRuntime {
         if (Float.isFinite(physical) && physical >= 0 && physical <= health + 0.05f) return true;
 
         if (!EntityControlApi.describeTrueHealthLocator(subject).equals("vanilla")) return false;
-        float stored = subject.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID);
+        float stored = subject.getEntityData().get(LivingEntity.DATA_HEALTH_ID);
         if (!Float.isFinite(stored) || stored < 0 || stored > health + 0.05f) return false;
         float visible = subject.getHealth();
         return Float.isFinite(visible) && visible >= 0 && visible <= health + 0.05f;
@@ -195,7 +198,7 @@ public final class VitalSuppressionRuntime {
 
     public static void recordCommittedHealth(LivingEntity subject, float health) {
         if (!Float.isFinite(health) || health < 0
-                || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(subject)) return;
+                || TrueDamageCompatibility.isHurtNotification(subject)) return;
         var pending = SUBMISSIONS.get();
         if (pending != null && pending.containsKey(subject)) {
             pending.get(subject).health = Math.min(pending.get(subject).health, health);
@@ -203,7 +206,7 @@ public final class VitalSuppressionRuntime {
         }
         var reconciling = RECONCILING.get();
         if (reconciling == null || !reconciling.containsKey(subject)) {
-            org.academy.api.server.damage.HealthDamageObservations.recordCommittedHealth(subject, health);
+            HealthDamageObservations.recordCommittedHealth(subject, health);
         }
         var state = state(subject);
         if (state != null && Float.isNaN(VectorHealthLedger.protectedHealth(subject))) {
@@ -211,14 +214,14 @@ public final class VitalSuppressionRuntime {
         }
     }
 
-    private static VitalSuppressionState state(LivingEntity subject) {
+    private static @Nullable VitalSuppressionState state(LivingEntity subject) {
         if (!hasStates) return null;
         synchronized (STATES) { return STATES.get(subject); }
     }
 
-    static VitalSuppressionState captureTransfer(LivingEntity subject) { return state(subject); }
+    static @Nullable VitalSuppressionState captureTransfer(LivingEntity subject) { return state(subject); }
 
-    static void bindTransfer(LivingEntity previous, LivingEntity replacement, VitalSuppressionState state, long delta) {
+    static void bindTransfer(LivingEntity previous, LivingEntity replacement, @Nullable VitalSuppressionState state, long delta) {
         if (state == null) return;
         synchronized (STATES) {
             STATES.remove(previous, state);
@@ -288,13 +291,13 @@ public final class VitalSuppressionRuntime {
         }
     }
 
-    private record RawRead(LivingEntity subject, RawRead parent) {}
+    private record RawRead(LivingEntity subject, @Nullable RawRead parent) {}
 
     private static final class Submission { float health = Float.POSITIVE_INFINITY; }
 
     private record Lease(SuppressionSubject owner, Identifier source, long token,
                          VitalSuppressionState state) implements VitalSuppressionLease {
-        @Override public LivingEntity subject() { return (LivingEntity) owner.get(); }
+        @Override public @Nullable LivingEntity subject() { return (LivingEntity) owner.get(); }
         @Override public boolean isActive() {
             var entity = subject();
             return entity != null && VitalSuppressionRuntime.state(entity) == state

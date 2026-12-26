@@ -46,6 +46,7 @@ import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +55,7 @@ import java.util.UUID;
 @EventBusSubscriber
 public final class DamagePolicyGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("damage_policy_function");
-    private static UUID targetId;
+    private static @Nullable UUID targetId;
     private static boolean weaken;
 
     @SubscribeEvent

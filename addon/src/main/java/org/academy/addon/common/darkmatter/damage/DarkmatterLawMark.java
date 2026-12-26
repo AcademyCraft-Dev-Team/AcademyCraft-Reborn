@@ -8,6 +8,7 @@ import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 
 import static org.academy.AcademyServices.COMBAT;
 
@@ -24,7 +25,7 @@ public final class DarkmatterLawMark {
     public static void apply(LivingEntity owner, LivingEntity target, float betaPower, int durationTicks) {
         if (owner == null || target == null || !(betaPower > 0.0f) || durationTicks <= 0) return;
         boolean coordinated = owner instanceof ServerPlayer player
-                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+                && CoordinatedEmpowermentQuery.isCoordinated(player);
         TimedSkillEffectRuntime.put(
                 owner,
                 target.getUUID(),
@@ -59,10 +60,10 @@ public final class DarkmatterLawMark {
         if (!DarkmatterTargeting.isDarkmatterDamage(source) || DarkmatterTargeting.isNetworkMember(target)) return false;
         ServerPlayer owner = source.getEntity() instanceof ServerPlayer player ? player : null;
         boolean coordinated = owner != null
-                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(owner);
+                && CoordinatedEmpowermentQuery.isCoordinated(owner);
         if (owner != null && !DarkmatterTargeting.isAttackableBy(owner, target)) return false;
         if (DarkmatterTargeting.areAllied(source.getEntity(), target)) return false;
-        if (coordinated && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, target)) {
+        if (coordinated && CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, target)) {
             return false;
         }
         var detonation = new LawDetonationDamageSource(source);
@@ -78,7 +79,7 @@ public final class DarkmatterLawMark {
                             && !DarkmatterTargeting.isNetworkMember(e)
                             && DarkmatterTargeting.isAttackableBy(owner, e)
                             && !DarkmatterTargeting.areAllied(owner, e)
-                            && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, e))) {
+                            && !CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, e))) {
                 COMBAT.applyVerifiedTrueHealth(nearby, detonation, finalAmount * 0.5f);
             }
         }

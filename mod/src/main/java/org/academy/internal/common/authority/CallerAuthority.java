@@ -1,13 +1,11 @@
 package org.academy.internal.common.authority;
 
 import org.academy.AcademyCraft;
-import org.objectweb.asm.AnnotationVisitor;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
+import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.*;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
+import java.io.IOException;
 import java.lang.invoke.MethodType;
 import java.net.JarURLConnection;
 import java.net.URL;
@@ -68,7 +66,7 @@ public final class CallerAuthority {
             }
         }
     };
-    private record MethodCallers(Caller unique, Map<String, Caller> signatures) {}
+    private record MethodCallers(@Nullable Caller unique, Map<String, Caller> signatures) {}
 
     private static final ClassValue<Map<String, MethodCallers>> CALLERS = new ClassValue<>() {
         @Override protected Map<String, MethodCallers> computeValue(Class<?> type) {
@@ -114,7 +112,7 @@ public final class CallerAuthority {
         private Origin(String artifact) { this.artifact = artifact; }
     }
 
-    public record Caller(Class<?> declaringClass, String method, String descriptor, boolean merged, Origin origin) {
+    public record Caller(@Nullable Class<?> declaringClass, String method, String descriptor, boolean merged, Origin origin) {
         public boolean isAcademy() { return origin == ACADEMY; }
         public boolean isOriginalClass(Class<?> type) { return !merged && declaringClass == type; }
     }
@@ -249,16 +247,16 @@ public final class CallerAuthority {
         }
     }
 
-    private static boolean targets(URL resource, String target) throws java.io.IOException {
+    private static boolean targets(URL resource, String target) throws IOException {
         var found = new boolean[1];
         var connection = resource.openConnection();
         connection.setUseCaches(false);
         try (var stream = connection.getInputStream()) {
             new ClassReader(stream).accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                     if (!descriptor.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
                     return new AnnotationVisitor(Opcodes.ASM9) {
-                        @Override public AnnotationVisitor visitArray(String name) {
+                        @Override public @Nullable AnnotationVisitor visitArray(String name) {
                             if (!name.equals("value") && !name.equals("targets")) return null;
                             return new AnnotationVisitor(Opcodes.ASM9) {
                                 @Override public void visit(String ignored, Object value) {
@@ -302,7 +300,7 @@ public final class CallerAuthority {
         return Set.copyOf(artifacts);
     }
 
-    static String resourceRoot(URL resource, String classPath) {
+    static String resourceRoot(@Nullable URL resource, String classPath) {
         if (resource == null) return "";
         var value = resource.toExternalForm();
         return value.endsWith(classPath) ? value.substring(0, value.length() - classPath.length()) : "";
@@ -316,7 +314,7 @@ public final class CallerAuthority {
         return root;
     }
 
-    private static String normalize(URL url) {
+    private static String normalize(@Nullable URL url) {
         if (url == null) return "";
         try {
             if (url.getProtocol().equals("file")) return Path.of(url.toURI()).toAbsolutePath().normalize().toUri().toString();

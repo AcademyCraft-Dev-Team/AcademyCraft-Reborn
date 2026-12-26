@@ -20,13 +20,14 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Local movement uses vanilla position reporting and collisions; server ticks never drive the pilot.
  */
 @EventBusSubscriber(Dist.CLIENT)
 public final class WingFlightClient {
-    private static LocalPlayer previousPlayer;
+    private static @Nullable LocalPlayer previousPlayer;
     private static int previousButtons;
 
     private WingFlightClient() {

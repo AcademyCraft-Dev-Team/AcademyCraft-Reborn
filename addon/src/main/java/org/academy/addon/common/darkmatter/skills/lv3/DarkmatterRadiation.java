@@ -25,17 +25,14 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonEntityTypes;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -48,6 +45,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.util.DirectionalArea;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
@@ -65,9 +63,7 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.SKILL_ACTIONS;
+import static org.academy.AcademyServices.*;
 
 public final class DarkmatterRadiation extends Skill {
     static final double RANGE = 32.0;
@@ -156,7 +152,7 @@ public final class DarkmatterRadiation extends Skill {
         private static final String LEGACY_CANONICAL_END = "darkmatter_interference_end";
         public static Config CONFIG = new Config();
         private static boolean active;
-        private static WeakReference<ClientLevel> exposureLevel = new WeakReference<>(null);
+        private static WeakReference<@Nullable ClientLevel> exposureLevel = new WeakReference<>(null);
         private static int exposurePercent = INACTIVE_EXPOSURE;
 
         private Client() {
@@ -375,9 +371,9 @@ public final class DarkmatterRadiation extends Skill {
             var queryRange = Math.max(alphaRange, betaRange);
             var alphaMinimumDot = Math.cos(Math.toRadians(alphaHalfAngle(phase.alpha())));
             var betaMinimumDot = Math.cos(Math.toRadians(betaHalfAngle(phase.beta())));
-            var volume = new org.academy.api.common.util.DirectionalArea(eye, look,
-                    new org.academy.api.common.util.DirectionalArea.Cone(alphaRange, alphaMinimumDot),
-                    new org.academy.api.common.util.DirectionalArea.Cone(betaRange, betaMinimumDot));
+            var volume = new DirectionalArea(eye, look,
+                    new DirectionalArea.Cone(alphaRange, alphaMinimumDot),
+                    new DirectionalArea.Cone(betaRange, betaMinimumDot));
             DarkmatterGraphEffects.interference(player, volume);
             playRadiationSound(player);
             var alphaArea = volume.first().shape();
@@ -627,7 +623,7 @@ public final class DarkmatterRadiation extends Skill {
 
         private static void playRadiationSound(ServerPlayer player) {
             AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_radiation", 12,
-                    org.academy.addon.registry.AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 0.55f, 1.25f);
+                    AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 0.55f, 1.25f);
         }
 
         public static void tick(ServerPlayer player) {
@@ -665,7 +661,7 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         private static boolean payMaintenance(ServerPlayer player, DarkmatterRadiation skill) {
-            var manager = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var manager = Darkmatter.resourceService();
             var paid = new boolean[1];
             var executed = skill.executeContinuous(player, _ -> 0.0f, (context, _) -> {
                 paid[0] = manager.consume(player, maintenanceCost(context.milestone()),
@@ -679,7 +675,7 @@ public final class DarkmatterRadiation extends Skill {
                 return now - lastContact > EXPOSURE_GRACE_TICKS;
             }
 
-            static Exposure contact(Exposure previous, long now, int pulseTicks) {
+            static Exposure contact(@Nullable Exposure previous, long now, int pulseTicks) {
                 var progress = previous == null || previous.expired(now) ? 0 : previous.ticks();
                 return new Exposure(progress + pulseTicks, now);
             }

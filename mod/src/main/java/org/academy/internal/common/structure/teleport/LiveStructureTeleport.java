@@ -5,17 +5,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.Set;
-import java.util.HashSet;
-import java.util.Map;
+import java.util.*;
 
 import static org.academy.api.common.structure.StructureTeleports.Result;
 
@@ -87,11 +85,11 @@ public final class LiveStructureTeleport {
                 moved.add(plan);
             }
             try {
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new StructureTeleportedEvent(host, actor,
+                NeoForge.EVENT_BUS.post(new StructureTeleportedEvent(host, actor,
                         plans.stream().map(plan -> new StructureTeleportedEvent.Relocation(plan.body.reference(),
                                 plan.body.runtimeId(), plan.body.motion().pose(), plan.destination)).toList()));
             } catch (RuntimeException observerFailure) {
-                org.academy.AcademyCraft.LOGGER.error("Structure relocation committed but a notification observer failed", observerFailure);
+                AcademyCraft.LOGGER.error("Structure relocation committed but a notification observer failed", observerFailure);
             }
             return Result.TELEPORTED;
         } finally { for (var reference : acquired) StructureDirectControl.release(reference, control); }
@@ -111,7 +109,7 @@ public final class LiveStructureTeleport {
     }
 
     private static Plan prepare(ServerLevel host, Entity actor, StructureTeleports.Request request, Set<StructureRef> ignored,
-                                CarriedTerrain carriedTerrain) {
+                                @Nullable CarriedTerrain carriedTerrain) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure teleport requires the server thread");
         if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
                 || !host.dimension().identifier().equals(request.reference().dimension())) return Plan.failure(Result.UNAVAILABLE);
@@ -188,8 +186,8 @@ public final class LiveStructureTeleport {
         return Result.READY;
     }
 
-    private record Plan(Result result, OrientationBackendAccess access, OrientationBackendAccess.Body body,
-                        StructurePose destination) {
+    private record Plan(Result result, @Nullable OrientationBackendAccess access, OrientationBackendAccess.@Nullable Body body,
+                        @Nullable StructurePose destination) {
         static Plan failure(Result result) { return new Plan(result, null, null, null); }
     }
 

@@ -3,23 +3,27 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.structure.StructureHostBlockUpdates;
 import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
+import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 
 public final class SubLevelCaptureService {
     public static final int MAX_BLOCKS = 16_384;
@@ -35,7 +39,7 @@ public final class SubLevelCaptureService {
     }
 
     public static Result capture(ServerLevel host, SubLevelRuntime runtime, List<BlockPos> positions,
-                                 java.util.function.BiPredicate<ServerLevel, BlockPos> permission) {
+                                 BiPredicate<ServerLevel, BlockPos> permission) {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(positions, "positions");
@@ -122,7 +126,7 @@ public final class SubLevelCaptureService {
                 }
                 removed.add(entry);
             }
-            org.academy.internal.common.structure.StructureHostBlockUpdates.publish(host,
+            StructureHostBlockUpdates.publish(host,
                     copied.stream().map(Copied::position).toList());
             runtime.persist();
             SubLevelCaptureJournal.commit(journal, journalRecord);
@@ -130,7 +134,7 @@ public final class SubLevelCaptureService {
             var blockEntities = (int) copied.stream().filter(entry -> entry.tag() != null).count();
             return new Result(id, lease.plot(), copied.size(), geometry.boxes().size(), blockEntities,
                     new Vec3(minX, minY, minZ));
-        } catch (RuntimeException | Error | java.io.IOException failure) {
+        } catch (RuntimeException | Error | IOException failure) {
 
             boolean restored = restore(host, removed);
             if (restored) {
@@ -141,7 +145,7 @@ public final class SubLevelCaptureService {
                         runtime.persist();
                         journal.delete(journalRecord.transactionId());
                     }
-                } catch (RuntimeException | java.io.IOException cleanupFailure) {
+                } catch (RuntimeException | IOException cleanupFailure) {
                     failure.addSuppressed(cleanupFailure);
                     AcademyCraft.LOGGER.error("SubLevel capture rollback requires journal recovery for {}", id, cleanupFailure);
                 }
@@ -175,7 +179,7 @@ public final class SubLevelCaptureService {
                 AcademyCraft.LOGGER.error("Could not restore captured block {}", entry.position(), failure);
             }
         }
-        org.academy.internal.common.structure.StructureHostBlockUpdates.publish(host,
+        StructureHostBlockUpdates.publish(host,
                 entries.stream().map(Copied::position).toList());
         return complete;
     }
@@ -188,6 +192,6 @@ public final class SubLevelCaptureService {
         }
     }
 
-    private record Copied(BlockPos position, BlockState state, CompoundTag tag) {
+    private record Copied(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
     }
 }

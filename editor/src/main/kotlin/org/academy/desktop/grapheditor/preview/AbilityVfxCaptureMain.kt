@@ -89,9 +89,9 @@ private class AbilityVfxCaptureApp(private val root: Path, private val environme
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
     override fun quitRequested() = index >= shots.size && !waiting
 
-    override fun renderBackground(windowTarget: RenderTarget) {
+    override fun renderBackground(target: RenderTarget) {
         if (++warmup < 5 || waiting || quitRequested()) return
-        if (target == null) target =
+        if (this.target == null) this.target =
             TextureTarget("Ability VFX capture", 1280, 720, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
         if (renderer == null) {
             renderer = VfxGraphRenderer(); glow = EditorGlow(renderer!!)
@@ -142,7 +142,7 @@ private class AbilityVfxCaptureApp(private val root: Path, private val environme
                 true
             )
         )
-        val outputTarget = target!!
+        val outputTarget = this.target!!
         val color = outputTarget.getColorTextureView() ?: return
         renderer!!.setArcBuffer(sim.arcBuffer())
         renderer!!.render(

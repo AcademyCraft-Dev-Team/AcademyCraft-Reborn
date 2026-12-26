@@ -2,6 +2,7 @@ package org.academy.internal.server.misaka;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
@@ -72,8 +73,8 @@ public final class MisakaDevicePresence {
     }
 
     private static boolean hasWorn(ServerPlayer player, MisakaComputeDevice device) {
-        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR
+        for (var slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
                     && safeMatches(device, player.getItemBySlot(slot))) return true;
         }
         if (!ModList.get().isLoaded("curios")) {

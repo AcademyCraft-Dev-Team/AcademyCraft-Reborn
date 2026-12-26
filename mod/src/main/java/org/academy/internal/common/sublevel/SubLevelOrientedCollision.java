@@ -5,6 +5,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -101,7 +102,7 @@ public final class SubLevelOrientedCollision {
         return new Vec3(minimum.normalX * depth, minimum.normalY * depth, minimum.normalZ * depth);
     }
 
-    private static Range penetration(Box box, AABB entity) {
+    private static @Nullable Range penetration(Box box, AABB entity) {
         double ex = (entity.minX + entity.maxX) * 0.5 - box.centerX;
         double ey = (entity.minY + entity.maxY) * 0.5 - box.centerY;
         double ez = (entity.minZ + entity.maxZ) * 0.5 - box.centerZ;

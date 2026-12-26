@@ -172,7 +172,7 @@ public final class MisakaRelayRegistry {
         return poweredCountByNetDim.getOrDefault(netDimKey(networkId, dimension), 0) > 0;
     }
 
-    public @Nullable MisakaRelayEntry get(UUID satelliteId) {
+    public @Nullable MisakaRelayEntry get(@Nullable UUID satelliteId) {
         return satelliteId == null ? null : byId.get(satelliteId);
     }
 
@@ -314,7 +314,7 @@ public final class MisakaRelayRegistry {
         return lifecycle.rebindLaser(server, satelliteId, newLaserPos, newLaserDimension);
     }
 
-    public void completeLaunch(MinecraftServer server, UUID satelliteId) {
+    public void completeLaunch(@Nullable MinecraftServer server, UUID satelliteId) {
         lifecycle.completeLaunch(server, satelliteId);
     }
 

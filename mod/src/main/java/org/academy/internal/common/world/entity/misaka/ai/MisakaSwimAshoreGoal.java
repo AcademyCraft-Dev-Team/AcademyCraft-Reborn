@@ -8,13 +8,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaSwimAshoreGoal extends Goal {
     private static final double SPEED = 1.2;
     private static final int SEARCH_RANGE = 10;
 
     private final MisakaSisterEntity sister;
-    private BlockPos shorePos;
+    private @Nullable BlockPos shorePos;
     private int recalcCooldown;
 
     public MisakaSwimAshoreGoal(MisakaSisterEntity sister) {
@@ -101,7 +102,7 @@ public final class MisakaSwimAshoreGoal extends Goal {
                 || sister.getFluidHeight(FluidTags.WATER) <= sister.getFluidJumpThreshold() + 0.4;
     }
 
-    private BlockPos findShore() {
+    private @Nullable BlockPos findShore() {
         var origin = sister.blockPosition();
         BlockPos best = null;
         var bestDist = Double.MAX_VALUE;

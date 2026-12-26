@@ -13,13 +13,9 @@ import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.jspecify.annotations.Nullable;
 
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 final class LiveExtractionMotion {
     private static final int MAX_PLANS = 64;
@@ -45,7 +41,7 @@ final class LiveExtractionMotion {
                 ? Optional.of(saved.plan) : Optional.empty();
     }
 
-    static StructureOperation.Result<StructureExtraction.Snapshot> repeated(StructureOperation.Context context,
+    static StructureOperation.@Nullable Result<StructureExtraction.Snapshot> repeated(StructureOperation.Context context,
                                                                             StructureExtraction.BeginRequest request) {
         var registry = SERVERS.get(context.host().getServer());
         if (registry == null) return null;
@@ -293,7 +289,7 @@ final class LiveExtractionMotion {
                 return;
             }
             finish(registry, entry, clearance == OrientationSweep.Status.STALE ? StructureOperation.Status.STALE
-                    : StructureOperation.Status.BLOCKED, StructureExtraction.Phase.BLOCKED, "extraction_" + clearance.name().toLowerCase(java.util.Locale.ROOT));
+                    : StructureOperation.Status.BLOCKED, StructureExtraction.Phase.BLOCKED, "extraction_" + clearance.name().toLowerCase(Locale.ROOT));
             return;
         }
         if (!world.current() || authorized(entry.context, entry.control()).filter(current ->
@@ -399,13 +395,13 @@ final class LiveExtractionMotion {
         return body;
     }
 
-    private static Entry active(ServerLevel host, StructureRef reference) {
+    private static @Nullable Entry active(ServerLevel host, StructureRef reference) {
         var registry = SERVERS.get(host.getServer());
         var entry = registry == null ? null : registry.active.get(reference);
         return entry != null && entry.context.host() == host ? entry : null;
     }
 
-    private static Entry owned(Registry registry, StructureOperation.Context context, UUID control, UUID id) {
+    private static @Nullable Entry owned(@Nullable Registry registry, StructureOperation.Context context, UUID control, UUID id) {
         var entry = registry == null ? null : registry.receipts.get(id);
         return entry != null && entry.context.equals(context) && entry.control().equals(control) ? entry : null;
     }

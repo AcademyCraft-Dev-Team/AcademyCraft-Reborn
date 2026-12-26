@@ -6,6 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.EntityTickList;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinMisakaEntityTickList {
     @Shadow private Int2ObjectMap<Entity> active;
     @Shadow private Int2ObjectMap<Entity> passive;
-    @Shadow private Int2ObjectMap<Entity> iterated;
+    @Shadow private @Nullable Int2ObjectMap<Entity> iterated;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaTickStorage(CallbackInfo ci) {

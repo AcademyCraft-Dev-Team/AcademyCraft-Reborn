@@ -29,6 +29,7 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -36,7 +37,7 @@ import java.util.UUID;
 @EventBusSubscriber
 public final class MisakaTransferGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("misaka_transfer_function");
-    private static final ThreadLocal<Failure> FAILURE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Failure> FAILURE = new ThreadLocal<>();
 
     private MisakaTransferGameTests() {
     }

@@ -1,5 +1,6 @@
 package org.academy.internal.client.render.entitycut;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -9,9 +10,11 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -29,15 +32,11 @@ import org.academy.api.client.render.entitycut.physics.CollisionWorld;
 import org.academy.api.client.render.entitycut.physics.FragmentBody;
 import org.academy.api.common.effect.EntityCutEffectRequest;
 import org.academy.internal.common.network.EntityCutEffectPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class EntityCutClient {
@@ -49,7 +48,7 @@ public final class EntityCutClient {
     private static final Map<UUID, Effect> ACTIVE = new LinkedHashMap<>();
     private static final Map<UUID, Long> FINISHED = new HashMap<>();
     private static final Map<UUID, RetainedTarget> RETAINED = new LinkedHashMap<>();
-    private static ClientLevel scene;
+    private static @Nullable ClientLevel scene;
     private static long prepared, committed, renderedFrames;
     private static int lastCapTriangles, lastInputTriangles, lastOutputTriangles, lastOmittedSubmissions;
     private static long collisionContacts;
@@ -153,15 +152,17 @@ public final class EntityCutClient {
     }
 
     private static void present(Pending pending) {
-        if (pending.commit == null || pending.snapshot == null) return;
+        if (pending.commit == null || pending.snapshot == null || scene == null
+                || PENDING.get(pending.request.sessionId()) != pending) return;
+        long now = scene.getGameTime();
         if (ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(pending.request.targetId()))) {
             PENDING.remove(pending.request.sessionId());
-            FINISHED.put(pending.request.sessionId(), scene.getGameTime() + 160);
+            FINISHED.put(pending.request.sessionId(), now + 160);
             return;
         }
         if (ACTIVE.size() >= MAX_ACTIVE) {
             var oldest = ACTIVE.entrySet().stream().filter(entry -> entry.getValue().split()
-                    && entry.getValue().presentation.ready() && scene.getGameTime() - entry.getValue().splitStarted >= 6).findFirst().orElse(null);
+                    && entry.getValue().presentation.ready() && now - entry.getValue().splitStarted >= 6).findFirst().orElse(null);
             if (oldest == null) return;
             ACTIVE.remove(oldest.getKey());
         }
@@ -170,9 +171,9 @@ public final class EntityCutClient {
         try {
             var split = MeshBisector.split(snapshot.mesh(), request.plane().point().subtract(snapshot.origin()), request.plane().normal());
             if (!split.intersects() || split.positive().isEmpty() || split.negative().isEmpty()) return;
-            ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), scene.getGameTime()));
+            ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), now));
             PENDING.remove(request.sessionId());
-            FINISHED.put(request.sessionId(), scene.getGameTime() + 160);
+            FINISHED.put(request.sessionId(), now + 160);
             lastCapTriangles = split.capTriangleCount();
             lastInputTriangles = snapshot.mesh().triangles().size();
             lastOutputTriangles = split.positive().triangles().size() + split.negative().triangles().size();
@@ -232,7 +233,7 @@ public final class EntityCutClient {
             if (!Double.isFinite(cells) || cells > MAX_COLLISION_QUERY_BLOCKS) {
                 throw new IllegalArgumentException("Entity cut terrain query budget exceeded");
             }
-            var boxes = new ArrayList<net.minecraft.world.phys.AABB>();
+            var boxes = new ArrayList<AABB>();
             for (var shape : scene.getBlockCollisions(null, bounds)) {
                 for (var box : shape.toAabbs()) {
                     if (boxes.size() >= FragmentBody.MAX_COLLISION_BOXES) {
@@ -362,7 +363,7 @@ public final class EntityCutClient {
     }
 
     @SubscribeEvent
-    public static void reload(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
+    public static void reload(AddClientReloadListenersEvent event) {
         event.addListener(AcademyCraft.academy("entity_cut_snapshots"),
                 (shared, preparation, barrier, apply) -> barrier.wait(null).thenRunAsync(EntityCutClient::clear, apply));
     }
@@ -371,9 +372,9 @@ public final class EntityCutClient {
 
     private static final class Pending {
         final EntityCutEffectRequest request;
-        EntityVisualSnapshot snapshot;
-        LivingEntity target;
-        EntityCutEffectRequest commit;
+        @Nullable EntityVisualSnapshot snapshot;
+        @Nullable LivingEntity target;
+        @Nullable EntityCutEffectRequest commit;
         Pending(EntityCutEffectRequest request) { this.request = request; }
     }
 
@@ -402,7 +403,7 @@ public final class EntityCutClient {
                 var material = cap ? Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE : snapshot.materials().get(entry.getKey());
                 if (material == null) throw new IllegalArgumentException("Missing entity cut material " + entry.getKey());
                 for (var element : material.format().getElements()) {
-                    var supported = com.mojang.blaze3d.vertex.DefaultVertexFormat.ENTITY.getElement(element.name());
+                    var supported = DefaultVertexFormat.ENTITY.getElement(element.name());
                     if (supported == null || !supported.format().equals(element.format())) {
                         throw new IllegalArgumentException("Unsupported entity cut vertex attribute " + element.name());
                     }

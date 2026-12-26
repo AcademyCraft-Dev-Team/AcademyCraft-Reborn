@@ -1,13 +1,16 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.academy.internal.server.misaka.MisakaTrackingProtocol;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public final class MisakaCallProvenance {
     private static final StackWalker WALKER = StackWalker.getInstance(Set.of(
@@ -121,15 +124,15 @@ public final class MisakaCallProvenance {
         if (type == MisakaCallProvenance.class || type == MisakaLifecycleGuard.class
                 || type.getNestHost() == MisakaGuardedCollections.class
                 || type.getNestHost() == MisakaLifecycleGuard.class) return true;
-        if (type == org.academy.internal.common.world.entity.misaka.MisakaSisterEntity.class
+        if (type == MisakaSisterEntity.class
                 && Set.of("onAddedToLevel", "remove", "onSyncedDataUpdated").contains(frame.getMethodName())) return true;
-        if (type == org.academy.internal.server.misaka.MisakaLoadedSisterIndex.class
+        if (type == MisakaLoadedSisterIndex.class
                 && (Set.of("remove", "scrubInstance").contains(frame.getMethodName())
                 || frame.getMethodName().equals("clearRuntime") && frame.getDescriptor().equals("()V")
                 || frame.getMethodName().startsWith("lambda$scrubInstance$")
                 && frame.getDescriptor().equals("(Lorg/academy/internal/common/world/entity/misaka/MisakaSisterEntity;Ljava/util/Map$Entry;)Z")
                 && vanillaSynthetic(frame))) return true;
-        if (type == org.academy.internal.server.misaka.MisakaTrackingProtocol.class
+        if (type == MisakaTrackingProtocol.class
                 && Set.of("start", "stop").contains(frame.getMethodName())
                 && frame.getDescriptor().equals("(Lnet/minecraft/server/level/ServerEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/Packet;)Lnet/minecraft/network/protocol/Packet;")) return true;
         if (type == MisakaClientVitalAccess.class && Set.of("isAuthenticEntityData", "isAuthenticAttributeUpdate", "isAuthenticSerial").contains(frame.getMethodName())) return true;
@@ -210,14 +213,14 @@ public final class MisakaCallProvenance {
     }
 
     private static void addClient(Map<Class<?>, Set<String>> result, String name, Set<String> methodNames) {
-        if (net.neoforged.fml.loading.FMLEnvironment.getDist() != net.neoforged.api.distmarker.Dist.CLIENT) return;
+        if (FMLEnvironment.getDist() != Dist.CLIENT) return;
         add(result, name, methodNames);
     }
 
     private static void add(Map<Class<?>, Set<String>> result, String name, Set<String> methodNames) {
         try {
             var type = Class.forName(name, false, MisakaCallProvenance.class.getClassLoader());
-            var methods = new java.util.HashSet<String>();
+            var methods = new HashSet<String>();
             for (var method : type.getDeclaredMethods()) {
                 if (methodNames.contains(method.getName()) || method.isSynthetic()
                         && methodNames.stream().anyMatch(enclosing -> method.getName().startsWith("lambda$" + enclosing + "$"))
@@ -232,6 +235,6 @@ public final class MisakaCallProvenance {
         }
     }
 
-    private record Origin(String mixin, boolean synthetic) {
+    private record Origin(@Nullable String mixin, boolean synthetic) {
     }
 }

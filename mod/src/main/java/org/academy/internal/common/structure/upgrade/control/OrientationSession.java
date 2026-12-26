@@ -5,6 +5,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -152,7 +153,7 @@ public final class OrientationSession {
         if (clearance != OrientationSweep.Status.CLEAR) {
             return finish(clearance == OrientationSweep.Status.STALE ? StructureOperation.Status.STALE
                             : StructureOperation.Status.BLOCKED,
-                    StructureOrientation.Phase.BLOCKED, "angular_sweep_" + clearance.name().toLowerCase(java.util.Locale.ROOT));
+                    StructureOrientation.Phase.BLOCKED, "angular_sweep_" + clearance.name().toLowerCase(Locale.ROOT));
         }
         if (!backend.applyAngularVelocity(observed, command.nextAngularVelocity())) {
             return finish(StructureOperation.Status.STALE, StructureOrientation.Phase.EXPIRED, "angular_commit_rejected");

@@ -9,7 +9,6 @@ import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
-import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
@@ -33,10 +32,10 @@ class AerospaceSignalCabinScreen private constructor(
         get() = minecraft
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
@@ -50,7 +49,7 @@ class AerospaceSignalCabinScreen private constructor(
                 .margin(8f, 2f, 8f, 0f)
             textSize = 8f * (0.75f)
         }
-        invPage.addChild("hint", hint)
+        pageInv.addChild("hint", hint)
         MisakaMachineUi.playOpenReveal(hint, 1f, duration, childDuration)
 
         val opsPage = opsUi.createOpsPage()
@@ -65,14 +64,14 @@ class AerospaceSignalCabinScreen private constructor(
 
         val opsButton = createButtonPage(R.textures.gui.icon.icon_settings)
         MisakaMachineUi.sizeRailButton(opsButton)
-        pageButtons.addChild("ops", opsButton)
+        buttonGroupPage.addChild("ops", opsButton)
 
         val wirelessButton = createButtonPage(R.textures.gui.icon.icon_wireless)
         MisakaMachineUi.sizeRailButton(wirelessButton)
-        pageButtons.addChild("wireless", wirelessButton)
+        buttonGroupPage.addChild("wireless", wirelessButton)
 
         fun showCabinPage(active: FrameLayoutWidget) {
-            listOf(invPage, opsPage, wirelessPage).forEach { page ->
+            listOf(pageInv, opsPage, wirelessPage).forEach { page ->
                 page.cancelAnimations()
                 if (page === active) {
                     page.visibility = Widget.Visibility.VISIBLE
@@ -89,12 +88,12 @@ class AerospaceSignalCabinScreen private constructor(
             active.requestLayout()
         }
 
-        pageButtons.onSelectionChanged = {
+        buttonGroupPage.onSelectionChanged = {
             when (it.name) {
                 "inv" -> {
                     opsUi.closeOpsDetail(immediate = true)
                     opsUi.closeAssetPane(immediate = true)
-                    showCabinPage(invPage)
+                    showCabinPage(pageInv)
                     isHandleContainer = true
                     isRenderInventory = true
                 }
@@ -113,8 +112,8 @@ class AerospaceSignalCabinScreen private constructor(
                 }
             }
         }
-        pageButtons.selectButton(invButton)
-        MisakaMachineUi.playOpenReveal(pageButtons, 1f, duration, childDuration)
+        buttonGroupPage.selectButton(buttonInv)
+        MisakaMachineUi.playOpenReveal(buttonGroupPage, 1f, duration, childDuration)
 
         val info = root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat())
         run {

@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
-import net.minecraft.world.entity.LivingEntity;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -12,6 +11,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
@@ -38,16 +38,14 @@ import org.academy.api.common.ability.*;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
-import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency;
-import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
-import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
-import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
+import org.academy.internal.common.ability.accelerator.reflection.*;
 import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
@@ -68,7 +66,6 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.security.CodeSource;
 import java.util.*;
 
 public class VectorReflection extends Skill {
@@ -103,6 +100,10 @@ public class VectorReflection extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT)
         ), ctx -> Client.onToggle());
+        InputSystem.markTimeIndependentKeyBinding(Client.KEY_NAME_TOGGLE,
+                () -> AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())
+                        || AbilitySystemClient.getSkillData(Skills.VECTOR_REFLECTION.get())
+                        .map(data -> data.isEnabled()).orElse(false));
     }
 
     @Override
@@ -216,7 +217,7 @@ public class VectorReflection extends Skill {
                 }
 
                 @Override
-                public VectorReflection.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -434,7 +435,7 @@ public class VectorReflection extends Skill {
                     serverPlayer, source, originalDamage);
             boolean stillFullyProtected = usesFullInstanceProtection(serverPlayer);
             if (wasFullyProtected || stillFullyProtected || coordinated.handled()) {
-                org.academy.api.server.damage.HealthDamageObservations.recordVectorAdmission(serverPlayer, source,
+                HealthDamageObservations.recordVectorAdmission(serverPlayer, source,
                         stillFullyProtected ? 0.0f : coordinated.remainingDamage());
             }
             return Pair.of(coordinated.handled(), coordinated.remainingDamage());
@@ -700,7 +701,7 @@ public class VectorReflection extends Skill {
             if (!ActorVectorReflection.active(entity) || !Float.isFinite(amount) || amount <= 0) return;
             float remaining = Math.max(0, entity.getHealth() - amount);
             if (remaining <= 0) {
-                org.academy.api.server.ability.EntityAbilityService.stop(entity, Skills.VECTOR_REFLECTION.get().getKey());
+                EntityAbilityService.stop(entity, Skills.VECTOR_REFLECTION.get().getKey());
                 entity.kill((ServerLevel) entity.level());
             } else VectorHealthLedger.writeAuthorized(entity, remaining, () -> setOriginalHealth(entity, remaining));
         }

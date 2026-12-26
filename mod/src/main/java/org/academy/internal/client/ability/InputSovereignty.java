@@ -10,8 +10,10 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.client.time.TemporalClientRuntime;
@@ -60,7 +62,7 @@ public final class InputSovereignty {
             if (!step) {
                 step = true;
                 player.input.tick();
-                net.neoforged.neoforge.client.ClientHooks.onMovementInputUpdate(player, player.input);
+                ClientHooks.onMovementInputUpdate(player, player.input);
                 vanillaStep.run();
             }
         } catch (RuntimeException | LinkageError failure) {
@@ -99,13 +101,14 @@ public final class InputSovereignty {
     }
 
     public static boolean held(KeyMapping key, boolean vanilla) {
-        if (vanilla) return true;
         try {
             var mc = Minecraft.getInstance();
-            return (key == mc.options.keyUse || key == mc.options.keyAttack) && protectedInput(mc) && down(key);
+            if (key != mc.options.keyUse && key != mc.options.keyAttack) return vanilla;
+            if (TerminalHud.Companion.blocksWorldAction(key)) return false;
+            return vanilla || protectedInput(mc) && down(key);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("held key", failure);
-            return false;
+            return vanilla;
         }
     }
 

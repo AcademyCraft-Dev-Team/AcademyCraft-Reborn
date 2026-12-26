@@ -8,6 +8,7 @@ import org.academy.addon.registry.AddonAbilityProfiles;
 import org.academy.addon.registry.AddonSkillNames;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -47,7 +48,7 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 

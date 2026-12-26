@@ -6,9 +6,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.server.damage.DefenseFeedbackSuppression;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorDefenseFeedbackTickets;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.server.damage.DefenseFeedbackSuppression;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinServerLevelVectorDefenseFeedback {
     @Inject(method = "broadcastDamageEvent", at = @At("TAIL"))
     private void academy$recordCompletedDamageFeedback(Entity entity, DamageSource source, CallbackInfo ci) {
-        if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
-            org.academy.api.server.damage.HealthDamageObservations.recordDamageFeedback(living, source);
+        if (entity instanceof LivingEntity living) {
+            HealthDamageObservations.recordDamageFeedback(living, source);
         }
     }
 

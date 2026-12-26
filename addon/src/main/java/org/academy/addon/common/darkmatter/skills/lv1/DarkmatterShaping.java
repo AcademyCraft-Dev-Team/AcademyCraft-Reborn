@@ -7,9 +7,12 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -22,13 +25,10 @@ import org.academy.addon.client.gui.screen.DarkmatterShapingScreen;
 import org.academy.addon.common.darkmatter.*;
 import org.academy.addon.common.world.item.DarkmatterBlockItem;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonItems;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.addon.server.ability.darkmatter.DarkmatterBlocks;
+import org.academy.addon.server.ability.darkmatter.RealShaping;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -48,10 +48,8 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 
 import static org.academy.AcademyServices.ABILITIES;
 
@@ -87,7 +85,7 @@ public final class DarkmatterShaping extends Skill {
                 configured.type(), configured.keys(), InputConstants.PRESS,
                 configured.modifiers(), true, configured.unbound());
         Client.CONFIG.setKeyBinding(Client.KEY_NAME_CAST, configured);
-        InputSystem.addKeyBinding(Client.KEY_NAME_CAST, configured, _ -> Client.cast());
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_CAST, configured, _ -> Client.cast());
         MisakaNetworkClient.NETWORK_MANAGER.register(ClientPackets.class);
     }
 
@@ -202,18 +200,18 @@ public final class DarkmatterShaping extends Skill {
             return createShapedResult(player, shape, alphaPercent, requestedModifiers, blockProfile, 1) == Result.SHAPED;
         }
 
-        public static boolean constructBlock(ServerPlayer player, net.minecraft.core.BlockPos position,
+        public static boolean constructBlock(ServerPlayer player, BlockPos position,
                                              DarkmatterBlockProfile profile, float costMultiplier) {
-            return constructBlock(player, position, profile, costMultiplier, net.minecraft.core.Direction.UP);
+            return constructBlock(player, position, profile, costMultiplier, Direction.UP);
         }
 
-        public static boolean constructBlock(ServerPlayer player, net.minecraft.core.BlockPos position,
-                                             DarkmatterBlockProfile profile, float costMultiplier, net.minecraft.core.Direction face) {
+        public static boolean constructBlock(ServerPlayer player, BlockPos position,
+                                             DarkmatterBlockProfile profile, float costMultiplier, Direction face) {
             return constructBlock(player.level(), player, position, profile, costMultiplier, face);
         }
 
-        public static boolean constructBlock(net.minecraft.server.level.ServerLevel level, ServerPlayer player,
-                net.minecraft.core.BlockPos position, DarkmatterBlockProfile profile, float costMultiplier, net.minecraft.core.Direction face) {
+        public static boolean constructBlock(ServerLevel level, ServerPlayer player,
+                BlockPos position, DarkmatterBlockProfile profile, float costMultiplier, Direction face) {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player) || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
             var system = ABILITIES.system(player);
@@ -221,9 +219,9 @@ public final class DarkmatterShaping extends Skill {
             if (!shape.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return false;
             var cost = shapingCost(shape.baseMatterCost(), skill.getEffectiveProficiencyMilestone(player))
                     * costMultiplier / shape.outputCount();
-            java.util.function.BooleanSupplier settle = () -> org.academy.addon.common.darkmatter.Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player));
+            BooleanSupplier settle = () -> Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player));
             var placed = profile.behavior().realShaping()
-                    ? org.academy.addon.server.ability.darkmatter.RealShaping.placeAt(level, player, position, face, profile, settle)
+                    ? RealShaping.placeAt(level, player, position, face, profile, settle)
                     : DarkmatterBlocks.place(level, player, position, profile, settle);
             if (placed) {
                 skill.reportTrigger(player);
@@ -233,13 +231,13 @@ public final class DarkmatterShaping extends Skill {
             return placed;
         }
 
-        public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerPlayer player, net.minecraft.core.BlockPos position,
+        public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerPlayer player, BlockPos position,
                                                                       DarkmatterLiquid liquid, float multiplier) {
             return constructLiquid(player.level(), player, position, liquid, multiplier);
         }
 
-        public static DarkmatterBlocks.LiquidPlacement constructLiquid(net.minecraft.server.level.ServerLevel level,
-                ServerPlayer player, net.minecraft.core.BlockPos position, DarkmatterLiquid liquid, float multiplier) {
+        public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerLevel level,
+                ServerPlayer player, BlockPos position, DarkmatterLiquid liquid, float multiplier) {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
             var system = ABILITIES.system(player);
             if (!skill.isEnabled(player) || !DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))
@@ -248,7 +246,7 @@ public final class DarkmatterShaping extends Skill {
             }
             var cost = shapingCost(liquid.baseMatterCost(), skill.getEffectiveProficiencyMilestone(player)) * multiplier;
             var result = DarkmatterBlocks.placeLiquid(level, player, position, liquid, () ->
-                    org.academy.addon.common.darkmatter.Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player)));
+                    Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player)));
             if (result == DarkmatterBlocks.LiquidPlacement.PLACED) {
                 skill.reportTrigger(player);
                 skill.reportActivity(player, true);
@@ -269,7 +267,7 @@ public final class DarkmatterShaping extends Skill {
             if (!DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return Result.LOCKED_LEVEL;
             var cost = batchCost(liquid.baseMatterCost(), 0, skill.getEffectiveProficiencyMilestone(player), batches);
             var result = ShapingInventory.deliver(player.getInventory(), List.of(new ItemStack(liquid.bucket())),
-                    batches, true, () -> org.academy.addon.common.darkmatter.Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player)));
+                    batches, true, () -> Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player)));
             if (result == Result.SHAPED) finishShaping(player, DarkmatterShape.BLOCK, 50);
             return result;
         }
@@ -282,7 +280,7 @@ public final class DarkmatterShaping extends Skill {
             if (!player.isAlive() || player.isSpectator() || !skill.isEnabled(player)) return Result.UNAVAILABLE;
             if (shape == DarkmatterShape.BLOCK
                     && (!DarkmatterBlocks.validProfile(blockProfile) || blockProfile.behavior().realShaping()
-                    && !org.academy.addon.server.ability.darkmatter.RealShaping.allowed(player, blockProfile))) {
+                    && !RealShaping.allowed(player, blockProfile))) {
                 return Result.INVALID_PROFILE;
             }
             var system = ABILITIES.system(player);
@@ -298,7 +296,7 @@ public final class DarkmatterShaping extends Skill {
             var profile = new DarkmatterShapingProfile(
                     level, alpha, total - alpha, validation.modifiers());
             var cost = batchCost(shape.baseMatterCost(), validation.usedPoints(), milestone, batches);
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resource = Darkmatter.resourceService();
             var result = ShapingInventory.deliver(player.getInventory(), createOutputs(shape, profile, blockProfile),
                     batches, false, () -> resource.consume(player, cost, skill, skill.getIterationTicks(player)));
             if (result == Result.SHAPED) finishShaping(player, shape, alphaPercent);
@@ -409,7 +407,7 @@ public final class DarkmatterShaping extends Skill {
             if (!isMaterialInventorySlot(slotIndex)
                     || !inventory.getItem(slotIndex).isEmpty()) return Result.INVALID_SLOT;
             var stack = new ItemStack(AddonItems.DARKMATTER.get());
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resource = Darkmatter.resourceService();
             if (!resource.consume(player, shapingCost(MATERIAL_MATTER_COST,
                             skill.getEffectiveProficiencyMilestone(player)), skill,
                     skill.getIterationTicks(player))) return Result.INSUFFICIENT_MP;
@@ -423,7 +421,7 @@ public final class DarkmatterShaping extends Skill {
         }
 
         private static void playShapingSound(ServerPlayer player) {
-            AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AbilitySoundFeedback.play(player, AddonSoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
         }
 
@@ -632,7 +630,7 @@ public final class DarkmatterShaping extends Skill {
                     var profile = DarkmatterBlockProfile.STREAM_CODEC.decode(buffer);
                     int slotOrBatches = ByteBufCodecs.VAR_INT.decode(buffer);
                     var liquid = usage == Usage.LIQUID
-                            ? java.util.Objects.requireNonNull(DarkmatterLiquid.CODEC.byName(ByteBufCodecs.STRING_UTF8.decode(buffer)))
+                            ? Objects.requireNonNull(DarkmatterLiquid.CODEC.byName(ByteBufCodecs.STRING_UTF8.decode(buffer)))
                             : DarkmatterLiquid.WATER;
                     return new CastPacket(usage, shape, alpha, modifiers, profile, slotOrBatches, liquid);
                 });

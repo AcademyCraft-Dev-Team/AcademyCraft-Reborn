@@ -5,6 +5,7 @@ import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import com.mojang.serialization.JsonOps;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -97,7 +98,7 @@ public final class ProgramGraphValidator {
         return resolved;
     }
 
-    private static <C> ProgramNodeSchema decodeSchema(
+    private static <C> @Nullable ProgramNodeSchema decodeSchema(
             ProgramNodeType<C> type,
             ProgramGraph.Node node
     ) {

@@ -14,6 +14,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,7 +24,7 @@ import java.util.UUID;
 public final class FrozenExecutionClient {
     private static final int MAX_ACTIVE = 64;
     private static final Map<UUID, ExecutionEffect> ACTIVE = new LinkedHashMap<>();
-    private static ClientLevel scene;
+    private static @Nullable ClientLevel scene;
     private static long renderedFrames;
 
     private FrozenExecutionClient() {}
@@ -121,7 +122,7 @@ public final class FrozenExecutionClient {
         final int entityId;
         final long started;
         final int duration;
-        FrozenEntityVisual visual;
+        @Nullable FrozenEntityVisual visual;
         Vec3 separation = Vec3.ZERO;
         ExecutionEffect(UUID targetId, int entityId, long started, int duration) {
             this.targetId = targetId;

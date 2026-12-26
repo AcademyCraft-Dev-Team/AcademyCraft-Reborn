@@ -150,7 +150,7 @@ public final class TemporalPlayerTickGameTests {
         if (players.getPlayer(player.getUUID()) == player) players.remove(player);
     }
 
-    private static int playTime(ServerPlayer player) {
+    static int playTime(ServerPlayer player) {
         return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
     }
 
@@ -160,8 +160,8 @@ public final class TemporalPlayerTickGameTests {
         private final ServerPlayer reference;
         @Nullable
         private TemporalFieldLease lease;
-        private ReactionSlowdown reactionA;
-        private ReactionSlowdown reactionB;
+        private @Nullable ReactionSlowdown reactionA;
+        private @Nullable ReactionSlowdown reactionB;
         private int controlledTicks;
         private int controlledPlayTime;
         private int referencePlayTime;

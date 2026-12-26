@@ -1,12 +1,13 @@
 package org.academy.internal.server.misaka;
 
-import org.academy.api.common.ability.AbilityActorSnapshot;
-import org.academy.api.server.ability.EntityAbilityService;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.AbilityActorSnapshot;
 import org.academy.api.common.misaka.MisakaNAT;
+import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.internal.common.network.misaka.MisakaPanelDataPacket;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
@@ -25,7 +26,7 @@ public final class MisakaPanelSupport {
     private MisakaPanelSupport() {
     }
 
-    public static Optional<MisakaSisterEntity> findLoadedEntity(Entity entity) {
+    public static Optional<MisakaSisterEntity> findLoadedEntity(@Nullable Entity entity) {
         if (entity instanceof MisakaSisterEntity sister) {
             return Optional.of(sister);
         }
@@ -38,7 +39,7 @@ public final class MisakaPanelSupport {
     }
 
     public static Optional<MisakaSisterEntity> findLoadedEntityAnyDimension(
-            net.minecraft.server.MinecraftServer server,
+            MinecraftServer server,
             UUID entityUuid
     ) {
         for (var level : server.getAllLevels()) {
@@ -127,7 +128,7 @@ public final class MisakaPanelSupport {
 
     public static @Nullable MisakaSisterRecord resolveRecord(
             MisakaSisterEntity sister,
-            UUID misakaUuid
+            @Nullable UUID misakaUuid
     ) {
         if (sister.getMisakaUuid() != null && !sister.getMisakaUuid().equals(misakaUuid)) {
             return null;

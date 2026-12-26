@@ -1,7 +1,9 @@
 package org.academy.api.client.input;
 
+import org.jspecify.annotations.Nullable;
+
 public final class UiInputContext {
-    private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
     private UiInputContext() {}

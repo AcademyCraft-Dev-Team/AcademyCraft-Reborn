@@ -12,13 +12,14 @@ import org.academy.AcademyCraft;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.ability.aeromanip.VacuumVisuals;
+import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class VacuumVisualClient {
     private record Visual(ActiveEffect effect, long expires) { }
     private static final Map<UUID, Visual> ACTIVE = new LinkedHashMap<>();
-    private static ClientLevel level;
+    private static @Nullable ClientLevel level;
     private static long ticks;
     public static int count() { return ACTIVE.size(); }
     public static void receive(VacuumVisuals.Update packet) {

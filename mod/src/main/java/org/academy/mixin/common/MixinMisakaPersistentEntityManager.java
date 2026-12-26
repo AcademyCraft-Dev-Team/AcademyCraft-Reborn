@@ -2,15 +2,12 @@ package org.academy.mixin.common;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.level.entity.EntityAccess;
-import net.minecraft.world.level.entity.EntityLookup;
-import net.minecraft.world.level.entity.EntitySectionStorage;
-import net.minecraft.world.level.entity.PersistentEntitySectionManager;
-import net.minecraft.world.level.entity.Visibility;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.entity.*;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaPersistentEntityManagerAccess;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaPersistentEntityManagerAccess;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaSectionCallbackState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -56,12 +53,12 @@ public abstract class MixinMisakaPersistentEntityManager<T extends EntityAccess>
                 && state.academy$currentSectionKey() == key && state.academy$currentSection() == section;
         if (!knownUuids.contains(sister.getUUID()) || !inSection || !callbackValid) {
 
-            if (sister.level() instanceof net.minecraft.server.level.ServerLevel level
+            if (sister.level() instanceof ServerLevel level
                     && level.getChunkSource().chunkMap.entityMap.containsKey(sister.getId())) {
                 level.getChunkSource().removeEntity(sister);
             }
             if (callback instanceof MisakaSectionCallbackState previous) {
-                ((net.minecraft.world.level.entity.EntitySection<EntityAccess>) previous.academy$currentSection()).remove(sister);
+                ((EntitySection<EntityAccess>) previous.academy$currentSection()).remove(sister);
             }
             if (inSection) section.remove((T) sister);
             knownUuids.remove(sister.getUUID());

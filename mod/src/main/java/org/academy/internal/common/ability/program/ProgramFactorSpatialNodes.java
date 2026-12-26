@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -17,26 +16,29 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.server.ability.program.PrecisionOperationAreas;
-import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
-import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.api.server.ability.program.ProgramBlockProperties;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.api.server.ability.spatial.SpatialTransferProtection;
+import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
+import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.electromaster.MagneticTargets;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.internal.common.util.EnergyChargeHelper;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 
 import static org.academy.api.common.ability.program.ProgramPortDefinition.*;
@@ -142,12 +144,12 @@ public final class ProgramFactorSpatialNodes {
                     (context, immune, inputs) -> {
                         var player = caster(context);
                         if (context.selection != null) context.selection.entity(target ->
-                                resolver(context).positionOf(target).isPresent() && org.academy.api.server.ability.spatial.SpatialTransferProtection
+                                resolver(context).positionOf(target).isPresent() && SpatialTransferProtection
                                         .isTeleportBlocked(player, target) == immune);
                         return collection(factors(inputs).stream().filter(factor -> {
                             var target = entity(context, factor);
                             return target != null && target.isAlive() && resolver(context).positionOf(target).isPresent()
-                                    && org.academy.api.server.ability.spatial.SpatialTransferProtection
+                                    && SpatialTransferProtection
                                     .isTeleportBlocked(player, target) == immune;
                         }).toList());
                     }),
@@ -211,7 +213,7 @@ public final class ProgramFactorSpatialNodes {
             query("logic/key_down", UNIT, false, List.of(requiredInput("text", TEXT)), output("value", BOOLEAN),
                     ProgramNodeScope.COMMON, (context, config, inputs) -> {
                         var input = Optional.ofNullable(caster(context).getLastClientInput()).orElse(Input.EMPTY);
-                        var key = text(inputs, "").strip().toLowerCase(java.util.Locale.ROOT);
+                        var key = text(inputs, "").strip().toLowerCase(Locale.ROOT);
                         var down = switch (key) {
                             case "forward" -> input.forward();
                             case "backward" -> input.backward();
@@ -288,21 +290,28 @@ public final class ProgramFactorSpatialNodes {
             query("query/threat_projectiles", UNIT, false, List.of(), output("value", FACTOR_COLLECTION),
                     ProgramNodeScope.COMMON, (context, config, inputs) -> {
                         var player = caster(context);
-                        return collection(org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime
+                        return collection(ServerAcceleratorProgramRuntime
                                 .incomingProjectiles(player, ProgramSpacePolicy.canProject(player) ? Double.MAX_VALUE : queryLimit(player)).stream()
                                 .map(projectile -> (ProgramFactor) new ProgramFactor.Entity(projectile.getUUID())).toList());
                     }),
             query("query/reflected_projectiles", UNIT, false, List.of(), output("value", FACTOR_COLLECTION),
-                    ACCELERATOR, (context, config, inputs) -> collection(
-                            org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects
-                                    .recentBy(caster(context)).stream().limit(ProgramFactor.Collection.MAX_MEMBERS)
-                                    .map(id -> (ProgramFactor) new ProgramFactor.Entity(id)).toList())),
+                    ACCELERATOR, (context, config, inputs) -> {
+                        var player = caster(context);
+                        var resolver = resolver(context);
+                        return collection(VectorProjectileRedirects.recentBy(player).stream()
+                                .map(player.level()::getEntity)
+                                .filter(shot -> shot instanceof Projectile && resolver.positionOf(shot).isPresent())
+                                .limit(ProgramFactor.Collection.MAX_MEMBERS)
+                                .map(shot -> (ProgramFactor) new ProgramFactor.Entity(shot.getUUID())).toList());
+                    }),
             query("filter/reflected_factor", UNIT, false, List.of(requiredInput("collection", FACTOR_COLLECTION)),
                     output("value", FACTOR_COLLECTION), ACCELERATOR, (context, config, inputs) -> {
-                        var recent = Set.copyOf(org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects
+                        var recent = Set.copyOf(VectorProjectileRedirects
                                 .recentBy(caster(context)));
-                        return collection(factors(inputs).stream().filter(factor -> factor instanceof ProgramFactor.Entity ref
-                                && recent.contains(ref.id())).toList());
+                        return collection(factors(inputs).stream().filter(factor -> {
+                            var shot = entity(context, factor);
+                            return shot instanceof Projectile && recent.contains(shot.getUUID());
+                        }).toList());
                     }),
             query("filter/magnetic_factor", UNIT, false, List.of(requiredInput("collection", FACTOR_COLLECTION)),
                     output("value", FACTOR_COLLECTION), ELECTROMASTER, (context, config, inputs) ->
@@ -514,10 +523,10 @@ public final class ProgramFactorSpatialNodes {
         if (state.isSignalSource() || state.getBlock() instanceof PistonBaseBlock) return true;
         var level = target.level();
         return state.isRedstoneConductor(level, target.pos())
-                || org.academy.internal.common.util.EnergyChargeHelper.hasBlockEnergyStorage(level, target.pos());
+                || EnergyChargeHelper.hasBlockEnergyStorage(level, target.pos());
     }
 
-    private static ProgramFactor entityMetric(ProgramVmContext context, Entity entity, String kind) {
+    private static ProgramFactor entityMetric(ProgramVmContext context, @Nullable Entity entity, String kind) {
         if (entity == null || resolver(context).positionOf(entity).isEmpty()) return ProgramFactor.Empty.INSTANCE;
         if (kind.equals("registry_name")) return new ProgramFactor.Text(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         if (entity instanceof LivingEntity living) {
@@ -552,11 +561,11 @@ public final class ProgramFactorSpatialNodes {
             case "registry_name" -> new ProgramFactor.Text(BuiltInRegistries.BLOCK.getKey(target.state().getBlock()).toString());
             case "hardness" -> new ProgramFactor.Numeric(hardness(caster(context), target));
             case "explosion_resistance" -> new ProgramFactor.Numeric(
-                    org.academy.api.server.ability.program.ProgramBlockProperties.explosionResistance(
+                    ProgramBlockProperties.explosionResistance(
                             level, target.pos(), target.state()));
-            case "redstone" -> ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(target.pos()).inflate(2))
+            case "redstone" -> ProgramProjection.loadedArea(level, new AABB(target.pos()).inflate(2))
                     ? new ProgramFactor.Numeric(level.getBestNeighborSignal(target.pos())) : ProgramFactor.Empty.INSTANCE;
-            case "energy" -> org.academy.internal.common.util.EnergyChargeHelper.blockEnergyFraction(level, target.pos())
+            case "energy" -> EnergyChargeHelper.blockEnergyFraction(level, target.pos())
                     .stream().mapToObj(ratio -> (ProgramFactor) new ProgramFactor.Numeric(ratio)).findFirst().orElse(ProgramFactor.Empty.INSTANCE);
             default -> {
                 var id = kind.startsWith("#") ? Identifier.tryParse(kind.substring(1)) : null;
@@ -572,13 +581,13 @@ public final class ProgramFactorSpatialNodes {
     private static ProgramFactor parseTarget(ProgramVmContext context, String kind, String text) {
         try {
             return switch (kind) {
-                case "entity" -> new ProgramFactor.Entity(java.util.UUID.fromString(text));
+                case "entity" -> new ProgramFactor.Entity(UUID.fromString(text));
                 case "structure" -> {
                     var parts = text.split("\\|", -1);
                     if (parts.length != 5) yield ProgramFactor.Empty.INSTANCE;
-                    var ref = new org.academy.api.common.structure.StructureRef(java.util.UUID.fromString(parts[0]),
+                    var ref = new StructureRef(UUID.fromString(parts[0]),
                             Identifier.parse(parts[1]), Identifier.parse(parts[2]), Long.parseLong(parts[3]));
-                    var activation = new ProgramStructureReference(ref, java.util.UUID.fromString(parts[4]));
+                    var activation = new ProgramStructureReference(ref, UUID.fromString(parts[4]));
                     yield resolver(context).isStructureValid(activation) ? new ProgramFactor.Structure(activation) : ProgramFactor.Empty.INSTANCE;
                 }
                 default -> {
@@ -622,7 +631,7 @@ public final class ProgramFactorSpatialNodes {
             if (end <= start) throw new ProgramActionFailure(ProgramVmDiagnostic.TEXT_CUT_ORDER, "end", null);
             intervals.add(new Interval(text.offsetByCodePoints(start, 1), end));
         }
-        intervals.sort(java.util.Comparator.comparingInt(Interval::start));
+        intervals.sort(Comparator.comparingInt(Interval::start));
         var extracted = new ArrayList<ProgramFactor>();
         var remaining = new ArrayList<ProgramFactor>();
         int previous = 0;
@@ -722,11 +731,11 @@ public final class ProgramFactorSpatialNodes {
         throw new IllegalStateException("Spatial factor query requires a server player");
     }
 
-    private static Entity entity(ProgramVmContext context, ProgramInputView inputs, String port) {
+    private static @Nullable Entity entity(ProgramVmContext context, ProgramInputView inputs, String port) {
         return entity(context, (ProgramFactor) inputs.requireCompatible(port, FACTOR).value());
     }
 
-    static Entity entity(ProgramVmContext context, ProgramFactor value) {
+    static @Nullable Entity entity(ProgramVmContext context, ProgramFactor value) {
         var player = caster(context);
         if (value instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
             var handle = ProgramProjection.handles(context).find(phase);

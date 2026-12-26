@@ -1,8 +1,5 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.client.animation.WingFlightAnimationTimeline;
-import org.academy.api.client.animation.MotionCurves;
-import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -11,6 +8,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
@@ -24,7 +22,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.client.animation.MotionCurves;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
@@ -33,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -42,8 +44,8 @@ public final class SkillCastAnimationClient {
     private static final float FADE_OUT_TICKS = 2.8f;
     private static final long NANOS_PER_SERVER_TICK = 50_000_000L;
     private static final int MAX_ENTRIES = 256;
-    private static final net.minecraft.util.context.ContextKey<EvaluatedOverlay> OVERLAY_TICKET =
-            new net.minecraft.util.context.ContextKey<>(org.academy.AcademyCraft.academy("skill_cast_overlay"));
+    private static final ContextKey<EvaluatedOverlay> OVERLAY_TICKET =
+            new ContextKey<>(AcademyCraft.academy("skill_cast_overlay"));
 
     private static final Map<Integer, ActivePose> ACTIVE = new HashMap<>();
     private static @Nullable ClientLevel trackedLevel;
@@ -135,7 +137,7 @@ public final class SkillCastAnimationClient {
             prune(level);
             if (ACTIVE.size() >= MAX_ENTRIES) {
                 var oldest = ACTIVE.entrySet().stream()
-                        .min(java.util.Comparator.comparingDouble(e -> e.getValue().startedAtTick))
+                        .min(Comparator.comparingDouble(e -> e.getValue().startedAtTick))
                         .orElse(null);
                 if (oldest != null) ACTIVE.remove(oldest.getKey());
             }

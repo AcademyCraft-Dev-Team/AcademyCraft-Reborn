@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,6 +17,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
@@ -26,18 +25,21 @@ import net.minecraft.world.ticks.TickPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.internal.common.ability.Skills;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.ability.teleport.TeleportDevices;
-import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTeleports;
-import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
+import org.academy.internal.common.ability.teleport.TeleportDevices;
+import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
+import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.world.level.block.MultiBlock;
+import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -302,7 +304,7 @@ public final class AreaTeleportStart {
             for (var body : TeleportStructures.intersecting(level, source.box())) {
                 var bounds = body.localBoxes().stream()
                         .map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds())
-                        .reduce(net.minecraft.world.phys.AABB::minmax).orElseThrow();
+                        .reduce(AABB::minmax).orElseThrow();
                 if (!bounds.intersects(source.box())) continue;
                 if (bounds.minX < source.box().minX || bounds.maxX > source.box().maxX
                         || bounds.minY < source.box().minY || bounds.maxY > source.box().maxY
@@ -319,7 +321,7 @@ public final class AreaTeleportStart {
                     case ROTATE_270 -> Math.PI / 2;
                     default -> 0;
                 };
-                var rotation = new StructurePose(Vec3.ZERO, new org.joml.Quaterniond().rotationY(angle)
+                var rotation = new StructurePose(Vec3.ZERO, new Quaterniond().rotationY(angle)
                         .mul(body.motion().pose().rotation()));
                 moves.add(new StructureTeleports.Request(body.reference(), body.runtimeId(),
                         transformPosition(center, source, destination, transform), rotation));
@@ -653,7 +655,7 @@ public final class AreaTeleportStart {
         }
     }
 
-    private record Cell(BlockState state, CompoundTag tag) {
+    private record Cell(BlockState state, @Nullable CompoundTag tag) {
     }
 
     private record ScheduledTickSnapshot<T>(
@@ -670,7 +672,7 @@ public final class AreaTeleportStart {
         private final Vec3 position;
         private final float yRot;
         private final float xRot;
-        private final Entity vehicle;
+        private final @Nullable Entity vehicle;
         private final boolean noGravity;
         private final boolean noAi;
 

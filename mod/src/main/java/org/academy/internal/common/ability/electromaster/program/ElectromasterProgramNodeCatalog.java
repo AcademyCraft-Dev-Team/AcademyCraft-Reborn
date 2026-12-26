@@ -5,9 +5,12 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
+import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -70,21 +73,21 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
                 capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE, structureMoveType());
         put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureMovementNodes.type(capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+                ProgramStructureMovementNodes.type(capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupRotateType(
+                ProgramStructureOrientationNodes.groupRotateType(
                         capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupResetType(
+                ProgramStructureOrientationNodes.groupResetType(
                         capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupSpinType(
+                ProgramStructureOrientationNodes.groupSpinType(
                         capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetType(
+                ProgramStructureOrientationNodes.resetType(
                         capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinType(
+                ProgramStructureOrientationNodes.spinType(
                         capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE, unitType(
                 structureRotateSchema(),
@@ -107,7 +110,7 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 
@@ -642,7 +645,7 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
         }
 
         @Override
-        public List<org.academy.api.common.ability.program.ProgramConfigurationPort> configurationPorts(C configuration) {
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
             if (configuration instanceof MagneticConfiguration magnetic && magnetic.mode() == MagneticMode.TRANSFER) {
                 return List.of();
             }

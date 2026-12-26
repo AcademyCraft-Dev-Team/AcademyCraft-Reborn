@@ -1,15 +1,17 @@
 package org.academy.api.server.ability.accelerator;
 
-import org.academy.AcademySpatialServices;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
+import org.academy.AcademySpatialServices;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -25,9 +27,9 @@ public final class VectorSpaceEffects {
     public record PrecisionTranslation(ServerPlayer caster, boolean preview, Predicate<Vec3> additional)
             implements Predicate<Vec3> {
         @Override public boolean test(Vec3 point) {
-            var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+            var binding = PrecisionTarget.current(caster);
             if (binding != null) return binding.permits(point) && additional.test(point);
-            var category = org.academy.AcademyCraft.academy(org.academy.api.common.ability.AbilityCategoryNames.ACCELERATOR);
+            var category = AcademyCraft.academy(AbilityCategoryNames.ACCELERATOR);
             return PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.ACTION, point)
                     && (!preview || PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.QUERY, point))
                     && additional.test(point);

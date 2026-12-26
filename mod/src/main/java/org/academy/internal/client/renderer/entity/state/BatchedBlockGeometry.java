@@ -14,25 +14,19 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
 import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 
 final class BatchedBlockGeometry {
     private static final Map<NativeStructureView, Batch> CACHE = new WeakHashMap<>();
     private static final CardinalLighting UNSHADED = new CardinalLighting(1, 1, 1, 1, 1, 1);
     private static final BlockTintSource WHITE = state -> -1;
-    private static Object cachedModels;
+    private static @Nullable Object cachedModels;
     private static boolean cachedAmbientOcclusion;
     private static boolean cachedCutoutLeaves;
 
@@ -124,10 +118,10 @@ final class BatchedBlockGeometry {
         return new Batch(List.copyOf(cells), Set.copyOf(included));
     }
 
-    private static Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
+    private static @Nullable Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
                                                            boolean ambientOcclusion, boolean nonEmissive) {
         var result = new IdentityHashMap<BakedQuad, LightQuad>();
-        boolean perPart = net.neoforged.neoforge.client.config.NeoForgeClientConfig.INSTANCE
+        boolean perPart = NeoForgeClientConfig.INSTANCE
                 .handleAmbientOcclusionPerPart.getAsBoolean();
         boolean modelAo = !parts.isEmpty() && switch (parts.getFirst().ambientOcclusion()) {
             case TRUE -> true;
@@ -183,7 +177,7 @@ final class BatchedBlockGeometry {
                 quad.direction(), quad.materialInfo(), quad.bakedNormals(), colors);
     }
 
-    record LightQuad(BakedQuad quad, boolean ambientOcclusion, Direction flatFace) {}
+    record LightQuad(BakedQuad quad, boolean ambientOcclusion, @Nullable Direction flatFace) {}
     record Cell(BlockPos position, ChunkSectionLayer layer, List<BakedQuad> quads, List<LightQuad> lightQuads) {}
     record Batch(List<Cell> cells, Set<BlockPos> positions) {}
 }

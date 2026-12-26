@@ -2,11 +2,14 @@ package org.academy.internal.common.world.damagesource;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -22,11 +25,11 @@ public final class CtaFriendlyFireWhitelist {
 
     public static boolean shouldProtect(@Nullable Player attacker, LivingEntity target) {
         if (attacker == null || target == null) return false;
-        if (attacker instanceof net.minecraft.server.level.ServerPlayer serverAttacker
-                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(serverAttacker, target)) {
+        if (attacker instanceof ServerPlayer serverAttacker
+                && CoordinatedEmpowermentQuery.isCoordinatedAlly(serverAttacker, target)) {
             return true;
         }
-        if (target instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity
+        if (target instanceof MisakaSisterEntity
                 && FriendlyFireSetting.shouldPrevent(attacker, target)) return true;
         if (isHostileTowardPlayer(target)) return false;
         if (FriendlyFireSetting.shouldPrevent(attacker, target)) return true;

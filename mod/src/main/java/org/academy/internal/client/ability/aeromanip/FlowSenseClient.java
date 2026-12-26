@@ -6,21 +6,21 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class FlowSenseClient {
     private static final FlowObservationCache CACHE = new FlowObservationCache();
     private static final FlowSenseRenderer RENDERER = new FlowSenseRenderer();
-    private static ClientLevel level;
+    private static @Nullable ClientLevel level;
     private static long ticks;
     public static void init() { }
     public static int markerCount() { return CACHE.size(); }

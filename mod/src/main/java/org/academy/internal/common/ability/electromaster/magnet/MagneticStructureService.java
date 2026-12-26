@@ -7,51 +7,32 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
-import org.academy.internal.common.ability.electromaster.MagneticMovement;
 import org.academy.api.common.ability.electromaster.MagneticStructureControl;
-import org.academy.internal.common.ability.electromaster.MagneticTargets;
-import org.academy.api.common.structure.LegacyMotionUnits;
-import org.academy.api.common.structure.StructureCaptureRequest;
-import org.academy.api.common.structure.StructureDirectControl;
-import org.academy.api.common.structure.StructureDynamics;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.common.structure.StructureMotionState;
-import org.academy.api.common.structure.StructurePhysics;
-import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.api.common.structure.StructurePhysicsLease;
-import org.academy.api.common.structure.StructurePhysicsRegion;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureTransactions;
+import org.academy.api.common.ability.program.ProgramStructureOperationResult;
+import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
-import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
-import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.electromaster.MagneticImbuement;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
+import org.academy.internal.common.ability.electromaster.MagneticTargets;
+import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
+import org.academy.internal.common.ability.program.ProgramStructureExtraction;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 public final class MagneticStructureService {
@@ -114,12 +95,12 @@ public final class MagneticStructureService {
         var request = new StructureCaptureRequest(
                 cropped, budget, StructureCaptureRequest.MAXIMUM_SPAN, capturePermission(player), true)
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("magnet_manipulation"));
-        var result = org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled()
-                ? org.academy.api.common.structure.upgrade.StructureCaptureExtractions.capture(level, player, request, 1.0,
-                        org.academy.api.common.structure.upgrade.StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+        var result = StructureCaptureExtractions.enabled()
+                ? StructureCaptureExtractions.capture(level, player, request, 1.0,
+                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, request);
         var reference = result.structure().orElse(null);
-        if (reference != null) cropped = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+        if (reference != null) cropped = StructureCaptureExtractions
                 .sourcePositions(player, reference).orElse(cropped);
         if (result.pending()) {
             return Optional.of(new Session(reference, result.transactionId(), cropped, level.getGameTime()).trackExtraction(player));
@@ -136,11 +117,11 @@ public final class MagneticStructureService {
     }
 
     public static Optional<Session> begin(ServerLevel level, ServerPlayer player, StructureHit hit) {
-        return begin(level, player, hit, net.minecraft.world.level.ClipContext.Block.OUTLINE);
+        return begin(level, player, hit, ClipContext.Block.OUTLINE);
     }
 
     public static Optional<Session> begin(ServerLevel level, ServerPlayer player, StructureHit hit,
-                                           net.minecraft.world.level.ClipContext.Block shape) {
+                                           ClipContext.Block shape) {
         var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
                 MagneticFieldTuning.targetPullRange(Skills.MAGNET_MANIPULATION.get()
                         .getEffectiveProficiencyMilestone(player)));
@@ -178,7 +159,7 @@ public final class MagneticStructureService {
 
     private static @Nullable String admitForCapture(ServerPlayer player, BlockPos pos, boolean allowNonMagnetic) {
         return admit(player, pos, allowNonMagnetic,
-                org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled());
+                StructureCaptureExtractions.enabled());
     }
 
     private static @Nullable String admit(ServerPlayer player, BlockPos pos, boolean allowNonMagnetic,
@@ -196,7 +177,7 @@ public final class MagneticStructureService {
         var state = level.getBlockState(pos);
         if (state.isAir()) return "empty_cell";
         if (!MagneticTargets.isMagnetic(state) && !allowNonMagnetic) return "not_magnetic";
-        var payloadProblem = capturePayloadProblem(org.academy.internal.common.structure.transaction.StructureCellPayload
+        var payloadProblem = capturePayloadProblem(StructureCellPayload
                 .rejection(level, pos, state, level.getBlockEntity(pos)), preparationEnabled);
         if (payloadProblem != null) return payloadProblem;
         if (state.getDestroySpeed(level, pos) < 0.0f) return "indestructible";
@@ -282,7 +263,7 @@ public final class MagneticStructureService {
         return List.copyOf(kept);
     }
 
-    static AABB regionBounds(List<BlockPos> positions, double minimumY, double maximumY, AABB limits) {
+    static @Nullable AABB regionBounds(List<BlockPos> positions, double minimumY, double maximumY, AABB limits) {
         Objects.requireNonNull(positions, "positions");
         if (positions.isEmpty()) return null;
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
@@ -309,7 +290,7 @@ public final class MagneticStructureService {
                         Math.min(box.minZ - bounds.minZ, bounds.maxZ - box.maxZ)));
     }
 
-    static AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
+    static @Nullable AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
                              double trailingMargin, double minimumY, double maximumY, AABB limits) {
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
@@ -369,18 +350,18 @@ public final class MagneticStructureService {
         var limit = cellBudget(level);
         if (budget > 0) limit = Math.min(limit, budget);
         var selection = magneticSelection(player, immutableSeed, limit, forceMagnetize,
-                org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled());
+                StructureCaptureExtractions.enabled());
         if (selection.isEmpty()) return ProgramResult.rejected("selection_empty");
         var magneticCells = countMagnetic(level, selection);
         var request = new StructureCaptureRequest(
                 selection, limit, StructureCaptureRequest.MAXIMUM_SPAN, capturePermission(player), true)
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("magnet_manipulation"));
-        var result = org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled()
-                ? org.academy.api.common.structure.upgrade.StructureCaptureExtractions.capture(level, player, request, 1.0,
-                        org.academy.api.common.structure.upgrade.StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+        var result = StructureCaptureExtractions.enabled()
+                ? StructureCaptureExtractions.capture(level, player, request, 1.0,
+                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, request);
         var reference = result.structure().orElse(null);
-        if (reference != null) selection = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+        if (reference != null) selection = StructureCaptureExtractions
                 .sourcePositions(player, reference).orElse(selection);
         if (result.pending()) {
             var pendingSession = new Session(reference, result.transactionId(), selection, level.getGameTime()).trackExtraction(player);
@@ -542,7 +523,7 @@ public final class MagneticStructureService {
         if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)) {
             return ProgramResult.rejected("target_unavailable");
         }
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         if (canProject && !level.mayInteract(player, block)) {
             return ProgramResult.rejected("target_unavailable");
         }
@@ -760,7 +741,7 @@ public final class MagneticStructureService {
             session.forcePoint = control.localForcePoint;
             var milestone = Skills.MAGNET_MANIPULATION.get().getEffectiveProficiencyMilestone(player);
             var speed = MagneticFieldTuning.targetPullSpeed(milestone);
-            var controlRange = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+            var controlRange = ProgramSpacePolicy.canProject(player)
                     ? Double.POSITIVE_INFINITY : PROGRAM_CONTROL_RANGE;
             if (!session.tick(player, control.target, Vec3.ZERO, speed,
                     PROGRAM_STOP_DISTANCE, controlRange, milestone)) {
@@ -863,7 +844,7 @@ public final class MagneticStructureService {
         return Mth.clamp(desired, -maximum, maximum);
     }
 
-    private static AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
+    private static @Nullable AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
         double sizeX = bounds.getXsize(), sizeY = bounds.getYsize(), sizeZ = bounds.getZsize();
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
@@ -880,14 +861,14 @@ public final class MagneticStructureService {
                 && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
     }
 
-    private static NativeStructureProjectionEntity projection(ServerLevel level, StructureRef reference, AABB area) {
+    private static @Nullable NativeStructureProjectionEntity projection(ServerLevel level, StructureRef reference, AABB area) {
         for (var entity : level.getEntitiesOfClass(NativeStructureProjectionEntity.class, area)) {
             if (!entity.isRemoved() && entity.viewState().reference().equals(reference)) return entity;
         }
         return null;
     }
 
-    private static AABB union(List<AABB> boxes) {
+    private static @Nullable AABB union(List<AABB> boxes) {
         AABB result = null;
         for (var box : boxes) result = result == null ? box : result.minmax(box);
         return result;
@@ -916,7 +897,7 @@ public final class MagneticStructureService {
         private @Nullable ServerPlayer captureActor;
         private @Nullable StructurePhysicsRegion region;
         private @Nullable StructurePhysicsLease lease;
-        private org.academy.api.common.structure.upgrade.StructureCaptureExtractions.@Nullable Handle extractionHandle;
+        private StructureCaptureExtractions.@Nullable Handle extractionHandle;
         private Stage stage = Stage.CAPTURING;
         private int unavailableTicks;
         private boolean closed;
@@ -948,9 +929,9 @@ public final class MagneticStructureService {
                 throw new IllegalStateException("Magnetic preparation changed its structure identity");
             }
             reference = observed;
-            positions = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+            positions = StructureCaptureExtractions
                     .sourcePositions(actor, observed).map(List::copyOf).orElse(positions);
-            if (extractionHandle == null) extractionHandle = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+            if (extractionHandle == null) extractionHandle = StructureCaptureExtractions
                     .owned(actor, observed).orElse(null);
         }
 
@@ -1020,7 +1001,7 @@ public final class MagneticStructureService {
                     close();
                     return false;
                 }
-                var result = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+                var result = StructureCaptureExtractions
                         .poll(captureHost == null ? level : captureHost, player, transactionId);
                 if (result.isEmpty()) {
                     fail(player, "transaction_evicted");
@@ -1054,9 +1035,9 @@ public final class MagneticStructureService {
             }
             if (stage == Stage.CAPTURING) {
                 if (!program && extractionHandle != null) {
-                    var result = org.academy.internal.common.ability.program.ProgramStructureExtraction.poll(player, reference);
-                    if (result.status() == org.academy.api.common.ability.program.ProgramStructureOperationResult.Status.PENDING) return true;
-                    if (result.status() != org.academy.api.common.ability.program.ProgramStructureOperationResult.Status.COMPLETED) {
+                    var result = ProgramStructureExtraction.poll(player, reference);
+                    if (result.status() == ProgramStructureOperationResult.Status.PENDING) return true;
+                    if (result.status() != ProgramStructureOperationResult.Status.COMPLETED) {
                         fail(player, result.detail());
                         close();
                         return false;
@@ -1357,11 +1338,11 @@ public final class MagneticStructureService {
             if (closed) return;
             closed = true;
             if (captureHost != null && captureActor != null && captureOperationId != null) {
-                org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+                StructureCaptureExtractions
                         .cancel(captureHost, captureActor, captureOperationId);
             }
             if (extractionHandle != null) {
-                org.academy.api.common.structure.upgrade.StructureCaptureExtractions.release(extractionHandle);
+                StructureCaptureExtractions.release(extractionHandle);
                 extractionHandle = null;
             }
             try {

@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.neoforge.common.CommonHooks;
 import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityDeathService;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.server.damage.HealthLossGuards;
@@ -19,9 +20,9 @@ import java.lang.invoke.MethodType;
 
 public final class TrueDamageCompatibility {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final ThreadLocal<HurtProbe> HURT_PROBE = new ThreadLocal<>();
-    private static final ThreadLocal<DeathAttempt> DEATH_ATTEMPT = new ThreadLocal<>();
-    private static final MethodHandle VANILLA_DIE = resolveVanillaDie();
+    private static final ThreadLocal<@Nullable HurtProbe> HURT_PROBE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable DeathAttempt> DEATH_ATTEMPT = new ThreadLocal<>();
+    private static final @Nullable MethodHandle VANILLA_DIE = resolveVanillaDie();
     private static final ClassValue<Boolean> CUSTOM_HURT_SERVER = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
@@ -97,7 +98,7 @@ public final class TrueDamageCompatibility {
     }
 
     public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
-        return org.academy.api.server.entity.EntityDeathService.completeLethalDamage(level, target, source);
+        return EntityDeathService.completeLethalDamage(level, target, source);
     }
 
     static boolean needsVanillaDeathFallback(boolean deathCommitted, boolean vanillaEntered) {

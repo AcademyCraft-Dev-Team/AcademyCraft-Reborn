@@ -7,17 +7,11 @@ import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
-import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
-import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
-import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
-import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
-import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
-import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
-import org.academy.internal.server.world.level.storage.WirelessNetworkData;
+import org.academy.internal.server.world.level.storage.*;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,7 +21,7 @@ public final class MisakaNetManageSupport {
     private MisakaNetManageSupport() {
     }
 
-    public static boolean canManage(ServerPlayer player, MisakaSisterRecord record) {
+    public static boolean canManage(ServerPlayer player, @Nullable MisakaSisterRecord record) {
         if (record == null || player == null || record.networkNodePos == null) {
             return false;
         }
@@ -53,7 +47,7 @@ public final class MisakaNetManageSupport {
         }
     }
 
-    public static MisakaNetManageDataPacket buildManagePage(
+    public static @Nullable MisakaNetManageDataPacket buildManagePage(
             ServerPlayer player,
             UUID misakaUuid,
             int pageIndex

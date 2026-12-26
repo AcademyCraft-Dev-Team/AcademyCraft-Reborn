@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -8,16 +7,17 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
+import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
 
 public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     public static final Identifier ACCELERATOR =
@@ -83,21 +83,21 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                 capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_MOVE, moveStructureType());
         put(result, AcceleratorProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureMovementNodes.type(capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
+                ProgramStructureMovementNodes.type(capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupRotateType(
+                ProgramStructureOrientationNodes.groupRotateType(
                         capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupResetType(
+                ProgramStructureOrientationNodes.groupResetType(
                         capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupSpinType(
+                ProgramStructureOrientationNodes.groupSpinType(
                         capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetType(
+                ProgramStructureOrientationNodes.resetType(
                         capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinType(
+                ProgramStructureOrientationNodes.spinType(
                         capabilityScope(AcceleratorProgramCapabilities.STRUCTURE)));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_ROTATE, unitType(
                 structureRotateSchema(),
@@ -120,7 +120,7 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 
@@ -154,7 +154,7 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static ProgramNodeSchema whiteWingSchema(boolean requiresTargets) {
-        var inputs = new java.util.ArrayList<ProgramPortDefinition>();
+        var inputs = new ArrayList<ProgramPortDefinition>();
         inputs.add(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW));
         if (requiresTargets) inputs.add(ProgramPortDefinition.requiredInput("entities", ProgramValueTypes.FACTOR_COLLECTION));
         return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
@@ -552,7 +552,7 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
 
     private record DynamicNodeType<C>(
             Codec<C> configurationCodec,
-            java.util.function.Function<C, ProgramNodeSchema> schemas,
+            Function<C, ProgramNodeSchema> schemas,
             ProgramNodeRole role,
             ProgramNodePurity purity,
             ProgramNodeScope scope

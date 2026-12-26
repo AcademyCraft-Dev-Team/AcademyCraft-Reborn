@@ -50,7 +50,7 @@ public interface Combat {
 
     void trySetPvpEnabled(ServerPlayer player, boolean enabled);
 
-    boolean allowsPvp(@org.jspecify.annotations.Nullable Player attacker, LivingEntity target);
+    boolean allowsPvp(@Nullable Player attacker, LivingEntity target);
 
     boolean preventsPvp(Player attacker, LivingEntity target);
 

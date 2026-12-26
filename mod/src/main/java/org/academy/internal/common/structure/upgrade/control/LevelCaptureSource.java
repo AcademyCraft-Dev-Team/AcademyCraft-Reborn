@@ -6,6 +6,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,14 +35,14 @@ final class LevelCaptureSource {
         try {
             for (var position : request.positions()) {
                 var state = view.getBlockState(position);
-                var rejection = org.academy.internal.common.structure.transaction.StructureCellPayload.rejection(host, position, state, view.getBlockEntity(position));
+                var rejection = StructureCellPayload.rejection(host, position, state, view.getBlockEntity(position));
                 if (rejection != null) throw new Rejected(StructureOperation.Status.UNSUPPORTED, "capture_source_" + rejection);
                 var stateId = state.toString();
                 if (stateId.isBlank() || stateId.length() > CaptureSourceSnapshot.MAX_STATE_LENGTH) {
                     throw new Rejected(StructureOperation.Status.UNSUPPORTED, "capture_source_state_id_unsupported");
                 }
-                cells.add(new CaptureSourceSnapshot.Cell(position, stateId, org.academy.internal.common.structure.transaction.StructureCellPayload.digest(
-                        org.academy.internal.common.structure.transaction.StructureCellPayload.read(host, position))));
+                cells.add(new CaptureSourceSnapshot.Cell(position, stateId, StructureCellPayload.digest(
+                        StructureCellPayload.read(host, position))));
                 for (var box : LoadedChunkView.inspectShape(() -> state.getCollisionShape(view, position).toAabbs())) {
                     if (boxes.size() >= ExtractionPlanner.MAX_LOCAL_BOXES) {
                         throw new Rejected(StructureOperation.Status.CONFLICT, "capture_source_shape_budget_exhausted");
@@ -59,7 +60,7 @@ final class LevelCaptureSource {
         } catch (LoadedChunkView.ShapeFailure unavailable) {
             throw new Rejected(StructureOperation.Status.UNSUPPORTED, "capture_source_geometry_unavailable");
         }
-        if (!org.academy.internal.common.structure.transaction.StructureCellPayload.completePairs(host, request.positions()))
+        if (!StructureCellPayload.completePairs(host, request.positions()))
             throw new Rejected(StructureOperation.Status.UNSUPPORTED, "incomplete_double_chest");
         if (!view.current()) {
             throw new Rejected(StructureOperation.Status.STALE, "capture_source_changed_during_preview");

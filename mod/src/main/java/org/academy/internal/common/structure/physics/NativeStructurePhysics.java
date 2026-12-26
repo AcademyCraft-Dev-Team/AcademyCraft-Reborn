@@ -23,7 +23,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
     private final MinecraftServer server;
     private final NativeStructureRuntime runtime;
     private final Map<UUID, Region> regions = new LinkedHashMap<>();
-    private NativePhysicsLibrary library;
+    private @Nullable NativePhysicsLibrary library;
     private boolean closed;
 
     public NativeStructurePhysics(MinecraftServer server, NativeStructureRuntime runtime) {
@@ -429,8 +429,8 @@ public final class NativeStructurePhysics implements AutoCloseable {
         private final Map<StructureRef, Member> members = new LinkedHashMap<>();
         private Status status = Status.READY;
         private String diagnostic = "waiting_for_attachment";
-        private NativePhysicsWorld world;
-        private NativeStructurePhysicsGeometry.Snapshot terrain;
+        private @Nullable NativePhysicsWorld world;
+        private NativeStructurePhysicsGeometry.@Nullable Snapshot terrain;
         private List<PhysicsBox> terrainBoxes = List.of();
         private boolean rebuildRequired = true;
         private boolean busy;
@@ -482,7 +482,8 @@ public final class NativeStructurePhysics implements AutoCloseable {
 
             for (var member : members.values()) {
                 if (member.geometry == null || member.geometry.boxes().isEmpty()) continue;
-                var pose = member.published != null ? member.published.pose() : member.handle.pose();
+                var pose = rebindPose(member.published, member.handle).orElse(null);
+                if (pose == null) return false;
                 var occupied = BlockStructureOrientedBox.transform(member.geometry.bounds(), pose).bounds();
                 if (!contains(newBounds, occupied) || occupied.minY < host.getMinY() || occupied.maxY > host.getMaxY()
                         || !host.getWorldBorder().isWithinBounds(BlockPos.containing(occupied.minX, occupied.minY, occupied.minZ))
@@ -1039,7 +1040,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     member.geometry.sourceRevision(), geometryEpoch);
         }
 
-        private NativeStructurePhysicsAttachment attachment(Member member, StructureMotionState motion) {
+        private NativeStructurePhysicsAttachment attachment(Member member, @Nullable StructureMotionState motion) {
             var saved = motion == null ? null : new NativeStructurePhysicsAttachment.Motion(
                     motion.linearVelocity(), motion.angularVelocity(), motion.localCenterOfMass(), motion.sleeping(),
                     NativeStructurePhysicsGeometryDigest.of(member.geometry.boxes()));
@@ -1147,18 +1148,18 @@ public final class NativeStructurePhysics implements AutoCloseable {
 
     private static final class Member {
         private final StructureRef reference;
-        private StructureHandle handle;
-        private NativeStructurePhysicsGeometry.Snapshot geometry;
+        private @Nullable StructureHandle handle;
+        private NativeStructurePhysicsGeometry.@Nullable Snapshot geometry;
 
         private final List<NativePhysicsBody> bodies = new ArrayList<>();
-        private StructureMotionState published;
+        private @Nullable StructureMotionState published;
         private final NativeStructureControlSlot controls = new NativeStructureControlSlot();
-        private ActorBinding actorBinding;
+        private @Nullable ActorBinding actorBinding;
         private boolean invalidated;
         private boolean restoring;
-        private NativeStructurePhysicsAttachment.Motion restoreMotion;
+        private NativeStructurePhysicsAttachment.@Nullable Motion restoreMotion;
         private Member(StructureHandle handle) { reference = handle.reference(); this.handle = handle; }
-        private Member(StructureRef reference, StructureHandle handle, NativeStructurePhysicsAttachment.Motion motion) {
+        private Member(StructureRef reference, @Nullable StructureHandle handle, NativeStructurePhysicsAttachment.@Nullable Motion motion) {
             this.reference = reference;
             this.handle = handle;
             restoreMotion = motion;
@@ -1189,6 +1190,11 @@ public final class NativeStructurePhysics implements AutoCloseable {
         private void checkActor(NativeStructureControlSlot.Ticket ticket) {
             if (actorBinding != null && actorBinding.ticket == ticket) checkActor();
         }
+    }
+
+    static Optional<StructurePose> rebindPose(@Nullable StructureMotionState published, @Nullable StructureHandle handle) {
+        if (published != null) return Optional.of(published.pose());
+        return Optional.ofNullable(handle).map(StructureHandle::pose);
     }
 
     static boolean contains(AABB outer, AABB inner) {

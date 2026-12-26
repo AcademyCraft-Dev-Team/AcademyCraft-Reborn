@@ -1,9 +1,12 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -11,6 +14,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
@@ -22,7 +26,7 @@ public final class SubLevelCaptureJournal {
     private SubLevelCaptureJournal() {
     }
 
-    public record Source(BlockPos position, BlockState state, CompoundTag tag) {
+    public record Source(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
     }
 
     public static StructureTransactionJournal.Record begin(StructureTransactionJournal journal,
@@ -50,11 +54,11 @@ public final class SubLevelCaptureJournal {
         }
         var payload = new CompoundTag();
         payload.putString("kind", "capture_sources");
-        payload.put("x", new net.minecraft.nbt.IntArrayTag(xs));
-        payload.put("y", new net.minecraft.nbt.IntArrayTag(ys));
-        payload.put("z", new net.minecraft.nbt.IntArrayTag(zs));
-        payload.put("states", new net.minecraft.nbt.IntArrayTag(states));
-        payload.put("be_index", new net.minecraft.nbt.IntArrayTag(beIndices));
+        payload.put("x", new IntArrayTag(xs));
+        payload.put("y", new IntArrayTag(ys));
+        payload.put("z", new IntArrayTag(zs));
+        payload.put("states", new IntArrayTag(states));
+        payload.put("be_index", new IntArrayTag(beIndices));
         payload.put("block_entities", blockEntities);
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
                 host.dimension().identifier(), origin, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
@@ -75,8 +79,8 @@ public final class SubLevelCaptureJournal {
             if (!BACKEND.equals(record.backend())) continue;
             if (!record.hostDimension().equals(runtime.host().dimension().identifier())) continue;
             try {
-                var host = server.getLevel(net.minecraft.resources.ResourceKey.create(
-                        net.minecraft.core.registries.Registries.DIMENSION, record.hostDimension()));
+                var host = server.getLevel(ResourceKey.create(
+                        Registries.DIMENSION, record.hostDimension()));
                 if (host == null) {
                     AcademyCraft.LOGGER.error("SubLevel capture journal host unavailable: {}", record.hostDimension());
                     continue;
@@ -101,11 +105,11 @@ public final class SubLevelCaptureJournal {
 
     private static void restore(ServerLevel host, StructureTransactionJournal.Record record) {
         var payload = record.cells().getFirst().payload();
-        if (!(payload.get("x") instanceof net.minecraft.nbt.IntArrayTag xs)
-                || !(payload.get("y") instanceof net.minecraft.nbt.IntArrayTag ys)
-                || !(payload.get("z") instanceof net.minecraft.nbt.IntArrayTag zs)
-                || !(payload.get("states") instanceof net.minecraft.nbt.IntArrayTag states)
-                || !(payload.get("be_index") instanceof net.minecraft.nbt.IntArrayTag beIndices)) {
+        if (!(payload.get("x") instanceof IntArrayTag xs)
+                || !(payload.get("y") instanceof IntArrayTag ys)
+                || !(payload.get("z") instanceof IntArrayTag zs)
+                || !(payload.get("states") instanceof IntArrayTag states)
+                || !(payload.get("be_index") instanceof IntArrayTag beIndices)) {
             throw new IllegalStateException("Malformed capture recovery payload");
         }
         var tags = payload.getList("block_entities").orElseGet(ListTag::new);

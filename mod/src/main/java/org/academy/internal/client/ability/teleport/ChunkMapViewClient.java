@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 public final class ChunkMapViewClient {
@@ -13,8 +14,8 @@ public final class ChunkMapViewClient {
     public static final int MAX_REQUEST_CHUNKS = 1600;
 
     private int epoch;
-    private ResourceKey<Level> lastDimension;
-    private ChunkLeapRegion lastRequested;
+    private @Nullable ResourceKey<Level> lastDimension;
+    private @Nullable ChunkLeapRegion lastRequested;
     private long lastRequestAt;
     private boolean viewDirty = true;
 

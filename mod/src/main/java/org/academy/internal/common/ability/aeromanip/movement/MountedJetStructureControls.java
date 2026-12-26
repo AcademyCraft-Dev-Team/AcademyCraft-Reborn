@@ -8,6 +8,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -67,7 +68,7 @@ final class MountedJetStructureControls {
         if (slots.isEmpty()) CONTROLS.remove(player.getUUID());
     }
 
-    private static Control acquire(ServerPlayer player, ServerLevel host, StructureHandle handle,
+    private static @Nullable Control acquire(ServerPlayer player, ServerLevel host, StructureHandle handle,
                                    StructurePhysicsControl command) {
         var control = new Control(host, handle.reference(), handle.runtimeId());
         if (SubLevelStructureRefs.isSubLevel(handle.reference())) {
@@ -107,7 +108,7 @@ final class MountedJetStructureControls {
         final ServerLevel host;
         final StructureRef reference;
         final UUID runtimeId;
-        StructurePhysicsLease lease;
+        @Nullable StructurePhysicsLease lease;
         StructurePhysicsRegion region;
         boolean direct;
 

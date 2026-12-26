@@ -1,13 +1,14 @@
 package org.academy.internal.client.sublevel;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
-import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.sublevel.SubLevelId;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,7 +31,7 @@ public final class SubLevelMiningClient {
     }
 
     public static void accept(SubLevelMiningProgressPacket packet) {
-        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        var minecraft = Minecraft.getInstance();
         if (minecraft.getConnection() == null || packet.getPacketListener() != minecraft.getConnection()) return;
         SubLevelClientInteraction.accept(packet);
         if (packet.id() == null) return;

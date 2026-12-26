@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
@@ -18,7 +19,7 @@ public abstract class MixinPlayerDamageContext {
         PlayerAttributeRuntime.pushDamageContext(source);
         OutputControl.pushDamageContext(source);
         try {
-            org.academy.api.server.damage.HealthDamageObservations.observe(
+            HealthDamageObservations.observe(
                     (Player) (Object) this, source, amount, () -> original.call(level, source, amount));
         } finally {
             OutputControl.popDamageContext();

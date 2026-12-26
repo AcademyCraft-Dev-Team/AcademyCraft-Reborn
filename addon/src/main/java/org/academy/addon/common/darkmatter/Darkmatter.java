@@ -9,12 +9,14 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.cow.CowVariant;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -24,8 +26,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.client.AddonResources;
-import org.academy.addon.common.network.DarkmatterVisualPacket.Kind;
+import org.academy.addon.client.renderer.entity.layers.DarkmatterSixWingLayer;
 import org.academy.addon.common.network.DarkmatterVisualPacket;
+import org.academy.addon.common.network.DarkmatterVisualPacket.Kind;
 import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
 import org.academy.addon.registry.AddonAbilityProfiles;
@@ -177,8 +180,8 @@ public final class Darkmatter extends AbilityCategory {
                 }
                 var subject = packet.entityId < 0 ? null : world.getEntity(packet.entityId);
                 if (packet.entityId >= 0 && !(subject instanceof LivingEntity)) return;
-                if (packet.kind == Kind.WING_STRIKE && subject instanceof net.minecraft.world.entity.Avatar avatar) {
-                    org.academy.addon.client.renderer.entity.layers.DarkmatterSixWingLayer.strike(avatar);
+                if (packet.kind == Kind.WING_STRIKE && subject instanceof Avatar avatar) {
+                    DarkmatterSixWingLayer.strike(avatar);
                 }
                 var current = EFFECTS.get(key);
                 if (current != null && (current.subject != subject || current.effect.isStopped())) {
@@ -280,7 +283,7 @@ public final class Darkmatter extends AbilityCategory {
                     origin = packet.position;
                     modelRoot = new Matrix4f();
                     for (int i = 0; i < posed.length; i++) { posed[i] = new Matrix4f(); bodyMin[i] = new Vector3f(); bodyMax[i] = new Vector3f(); }
-                    java.util.Arrays.fill(partTicks, Long.MIN_VALUE / 2);
+                    Arrays.fill(partTicks, Long.MIN_VALUE / 2);
                     effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/" + state.kind.graph), origin.toVector3f());
                     effect.bindReplaySubject(subject);
                     effect.setRenderDistance(96);
@@ -296,7 +299,7 @@ public final class Darkmatter extends AbilityCategory {
                     constantsDirty |= state.width != packet.width || state.height != packet.height || state.range != packet.range
                             || state.alpha != packet.alpha || state.beta != packet.beta || state.gamma != packet.gamma
                             || state.variant != packet.variant || state.seed != packet.seed || state.finished != packet.finished;
-                    if (packet.kind == Kind.DISASSEMBLE || !java.util.Objects.equals(state.surfaceContact, packet.surfaceContact)) contactBound = false;
+                    if (packet.kind == Kind.DISASSEMBLE || !Objects.equals(state.surfaceContact, packet.surfaceContact)) contactBound = false;
                     state = packet;
                     density = packet.alpha + packet.beta > 0 ? packet.alpha / (packet.alpha + packet.beta) : .5f;
                     updated = level.getGameTime();
@@ -516,11 +519,11 @@ public final class Darkmatter extends AbilityCategory {
                 boolean sampleRepair(int index, float u, float v, Vector3f p, Vector3f n) {
                     int part = Math.floorMod(index, RepairVisualTimeline.PATCH_COUNT);
                     if (!repairTimeline.active(part, frameTick)) return false;
-                    if (firstPerson) {
+                    if (firstPerson && subject != null) {
                         if (part != 2 && part != 3) return false;
                         boolean mainPatch = (part == 2) == (subject.getMainArm() == HumanoidArm.RIGHT);
                         if (!mainPatch && subject.getOffhandItem().isEmpty()
-                                && !(subject.getMainHandItem().getItem() instanceof net.minecraft.world.item.MapItem)) return false;
+                                && !(subject.getMainHandItem().getItem() instanceof MapItem)) return false;
                         SurfaceSampler.box(5, .18f + u * .64f, .18f + v * .64f,
                                 handMin, handMax, handTransforms[part == 2 ? 0 : 1], p, n);
                         return true;

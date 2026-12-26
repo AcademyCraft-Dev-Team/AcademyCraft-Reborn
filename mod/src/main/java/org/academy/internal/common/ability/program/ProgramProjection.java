@@ -1,16 +1,15 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -21,24 +20,21 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.entitycontrol.MentalPerceptionApi;
 import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
-import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.server.ability.HostileProjectiles;
+import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 @EventBusSubscriber
-public final class ProgramProjection implements org.academy.api.common.ability.program.ProgramRuntime.Projection {
+public final class ProgramProjection implements ProgramRuntime.Projection {
     private static final Map<Object, Object> GENERATIONS = new WeakHashMap<>();
     private final ServerPlayer owner;
     private final ServerLevel level;
@@ -69,7 +65,7 @@ public final class ProgramProjection implements org.academy.api.common.ability.p
     }
 
     private static Object generation(Object subject) {
-        return GENERATIONS.computeIfAbsent(java.util.Objects.requireNonNull(subject), ignored -> new Object());
+        return GENERATIONS.computeIfAbsent(Objects.requireNonNull(subject), ignored -> new Object());
     }
 
     @SubscribeEvent
@@ -124,7 +120,7 @@ public final class ProgramProjection implements org.academy.api.common.ability.p
         return remote(actor.level().dimension().identifier(), address, area);
     }
 
-    static boolean remote(net.minecraft.resources.Identifier dimension, ProgramWorldPosition address, ProgramReach.Area area) {
+    static boolean remote(Identifier dimension, ProgramWorldPosition address, ProgramReach.Area area) {
         return !address.dimension().equals(dimension)
                 || !area.contains(new Vec3(address.x(), address.y(), address.z()));
     }
@@ -160,7 +156,7 @@ public final class ProgramProjection implements org.academy.api.common.ability.p
                 || loaded(level, shot.blockPosition()) == null || !level.mayInteract(actor, shot.blockPosition())) return false;
         var owner = shot.getOwner();
         return owner == actor || owner instanceof LivingEntity living && accepts(actor, level, living, true)
-                || owner == null && org.academy.internal.server.ability.HostileProjectiles.isThreatTo(actor, shot);
+                || owner == null && HostileProjectiles.isThreatTo(actor, shot);
     }
 
     public static @Nullable LevelChunk loaded(ServerLevel level, BlockPos pos) {
@@ -173,7 +169,7 @@ public final class ProgramProjection implements org.academy.api.common.ability.p
                 && !entity.isRemoved() && !entity.isSpectator() && (!requireAlive || entity.isAlive())
                 && level.getEntity(entity.getUUID()) == entity && loaded(level, entity.blockPosition()) != null
                 && (!(entity instanceof LivingEntity living)
-                || org.academy.api.common.entitycontrol.MentalPerceptionApi.perceptionDecision(actor, living) != PerceptionDecision.HIDDEN)
+                || MentalPerceptionApi.perceptionDecision(actor, living) != PerceptionDecision.HIDDEN)
                 && level.mayInteract(actor, entity.blockPosition());
     }
 
@@ -213,7 +209,7 @@ public final class ProgramProjection implements org.academy.api.common.ability.p
         return handles(context).require(factor);
     }
 
-    public boolean permitsMovement(ServerPlayer actor, net.minecraft.world.entity.Entity entity, Vec3 destination,
+    public boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination,
                                    boolean continuous) {
         var end = BlockPos.containing(destination);
         if (!permitsEntity(actor, entity, true) || !level.mayInteract(actor, end)) return false;

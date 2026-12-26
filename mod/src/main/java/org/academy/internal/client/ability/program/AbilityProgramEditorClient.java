@@ -10,21 +10,23 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.ability.program.ModularProgramEditorSession;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.client.ability.program.ModularProgramEditorSession;
-import org.academy.internal.client.ability.program.ModularProgramScreen;
-import org.academy.api.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.gson.TypeHandler;
+import org.academy.internal.common.ability.program.AbilityProgramManager;
+import org.academy.internal.common.ability.program.ProgramKeyState;
+import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
@@ -35,6 +37,7 @@ import org.misaka.MisakaNetworkClient;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 @EventBusSubscriber(value = Dist.CLIENT)
@@ -46,7 +49,7 @@ public final class AbilityProgramEditorClient {
     private static final Map<String, State> STATES = new HashMap<>();
 
     private static Config config;
-    private static ModularProgramScreen screen;
+    private static @Nullable ModularProgramScreen screen;
     private static @Nullable Session activeSession;
     private static long executionSequence;
     private static boolean networkHandlersInitialized;
@@ -69,7 +72,7 @@ public final class AbilityProgramEditorClient {
                 KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
         AcademyCraftClient.Config.INSTANCE.setConfig(CONFIG_KEY, config);
         AcademyCraftClient.Config.INSTANCE.save();
-        InputSystem.addKeyBinding(
+        InputSystem.addScreenKeyBinding(
                 KEY_NAME_OPEN,
                 openKey,
                 context -> {
@@ -145,7 +148,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void tickProgramKeys(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    public static void tickProgramKeys(ClientTickEvent.Post event) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
@@ -241,10 +244,7 @@ public final class AbilityProgramEditorClient {
                 || book.slots().size() != SLOT_COUNT) {
             return false;
         }
-        return book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
-                && book.slots().stream().allMatch(slot -> slot.empty()
-                || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                && slot.program().category().equals(category));
+        return book.hasCompatiblePrograms(category);
     }
 
     private static boolean emptyBook(ProgramBook book) {
@@ -267,10 +267,7 @@ public final class AbilityProgramEditorClient {
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
                         && book.slots().size() > 0
                         && book.slots().size() <= SLOT_COUNT
-                        && book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
-                        && book.slots().stream().allMatch(slot -> slot.empty()
-                        || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                        && slot.program().category().equals(category))) {
+                        && book.hasCompatiblePrograms(category)) {
                     var definition = AbilityProgramDefinitions.find(category);
                     if (definition != null) {
                         var lookup = definition.nodeLookup();
@@ -856,7 +853,7 @@ public final class AbilityProgramEditorClient {
         public boolean supportsPackages() { return true; }
 
         @Override
-        public java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages() {
+        public Map<String, ProgramPackage> packages() {
             return state.packages();
         }
 
@@ -889,7 +886,7 @@ public final class AbilityProgramEditorClient {
 
         @Override
         public void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision,
-                java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages) {
+                Map<String, ProgramPackage> packages) {
             if (!state.extensionCompatible) {
                 AbilityProgramEditorClient.notify(
                         "message.academy.program.editor.extension_mismatch", ChatFormatting.RED);
@@ -1001,7 +998,7 @@ public final class AbilityProgramEditorClient {
         private final Map<Integer, Boolean> truncatedTraces = new HashMap<>();
         private final String storageKey;
         private final @Nullable String draftKey;
-        private final AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
+        private final @Nullable AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
         private final long[] graphSinceRevision = new long[SLOT_COUNT];
         private final boolean[] draftMatchesRunGraph = new boolean[SLOT_COUNT];
         private ProgramBook saved;
@@ -1019,7 +1016,7 @@ public final class AbilityProgramEditorClient {
             this.storageKey = storageKey;
             this.draftKey = draftKey;
             this.saved = saved;
-            java.util.Arrays.fill(graphSinceRevision, saved.revision());
+            Arrays.fill(graphSinceRevision, saved.revision());
             for (var slot = 0; slot < Math.min(SLOT_COUNT, encoded.size()); slot++) {
                 var value = encoded.get(slot);
                 if (value != null) drafts[slot] = decodeDraft(category, value);
@@ -1089,7 +1086,7 @@ public final class AbilityProgramEditorClient {
             updateRunGraphMatch(slot, recorded);
         }
 
-        List<String> encodeDrafts(List<String> previous, java.util.function.IntConsumer onFailure) {
+        List<String> encodeDrafts(List<String> previous, IntConsumer onFailure) {
             var encoded = new ArrayList<String>(SLOT_COUNT);
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
                 var draft = drafts[slot];

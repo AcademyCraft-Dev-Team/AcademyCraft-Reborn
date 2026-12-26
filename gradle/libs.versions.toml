@@ -35,6 +35,7 @@ lwjgl-freetype = { group = "org.lwjgl", name = "lwjgl-freetype", version.ref = "
 kotlinforforge = { group = "thedarkcolour", name = "kotlinforforge-neoforge", version.ref = "kotlinforforge" }
 geckolib = { group = "com.geckolib", name = "geckolib-neoforge-26.3", version.ref = "geckolib" }
 sodium = { group = "maven.modrinth", name = "sodium", version.ref = "sodium" }
+beyonddimensions = { group = "maven.modrinth", name = "beyonddimensions", version = "0.7.32-26.3-neoforge" }
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
 vitrail = { group = "maven.modrinth", name = "vitrail-shaders", version.ref = "vitrail" }
 

@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
@@ -32,7 +33,7 @@ final class DeathControlFlow {
         for (int i = 0; i <= method.instructions.size(); i++) successors.add(new HashSet<>());
     }
 
-    Frame<SourceValue>[] analyze(String owner) throws AnalyzerException {
+    @Nullable Frame<SourceValue>[] analyze(String owner) throws AnalyzerException {
         var frames = new Analyzer<>(new SourceInterpreter()) {
             @Override protected void newControlFlowEdge(int from, int to) { successors.get(from).add(to); }
             @Override protected boolean newControlFlowExceptionEdge(int from, int to) {

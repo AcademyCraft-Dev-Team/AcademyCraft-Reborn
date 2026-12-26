@@ -2,6 +2,7 @@ package org.academy.internal.client.render.entitycut;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutTriangle;
@@ -20,7 +21,7 @@ public final class CutVertexCapture implements VertexConsumer {
     private final int material, verticesPerFace;
     private int component, segmentStart;
     private boolean segmentExplicit;
-    private Vec3 position;
+    private @Nullable Vec3 position;
     private Vec3 normal = new Vec3(0, 1, 0);
     private int color = -1, light, overlay;
     private float u, v;
@@ -69,7 +70,7 @@ public final class CutVertexCapture implements VertexConsumer {
     private void flushVertex() {
         if (position == null) return;
         face.add(new CutVertex(position, u, v, normal, color, light,
-                (overlay & 0xFFFF) | net.minecraft.client.renderer.texture.OverlayTexture.v(false) << 16));
+                (overlay & 0xFFFF) | OverlayTexture.v(false) << 16));
         position = null;
         if (face.size() != verticesPerFace) return;
         for (int i = 1; i < face.size() - 1; i++) {

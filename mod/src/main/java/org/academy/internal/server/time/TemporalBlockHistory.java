@@ -30,7 +30,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
     private static final int MAX_DISPLAY_BYTES = 4 * 1024 * 1024;
     private static final int MAX_DROPS = 512;
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
-    private static final ThreadLocal<Map<ServerLevel, List<TemporalBlockHistory>>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Map<ServerLevel, List<TemporalBlockHistory>>> ACTIVE = new ThreadLocal<>();
 
     private final ServerLevel level;
     private final TemporalScope scope;
@@ -54,8 +54,12 @@ public final class TemporalBlockHistory implements AutoCloseable {
         }
         this.level = level;
         this.scope = scope;
-        if (ACTIVE.get() == null) ACTIVE.set(new IdentityHashMap<>());
-        ACTIVE.get().computeIfAbsent(level, ignored -> new ArrayList<>()).add(this);
+        var active = ACTIVE.get();
+        if (active == null) {
+            active = new IdentityHashMap<>();
+            ACTIVE.set(active);
+        }
+        active.computeIfAbsent(level, ignored -> new ArrayList<>()).add(this);
     }
 
     private static @Nullable List<TemporalBlockHistory> active(ServerLevel level) {

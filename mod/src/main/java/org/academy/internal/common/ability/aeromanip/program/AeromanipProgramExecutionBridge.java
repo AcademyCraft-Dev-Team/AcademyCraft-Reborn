@@ -3,20 +3,15 @@ package org.academy.internal.common.ability.aeromanip.program;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.program.*;
-import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.LongSupplier;
 
 public final class AeromanipProgramExecutionBridge {
@@ -50,7 +45,7 @@ public final class AeromanipProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            @Nullable ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -88,8 +83,8 @@ public final class AeromanipProgramExecutionBridge {
             long gameTime,
             AeromanipProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -247,19 +242,19 @@ public final class AeromanipProgramExecutionBridge {
                         request -> runtime(context).moveStructure(request.control(), request.target(),
                                 request.anchor(), request.seconds()).result()));
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::move);
+                ProgramStructureGroupExecutors::move);
         put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::rotate);
+                ProgramStructureGroupExecutors::rotate);
         put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::reset);
+                ProgramStructureGroupExecutors::reset);
         put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::spin);
+                ProgramStructureGroupExecutors::spin);
         put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::reset);
+                ProgramStructureOrientationExecutors::reset);
         put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::spin);
+                ProgramStructureOrientationExecutors::spin);
         put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::rotate);
+                ProgramStructureOrientationExecutors::rotate);
         put(result, AeromanipProgramNodeIds.STRUCTURE_LAUNCH,
                 (ProgramVmContext context,
                  AeromanipProgramNodeCatalog.LaunchStructureConfiguration configuration,
@@ -387,7 +382,7 @@ public final class AeromanipProgramExecutionBridge {
                 port, ProgramValueTypes.DIRECTION).value();
     }
 
-    private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
+    private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
         return inputs.first(port)
                 .map(value -> (ProgramDirection) value.value())
                 .orElse(null);
@@ -401,7 +396,7 @@ public final class AeromanipProgramExecutionBridge {
         return number.doubleValue();
     }
 
-    private static ProgramWorldPosition optionalWorldPosition(
+    private static @Nullable ProgramWorldPosition optionalWorldPosition(
             ProgramInputView inputs,
             String port
     ) {

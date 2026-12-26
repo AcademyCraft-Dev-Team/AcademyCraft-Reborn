@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -327,7 +328,7 @@ final class ExternalVitalFlowIndex {
 
     private static final class Flow {
         private final MethodNode method;
-        private final Frame<SourceValue>[] frames;
+        private final @Nullable Frame<SourceValue>[] frames;
         private final List<MethodInsnNode> calls = new ArrayList<>();
         private final List<JumpInsnNode> branches = new ArrayList<>();
 

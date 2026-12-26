@@ -25,7 +25,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
-import org.academy.api.common.ability.aeromanip.PneumaticStructureControl;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -36,27 +35,24 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.aeromanip.PneumaticStructureControl;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.common.structure.BlockStructure;
-import org.academy.api.common.structure.StructureDynamics;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureTraction;
-import org.academy.api.common.structure.StructureTractionSession;
+import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityResourceUsage;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.server.ability.AeromanipResourceManager;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -65,12 +61,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class PneumaticGrasp extends Skill {
     private static final double MIN_CONTROL_DISTANCE = 2.0;
@@ -111,7 +102,7 @@ public final class PneumaticGrasp extends Skill {
         public static final String KEY_NAME_STOP = SkillNames.PNEUMATIC_GRASP + "_stop";
         public static AbilitySystemClient.SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
-        private static ControlContext currentContext;
+        private static @Nullable ControlContext currentContext;
 
         private static void start() {
             if (currentContext != null || !AbilitySystemClient.canUseSkill(Skills.PNEUMATIC_GRASP.get())) return;
@@ -202,7 +193,7 @@ public final class PneumaticGrasp extends Skill {
 
         public enum TargetKind { NONE, ENTITY, STRUCTURE }
 
-        public record Diagnostic(TargetKind targetKind, StructureRef nativeRef, Vec3 localAnchor,
+        public record Diagnostic(TargetKind targetKind, @Nullable StructureRef nativeRef, @Nullable Vec3 localAnchor,
                                  int controlActiveTicks, double holdDistance, boolean nativeControlActive) {}
 
         public static Optional<Diagnostic> diagnostic(ServerPlayer player) {
@@ -226,10 +217,10 @@ public final class PneumaticGrasp extends Skill {
 
         private static final class Context extends ServerContext {
             private final ResourceKey<Level> dimension;
-            private final org.academy.api.server.ability.AbilityResourceUsage usageLease;
+            private final AbilityResourceUsage usageLease;
             private final UUID controllerId = UUID.randomUUID();
-            private Entity controlledTarget;
-            private StructureTractionSession structureControl;
+            private @Nullable Entity controlledTarget;
+            private @Nullable StructureTractionSession structureControl;
             private float structureResourceMultiplier = 1;
             private double controlledSpeedCap;
             private double holdDistance = DEFAULT_CONTROL_DISTANCE;
@@ -240,7 +231,7 @@ public final class PneumaticGrasp extends Skill {
             private Context(ServerPlayer player) {
                 super(player);
                 dimension = player.level().dimension();
-                usageLease = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService().beginUse(player);
+                usageLease = Aeromanip.resourceService().beginUse(player);
             }
 
             private void end() {
@@ -286,7 +277,7 @@ public final class PneumaticGrasp extends Skill {
                     return;
                 }
                 var previousTarget = controlledTarget;
-                var validTarget = isValidTarget(previousTarget, skillLevel, range);
+                var validTarget = previousTarget != null && isValidTarget(previousTarget, skillLevel, range);
                 if (ended || controlledTarget != previousTarget) return;
                 if (!validTarget) {
                     controlledTarget = null;
@@ -373,9 +364,9 @@ public final class PneumaticGrasp extends Skill {
                 return false;
             }
 
-            private record Target(Entity entity, StructureHit structureHit) {}
+            private record Target(@Nullable Entity entity, @Nullable StructureHit structureHit) {}
 
-            private Target findTarget(Vec3 eye, Vec3 look, int skillLevel, double range) {
+            private @Nullable Target findTarget(Vec3 eye, Vec3 look, int skillLevel, double range) {
                 var end = eye.add(look.scale(range));
 
                 if (!rayLoaded(eye, end)) return null;
@@ -394,7 +385,7 @@ public final class PneumaticGrasp extends Skill {
                 return new Target(entityHit.getEntity(), null);
             }
 
-            private EntityHitResult entityHit(Vec3 eye, Vec3 end, int skillLevel) {
+            private @Nullable EntityHitResult entityHit(Vec3 eye, Vec3 end, int skillLevel) {
                 return ProjectileUtil.getEntityHitResult(player.level(), player, eye, end,
                         new AABB(eye, end).inflate(1.25), entity -> isControllable(entity, skillLevel), 0.8f);
             }

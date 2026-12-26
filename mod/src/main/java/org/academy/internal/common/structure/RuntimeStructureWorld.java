@@ -5,15 +5,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.upgrade.*;
+import org.academy.api.common.structure.*;
+import org.academy.internal.common.structure.space.LoadedStructureProximity;
+import org.academy.internal.common.structure.teleport.LiveStructureTeleport;
+import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import org.academy.api.common.structure.*;
-import org.academy.internal.common.structure.teleport.LiveStructureTeleport;
-import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
 
 public final class RuntimeStructureWorld implements StructureServices.World {
     @Override
@@ -27,7 +27,7 @@ public final class RuntimeStructureWorld implements StructureServices.World {
     }
 
     @Override
-    public java.util.Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
+    public Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
         return StructureBackendRouter.resolve(Objects.requireNonNull(server, "server"),
                 Objects.requireNonNull(reference, "reference"));
     }
@@ -39,13 +39,13 @@ public final class RuntimeStructureWorld implements StructureServices.World {
     }
 
     @Override
-    public java.util.List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius) {
-        return org.academy.internal.common.structure.space.LoadedStructureProximity.nearby(host, center, radius);
+    public List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius) {
+        return LoadedStructureProximity.nearby(host, center, radius);
     }
 
     @Override
     public Optional<StructureProximity> proximity(ServerLevel host, StructureRef reference, Vec3 point) {
-        return org.academy.internal.common.structure.space.LoadedStructureProximity.proximity(host, reference, point);
+        return LoadedStructureProximity.proximity(host, reference, point);
     }
 
     @Override
@@ -88,7 +88,7 @@ public final class RuntimeStructureWorld implements StructureServices.World {
     }
 
     @Override
-    public StructureTeleports.Result teleportBatch(ServerLevel host, Entity actor, java.util.List<StructureTeleports.Request> requests) {
+    public StructureTeleports.Result teleportBatch(ServerLevel host, Entity actor, List<StructureTeleports.Request> requests) {
         return LiveStructureTeleport.teleportBatch(host, actor, requests);
     }
 

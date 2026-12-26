@@ -5,6 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -37,7 +38,7 @@ public final class LivingErosion {
 
     public static void hit(ServerLevel level, LivingEntity entity, Vec3 start, Vec3 end, float radius) {
         if (entity instanceof Player || entity.isRemoved() || entity.getBbWidth() <= 0 || entity.getBbHeight() <= 0) return;
-        if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie && ZombieErosion.supported(zombie)) {
+        if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)) {
             ZombieErosion.hit(level, zombie, start, end, radius);
             return;
         }
@@ -100,7 +101,7 @@ public final class LivingErosion {
     }
 
     public static boolean contacts(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
-        if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie && ZombieErosion.supported(zombie)
+        if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)
                 && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
             if (ZombieErosion.touchesBeam(zombie, start, end, radius)) return true;
             if (entity.level() instanceof ServerLevel level) ZombieErosion.hit(level, zombie, start, end, radius);

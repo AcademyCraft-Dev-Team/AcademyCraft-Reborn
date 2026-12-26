@@ -1,24 +1,25 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv5;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import io.netty.buffer.ByteBuf;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
@@ -26,26 +27,29 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AreaQueryService;
-import org.academy.internal.server.damage.AbilityDamageService;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilityResourceUsage;
+import org.academy.api.server.ability.AreaQueryService;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
-import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
-import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.VacuumVisuals;
+import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
+import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.server.ability.AeromanipResourceManager;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.damage.AbilityDamageService;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -54,9 +58,9 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.IdentityHashMap;
 
 public final class VacuumDomain extends Skill {
     static final double RADIUS = 50.0;
@@ -234,7 +238,7 @@ public final class VacuumDomain extends Skill {
         private static final class Domain implements AreaQueryService.Effect {
             final ServerPlayer owner;
             final ServerLevel level;
-            final org.academy.api.server.ability.AbilityResourceUsage lease;
+            final AbilityResourceUsage lease;
             final AreaQueryService.Session query;
             final VacuumVisuals.Lease visual;
             final Int2LongOpenHashMap damageAt = new Int2LongOpenHashMap();
@@ -242,7 +246,7 @@ public final class VacuumDomain extends Skill {
             int milestone;
             Domain(ServerPlayer owner) {
                 this.owner = owner; level = owner.level();
-                lease = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService().beginUse(owner);
+                lease = Aeromanip.resourceService().beginUse(owner);
                 damageSource = SkillDamageSource.of(owner, Skills.VACUUM_DOMAIN.get(), DamageTypes.VACUUM_SUFFOCATION);
                 visual = new VacuumVisuals.Lease(owner);
                 query = AreaQueryService.open(level, owner, AreaQueryService.Point.BOUNDS_CENTER, this);
@@ -310,17 +314,21 @@ public final class VacuumDomain extends Skill {
                 Server.disable(player, skill);
                 return;
             }
-            if (opened) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+            if (opened) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_DOMAIN.get(),
+                        SoundSource.PLAYERS, 0.55f, 0.9f + player.getRandom().nextFloat() * 0.2f);
+            }
             Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));
         }
 
-        @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
         }
-        @SubscribeEvent public static void dimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
         }
-        @SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
             Server.ACTIVE.values().forEach(domain -> domain.query.close()); Server.ACTIVE.clear();
         }
     }

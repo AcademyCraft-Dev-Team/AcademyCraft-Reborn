@@ -40,6 +40,7 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -186,7 +187,7 @@ public class Disintegrate extends Skill {
             }
         }
 
-        private static LivingEntity findFirstTarget(ServerLevel level, ServerPlayer player,
+        private static @Nullable LivingEntity findFirstTarget(ServerLevel level, ServerPlayer player,
                                                     Vec3 start, Vec3 end) {
             var segment = end.subtract(start);
             var length = segment.length();

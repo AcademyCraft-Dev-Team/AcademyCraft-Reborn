@@ -17,6 +17,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.geometry.MaterialHeat;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
@@ -30,7 +32,7 @@ public final class ErodedBlocks {
     public record Cell(BlockState state, MaterialGrid solid, int melted, MaterialGrid hiddenMissing, int referenceVolume,
                        long repairAt) {
         static final Codec<Cell> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BlockState.CODEC.fieldOf("state").forGetter(Cell::state),
+                SavedBlockState.CODEC.fieldOf("state").forGetter(Cell::state),
                 MaterialGrid.CODEC.fieldOf("solid").forGetter(Cell::solid),
                 Codec.intRange(0, MaterialGrid.VOLUME).fieldOf("melted").forGetter(Cell::melted),
                 MaterialGrid.CODEC.optionalFieldOf("hidden_missing", MaterialGrid.EMPTY).forGetter(Cell::hiddenMissing),
@@ -125,7 +127,7 @@ public final class ErodedBlocks {
                     if (old != null) {
                         var heat = old.solid.heat();
                         cells.put(pos, old.carve(old.solid.withHeat(heat.retime(tick))));
-                        rebuild = tick - heat.lastTick() >= org.academy.api.common.geometry.MaterialHeat.HOLD;
+                        rebuild = tick - heat.lastTick() >= MaterialHeat.HOLD;
                     }
                 } else if (change == 1) cells.put(pos, codec.decode(buf)); else cells.remove(pos);
                 if (rebuild && holder instanceof LevelChunk chunk) {

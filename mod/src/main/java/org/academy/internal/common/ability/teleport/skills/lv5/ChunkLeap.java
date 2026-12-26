@@ -80,26 +80,11 @@ public final class ChunkLeap extends Skill {
         public static final String KEY_NAME_OPEN = SkillNames.CHUNK_LEAP + "_open";
 
         private static void registerKeyBinding(ChunkLeapClientConfig config) {
-            InputSystem.addKeyBinding(KEY_NAME_OPEN, config.getKeyBinding(
+            InputSystem.addScreenKeyBinding(KEY_NAME_OPEN, config.getKeyBinding(
                     KEY_NAME_OPEN,
                     InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
                             InputConstants.PRESS, InputConstants.MOD_ALT)
-            ), ctx -> {
-                var client = Minecraft.getInstance();
-                var screen = client.gui.screen();
-                var overlay = client.gui.overlay();
-                var player = client.player;
-                var level = client.level;
-                var binding = InputSystem.getKeyBinding(KEY_NAME_OPEN);
-                client.schedule(() -> {
-                    if (client.isWindowActive() && client.gui.screen() == screen && client.gui.overlay() == overlay
-                            && client.player == player && client.level == level
-                            && InputSystem.getKeyBinding(KEY_NAME_OPEN) == binding
-                            && InputSystem.isKeyBindingEnabled(KEY_NAME_OPEN)) {
-                        openMap();
-                    }
-                });
-            });
+            ), ctx -> openMap());
         }
 
         private static void openMap() {

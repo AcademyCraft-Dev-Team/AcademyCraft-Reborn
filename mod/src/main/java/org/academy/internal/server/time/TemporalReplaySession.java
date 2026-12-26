@@ -63,7 +63,13 @@ final class TemporalReplaySession implements TemporalTimeline {
         subject = scope instanceof TemporalScope.Entities entities ? entities.entityIds().iterator().next() : null;
         bounds = scope instanceof TemporalScope.Sphere sphere
                 ? new AABB(sphere.center(), sphere.center()).inflate(sphere.radius()) : null;
-        originalId = subject == null ? -1 : level.getEntity(subject).getId();
+        if (subject == null) {
+            originalId = -1;
+        } else {
+            var entity = level.getEntity(subject);
+            if (entity == null) throw new IllegalArgumentException("Target must be loaded in the timeline dimension");
+            originalId = entity.getId();
+        }
         life = profile == Profile.WORLD ? new TemporalLifecycle(runtime, level, scope) : null;
         adapters = profile == Profile.WORLD ? runtime.replayAdapters().open() : null;
         history = new TemporalHistory<>(ticks, capture(Map.of()));

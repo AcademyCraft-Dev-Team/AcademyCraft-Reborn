@@ -27,17 +27,6 @@ import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.widget.*
 import org.academy.api.common.ability.program.*
-import org.academy.internal.client.ability.program.ProgramClipboardCodec
-import org.academy.internal.client.ability.program.ProgramConfigurationOptions
-import org.academy.internal.client.ability.program.ProgramDiagnosticText
-import org.academy.internal.client.ability.program.ProgramStarterTemplates
-import org.academy.internal.client.ability.program.ProgramTaskTemplates
-import org.academy.internal.client.ability.program.ProgramTaskPreview
-import org.academy.internal.client.ability.program.ProgramPaletteCatalog
-import org.academy.internal.client.ability.program.ProgramPortText
-import org.academy.internal.client.ability.program.ProgramEditorMetrics
-import org.academy.internal.client.ability.program.ProgramEditorCachePolicy
-import org.academy.internal.client.ability.program.ProgramUpgradeBackup
 import org.academy.api.common.profiler.AcademyProfiler
 import org.academy.internal.client.gui.OperationGuideOverlay
 import org.academy.api.client.gui.chrome.SkillChromeDraw

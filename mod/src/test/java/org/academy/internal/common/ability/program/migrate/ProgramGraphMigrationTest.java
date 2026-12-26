@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.program.registry.DeclaredProgramDefin
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -484,7 +485,7 @@ class ProgramGraphMigrationTest {
         );
     }
 
-    private static ProgramGraph.Node find(
+    private static ProgramGraph.@Nullable Node find(
             List<ProgramGraph.Node> nodes,
             Identifier type
     ) {

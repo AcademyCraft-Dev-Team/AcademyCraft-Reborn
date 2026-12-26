@@ -2,6 +2,7 @@ package org.academy.addon.common.mentalout.precision;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
+import org.academy.addon.AddonFactorNodes;
 import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
@@ -10,6 +11,7 @@ import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatal
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Locale;
 
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
@@ -40,11 +42,11 @@ public final class MentaloutProgramDefinition {
                     kind
             );
         });
-        var types = new java.util.HashMap<>(PrecisionProgramNodeCatalog.INSTANCE.types());
+        var types = new HashMap<>(PrecisionProgramNodeCatalog.INSTANCE.types());
         return PROGRAM_CATALOGS.define(
                 PrecisionProgramNodeCatalog.CONTROL,
                 types,
-                org.academy.addon.AddonFactorNodes.include(PrecisionProgramNodeCatalog.CONTROL, types, editor, PrecisionProgramExecutionBridge.categoryExecutors()),
+                AddonFactorNodes.include(PrecisionProgramNodeCatalog.CONTROL, types, editor, PrecisionProgramExecutionBridge.categoryExecutors()),
                 editor.build(),
                 ProgramLimits.DEFAULT
         );

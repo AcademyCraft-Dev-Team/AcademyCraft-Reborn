@@ -7,6 +7,7 @@ import com.google.gson.JsonSyntaxException;
 import com.google.gson.annotations.SerializedName;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.data.SkillDataSerializer;
+import org.academy.api.server.ability.AbilitySave;
 
 import java.io.File;
 import java.io.IOException;
@@ -16,7 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-public final class WorldData implements org.academy.api.server.ability.AbilitySave {
+public final class WorldData implements AbilitySave {
     @SerializedName("players")
     private final Map<UUID, PlayerData> players = new HashMap<>();
 

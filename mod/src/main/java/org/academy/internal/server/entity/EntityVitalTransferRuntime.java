@@ -1,28 +1,24 @@
 package org.academy.internal.server.entity;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import org.academy.AcademyCraft;
-import org.academy.api.server.entity.EntityVitalTransfers;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.api.server.entity.EntityVitalTransfers;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class EntityVitalTransferRuntime {
-    private static final ThreadLocal<ArrayDeque<Transfer>> PENDING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Transfer>> PENDING = new ThreadLocal<>();
     private static final Map<MinecraftServer, Map<UUID, Retained>> RETAINED = new HashMap<>();
     private static final int MAX_RETAINED = 8192;
 
@@ -95,10 +91,11 @@ public final class EntityVitalTransferRuntime {
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) { RETAINED.remove(event.getServer()); }
 
     private static final class Retained {
-        LivingEntity subject, previous;
-        final VitalSuppressionState health;
+        LivingEntity subject;
+        @Nullable LivingEntity previous;
+        final @Nullable VitalSuppressionState health;
         final Map<Identifier, VitalSuppressionState> shields;
-        Retained(LivingEntity subject, VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
+        Retained(LivingEntity subject, @Nullable VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
             this.subject = subject;
             this.health = health;
             this.shields = shields;
@@ -128,7 +125,7 @@ public final class EntityVitalTransferRuntime {
         private LivingEntity subject;
         private final LivingEntity original;
         private final ServerLevel source, destination;
-        private final VitalSuppressionState health;
+        private final @Nullable VitalSuppressionState health;
         private final Map<Identifier, VitalSuppressionState> shields;
         private long clock;
         private boolean closed;

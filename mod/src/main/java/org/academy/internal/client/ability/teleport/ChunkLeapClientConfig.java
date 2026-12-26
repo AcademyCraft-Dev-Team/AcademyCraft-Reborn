@@ -5,6 +5,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -22,7 +23,7 @@ public class ChunkLeapClientConfig extends KeyBindingConfig {
     private boolean confirmSwap = true;
     private boolean seamlessTransition = true;
 
-    private static volatile ChunkLeapClientConfig active;
+    private static volatile @Nullable ChunkLeapClientConfig active;
 
     public ChunkLeapClientConfig() {
         active = this;

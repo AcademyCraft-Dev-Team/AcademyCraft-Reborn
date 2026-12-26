@@ -10,6 +10,7 @@ import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
     private final int limit;
     private final TemporalTimeline timeline;
     private final List<TemporalMotion> frames = new ArrayList<>();
-    private VectorTimeClaims.Claim control;
+    private VectorTimeClaims.@Nullable Claim control;
     private VectorMotionPath path;
     private int cursor;
     private boolean forward;

@@ -1,7 +1,9 @@
 package org.academy.internal.client.ability.meltdowner;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -9,27 +11,23 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.chrome.SkillChromeDraw;
 import org.academy.api.client.gui.chrome.SkillGuiTokens;
 import org.academy.api.client.gui.chrome.SkillPanelScaffold;
 import org.academy.api.client.gui.chrome.SkillTypography;
-import org.academy.internal.common.gui.AcademyTextStyle;
+import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.academy.internal.common.gui.AcademyTextStyle;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.*;
-import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.*;
+import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Action;
+import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Command;
 
 public final class ZeroDimensionTransferScreen extends UiScreen {
     private enum Page { HOME, DIMENSIONS, MARKS, SELECTION, CONSENT, REVIEW }
@@ -40,12 +38,12 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private State state;
     private Settings draft;
     private Page page;
-    private Action pending;
+    private @Nullable Action pending;
     private final Map<String, String> edits = new HashMap<>();
     private final List<Field> inputs = new ArrayList<>();
     private final List<Control> controls = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
-    private Component error;
+    private @Nullable Component error;
     private int confirmDelete = -1;
     private int left, top, panelWidth, panelHeight, contentLeft, contentWidth, bodyTop, bodyBottom, rowHeight, rows, scroll;
     private boolean useSidebar;
@@ -86,10 +84,6 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             draft = editable(next.settings());
             edits.keySet().removeIf(key -> !key.equals("mark_name") && !key.equals("player"));
         }
-        if (success && acknowledged == Action.SAVE) {
-            super.onClose();
-            return;
-        }
         Page nextPage = page;
         if (inSession(next)) nextPage = Page.REVIEW;
         else if (page == Page.REVIEW || success && acknowledged == Action.LOAD_MARK) nextPage = Page.HOME;
@@ -106,6 +100,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             confirmDelete = -1;
             if (minecraft != null && minecraft.gui.screen() == this) rebuild();
         }
+        if (success && acknowledged == Action.SAVE && minecraft.gui.screen() == this) super.onClose();
     }
 
     @Override protected void onInit() { rebuild(); }
@@ -370,7 +365,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         ZeroDimensionTransferClient.send(new Command(action, settings, "", -1, null, null));
     }
 
-    private void send(Action action, String argument, int slot, UUID target) {
+    private void send(Action action, String argument, int slot, @Nullable UUID target) {
         if (pending != null) return;
         boolean usesDraft = page != Page.REVIEW && action != Action.CONSENT;
         Settings settings = usesDraft ? settings(action) : null;
@@ -425,7 +420,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private static String number(double value) { return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value); }
     private static Component text(String key, Object... args) { return Component.translatable("screen.academy.zero_transfer." + key, args); }
     private static Component name(String key, Enum<?> value) { return text(key + "." + value.name().toLowerCase(Locale.ROOT)); }
-    private static String coordinate(Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
+    private static String coordinate(@Nullable Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
 
     private int cell(int columns) { return Math.max(12, (contentWidth - 16) / columns); }
     private int x(int column, int columns) { return contentLeft + column * cell(columns); }
@@ -502,7 +497,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             control.active = control.visible && control.available && pending == null;
             if (control.symbol != null) control.active &= control.symbol.equals("▴") ? scroll > 0 : scroll < maxScroll();
         }
-        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible) setFocused(null);
+        if (getFocused() instanceof AbstractWidget widget && !widget.visible) setFocused(null);
     }
 
     private boolean visible(int row) { return row >= scroll && row < scroll + visibleRows(); }
@@ -629,12 +624,12 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         final int row;
         final Style style;
         boolean available = true;
-        String symbol;
+        @Nullable String symbol;
         Control(int x, int width, Component title, Style style, int row, Runnable run) {
             super(x, 0, width, 17, title, ignored -> run.run(), DEFAULT_NARRATION);
             this.style = style;
             this.row = row;
-            if (net.minecraft.client.Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
+            if (Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
         }
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             boolean focus = isHoveredOrFocused();
@@ -644,7 +639,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
                     active, selected, focus, primary, SkillGuiTokens.ACCENT_MELTDOWNER);
             int color = !active ? SkillGuiTokens.TEXT_DISABLED
                     : selected || focus || primary ? SkillGuiTokens.TEXT_PRIMARY : SkillGuiTokens.TEXT_SECONDARY;
-            var font = net.minecraft.client.Minecraft.getInstance().font;
+            var font = Minecraft.getInstance().font;
             String value = symbol == null ? getMessage().getString() : symbol;
             int limit = Math.max(0, getWidth() - 8);
             String shown = SkillTypography.ellipsize(font, value, limit);

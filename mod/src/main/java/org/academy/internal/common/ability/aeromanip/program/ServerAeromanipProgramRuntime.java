@@ -2,67 +2,40 @@ package org.academy.internal.common.ability.aeromanip.program;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramStructureControl;
-import org.academy.api.common.ability.program.ProgramStructureOperationResult;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.aeromanip.JetStructureControl;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
-import org.academy.internal.common.ability.program.ProgramStructureExtraction;
 import org.academy.api.common.structure.StructureSpaces;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
-import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
-import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.ability.aeromanip.skills.lv5.AdiabaticCompression;
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
-import org.academy.internal.common.ability.program.StructureProgramActions;
-import org.academy.internal.common.ability.program.SubLevelProgramControl;
-import org.academy.internal.common.ability.program.ProgramStructureOrientationControl;
-import org.academy.internal.common.ability.program.StructureStaticizationRunner;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
-import org.academy.api.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
+import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public final class ServerAeromanipProgramRuntime implements AeromanipProgramRuntime, ForwardingProgramTargetResolver {
-    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator impulses =
-            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
+    private final ProgramImpulseAccumulator impulses =
+            new ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             AeromanipProgramNodeCatalog.AEROMANIP).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -82,7 +55,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     private final UUID runtimeToken = UUID.randomUUID();
     private final SubLevelProgramControl subLevelControls;
     private final ProgramStructureOrientationControl orientationControls;
-    private final org.academy.internal.common.ability.program.ServerStructureGroupControl groupControls;
+    private final ServerStructureGroupControl groupControls;
     private @Nullable StructureRef pendingExtraction;
     private @Nullable UUID pendingCaptureOperation;
     private @Nullable ServerLevel extractionHost;
@@ -106,9 +79,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         actionReach = ProgramReach.action(player, AeromanipProgramNodeCatalog.AEROMANIP);
         subLevelControls = new SubLevelProgramControl(player, runtimeToken, actionReach);
         orientationControls = new ProgramStructureOrientationControl(player, actionReach, this::validateOrientationControl);
-        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, actionReach, Skills.HIGH_SPEED_JET.get(),
+        groupControls = new ServerStructureGroupControl(player, actionReach, Skills.HIGH_SPEED_JET.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
-                () -> requireCasterReady(Skills.HIGH_SPEED_JET.get()), reference -> org.academy.internal.common.ability.program.ServerStructureGroupControl.jetRejection(player, reference), reference -> org.academy.internal.common.ability.program.ServerStructureGroupMovement.Profile.jet());
+                () -> requireCasterReady(Skills.HIGH_SPEED_JET.get()), reference -> ServerStructureGroupControl.jetRejection(player, reference), reference -> ServerStructureGroupMovement.Profile.jet());
     }
 
     @Override
@@ -183,7 +156,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             var delta = vector(direction).scale(Math.clamp(speed / 20, -64, 64));
             var projection = entityReference instanceof ProgramProjection handle ? handle : null;
             if (projection == null && (target.level() != targets.level() || !actionReach.contains(target.position()))
-                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    && ProgramSpacePolicy.canProject(player)
                     && target.level() instanceof ServerLevel targetLevel) {
                 projection = ProgramProjection.targetAny(player, targetLevel, target.position(), target);
                 if (projection == null) throw ProgramProjection.unavailable();
@@ -294,7 +267,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                         && targetReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
                         && !(raw instanceof HighSpeedJetNozzle)
                         && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                        && ProgramSpacePolicy.canProject(player)
                         && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
@@ -337,14 +310,14 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
                 durationTicks = requireJetDuration(durationSeconds);
                 var previousTicks = new LinkedHashMap<HighSpeedJetNozzle, Integer>();
-                var seen = new java.util.LinkedHashSet<HighSpeedJetNozzle>(actionReach.resolve().entities(player, HighSpeedJetNozzle.class,
+                var seen = new LinkedHashSet<HighSpeedJetNozzle>(actionReach.resolve().entities(player, HighSpeedJetNozzle.class,
                         Double.POSITIVE_INFINITY, nozzle -> !nozzle.isRemoved() && nozzle.isOwnedBy(player)));
                 seen.addAll(HighSpeedJet.Server.projectedNozzles(player));
-                if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
-                    seen.addAll(org.academy.internal.common.ability.program.ProgramProjectionIndex.ownedNozzles(
+                if (ProgramSpacePolicy.canProject(player)) {
+                    seen.addAll(ProgramProjectionIndex.ownedNozzles(
                             targets.level(), player));
                 }
-                var nozzles = new java.util.ArrayList<>(seen);
+                var nozzles = new ArrayList<>(seen);
                 for (var nozzle : nozzles) {
                     previousTicks.put(nozzle, nozzle.activeTicks());
                 }
@@ -371,14 +344,14 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (!Double.isFinite(radius) || radius < 1.0) {
             throw new IllegalArgumentException("Invalid query radius");
         }
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (ProgramSpacePolicy.canProject(player)) {
             var point = ProgramProjection.requirePoint(player, center);
             var level = point.level();
             var origin = point.origin();
             var forward = direction == null ? null : normalizedVector(direction);
             var radiusSq = radius >= 1.0E150 ? Double.POSITIVE_INFINITY : radius * radius;
-            var matched = new java.util.LinkedHashSet<UUID>();
-            for (var nozzle : org.academy.internal.common.ability.program.ProgramProjectionIndex.ownedNozzles(level, player)) {
+            var matched = new LinkedHashSet<UUID>();
+            for (var nozzle : ProgramProjectionIndex.ownedNozzles(level, player)) {
                 if (!nozzle.isEntityMounted()
                         && nozzle.position().distanceToSqr(origin) <= radiusSq
                         && (forward == null || nozzle.direction().dot(forward) > 0)) {
@@ -501,7 +474,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 .owned(player, pendingExtraction).orElse(null);
         var reference = pendingExtraction;
         if (state.stage() == HighSpeedJetStructureService.Stage.CAPTURING
-                || org.academy.api.common.structure.StructureDynamics.motion(
+                || StructureDynamics.motion(
                         (ServerLevel) player.level(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
@@ -549,7 +522,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
     @Override
     public void closeStructureControls() {
-        for (var control : java.util.List.copyOf(issuedControls.values())) releaseStructure(control);
+        for (var control : List.copyOf(issuedControls.values())) releaseStructure(control);
         issuedControls.clear();
     }
 
@@ -565,7 +538,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         var rejection = validateControl(control);
-        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
+        return rejection == null ? ProgramStructureControlChecks.inspect(player, control, actionReach)
                 : ProgramStructureOperationResult.rejected(rejection);
     }
 
@@ -637,22 +610,22 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         return orientationControls.status(control, operationId);
     }
 
-    @Override public java.util.Optional<ProgramVector> defaultStructureDisplacement() {
+    @Override public Optional<ProgramVector> defaultStructureDisplacement() {
         var look = player.getLookAngle().scale(3);
-        return java.util.Optional.of(new ProgramVector(look.x, look.y, look.z));
+        return Optional.of(new ProgramVector(look.x, look.y, look.z));
     }
 
-    @Override public Operation moveStructures(java.util.List<ProgramStructureReference> structures, org.academy.api.common.ability.program.ProgramStructureMoveRequest request) {
+    @Override public Operation moveStructures(List<ProgramStructureReference> structures, ProgramStructureMoveRequest request) {
         return groupControls.moveStructures(structures, request);
     }
 
-    @Override public Operation rotateStructures(java.util.List<ProgramStructureReference> structures, ProgramStructurePose pose) {
+    @Override public Operation rotateStructures(List<ProgramStructureReference> structures, ProgramStructurePose pose) {
         return groupControls.rotateStructures(structures, pose);
     }
-    @Override public Operation resetStructures(java.util.List<ProgramStructureReference> structures, ResetRequest request) {
+    @Override public Operation resetStructures(List<ProgramStructureReference> structures, ResetRequest request) {
         return groupControls.resetStructures(structures, request);
     }
-    @Override public Operation spinStructures(java.util.List<ProgramStructureReference> structures, SpinRequest request) {
+    @Override public Operation spinStructures(List<ProgramStructureReference> structures, SpinRequest request) {
         return groupControls.spinStructures(structures, request);
     }
     @Override public Operation structureGroupStatus(UUID receipt) { return groupControls.structureGroupStatus(receipt); }
@@ -744,7 +717,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
     private StructureOperation launchSubLevelStructure(ProgramStructureControl control,
                                                        ProgramDirection direction, float power) {
-        var speed = org.academy.api.common.ability.aeromanip.JetStructureControl.maximumSpeed(
+        var speed = JetStructureControl.maximumSpeed(
                 ProgramPowerScale.require(power));
         return StructureOperation.result(subLevelControls.launch(control, normalizedVector(direction), speed));
     }
@@ -757,7 +730,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         if (entityReference instanceof ProgramProjection handle) {
             var pos = handle.requireEntity(player).position();
             return Optional.of(new ProgramWorldPosition(handle.level().dimension().identifier(), pos.x, pos.y, pos.z));
@@ -766,7 +739,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
@@ -799,7 +772,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             value = projection.requireEntity(player);
         } else if (value instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
                 && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
-                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                && ProgramSpacePolicy.canProject(player)
                 && raw.level() instanceof ServerLevel rawLevel) {
             projection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
             if (projection == null) throw ProgramProjection.unavailable();

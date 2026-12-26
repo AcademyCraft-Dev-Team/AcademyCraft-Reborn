@@ -6,15 +6,14 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.packet.Packet;
 
 import java.lang.management.ManagementFactory;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.lang.management.ThreadMXBean;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.function.Supplier;
 
@@ -42,8 +41,8 @@ public final class ProgramNetworkMetrics {
     private static final int FIELD_COUNT = Field.values().length;
     private static final String[][] ZONES = zones();
     private static final Scope DISABLED = new Scope();
-    private static final ThreadLocal<Boolean> OBSERVING = new ThreadLocal<>();
-    private static volatile Capture capture;
+    private static final ThreadLocal<@Nullable Boolean> OBSERVING = new ThreadLocal<>();
+    private static volatile @Nullable Capture capture;
 
     private ProgramNetworkMetrics() {}
 
@@ -67,7 +66,7 @@ public final class ProgramNetworkMetrics {
                 rows.add(Map.copyOf(row));
             }
         }
-        result.put("operations", java.util.List.copyOf(rows));
+        result.put("operations", List.copyOf(rows));
         return Map.copyOf(result);
     }
 
@@ -136,7 +135,7 @@ public final class ProgramNetworkMetrics {
     }
 
     public static final class Scope implements AutoCloseable {
-        private final Capture capture;
+        private final @Nullable Capture capture;
         private final Kind kind;
         private final Phase phase;
         private final boolean profiler;
@@ -149,7 +148,7 @@ public final class ProgramNetworkMetrics {
             started = 0; cpuStarted = allocatedStarted = -1;
         }
 
-        private Scope(Capture capture, Kind kind, Phase phase, boolean profiler) {
+        private Scope(@Nullable Capture capture, Kind kind, Phase phase, boolean profiler) {
             this.capture = capture; this.kind = kind; this.phase = phase; this.profiler = profiler;
             if (profiler) AcademyProfiler.push(ZONES[kind.ordinal()][phase.ordinal()]);
             cpuStarted = Sampler.cpu(); allocatedStarted = Sampler.allocated(); started = System.nanoTime();
@@ -197,8 +196,8 @@ public final class ProgramNetworkMetrics {
     }
 
     private static final class Sampler {
-        private static final java.lang.management.ThreadMXBean CPU = bean();
-        private static java.lang.management.ThreadMXBean bean() {
+        private static final @Nullable ThreadMXBean CPU = bean();
+        private static @Nullable ThreadMXBean bean() {
             try { return ManagementFactory.getThreadMXBean(); }
             catch (SecurityException ignored) { return null; }
         }

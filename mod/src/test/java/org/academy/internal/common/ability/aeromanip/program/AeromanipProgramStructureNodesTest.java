@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.program.migrate.ProgramGraphMigration
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -562,12 +563,12 @@ class AeromanipProgramStructureNodesTest {
 
         @Override
         public ProgramActionTransaction.ProgramAction laminarCut(
-                ProgramWorldPosition origin,
+                @Nullable ProgramWorldPosition origin,
                 ProgramDirection direction,
                 float power,
                 org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier chargeTier,
                 float chargeCostMultiplier,
-                ProgramDirection planeDirection,
+                @Nullable ProgramDirection planeDirection,
                 AeromanipProgramNodeCatalog.BladePlaneMode planeMode
         ) {
             throw new UnsupportedOperationException();
@@ -591,7 +592,7 @@ class AeromanipProgramStructureNodesTest {
         public int ownedJetNozzleCount(
                 ProgramWorldPosition center,
                 double radius,
-                ProgramDirection direction
+                @Nullable ProgramDirection direction
         ) {
             throw new UnsupportedOperationException();
         }
@@ -640,8 +641,8 @@ class AeromanipProgramStructureNodesTest {
         @Override
         public StructureOperation moveStructure(
                 ProgramStructureControl token,
-                ProgramWorldPosition target,
-                ProgramStructureAnchor anchor,
+                @Nullable ProgramWorldPosition target,
+                @Nullable ProgramStructureAnchor anchor,
                 double seconds
         ) {
             requireControl(token);
@@ -663,7 +664,7 @@ class AeromanipProgramStructureNodesTest {
         @Override
         public StructureOperation rotateStructure(
                 ProgramStructureControl token,
-                ProgramStructurePose pose
+                @Nullable ProgramStructurePose pose
         ) {
             if (!controlActive || !token.equals(control)) {
                 controlBroken = true;
@@ -711,7 +712,7 @@ class AeromanipProgramStructureNodesTest {
         @Override
         public StructureOperation staticizeStructure(
                 ProgramStructureReference target,
-                ProgramBlockPosition destination
+                @Nullable ProgramBlockPosition destination
         ) {
             if (staticizeRejected) {
                 applied.add("staticize:" + target.reference() + ":rejected");

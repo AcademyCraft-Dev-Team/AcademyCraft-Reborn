@@ -77,6 +77,109 @@ public class TemporalInputTransformerTest {
         assertNull(method.tryCatchBlocks.getLast().type);
     }
 
+    @Test void gameClassesHaveAllProtectedRenderBoundaries() throws Exception {
+        for (var name : java.util.List.of(CAMERA, "net/minecraft/client/renderer/entity/EntityRenderDispatcher",
+                "net/minecraft/client/renderer/extract/LevelExtractor")) {
+            var baseline = new ClassNode();
+            try (var stream = getClass().getResourceAsStream("/" + name + ".class")) {
+                assertNotNull(stream);
+                new ClassReader(stream).accept(baseline, 0);
+            }
+            var woven = new ClassNode();
+            baseline.accept(woven);
+            for (var source : java.util.List.of("MixinCamera", "MixinEntityRenderDispatcher")) {
+                try (var stream = getClass().getResourceAsStream("/org/academy/mixin/client/" + source + ".class")) {
+                    assertNotNull(stream);
+                    var mixin = new ClassNode();
+                    new ClassReader(stream).accept(mixin, 0);
+                    woven.methods.addAll(mixin.methods.stream().filter(method -> method.name.startsWith("academy$")).toList());
+                }
+            }
+            assertTrue(CameraIntegrity.install(baseline, woven) > 0, name);
+            assertEquals(0, CameraIntegrity.install(baseline, woven));
+            for (var method : woven.methods) {
+                if (!method.name.startsWith("academy$baseline$")) continue;
+                for (var node : method.instructions) {
+                    if (!(node instanceof MethodInsnNode call) || !call.owner.equals(name)) continue;
+                    assertNotEquals("alignWithEntity", call.name);
+                    assertTrue(woven.methods.stream().anyMatch(candidate -> candidate.name.equals(call.name)
+                            && candidate.desc.equals(call.desc)), call.name + call.desc);
+                }
+            }
+        }
+    }
+
+    @Test void cameraUpdateRedirectUsesOriginalReceiverOnlyDuringProtection() {
+        var renderer = "net/minecraft/client/renderer/GameRenderer";
+        var baseline = owner(renderer);
+        var update = new MethodNode(Opcodes.ACC_PUBLIC, "update", "(F)V", null, null);
+        update.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, CAMERA, "update", "(F)V", false));
+        baseline.methods.add(update);
+        var woven = owner(renderer);
+        var redirect = new MethodNode(Opcodes.ACC_PRIVATE, "redirect$camera", "(L" + CAMERA + ";FF)V", null, null);
+        var injector = redirect.visitAnnotation(MixinInjectorMetadata.REDIRECT, false);
+        var at = injector.visitAnnotation("at", "Lorg/spongepowered/asm/mixin/injection/At;");
+        at.visit("target", "L" + CAMERA + ";update(F)V");
+        redirect.instructions.add(new InsnNode(Opcodes.RETURN));
+        woven.methods.add(redirect);
+        assertEquals(1, CameraIntegrity.install(baseline, woven));
+        assertEquals(0, CameraIntegrity.install(baseline, woven));
+        var code = redirect.instructions;
+        assertEquals(1, ((VarInsnNode) code.get(0)).var);
+        assertEquals("protectsCamera", ((MethodInsnNode) code.get(1)).name);
+        assertEquals(1, ((VarInsnNode) code.get(3)).var);
+        assertEquals(2, ((VarInsnNode) code.get(4)).var);
+        assertEquals("update", ((MethodInsnNode) code.get(5)).name);
+        assertSame(code.getLast(), ((JumpInsnNode) code.get(2)).label.getNext());
+    }
+
+    @Test void cameraBaselineSurvivesReplacementAndStillRejectsForeignWrites() throws Exception {
+        var pristine = owner(CAMERA);
+        var update = new MethodNode(Opcodes.ACC_PUBLIC, "update", "(F)V", null, null);
+        update.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        update.instructions.add(new VarInsnNode(Opcodes.FLOAD, 1));
+        update.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, CAMERA, "alignWithEntity", "(F)V", false));
+        update.instructions.add(new InsnNode(Opcodes.RETURN));
+        pristine.methods.add(update);
+        var woven = owner(CAMERA);
+        woven.fields.add(new FieldNode(Opcodes.ACC_PUBLIC, "xRot", "F", null, null));
+        var cancelled = new MethodNode(Opcodes.ACC_PUBLIC, "update", "(F)V", null, null);
+        cancelled.instructions.add(new InsnNode(Opcodes.RETURN));
+        woven.methods.add(cancelled);
+        var trusted = new MethodNode(Opcodes.ACC_PRIVATE, "academy$alignProtected", "(F)V", null, null);
+        trusted.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        trusted.instructions.add(new VarInsnNode(Opcodes.FLOAD, 1));
+        trusted.instructions.add(new FieldInsnNode(Opcodes.PUTFIELD, CAMERA, "xRot", "F"));
+        trusted.instructions.add(new InsnNode(Opcodes.RETURN));
+        woven.methods.add(trusted);
+        var foreign = VectorMixinIntegrity.copy(trusted, "redirect$foreign");
+        foreign.access = Opcodes.ACC_PUBLIC;
+        var merged = foreign.visitAnnotation("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;", true);
+        merged.visit("mixin", "third.party.CameraMixin");
+        woven.methods.add(foreign);
+        assertEquals(1, CameraIntegrity.install(pristine, woven));
+        assertEquals(0, CameraIntegrity.install(pristine, woven));
+        assertEquals(1, TemporalInputTransformer.apply(woven));
+        assertEquals(0, TemporalInputTransformer.apply(woven));
+        var type = define(woven);
+        Object camera = type.getConstructor().newInstance();
+        var rotate = type.getMethod("redirect$foreign", float.class);
+        var render = type.getMethod("update", float.class);
+        var pitch = type.getField("xRot");
+        rotate.invoke(camera, 1F);
+        render.invoke(camera, 5F);
+        assertEquals(1F, pitch.getFloat(camera));
+        Hooks.block = true;
+        render.invoke(camera, 20F);
+        rotate.invoke(camera, -30F);
+        assertEquals(20F, pitch.getFloat(camera));
+        render.invoke(camera, 31F);
+        assertEquals(31F, pitch.getFloat(camera));
+        Hooks.block = false;
+        rotate.invoke(camera, 3F);
+        assertEquals(3F, pitch.getFloat(camera));
+    }
+
     @Test void cameraEntryGuardLeavesTrustedMutationsIntact() throws Exception {
         var node = owner(CAMERA);
         var method = new MethodNode(Opcodes.ACC_PUBLIC, "setRotation", "(FF)V", null, null);
@@ -185,7 +288,8 @@ public class TemporalInputTransformerTest {
             if (instruction instanceof MethodInsnNode call && call.owner.equals(TemporalInputTransformer.ATTACK_INPUT))
                 call.desc = "(Ljava/lang/Object;)V";
         if (node.name.equals(CAMERA)) for (var method : node.methods) for (var instruction : method.instructions)
-            if (instruction instanceof MethodInsnNode call && call.name.equals("shouldBlockCameraMutation"))
+            if (instruction instanceof MethodInsnNode call && (call.name.equals("shouldBlockCameraMutation")
+                    || call.name.equals("protectsCamera")))
                 call.desc = "(Ljava/lang/Object;)Z";
         var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
         node.accept(new ClassRemapper(writer, new Remapper(Opcodes.ASM9) {
@@ -214,6 +318,7 @@ public class TemporalInputTransformerTest {
         public static Object guardMoveVectorWrite(InputBox input, Object value) { return block ? input.moveVector : value; }
         public static boolean guardCameraDetached(CameraBox camera, boolean value) { return block ? camera.detached : value; }
         public static boolean shouldBlockCameraMutation(Object camera) { return block; }
+        public static boolean protectsCamera(Object camera) { return block; }
         public static void handleKeybinds(Object minecraft) { body++; }
         public static void body(int action) { body++; if (action < 0) throw FAILURE; }
     }

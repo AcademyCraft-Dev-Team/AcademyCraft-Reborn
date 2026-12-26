@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.Objects;
@@ -82,7 +83,7 @@ public final class LinearReflectionResolver {
             ServerLevel level,
             LinearSegment segment,
             LinearAttackPayload payload,
-            Function<LivingEntity, LinearReflectionCandidate.Mode> modeResolver
+            Function<LivingEntity, LinearReflectionCandidate.@Nullable Mode> modeResolver
     ) {
         if (level == null || segment == null || payload == null || !segment.isFinite()) {
             return Optional.empty();
@@ -218,7 +219,7 @@ public final class LinearReflectionResolver {
             float radius,
             LinearAttackPayload payload,
             LivingEntity player,
-            LinearReflectionCandidate.Mode mode
+            LinearReflectionCandidate.@Nullable Mode mode
     ) {
         if (mode == null) return Optional.empty();
         var expandedEntry = intersectionProgress(segment.start(), segment.end(),

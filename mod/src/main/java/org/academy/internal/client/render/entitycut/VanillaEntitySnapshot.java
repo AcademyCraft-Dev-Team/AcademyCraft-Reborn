@@ -17,12 +17,16 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.UvMapping;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.client.ClientHooks;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
@@ -32,14 +36,12 @@ import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.client.render.erosion.AnimatedMaterialSurface;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.erosion.LivingErosion.Frame;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider {
@@ -48,7 +50,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         return capture(entity, partialTick, true);
     }
 
-    public Optional<EntityVisualSnapshot> capture(net.minecraft.world.entity.Entity entity, float partialTick, boolean wounds) {
+    public Optional<EntityVisualSnapshot> capture(Entity entity, float partialTick, boolean wounds) {
         var mc = Minecraft.getInstance();
         var dispatcher = mc.getEntityRenderDispatcher();
         var state = dispatcher.extractEntity(entity, partialTick);
@@ -96,9 +98,9 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
     }
 
     public static boolean deferLayer(SubmitNodeCollector collector, PoseStack pose,
-                                     java.util.function.Consumer<PoseStack> submit) {
+                                     Consumer<PoseStack> submit) {
         if (!(collector instanceof Collector capture)) return false;
-        var matrix = new org.joml.Matrix4f(pose.last().pose());
+        var matrix = new Matrix4f(pose.last().pose());
         capture.auxiliary.add((root, out) -> {
             if (out instanceof Collector) return;
             root.pushPose();
@@ -118,7 +120,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         private final Map<RenderType, Integer> materialIds = new HashMap<>();
         private int nextComponent;
         private int omitted;
-        private final List<java.util.function.BiConsumer<PoseStack,SubmitNodeCollector>> auxiliary = new ArrayList<>();
+        private final List<BiConsumer<PoseStack,SubmitNodeCollector>> auxiliary = new ArrayList<>();
 
         @Override public OrderedSubmitNodeCollector order(int order) { return this; }
 
@@ -130,15 +132,15 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
 
         @Override
         public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type,
-                                    int light, int overlay, int color, UvMapping sprite, int outline) {
+                                    int light, int overlay, int color, @Nullable UvMapping sprite, int outline) {
             captureBatch(type, sprite, vertices -> {
                 model.setupAnim(state);
-                var visibility = net.neoforged.neoforge.client.ClientHooks.updateModelVisibility(model, state);
+                var visibility = ClientHooks.updateModelVisibility(model, state);
                 try {
 
                     model.renderToBuffer(copyPose(pose), vertices, light, overlay, color);
                 } finally {
-                    net.neoforged.neoforge.client.ClientHooks.resetVisibility(visibility);
+                    ClientHooks.resetVisibility(visibility);
                 }
             });
         }
@@ -174,7 +176,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         }
 
         @Override public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline,
-                                         int[] tints, net.minecraft.client.resources.model.geometry.ItemQuads quads, ItemStackRenderState.FoilType foil) {
+                                         int[] tints, ItemQuads quads, ItemStackRenderState.FoilType foil) {
             var instance = new QuadInstance();
             instance.setLightCoords(light);
             instance.setOverlayCoords(overlay);
@@ -197,7 +199,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
             captureBatch(type,null, vertices -> {
                 for (var part : parts) {
                     var surfaces = new ArrayList<>(part.getQuads(null));
-                    for (var face : net.minecraft.core.Direction.values()) surfaces.addAll(part.getQuads(face));
+                    for (var face : Direction.values()) surfaces.addAll(part.getQuads(face));
                     for (var quad : surfaces) {
                         int tint = quad.materialInfo().tintIndex();
                         instance.setColor(tint >= 0 && tint < tints.length ? tints[tint] : -1);
@@ -208,8 +210,8 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         }
         @Override public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress, boolean translucent) { omitted++; }
         @Override public void submitShadow(PoseStack pose, float radius, List<EntityRenderState.ShadowPiece> pieces) {}
-        @Override public void submitNameTag(PoseStack pose, Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
-            var matrix = new org.joml.Matrix4f(pose.last().pose());
+        @Override public void submitNameTag(PoseStack pose, @Nullable Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
+            var matrix = new Matrix4f(pose.last().pose());
             auxiliary.add((root, out) -> {
                 root.pushPose();
                 try {
@@ -224,7 +226,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                                                    int color, Font.DisplayMode mode, int light) { omitted++; }
         @Override public void submitFlame(PoseStack pose, EntityRenderState state, Quaternionf rotation) {}
         @Override public void submitLeash(PoseStack pose, EntityRenderState.LeashState state) {
-            var matrix = new org.joml.Matrix4f(pose.last().pose());
+            var matrix = new Matrix4f(pose.last().pose());
             auxiliary.add((root,out) -> {
                 root.pushPose();
                 try { root.mulPose(matrix); out.submitLeash(root,state); }

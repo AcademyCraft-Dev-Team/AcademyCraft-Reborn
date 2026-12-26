@@ -264,11 +264,13 @@ fun DependencyHandler.dev(
 
 dependencies {
     implementation(project(":native"))
+    testImplementation(testFixtures(project(":native")))
     implementation(libs.kotlinforforge)
 
     compileOnly(libs.jei.api)
 
     compileOnly(libs.curios)
+    compileOnly(libs.beyonddimensions)
     compat(libs.sodium)
     compileOnly(libs.iris)
     compat(libs.vitrail)

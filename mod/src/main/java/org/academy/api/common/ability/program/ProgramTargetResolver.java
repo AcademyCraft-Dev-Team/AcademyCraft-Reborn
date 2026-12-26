@@ -1,10 +1,14 @@
 package org.academy.api.common.ability.program;
 
 import net.minecraft.world.entity.Entity;
+import org.academy.api.common.structure.StructureBlockSummary;
+import org.academy.api.common.structure.StructureDynamics;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Predicate;
 
 public interface ProgramTargetResolver {
     default Object caster() {
@@ -28,7 +32,7 @@ public interface ProgramTargetResolver {
     }
 
     default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
-                                                            java.util.function.Predicate<ProgramStructureReference> accepts) {
+                                                            Predicate<ProgramStructureReference> accepts) {
         return structuresAround(center, radius).stream().filter(accepts).toList();
     }
 
@@ -38,21 +42,21 @@ public interface ProgramTargetResolver {
 
     default boolean isStructureValid(ProgramStructureReference reference) { return false; }
 
-    default Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
+    default Optional<StructureBlockSummary> structureContents(ProgramStructureReference reference) {
         return Optional.empty();
     }
 
     default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) { return Optional.empty(); }
 
-    default Optional<org.academy.api.common.structure.StructureDynamics.State> structureMotion(
+    default Optional<StructureDynamics.State> structureMotion(
             ProgramStructureReference reference) {
         return Optional.empty();
     }
 
-    Optional<ProgramWorldPosition> positionOf(Object entityReference);
+    Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference);
 
     default Optional<ProgramWorldPosition> positionOf(
-            Object entityReference,
+            @Nullable Object entityReference,
             ProgramEntityPositionAnchor anchor
     ) {
         var feet = positionOf(entityReference);
@@ -67,7 +71,7 @@ public interface ProgramTargetResolver {
                 feet.get().dimension(), position.x, position.y, position.z));
     }
 
-    Optional<ProgramDirection> lookDirectionOf(Object entityReference);
+    Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);
 
     default Optional<ProgramVector> motionOf(Object entityReference) {
         if (!(entityReference instanceof Entity entity)) return Optional.empty();
@@ -95,7 +99,7 @@ public interface ProgramTargetResolver {
 
     List<?> entitiesAround(ProgramWorldPosition center, double radius);
 
-    default List<?> entitiesAround(ProgramWorldPosition center, double radius, java.util.function.Predicate<Entity> accepts) {
+    default List<?> entitiesAround(ProgramWorldPosition center, double radius, Predicate<Entity> accepts) {
         return entitiesAround(center, radius).stream().filter(Entity.class::isInstance)
                 .map(Entity.class::cast).filter(accepts).toList();
     }

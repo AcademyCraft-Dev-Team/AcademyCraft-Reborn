@@ -2,13 +2,10 @@ package org.academy.internal.common.sublevel.pipeline;
 
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.StructurePipeline;
+import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class PipelineTerrainPublisher {
     public static final int MAX_PUBLICATION_SECTIONS = 4_096;
@@ -60,8 +57,8 @@ public final class PipelineTerrainPublisher {
         hosts.clear();
     }
 
-    public static StructurePipeline.TerrainReceipt evaluate(StructurePipeline.TerrainPublication publication,
-                                                            PublicationState previous) {
+    public static StructurePipeline.TerrainReceipt evaluate(StructurePipeline.@Nullable TerrainPublication publication,
+                                                            @Nullable PublicationState previous) {
         if (publication == null) {
             return new StructurePipeline.TerrainReceipt(
                     StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "publication_required");
@@ -159,7 +156,7 @@ public final class PipelineTerrainPublisher {
         return revisions;
     }
 
-    public record PublicationState(org.academy.api.common.structure.StructureRef reference, long revision,
+    public record PublicationState(StructureRef reference, long revision,
                                    long coverageGeneration,
                                    Map<Long, Long> sourceRevisions, Set<Long> required) {
         public PublicationState {

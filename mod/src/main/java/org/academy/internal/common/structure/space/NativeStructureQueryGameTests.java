@@ -47,6 +47,7 @@ import org.academy.api.common.structure.StructureSpaces;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.common.network.NativeStructureUsePacket;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -85,7 +86,7 @@ public final class NativeStructureQueryGameTests {
         private final Vec3 center;
         private StructureHandle a;
         private StructureHandle b;
-        private BlockPos hostBlocker;
+        private @Nullable BlockPos hostBlocker;
         private boolean finished;
 
         private Scenario(GameTestHelper helper) {

@@ -1,39 +1,47 @@
 package org.academy.api.server.damage;
 
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.ShieldSuppressionService;
+import org.academy.api.server.entity.VitalSuppressionService;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class HealthDamageObservations {
-    private static final ThreadLocal<ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
 
     private HealthDamageObservations() {}
 
     public static <T> T observe(LivingEntity subject, DamageSource source, Supplier<T> action) {
         try (var ignored = begin(subject, source)) {
-            return org.academy.api.server.entity.ShieldSuppressionService.observeDamage(subject, source, action);
+            return ShieldSuppressionService.observeDamage(subject, source, action);
         }
     }
 
     public static <T> T observe(LivingEntity subject, DamageSource source, float intendedDamage, Supplier<T> action) {
         try (var ignored = begin(subject, source, intendedDamage)) {
-            return org.academy.api.server.entity.ShieldSuppressionService.observeDamage(subject, source, action);
+            return ShieldSuppressionService.observeDamage(subject, source, action);
         }
     }
 
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
+        var reduced = provider.reduceSkill(subject, source, intendedDamage);
+        if (reduced.isPresent()) return reduced.get();
         float before = healthBefore(subject);
         try (var ignored = begin(subject, source, intendedDamage)) {
-            boolean applied = org.academy.api.server.entity.ShieldSuppressionService.observeDamage(
+            boolean applied = ShieldSuppressionService.observeDamage(
                     subject, source, action::getAsBoolean);
             float enforced = commitIntendedDamage(subject, source);
             return applied || Float.isFinite(enforced) && enforced < before;
@@ -76,7 +84,7 @@ public final class HealthDamageObservations {
                     commitIntendedDamage(subject, source);
                     if (observation.intent.lethal != null) {
                         observation.intent.lethal.ready = true;
-                        org.academy.api.server.entity.EntityExecutionService.completeLethalDamage(observation.intent.lethal);
+                        EntityExecutionService.completeLethalDamage(observation.intent.lethal);
                     }
                     if (observation.intent.deferredDeath && observation.intent.deathCompleted
                             && !observation.intent.deathDeclared) {
@@ -122,7 +130,7 @@ public final class HealthDamageObservations {
         var observation = observation(subject, source);
         if (observation == null) return false;
         commitIntendedDamage(subject, source);
-        boolean owned = source instanceof org.academy.api.common.damage.SkillDamageSource
+        boolean owned = source instanceof SkillDamageSource
                 || provider.isAcademyDamage(source);
         if (observation.intent.lethal == null && (!owned || !(observation.intent.beforeHealth > 0)
                 || provider.effectiveHealth(subject) > 0)) return false;
@@ -172,7 +180,7 @@ public final class HealthDamageObservations {
         }
         var completion = intent.completion;
         if (completion == null) return;
-        boolean owned = source instanceof org.academy.api.common.damage.SkillDamageSource
+        boolean owned = source instanceof SkillDamageSource
                 || provider.isAcademyDamage(source);
         if ((intent.enforced || owned && (healthDamage > 0 || absorptionDamage > 0))
                 && Float.isFinite(healthDamage) && Float.isFinite(absorptionDamage)) {
@@ -291,7 +299,7 @@ public final class HealthDamageObservations {
         return true;
     }
 
-    private static Observation observation(LivingEntity subject, DamageSource source) {
+    private static @Nullable Observation observation(LivingEntity subject, DamageSource source) {
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
             if (observation.subject == subject) return observation.source == source ? observation : null;
@@ -317,7 +325,7 @@ public final class HealthDamageObservations {
         }
     }
 
-    public static DamageSource currentSource(LivingEntity subject) {
+    public static @Nullable DamageSource currentSource(LivingEntity subject) {
         if (provider.isHurtNotification(subject)) return null;
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
@@ -327,14 +335,14 @@ public final class HealthDamageObservations {
     }
 
     private static float healthBefore(LivingEntity subject) {
-        float protectedHealth = org.academy.api.server.entity.VitalSuppressionService.protectedHealth(subject);
+        float protectedHealth = VitalSuppressionService.protectedHealth(subject);
         if (!Float.isNaN(protectedHealth)) return protectedHealth;
         float effective = provider.effectiveHealth(subject);
 
         if (effective == Float.POSITIVE_INFINITY) return effective;
         if (provider.overridesHealth(subject)
                 || !"vanilla".equals(provider.describeTrueHealthLocator(subject))) return effective;
-        float stored = subject.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID);
+        float stored = subject.getEntityData().get(LivingEntity.DATA_HEALTH_ID);
         return Float.isFinite(stored) && stored >= 0 ? Math.min(effective, stored) : effective;
     }
 
@@ -380,9 +388,9 @@ public final class HealthDamageObservations {
         boolean bypassAbsorption, published, enforced, formulaFinal, deathCompleted;
         boolean lifecycleCompleted, feedbackCompleted, notifyTaken, finishing;
         boolean deferredDeath, deathDeclared, skillKillDeclared;
-        DamageContainer completion;
-        LivingDamageIntentEvent event;
-        LethalReceipt lethal;
+        @Nullable DamageContainer completion;
+        @Nullable LivingDamageIntentEvent event;
+        @Nullable LethalReceipt lethal;
         Intent(float health, float absorption, float damage, boolean bypassAbsorption, boolean vectorProtected) {
             this.beforeHealth = health;
             this.beforeAbsorption = Float.isFinite(absorption) ? Math.max(0, absorption) : 0;
@@ -405,15 +413,15 @@ public final class HealthDamageObservations {
 
         private LethalReceipt(LivingEntity actor, LivingEntity target, DamageSource source, Identifier reason,
                              ServerLevel level, BooleanSupplier authorizationStillValid, Intent intent) {
-            this.actor = java.util.Objects.requireNonNull(actor);
+            this.actor = Objects.requireNonNull(actor);
             this.target = target;
             this.source = source;
-            this.reason = java.util.Objects.requireNonNull(reason);
+            this.reason = Objects.requireNonNull(reason);
             this.level = level;
             this.targetId = target.getUUID();
             this.entityId = target.getId();
             this.tick = level.getServer().getTickCount();
-            this.authorizationStillValid = java.util.Objects.requireNonNull(authorizationStillValid);
+            this.authorizationStillValid = Objects.requireNonNull(authorizationStillValid);
             this.intent = intent;
         }
 
@@ -464,10 +472,10 @@ public final class HealthDamageObservations {
         boolean admitsIntent();
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("Damage observations already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

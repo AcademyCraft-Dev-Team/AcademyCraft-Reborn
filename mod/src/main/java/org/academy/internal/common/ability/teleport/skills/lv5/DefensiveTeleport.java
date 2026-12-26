@@ -27,17 +27,19 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.MouseScrollEvent;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTeleports;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -47,10 +49,12 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
+import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -115,7 +119,7 @@ public final class DefensiveTeleport extends Skill {
         public static final String KEY_NAME_START = SkillNames.DEFENSIVE_TELEPORT + "_start";
         public static final String KEY_NAME_END = SkillNames.DEFENSIVE_TELEPORT + "_end";
         public static Config CONFIG = new Config();
-        private static SelectionContext current;
+        private static @Nullable SelectionContext current;
 
         private Client() {
         }
@@ -286,7 +290,7 @@ public final class DefensiveTeleport extends Skill {
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList();
-            final List<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess.Body> structures;
+            final List<OrientationBackendAccess.Body> structures;
             try {
                 structures = TeleportStructures.intersecting(player.level(), selection).stream()
                         .filter(body -> body.linearVelocity().lengthSqr() >= 1.0
@@ -333,8 +337,8 @@ public final class DefensiveTeleport extends Skill {
             });
         }
 
-        private static boolean friendlyStructure(ServerPlayer player, org.academy.api.common.structure.StructureRef reference) {
-            var metadata = org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance
+        private static boolean friendlyStructure(ServerPlayer player, StructureRef reference) {
+            var metadata = LiveStructureProvenance
                     .metadata(player.level().getServer(), reference).orElse(null);
             if (metadata == null || metadata.ownerId().isEmpty()) return false;
             var ownerId = metadata.ownerId().orElseThrow();

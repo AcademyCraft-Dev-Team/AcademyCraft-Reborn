@@ -12,6 +12,7 @@ import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.AbilityPlayerData;
 import org.academy.api.server.ability.PlayerExtensionData;
 import org.jspecify.annotations.Nullable;
 
@@ -19,7 +20,7 @@ import java.net.URL;
 import java.security.ProtectionDomain;
 import java.util.*;
 
-public final class PlayerData implements org.academy.api.server.ability.AbilityPlayerData {
+public final class PlayerData implements AbilityPlayerData {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
@@ -319,7 +320,7 @@ public final class PlayerData implements org.academy.api.server.ability.AbilityP
         return retainedSkillProficiencies;
     }
 
-    public String getAbilityProgramBook(String category) {
+    public @Nullable String getAbilityProgramBook(String category) {
         return abilityProgramBooks().get(category);
     }
 
@@ -412,8 +413,7 @@ public final class PlayerData implements org.academy.api.server.ability.AbilityP
                         || !frame.getMethodName().equals(entryMethod))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst()).orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class);
     }
 

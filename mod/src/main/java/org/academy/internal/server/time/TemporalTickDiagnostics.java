@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalPauseSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -24,7 +25,7 @@ public record TemporalTickDiagnostics(
         QueueState scheduledBlocks,
         QueueState scheduledFluids,
         AccumulatorState accumulators,
-        EntityState entity
+        @Nullable EntityState entity
 ) {
     public TemporalTickDiagnostics {
         Objects.requireNonNull(dimension, "dimension");
@@ -54,7 +55,7 @@ public record TemporalTickDiagnostics(
             boolean integrated,
             double levelScale,
             double localScale,
-            Double entityScale
+            @Nullable Double entityScale
     ) {
         public ChannelState {
             Objects.requireNonNull(channel, "channel");

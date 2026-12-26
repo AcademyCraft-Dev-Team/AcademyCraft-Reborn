@@ -10,6 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
@@ -18,6 +19,7 @@ import org.academy.api.server.damage.ShieldDamageCommitEvent;
 import org.academy.api.server.damage.ShieldDamageIntentEvent;
 import org.academy.api.server.entity.*;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.DoubleConsumer;
@@ -35,10 +37,10 @@ public final class ShieldSuppressionRuntime {
         public boolean refresh(int durationTicks) { requireDuration(durationTicks); return false; }
         public void close() {}
     };
-    private static final ThreadLocal<IdentityHashMap<Entity, Integer>> RAW = new ThreadLocal<>();
-    private static final ThreadLocal<IdentityHashMap<Entity, Integer>> RECONCILING = new ThreadLocal<>();
-    private static final ThreadLocal<Set<LivingEntity>> WRITING = new ThreadLocal<>();
-    private static final ThreadLocal<ArrayDeque<Observation>> OBSERVATIONS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<Entity, Integer>> RAW = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable IdentityHashMap<Entity, Integer>> RECONCILING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Set<LivingEntity>> WRITING = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Observation>> OBSERVATIONS = new ThreadLocal<>();
     static {
         register(AnalyzedShieldPools.ADAPTER);
         register(new ShieldPoolAdapter() {
@@ -74,7 +76,7 @@ public final class ShieldSuppressionRuntime {
     private static synchronized Identifier id(ShieldPoolAdapter adapter) { return IDS.get(adapter); }
     private static boolean enabled(ShieldPoolAdapter adapter) { return !disabled.contains(adapter); }
 
-    private static <T> T provider(ShieldPoolAdapter adapter, Supplier<T> call, T fallback) {
+    private static <T extends @Nullable Object> T provider(ShieldPoolAdapter adapter, Supplier<T> call, T fallback) {
         if (!enabled(adapter)) return fallback;
         try { return call.get(); }
         catch (Throwable failure) {
@@ -111,7 +113,7 @@ public final class ShieldSuppressionRuntime {
     }
 
     public static float absorption(LivingEntity subject) {
-        return subject instanceof Player ? subject.getEntityData().get(net.minecraft.world.entity.player.Player.DATA_PLAYER_ABSORPTION_ID)
+        return subject instanceof Player ? subject.getEntityData().get(Player.DATA_PLAYER_ABSORPTION_ID)
                 : subject.absorptionAmount;
     }
 
@@ -322,7 +324,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private static void notifyLoss(Entity subject, Identifier pool, float before, float remaining, DamageSource source) {
+    private static void notifyLoss(Entity subject, Identifier pool, float before, float remaining, @Nullable DamageSource source) {
         if (!valid(before) || !valid(remaining) || remaining >= before) return;
         if (isReconciling(subject)) { reconcileObservations(subject, pool, remaining); return; }
         var observations = OBSERVATIONS.get();
@@ -348,7 +350,7 @@ public final class ShieldSuppressionRuntime {
             observation.notified = Math.min(observation.notified, remaining);
     }
 
-    private static VitalSuppressionState state(Entity subject, Identifier pool) {
+    private static @Nullable VitalSuppressionState state(Entity subject, Identifier pool) {
         synchronized (STATES) { var states = STATES.get(subject); return states == null ? null : states.get(pool); }
     }
     static Map<Identifier, VitalSuppressionState> captureTransfer(Entity subject) {
@@ -375,7 +377,7 @@ public final class ShieldSuppressionRuntime {
     private static boolean valid(float amount) { return Float.isFinite(amount) && amount >= 0; }
     private static long now(Entity subject) { return subject.level().getGameTime(); }
     private static void requireDuration(int duration) {
-        if (duration < 1 && duration != org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED) {
+        if (duration < 1 && duration != VitalSuppressionService.UNTIL_RELEASED) {
             throw new IllegalArgumentException("Duration must be positive or source-owned");
         }
     }
@@ -387,7 +389,7 @@ public final class ShieldSuppressionRuntime {
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent event) {
         if (!EntityVitalTransferRuntime.retainLeaving(event.getEntity())) clear(event.getEntity());
     }
-    @SubscribeEvent public static void clonePlayer(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+    @SubscribeEvent public static void clonePlayer(PlayerEvent.Clone event) {
         if (!event.isWasDeath()) return;
         clear(event.getOriginal());
         clear(event.getEntity());
@@ -467,7 +469,7 @@ public final class ShieldSuppressionRuntime {
 
     private record Lease(SuppressionSubject owner, Identifier source, long token, Identifier poolId,
                          VitalSuppressionState state) implements ShieldSuppressionLease {
-        @Override public Entity subject() { return owner.get(); }
+        @Override public @Nullable Entity subject() { return owner.get(); }
         public boolean isActive() {
             var entity = subject();
             return entity != null && enabled(pool(poolId)) && ShieldSuppressionRuntime.state(entity, poolId) == state

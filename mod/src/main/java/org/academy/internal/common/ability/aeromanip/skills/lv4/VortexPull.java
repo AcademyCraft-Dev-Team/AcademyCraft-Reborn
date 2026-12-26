@@ -1,15 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.WorldBlockTargets;
-import org.academy.api.common.ability.SkillCastPoseId;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -18,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +21,11 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -45,11 +40,13 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.RejectingWind;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -59,6 +56,7 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 public final class VortexPull extends Skill {
     private static final double TARGET_RANGE = 16.0;
@@ -128,7 +126,7 @@ public final class VortexPull extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        org.academy.api.server.ability.program.ProgramSkillCasting.register(this,
+        ProgramSkillCasting.register(this,
                 player -> Server.pullAt(player, Server.targetCenter(player), 1.0f));
     }
 
@@ -246,12 +244,12 @@ public final class VortexPull extends Skill {
         }
 
         public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier,
-                                     java.util.function.Predicate<Vec3> reachable) {
+                                     Predicate<Vec3> reachable) {
             return pullAt(player, center, cpMultiplier, reachable, point -> reachable.test(center) && reachable.test(point));
         }
 
         private static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier,
-                                      java.util.function.Predicate<Vec3> aimReach, java.util.function.Predicate<Vec3> effectReach) {
+                                      Predicate<Vec3> aimReach, Predicate<Vec3> effectReach) {
             var eye = player.getEyePosition();
             if (!aimReach.test(center) || !Float.isFinite(cpMultiplier) || cpMultiplier <= 0.0f) return false;
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
@@ -266,7 +264,7 @@ public final class VortexPull extends Skill {
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
-                                 java.util.function.Predicate<Vec3> effectReach) {
+                                 Predicate<Vec3> effectReach) {
             cast(player, skill, tier, center, effectReach, null);
         }
 
@@ -278,7 +276,7 @@ public final class VortexPull extends Skill {
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
-                java.util.function.Predicate<Vec3> effectReach, @org.jspecify.annotations.Nullable ProgramProjection handle) {
+                Predicate<Vec3> effectReach, @Nullable ProgramProjection handle) {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, 11);
             var level = handle == null ? player.level() : handle.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
@@ -319,8 +317,8 @@ public final class VortexPull extends Skill {
                 AirflowField field,
                 int age,
                 ProjectileCapture capture,
-                boolean pulse, java.util.function.Predicate<Vec3> effectReach,
-                @org.jspecify.annotations.Nullable ProgramProjection handle
+                boolean pulse, Predicate<Vec3> effectReach,
+                @Nullable ProgramProjection handle
         ) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
@@ -331,7 +329,7 @@ public final class VortexPull extends Skill {
                 if (!field.contains(target.getBoundingBox().getCenter(), target.getBbWidth() * 0.5)) continue;
                 if (handle != null && (!handle.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
                         || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
-                        || target instanceof net.minecraft.world.entity.LivingEntity living
+                        || target instanceof LivingEntity living
                         && ProgramProjection.target(owner, level, handle.origin(), living) == null)) continue;
                 if (!(target instanceof Projectile)
                         && !AeromanipTargeting.canAffectNegatively(owner, target)) continue;

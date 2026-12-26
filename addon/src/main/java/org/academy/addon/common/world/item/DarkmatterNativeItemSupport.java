@@ -1,9 +1,5 @@
 package org.academy.addon.common.world.item;
 
-import org.academy.addon.registry.AddonItems;
-
-import org.academy.addon.registry.AddonItemDataComponents;
-
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
@@ -11,10 +7,13 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.academy.addon.common.darkmatter.DarkmatterIntegrity;
 import org.academy.addon.common.darkmatter.DarkmatterShapingProfile;
+import org.academy.addon.registry.AddonItemDataComponents;
+import org.academy.addon.registry.AddonItems;
 
 public final class DarkmatterNativeItemSupport {
     public static final int ENCHANTABILITY = 25;
@@ -58,7 +57,7 @@ public final class DarkmatterNativeItemSupport {
 
     public static boolean isSupportedArrow(ItemStack stack) {
         return stack.getItem() instanceof ArrowItem
-                || stack.is(net.minecraft.world.item.Items.ARROW);
+                || stack.is(Items.ARROW);
     }
 
     public static ItemStack infiniteDarkmatterArrow(ItemStack weapon) {

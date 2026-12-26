@@ -1,14 +1,14 @@
 package org.academy.internal.common.advancement;
 
-import org.academy.api.common.ability.AbilityExtensions;
-import org.academy.AcademyCraft;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityExtensions;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class AbilityAdvancements {
@@ -28,7 +28,7 @@ public final class AbilityAdvancements {
     );
 
     private static List<Identifier> branches() {
-        var branches = new java.util.ArrayList<>(BRANCHES);
+        var branches = new ArrayList<>(BRANCHES);
         AbilityExtensions.advancements().keySet().forEach(key -> branches.add(key.withPrefix("ability/")));
         return branches;
     }

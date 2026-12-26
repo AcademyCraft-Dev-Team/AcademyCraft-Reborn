@@ -3,8 +3,6 @@ package org.academy.internal.client.ability.teleport;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -19,6 +17,7 @@ import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
 import org.academy.api.client.render.post.PostEffect;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 
 import java.util.List;
@@ -32,8 +31,8 @@ public final class ChunkLeapBlur {
                     .withUniform("Transition", UniformType.UNIFORM_BUFFER).build())
             .withColorTargetState(ColorTargetState.DEFAULT)
             .build();
-    private static TextureTarget departure;
-    private static GpuBuffer uniform;
+    private static @Nullable TextureTarget departure;
+    private static @Nullable GpuBuffer uniform;
 
     private ChunkLeapBlur() {}
 

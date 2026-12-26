@@ -3,9 +3,10 @@ package org.academy.internal.common.structure.upgrade;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.upgrade.StructureCapabilities;
-import org.academy.api.common.structure.upgrade.StructureUpgradeServices;
+import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.common.physics.PhysicsProviderCatalog;
+import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
+import org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration;
 
 import java.util.EnumMap;
 
@@ -13,7 +14,7 @@ public final class StructureUpgradeBootstrap {
     public static final boolean DRAFT_GAMEPLAY_ENABLED = false;
     public static final boolean ORIENTATION_ENABLED = true;
     public static final boolean EXTRACTION_ENABLED =
-            org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled();
+            StructureCaptureExtractions.enabled();
     public static final StructureUpgradeServices DRAFT = createScaffold();
     public static final StructureUpgradeServices LIVE = createLive();
     public static final PhysicsProviderCatalog PROVIDERS = PhysicsProviderCatalog.defaults();
@@ -33,11 +34,11 @@ public final class StructureUpgradeBootstrap {
         entries.put(StructureCapabilities.Capability.DAMAGE, new StructureCapabilities.Support(
                 StructureCapabilities.Readiness.EXPERIMENTAL, true, "bounded_active_player_sphere_damage"));
         return new StructureUpgradeServices(new StructureCapabilities(entries),
-                org.academy.api.common.structure.upgrade.StructureExtractions.service(),
-                org.academy.api.common.structure.upgrade.StructureOrientations.service(),
-                org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.INSTANCE,
-                org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration.INSTANCE,
-                org.academy.api.common.structure.upgrade.StructureDamages.service(), DRAFT.impacts(), DRAFT.fracture());
+                StructureExtractions.service(),
+                StructureOrientations.service(),
+                LiveStructureProvenance.INSTANCE,
+                MarkedGridRestoration.INSTANCE,
+                StructureDamages.service(), DRAFT.impacts(), DRAFT.fracture());
     }
 
     public static StructureUpgradeServices createScaffold() {

@@ -7,9 +7,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.neoforged.neoforge.common.NeoForge;
-import org.academy.internal.common.damage.AbilityHitEffects;
-import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.StructureContexts;
+import org.academy.api.common.structure.StructureHandle;
+import org.academy.api.common.structure.StructureHit;
+import org.academy.api.common.structure.StructureInteractionEvent;
+import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.common.damage.AbilityHitEffects;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.server.time.TemporalRuntime;
 
@@ -106,7 +110,7 @@ public final class NativeStructureInteraction {
         if (!player.isAlive() || player.isRemoved() || player.isSpectator() || player.isPassenger() || !player.getAbilities().mayBuild
                 || player.connection == null || !player.connection.hasClientLoaded()
                 || player.connection.awaitingPositionFromClient != null
-                || org.academy.api.server.ability.ServerAddonHooks.blocksPlayerWorldAction(player) || AbilityHitEffects.isParalyzed(player)) return false;
+                || ServerAddonHooks.blocksPlayerWorldAction(player) || AbilityHitEffects.isParalyzed(player)) return false;
         return true;
     }
 

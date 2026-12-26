@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -21,7 +22,7 @@ public final class SyncedShieldAnalysis {
 
     private record MethodKey(String owner, String name, String descriptor) {}
     private record FieldKey(String owner, String name) {}
-    private record Analysis(DeathControlFlow flow, Frame<SourceValue>[] frames) {}
+    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {}
 
     private SyncedShieldAnalysis(Map<String, byte[]> hierarchy) {
         for (var bytes : hierarchy.values()) {
@@ -62,7 +63,7 @@ public final class SyncedShieldAnalysis {
         return Map.of("owner", storage.owner.replace('/', '.'), "field", storage.name);
     }
 
-    private FieldKey getterStorage(MethodNode method) {
+    private @Nullable FieldKey getterStorage(MethodNode method) {
         if ((method.access & Opcodes.ACC_STATIC) != 0 || !method.desc.equals("()F")) return null;
         var code = Arrays.stream(method.instructions.toArray()).filter(instruction -> instruction.getOpcode() >= 0).toList();
         if (code.size() != 7 || !(code.get(0) instanceof VarInsnNode self) || self.var != 0
@@ -106,13 +107,13 @@ public final class SyncedShieldAnalysis {
     }
 
     private Analysis analyze(String owner, MethodNode method) throws AnalyzerException {
-        var frames = new AtomicReference<Frame<SourceValue>[]>();
+        var frames = new AtomicReference<@Nullable Frame<SourceValue>[]>();
         var flow = new DeathControlFlow(method, instruction -> terminalCall(instruction, method, frames.get()));
         frames.set(flow.analyze(owner));
         return new Analysis(flow, frames.get());
     }
 
-    private boolean terminalCall(AbstractInsnNode instruction, MethodNode method, Frame<SourceValue>[] frames) {
+    private boolean terminalCall(AbstractInsnNode instruction, MethodNode method, @Nullable Frame<SourceValue>[] frames) {
         if (!(instruction instanceof MethodInsnNode call) || !call.desc.endsWith(")V")
                 || call.getOpcode() == Opcodes.INVOKESTATIC) return false;
         if (!call.owner.equals("net/minecraft/world/entity/Entity") && !classes.containsKey(call.owner)) return false;
@@ -134,7 +135,7 @@ public final class SyncedShieldAnalysis {
         return previous instanceof VarInsnNode self && self.getOpcode() == Opcodes.ALOAD && self.var == 0;
     }
 
-    private MethodKey resolve(MethodInsnNode call) {
+    private @Nullable MethodKey resolve(MethodInsnNode call) {
         var owner = classes.get(call.owner);
         if (owner != null && call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
             boolean privateMethod = owner.methods.stream().anyMatch(method -> method.name.equals(call.name)
@@ -194,7 +195,7 @@ public final class SyncedShieldAnalysis {
         }
     }
 
-    private FieldKey storageRead(SourceValue value, MethodNode method, Frame<SourceValue>[] frames,
+    private @Nullable FieldKey storageRead(SourceValue value, MethodNode method, @Nullable Frame<SourceValue>[] frames,
                                  Set<AbstractInsnNode> visited) {
         if (value.insns.size() != 1) return null;
         var source = value.insns.iterator().next();

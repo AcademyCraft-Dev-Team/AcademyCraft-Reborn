@@ -11,7 +11,11 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.level.block.Block;
@@ -53,8 +57,31 @@ public final class ImaginaryDistrictExplosionGameTests {
         event.registerTest(ID, new Instance(data));
     }
 
+    private static void verifyLaboratory(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        var phased = org.academy.internal.common.world.level.block.Blocks.PHASED_IRON.get();
+        helper.assertTrue(pickaxe.isCorrectToolForDrops(phased.defaultBlockState()), "Phase iron must be mineable");
+        var laboratory = org.academy.internal.common.world.level.block.Blocks.BLOCKS.getEntries().stream()
+                .filter(block -> block.getId().getPath().startsWith("laboratory_")).toList();
+        helper.assertValueEqual(laboratory.size(), 9, "Laboratory block count");
+        for (var entry : laboratory) {
+            var block = entry.get();
+            var id = entry.getId();
+            helper.assertTrue(block.asItem() instanceof BlockItem item && item.getBlock() == block, "Missing item for " + id);
+            helper.assertTrue(pickaxe.isCorrectToolForDrops(block.defaultBlockState()), "Wrong tool for " + id);
+            ResourceKey<Recipe<?>> recipe = ResourceKey.create(Registries.RECIPE, id);
+            helper.assertTrue(level.recipeAccess().byKey(recipe).isPresent(), "Missing recipe for " + id);
+            var category = id.getPath().equals("laboratory_metal_trapdoor") ? "redstone" : "building_blocks";
+            var advancement = level.getServer().getAdvancements().get(id.withPrefix("recipes/" + category + "/"));
+            helper.assertTrue(advancement != null && advancement.value().rewards().recipes().contains(recipe),
+                    "Missing recipe unlock for " + id);
+        }
+    }
+
     private static void verify(GameTestHelper helper) {
         var level = helper.getLevel();
+        verifyLaboratory(helper);
         var template = helper.absolutePos(new BlockPos(2, 1, 2));
         var visible = template.above();
         var pool = template.above(2);

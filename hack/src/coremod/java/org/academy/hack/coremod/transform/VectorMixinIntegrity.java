@@ -3,6 +3,7 @@ package org.academy.hack.coremod.transform;
 import net.neoforged.neoforgespi.transformation.ClassProcessor;
 import net.neoforged.neoforgespi.transformation.ClassProcessorIds;
 import net.neoforged.neoforgespi.transformation.ProcessorName;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.Handle;
@@ -29,7 +30,8 @@ final class VectorMixinIntegrity {
 
     private abstract class Processor implements ClassProcessor {
         @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && VectorIntegrityPolicy.protects(context.type().getInternalName());
+            return !context.empty() && (CameraIntegrity.targets(context.type().getInternalName())
+                    || VectorIntegrityPolicy.protects(context.type().getInternalName()));
         }
     }
 
@@ -54,6 +56,12 @@ final class VectorMixinIntegrity {
         @Override public ComputeFlags processClass(TransformationContext context) {
             var baseline = baselines.get(key(context));
             if (baseline == null) return ComputeFlags.NO_REWRITE;
+            if (CameraIntegrity.targets(baseline.name)) {
+                int restored = CameraIntegrity.install(baseline, context.node());
+                if (restored == 0) return ComputeFlags.NO_REWRITE;
+                context.audit("camera-integrity", Integer.toString(restored));
+                return ComputeFlags.COMPUTE_FRAMES;
+            }
             int changed = restore(baseline, context.node(), VectorMixinIntegrity.this::ownedMixin,
                     method -> metadata.find(context.node(), method));
             if (changed == 0) return ComputeFlags.NO_REWRITE;
@@ -76,7 +84,7 @@ final class VectorMixinIntegrity {
     }
 
     static int restore(ClassNode baseline, ClassNode woven, Predicate<String> authorized,
-                       Function<MethodNode, AnnotationNode> metadata) {
+                       Function<MethodNode, @Nullable AnnotationNode> metadata) {
         Map<String, MethodNode> originals = new HashMap<>();
         baseline.methods.forEach(method -> originals.put(method.name + method.desc, method));
         Set<String> denied = new HashSet<>();
@@ -159,7 +167,7 @@ final class VectorMixinIntegrity {
         return changed;
     }
 
-    private static Gate sharedGate(String owner, MethodNode method) {
+    private static @Nullable Gate sharedGate(String owner, MethodNode method) {
         if (method.name.startsWith("<") || method.name.startsWith("academy$unprotected$")) return null;
         if (owner.startsWith("org/academy/internal/common/ability/accelerator/")) return null;
         var parameters = Type.getArgumentTypes(method.desc);
@@ -236,7 +244,7 @@ final class VectorMixinIntegrity {
         return unresolved ? -1 : changed;
     }
 
-    private static AbstractInsnNode previousCode(AbstractInsnNode instruction) {
+    private static @Nullable AbstractInsnNode previousCode(AbstractInsnNode instruction) {
         var previous = instruction.getPrevious();
         while (previous instanceof LineNumberNode || previous instanceof FrameNode) previous = previous.getPrevious();
         return previous;
@@ -286,7 +294,7 @@ final class VectorMixinIntegrity {
         return result;
     }
 
-    private static MethodNode copy(MethodNode source, String name) {
+    static MethodNode copy(MethodNode source, String name) {
         var result = new MethodNode(Opcodes.ASM9, source.access, name, source.desc, source.signature,
                 source.exceptions == null ? null : source.exceptions.toArray(String[]::new));
         source.accept(result);
@@ -346,11 +354,11 @@ final class VectorMixinIntegrity {
         return fields == 1;
     }
 
-    private static String origin(MethodNode method) {
+    private static @Nullable String origin(MethodNode method) {
         return origin(method.visibleAnnotations);
     }
 
-    private static String origin(List<AnnotationNode> annotations) {
+    private static @Nullable String origin(List<AnnotationNode> annotations) {
         if (annotations != null) for (var annotation : annotations) {
             if (!MERGED.equals(annotation.desc)) continue;
             var source = MixinInjectorMetadata.string(annotation, "mixin");

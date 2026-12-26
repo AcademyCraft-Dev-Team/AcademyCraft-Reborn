@@ -1,5 +1,6 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.*;
 
 import java.util.HashSet;
@@ -18,7 +19,8 @@ final class InputMutationIndex {
     }
 
     static void inspect(byte[] bytes, String constants, Set<String> targets) {
-        if (!constants.contains("keyPresses") && !constants.contains("moveVector") && !constants.contains("detached")
+        if (!constants.contains("net/minecraft/client/Camera") && !constants.contains("keyPresses")
+                && !constants.contains("moveVector") && !constants.contains("detached")
                 && !constants.contains("setKeyPresses") && !constants.contains("setMoveVector") && !constants.contains("setDetached")
                 && !constants.contains("clickCount") && !constants.contains("isDown") && !constants.contains("hurtTime")
                 && !constants.contains("setDeltaMovement") && !constants.contains("stopUsingItem")) return;
@@ -26,10 +28,10 @@ final class InputMutationIndex {
         var mixinTargets = new HashSet<String>();
         var writes = new boolean[1];
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
-            @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 if (!descriptor.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
                 return new AnnotationVisitor(Opcodes.ASM9) {
-                    @Override public AnnotationVisitor visitArray(String name) {
+                    @Override public @Nullable AnnotationVisitor visitArray(String name) {
                         if (!name.equals("value") && !name.equals("targets")) return null;
                         return new AnnotationVisitor(Opcodes.ASM9) {
                             @Override public void visit(String ignored, Object value) {
@@ -46,6 +48,7 @@ final class InputMutationIndex {
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
                         if (opcode != Opcodes.PUTFIELD) return;
+                        if (TemporalInputTransformer.cameraField(owner, name)) writes[0] = true;
                         if (name.equals("keyPresses") && descriptor.equals("Lnet/minecraft/world/entity/player/Input;")
                                 || name.equals("moveVector") && descriptor.equals("Lnet/minecraft/world/phys/Vec2;")
                                 || (name.equals("clickCount") || name.equals("hurtTime")) && descriptor.equals("I")
@@ -59,7 +62,7 @@ final class InputMutationIndex {
                             writes[0] = true;
                     }
 
-                    @Override public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                    @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                         if (!descriptor.equals("Lorg/spongepowered/asm/mixin/gen/Accessor;")) return null;
                         if (Set.of("setKeyPresses", "setMoveVector", "setDetached").contains(name)) writes[0] = true;
                         return new AnnotationVisitor(Opcodes.ASM9) {

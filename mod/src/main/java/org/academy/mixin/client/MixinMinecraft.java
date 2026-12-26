@@ -1,27 +1,33 @@
 package org.academy.mixin.client;
 
-import org.academy.internal.client.structure.NativeStructureMiningClient;
-import org.academy.internal.client.sublevel.SubLevelClientInteraction;
-import org.spongepowered.asm.mixin.Shadow;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.common.NeoForge;
+import org.academy.AcademyCraftClient;
+import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.vanilla.MainLoopEvent;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.internal.client.ability.AbilityAttackInput;
 import org.academy.internal.client.ability.ActionReplay;
 import org.academy.internal.client.ability.InputSovereignty;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
+import org.academy.internal.client.structure.NativeStructureClientInteraction;
+import org.academy.internal.client.structure.NativeStructureMiningClient;
+import org.academy.internal.client.sublevel.SubLevelClientInteraction;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.client.time.TemporalClientClocks;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -77,7 +83,7 @@ public abstract class MixinMinecraft {
     @Inject(method = "close", at = @At("HEAD"), require = 0)
     private void close(CallbackInfo ci) {
         VectorReflectionClientRuntime.shutdown();
-        org.academy.AcademyCraftClient.closeClientResources();
+        AcademyCraftClient.closeClientResources();
     }
 
     @Inject(method = "resizeGui", at = @At("TAIL"))
@@ -129,7 +135,7 @@ public abstract class MixinMinecraft {
         for (var key : options.keyHotbarSlots) academy$discardClicks(key);
     }
 
-    @org.spongepowered.asm.mixin.Unique
+    @Unique
     private static void academy$discardClicks(KeyMapping mapping) {
         while (mapping.consumeClick()) {
         }
@@ -137,8 +143,9 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
-                || org.academy.api.client.ability.ClientAddonHooks.blocksWorldInteraction(true)) {
+        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyAttack)
+                || TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
+                || ClientAddonHooks.blocksWorldInteraction(true)) {
             NativeStructureMiningClient.abort((Minecraft) (Object) this);
             cir.setReturnValue(false);
             return;
@@ -154,7 +161,7 @@ public abstract class MixinMinecraft {
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureMining(boolean down, CallbackInfo ci) {
         if (TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
-                || org.academy.api.client.ability.ClientAddonHooks.blocksWorldInteraction(down)) {
+                || ClientAddonHooks.blocksWorldInteraction(down)) {
             NativeStructureMiningClient.abort((Minecraft) (Object) this);
             ci.cancel();
             return;
@@ -168,12 +175,13 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void startUseItem(CallbackInfo ci) {
-        if (NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
+        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyUse)
+                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
             ci.cancel();
             return;
         }
         if (TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
-                || org.academy.api.client.ability.ClientAddonHooks.blocksWorldInteraction(true)) {
+                || ClientAddonHooks.blocksWorldInteraction(true)) {
             ci.cancel();
             return;
         }
@@ -182,11 +190,11 @@ public abstract class MixinMinecraft {
             ci.cancel();
             return;
         }
-        if (org.academy.internal.client.structure.NativeStructureClientInteraction.tryUse(
+        if (NativeStructureClientInteraction.tryUse(
                 (Minecraft) (Object) this)) ci.cancel();
     }
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$tickSubLevelContact(CallbackInfo ci) {
-        org.academy.internal.client.sublevel.SubLevelClientState.tick();
+        SubLevelClientState.tick();
     }
 }

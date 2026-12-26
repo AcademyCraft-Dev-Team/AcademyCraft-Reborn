@@ -1,16 +1,12 @@
 package org.academy.internal.common.ability.teleport.map;
 
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
-import org.academy.internal.common.ability.teleport.chunk.ChunkSwapService;
-import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
@@ -25,18 +21,17 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
+import org.academy.internal.common.ability.teleport.chunk.ChunkSwapService;
+import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
+import org.academy.internal.common.structure.StructureBackendRouter;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class ChunkMapViewService {
@@ -71,8 +66,8 @@ public final class ChunkMapViewService {
 
     private static final class ViewSession {
         private final UUID player;
-        private ResourceKey<Level> dimension;
-        private ChunkLeapRegion region;
+        private @Nullable ResourceKey<Level> dimension;
+        private @Nullable ChunkLeapRegion region;
         private int epoch;
         private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
 
@@ -81,8 +76,8 @@ public final class ChunkMapViewService {
         private final Map<ChunkPos, Long> awaiting = new HashMap<>();
         private long lastEntityTick;
         private long lastStatusTick;
-        private final Map<org.academy.api.common.structure.StructureRef, Integer> structureMarkerIds = new HashMap<>();
-        private final Map<org.academy.api.common.structure.StructureRef, UUID> advertisedStructures = new HashMap<>();
+        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
+        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
         private int nextStructureMarker = Integer.MAX_VALUE;
 
         private ViewSession(UUID player) {
@@ -199,7 +194,7 @@ public final class ChunkMapViewService {
         }
     }
 
-    private static ChunkLeapRegion intersect(ChunkLeapRegion a, ChunkLeapRegion b) {
+    private static @Nullable ChunkLeapRegion intersect(ChunkLeapRegion a, ChunkLeapRegion b) {
         if (!a.dimension().equals(b.dimension())) return null;
         var minX = Math.max(a.minChunkX(), b.minChunkX());
         var minZ = Math.max(a.minChunkZ(), b.minChunkZ());
@@ -266,7 +261,7 @@ public final class ChunkMapViewService {
             }
             return;
         }
-        var deadline = net.minecraft.util.Util.getMillis() + TILE_TIME_BUDGET_MS;
+        var deadline = Util.getMillis() + TILE_TIME_BUDGET_MS;
         var texels = new int[MapTileBuilder.texelCount()];
         var tiles = new ArrayList<ChunkLeapPackets.Tile>();
         var attempts = 0;
@@ -282,7 +277,7 @@ public final class ChunkMapViewService {
 
                 session.awaiting.putIfAbsent(pos, tick);
             }
-            if (net.minecraft.util.Util.getMillis() >= deadline) break;
+            if (Util.getMillis() >= deadline) break;
         }
         if (!tiles.isEmpty()) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.TilesPacket(
@@ -312,7 +307,7 @@ public final class ChunkMapViewService {
         session.advertisedStructures.clear();
         var markerIds = new HashSet<>(markers.stream().map(ChunkLeapPackets.Marker::entityId).toList());
         try {
-            for (var access : org.academy.internal.common.structure.StructureBackendRouter.orientationBackends(level)) {
+            for (var access : StructureBackendRouter.orientationBackends(level)) {
                 var nearby = access.nearby(level, aabb, 256);
                 for (var body : nearby.bodies()) {
                     if (markers.size() >= ChunkLeapPackets.EntitiesPacket.MAX_MARKERS) break;
@@ -328,7 +323,7 @@ public final class ChunkMapViewService {
                     session.advertisedStructures.put(body.reference(), body.runtimeId());
                     markers.add(new ChunkLeapPackets.Marker(markerId, ChunkLeapPackets.CAT_OTHER, -1,
                             (int) Math.floor(center.x), (int) Math.floor(center.z), null,
-                            new org.academy.api.common.ability.program.ProgramStructureReference(body.reference(), body.runtimeId())));
+                            new ProgramStructureReference(body.reference(), body.runtimeId())));
                 }
             }
         } catch (IllegalStateException unavailable) { session.advertisedStructures.clear(); }
@@ -364,7 +359,7 @@ public final class ChunkMapViewService {
     }
 
     public static boolean advertisedStructure(ServerPlayer player,
-            org.academy.api.common.ability.program.ProgramStructureReference target) {
+            ProgramStructureReference target) {
         var session = SESSIONS.get(player.getUUID());
         return session != null && session.dimension != null
                 && session.dimension.identifier().equals(target.reference().dimension())

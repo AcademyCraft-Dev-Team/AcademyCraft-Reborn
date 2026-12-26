@@ -1,30 +1,32 @@
 package org.academy.api.client.ability;
 
-import org.academy.api.common.ability.WingPose;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.gui.widget.WidgetContainer;
+import org.academy.api.common.ability.WingPose;
 import org.academy.api.common.util.DirectionalArea;
 import org.jspecify.annotations.Nullable;
 
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.Supplier;
+import java.util.function.*;
 
 public final class ClientAddonHooks {
+    public interface CameraOverrides {
+        void academy$applyAddonView();
+
+        boolean academy$ignoreViewCollision();
+    }
+
     public interface AddonHudOverlay {
         String id();
 
@@ -51,6 +53,10 @@ public final class ClientAddonHooks {
 
     public static void registerCombatStatus(String region, Supplier<List<String>> provider) {
         COMBAT_STATUS.put(region, provider);
+    }
+
+    public static boolean hasCombatStatus(String region) {
+        return COMBAT_STATUS.containsKey(region);
     }
 
     public static List<String> combatStatus(String region) {
@@ -182,10 +188,10 @@ public final class ClientAddonHooks {
         return HUD_OVERLAYS;
     }
 
-    private static final List<java.util.function.Predicate<Boolean>> INTERACTION_BLOCKERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final List<Predicate<Boolean>> INTERACTION_BLOCKERS = new CopyOnWriteArrayList<>();
 
-    public static void registerWorldInteractionBlocker(java.util.function.Predicate<Boolean> blocker) {
-        INTERACTION_BLOCKERS.add(java.util.Objects.requireNonNull(blocker));
+    public static void registerWorldInteractionBlocker(Predicate<Boolean> blocker) {
+        INTERACTION_BLOCKERS.add(Objects.requireNonNull(blocker));
     }
 
     public static boolean blocksWorldInteraction(boolean attempted) {

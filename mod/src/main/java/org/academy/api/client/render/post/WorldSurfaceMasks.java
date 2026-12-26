@@ -40,9 +40,9 @@ public final class WorldSurfaceMasks {
 
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
     private static List<DirectionalArea> areas = List.of();
-    private static TextureTarget transparent, entities, selected;
-    private static FeatureRenderDispatcher dispatcher;
-    private static RenderBuffers buffers;
+    private static @Nullable TextureTarget transparent, entities, selected;
+    private static @Nullable FeatureRenderDispatcher dispatcher;
+    private static @Nullable RenderBuffers buffers;
     private static @Nullable TranslucentDraw translucent;
     private static boolean ready;
     private static boolean maskPassActive;
@@ -62,15 +62,15 @@ public final class WorldSurfaceMasks {
         return Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView();
     }
 
-    public static TextureTarget transparent() {
+    public static @Nullable TextureTarget transparent() {
         return transparent;
     }
 
-    public static TextureTarget entities() {
+    public static @Nullable TextureTarget entities() {
         return entities;
     }
 
-    public static TextureTarget selected() {
+    public static @Nullable TextureTarget selected() {
         return selected;
     }
 
@@ -214,7 +214,7 @@ public final class WorldSurfaceMasks {
     }
 
     private static void releaseTargets() {
-        for (var target : new TextureTarget[]{transparent, entities, selected})
+        for (var target : new @Nullable TextureTarget[]{transparent, entities, selected})
             if (target != null) target.destroyBuffers();
         transparent = entities = selected = null;
     }

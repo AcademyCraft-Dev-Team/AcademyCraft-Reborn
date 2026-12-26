@@ -4,10 +4,12 @@ import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.ability.AbilityPresentation;
+import org.academy.api.client.ability.program.ProgramEditors;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.academy.api.common.ability.Skill;
 import org.academy.internal.client.ability.ProficiencySkillSettingsClient;
 import org.academy.internal.client.ability.SkillVfxStates;
+import org.academy.internal.client.ability.program.AddonProgramEditors;
 import org.academy.internal.client.animation.ArticulatedLimbDeformer;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.time.TemporalEntityPresentation;
@@ -19,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public final class AcademyPresentation {
-    public static final org.academy.api.client.ability.program.ProgramEditors PROGRAM_EDITORS =
-            new org.academy.internal.client.ability.program.AddonProgramEditors();
+    public static final ProgramEditors PROGRAM_EDITORS =
+            new AddonProgramEditors();
 
     private AcademyPresentation() {}
 

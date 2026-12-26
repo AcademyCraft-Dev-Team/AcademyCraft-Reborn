@@ -1,12 +1,12 @@
 package org.academy.api.server.ability.meltdowner;
 
-import org.academy.AcademyBeamEffects;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.common.structure.upgrade.StructureDropHandler;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyBeamEffects;
+import org.academy.api.common.structure.upgrade.StructureDropHandler;
 import org.jspecify.annotations.Nullable;
 
 public final class BeamMeltEffects {
@@ -26,7 +26,7 @@ public final class BeamMeltEffects {
         AcademyBeamEffects.meltHit(level, target, start, end, radius);
     }
 
-    public static boolean contacts(net.minecraft.world.entity.Entity target, Vec3 start, Vec3 end, float radius) {
+    public static boolean contacts(Entity target, Vec3 start, Vec3 end, float radius) {
         return AcademyBeamEffects.contacts(target, start, end, radius);
     }
 

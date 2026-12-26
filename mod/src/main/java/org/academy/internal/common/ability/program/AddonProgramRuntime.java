@@ -12,18 +12,24 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.compile.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.ability.program.compile.*;
-import org.academy.internal.common.ability.program.registry.*;
+import org.academy.internal.common.ability.program.compile.PrecisionProgramCompilation;
+import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
+import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 public final class AddonProgramRuntime implements ProgramRuntime {
     private record ActiveSession(ProgramVm.Session delegate) implements Session {
@@ -171,7 +177,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer, java.util.function.Predicate<Entity> acceptMore) {
+    public void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer, Predicate<Entity> acceptMore) {
         ProgramProjectionIndex.distant(actor, level, center, inner, outer, acceptMore);
     }
 
@@ -233,7 +239,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
 
     @Override
     public Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
-                      Handlers executors, Frame frame, ProgramActionTransaction transaction, Invocation invocation) {
+                      Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation) {
         return ServerProgramExecution.execute(program, player, category, fuelPerTick, lookup(executors),
                 (ProgramExecutionFrame) frame, transaction, (ProgramInvocationContext) invocation);
     }

@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.program.registry.DeclaredProgramDefin
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmResult;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -278,15 +279,15 @@ class MeltdownerProgramExecutionBridgeTest {
         }
 
         @Override
-        public ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, ProgramDirection planeNormal) {
+        public ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal) {
             return action("cut:" + direction.z() + ":" + (planeNormal == null ? "default" : planeNormal.x()));
         }
 
         @Override
         public ProgramActionTransaction.ProgramAction fireElectronBeam(
-                ProgramWorldPosition origin,
+                @Nullable ProgramWorldPosition origin,
                 ProgramDirection direction,
-                ProgramWorldPosition target,
+                @Nullable ProgramWorldPosition target,
                 float power,
                 boolean destroyBlocks,
                 boolean destroyProjectiles
@@ -297,9 +298,9 @@ class MeltdownerProgramExecutionBridgeTest {
 
         @Override
         public ProgramActionTransaction.ProgramAction fireMiningBeam(
-                ProgramWorldPosition origin,
-                ProgramDirection direction,
-                ProgramWorldPosition target,
+                @Nullable ProgramWorldPosition origin,
+                @Nullable ProgramDirection direction,
+                @Nullable ProgramWorldPosition target,
                 ProgramBlockPosition legacyBlock,
                 float power
         ) {

@@ -1,43 +1,27 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.HitResult;
-import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
-import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
-import org.academy.api.server.ability.SkillAvailability;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
-import org.academy.internal.client.render.vfxgraph.arc.ArcCurveBuilder;
-import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
-import org.academy.internal.common.ability.electromaster.MagneticTargets;
-import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.MagneticSupportPacket;
-import java.util.HashMap;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -55,31 +39,42 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.MouseScrollEvent;
+import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
+import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
+import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.resources.sounds.LoopingPlayerSoundInstance;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.internal.common.ability.electromaster.MagneticMovement;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.server.ability.WorldBlockTargets;
-import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.SkillAvailability;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
+import org.academy.internal.client.render.vfxgraph.arc.ArcCurve;
+import org.academy.internal.client.render.vfxgraph.arc.BlueWhiteArcStyle;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
+import org.academy.internal.common.ability.electromaster.MagneticMovement;
+import org.academy.internal.common.ability.electromaster.MagneticTargets;
+import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.network.MagneticSupportPacket;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -89,10 +84,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public class MagnetManipulation extends Skill {
     static final double MOVE_RANGE = 48.0;
@@ -159,12 +151,12 @@ public class MagnetManipulation extends Skill {
         return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
-    public static boolean isIronRelatedPath(String path) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isIronRelatedPath(path); }
-    public static boolean hasMagneticKeyword(String path) { return org.academy.internal.common.ability.electromaster.MagneticTargets.hasMagneticKeyword(path); }
-    public static boolean isMagneticTagPath(String path) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagneticTagPath(path); }
-    public static boolean isMagnetic(BlockState state) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagnetic(state); }
-    public static boolean isMagnetic(ItemStack stack) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagnetic(stack); }
-    public static boolean isMagnetic(Entity entity) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagnetic(entity); }
+    public static boolean isIronRelatedPath(String path) { return MagneticTargets.isIronRelatedPath(path); }
+    public static boolean hasMagneticKeyword(String path) { return MagneticTargets.hasMagneticKeyword(path); }
+    public static boolean isMagneticTagPath(String path) { return MagneticTargets.isMagneticTagPath(path); }
+    public static boolean isMagnetic(BlockState state) { return MagneticTargets.isMagnetic(state); }
+    public static boolean isMagnetic(ItemStack stack) { return MagneticTargets.isMagnetic(stack); }
+    public static boolean isMagnetic(Entity entity) { return MagneticTargets.isMagnetic(entity); }
 
     @Override
     public void initClient() {
@@ -194,18 +186,18 @@ public class MagnetManipulation extends Skill {
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_LEVITATION,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_SHIFT)),
                 _ -> { if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(MoveStartPacket.PLAYER_TO_TARGET); });
-        org.academy.internal.client.hud.ability.ToggleStatusHud.Companion.registerStateProvider(this,
+        ToggleStatusHud.Companion.registerStateProvider(this,
                 () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getData(AttachmentTypes.MAGNETIC_LEVITATION_REQUESTED));
-        org.academy.internal.client.hud.ability.ToggleStatusHud.Companion.registerDetailProvider(this, () -> {
+        ToggleStatusHud.Companion.registerDetailProvider(this, () -> {
             var player = Minecraft.getInstance().player;
             if (player == null) return "";
             if (player.getData(AttachmentTypes.MAGNETIC_LEVITATION_ACTIVE)) {
-                return net.minecraft.network.chat.Component.translatable("hud.academy.magnetic_field.hovering").getString();
+                return Component.translatable("hud.academy.magnetic_field.hovering").getString();
             }
             if (player.getData(AttachmentTypes.MAGNETIC_LEVITATION_DEGRADED)) {
-                return net.minecraft.network.chat.Component.translatable("hud.academy.magnetic_field.losing_support").getString();
+                return Component.translatable("hud.academy.magnetic_field.losing_support").getString();
             }
-            return net.minecraft.network.chat.Component.translatable("hud.academy.magnetic_field.no_support").getString();
+            return Component.translatable("hud.academy.magnetic_field.no_support").getString();
         });
     }
 
@@ -285,49 +277,79 @@ public class MagnetManipulation extends Skill {
                 if (effect != null) VfxGraphManager.INSTANCE.stop(effect.effect);
             }
 
+            static void emitSupport(CurveEmission out, Vec3 end, float yaw, float width, long seed) {
+                var radians = Math.toRadians(yaw);
+                var right = new Vec3(Math.cos(radians), 0, Math.sin(radians)).scale(width * 0.24);
+                for (var side = -1; side <= 1; side += 2) {
+                    var start = right.scale(side).add(0, 0.18, 0);
+                    var distance = start.distanceTo(end);
+                    if (distance < 1.0E-6) continue;
+                    var segments = Math.max(1, (int) (distance * 1.5));
+                    var points = new ArrayList<Vec3>(segments * 8 + 1);
+                    points.add(start);
+                    var random = new Random(seed + side);
+                    for (var segment = 1; segment <= segments; segment++) {
+                        var next = start.lerp(end, (double) segment / segments);
+                        subdivide(points, points.getLast(), next, 3, 0.42, random);
+                    }
+                    var count = Math.min(points.size(), out.maxPoints());
+                    for (var shell = 0; shell < 2; shell++) {
+                        if (!(out.add() instanceof ArcCurve arc)) return;
+                        BlueWhiteArcStyle.configure(arc, seed + side, 1, shell);
+                        var radius = 0.024f * BlueWhiteArcStyle.widthScale(shell);
+                        for (var i = 0; i < count; i++) {
+                            var point = points.get(Math.round(i * (points.size() - 1f) / (count - 1)));
+                            arc.addPoint((float) point.x, (float) point.y, (float) point.z, radius, 0);
+                        }
+                    }
+                }
+            }
+
+            private static void subdivide(List<Vec3> points, Vec3 start, Vec3 end, int depth,
+                                          double jaggedness, Random random) {
+                if (depth == 0) {
+                    points.add(end);
+                    return;
+                }
+                var delta = end.subtract(start);
+                var direction = new Vec3(random.nextFloat() - 0.5, random.nextFloat() - 0.5,
+                        random.nextFloat() - 0.5).normalize();
+                var sideways = delta.cross(direction);
+                if (sideways.lengthSqr() < 1.0E-6) sideways = new Vec3(1, 0, 0);
+                var offset = delta.length() * jaggedness * (random.nextFloat() - 0.5);
+                var middle = start.lerp(end, 0.5).add(sideways.normalize().scale(offset));
+                subdivide(points, start, middle, depth - 1, jaggedness * 0.5, random);
+                subdivide(points, middle, end, depth - 1, jaggedness * 0.5, random);
+            }
+
             private static final class SupportEffect {
                 final LivingEntity subject;
                 final ActiveEffect effect;
                 Vec3 point;
-                @Nullable Vec3 origin;
                 @Nullable Vec3 end;
-                float smoothedYaw;
+                float yaw;
                 long updated;
 
                 SupportEffect(LivingEntity subject) {
                     this.subject = subject;
                     point = subject.position();
-                    smoothedYaw = subject.getYRot();
                     updated = subject.level().getGameTime();
                     effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/magnetic_levitation_support"),
                             subject.position().toVector3f());
                     effect.setRenderDistance(96);
+                    effect.bindReplaySubject(subject);
                     effect.bindGameTime("time");
-                    effect.bindArcs("paths", (out, _) -> {
-                        if (origin == null || end == null) return;
-                        double yaw = Math.toRadians(smoothedYaw);
-                        var right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)).scale(subject.getBbWidth() * 0.24);
-                        for (int side : new int[]{-1, 1}) {
-                            var start = right.scale(side).add(0, 0.18, 0);
-                            long seed = subject.getId() * 31L + side;
-                            var arc = ArcCurveBuilder.line(out,
-                                    (float) start.x, (float) start.y, (float) start.z,
-                                    (float) end.x, (float) end.y, (float) end.z,
-                                    0.024f * 0.7f, 12, 0.78f, 0.94f, 1f, 0.92f, 1f, seed + 1,
-                                    0, 0, 1.2f, 0.35f, 0.4f);
-                            if (arc != null) {
-                                arc.setNoiseStrength(0.5f);
-                                arc.setDriftSpeed(1.0f);
-                            }
-                        }
+                    effect.bindArcs("paths", (out, time) -> {
+                        if (end == null) return;
+                        var seed = subject.getId() * 31L + (subject.tickCount / 2) * 101L + (int) (time * 18);
+                        emitSupport(out, end, yaw, subject.getBbWidth(), seed);
                     });
                     effect.bindFrame((active, camera, partialTick) -> {
                         if (invalid()) return false;
-                        origin = subject.getPosition(partialTick);
-                        smoothedYaw = Mth.lerp(partialTick, subject.yRotO, subject.getYRot());
-                        var targetEnd = point.subtract(origin);
-                        if (end == null) end = targetEnd;
-                        else end = end.lerp(targetEnd, 0.35);
+                        var phase = TemporalEntityPresentation.samplePhase(subject, partialTick);
+                        var origin = TemporalEntityPresentation.samplePosition(subject, partialTick, phase);
+                        yaw = Mth.rotLerp(phase, subject.yRotO, subject.getYRot());
+                        end = point.subtract(origin);
                         if (end.lengthSqr() > 64 * 64) return false;
                         active.setPosition(origin.toVector3f());
                         active.setCullingSphere(origin.add(point).scale(0.5).toVector3f(), (float) end.length() * 0.5f + 1f);
@@ -360,7 +382,7 @@ public class MagnetManipulation extends Skill {
         private static final String OLD_KEY_NAME_MOVE_START = SkillNames.MAGNET_MANIPULATION + "_move_start";
         private static final String OLD_KEY_NAME_MOVE_STOP = SkillNames.MAGNET_MANIPULATION + "_move_stop";
         public static Config CONFIG = new Config();
-        private static SoundInstance loopSound;
+        private static @Nullable SoundInstance loopSound;
         private static @Nullable PullMode activeMode;
         private static int activeTicks;
 
@@ -404,7 +426,7 @@ public class MagnetManipulation extends Skill {
                 }
 
                 @Override
-                public MagnetManipulation.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -420,7 +442,7 @@ public class MagnetManipulation extends Skill {
         private static final Map<Player, MoveContext> ACTIVE_MOVEMENT = createContextMap();
 
         public static boolean isControllingSelfMovement(ServerPlayer player) {
-            return org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime.isHovering(player);
+            return MagneticFieldRuntime.isHovering(player);
         }
 
         public record Diagnostic(MagneticStructureService.Stage stage,
@@ -440,7 +462,7 @@ public class MagnetManipulation extends Skill {
             }
 
             if (packet.getMode() == PullMode.PLAYER_TO_TARGET) {
-                org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime.toggle(player);
+                MagneticFieldRuntime.toggle(player);
                 return;
             }
             startTargetPull(player);
@@ -454,7 +476,7 @@ public class MagnetManipulation extends Skill {
                 previous.heartbeat = player.level().getServer().getTickCount();
                 return true;
             }
-            if (!org.academy.api.server.ability.SkillAvailability.requestExecution(
+            if (!SkillAvailability.requestExecution(
                     player, Skills.MAGNET_MANIPULATION.get(), false)) return false;
 
             var context = new MoveContext(player);
@@ -539,7 +561,7 @@ public class MagnetManipulation extends Skill {
                     || player.isPassenger()
                     || !player.level().dimension().equals(dimension)
                     || !skill.isEnabled(player)
-                    || !org.academy.api.server.ability.SkillAvailability.requestExecution(player, skill, true)) {
+                    || !SkillAvailability.requestExecution(player, skill, true)) {
                 end();
                 return;
             }
@@ -587,18 +609,18 @@ public class MagnetManipulation extends Skill {
             var destination = player.getEyePosition().add(look.scale(holdDistance));
             var targetOrigin = controlledTarget.getBoundingBox().getCenter();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullRange(skillMilestone()));
+                    MagneticFieldTuning.targetPullRange(skillMilestone()));
             if (controlledTarget.level() != level() || player.distanceToSqr(controlledTarget) > range * range
-                    || !org.academy.internal.common.entitycontrol.EntityMotionGuard.canApplyMotionFrom(player, controlledTarget)) return false;
+                    || !EntityMotionGuard.canApplyMotionFrom(player, controlledTarget)) return false;
             var velocity = calculatePullVelocity(
                     controlledTarget.getDeltaMovement(),
                     targetOrigin,
                     destination,
                     look,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullSpeed(skillMilestone()),
+                    MagneticFieldTuning.targetPullSpeed(skillMilestone()),
                     TARGET_STOP_DISTANCE
             );
-            org.academy.internal.common.entitycontrol.EntityMotionGuard.runWithMotionSource(player,
+            EntityMotionGuard.runWithMotionSource(player,
                     () -> controlledTarget.setDeltaMovement(velocity));
             controlledTarget.syncVelocity = true;
             controlledTarget.resetFallDistance();
@@ -621,9 +643,9 @@ public class MagnetManipulation extends Skill {
             var destination = player.getEyePosition().add(look.scale(holdDistance));
             var milestone = skillMilestone();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullRange(milestone));
+                    MagneticFieldTuning.targetPullRange(milestone));
             var alive = session.tick(player, destination, look,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullSpeed(milestone),
+                    MagneticFieldTuning.targetPullSpeed(milestone),
                     TARGET_STOP_DISTANCE, range, milestone);
             if (!alive) structure = null;
             return alive;
@@ -642,7 +664,7 @@ public class MagnetManipulation extends Skill {
             if (look.lengthSqr() <= 1.0e-6) return null;
             look = look.normalize();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullRange(skillMilestone()));
+                    MagneticFieldTuning.targetPullRange(skillMilestone()));
             var end = eye.add(look.scale(range));
             var blockHit = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER);
             var rayEnd = blockHit.hit() ? blockHit.position() : end;

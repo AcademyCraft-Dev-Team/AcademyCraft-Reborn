@@ -2,6 +2,9 @@ package org.academy.api.server.entity;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 
 public final class EntityVitalTransfers {
     private EntityVitalTransfers() {}
@@ -18,10 +21,10 @@ public final class EntityVitalTransfers {
         Scope begin(LivingEntity subject, ServerLevel destination);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityVitalTransfers already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

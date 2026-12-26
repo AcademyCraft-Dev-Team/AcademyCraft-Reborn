@@ -1,18 +1,16 @@
 package org.academy.api.common.geometry;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.shapes.*;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.BitSet;
-import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.*;
 
 public final class MaterialGrid {
     public static final int SIZE = 16;
@@ -25,12 +23,12 @@ public final class MaterialGrid {
         return words.length <= 64 ? DataResult.success(new MaterialGrid(BitSet.valueOf(words)))
                 : DataResult.error(() -> "Material grid exceeds 4096 cells");
     }, grid -> Arrays.stream(grid.bits.toLongArray()));
-    private static final Codec<MaterialGrid> HEATED = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
+    private static final Codec<MaterialGrid> HEATED = RecordCodecBuilder.create(i -> i.group(
             OCCUPANCY.fieldOf("solid").forGetter(g -> g),
             MaterialHeat.codec(OCCUPANCY).fieldOf("heat").forGetter(MaterialGrid::heat)).apply(i, MaterialGrid::withHeat));
     public static final Codec<MaterialGrid> CODEC = Codec.either(OCCUPANCY, HEATED).xmap(
             e -> e.map(g -> g, g -> g), g -> g.heat.patches().isEmpty()
-                    ? com.mojang.datafixers.util.Either.left(g) : com.mojang.datafixers.util.Either.right(g));
+                    ? Either.left(g) : Either.right(g));
 
     static {
         var filled = new BitSet(VOLUME);
@@ -41,17 +39,17 @@ public final class MaterialGrid {
     private final BitSet bits;
     private final int count;
     private final MaterialHeat heat;
-    private volatile VoxelShape shape;
-    private volatile List<Face> faces;
+    private volatile @Nullable VoxelShape shape;
+    private volatile @Nullable List<Face> faces;
     private record ThermalMesh(MaterialGrid original, List<Face> faces) {}
-    private volatile ThermalMesh thermalMesh;
-    private volatile List<MaterialGrid> components;
+    private volatile @Nullable ThermalMesh thermalMesh;
+    private volatile @Nullable List<MaterialGrid> components;
     private record Sweep(Vec3 radius, VoxelShape shape) {}
-    private volatile Sweep sweep;
-    private volatile Sweep blockSweep;
+    private volatile @Nullable Sweep sweep;
+    private volatile @Nullable Sweep blockSweep;
     private record Bore(Vec3 start, Vec3 end, double radius, AABB bounds, MaterialGrid original, MaterialGrid footprint,
-                        AxisBore axis) {}
-    private volatile Bore bore;
+                        @Nullable AxisBore axis) {}
+    private volatile @Nullable Bore bore;
 
     private MaterialGrid(BitSet bits) {
         this(bits, MaterialHeat.COLD);
@@ -83,7 +81,7 @@ public final class MaterialGrid {
     private static final ThreadLocal<LinkedHashMap<AxisBore, MaterialGrid>> AXIS_MASKS =
             ThreadLocal.withInitial(LinkedHashMap::new);
 
-    private static AxisBore axisBore(Vec3 start, Vec3 end, double radius) {
+    private static @Nullable AxisBore axisBore(Vec3 start, Vec3 end, double radius) {
         int axis;
         if (start.x == end.x && start.z == end.z && spansUnit(start.y, end.y)) axis = 1;
         else if (start.y == end.y && start.z == end.z && spansUnit(start.x, end.x)) axis = 0;
@@ -430,10 +428,10 @@ public final class MaterialGrid {
         if (cached != null) return cached;
         if (count == 0) return Shapes.empty();
         if (count == VOLUME) return Shapes.block();
-        var voxels = new net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape(SIZE, SIZE, SIZE);
+        var voxels = new BitSetDiscreteVoxelShape(SIZE, SIZE, SIZE);
         for (int i = bits.nextSetBit(0); i >= 0; i = bits.nextSetBit(i+1))
             voxels.fill(i & 15, i >> 4 & 15, i >> 8);
-        return shape = new net.minecraft.world.phys.shapes.CubeVoxelShape(voxels);
+        return shape = new CubeVoxelShape(voxels);
     }
 
     public VoxelShape sweptShape(Vec3 radius) {
@@ -443,7 +441,7 @@ public final class MaterialGrid {
         var result = Shapes.empty();
         for (var box : shape().toAabbs()) {
             result = Shapes.joinUnoptimized(result, Shapes.create(box.inflate(radius.x, radius.y, radius.z)),
-                    net.minecraft.world.phys.shapes.BooleanOp.OR);
+                    BooleanOp.OR);
         }
         sweep = new Sweep(radius, result);
         return result;
@@ -452,7 +450,7 @@ public final class MaterialGrid {
     public VoxelShape sweptBlockShape(Vec3 radius) {
         var cached = blockSweep;
         if (cached != null && cached.radius.equals(radius)) return cached.shape;
-        var clipped = Shapes.joinUnoptimized(sweptShape(radius), Shapes.block(), net.minecraft.world.phys.shapes.BooleanOp.AND);
+        var clipped = Shapes.joinUnoptimized(sweptShape(radius), Shapes.block(), BooleanOp.AND);
         blockSweep = new Sweep(radius, clipped);
         return clipped;
     }

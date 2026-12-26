@@ -51,7 +51,7 @@ public final class CommittedDeathNotifications {
     }
 
     static final class Dispatcher {
-        private final ThreadLocal<Attempt> active = new ThreadLocal<>();
+        private final ThreadLocal<@Nullable Attempt> active = new ThreadLocal<>();
         volatile boolean enhanced;
 
         void run(Object target, Object source, Runnable original, BooleanSupplier committed, Runnable notify) {

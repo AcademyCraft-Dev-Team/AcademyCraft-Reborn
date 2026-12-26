@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -84,7 +85,7 @@ public final class VectorEnvironmentalFeedbackController {
 
     static Optional<EnvironmentalFeedbackOrigin> originFromSource(
             AABB defenderBounds,
-            Vec3 sourcePosition,
+            @Nullable Vec3 sourcePosition,
             boolean downwardFallback
     ) {
         if (defenderBounds == null || !isFinite(sourcePosition)) return Optional.empty();
@@ -230,7 +231,7 @@ public final class VectorEnvironmentalFeedbackController {
         return Double.isFinite(distance) ? center.add(direction.scale(distance)) : center;
     }
 
-    private static boolean isFinite(Vec3 value) {
+    private static boolean isFinite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)
@@ -252,7 +253,7 @@ public final class VectorEnvironmentalFeedbackController {
             this.floorBiased = floorBiased;
         }
 
-        private static EnvironmentKind fromDamageType(String damageTypeId) {
+        private static @Nullable EnvironmentKind fromDamageType(String damageTypeId) {
             if (damageTypeId == null) return null;
             return switch (damageTypeId.toLowerCase(Locale.ROOT)) {
                 case "lava", "minecraft:lava" -> LAVA;
@@ -315,6 +316,6 @@ public final class VectorEnvironmentalFeedbackController {
         private long lastVisualTick = Long.MIN_VALUE;
         private long lastSoundTick = Long.MIN_VALUE;
         private long lastOriginTick = Long.MIN_VALUE;
-        private EnvironmentalFeedbackOrigin lastOrigin;
+        private @Nullable EnvironmentalFeedbackOrigin lastOrigin;
     }
 }

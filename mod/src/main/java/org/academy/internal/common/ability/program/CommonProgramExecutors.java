@@ -1,26 +1,10 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ArithmeticOperator;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ComparisonOperator;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.NumericKind;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.academy.internal.common.ability.program.AbilityProgramTriggerRuntime;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramDebugFormatter;
-import org.academy.internal.common.ability.program.ProgramEntityDataQuery;
-import org.academy.internal.common.ability.program.ProgramExecutionFrame;
-import org.academy.internal.common.ability.program.ProgramInvocationContext;
-import org.academy.internal.common.ability.program.ProgramVmContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -31,40 +15,26 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramInputView;
-import org.academy.api.common.ability.program.ProgramNodeStep;
-import org.academy.api.common.ability.program.ProgramNumericMath;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramTextOperations;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueType;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import net.minecraft.world.level.block.state.BlockState;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ArithmeticOperator;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ComparisonOperator;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.NumericKind;
+import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.server.ability.HostileTargets;
-import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Comparator;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.Locale;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public final class CommonProgramExecutors implements ProgramExecutorLookup {
     public static final CommonProgramExecutors INSTANCE = new CommonProgramExecutors();
@@ -783,10 +753,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_VALID, (context, _, inputs) ->
                 filterStructures(context, inputs, resolver(context)::isStructureValid));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS,
-                (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Blocks configuration, ProgramInputView inputs) ->
+                (ProgramVmContext context, ProgramStructureFilters.Blocks configuration, ProgramInputView inputs) ->
                         filterStructures(context, inputs, reference -> resolver(context).structureContents(reference).filter(configuration::matches).isPresent()));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
-                (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Source configuration, ProgramInputView inputs) ->
+                (ProgramVmContext context, ProgramStructureFilters.Source configuration, ProgramInputView inputs) ->
                         filterStructures(context, inputs, reference -> resolver(context).structureSource(reference).filter(configuration::matches).isPresent()));
         for (var id : List.of(CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.NEAREST_STRUCTURE)) {
             put(result, id, (context, _, inputs) -> {
@@ -869,7 +839,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  ProgramInputView inputs) -> {
                     var targets = resolver(context);
                     var range = targets.caster() instanceof ServerPlayer player
-                            ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                            ? (ProgramSpacePolicy.canProject(player)
                                     ? ProjectedQuery.RAY_LIMIT
                                     : ProgramReach.query(player).resolve().maximumRadius())
                             : 32.0;
@@ -916,7 +886,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             var reference = raw(inputs, "reference", ProgramValueTypes.ENTITY_REFERENCE);
             return filterEntities(context, inputs, entity -> entity instanceof Entity value
                     && reference instanceof Entity target
-                    && org.academy.api.server.ability.ServerAddonHooks.areAllied(value, target));
+                    && ServerAddonHooks.areAllied(value, target));
         });
         put(result, CommonProgramNodeIds.FILTER_ENTITY_HOSTILE_TO, (context, _, inputs) -> {
             var reference = raw(inputs, "reference", ProgramValueTypes.ENTITY_REFERENCE);
@@ -1012,10 +982,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     private static boolean isHostileTo(
             LivingEntity entity,
             LivingEntity target,
-            Object damageAttacker
+            @Nullable Object damageAttacker
     ) {
         return entity != target
-                && !org.academy.api.server.ability.ServerAddonHooks.areAllied(entity, target)
+                && !ServerAddonHooks.areAllied(entity, target)
                 && (HostileTargets.isMarked(target, entity) || entity == damageAttacker
                 || entity instanceof Mob mob && (mob.getTarget() == target || mob.canAttack(target))
                 || entity.getLastHurtByMob() == target);
@@ -1106,7 +1076,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     record MeasuredPoint(Object value, double distance) {}
                     var values = collection(inputs, "values", domain).stream()
                             .map(value -> new MeasuredPoint(value, pointDistanceSquared(context, origin, value)))
-                            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                            .collect(Collectors.toCollection(ArrayList::new));
                     var comparator = Comparator.comparingDouble(MeasuredPoint::distance);
                     if (configuration.order().reversed()) comparator = comparator.reversed();
                     values.sort(comparator);
@@ -1349,7 +1319,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         return matchesBlockState(chunk.getBlockState(blockPosition), selectors);
     }
 
-    private static boolean matchesBlockState(net.minecraft.world.level.block.state.BlockState state, List<String> selectors) {
+    private static boolean matchesBlockState(BlockState state, List<String> selectors) {
         var blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var selector : selectors) {
             if (selector.startsWith("#")) {
@@ -1653,7 +1623,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
 
     private static int compareNumeric(
             ProgramInputView inputs,
-            CommonProgramNodeCatalog.NumericKind kind
+            NumericKind kind
     ) {
         return switch (kind) {
             case INTEGER -> Integer.compare(integer(inputs, "left"), integer(inputs, "right"));
@@ -1732,7 +1702,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         };
     }
 
-    private static int checkedInteger(java.util.function.IntSupplier operation) {
+    private static int checkedInteger(IntSupplier operation) {
         try {
             return operation.getAsInt();
         } catch (ArithmeticException overflow) {

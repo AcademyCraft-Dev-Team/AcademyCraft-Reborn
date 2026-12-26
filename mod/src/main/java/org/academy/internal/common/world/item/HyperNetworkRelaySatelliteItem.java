@@ -16,6 +16,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.renderer.item.RelaySatelliteItemRenderer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -80,7 +81,7 @@ public final class HyperNetworkRelaySatelliteItem extends Item implements GeoIte
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
         consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
+            private @Nullable GeoItemRenderer<?> renderer;
 
             @Override
             public GeoItemRenderer<?> getGeoItemRenderer() {

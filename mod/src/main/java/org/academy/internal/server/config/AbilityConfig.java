@@ -1,6 +1,7 @@
 package org.academy.internal.server.config;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.TypeAdapter;
@@ -9,6 +10,7 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.AbilitySettings;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.electromaster.LevitationTuning;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
@@ -16,8 +18,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
-public class AbilityConfig implements org.academy.api.server.ability.AbilitySettings {
+public class AbilityConfig implements AbilitySettings {
     public static final String KEY = "ability";
 
     private static final String UNCATEGORIZED = "uncategorized";
@@ -68,14 +72,14 @@ public class AbilityConfig implements org.academy.api.server.ability.AbilitySett
         return Map.entry(skill, category);
     }
 
-    private static final java.util.Set<String> EXTENSIONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<String> EXTENSIONS = ConcurrentHashMap.newKeySet();
     private final transient JsonObject extensions = new JsonObject();
 
     public static void registerExtension(String key) {
         EXTENSIONS.add(key);
     }
 
-    public <T> T extension(String key, Class<T> type, java.util.function.Supplier<T> defaults) {
+    public <T> T extension(String key, Class<T> type, Supplier<T> defaults) {
         if (!EXTENSIONS.contains(key)) throw new IllegalArgumentException(key);
         var gson = new Gson();
         if (!extensions.has(key)) extensions.add(key, gson.toJsonTree(defaults.get()));
@@ -83,13 +87,13 @@ public class AbilityConfig implements org.academy.api.server.ability.AbilitySett
         return value == null ? defaults.get() : value;
     }
 
-    public SkillSettings skillSettings(String skillId) {
+    public @Nullable SkillSettings skillSettings(@Nullable String skillId) {
         if (skillId == null) return null;
         var settings = findSkill(skillId);
         return settings != null ? settings : findSkill(LEGACY_SKILL_IDS.get(skillId));
     }
 
-    private @Nullable SkillSettings findSkill(String skillId) {
+    private @Nullable SkillSettings findSkill(@Nullable String skillId) {
         if (skillId == null) return null;
         for (var group : skills.values()) {
             var settings = group.get(skillId);
@@ -379,9 +383,15 @@ public class AbilityConfig implements org.academy.api.server.ability.AbilitySett
                         throws IOException {
                     var element = JsonParser.parseReader(in);
 
-                    if (element.isJsonObject() && element.getAsJsonObject().has("skills")
-                            && element.getAsJsonObject().get("skills").isJsonObject()) {
-                        regroupFlatSkills(element.getAsJsonObject());
+                    if (element.isJsonObject()) {
+                        var root = element.getAsJsonObject();
+                        for (var key : List.of("skills", "aeromanip", "electromaster", "proficiency")) {
+                            if (root.has(key) && root.get(key).isJsonNull()) root.remove(key);
+                        }
+                        if (root.has("skills") && root.get("skills").isJsonObject()) {
+                            regroupFlatSkills(root);
+                            removeNullSettings(root.getAsJsonObject("skills"));
+                        }
                     }
                     var config = delegate.fromJsonTree(element);
                     if (config != null) {
@@ -471,6 +481,14 @@ public class AbilityConfig implements org.academy.api.server.ability.AbilitySett
             if (!settings.booleanMap.isEmpty()) json.add("booleanMap", gson.toJsonTree(settings.booleanMap));
             if (!settings.floatMap.isEmpty()) json.add("floatMap", gson.toJsonTree(settings.floatMap));
             return json;
+        }
+
+        private static void removeNullSettings(JsonObject settings) {
+            var values = settings.asMap().values();
+            values.removeIf(JsonElement::isJsonNull);
+            for (var value : values) {
+                if (value.isJsonObject()) removeNullSettings(value.getAsJsonObject());
+            }
         }
 
         private static void regroupFlatSkills(JsonObject root) {
