@@ -21,6 +21,7 @@ jobs:
             platform: windows-x86_64
             target: x86_64-pc-windows-msvc
           - runner: macos-15
+            retry_runner: macos-15-intel
             platform: macos-aarch64
             target: aarch64-apple-darwin
           - runner: macos-15-intel
@@ -32,7 +33,8 @@ jobs:
           - runner: ubuntu-latest
             platform: android-aarch64
             target: aarch64-linux-android
-    runs-on: ${{ matrix.runner }}
+    # Cargo and CMake target the requested architecture even when a retry uses an Intel Mac.
+    runs-on: ${{ github.run_attempt != '1' && matrix.retry_runner || matrix.runner }}
     steps:
       - &checkout
         uses: actions/checkout@v7
@@ -74,6 +76,14 @@ jobs:
         if: steps.bundle.outputs.cache-hit != 'true'
         shell: bash
         run: bash .github/scripts/retry-network.sh bash gradlew :native:prepareNativePhysics :native:prepareAcademyMsdfgen -PacademyNativePlatform=${{ matrix.platform }} -PacademyCargoOffline=true
+      - name: Verify macOS ARM64 libraries
+        if: matrix.platform == 'macos-aarch64'
+        shell: bash
+        working-directory: native/build/generated/native-resources/academy
+        run: |
+          /usr/bin/base64 -D < native_physics/macos-aarch64/libacademy_physics.dylib.b64 > "$RUNNER_TEMP/libacademy_physics.dylib"
+          lipo "$RUNNER_TEMP/libacademy_physics.dylib" -verify_arch arm64
+          lipo msdfgen/macos-aarch64/libacademy_msdfgen.dylib -verify_arch arm64
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.platform }}
