@@ -140,7 +140,7 @@ public final class PlayerControlClientState {
             float maxCp
     ) {
         if (!matches(requestedSession, requestedRevision)) return;
-        struggle = Mth.clamp(requestedStruggle, 0, 100);
+        struggle = Math.clamp(requestedStruggle, 0, 100);
         controllerCp = Math.max(0.0f, cp);
         controllerMaxCp = Math.max(0.0f, maxCp);
     }
@@ -241,7 +241,7 @@ public final class PlayerControlClientState {
         }
         if (!isController()) return false;
         virtualYaw = Mth.wrapDegrees(virtualYaw + (float) yawDelta * 0.15f);
-        virtualPitch = Mth.clamp(virtualPitch + (float) pitchDelta * 0.15f, -90.0f, 90.0f);
+        virtualPitch = Math.clamp(virtualPitch + (float) pitchDelta * 0.15f, -90.0f, 90.0f);
         return true;
     }
 

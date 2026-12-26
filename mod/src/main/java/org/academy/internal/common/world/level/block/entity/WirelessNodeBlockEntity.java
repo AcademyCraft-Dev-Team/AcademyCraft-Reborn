@@ -2,14 +2,13 @@ package org.academy.internal.common.world.level.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.AnimationState;
@@ -210,7 +209,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     @Override
     public void setEnergyStored(int energy) {
         var oldEnergy = energyStored;
-        energyStored = Mth.clamp(energy, 0, getMaxEnergyStorage());
+        energyStored = Math.clamp(energy, 0, getMaxEnergyStorage());
         if (oldEnergy != energyStored) {
             markEnergyChanged();
         }
@@ -308,7 +307,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         super.loadAdditional(input);
         items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, items);
-        energyStored = Mth.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
+        energyStored = Math.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
         connectedUsersCount = Math.max(0, input.getIntOr("connected_users_count", 0));
         maxConnectedUsers = Math.max(0, input.getIntOr("max_connected_users", 0));
         radius = Math.max(0, input.getIntOr("radius", 0));
@@ -377,7 +376,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         return saveWithoutMetadata(registries);
     }
 

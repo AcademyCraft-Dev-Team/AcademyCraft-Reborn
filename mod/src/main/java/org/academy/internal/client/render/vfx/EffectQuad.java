@@ -14,7 +14,7 @@ import java.util.List;
 
 record EffectQuad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, Vector4f color) {
     static RenderType textured(String name, Identifier texture) {
-        return RenderType.create(name, RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
+        return RenderType.create(name, RenderSetup.nonOitBuilder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                 .withTexture("Sampler0", texture).sortOnUpload().createRenderSetup());
     }
 

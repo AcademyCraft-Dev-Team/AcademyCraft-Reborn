@@ -2,7 +2,6 @@ package org.academy.api.client.gui.widget
 
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.MeasureSpec
@@ -300,7 +299,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
 
         val finalScale = min(scaleX, scaleY)
 
-        return Mth.clamp(finalScale, 0.0f, 1.0f)
+        return Math.clamp(finalScale, 0.0f, 1.0f)
     }
 
     private fun ensureMeasured(text: CharSequence) {

@@ -9,6 +9,12 @@ plugins {
 
 subprojects {
     repositories {
+        mavenLocal {
+            content {
+                includeModule("org.academy", "misaka-network")
+                includeModule("dev.vitrail", "vitrail")
+            }
+        }
         maven {
             name = "AC Dev Team's maven"
             setUrl("https://raw.githubusercontent.com/AcademyCraft-Dev-Team/maven-repo/master/")

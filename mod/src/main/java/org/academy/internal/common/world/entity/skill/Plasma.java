@@ -266,7 +266,7 @@ public class Plasma extends RenderOnlyEntity {
     }
 
     public void setGatherProgress(float progress) {
-        entityData.set(GATHER_PROGRESS, Mth.clamp(progress, 0.0f, 1.0f));
+        entityData.set(GATHER_PROGRESS, Math.clamp(progress, 0.0f, 1.0f));
     }
 
     public boolean isLaunched() {

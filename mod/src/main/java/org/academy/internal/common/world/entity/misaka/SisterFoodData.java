@@ -1,7 +1,6 @@
 package org.academy.internal.common.world.entity.misaka;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -22,11 +21,11 @@ public final class SisterFoodData {
     }
 
     public void setFoodLevel(int foodLevel) {
-        this.foodLevel = Mth.clamp(foodLevel, 0, 20);
+        this.foodLevel = Math.clamp(foodLevel, 0, 20);
     }
 
     public void setSaturation(float saturationLevel) {
-        this.saturationLevel = Mth.clamp(saturationLevel, 0.0f, foodLevel);
+        this.saturationLevel = Math.clamp(saturationLevel, 0.0f, foodLevel);
     }
 
     public boolean needsFood() {

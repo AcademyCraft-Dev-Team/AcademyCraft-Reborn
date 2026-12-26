@@ -1,14 +1,12 @@
 package org.academy.internal.client.app.music.backend
 
-import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import org.academy.AcademyCraft
+import org.academy.api.client.gui.texture.ImageTextureProvider
 import org.academy.internal.common.music.provider.MusicIoExecutor
 import org.academy.api.client.gui.state.UiState
 import org.academy.internal.client.app.music.netease.NeteaseMusicService
-import java.io.ByteArrayInputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 
@@ -45,10 +43,8 @@ object AccountAvatarCache {
 
     private fun registerTexture(key: String, bytes: ByteArray) {
         runCatching {
-            val image = NativeImage.read(ByteArrayInputStream(bytes))
-            val texture = DynamicTexture({ "academy_music_avatar_$key" }, image)
             val location = AcademyCraft.academy("music_avatar/$key")
-            Minecraft.getInstance().textureManager.register(location, texture)
+            Minecraft.getInstance().textureManager.registerProvider(location, ImageTextureProvider(bytes))
             textures[key] = location
             textureState.value += 1
         }.onFailure {

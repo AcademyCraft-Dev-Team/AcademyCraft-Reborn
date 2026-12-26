@@ -1,7 +1,7 @@
 package org.academy.addon.registry;
 
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -18,7 +18,7 @@ public final class AddonBlocks {
                     DarkmatterConfigurableBlock::new,
                     () -> BlockBehaviour.Properties.of()
                             .strength(5.0f, 30.0f)
-                            .sound(SoundType.AMETHYST)
+                            .sound(BlockSoundSets.AMETHYST_BLOCK)
             );
 
     private AddonBlocks() {

@@ -233,7 +233,7 @@ public final class ImpressionRidingManager {
                 forward,
                 strafe,
                 Mth.wrapDegrees(rider.getYRot()),
-                Mth.clamp(rider.getXRot(), -90.0f, 90.0f),
+                Math.clamp(rider.getXRot(), -90.0f, 90.0f),
                 input.jump(),
                 false,
                 input.sprint(),
@@ -304,7 +304,7 @@ public final class ImpressionRidingManager {
     private static double verticalInput(PlayerControlFrame frame) {
         if (frame.mode() == PlayerMovementMode.FLY) {
             if (frame.jump()) return 1.0;
-            return Mth.clamp(
+            return Math.clamp(
                     Vec3.directionFromRotation(frame.pitch(), frame.yaw()).y * frame.forward(),
                     -1.0,
                     1.0

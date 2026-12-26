@@ -123,12 +123,12 @@ public final class VectorAccelSonicRingVfx {
                 if (localAge < 0.0f) continue;
 
 
-                float t = Mth.clamp(localAge / ring.durationTicks, 0.0f, 1.0f);
+                float t = Math.clamp(localAge / ring.durationTicks, 0.0f, 1.0f);
 
                 float expand = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
                 float radius = Mth.lerp(expand, ring.startRadius, ring.endRadius);
                 float alpha = (t < 0.12f ? (t / 0.12f) : (1.0f - (t - 0.12f) / 0.88f));
-                alpha = Mth.clamp(alpha * alpha, 0.0f, 1.0f);
+                alpha = Math.clamp(alpha * alpha, 0.0f, 1.0f);
                 if (alpha <= 0.008f) continue;
 
                 Vector3f center = new Vector3f((float) ring.center.x, (float) ring.center.y, (float) ring.center.z);

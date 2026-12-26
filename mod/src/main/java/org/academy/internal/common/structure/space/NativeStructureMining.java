@@ -127,9 +127,9 @@ public final class NativeStructureMining {
                     }
                     drops.publish();
                     var center = hit.pose().localToWorldPoint(Vec3.atCenterOf(position));
-                    var sound = adjusted.getSoundType(storage, position, player);
-                    host.playSound(null, center.x, center.y, center.z, sound.getBreakSound(), SoundSource.BLOCKS,
-                            (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
+                    var sound = adjusted.getSounds(storage, position, player);
+                    sound.breakSound().ifPresent(soundEvent -> host.playSound(null, center.x, center.y, center.z, soundEvent.value(), SoundSource.BLOCKS,
+                            (sound.volume() + 1.0F) / 2.0F, sound.pitch() * 0.8F));
                     host.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, adjusted),
                             center.x, center.y, center.z, 24, 0.25, 0.25, 0.25, 0.05);
                     outcome.completed = true;
@@ -266,7 +266,7 @@ public final class NativeStructureMining {
                 var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
                 output.store("before_observation_do_not_restore", ItemStack.OPTIONAL_CODEC, toolBefore);
                 output.store("current", ItemStack.OPTIONAL_CODEC, tool);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode native mining tool: " + reporter.getReport());
+                if (reporter.hasAnyProblems()) throw new IllegalStateException("Cannot encode native mining tool: " + reporter.getReport());
                 result.put("tool", output.buildResult());
             }
             return result;

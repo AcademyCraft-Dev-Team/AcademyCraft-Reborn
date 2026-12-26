@@ -1,6 +1,5 @@
 package org.academy.api.client.gui.animation
 
-import net.minecraft.util.Mth
 import java.util.function.Consumer
 
 open class ValueAnimator protected constructor() : Animator() {
@@ -97,7 +96,7 @@ open class ValueAnimator protected constructor() : Animator() {
             }
         }
 
-        fraction = Mth.clamp(fraction, 0.0f, 1.0f)
+        fraction = Math.clamp(fraction, 0.0f, 1.0f)
 
         val effectiveFraction = if (isReversing) (1.0f - fraction) else fraction
         val interpolatedFraction = interpolator.getInterpolation(effectiveFraction)

@@ -184,7 +184,7 @@ public final class PlayerAttributeRuntime {
 
     public static double trueResistance(LivingEntity player) {
         var attribute = player.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
-        return attribute == null ? 0 : Mth.clamp(attribute.getValue(), 0.0, 8.0);
+        return attribute == null ? 0 : Math.clamp(attribute.getValue(), 0.0, 8.0);
     }
 
     public static void syncTrueResistanceModifier(Player player, Identifier id,

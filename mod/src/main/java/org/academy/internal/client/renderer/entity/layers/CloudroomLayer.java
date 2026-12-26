@@ -31,7 +31,7 @@ public final class CloudroomLayer<S extends LivingEntityRenderState, M extends E
         extends RenderLayer<S, M> {
     public static final ContextKey<Boolean> VISIBLE = new ContextKey<>(academy("cloudroom_visible"));
     private static final Function<Identifier, RenderType> RENDER_TYPES = Util.memoize(texture ->
-            RenderType.create("cloudroom", RenderSetup.builder(Render.RenderPipelines.CLOUDROOM)
+            RenderType.create("cloudroom", RenderSetup.nonOitBuilder(Render.RenderPipelines.CLOUDROOM)
                     .withTexture("Sampler0", texture).sortOnUpload().createRenderSetup()));
     private final LivingEntityRenderer<?, S, M> renderer;
 

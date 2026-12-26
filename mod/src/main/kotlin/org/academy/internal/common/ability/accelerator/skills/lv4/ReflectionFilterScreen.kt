@@ -89,8 +89,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         layout = buildReflectionFilterLayout(width, height, uiFont.width(guideLabel) + 20)
         guide.reset()
         val frame = layout.body?.search
-        searchBox.visible = frame != null
-        searchBox.active = searchBox.visible
+        searchBox.isVisible = frame != null
+        searchBox.active = searchBox.isVisible
         if (frame != null) {
             searchBox.x = frame.x + 5
             searchBox.y = SkillTypography.centerY(frame.y, frame.height, uiFont)
@@ -116,8 +116,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         if (filteredEffects.none { it.id == libraryState.selected }) libraryState.selected = null
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
+        super.extractRenderState(graphics)
         if (!::layout.isInitialized || layout.panel.height < 48 || layout.title.width <= 0) return
         val panel = layout.panel
         SkillChromeDraw.drawTerminalFrame(graphics, panel.x, panel.y, panel.width, panel.height)
@@ -155,7 +157,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         }
         val frame = body.search
         SkillChromeDraw.drawUnderlineInput(graphics, frame.x, frame.y, frame.width, frame.height, searchBox.isFocused)
-        searchBox.extractRenderState(graphics, mouseX, mouseY, a)
+        searchBox.extractRenderState(graphics)
         if (tagPage) {
             renderTags(graphics, body, mouseX, mouseY)
             guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("tags.guide"))

@@ -274,7 +274,7 @@ dependencies {
     compileOnly(libs.curios)
     compat(libs.sodium)
     compileOnly(libs.iris)
-    compat(libs.vitrail)
+    if (isCompat) runtimeOnly(libs.vitrail)
     compat(libs.jei)
 
     apiAndJarJar(libs.misaka)

@@ -1,15 +1,16 @@
 package org.academy.internal.client.ability.teleport;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,7 +41,7 @@ public final class ChunkLeapBlur {
 
     @SubscribeEvent
     public static void register(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(BLUR);
+        event.registerStaticPipeline(BLUR, RenderPassLayouts.COLOR_ONLY);
     }
 
     static boolean capture() {

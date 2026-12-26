@@ -1,7 +1,6 @@
 package org.academy.api.client.gui.widget
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.event.KeyEvent
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.layout.Orientation
@@ -87,12 +86,12 @@ open class SeekBarWidget : ProgressBarWidget() {
         if (orientation == Orientation.HORIZONTAL) {
             val relativeX = mouseX - getAbsoluteX()
             val trackWidth = width
-            val progressX = Mth.clamp(relativeX, 0.0, trackWidth.toDouble())
+            val progressX = Math.clamp(relativeX, 0.0, trackWidth.toDouble())
             ratio = if (trackWidth > 0) progressX / trackWidth else 0.0
         } else {
             val relativeY = mouseY - getAbsoluteY()
             val trackHeight = height
-            val progressY = Mth.clamp(relativeY, 0.0, trackHeight.toDouble())
+            val progressY = Math.clamp(relativeY, 0.0, trackHeight.toDouble())
             ratio = if (trackHeight > 0) 1.0 - (progressY / trackHeight) else 0.0
         }
 

@@ -304,7 +304,7 @@ public final class MagneticSupportQuery {
     private static double clampAxis(double min, double max, double boxMin, double boxMax) {
         if (max < boxMin) return boxMin;
         if (min > boxMax) return boxMax;
-        return Mth.clamp(0.5 * (min + max), boxMin, boxMax);
+        return Math.clamp(0.5 * (min + max), boxMin, boxMax);
     }
 
     /**

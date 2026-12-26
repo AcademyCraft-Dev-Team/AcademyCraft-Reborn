@@ -150,7 +150,7 @@ public final class KinematicPlayerRig {
             boolean skipRightArm,
             boolean skipLeftArm
     ) {
-        float w = Mth.clamp(masterWeight, 0.0f, 1.0f);
+        float w = Math.clamp(masterWeight, 0.0f, 1.0f);
         if (w <= 0.004f) {
             clearBends(model);
             return;
@@ -199,21 +199,21 @@ public final class KinematicPlayerRig {
             boolean skipRightArm,
             boolean skipLeftArm
     ) {
-        float w = Mth.clamp(masterWeight, 0.0f, 1.0f);
+        float w = Math.clamp(masterWeight, 0.0f, 1.0f);
 
         float standFactor = airborneOrFlying
                 ? 0.0f
-                : (1.0f - MotionCurves.smoothStep(Mth.clamp(walkSpeed / 0.22f, 0.0f, 1.0f)));
+                : (1.0f - MotionCurves.smoothStep(Math.clamp(walkSpeed / 0.22f, 0.0f, 1.0f)));
         float torsoScale = airborneOrFlying ? 0.50f : Mth.lerp(standFactor, 0.72f, 1.0f);
 
-        float torsoPitch = Mth.clamp(target.torsoPitch * w * torsoScale, MAX_TORSO_PITCH_NEG, MAX_TORSO_PITCH_POS);
-        float torsoYaw = Mth.clamp(target.torsoYaw * w * torsoScale, -MAX_TORSO_YAW, MAX_TORSO_YAW);
-        float torsoRoll = Mth.clamp(target.torsoRoll * w * torsoScale, -MAX_TORSO_ROLL, MAX_TORSO_ROLL);
+        float torsoPitch = Math.clamp(target.torsoPitch * w * torsoScale, MAX_TORSO_PITCH_NEG, MAX_TORSO_PITCH_POS);
+        float torsoYaw = Math.clamp(target.torsoYaw * w * torsoScale, -MAX_TORSO_YAW, MAX_TORSO_YAW);
+        float torsoRoll = Math.clamp(target.torsoRoll * w * torsoScale, -MAX_TORSO_ROLL, MAX_TORSO_ROLL);
 
-        float legBlend = airborneOrFlying ? 0.0f : Mth.clamp(target.legWeight * w * standFactor, 0.0f, 1.0f);
-        float pelvisX = airborneOrFlying ? 0.0f : Mth.clamp(target.pelvisX * w * standFactor, -MAX_PELVIS_XZ, MAX_PELVIS_XZ);
-        float pelvisZ = airborneOrFlying ? 0.0f : Mth.clamp(target.pelvisZ * w * standFactor, -MAX_PELVIS_XZ, MAX_PELVIS_XZ);
-        float rawPelvisY = airborneOrFlying ? 0.0f : Mth.clamp(target.pelvisY * w * standFactor, MAX_PELVIS_Y_UP, MAX_PELVIS_Y_DOWN);
+        float legBlend = airborneOrFlying ? 0.0f : Math.clamp(target.legWeight * w * standFactor, 0.0f, 1.0f);
+        float pelvisX = airborneOrFlying ? 0.0f : Math.clamp(target.pelvisX * w * standFactor, -MAX_PELVIS_XZ, MAX_PELVIS_XZ);
+        float pelvisZ = airborneOrFlying ? 0.0f : Math.clamp(target.pelvisZ * w * standFactor, -MAX_PELVIS_XZ, MAX_PELVIS_XZ);
+        float rawPelvisY = airborneOrFlying ? 0.0f : Math.clamp(target.pelvisY * w * standFactor, MAX_PELVIS_Y_UP, MAX_PELVIS_Y_DOWN);
 
         Quaternionf qVanillaRLeg = eulerZYX(vanillaRightLeg.xRot(), vanillaRightLeg.yRot(), vanillaRightLeg.zRot());
         Quaternionf qVanillaLLeg = eulerZYX(vanillaLeftLeg.xRot(), vanillaLeftLeg.yRot(), vanillaLeftLeg.zRot());
@@ -223,8 +223,8 @@ public final class KinematicPlayerRig {
         Vector3f rLegRot = toEulerZYX(slerpSafe(qVanillaRLeg, qTargetRLeg, legBlend));
         Vector3f lLegRot = toEulerZYX(slerpSafe(qVanillaLLeg, qTargetLLeg, legBlend));
 
-        float rKneeBend = airborneOrFlying ? 0.0f : Mth.clamp(target.rightKneeBend * legBlend, 0.0f, JointBendField.MAX_KNEE_BEND_RAD);
-        float lKneeBend = airborneOrFlying ? 0.0f : Mth.clamp(target.leftKneeBend * legBlend, 0.0f, JointBendField.MAX_KNEE_BEND_RAD);
+        float rKneeBend = airborneOrFlying ? 0.0f : Math.clamp(target.rightKneeBend * legBlend, 0.0f, JointBendField.MAX_KNEE_BEND_RAD);
+        float lKneeBend = airborneOrFlying ? 0.0f : Math.clamp(target.leftKneeBend * legBlend, 0.0f, JointBendField.MAX_KNEE_BEND_RAD);
         JointBendField rightLegBend = JointBendField.leg(rKneeBend);
         JointBendField leftLegBend = JointBendField.leg(lKneeBend);
 
@@ -233,8 +233,8 @@ public final class KinematicPlayerRig {
             float rDrop = JointBendField.computeRenderedLegVerticalDrop(rLegRot.x, rLegRot.y, rLegRot.z, rightLegBend);
             float lDrop = JointBendField.computeRenderedLegVerticalDrop(lLegRot.x, lLegRot.y, lLegRot.z, leftLegBend);
             float plantedDrop = Math.max(rDrop, lDrop);
-            float pinOffset = Mth.clamp(LEG_LENGTH - plantedDrop, 0.0f, 4.0f);
-            pelvisY = Mth.clamp(Math.max(rawPelvisY, pinOffset), MAX_PELVIS_Y_UP, MAX_PELVIS_Y_DOWN);
+            float pinOffset = Math.clamp(LEG_LENGTH - plantedDrop, 0.0f, 4.0f);
+            pelvisY = Math.clamp(Math.max(rawPelvisY, pinOffset), MAX_PELVIS_Y_UP, MAX_PELVIS_Y_DOWN);
         }
 
         Quaternionf qBaseBody = eulerZYX(vanillaBody.xRot(), vanillaBody.yRot(), vanillaBody.zRot());
@@ -281,13 +281,13 @@ public final class KinematicPlayerRig {
         Quaternionf qWorldDelta = new Quaternionf(qChestFinal).mul(qBaseBodyInv).normalize();
 
         Vector3f headPos = qBaseBody.transform(deformedHeadLocal, new Vector3f()).add(bodyPos);
-        float stab = Mth.clamp(target.headLookStabilize, 0.0f, 1.0f);
+        float stab = Math.clamp(target.headLookStabilize, 0.0f, 1.0f);
         float headXRot = vanillaHead.xRot() + torsoPitch * (1.0f - stab * 0.85f) + target.headPitchAdd * w;
         float headYRot = vanillaHead.yRot() + torsoYaw * (1.0f - stab) + target.headYawAdd * w;
         float headZRot = vanillaHead.zRot() + torsoRoll * 0.45f + target.headRollAdd * w;
 
-        float rArmW = skipRightArm ? 0.0f : Mth.clamp(target.rightArmWeight * w, 0.0f, 1.0f);
-        float lArmW = skipLeftArm ? 0.0f : Mth.clamp(target.leftArmWeight * w, 0.0f, 1.0f);
+        float rArmW = skipRightArm ? 0.0f : Math.clamp(target.rightArmWeight * w, 0.0f, 1.0f);
+        float lArmW = skipLeftArm ? 0.0f : Math.clamp(target.leftArmWeight * w, 0.0f, 1.0f);
 
         float rTuck = shoulderSocketTuck(target.rightArmX, target.rightArmZ, rArmW);
         float lTuck = shoulderSocketTuck(target.leftArmX, target.leftArmZ, lArmW);
@@ -365,7 +365,7 @@ public final class KinematicPlayerRig {
 
     private static float shoulderSocketTuck(float armX, float armZ, float weight) {
         if (weight <= 0.01f) return 0.0f;
-        float elevation = Mth.clamp((Math.abs(armX) + Math.abs(armZ) * 0.7f) / Mth.PI, 0.0f, 1.0f);
+        float elevation = Math.clamp((Math.abs(armX) + Math.abs(armZ) * 0.7f) / Mth.PI, 0.0f, 1.0f);
         return elevation * 0.30f * weight;
     }
 

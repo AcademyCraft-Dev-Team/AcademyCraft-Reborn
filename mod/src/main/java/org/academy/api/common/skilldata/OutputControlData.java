@@ -2,7 +2,6 @@ package org.academy.api.common.skilldata;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.program.ProgramPowerScale;
@@ -54,6 +53,6 @@ public final class OutputControlData extends SkillData {
     }
 
     private static float clamp(float value, float min, float max, float fallback) {
-        return Float.isFinite(value) ? Mth.clamp(value, min, max) : fallback;
+        return Float.isFinite(value) ? Math.clamp(value, min, max) : fallback;
     }
 }

@@ -5,12 +5,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
@@ -48,6 +48,7 @@ import org.misaka.MisakaNetworkClient;
 import java.util.*;
 
 public final class WideAreaInterferenceScreen extends UiScreen {
+    private static final GuiPipeline IMAGE_OPAQUE = GuiPipeline.of(() -> Render.RenderPipelines.IMAGE_OPAQUE);
     private static final int PANEL = SkillGuiTokens.SURFACE_PANEL;
     private static final int PANEL_SOFT = SkillGuiTokens.SURFACE_PANEL_SOFT;
     private static final int ROW = SkillGuiTokens.SURFACE_ROW;
@@ -432,16 +433,11 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
     }
 
     @Override
-    public void extractRenderState(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float partialTick
-    ) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         updateLayout();
         syncWorldState();
         if (WideAreaInterferenceClientState.isTargetView()) renderPlayerBackground(graphics);
@@ -451,7 +447,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             renderTargetGridImages(graphics);
         }
         if (overlaySurface != null) overlaySurface.invalidate();
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private final class OverlaySurface extends AbstractWidget {
@@ -531,7 +527,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         var listTop = rosterListTop();
         var listBottom = roster.bottom() - rosterFooterHeight;
         var visible = rosterVisibleRows();
-        rosterScroll = Mth.clamp(rosterScroll, 0, maxRosterScroll(entries.size()));
+        rosterScroll = Math.clamp(rosterScroll, 0, maxRosterScroll(entries.size()));
         graphics.enableScissor(roster.x + 2, listTop, roster.right() - 2, listBottom);
         if (entries.isEmpty()) {
             wrappedText(graphics,
@@ -672,7 +668,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             var texture = WideAreaInterferenceClientState.targetFrame(target.targetId());
             if (texture != null) {
                 graphics.innerBlit(
-                        Render.RenderPipelines.IMAGE_OPAQUE,
+                        IMAGE_OPAQUE,
                         texture,
                         RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR),
                         tile.x, tile.y, tile.right(), tile.bottom(),
@@ -729,7 +725,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         var texture = WideAreaInterferenceClientState.playerFrame();
         if (texture == null) return;
         graphics.innerBlit(
-                Render.RenderPipelines.IMAGE_OPAQUE,
+                IMAGE_OPAQUE,
                 texture,
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR),
                 0, 0, width, height,
@@ -1189,8 +1185,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             return true;
         }
         if (dragMode != DragMode.NONE && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            dragEndX = Mth.clamp(event.x(), display.x, display.right());
-            dragEndY = Mth.clamp(event.y(), display.y, display.bottom());
+            dragEndX = Math.clamp(event.x(), display.x, display.right());
+            dragEndY = Math.clamp(event.y(), display.y, display.bottom());
             updateSelectionEnd(dragEndX, dragEndY);
             syncWorldState();
             return true;
@@ -1205,8 +1201,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             return true;
         }
         if (dragMode != DragMode.NONE && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            dragEndX = Mth.clamp(event.x(), display.x, display.right());
-            dragEndY = Mth.clamp(event.y(), display.y, display.bottom());
+            dragEndX = Math.clamp(event.x(), display.x, display.right());
+            dragEndY = Math.clamp(event.y(), display.y, display.bottom());
             updateSelectionEnd(dragEndX, dragEndY);
             var completed = dragMode;
             if (completed == DragMode.SELECT) completeWorldSelection();
@@ -1234,7 +1230,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             return true;
         }
         if (roster.contains(mouseX, mouseY)) {
-            rosterScroll = Mth.clamp(
+            rosterScroll = Math.clamp(
                     rosterScroll - (int) Math.signum(scrollY),
                     0,
                     maxRosterScroll(visibleRoster().size()));
@@ -1734,7 +1730,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         var listBottom = roster.bottom() - rosterFooterHeight;
         if (mouseY < listTop || mouseY >= listBottom) return -1;
         var visible = rosterVisibleRows();
-        rosterScroll = Mth.clamp(rosterScroll, 0, maxRosterScroll(entries.size()));
+        rosterScroll = Math.clamp(rosterScroll, 0, maxRosterScroll(entries.size()));
         for (var visual = 0; visual < visible && rosterScroll + visual < entries.size(); visual++) {
             if (rowBounds(visual).contains(mouseX, mouseY)) return visual;
         }

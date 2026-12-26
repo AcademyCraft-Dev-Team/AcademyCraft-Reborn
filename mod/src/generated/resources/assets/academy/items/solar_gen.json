@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:special",
-    "base": "minecraft:block/block",
+    "base": "academy:block/solar_gen",
     "model": {
       "type": "academy:solar_gen"
     }

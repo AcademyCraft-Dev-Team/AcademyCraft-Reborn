@@ -447,18 +447,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
     }
 
-    override fun extractRenderState(
-        graphics: GuiGraphicsExtractor,
-        mouseX: Int,
-        mouseY: Int,
-        a: Float
-    ) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         syncLayout()
         syncConfigurationInputs()
         syncPackageInput()
         editorSurface?.invalidate()
         tooltipSurface?.invalidate()
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+        super.extractRenderState(graphics)
         val guide = precisionGuide ?: return
         val chrome = precisionChrome ?: return
         if (packageDialog != null || numericUpgradePreview != null || quickInsert != null ||

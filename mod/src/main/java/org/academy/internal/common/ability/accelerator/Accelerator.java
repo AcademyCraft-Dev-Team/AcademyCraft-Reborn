@@ -81,7 +81,7 @@ public final class Accelerator extends AbilityCategory {
 
             public static WingProjection wingProjection(boolean leftWing, float progress) {
                 var side = leftWing ? -1.0f : 1.0f;
-                var clampedProgress = Mth.clamp(progress, 0.0f, 1.0f);
+                var clampedProgress = Math.clamp(progress, 0.0f, 1.0f);
                 var eased = smoothstep(clampedProgress);
                 var sweepDegrees = -side * (55.0f - eased * 110.0f);
                 var alpha = Mth.sin(Mth.PI * clampedProgress);
@@ -103,7 +103,7 @@ public final class Accelerator extends AbilityCategory {
                                          float sweepDegrees, float tiltDegrees,
                                          float scale, float alpha) {
                 public Point centerline(float normalizedLength) {
-                    var length = WING_LENGTH * scale * Mth.clamp(normalizedLength, 0.0f, 1.0f);
+                    var length = WING_LENGTH * scale * Math.clamp(normalizedLength, 0.0f, 1.0f);
                     var sweep = (sweepDegrees) * Mth.DEG_TO_RAD;
                     var tilt = (tiltDegrees) * Mth.DEG_TO_RAD;
                     var projectedLength = Mth.cos(tilt) * length;

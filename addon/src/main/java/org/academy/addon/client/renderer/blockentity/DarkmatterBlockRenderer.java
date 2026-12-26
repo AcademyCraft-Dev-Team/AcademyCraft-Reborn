@@ -2,7 +2,6 @@ package org.academy.addon.client.renderer.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
@@ -14,6 +13,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -31,7 +31,7 @@ import java.util.List;
 
 public final class DarkmatterBlockRenderer implements BlockEntityRenderer<DarkmatterBlockEntity, DarkmatterBlockRenderer.State> {
     static final RenderType SHIMMER = RenderType.create("academy_darkmatter_shimmer",
-            RenderSetup.builder(RenderPipelines.GLINT).withTexture("Sampler0", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
+            RenderSetup.nonOitBuilder(RenderPipelines.GLINT).withTexture("Sampler0", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
                     .setTextureTransform(new TextureTransform("academy_darkmatter_shimmer", () -> {
                         float phase = (System.nanoTime() / 1_000_000L % 32_000L) / 32_000.0f;
                         return new Matrix4f().translation(-phase, phase * 2, 0).rotateZ(0.25f).scale(0.8f);

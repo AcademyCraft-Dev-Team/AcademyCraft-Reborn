@@ -120,13 +120,13 @@ public final class OutputControl extends Skill {
     }
 
     static float cpMultiplier(float abilityOutput) {
-        return ProgramPowerScale.costMultiplier(Mth.clamp(
+        return ProgramPowerScale.costMultiplier(Math.clamp(
                 abilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX));
     }
 
     static float scaleDamage(float damage, float abilityOutput) {
         if (!(damage > 0.0f) || !Float.isFinite(damage)) return damage;
-        var output = Mth.clamp(
+        var output = Math.clamp(
                 abilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX);
         return damage * ProgramPowerScale.effectMultiplier(output);
     }
@@ -232,7 +232,7 @@ public final class OutputControl extends Skill {
 
     static float scaleHealthLoss(float healthLoss, float abilityOutput, boolean finalized) {
         if (!(healthLoss > 0.0f) || !Float.isFinite(healthLoss)) return healthLoss;
-        var output = Mth.clamp(abilityOutput, 0.0f, 2.0f);
+        var output = Math.clamp(abilityOutput, 0.0f, 2.0f);
         if (finalized) return healthLoss;
         return scaleDamage(healthLoss, output);
     }
@@ -276,7 +276,7 @@ public final class OutputControl extends Skill {
         var unscaled = Math.abs(currentScale) > ATTRIBUTE_EPSILON
                 ? attribute.getValue() / currentScale
                 : attribute.getValue();
-        var clampedFactor = Mth.clamp(factor, 0.0f, 1.0f);
+        var clampedFactor = Math.clamp(factor, 0.0f, 1.0f);
 
         if (clampedFactor >= 1.0f - ATTRIBUTE_EPSILON
                 || !(unscaled > baseline + ATTRIBUTE_EPSILON)

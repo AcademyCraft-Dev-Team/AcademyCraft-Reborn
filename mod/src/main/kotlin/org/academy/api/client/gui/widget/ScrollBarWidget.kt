@@ -1,7 +1,6 @@
 package org.academy.api.client.gui.widget
 
 import net.minecraft.util.ARGB
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.render.Canvas
@@ -79,7 +78,7 @@ open class ScrollBarWidget(orientation: Orientation) :
             val viewSize = if (orientation == Orientation.HORIZONTAL) p.width else p.height
             val contentSize = maxScroll + viewSize
             val ratio = viewSize / contentSize
-            return Mth.clamp(ratio * trackSize, 16.0f, trackSize)
+            return Math.clamp(ratio * trackSize, 16.0f, trackSize)
         }
 
     override val thumbPosition: Float
@@ -90,7 +89,7 @@ open class ScrollBarWidget(orientation: Orientation) :
 
             val track = trackSize - thumbSize
             val ratio = p.scrollY / maxScroll
-            return Mth.clamp(ratio * track, 0f, track)
+            return Math.clamp(ratio * track, 0f, track)
         }
 
     override fun updateTargetFromMouse(mouse: Float) {
@@ -101,7 +100,7 @@ open class ScrollBarWidget(orientation: Orientation) :
         val track = trackSize - thumbSize
         if (track <= 0.0f) return
 
-        val ratio = Mth.clamp((mouse - dragOffset) / track, 0.0f, 1.0f)
+        val ratio = Math.clamp((mouse - dragOffset) / track, 0.0f, 1.0f)
         p.setScrollTarget(ratio * maxScroll)
     }
 }

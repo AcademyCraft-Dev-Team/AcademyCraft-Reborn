@@ -20,7 +20,7 @@ public abstract class MixinServerPlayerNativeStructureMenu {
         }
     }
 
-    @Inject(method = "openMenu(Lnet/minecraft/world/MenuProvider;Ljava/util/function/Consumer;)Ljava/util/OptionalInt;",
+    @Inject(method = "openMenu(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;",
             at = @At("HEAD"), cancellable = true)
     private void academy$refuseReplacingMutatingNativeMenu(CallbackInfoReturnable<OptionalInt> callback) {
         var player = (ServerPlayer) (Object) this;

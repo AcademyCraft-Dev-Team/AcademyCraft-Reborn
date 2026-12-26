@@ -1,14 +1,15 @@
 package org.academy.internal.server.commands;
 
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import org.academy.AcademyCraft;
@@ -44,41 +45,37 @@ public final class MusicCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> accountCommands() {
         return Commands.literal("account")
                 .then(Commands.literal("status")
-                        .then(Commands.argument("provider", StringArgumentType.word())
-                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                        List.of("qq", "netease"), builder))
+                        .then(Commands.argument("provider", StringArgument.word())
+                                .suggests(SuggestLiteralString.suggestLiteral("qq", "netease"))
                                 .executes(MusicCommand::accountStatus)))
                 .then(Commands.literal("clear")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        .then(Commands.argument("provider", StringArgumentType.word())
-                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                        List.of("qq", "netease"), builder))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("provider", StringArgument.word())
+                                .suggests(SuggestLiteralString.suggestLiteral("qq", "netease"))
                                 .executes(MusicCommand::accountClear)));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> playlistCommands() {
         return Commands.literal("playlist")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("import")
-                        .then(Commands.argument("provider", StringArgumentType.word())
-                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                        List.of("qq", "netease"), builder))
-                                .then(Commands.argument("playlist_id", StringArgumentType.word())
+                        .then(Commands.argument("provider", StringArgument.word())
+                                .suggests(SuggestLiteralString.suggestLiteral("qq", "netease"))
+                                .then(Commands.argument("playlist_id", StringArgument.word())
                                         .executes(MusicCommand::playlistImport))))
                 .then(Commands.literal("list").executes(MusicCommand::playlistList))
                 .then(Commands.literal("clear").executes(MusicCommand::playlistClear))
                 .then(Commands.literal("enable").executes(ctx -> playlistSetEnabled(ctx, true)))
                 .then(Commands.literal("disable").executes(ctx -> playlistSetEnabled(ctx, false)))
                 .then(Commands.literal("mode")
-                        .then(Commands.argument("value", StringArgumentType.word())
-                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                        List.of("SEQUENTIAL", "SHUFFLE", "LOOP"), builder))
+                        .then(Commands.argument("value", StringArgument.word())
+                                .suggests(SuggestLiteralString.suggestLiteral("SEQUENTIAL", "SHUFFLE", "LOOP"))
                                 .executes(MusicCommand::playlistSetMode)))
                 .then(Commands.literal("reload").executes(MusicCommand::playlistReload));
     }
 
     private static int accountStatus(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
+        var provider = StringArgument.getString(context, "provider").toLowerCase(Locale.ROOT);
         var status = SharedAccountService.status(provider);
         var source = context.getSource();
         if (!SharedAccountService.isEnabled()) {
@@ -97,7 +94,7 @@ public final class MusicCommand {
     }
 
     private static int accountClear(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
+        var provider = StringArgument.getString(context, "provider").toLowerCase(Locale.ROOT);
         SharedAccountService.clear(provider);
         context.getSource().sendSuccess(() -> Component.translatable(
                 "message.academy.music_account.cleared", provider), true);
@@ -105,8 +102,8 @@ public final class MusicCommand {
     }
 
     private static int playlistImport(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
-        var playlistId = StringArgumentType.getString(context, "playlist_id");
+        var provider = StringArgument.getString(context, "provider").toLowerCase(Locale.ROOT);
+        var playlistId = StringArgument.getString(context, "playlist_id");
         var source = context.getSource();
         var server = source.getServer();
         source.sendSuccess(() -> Component.translatable(
@@ -181,7 +178,7 @@ public final class MusicCommand {
     }
 
     private static int playlistSetMode(CommandContext<CommandSourceStack> context) {
-        var raw = StringArgumentType.getString(context, "value").toUpperCase(Locale.ROOT);
+        var raw = StringArgument.getString(context, "value").toUpperCase(Locale.ROOT);
         var store = PresetPlaylistStore.getInstance();
         try {
             var mode = PresetPlaylistStore.Mode.valueOf(raw);
@@ -225,10 +222,10 @@ public final class MusicCommand {
                 .then(Commands.literal("skip").executes(MusicCommand::voteSkip))
                 .then(Commands.literal("toggle").executes(MusicCommand::toggleSubscribe))
                 .then(Commands.literal("force_skip")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(MusicCommand::forceSkip))
                 .then(Commands.literal("clear")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(MusicCommand::clearQueue));
     }
 
@@ -262,23 +259,23 @@ public final class MusicCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> roomCommands() {
         return Commands.literal("room")
                 .then(Commands.literal("create")
-                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                        .then(Commands.argument("name", StringArgument.greedyString())
                                 .executes(MusicCommand::createRoom)))
                 .then(Commands.literal("rename")
-                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                        .then(Commands.argument("name", StringArgument.greedyString())
                                 .executes(MusicCommand::renameRoom)))
                 .then(Commands.literal("list").executes(MusicCommand::listRooms))
                 .then(Commands.literal("apply")
-                        .then(Commands.argument("code", StringArgumentType.word())
+                        .then(Commands.argument("code", StringArgument.word())
                                 .executes(MusicCommand::applyRoom)))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(MusicCommand::invitePlayer)))
                 .then(Commands.literal("accept")
-                        .then(Commands.argument("token", StringArgumentType.word())
+                        .then(Commands.argument("token", StringArgument.word())
                                 .executes(MusicCommand::acceptToken)))
                 .then(Commands.literal("reject")
-                        .then(Commands.argument("token", StringArgumentType.word())
+                        .then(Commands.argument("token", StringArgument.word())
                                 .executes(MusicCommand::rejectToken)))
                 .then(Commands.literal("leave").executes(MusicCommand::leaveRoom))
                 .then(Commands.literal("kick")
@@ -289,14 +286,14 @@ public final class MusicCommand {
                 .then(Commands.literal("next").executes(MusicCommand::nextTrack))
                 .then(Commands.literal("previous").executes(MusicCommand::previousTrack))
                 .then(Commands.literal("seek")
-                        .then(Commands.argument("seconds", FloatArgumentType.floatArg(0.0f))
+                        .then(Commands.argument("seconds", FloatArgument.floatArg(0.0f))
                                 .executes(MusicCommand::seekPlayback)));
     }
 
     private static int createRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         MusicRoomManager.create(
                 context.getSource().getPlayerOrException(),
-                StringArgumentType.getString(context, "name")
+                StringArgument.getString(context, "name")
         );
         return 1;
     }
@@ -304,7 +301,7 @@ public final class MusicCommand {
     private static int renameRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         MusicRoomManager.rename(
                 context.getSource().getPlayerOrException(),
-                StringArgumentType.getString(context, "name")
+                StringArgument.getString(context, "name")
         );
         return 1;
     }
@@ -317,7 +314,7 @@ public final class MusicCommand {
     private static int applyRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         MusicRoomManager.apply(
                 context.getSource().getPlayerOrException(),
-                StringArgumentType.getString(context, "code")
+                StringArgument.getString(context, "code")
         );
         return 1;
     }
@@ -333,7 +330,7 @@ public final class MusicCommand {
     private static int acceptToken(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         MusicRoomManager.accept(
                 context.getSource().getPlayerOrException(),
-                StringArgumentType.getString(context, "token")
+                StringArgument.getString(context, "token")
         );
         return 1;
     }
@@ -341,7 +338,7 @@ public final class MusicCommand {
     private static int rejectToken(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         MusicRoomManager.reject(
                 context.getSource().getPlayerOrException(),
-                StringArgumentType.getString(context, "token")
+                StringArgument.getString(context, "token")
         );
         return 1;
     }
@@ -382,7 +379,7 @@ public final class MusicCommand {
     private static int seekPlayback(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         MusicRoomManager.seek(
                 context.getSource().getPlayerOrException(),
-                FloatArgumentType.getFloat(context, "seconds")
+                FloatArgument.getFloat(context, "seconds")
         );
         return 1;
     }

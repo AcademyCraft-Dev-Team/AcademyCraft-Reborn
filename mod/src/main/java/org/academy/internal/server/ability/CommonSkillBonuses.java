@@ -1,6 +1,5 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.internal.common.ability.SkillNames;
@@ -36,7 +35,7 @@ final class CommonSkillBonuses {
         var physicalTier = tier(learnedSkills.get(PHYSICAL_TRAINING));
 
         return new Bonuses(
-                brainTier * Mth.clamp(abilityLevel, 0, 5) * 5.0f,
+                brainTier * Math.clamp(abilityLevel, 0, 5) * 5.0f,
                 stackTier,
                 1.0f + iterationTier * 0.05f,
                 10.0f * (1.0f + spTier * 0.10f),

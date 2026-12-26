@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -169,7 +168,7 @@ public final class MisakaOrbitSkyClient {
                 }
             }
             double dist = camera.distanceTo(slot);
-            float scale = (float) Mth.clamp(Math.max(32.0, dist) * 0.028, SCALE_MIN, SCALE_MAX);
+            float scale = (float) Math.clamp(Math.max(32.0, dist) * 0.028, SCALE_MIN, SCALE_MAX);
             var item = mark.hyper ? CACHED_HYPER : CACHED_NORMAL;
             if (item.isEmpty()) {
                 continue;

@@ -583,10 +583,10 @@ public final class LiveStructureDamage implements StructureDamage {
                 var world = target.domain == null ? position : BlockPos.containing(target.pose.localToWorldPoint(Vec3.atCenterOf(target.local)));
                 if (op.path.reportRemovedCells() && target.domain == null) {
                     var state = target.payload.state();
-                    var sound = state.getSoundType();
                     var host = op.context.host();
-                    host.playSound(null, world, sound.getBreakSound(), net.minecraft.sounds.SoundSource.BLOCKS,
-                            (sound.getVolume() + 1) / 2, sound.getPitch() * .8f);
+                    var sound = state.getSounds(host, world, null);
+                    sound.breakSound().ifPresent(event -> host.playSound(null, world, event.value(), net.minecraft.sounds.SoundSource.BLOCKS,
+                            (sound.volume() + 1) / 2, sound.pitch() * .8f));
                     host.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                                     net.minecraft.core.particles.ParticleTypes.BLOCK, state),
                             world.getX()+.5, world.getY()+.5, world.getZ()+.5, 5, .24, .24, .24, .035);

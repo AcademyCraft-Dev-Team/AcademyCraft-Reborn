@@ -124,7 +124,7 @@ public final class DarkmatterShaping extends Skill {
                     || !(screen instanceof InventoryScreen
                     || screen instanceof CreativeModeInventoryScreen)
                     || minecraft.player == null) return;
-            var slot = screen.hoveredSlot;
+            var slot = screen.getRawHoveredSlot();
             if (slot == null || !slot.getItem().isEmpty() || !slot.mayPlace(
                     new ItemStack(AddonItems.DARKMATTER.get()))) return;
             MisakaNetworkClient.send(CastPacket.material(slot.getContainerSlot()));

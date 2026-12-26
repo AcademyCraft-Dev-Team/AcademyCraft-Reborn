@@ -1,5 +1,7 @@
 {
-  "parent": "minecraft:builtin/entity",
+  "textures": {
+    "particle": "academy:block/relay_satellite"
+  },
   "display": {
     "thirdperson_righthand": {
       "rotation": [75, 45, 0],

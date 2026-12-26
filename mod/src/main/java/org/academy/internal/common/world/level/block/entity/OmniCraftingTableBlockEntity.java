@@ -3,7 +3,6 @@ package org.academy.internal.common.world.level.block.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.AnimationState;
@@ -91,7 +90,7 @@ public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
             main.setImagPhaseFluidStored(amount);
             return;
         }
-        var clamped = Mth.clamp(amount, 0, MAX_FLUID_STORAGE);
+        var clamped = Math.clamp(amount, 0, MAX_FLUID_STORAGE);
         if (clamped == imagPhaseFluidStored) return;
         imagPhaseFluidStored = clamped;
         markAndSync();
@@ -161,7 +160,7 @@ public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
             main.setEnergyStored(amount);
             return;
         }
-        var clamped = Mth.clamp(amount, 0, getMaxEnergyStorage());
+        var clamped = Math.clamp(amount, 0, getMaxEnergyStorage());
         if (clamped == energyStored) return;
         energyStored = clamped;
         setChanged();
@@ -192,8 +191,8 @@ public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
             return;
         }
         ContainerHelper.loadAllItems(input, items);
-        energyStored = Mth.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
-        imagPhaseFluidStored = Mth.clamp(
+        energyStored = Math.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
+        imagPhaseFluidStored = Math.clamp(
                 input.getIntOr("imag_phase_fluid_stored", 0), 0, MAX_FLUID_STORAGE);
         connectedNodePos = null;
         input.getLong("connected_node_pos")

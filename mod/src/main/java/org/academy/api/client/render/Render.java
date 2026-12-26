@@ -2,35 +2,34 @@ package org.academy.api.client.render;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.UiLightmap;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
-import net.neoforged.neoforge.client.stencil.StencilOperation;
-import net.neoforged.neoforge.client.stencil.StencilPerFaceTest;
-import net.neoforged.neoforge.client.stencil.StencilTest;
 import org.academy.AcademyCraft;
 import org.academy.api.client.gui.environment.UiEnvironment;
 import org.academy.api.client.render.post.GlowEffect;
@@ -51,7 +50,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Supplier;
 
-import static com.mojang.renderpearl.api.pipeline.RenderPipeline.builder;
+import static com.mojang.blaze3d.pipeline.RenderPipeline.builder;
 import static net.minecraft.client.renderer.rendertype.RenderType.create;
 import static org.academy.AcademyCraft.academy;
 import static org.academy.api.client.render.Render.GaussianSamples.MAX_GAUSSIAN_SAMPLES;
@@ -74,6 +73,14 @@ public final class Render {
         if (Buffers.instance != null) {
             Buffers.getInstance().recreateSDC();
         }
+    }
+
+    public static final RenderPassLayout COLOR_DEPTH_STENCIL = RenderPassLayout.simple(
+            "Academy Color + Depth + Stencil", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT_S8_UINT);
+
+    public static RenderPassLayout passLayout(@Nullable GpuTextureView depth) {
+        if (depth == null) return RenderPassLayouts.COLOR_ONLY;
+        return depth.texture().getFormat() == GpuFormat.D32_FLOAT_S8_UINT ? COLOR_DEPTH_STENCIL : RenderPassLayouts.COLOR_DEPTH;
     }
 
     public static void runBlitPass(
@@ -104,24 +111,11 @@ public final class Render {
     ) {
         var commandEncoder = RenderSystem.getDevice().createCommandEncoder();
 
-        try (
-                var renderPass = depth == null
-                        ? commandEncoder.createRenderPass
-                        (
-                                () -> "Blit Pass to " + color,
-                                color,
-                                clearColor ? Optional.of(new Vector4f(0)) : Optional.empty()
-                        )
-                        : commandEncoder.createRenderPass
-                        (
-                                () -> "Blit Pass to " + color + depth,
-                                color,
-                                clearColor ? Optional.of(new Vector4f(0)) : Optional.empty(),
-                                depth,
-                                clearDepth ? OptionalDouble.of(1) : OptionalDouble.empty()
-                        )
-        ) {
-            renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        try (var renderPass = commandEncoder.createRenderPass(
+                () -> "Blit Pass to " + color, passLayout(depth), color,
+                clearColor ? Optional.of(new Vector4f(0)) : Optional.empty(),
+                depth, clearDepth && depth != null ? OptionalDouble.of(1) : OptionalDouble.empty())) {
+            renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, renderPass.activeSubpass()));
 
             for (var texture : textures) {
                 renderPass.setUniform(texture.name(), texture.view(), texture.sampler());
@@ -482,7 +476,17 @@ public final class Render {
     }
 
     @EventBusSubscriber(Dist.CLIENT)
-    public static final class RenderPipelines extends net.minecraft.client.renderer.RenderPipelines {
+    public static final class RenderPipelines extends net.minecraft.client.renderer.pipeline.RenderPipelines {
+        private static final RenderPipeline.Snippet MATRICES_FOG_LIGHT_DIR_SNIPPET = builder(MATRICES_FOG_SNIPPET)
+                .withBindGroupLayout(BindGroupLayouts.LIGHTING)
+                .buildSnippet();
+
+        private static StencilTest stencil(CompareOp compare, StencilTest.Op pass, int reference) {
+            var face = new StencilTest.PerFace(StencilTest.Op.KEEP, pass, StencilTest.Op.KEEP, compare,
+                    (byte) 0xFF, (byte) 0xFF, (byte) reference);
+            return new StencilTest(face, face);
+        }
+
         public static final RenderPipeline.Snippet PROJECTION_SNIPPET = builder()
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .buildSnippet();
@@ -611,17 +615,7 @@ public final class Render {
                                 false,
                                 0.0F,
                                 0.0F,
-                                new StencilTest(
-                                        new StencilPerFaceTest(
-                                                StencilOperation.KEEP,
-                                                StencilOperation.KEEP,
-                                                StencilOperation.KEEP,
-                                                CompareOp.EQUAL
-                                        ),
-                                        0XFF,
-                                        0XFF,
-                                        0
-                                )
+                                stencil(CompareOp.EQUAL, StencilTest.Op.KEEP, 0)
                         )
                 )
                 .build();
@@ -654,17 +648,7 @@ public final class Render {
                                 false,
                                 0.0F,
                                 0.0F,
-                                new StencilTest(
-                                        new StencilPerFaceTest(
-                                                StencilOperation.KEEP,
-                                                StencilOperation.KEEP,
-                                                StencilOperation.KEEP,
-                                                CompareOp.EQUAL
-                                        ),
-                                        0XFF,
-                                        0XFF,
-                                        1
-                                )
+                                stencil(CompareOp.EQUAL, StencilTest.Op.KEEP, 1)
                         )
                 )
                 .build();
@@ -684,7 +668,6 @@ public final class Render {
         public static final RenderPipeline GLOW_BLEND = builder(BLIT_SCREEN_SNIPPET)
                 .withLocation(academy("pipeline/glow_blend"))
                 .withFragmentShader(R.shaders.core.glow_blend)
-                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withBindGroupLayout(
                         BindGroupLayout.builder()
                                 .withUniform("BlurTexture1", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -693,7 +676,7 @@ public final class Render {
                                 .withUniform("GlowInfo", UniformType.UNIFORM_BUFFER)
                                 .build()
                 )
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
+                .withColorTargetState(new ColorTargetState(BlendFunction.OVERLAY))
                 .build();
 
         public static final RenderPipeline LEVEL_POS_COLOR_TRANGLES_ADDITIVE = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
@@ -707,7 +690,12 @@ public final class Render {
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .build();
 
-        public static final RenderPipeline MINE_DETECT_LINES = builder(LINES_SNIPPET)
+        public static final RenderPipeline MINE_DETECT_LINES = builder(MATRICES_FOG_SNIPPET)
+                .withVertexShader("core/rendertype_lines")
+                .withFragmentShader("core/rendertype_lines")
+                .withCull(false)
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH)
+                .withPrimitiveTopology(PrimitiveTopology.LINES)
                 .withLocation(academy("pipeline/mine_detect_lines"))
                 .withColorTargetState(ColorTargetState.DEFAULT)
                 .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
@@ -734,7 +722,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(true)
-                .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_COLOR))
+                .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_COLOR))
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
@@ -813,17 +801,7 @@ public final class Render {
                                 false,
                                 0.0F,
                                 0.0F,
-                                new StencilTest(
-                                        new StencilPerFaceTest(
-                                                StencilOperation.KEEP,
-                                                StencilOperation.KEEP,
-                                                StencilOperation.REPLACE,
-                                                CompareOp.ALWAYS_PASS
-                                        ),
-                                        0XFF,
-                                        0XFF,
-                                        1
-                                )
+                                stencil(CompareOp.ALWAYS_PASS, StencilTest.Op.REPLACE, 1)
                         )
                 )
                 .build();
@@ -1085,7 +1063,10 @@ public final class Render {
                 if (field.getType() != RenderPipeline.class) continue;
                 try {
                     var pipeline = (RenderPipeline) field.get(null);
-                    event.registerPipeline(pipeline);
+                    var depth = pipeline.getDepthStencilState();
+                    var layout = depth == null ? RenderPassLayouts.COLOR_ONLY
+                            : depth.stencilTest() == null ? RenderPassLayouts.COLOR_DEPTH : COLOR_DEPTH_STENCIL;
+                    event.registerStaticPipeline(pipeline, layout);
                 } catch (IllegalAccessException e) {
                     LOGGER.warn(e.getMessage());
                 }
@@ -1096,13 +1077,13 @@ public final class Render {
     public abstract static class RenderTypes extends net.minecraft.client.renderer.rendertype.RenderTypes {
         public static final RenderType MINE_DETECT_LINES = create(
                 "mine_detect_lines",
-                RenderSetup.builder(RenderPipelines.MINE_DETECT_LINES)
+                RenderSetup.nonOitBuilder(RenderPipelines.MINE_DETECT_LINES)
                         .createRenderSetup()
         );
 
         public static final RenderType TELEPORT_CURSOR = create(
                 "teleport_cursor",
-                RenderSetup.builder(RenderPipelines.TELEPORT_CURSOR)
+                RenderSetup.nonOitBuilder(RenderPipelines.TELEPORT_CURSOR)
                         .withTexture(
                                 "Sampler0", R.textures.teleport_cursor,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
@@ -1113,7 +1094,7 @@ public final class Render {
 
         public static final RenderType STORM_WING = create(
                 "storm_wing",
-                RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR)
+                RenderSetup.nonOitBuilder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR)
                         .withTexture(
                                 "Sampler0", R.textures.ability.accelerator.skill.storm_wing.effect.tornado_ring,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
@@ -1124,7 +1105,7 @@ public final class Render {
 
         public static final RenderType BLACK_WING_FIRST_PERSON = create(
                 "black_wing_first_person",
-                RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
+                RenderSetup.nonOitBuilder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.black_wing,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
@@ -1135,7 +1116,7 @@ public final class Render {
 
         public static final RenderType IRON_SAND_FIRST_PERSON = create(
                 "iron_sand_first_person",
-                RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
+                RenderSetup.nonOitBuilder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                         .withTexture("Sampler0", R.textures.iron_sand_arsenal_effect)
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1143,7 +1124,7 @@ public final class Render {
 
         public static final RenderType WHITE_WING_FIRST_PERSON = create(
                 "white_wing_first_person",
-                RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
+                RenderSetup.nonOitBuilder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.white_wing,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
@@ -1154,7 +1135,7 @@ public final class Render {
 
         public static final RenderType PLATINUM_WING_FIRST_PERSON = create(
                 "platinum_wing_first_person",
-                RenderSetup.builder(Render.RenderPipelines.PLATINUM_COSMIC_WING_NO_DEPTH_WRITE)
+                RenderSetup.nonOitBuilder(Render.RenderPipelines.PLATINUM_COSMIC_WING_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.white_wing,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
@@ -1169,7 +1150,7 @@ public final class Render {
 
         public static final RenderType PLATINUM_WING_BYPASS = create(
                 "platinum_wing_bypass",
-                RenderSetup.builder(Render.RenderPipelines.PLATINUM_COSMIC_WING_NO_DEPTH_WRITE)
+                RenderSetup.nonOitBuilder(Render.RenderPipelines.PLATINUM_COSMIC_WING_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.white_wing,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
@@ -1185,7 +1166,7 @@ public final class Render {
         @SuppressWarnings("deprecation")
         public static final RenderType IMAG_PHASE_PARTICLE_POST = create(
                 "imag_phase_particle_post",
-                RenderSetup.builder(RenderPipelines.IMAG_PHASE_PARTICLE_POST)
+                RenderSetup.nonOitBuilder(RenderPipelines.IMAG_PHASE_PARTICLE_POST)
                         .withTexture(
                                 "Sampler0", TextureAtlas.LOCATION_PARTICLES,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
@@ -1195,7 +1176,7 @@ public final class Render {
 
         public static final RenderType ARC = create(
                 "arc",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_TEX_COLOR)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_TEX_COLOR)
                         .withTexture(
                                 "Sampler0", R.textures.ability.electromaster.skill.arc_generate.effect.line_segment,
                                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
@@ -1206,55 +1187,55 @@ public final class Render {
 
         public static final RenderType TARGET_SELECTION = create(
                 "target_selection",
-                RenderSetup.builder(RenderPipelines.TARGET_SELECTION).sortOnUpload().createRenderSetup()
+                RenderSetup.nonOitBuilder(RenderPipelines.TARGET_SELECTION).sortOnUpload().createRenderSetup()
         );
 
         public static final RenderType TARGET_SELECTION_OCCLUDED = create(
                 "target_selection_occluded",
-                RenderSetup.builder(RenderPipelines.TARGET_SELECTION_OCCLUDED).sortOnUpload().createRenderSetup()
+                RenderSetup.nonOitBuilder(RenderPipelines.TARGET_SELECTION_OCCLUDED).sortOnUpload().createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_QUADS = create(
                 "pos_color_quads",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_QUADS)
                         .sortOnUpload()
                         .createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_QUADS_NO_DEPTH_WRITE = create(
                 "pos_color_quads_no_depth_write",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS_NO_DEPTH_WRITE)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_QUADS_NO_DEPTH_WRITE)
                         .sortOnUpload()
                         .createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_QUADS_GLOW_ADDITIVE = create(
                 "pos_color_quads_glow_additive",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS_ADDITIVE)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_QUADS_ADDITIVE)
                         .createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_TRANGLES = create(
                 "pos_color_trangles",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES)
                         .createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_TRANGLES_GLOW_ADDITIVE = create(
                 "pos_color_trangles_glow_additive",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES_ADDITIVE)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES_ADDITIVE)
                         .createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_TRANGLES_GLOW = create(
                 "pos_color_trangles_glow",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES)
                         .createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_QUADS_GLOW_POST = create(
                 "pos_color_quads_glow_post",
-                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS)
+                RenderSetup.nonOitBuilder(RenderPipelines.LEVEL_POS_COLOR_QUADS)
                         .createRenderSetup()
         );
 
@@ -1277,43 +1258,22 @@ public final class Render {
 
         static {
             var id = academy("render/distortion_ring");
-            Minecraft.getInstance().getTextureManager().register(
-                    id,
-                    new AbstractTexture() {
-                        {
-                            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-                        }
+            var textures = Minecraft.getInstance().getTextureManager();
+            textures.registerProvider(id, new ExternalTextureProvider(new TextureHandle() {
+                @Override
+                public GpuTextureView textureView() {
+                    var view = PostEffect.MAIN_SCENE.getColorTextureView();
+                    return view != null ? view : textures.getTexture(MissingTextureAtlasSprite.getLocation()).textureView();
+                }
 
-                        @Override
-                        public GpuTexture getTexture() {
-                            var tex = PostEffect.MAIN_SCENE.getColorTexture();
-                            return tex
-                                    == null
-                                    ?
-                                    Minecraft.getInstance().getTextureManager().getTexture(
-                                            MissingTextureAtlasSprite.getLocation()
-                                    ).getTexture()
-                                    :
-                                    tex;
-                        }
-
-                        @Override
-                        public GpuTextureView getTextureView() {
-                            var tex = PostEffect.MAIN_SCENE.getColorTextureView();
-                            return tex
-                                    == null
-                                    ?
-                                    Minecraft.getInstance().getTextureManager().getTexture(
-                                            MissingTextureAtlasSprite.getLocation()
-                                    ).getTextureView()
-                                    :
-                                    tex;
-                        }
-                    }
-            );
+                @Override
+                public GpuSampler sampler() {
+                    return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+                }
+            }, (location, directory) -> {}));
             DISTORTION_RING = create(
                     "distortion_ring",
-                    RenderSetup.builder(RenderPipelines.DISTORTION_RING)
+                    RenderSetup.nonOitBuilder(RenderPipelines.DISTORTION_RING)
                             .withTexture("Sampler0", id)
                             .createRenderSetup()
             );

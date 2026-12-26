@@ -10,5 +10,5 @@ import org.academy.api.common.registries.Registries;
  */
 public record DataType<V>(StreamCodec<ByteBuf, V> codec) {
     public static final StreamCodec<ByteBuf, DataType<?>> CODEC =
-            ByteBufCodecs.idMapper(Registries.DATA_TYPES);
+            ByteBufCodecs.idMapper(Registries.DATA_TYPES::byIdOrThrow, Registries.DATA_TYPES::getIdOrThrow);
 }

@@ -1,6 +1,6 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -10,7 +10,7 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class BlockEntityTypes {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
-            DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, MOD_ID);
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InertAimDiffusionFieldBlockEntity>> INERT_AIM_DIFFUSION_FIELD =
             BLOCK_ENTITY_TYPES.register("inert_aim_diffusion_field", () -> new BlockEntityType<>(
                     InertAimDiffusionFieldBlockEntity::new, Blocks.INERT_AIM_DIFFUSION_FIELD.get()));

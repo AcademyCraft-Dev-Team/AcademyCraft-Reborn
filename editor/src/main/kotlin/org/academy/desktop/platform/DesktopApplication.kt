@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.device.*
 import net.minecraft.SharedConstants
 import net.minecraft.client.PreferredGraphicsApi
+import net.minecraft.client.renderer.RenderPassLayouts
 import net.minecraft.util.Util
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.text.font.FontRepository
@@ -40,10 +41,10 @@ object DesktopApplication {
         val host = DesktopUiHost(app, environment)
         val window = DesktopWindow(backend, app.title, environment.physicalWidth, environment.physicalHeight)
 
-        val surface = device.createSurface(window.handle) { window.isIconified }
+        val surface = device.createSurface(window.handle, { window.isIconified }, false)
         host.bind(window)
 
-        precompilePipelines(device)
+        precompilePipelines()
         Render.Buffers.init()
         initFonts()
 
@@ -119,7 +120,10 @@ object DesktopApplication {
             try {
                 candidate.loadLibrary()
                 libraryLoaded = true
-                val device = candidate.createDevice(GpuDebugOptions(0, false, false, false))
+                val device = candidate.createDevice(
+                    "AcademyCraft Editor", SharedConstants.getCurrentVersion().dataVersion().version(),
+                    GpuDebugOptions(0, false, false, false, false)
+                )
                 LOGGER.info("Using graphics backend {}", candidate.name)
                 return candidate to device
             } catch (e: Exception) {
@@ -145,8 +149,8 @@ object DesktopApplication {
     }
 
     fun reloadShaderPipelines() {
-        val device = RenderSystem.tryGetDevice() ?: return
-        val cache = PipelineCache(device, ClasspathShaderSource)
+        if (RenderSystem.tryGetDevice() == null) return
+        val cache = PipelineCache(RenderSystem.getPipelineBuilder(), ClasspathShaderSource)
         val old = RenderSystem.setCurrentPipelineCache(cache)
         old?.close()
         LOGGER.info("Shader pipeline cache reloaded")
@@ -159,8 +163,8 @@ object DesktopApplication {
         )
     }
 
-    private fun precompilePipelines(device: GpuDevice) {
-        val cache = PipelineCache(device, ClasspathShaderSource)
+    private fun precompilePipelines() {
+        val cache = PipelineCache(RenderSystem.getPipelineBuilder(), ClasspathShaderSource)
         val needed = listOf(
             Render.RenderPipelines.POS_COLOR,
             Render.RenderPipelines.IMAGE,
@@ -174,7 +178,7 @@ object DesktopApplication {
         )
         for (pipeline in needed) {
             try {
-                cache.get(pipeline)
+                cache.get(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0))
             } catch (e: Exception) {
                 LOGGER.warn("Failed to precompile pipeline {}", pipeline.location, e)
             }

@@ -51,7 +51,7 @@ public final class Phase {
 
                 try (var renderPass = RenderSystem.getDevice()
                         .createCommandEncoder()
-                        .createRenderPass(() -> "Phase draw", colorTexture, Optional.empty(), depthTexture, OptionalDouble.empty())) {
+                        .createRenderPass(() -> "Phase draw", Render.passLayout(depthTexture), colorTexture, Optional.empty(), depthTexture, OptionalDouble.empty())) {
                     for (var phaseDraw : entry.getValue()) {
                         var info = stagedVertexBuffer.getExecuteInfo(phaseDraw.draw);
                         if (info == null) continue;

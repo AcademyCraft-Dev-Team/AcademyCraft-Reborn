@@ -49,7 +49,7 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
         if (this.blockEntity != null && this.blockEntity.getLevel() instanceof ServerLevel serverLevel) {
             this.blockEntity.syncLaunchSnapshot(serverLevel);
         }
-        addSlot(new Slot(padContainer, SLOT_SATELLITE, 80, 12) {
+        addSlot(new Slot(padContainer, SLOT_SATELLITE, 80, 12, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return NetworkRelaySatelliteItem.isSatellite(stack);
@@ -60,7 +60,7 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
                 return 16;
             }
         });
-        addSlot(new Slot(padContainer, SLOT_OBSIDIAN, 80, 30) {
+        addSlot(new Slot(padContainer, SLOT_OBSIDIAN, 80, 30, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(Items.OBSIDIAN);
@@ -71,7 +71,7 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
                 return 1;
             }
         });
-        addSlot(new Slot(padContainer, SLOT_TNT, 80, 48) {
+        addSlot(new Slot(padContainer, SLOT_TNT, 80, 48, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(Items.TNT);
@@ -83,7 +83,7 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
             }
         });
         OwnedDeviceViewerData.sync(viewerData, this.blockEntity, playerInventory.player);
-        addPlayerInv(playerInventory);
+        addStandardInventorySlots(playerInventory, 8, 84);
         addDataSlots(viewerData);
     }
 
@@ -93,17 +93,6 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
 
     public boolean viewerIsOwner() {
         return OwnedDeviceViewerData.isOwner(viewerData);
-    }
-
-    private void addPlayerInv(Inventory playerInventory) {
-        for (var i = 0; i < 3; ++i) {
-            for (var j = 0; j < 9; ++j) {
-                addSlot(new Slot(playerInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
-            }
-        }
-        for (var k = 0; k < 9; ++k) {
-            addSlot(new Slot(playerInventory, k, 8 + k * 18, 142));
-        }
     }
 
     @Override

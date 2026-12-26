@@ -101,9 +101,9 @@ public final class AeromanipRegressionGameTests {
                     BlockState.class, Direction.class,
                     FluidState.class);
             spread.setAccessible(true);
-            spread.invoke(Fluids.FLOWING_WATER, level, pos.east(),
+            spread.invoke(Fluids.WATER, level, pos.east(),
                     level.getBlockState(pos.east()), Direction.WEST,
-                    Fluids.FLOWING_WATER.defaultFluidState());
+                    Fluids.WATER.getFlowing(7));
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Cannot exercise the runtime fluid-spread entry point", exception);
         }

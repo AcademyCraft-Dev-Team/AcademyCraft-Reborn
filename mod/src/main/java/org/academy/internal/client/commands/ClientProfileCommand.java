@@ -1,13 +1,13 @@
 package org.academy.internal.client.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.common.profiler.AcademyProfiler;
@@ -32,8 +32,8 @@ public final class ClientProfileCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> profileCommand() {
         var start = Commands.literal("start")
                 .executes(ctx -> start(ctx, 1))
-                .then(Commands.argument("interval_ms", IntegerArgumentType.integer(1, 1000))
-                        .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "interval_ms"))));
+                .then(Commands.argument("interval_ms", IntegerArgument.integer(1, 1000))
+                        .executes(ctx -> start(ctx, IntegerArgument.getInteger(ctx, "interval_ms"))));
         return Commands.literal("profile")
                 .then(start)
                 .then(Commands.literal("stop").executes(ClientProfileCommand::stop))
@@ -51,10 +51,10 @@ public final class ClientProfileCommand {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> zonesCommand() {
-        var depth = Commands.argument("depth", IntegerArgumentType.integer(1, 20))
-                .executes(ctx -> zones(ctx, StringArgumentType.getString(ctx, "thread"), IntegerArgumentType.getInteger(ctx, "depth")));
-        var thread = Commands.argument("thread", StringArgumentType.word())
-                .executes(ctx -> zones(ctx, StringArgumentType.getString(ctx, "thread"), 8))
+        var depth = Commands.argument("depth", IntegerArgument.integer(1, 20))
+                .executes(ctx -> zones(ctx, StringArgument.getString(ctx, "thread"), IntegerArgument.getInteger(ctx, "depth")));
+        var thread = Commands.argument("thread", StringArgument.word())
+                .executes(ctx -> zones(ctx, StringArgument.getString(ctx, "thread"), 8))
                 .then(depth);
         return Commands.literal("zones")
                 .executes(ctx -> zones(ctx, null, 8))
@@ -64,8 +64,8 @@ public final class ClientProfileCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> samplerCommand() {
         return Commands.literal("sampler")
                 .executes(ctx -> sampler(ctx, 30))
-                .then(Commands.argument("top", IntegerArgumentType.integer(1, 200))
-                        .executes(ctx -> sampler(ctx, IntegerArgumentType.getInteger(ctx, "top"))));
+                .then(Commands.argument("top", IntegerArgument.integer(1, 200))
+                        .executes(ctx -> sampler(ctx, IntegerArgument.getInteger(ctx, "top"))));
     }
 
     private static int start(CommandContext<CommandSourceStack> ctx, int intervalMs) {

@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -56,7 +55,7 @@ public final class SatelliteLaunchPadRenderer
         var geo = asGeo(renderState);
         geo.addGeckolibData(HAS_SATELLITE, blockEntity.hasSeatedSatellite());
         float fill = blockEntity.getWaterMb() / (float) SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB;
-        geo.addGeckolibData(WATER_FILL, Mth.clamp(fill, 0.0f, 1.0f));
+        geo.addGeckolibData(WATER_FILL, Math.clamp(fill, 0.0f, 1.0f));
         int color = 0x3F76E4;
         var level = blockEntity.getLevel();
         if (level != null) {

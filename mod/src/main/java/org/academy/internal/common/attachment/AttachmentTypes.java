@@ -1,5 +1,6 @@
 package org.academy.internal.common.attachment;
 
+import net.minecraft.nbt.NbtAccounter;
 import org.academy.api.common.ability.WingPose;
 import net.minecraft.core.BlockPos;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
@@ -43,11 +44,11 @@ public final class AttachmentTypes {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.api.common.geometry.MaterialGrid>> LIVING_EROSION =
             REGISTER.register("living_erosion", () -> AttachmentType.builder(() -> org.academy.api.common.geometry.MaterialGrid.FULL)
                     .serialize(org.academy.api.common.geometry.MaterialGrid.CODEC.fieldOf("solid"))
-                    .sync(ByteBufCodecs.fromCodec(org.academy.api.common.geometry.MaterialGrid.CODEC)).build());
+                    .sync(ByteBufCodecs.fromCodec(org.academy.api.common.geometry.MaterialGrid.CODEC, NbtAccounter::defaultQuota)).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>> ZOMBIE_EROSION =
             REGISTER.register("zombie_erosion", () -> AttachmentType.<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>builder(Map::of)
                     .serialize(org.academy.internal.common.erosion.ZombieErosion.CODEC.fieldOf("parts"))
-                    .sync(ByteBufCodecs.fromCodec(org.academy.internal.common.erosion.ZombieErosion.CODEC)).build());
+                    .sync(ByteBufCodecs.fromCodec(org.academy.internal.common.erosion.ZombieErosion.CODEC, NbtAccounter::defaultQuota)).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>> FRAGMENT_PIECES =
             REGISTER.register("erosion_fragment_pieces", () -> AttachmentType.<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>builder(() -> java.util.List.of())
                     .serialize(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64).fieldOf("pieces"))

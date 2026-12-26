@@ -2,14 +2,14 @@ package org.academy.internal.common.core.particles;
 
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import static org.academy.AcademyCraft.MOD_ID;
 
 public class ParticleTypes {
-    public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES = DeferredRegister.create(BuiltInRegistries.PARTICLE_TYPE, MOD_ID);
+    public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> IMAG_PHASE_FLUID = PARTICLE_TYPES.register("imag_phase_fluid",
             () -> new SimpleParticleType(true));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> IMAG_PHASE_LEAVES = PARTICLE_TYPES.register("imag_phase_leaves",

@@ -2,7 +2,6 @@ package org.academy;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import org.academy.api.common.structure.upgrade.StructureDropHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -70,9 +69,9 @@ public final class AcademyBeamEffects {
         var delta = end.subtract(start);
         if (delta.lengthSqr() < 1e-9) return;
         var box = target.getBoundingBox();
-        var nearest = start.add(delta.scale(Mth.clamp(box.getCenter().subtract(start).dot(delta) / delta.lengthSqr(), 0, 1)));
-        var point = box.clip(start, end).orElseGet(() -> new Vec3(Mth.clamp(nearest.x, box.minX, box.maxX),
-                Mth.clamp(nearest.y, box.minY, box.maxY), Mth.clamp(nearest.z, box.minZ, box.maxZ)));
+        var nearest = start.add(delta.scale(Math.clamp(box.getCenter().subtract(start).dot(delta) / delta.lengthSqr(), 0, 1)));
+        var point = box.clip(start, end).orElseGet(() -> new Vec3(Math.clamp(nearest.x, box.minX, box.maxX),
+                Math.clamp(nearest.y, box.minY, box.maxY), Math.clamp(nearest.z, box.minZ, box.maxZ)));
         var packet = new BeamMeltPacket(level.dimension().identifier(), target.getId(), point.subtract(target.position()),
                 delta.normalize(), List.of());
         for (var observer : level.players()) {

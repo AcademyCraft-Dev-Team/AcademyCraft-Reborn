@@ -103,7 +103,7 @@ final class PlayerForcedTargetBinding implements ControlBinding {
         var pitch = delta.lengthSqr() <= 1.0e-6
                 ? subject.getXRot()
                 : (float) -(Mth.atan2(delta.y, Math.max(horizontal, 1.0e-6))) * Mth.RAD_TO_DEG;
-        return new Aim(Mth.wrapDegrees(yaw), Mth.clamp(pitch, -90.0f, 90.0f));
+        return new Aim(Mth.wrapDegrees(yaw), Math.clamp(pitch, -90.0f, 90.0f));
     }
 
     private void applyAim(Aim aim) {

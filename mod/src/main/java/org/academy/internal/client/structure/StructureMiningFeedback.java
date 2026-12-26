@@ -31,9 +31,9 @@ public final class StructureMiningFeedback {
             }
         }
         if (!event.isCanceled() && sound && !state.isAir()) {
-            var type = state.getSoundType(minecraft.level, BlockPos.containing(point), minecraft.player);
-            minecraft.level.playLocalSound(point.x, point.y, point.z, type.getHitSound(), SoundSource.BLOCKS,
-                    (type.getVolume() + 1.0F) / 8.0F, type.getPitch() * 0.5F, false);
+            var type = state.getSounds(minecraft.level, BlockPos.containing(point), minecraft.player);
+            type.hitSound().ifPresent(soundEvent -> minecraft.level.playLocalSound(point.x, point.y, point.z, soundEvent.value(), SoundSource.BLOCKS,
+                    (type.volume() + 1.0F) / 8.0F, type.pitch() * 0.5F, false));
         }
         return !event.isCanceled();
     }

@@ -1,9 +1,9 @@
 package org.academy.addon.common.world.level.block.entity;
 
+import net.minecraft.core.HolderGetter;
 import org.academy.addon.registry.AddonBlockEntityTypes;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -170,7 +170,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         return updateFor(org.academy.addon.server.ability.DarkmatterBlockViews.observer());
     }
 

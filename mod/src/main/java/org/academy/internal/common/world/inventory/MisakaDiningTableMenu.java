@@ -23,7 +23,7 @@ public final class MisakaDiningTableMenu extends AbstractContainerMenu {
         checkContainerSize(table, FOOD_SLOTS);
         this.table = table;
         for (int i = 0; i < FOOD_SLOTS; ++i) {
-            addSlot(new Slot(table, i, 8 + i * 18, 27) {
+            addSlot(new Slot(table, i, 8 + i * 18, 27, Slot.Section.CONTAINER) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return MisakaFoodTraits.isTower(stack);

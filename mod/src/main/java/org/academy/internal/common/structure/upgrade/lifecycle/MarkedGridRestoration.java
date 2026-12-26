@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -99,7 +100,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             ServerLevel host, StructureRef reference) {
         requireThread(host);
         if (source.getServer() != host.getServer()
-                || !net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS).test(source)
+                || !net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source)
                 || !SubLevelStructureRefs.isSubLevel(reference)
                 || !reference.dimension().equals(host.dimension().identifier())
                 || !LiveStructureProvenance.healthy(host.getServer())) {

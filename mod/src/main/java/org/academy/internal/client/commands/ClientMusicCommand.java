@@ -1,15 +1,14 @@
 package org.academy.internal.client.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.network.chat.Component;
 import org.academy.internal.client.app.music.session.SharedAccountClient;
 
-import java.util.List;
 import java.util.Locale;
 
 public final class ClientMusicCommand {
@@ -21,19 +20,17 @@ public final class ClientMusicCommand {
                 .then(Commands.literal("music")
                         .then(Commands.literal("account")
                                 .then(Commands.literal("upload")
-                                        .then(Commands.argument("provider", StringArgumentType.word())
-                                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                                        List.of("qq", "netease"), builder))
+                                        .then(Commands.argument("provider", StringArgument.word())
+                                                .suggests(SuggestLiteralString.suggestLiteral("qq", "netease"))
                                                 .executes(ClientMusicCommand::upload)))
                                 .then(Commands.literal("status")
-                                        .then(Commands.argument("provider", StringArgumentType.word())
-                                                .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                                        List.of("qq", "netease"), builder))
+                                        .then(Commands.argument("provider", StringArgument.word())
+                                                .suggests(SuggestLiteralString.suggestLiteral("qq", "netease"))
                                                 .executes(ClientMusicCommand::status))))));
     }
 
     private static int upload(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
+        var provider = StringArgument.getString(context, "provider").toLowerCase(Locale.ROOT);
         if (SharedAccountClient.INSTANCE.uploadLocalCredential(provider)) {
             context.getSource().sendSuccess(() -> Component.literal(
                     "§e[AC Music]§r 已请求上传 " + provider + " 共享账号，结果见音乐播放器-设置"), false);
@@ -45,7 +42,7 @@ public final class ClientMusicCommand {
     }
 
     private static int status(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
+        var provider = StringArgument.getString(context, "provider").toLowerCase(Locale.ROOT);
         SharedAccountClient.INSTANCE.queryStatus(provider);
         context.getSource().sendSuccess(() -> Component.literal(
                 "§e[AC Music]§r 已查询 " + provider + " 共享账号状态，结果见音乐播放器-设置"), false);

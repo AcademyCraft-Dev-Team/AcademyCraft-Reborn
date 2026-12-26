@@ -2,7 +2,7 @@ package org.academy.addon.client.gui.screen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -215,14 +215,15 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                   float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        extractCreaturePreview(graphics, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        var mouseX = graphics.mouseX();
+        var mouseY = graphics.mouseY();
+        super.extractRenderState(graphics);
+        extractCreaturePreview(graphics);
         extractModuleTooltip(graphics, mouseX, mouseY);
     }
 
-    private void extractCreaturePreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    private void extractCreaturePreview(GuiGraphicsExtractor graphics) {
         if (compact || tab == Tab.MODULES || tab == Tab.SUMMONED
                 || Minecraft.getInstance().level == null) return;
         if (previewEntity == null || previewEntity.level() != Minecraft.getInstance().level) {
@@ -231,10 +232,10 @@ public final class DarkmatterCreationScreen extends UiScreen {
             previewEntity.setId(Integer.MIN_VALUE + 1);
         }
         previewEntity.applyBlueprint(editing, selectedSlot, snapshot.abilityLevel, 0, false);
-        InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
+        EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics,
                 panelX + panelWidth - 184, panelY + 66,
                 panelX + panelWidth - 18, panelY + panelHeight - 42,
-                62, 0.0f, mouseX, mouseY, previewEntity);
+                62, 0.0f, previewEntity);
     }
 
     private void extractModuleTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

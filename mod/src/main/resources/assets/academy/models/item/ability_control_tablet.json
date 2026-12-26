@@ -1,10 +1,12 @@
 {
   "credit": "Made with Blockbench",
-  "parent": "minecraft:builtin/entity",
   "texture_size": [
     48,
     48
   ],
+  "textures": {
+    "particle": "academy:block/break_db"
+  },
   "display": {
     "thirdperson_righthand": {
       "rotation": [

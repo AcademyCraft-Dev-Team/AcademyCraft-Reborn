@@ -128,10 +128,15 @@ public final class MusicServerGameTests {
                 MusicRoomManager.create(player, "PersistRoom");
                 MusicRoomManager.queueAdd(player, track("4001", 180));
                 MusicRoomManager.saveState();
-                var loaded = MusicRoomStore.load();
-                helper.assertTrue(!loaded.isEmpty(),
-                        "Saving must produce a readable room snapshot");
-                var snapshot = loaded.get(0);
+                var loaded = MusicRoomStore.load().stream()
+                        .filter(room -> player.getUUID().toString().equals(room.hostId()))
+                        .toList();
+                MusicRoomManager.leave(player);
+                MusicRoomManager.saveState();
+                MusicRoomManager.initServer(server, config);
+                helper.assertTrue(loaded.size() == 1,
+                        "Saving must produce one readable snapshot for this host");
+                var snapshot = loaded.getFirst();
                 helper.assertTrue("PersistRoom".equals(snapshot.name()),
                         "The room name must survive a save/load round trip");
                 helper.assertTrue(snapshot.currentEntry() != null

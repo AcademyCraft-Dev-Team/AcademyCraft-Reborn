@@ -1113,7 +1113,7 @@ public final class PlayerControlSessionManager {
         var pitch = buf.readShort() / 100.0f;
         var actions = buf.readUnsignedByte();
         var modes = PlayerMovementMode.values();
-        var mode = modes[Mth.clamp(buf.readUnsignedByte(), 0, modes.length - 1)];
+        var mode = modes[Math.clamp(buf.readUnsignedByte(), 0, modes.length - 1)];
         return new PlayerControlFrame(
                 forward, strafe, yaw, pitch,
                 (actions & 1) != 0, (actions & 2) != 0, (actions & 4) != 0,
@@ -1159,7 +1159,7 @@ public final class PlayerControlSessionManager {
         var attackStrength = buf.readFloat();
         var usingItem = buf.readBoolean();
         var hands = InteractionHand.values();
-        var useHand = hands[Mth.clamp(buf.readUnsignedByte(), 0, hands.length - 1)];
+        var useHand = hands[Math.clamp(buf.readUnsignedByte(), 0, hands.length - 1)];
         var useRemainingTicks = ByteBufCodecs.VAR_INT.decode(buf);
         return new SerializedTargetViewState(
                 hotbar, selectedSlot, offhand, health, maxHealth, absorption,
@@ -1638,7 +1638,7 @@ public final class PlayerControlSessionManager {
                     writeUuid(buf, packet.subjectUuid);
                 },
                 buf -> new BeginPacket(readUuid(buf), buf.readLong(),
-                        Role.values()[Mth.clamp(buf.readUnsignedByte(), 0, Role.values().length - 1)],
+                        Role.values()[Math.clamp(buf.readUnsignedByte(), 0, Role.values().length - 1)],
                         ByteBufCodecs.VAR_INT.decode(buf), readUuid(buf)));
         private final UUID sessionId;
         private final long revision;
@@ -1795,7 +1795,7 @@ public final class PlayerControlSessionManager {
                     buf.writeByte(packet.reason.ordinal());
                 },
                 buf -> new EndPacket(readUuid(buf), buf.readLong(),
-                        EndReason.values()[Mth.clamp(buf.readUnsignedByte(), 0, EndReason.values().length - 1)]));
+                        EndReason.values()[Math.clamp(buf.readUnsignedByte(), 0, EndReason.values().length - 1)]));
         private final UUID sessionId;
         private final long revision;
         private final EndReason reason;
@@ -1925,22 +1925,22 @@ public final class PlayerControlSessionManager {
         public TargetViewState {
             if (hotbar.size() != 9) throw new IllegalArgumentException("Target hotbar must have nine slots");
             hotbar = hotbar.stream().map(ItemStack::copy).toList();
-            selectedSlot = Mth.clamp(selectedSlot, 0, 8);
+            selectedSlot = Math.clamp(selectedSlot, 0, 8);
             offhand = offhand.copy();
             health = finiteAtLeast(health, 0.0f, 0.0f);
             maxHealth = finiteAtLeast(maxHealth, 1.0f, 20.0f);
             absorption = finiteAtLeast(absorption, 0.0f, 0.0f);
-            armor = Mth.clamp(armor, 0, 20);
-            food = Mth.clamp(food, 0, 20);
+            armor = Math.clamp(armor, 0, 20);
+            food = Math.clamp(food, 0, 20);
             saturation = finiteAtLeast(saturation, 0.0f, 0.0f);
             air = Math.max(0, air);
             maxAir = Math.max(1, maxAir);
             experienceProgress = Float.isFinite(experienceProgress)
-                    ? Mth.clamp(experienceProgress, 0.0f, 1.0f)
+                    ? Math.clamp(experienceProgress, 0.0f, 1.0f)
                     : 0.0f;
             experienceLevel = Math.max(0, experienceLevel);
             attackStrength = Float.isFinite(attackStrength)
-                    ? Mth.clamp(attackStrength, 0.0f, 1.0f)
+                    ? Math.clamp(attackStrength, 0.0f, 1.0f)
                     : 0.0f;
             useHand = Objects.requireNonNull(useHand, "useHand");
             useRemainingTicks = Math.max(0, useRemainingTicks);

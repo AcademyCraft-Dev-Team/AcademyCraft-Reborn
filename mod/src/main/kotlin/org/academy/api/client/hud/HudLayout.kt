@@ -1,7 +1,6 @@
 package org.academy.api.client.hud
 
 import net.minecraft.client.Minecraft
-import net.minecraft.util.Mth
 
 object HudLayout {
     const val MIN_SCALE = 0.5f
@@ -121,8 +120,8 @@ object HudLayout {
             val screenWidth = minecraft.window.guiScaledWidth.toFloat()
             val screenHeight = minecraft.window.guiScaledHeight.toFloat()
             return Rect(
-                Mth.clamp(base.x + translateX, 0f, maxOf(0f, screenWidth - base.width)),
-                Mth.clamp(base.y + translateY, 0f, maxOf(0f, screenHeight - base.height)),
+                Math.clamp(base.x + translateX, 0f, maxOf(0f, screenWidth - base.width)),
+                Math.clamp(base.y + translateY, 0f, maxOf(0f, screenHeight - base.height)),
                 base.width,
                 base.height
             )
@@ -133,8 +132,8 @@ object HudLayout {
             val base = baseRect()
             val screenWidth = minecraft.window.guiScaledWidth.toFloat()
             val screenHeight = minecraft.window.guiScaledHeight.toFloat()
-            translateX = Mth.clamp(x, -base.x, maxOf(-base.x, screenWidth - base.width - base.x))
-            translateY = Mth.clamp(y, -base.y, maxOf(-base.y, screenHeight - base.height - base.y))
+            translateX = Math.clamp(x, -base.x, maxOf(-base.x, screenWidth - base.width - base.x))
+            translateY = Math.clamp(y, -base.y, maxOf(-base.y, screenHeight - base.height - base.y))
         }
 
         fun toggleHidden() {
@@ -179,7 +178,7 @@ object HudLayout {
     }
 
     private fun validScale(scale: Float): Float {
-        return if (scale.isFinite()) Mth.clamp(scale, MIN_SCALE, MAX_SCALE) else 1f
+        return if (scale.isFinite()) Math.clamp(scale, MIN_SCALE, MAX_SCALE) else 1f
     }
 }
 

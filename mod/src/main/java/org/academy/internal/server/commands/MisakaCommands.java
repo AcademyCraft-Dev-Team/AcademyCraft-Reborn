@@ -1,13 +1,14 @@
 package org.academy.internal.server.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -37,48 +38,48 @@ public final class MisakaCommands {
 
     public static LiteralArgumentBuilder<CommandSourceStack> register() {
         return Commands.literal("misaka")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("rescue")
                         .executes(ctx -> rescue(ctx, 1))
-                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 16))
-                                .executes(ctx -> rescue(ctx, IntegerArgumentType.getInteger(ctx, "count")))))
+                        .then(Commands.argument("count", IntegerArgument.integer(1, 16))
+                                .executes(ctx -> rescue(ctx, IntegerArgument.getInteger(ctx, "count")))))
                 .then(Commands.literal("list")
                         .executes(MisakaCommands::list))
                 .then(Commands.literal("info")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
                                 .executes(MisakaCommands::info)))
                 .then(Commands.literal("setfavor")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
-                                .then(Commands.argument("player", StringArgumentType.string())
-                                        .then(Commands.argument("value", IntegerArgumentType.integer(-20, 20))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
+                                .then(Commands.argument("player", StringArgument.string())
+                                        .then(Commands.argument("value", IntegerArgument.integer(-20, 20))
                                                 .executes(MisakaCommands::setFavor)))))
                 .then(Commands.literal("setperception")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
-                                .then(Commands.argument("value", IntegerArgumentType.integer(0, 200))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
+                                .then(Commands.argument("value", IntegerArgument.integer(0, 200))
                                         .executes(MisakaCommands::setPerception))))
                 .then(Commands.literal("recover")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
                                 .executes(MisakaCommands::recover)))
                 .then(Commands.literal("respawn")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
                                 .executes(MisakaCommands::respawn)))
                 .then(Commands.literal("tp")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
                                 .executes(MisakaCommands::tp)))
                 .then(Commands.literal("verify")
                         .executes(ctx -> verify(ctx, false)))
                 .then(Commands.literal("prune-absent")
                         .executes(ctx -> verify(ctx, true)))
                 .then(Commands.literal("bind")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
-                                .then(Commands.argument("nodeName", StringArgumentType.string())
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
+                                .then(Commands.argument("nodeName", StringArgument.string())
                                         .executes(MisakaCommands::bind))))
                 .then(Commands.literal("network")
-                        .then(Commands.argument("serial", IntegerArgumentType.integer(1))
+                        .then(Commands.argument("serial", IntegerArgument.integer(1))
                                 .executes(MisakaCommands::network)))
                 .then(Commands.literal("active")
                         .executes(MisakaCommands::activeNetwork)
-                        .then(Commands.argument("player", StringArgumentType.string())
+                        .then(Commands.argument("player", StringArgument.string())
                                 .executes(MisakaCommands::activeNetworkNamed)));
     }
 
@@ -141,7 +142,7 @@ public final class MisakaCommands {
     }
 
     private static int info(CommandContext<CommandSourceStack> ctx) {
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
         var record = MisakaSisterRoster.get(ctx.getSource().getServer()).findBySerial(serial).orElse(null);
         if (record == null) {
             ctx.getSource().sendFailure(Component.literal("No Misaka sister with serial " + serial));
@@ -163,9 +164,9 @@ public final class MisakaCommands {
     }
 
     private static int setFavor(CommandContext<CommandSourceStack> ctx) {
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
-        String name = StringArgumentType.getString(ctx, "player");
-        int value = IntegerArgumentType.getInteger(ctx, "value");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
+        String name = StringArgument.getString(ctx, "player");
+        int value = IntegerArgument.getInteger(ctx, "value");
         var roster = MisakaSisterRoster.get(ctx.getSource().getServer());
         var record = roster.findBySerial(serial).orElse(null);
         if (record == null) {
@@ -182,8 +183,8 @@ public final class MisakaCommands {
     }
 
     private static int setPerception(CommandContext<CommandSourceStack> ctx) {
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
-        int value = IntegerArgumentType.getInteger(ctx, "value");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
+        int value = IntegerArgument.getInteger(ctx, "value");
         var roster = MisakaSisterRoster.get(ctx.getSource().getServer());
         var record = roster.findBySerial(serial).orElse(null);
         if (record == null) {
@@ -207,7 +208,7 @@ public final class MisakaCommands {
     }
 
     private static int recover(CommandContext<CommandSourceStack> ctx) {
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
         var server = ctx.getSource().getServer();
         var roster = MisakaSisterRoster.get(server);
         var record = roster.findBySerial(serial).orElse(null);
@@ -245,7 +246,7 @@ public final class MisakaCommands {
 
     private static int respawn(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
         var server = ctx.getSource().getServer();
         var roster = MisakaSisterRoster.get(server);
         var record = roster.findBySerial(serial).orElse(null);
@@ -286,7 +287,7 @@ public final class MisakaCommands {
 
     private static int tp(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
         var server = ctx.getSource().getServer();
         var record = MisakaSisterRoster.get(server).findBySerial(serial).orElse(null);
         if (record == null) {
@@ -478,8 +479,8 @@ public final class MisakaCommands {
     }
 
     private static int bind(CommandContext<CommandSourceStack> ctx) {
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
-        String nodeName = StringArgumentType.getString(ctx, "nodeName");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
+        String nodeName = StringArgument.getString(ctx, "nodeName");
         var server = ctx.getSource().getServer();
         var roster = MisakaSisterRoster.get(server);
         var record = roster.findBySerial(serial).orElse(null);
@@ -505,7 +506,7 @@ public final class MisakaCommands {
     }
 
     private static int network(CommandContext<CommandSourceStack> ctx) {
-        int serial = IntegerArgumentType.getInteger(ctx, "serial");
+        int serial = IntegerArgument.getInteger(ctx, "serial");
         var server = ctx.getSource().getServer();
         var record = MisakaSisterRoster.get(server).findBySerial(serial).orElse(null);
         if (record == null) {
@@ -535,7 +536,7 @@ public final class MisakaCommands {
     }
 
     private static int activeNetworkNamed(CommandContext<CommandSourceStack> ctx) {
-        String name = StringArgumentType.getString(ctx, "player");
+        String name = StringArgument.getString(ctx, "player");
         var player = MisakaPlayers.findOnlineByName(ctx.getSource().getServer(), name);
         if (player != null) {
             return reportActive(ctx, player.getUUID(), player.getGameProfile().name());

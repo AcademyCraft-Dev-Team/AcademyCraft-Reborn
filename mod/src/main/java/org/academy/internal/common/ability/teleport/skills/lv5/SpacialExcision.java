@@ -2,11 +2,13 @@ package org.academy.internal.common.ability.teleport.skills.lv5;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
@@ -14,12 +16,12 @@ import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -93,7 +95,7 @@ import java.lang.Math;
 import java.nio.ByteBuffer;
 import java.util.*;
 
-import static com.mojang.renderpearl.api.pipeline.RenderPipeline.builder;
+import static com.mojang.blaze3d.pipeline.RenderPipeline.builder;
 import static org.academy.AcademyCraft.academy;
 
 public final class SpacialExcision extends Skill {
@@ -631,6 +633,8 @@ public final class SpacialExcision extends Skill {
         }
 
         public static final class CutPipelines {
+            private static final RenderPassLayout MASK_LAYOUT = RenderPassLayout.simple(
+                    "Spatial Cut Mask", GpuFormat.RGBA16_FLOAT, GpuFormat.D32_FLOAT);
             private static final VertexFormat MASK_FORMAT = VertexFormat.builder(0)
                     .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                     .addAttribute("WorldDisplacement", GpuFormat.RGB32_FLOAT)
@@ -693,7 +697,6 @@ public final class SpacialExcision extends Skill {
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(
                             Optional.of(BlendFunction.ADDITIVE),
-                            GpuFormat.RGBA16_FLOAT,
                             ColorTargetState.WRITE_ALL))
                     .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
@@ -709,7 +712,7 @@ public final class SpacialExcision extends Skill {
                     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(
-                            Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+                            Optional.empty(), ColorTargetState.WRITE_ALL))
                     .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .withVertexBinding(0, MASK_FORMAT)
@@ -738,7 +741,7 @@ public final class SpacialExcision extends Skill {
                     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(
-                            Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+                            Optional.empty(), ColorTargetState.WRITE_ALL))
                     .withPrimitiveTopology(PrimitiveTopology.QUADS)
                     .withVertexBinding(0, DefaultVertexFormat.POSITION)
                     .build();
@@ -2470,9 +2473,9 @@ public final class SpacialExcision extends Skill {
 
                     var maskEncoder = device.createCommandEncoder();
                     try (var pass = maskEncoder.createRenderPass(
-                            () -> "Spatial Cut Selected Mask", maskColor, Optional.empty(),
+                            () -> "Spatial Cut Selected Mask", CutPipelines.MASK_LAYOUT, maskColor, Optional.empty(),
                             mainDepth, OptionalDouble.empty())) {
-                        pass.setPipeline(RenderSystem.getCompiledPipeline(CutPipelines.SPATIAL_CUT_MASK));
+                        pass.setPipeline(RenderSystem.getCompiledPipeline(CutPipelines.SPATIAL_CUT_MASK, pass.activeSubpass()));
                         pass.setUniform("Projection", projectionFor(camera));
                         pass.setUniform("DynamicTransforms",
                                 RenderSystem.getDynamicUniforms().writeTransform(
@@ -2485,9 +2488,9 @@ public final class SpacialExcision extends Skill {
 
                     var encoder = device.createCommandEncoder();
                     try (var pass = encoder.createRenderPass(
-                            () -> "Spatial Cut Selected Depth", depthColor, Optional.empty(),
+                            () -> "Spatial Cut Selected Depth", RenderPassLayouts.COLOR_DEPTH, depthColor, Optional.empty(),
                             targetDepth, OptionalDouble.empty())) {
-                        pass.setPipeline(RenderSystem.getCompiledPipeline(CutPipelines.SPATIAL_CUT_DEPTH));
+                        pass.setPipeline(RenderSystem.getCompiledPipeline(CutPipelines.SPATIAL_CUT_DEPTH, pass.activeSubpass()));
                         pass.setUniform("Projection", projectionFor(camera));
                         pass.setUniform("DynamicTransforms",
                                 RenderSystem.getDynamicUniforms().writeTransform(
@@ -2637,19 +2640,19 @@ public final class SpacialExcision extends Skill {
 
                     var encoder = device.createCommandEncoder();
                     try (var pass = encoder.createRenderPass(
-                            () -> "Spatial Cut " + kind,
+                            () -> "Spatial Cut " + kind, RenderPassLayouts.COLOR_DEPTH,
                             color, Optional.empty(), depth, OptionalDouble.empty()
                     )) {
                         pass.setPipeline(RenderSystem.getCompiledPipeline(switch (kind) {
                             case MATERIAL -> CutPipelines.SPATIAL_CUT_MATERIAL;
                             case GLOW -> CutPipelines.SPATIAL_CUT_GLOW;
-                        }));
+                        }, pass.activeSubpass()));
                         pass.setUniform("Projection", projection);
                         pass.setUniform("DynamicTransforms",
                                 RenderSystem.getDynamicUniforms().writeTransform(viewRotation));
                         pass.setUniform("SpatialCutFlow", flowUniforms.slice());
-                        pass.setUniform("Sampler0", endSky.getTextureView(), endSky.getSampler());
-                        pass.setUniform("Sampler1", endPortal.getTextureView(), endPortal.getSampler());
+                        pass.setUniform("Sampler0", endSky.textureView(), endSky.sampler());
+                        pass.setUniform("Sampler1", endPortal.textureView(), endPortal.sampler());
                         pass.setVertexBuffer(0, vertexBuffer.slice(0, totalBytes));
                         var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.TRIANGLES);
                         pass.setIndexBuffer(sequential.getBuffer(totalVertices), sequential.type());

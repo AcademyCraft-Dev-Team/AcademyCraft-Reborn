@@ -248,9 +248,9 @@ class TerminalHud private constructor() {
 
             commandEncoder.createRenderPass(
                 { "Blit Pass to $color $depth" },
-                color, Optional.empty(), depth, OptionalDouble.of(1.0)
+                Render.COLOR_DEPTH_STENCIL, color, Optional.empty(), depth, OptionalDouble.of(1.0)
             ).use { renderPass ->
-                renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMAGE_STENCIL_PREMULTIPLIED_ALPHA))
+                renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMAGE_STENCIL_PREMULTIPLIED_ALPHA, renderPass.activeSubpass()))
                 renderPass.setUniform(
                     "Sampler0",
                     terminalView,
@@ -315,8 +315,8 @@ class TerminalHud private constructor() {
             val deltaGuiX = event.xpos / guiScale
             val deltaGuiY = event.ypos / guiScale
             val window = Minecraft.getInstance().window
-            val newX = Mth.clamp(deltaGuiX, 0.0, window.guiScaledWidth.toDouble())
-            val newY = Mth.clamp(deltaGuiY, 0.0, window.guiScaledHeight.toDouble())
+            val newX = Math.clamp(deltaGuiX, 0.0, window.guiScaledWidth.toDouble())
+            val newY = Math.clamp(deltaGuiY, 0.0, window.guiScaledHeight.toDouble())
             if (newX != xPos || newY != yPos) {
                 xPos = newX
                 yPos = newY
@@ -437,7 +437,8 @@ class TerminalHud private constructor() {
             val vanillaEvent = net.minecraft.client.input.KeyEvent(
                 event.key,
                 event.scanCode,
-                event.modifiers
+                event.modifiers,
+                false
             )
             if (event.key == InputConstants.KEY_ESCAPE) {
                 val routed = KeyEvent(

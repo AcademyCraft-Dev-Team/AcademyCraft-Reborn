@@ -3,7 +3,7 @@ package org.academy.internal.common.world.level.levelgen.structure;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -18,6 +18,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -34,15 +35,15 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
     }
 
     @Override
-    public StructureStart generate(
-            Holder<Structure> selected, ResourceKey<Level> dimension, RegistryAccess registries,
+    public @Nullable StructureStart generate(
+            Holder<Structure> selected, ResourceKey<Level> dimension, HolderGetter.Provider registries,
             ChunkGenerator generator, BiomeSource biomeSource, net.minecraft.world.level.biome.Climate.Sampler sampler, RandomState randomState,
-            StructureTemplateManager templates, long seed, ChunkPos start, int references,
+            StructureTemplateManager templates, long seed, ChunkPos start,
             LevelHeightAccessor height, Predicate<Holder<Biome>> validBiome
     ) {
-        if (!dimension.equals(Level.OVERWORLD)) return StructureStart.INVALID_START;
+        if (!dimension.equals(Level.OVERWORLD)) return null;
         return super.generate(selected, dimension, registries, generator, biomeSource, sampler, randomState,
-                templates, seed, start, references, height, validBiome);
+                templates, seed, start, height, validBiome);
     }
 
     @Override
@@ -59,7 +60,7 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
         int maximum = Math.min(context.heightAccessor().getMaxY() - bounds.maxY() - 1, PREFERRED_MAX_Y);
         for (int sampleZ : new int[]{bounds.minZ(), z + 8, bounds.maxZ()}) {
             for (int sampleX : new int[]{bounds.minX(), x + 8, bounds.maxX()}) {
-                int surface = context.chunkGenerator().getBaseHeight(sampleX, sampleZ, Heightmap.Types.WORLD_SURFACE_WG,
+                int surface = context.chunkGenerator().getFirstFreeHeight(sampleX, sampleZ, Heightmap.Types.WORLD_SURFACE_WG,
                         context.heightAccessor(), context.randomState());
                 maximum = Math.min(maximum, surface - MIN_COVER - bounds.maxY());
             }

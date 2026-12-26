@@ -38,7 +38,7 @@ public final class CameraShakeManager {
         var cap = 0.0f;
         for (var shake : SHAKES) {
             var duration = Math.max(1L, shake.endNanos - shake.startNanos);
-            var progress = Mth.clamp((now - shake.startNanos) / (double) duration, 0.0, 1.0);
+            var progress = Math.clamp((now - shake.startNanos) / (double) duration, 0.0, 1.0);
             var envelope = (float) ((1.0 - progress) * (1.0 - progress));
             var ticks = (now - shake.startNanos) / (double) NANOS_PER_TICK;
             var phase = (shake.seed & 0xffffL) * 0.0017 + ticks * 2.35;
@@ -46,7 +46,7 @@ public final class CameraShakeManager {
             pitch += Mth.cos(phase * 1.31 + 0.73) * shake.amplitude * 0.72f * envelope;
             cap = Math.max(cap, shake.cap);
         }
-        return new Offset(Mth.clamp(yaw, -cap, cap), Mth.clamp(pitch, -cap, cap));
+        return new Offset(Math.clamp(yaw, -cap, cap), Math.clamp(pitch, -cap, cap));
     }
 
     public static void clear() {
@@ -54,7 +54,7 @@ public final class CameraShakeManager {
     }
 
     public static float clampUnit(float value) {
-        return Float.isFinite(value) ? Mth.clamp(value, 0.0f, 1.0f) : 0.0f;
+        return Float.isFinite(value) ? Math.clamp(value, 0.0f, 1.0f) : 0.0f;
     }
 
     public record Shake(

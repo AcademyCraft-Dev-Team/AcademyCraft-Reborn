@@ -6,7 +6,6 @@
 // Licensed under GNU GPLv3, copyright Low-Drag-MC and contributors.
 // Modified for this project.
 
-uniform sampler2D Sampler0;
 uniform sampler2D BlurTexture1;
 uniform sampler2D BlurTexture2;
 uniform sampler2D BlurTexture3;
@@ -38,6 +37,5 @@ void main() {
     lerpGlowFactor(0.8) * texture(BlurTexture2, texCoord) +
     lerpGlowFactor(0.6) * texture(BlurTexture3, texCoord));
 
-    vec4 background = texture(Sampler0, texCoord);
-    fragColor = vec4(background.rgb + jodieReinhardTonemap(glow.rgb), 1.);
+    fragColor = vec4(jodieReinhardTonemap(glow.rgb), 1.);
 }

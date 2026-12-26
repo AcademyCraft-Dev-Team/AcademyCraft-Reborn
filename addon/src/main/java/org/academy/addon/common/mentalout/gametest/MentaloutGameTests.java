@@ -281,7 +281,8 @@ public final class MentaloutGameTests {
         var max = ChunkPos.containing(helper.absolutePos(new BlockPos(16, 0, 16)));
         for (var x = min.x(); x <= max.x(); x++) {
             for (var z = min.z(); z <= max.z(); z++) {
-                if (level.setChunkForced(x, z, true)) forced.add(new ChunkPos(x, z));
+                var chunk = new ChunkPos(x, z);
+                if (GameTestData.forceTickingChunk(level, chunk)) forced.add(chunk);
             }
         }
     }
@@ -827,10 +828,11 @@ public final class MentaloutGameTests {
         SIGHT_DESTINATION_ENTITY_AND_BLOCK("sight_destination_entity_and_block", 30) {
             @Override
             void run(GameTestHelper helper) {
-                var controller = createController(helper);
+                var controller = createController(helper, GameType.SURVIVAL);
                 var target = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 3);
                 target.setPersistenceRequired();
-                controller.snapTo(controller.getX(), controller.getY(), controller.getZ(), 0.0f, 0.0f);
+                target.setBaby(false);
+                controller.snapTo(controller.position(), 0.0f, 0.0f);
 
                 helper.runAtTickTime(2L, () -> {
                     var entityHit = MentaloutTargeting.findSightDestination(
@@ -1140,6 +1142,9 @@ public final class MentaloutGameTests {
                 var zombie = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
                 var villager = helper.spawn(EntityTypes.VILLAGER, 8, 2, 1);
                 zombie.setPersistenceRequired();
+                zombie.setBaby(false);
+                zombie.setOnGround(true);
+                zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
                 villager.setPersistenceRequired();
                 villager.setNoAi(true);
                 var handle = freeze(controller, zombie, 8L);
@@ -1157,7 +1162,8 @@ public final class MentaloutGameTests {
                     zombie.setTarget(villager);
                     helper.assertTrue(
                             zombie.getNavigation().moveTo(villager, 1.0),
-                            "Zombie could not create a path after freeze expiry"
+                            "Zombie could not create a path after freeze expiry: ticks=" + zombie.tickCount
+                                    + ", grounded=" + zombie.onGround() + ", position=" + zombie.position()
                     );
                 });
                 helper.runAtTickTime(16L, () -> {

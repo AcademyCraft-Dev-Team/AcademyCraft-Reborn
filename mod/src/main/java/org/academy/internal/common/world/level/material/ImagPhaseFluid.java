@@ -4,28 +4,32 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.minecraft.world.level.material.WaterFluid;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 
-public abstract class ImagPhaseFluid extends FlowingFluid {
+public final class ImagPhaseFluid extends FlowingFluid {
     private static final double SURFACE_INSET = 0.025;
 
+    public ImagPhaseFluid() {
+        super(Fluid.Properties.of().descriptionId("fluid.academy.imag_phase")
+                .bucketItem(Items.IMAG_PHASE_UNIT.key()).explosionResistance(50.0F)
+                .canPushEntity(true).drag(0.8F).pathfindable());
+    }
+
     @Override
-    public FluidType getFluidType() {
-        return Fluids.IMAG_PHASE_TYPE.get();
+    public double getFlowScale(Level level) {
+        return WaterFluid.FLOW_SCALE;
     }
 
     @Override
@@ -43,7 +47,7 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
 
         for (var direction : Direction.values()) {
             var neighborPos = pos.relative(direction);
-            if (isSame(level.getFluidState(neighborPos).getType())
+            if (level.getFluidState(neighborPos).is(this)
                     || level.getBlockState(neighborPos)
                     .isFaceSturdy(level, neighborPos, direction.getOpposite())
                     || random.nextFloat() >= 0.55F) {
@@ -80,23 +84,6 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
     }
 
     @Override
-    public Fluid getFlowing() {
-        return Fluids.FLOWING_IMAG_PHASE.get();
-    }
-
-    @Override
-    public Fluid getSource() {
-        return Fluids.IMAG_PHASE.get();
-    }
-
-    @Override
-    public boolean isSame(Fluid fluid) {
-        return fluid == Fluids.IMAG_PHASE.get() || fluid == Fluids.FLOWING_IMAG_PHASE.get();
-    }
-
-    // FlowingFluid still declares this method abstract, so it must be implemented despite the deprecation.
-    @SuppressWarnings("deprecation")
-    @Override
     protected boolean canConvertToSource(ServerLevel level) {
         return false;
     }
@@ -116,11 +103,6 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
     }
 
     @Override
-    public Item getBucket() {
-        return Items.IMAG_PHASE_UNIT.get();
-    }
-
-    @Override
     protected int getSpreadDelay(Level level, BlockPos pos, FluidState currentState, FluidState newState) {
         return 0;
     }
@@ -130,7 +112,7 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
             FluidState state,
             BlockGetter level,
             BlockPos pos,
-            Fluid incomingFluid,
+            FluidState incomingFluid,
             Direction direction
     ) {
         return false;
@@ -142,42 +124,7 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
     }
 
     @Override
-    protected float getExplosionResistance() {
-        return 50.0F;
-    }
-
-    @Override
     protected BlockState createLegacyBlock(FluidState state) {
         return Blocks.IMAG_PHASE.get().defaultBlockState().setValue(LiquidBlock.LEVEL, getLegacyLevel(state));
-    }
-
-    public static final class Flowing extends ImagPhaseFluid {
-        @Override
-        protected void createFluidStateDefinition(StateDefinition.Builder<Fluid, FluidState> builder) {
-            super.createFluidStateDefinition(builder);
-            builder.add(LEVEL);
-        }
-
-        @Override
-        public boolean isSource(FluidState state) {
-            return false;
-        }
-
-        @Override
-        public int getAmount(FluidState state) {
-            return state.getValue(LEVEL);
-        }
-    }
-
-    public static final class Source extends ImagPhaseFluid {
-        @Override
-        public boolean isSource(FluidState state) {
-            return true;
-        }
-
-        @Override
-        public int getAmount(FluidState state) {
-            return 8;
-        }
     }
 }

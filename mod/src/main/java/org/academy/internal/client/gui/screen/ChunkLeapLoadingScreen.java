@@ -14,13 +14,13 @@ public final class ChunkLeapLoadingScreen extends LevelLoadingScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (!ChunkLeapTransition.active()) super.extractBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        if (!ChunkLeapTransition.active()) super.extractBackground(graphics);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (!ChunkLeapTransition.active()) super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (!ChunkLeapTransition.active()) super.extractRenderState(graphics);
     }
 
     @Override

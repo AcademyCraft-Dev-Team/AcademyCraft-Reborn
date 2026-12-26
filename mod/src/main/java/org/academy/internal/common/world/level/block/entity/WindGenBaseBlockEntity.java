@@ -3,7 +3,6 @@ package org.academy.internal.common.world.level.block.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -117,10 +116,10 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
         if (elapsedMillis > 0) {
             var elapsedSeconds = elapsedMillis / 1000.0f;
             var totalDuration = targetAnimationDefinition.lengthInSeconds();
-            var targetStartSeconds = Mth.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
+            var targetStartSeconds = Math.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
             var targetElapsedTicks = (long) (targetStartSeconds * 20.0f);
             var adjustedStartTick = ticks - targetElapsedTicks;
-            targetAnimationState.start((int) Mth.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
+            targetAnimationState.start((int) Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
         } else {
             targetAnimationState.start(ticks);
         }
@@ -329,7 +328,7 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
     }
 
     public void setEnergyStorage(int energyStorage) {
-        var clamped = Mth.clamp(energyStorage, 0, getMaxEnergyStorage());
+        var clamped = Math.clamp(energyStorage, 0, getMaxEnergyStorage());
         if (clamped != energyStored) {
             energyStored = clamped;
             setChanged();

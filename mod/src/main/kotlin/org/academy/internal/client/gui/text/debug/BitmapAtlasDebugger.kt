@@ -35,7 +35,8 @@ object BitmapAtlasDebugger {
             bufferLength
         )
         val encoder = RenderSystem.getDevice().createCommandEncoder()
-        encoder.copyTextureToBuffer(page.texture, buffer, 0, {
+        encoder.copyTextureToBuffer(page.texture, buffer, 0, 0)
+        RenderSystem.queueFencedTask {
             try {
                 Files.createDirectories(outputDir)
                 buffer.map(true, false).use { view ->
@@ -58,7 +59,7 @@ object BitmapAtlasDebugger {
             } finally {
                 buffer.close()
             }
-        }, 0)
+        }
         return file
     }
 }

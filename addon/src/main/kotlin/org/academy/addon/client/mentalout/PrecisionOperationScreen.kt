@@ -123,7 +123,7 @@ class PrecisionOperationScreen(
         search!!.setMaxLength(48)
         search!!.isBordered = false
         search!!.setTextColor(TEXT)
-        search!!.visible = paletteVisible()
+        search!!.isVisible = paletteVisible()
         parameterInput = object : EditBox(font, 0, 0, 80, 15, Component.empty()) {
             override fun insertText(input: String) {
                 if (isNumericInsertionAllowed(input)) super.insertText(input)
@@ -136,7 +136,7 @@ class PrecisionOperationScreen(
         parameterInput!!.isBordered = false
         parameterInput!!.setTextColor(TEXT)
         parameterInput!!.setResponder { this.parameterInputChanged(it) }
-        parameterInput!!.visible = false
+        parameterInput!!.isVisible = false
         if (initialView) {
             initialView = false
             if (graph.nodes().isNotEmpty()) fitCanvas(true)
@@ -226,8 +226,8 @@ class PrecisionOperationScreen(
         }
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractBackground(graphics, mouseX, mouseY, a)
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
+        super.extractBackground(graphics)
     }
 
     private fun renderOverlays(graphics: GuiGraphicsExtractor) {
@@ -254,8 +254,10 @@ class PrecisionOperationScreen(
         }
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
+        super.extractRenderState(graphics)
         syncLayout()
         renderOverlays(graphics)
         renderTopBar(graphics, mouseX, mouseY)
@@ -263,15 +265,15 @@ class PrecisionOperationScreen(
         renderDrawerOverlays(graphics)
         renderRails(graphics, mouseX, mouseY)
         if (paletteVisible()) renderPalette(graphics, mouseX, mouseY)
-        if (search!!.visible) search!!.extractRenderState(graphics, mouseX, mouseY, a)
+        if (search!!.isVisible) search!!.extractRenderState(graphics)
         if (inspectorVisible()) renderInspector(graphics, mouseX, mouseY)
         syncParameterInput()
-        if (parameterInput!!.visible) {
+        if (parameterInput!!.isVisible) {
             renderInput(
                 graphics, parameterInput!!.x, parameterInput!!.y,
                 parameterInput!!.width, parameterInput!!.isFocused
             )
-            parameterInput!!.extractRenderState(graphics, mouseX, mouseY, a)
+            parameterInput!!.extractRenderState(graphics)
         }
         renderStatus(graphics)
         renderQuickInsert(graphics, mouseX, mouseY)
@@ -663,7 +665,7 @@ class PrecisionOperationScreen(
         e: MouseButtonEvent,
         isDoubleClick: Boolean
     ): Boolean {
-        if (input == null || !input.visible) return false
+        if (input == null || !input.isVisible) return false
         if (!inside(x, y, input.x.toDouble(), input.y.toDouble(), input.width.toDouble(), 15.0)) return false
         other?.isFocused = false
         input.isFocused = true
@@ -1633,8 +1635,8 @@ class PrecisionOperationScreen(
 
     private fun updateSearchBounds() {
         val box = search ?: return
-        box.visible = paletteVisible()
-        if (!box.visible) box.isFocused = false
+        box.isVisible = paletteVisible()
+        if (!box.isVisible) box.isFocused = false
         box.x = paletteX() + 4
         box.y = canvasY + PALETTE_SEARCH_OFFSET_Y
         box.width = paletteWidth() - 8
@@ -1646,7 +1648,7 @@ class PrecisionOperationScreen(
         val visible = inspectorVisible() && selected != null
                 && (selected.kind().parameterKind() == PrecisionGraph.ParameterKind.DURATION_SECONDS
                 || selected.kind().parameterKind() == PrecisionGraph.ParameterKind.RANGE)
-        box.visible = visible
+        box.isVisible = visible
         if (!visible) {
             box.isFocused = false
             parameterInputNode = -1

@@ -1,6 +1,6 @@
 package org.academy.internal.common.world.effect;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -10,7 +10,7 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class StatusEffects {
     public static final DeferredRegister<MobEffect> MOB_EFFECTS =
-            DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, MOD_ID);
+            DeferredRegister.create(Registries.MOB_EFFECT, MOD_ID);
 
     public static final DeferredHolder<MobEffect, MobEffect> IMPRISONED =
             MOB_EFFECTS.register("imprisoned", ImprisonedEffect::new);

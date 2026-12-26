@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
@@ -184,7 +183,7 @@ public final class PrecisionOperationClient {
                 || !AbilitySystemClient.category.getKey().equals(
                 PROGRAM_CATALOGS.precision().category())
                 || AbilitySystemClient.getLevel().getLevelCode() < 5) return;
-        selectedSlot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        selectedSlot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         MisakaNetworkClient.send(new PrecisionOperationManager.ExecutePacket(
                 selectedSlot,
                 MentaloutRequestGuard.nextClientSequence()
@@ -224,7 +223,7 @@ public final class PrecisionOperationClient {
             int port,
             int affectedCount
     ) {
-        slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         if (serverRevision > revision) revision = serverRevision;
         if (type == PrecisionOperationManager.FeedbackType.ERROR) {
             LAST_DIAGNOSTICS[slot] = diagnostic;
@@ -271,21 +270,21 @@ public final class PrecisionOperationClient {
     }
 
     static PrecisionGraph graph(int slot) {
-        return GRAPHS[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return GRAPHS[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     static PrecisionGraph serverGraph(int slot) {
-        return SERVER_GRAPHS[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return SERVER_GRAPHS[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     @Nullable
     static AbilityProgram program(int slot) {
-        return PROGRAMS[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return PROGRAMS[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     @Nullable
     static AbilityProgram serverProgram(int slot) {
-        return SERVER_PROGRAMS[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return SERVER_PROGRAMS[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     static long revision() {
@@ -293,22 +292,22 @@ public final class PrecisionOperationClient {
     }
 
     static void selectSlot(int slot) {
-        selectedSlot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        selectedSlot = Math.clamp(slot, 0, SLOT_COUNT - 1);
     }
 
     static void updateLocal(int slot, PrecisionGraph graph) {
-        GRAPHS[Mth.clamp(slot, 0, SLOT_COUNT - 1)] = graph;
+        GRAPHS[Math.clamp(slot, 0, SLOT_COUNT - 1)] = graph;
     }
 
     static void updateLocalProgram(int slot, AbilityProgram program) {
-        slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         PROGRAMS[slot] = program;
         var exported = PrecisionProgramExporter.export(program);
         GRAPHS[slot] = exported.valid() ? exported.graph() : PrecisionGraph.EMPTY;
     }
 
     static void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision) {
-        slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         var definition = PROGRAM_CATALOGS.precision();
         if (program != null && !program.category().equals(definition.category())) {
             handleResult(
@@ -366,14 +365,14 @@ public final class PrecisionOperationClient {
     }
 
     static AbilityProgram editableProgram(int slot) {
-        slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         var existing = PROGRAMS[slot];
         if (existing != null) return existing;
         return emptyProgram(slot);
     }
 
     static AbilityProgram emptyProgram(int slot) {
-        slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         var player = Minecraft.getInstance().player;
         var ownerId = player == null ? new UUID(0L, 0L) : player.getUUID();
         var programId = UUID.nameUUIDFromBytes((
@@ -394,22 +393,22 @@ public final class PrecisionOperationClient {
     }
 
     static void clearDiagnostic(int slot) {
-        slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         LAST_DIAGNOSTICS[slot] = PrecisionGraph.Diagnostic.OK;
         LAST_NODES[slot] = -1;
         LAST_PORTS[slot] = -1;
     }
 
     static PrecisionGraph.Diagnostic diagnostic(int slot) {
-        return LAST_DIAGNOSTICS[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return LAST_DIAGNOSTICS[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     static int diagnosticNode(int slot) {
-        return LAST_NODES[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return LAST_NODES[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     static int diagnosticPort(int slot) {
-        return LAST_PORTS[Mth.clamp(slot, 0, SLOT_COUNT - 1)];
+        return LAST_PORTS[Math.clamp(slot, 0, SLOT_COUNT - 1)];
     }
 
     private static void showActionBar(String key, int slot) {

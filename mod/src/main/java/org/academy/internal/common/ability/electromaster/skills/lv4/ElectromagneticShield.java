@@ -6,7 +6,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -83,7 +82,7 @@ public final class ElectromagneticShield extends Skill {
     static AbsorptionResult absorbDamage(float storedDamage, float capacity, float incomingDamage) {
         var safeCapacity = Float.isFinite(capacity) ? Math.max(0, capacity) : 0;
         var safeStored = Float.isFinite(storedDamage)
-                ? Mth.clamp(storedDamage, 0, safeCapacity)
+                ? Math.clamp(storedDamage, 0, safeCapacity)
                 : 0;
         var safeIncoming = Float.isFinite(incomingDamage) ? Math.max(0, incomingDamage) : 0;
         var absorbed = Math.min(safeIncoming, safeCapacity - safeStored);

@@ -253,7 +253,7 @@ public final class LinearReflectionResolver {
         var direction = end.subtract(start);
         var lengthSqr = direction.lengthSqr();
         if (!(lengthSqr > 1.0E-12) || !Double.isFinite(lengthSqr)) return 0.0;
-        return Mth.clamp(point.subtract(start).dot(direction) / lengthSqr, 0.0, 1.0);
+        return Math.clamp(point.subtract(start).dot(direction) / lengthSqr, 0.0, 1.0);
     }
 
     private static boolean finite(Vec3 value) {

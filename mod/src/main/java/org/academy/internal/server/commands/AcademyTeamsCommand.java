@@ -1,20 +1,20 @@
 package org.academy.internal.server.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.server.team.AcademyTeamData;
 
 import java.util.Locale;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * Self-service persistent teams supplementing vanilla scoreboard teams.
@@ -25,19 +25,21 @@ public final class AcademyTeamsCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("teams")
-                .requires(AcademyTeamsCommand::canUse)
                 .executes(AcademyTeamsCommand::info)
                 .then(Commands.literal("info").executes(AcademyTeamsCommand::info))
                 .then(Commands.literal("list").executes(AcademyTeamsCommand::list))
                 .then(Commands.literal("create")
-                        .then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("name", StringArgument.word())
                                 .executes(AcademyTeamsCommand::create)))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(AcademyTeamsCommand::invite)))
                 .then(Commands.literal("accept")
-                        .then(Commands.argument("name", StringArgumentType.word())
-                                .suggests(AcademyTeamsCommand::suggestInvitations)
+                        .then(Commands.argument("name", StringArgument.word())
+                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> {
+                                    if (!(ctx.getSource().entity() instanceof ServerPlayer player)) return Suggestions.empty();
+                                    return SuggestionContext.suggest(AcademyTeamData.get(server).invitationsFor(player.getUUID()), builder);
+                                }))
                                 .executes(AcademyTeamsCommand::accept)))
                 .then(Commands.literal("leave").executes(AcademyTeamsCommand::leave))
                 .then(Commands.literal("kick")
@@ -47,9 +49,6 @@ public final class AcademyTeamsCommand {
         );
     }
 
-    static boolean canUse(CommandSourceStack ignored) {
-        return true;
-    }
 
     private static int info(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
@@ -77,7 +76,7 @@ public final class AcademyTeamsCommand {
     private static int create(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var data = data(context);
-        var result = data.create(player.getUUID(), StringArgumentType.getString(context, "name"));
+        var result = data.create(player.getUUID(), StringArgument.getString(context, "name"));
         if (result != AcademyTeamData.MutationResult.SUCCESS) return failure(context, result);
         success(context, "command.academy.teams.created", data.teamFor(player.getUUID()).orElse(""));
         return 1;
@@ -94,7 +93,7 @@ public final class AcademyTeamsCommand {
 
     private static int accept(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
-        var name = StringArgumentType.getString(context, "name");
+        var name = StringArgument.getString(context, "name");
         var result = data(context).accept(player.getUUID(), name);
         if (result != AcademyTeamData.MutationResult.SUCCESS) return failure(context, result);
         success(context, "command.academy.teams.joined", name.toLowerCase(Locale.ROOT));
@@ -130,13 +129,6 @@ public final class AcademyTeamsCommand {
         return 1;
     }
 
-    private static CompletableFuture<Suggestions> suggestInvitations(
-            CommandContext<CommandSourceStack> context,
-            SuggestionsBuilder builder
-    ) throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
-        return SharedSuggestionProvider.suggest(data(context).invitationsFor(player.getUUID()), builder);
-    }
 
     private static AcademyTeamData data(CommandContext<CommandSourceStack> context) {
         return AcademyTeamData.get(context.getSource().getServer());

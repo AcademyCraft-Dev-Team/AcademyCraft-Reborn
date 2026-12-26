@@ -178,7 +178,7 @@ public final class SurvivalDefenseRuntime {
 
         if (protectsRemoval && illegalRemoval) {
             try {
-                entity.revive();
+                entity.unsetRemoved();
             } catch (Throwable ignored) {
             }
             entity.removalReason = null;

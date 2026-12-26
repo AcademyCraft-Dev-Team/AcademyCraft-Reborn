@@ -1,6 +1,6 @@
 package org.academy.internal.common.sounds;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -9,7 +9,7 @@ import org.academy.AcademyCraft;
 import static org.academy.AcademyCraft.MOD_ID;
 
 public class SoundEvents {
-    public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, MOD_ID);
+    public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
 
     public static final DeferredHolder<SoundEvent, SoundEvent> VECTOR_BLAST = SOUND_EVENTS.register("vector_blast",
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("vector_blast")));

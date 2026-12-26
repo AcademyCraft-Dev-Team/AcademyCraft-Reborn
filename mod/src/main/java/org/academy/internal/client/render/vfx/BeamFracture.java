@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -40,9 +40,9 @@ final class BeamFracture {
     static void buildLip(ClientLevel level, BlockPos pos, BlockState state, Vec3 a, Vec3 b,
                          Vec3 outward, Vec3 intoHole, boolean exit, List<Ridge> ridges, boolean peel) {
         var sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state, level, pos).sprite();
-        var sound = state.getSoundType();
+        var sound = state.getSounds().orElse(null);
         double scale = state.is(BlockTags.LOGS) || state.is(BlockTags.PLANKS) ? 1.25
-                : sound == SoundType.METAL ? .54 : sound == SoundType.GLASS ? .66 : 1;
+                : sound == BlockSoundSets.METAL ? .54 : sound == BlockSoundSets.GLASS ? .66 : 1;
         double length = a.distanceTo(b);
         double width = Math.min(.13, length*.25)*scale*(exit ? 1.22 : .88);
         double depth = Math.min(.14, length*.22)*scale;

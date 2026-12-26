@@ -55,9 +55,9 @@ public final class MagneticWeaponBladeMotion {
         }
 
         public static Timing forDistance(double distance) {
-            var strike = Mth.clamp(
+            var strike = Math.clamp(
                     (int) Math.ceil(distance * STRIKE_TICKS_PER_BLOCK), MIN_STRIKE_TICKS, MAX_STRIKE_TICKS);
-            var returning = Mth.clamp(
+            var returning = Math.clamp(
                     (int) Math.ceil(distance * RETURN_TICKS_PER_BLOCK), MIN_RETURN_TICKS, MAX_RETURN_TICKS);
             return new Timing(strike, returning);
         }
@@ -172,11 +172,11 @@ public final class MagneticWeaponBladeMotion {
     }
 
     public static Vec3 position(BladePath path, double progress) {
-        return point(path, Mth.clamp(progress, 0.0, path.endMark()));
+        return point(path, Math.clamp(progress, 0.0, path.endMark()));
     }
 
     public static Vec3 tangent(BladePath path, double progress) {
-        var clamped = Mth.clamp(progress, 0.0, path.endMark());
+        var clamped = Math.clamp(progress, 0.0, path.endMark());
         if (clamped <= 0.0) return IDLE_TANGENT;
         var knots = path.knots();
         var marks = path.marks();
@@ -194,7 +194,7 @@ public final class MagneticWeaponBladeMotion {
     }
 
     public static BladeTransform sample(BladePath path, Sweep sweep, double progress) {
-        var clamped = Mth.clamp(progress, 0.0, path.endMark());
+        var clamped = Math.clamp(progress, 0.0, path.endMark());
         var phase = phaseAt(path, clamped);
         var fraction = phaseFractionAt(path, clamped, phase);
         var roll = rollAt(phase, fraction, sweep);
@@ -224,20 +224,20 @@ public final class MagneticWeaponBladeMotion {
     public static double phaseFractionAt(BladePath path, double progress, Phase phase) {
         var marks = path.marks();
         return switch (phase) {
-            case PREP -> marks.get(1) < EPSILON ? 0.0 : Mth.clamp(progress / marks.get(1), 0.0, 1.0);
+            case PREP -> marks.get(1) < EPSILON ? 0.0 : Math.clamp(progress / marks.get(1), 0.0, 1.0);
             case STRIKE -> {
                 var span = path.impactMark() - marks.get(1);
-                yield span < EPSILON ? 0.0 : Mth.clamp((progress - marks.get(1)) / span, 0.0, 1.0);
+                yield span < EPSILON ? 0.0 : Math.clamp((progress - marks.get(1)) / span, 0.0, 1.0);
             }
             case RETURN -> {
                 var span = path.endMark() - path.impactMark();
-                yield span < EPSILON ? 0.0 : Mth.clamp((progress - path.impactMark()) / span, 0.0, 1.0);
+                yield span < EPSILON ? 0.0 : Math.clamp((progress - path.impactMark()) / span, 0.0, 1.0);
             }
         };
     }
 
     public static float rollAt(Phase phase, double fraction, Sweep sweep) {
-        var progress = Mth.clamp(fraction, 0.0, 1.0);
+        var progress = Math.clamp(fraction, 0.0, 1.0);
         return switch (phase) {
             case PREP -> IDLE_ROLL;
             case STRIKE -> (float) (IDLE_ROLL + (sweep.diagonal() + sweep.side() * ROLL_SWING) * bump(progress));
@@ -391,7 +391,7 @@ public final class MagneticWeaponBladeMotion {
     }
 
     private static double swingEnvelope(Phase phase, double fraction) {
-        var progress = Mth.clamp(fraction, 0.0, 1.0);
+        var progress = Math.clamp(fraction, 0.0, 1.0);
         return switch (phase) {
             case PREP -> PREP_SWING * smootherstep(progress);
             case STRIKE -> PREP_SWING + (IMPACT_SWING - PREP_SWING) * smootherstep(progress);
@@ -407,26 +407,26 @@ public final class MagneticWeaponBladeMotion {
     }
 
     private static double bump(double t) {
-        var value = Mth.clamp(t, 0.0, 1.0);
+        var value = Math.clamp(t, 0.0, 1.0);
         var product = value * (1.0 - value);
         return 16.0 * product * product;
     }
 
     private static double segment(double value, double from, double to) {
-        return Mth.clamp((value - from) / (to - from), 0.0, 1.0);
+        return Math.clamp((value - from) / (to - from), 0.0, 1.0);
     }
 
     private static double smootherstep(double t) {
-        var value = Mth.clamp(t, 0.0, 1.0);
+        var value = Math.clamp(t, 0.0, 1.0);
         return value * value * value * (value * (value * 6.0 - 15.0) + 10.0);
     }
 
     private static double easeIn(double t, double power) {
-        return Math.pow(Mth.clamp(t, 0.0, 1.0), power);
+        return Math.pow(Math.clamp(t, 0.0, 1.0), power);
     }
 
     private static double easeOut(double t, double power) {
-        return 1.0 - Math.pow(1.0 - Mth.clamp(t, 0.0, 1.0), power);
+        return 1.0 - Math.pow(1.0 - Math.clamp(t, 0.0, 1.0), power);
     }
 
     private static Vec3 rotateAboutAxis(Vec3 vector, Vec3 axis, double radians) {

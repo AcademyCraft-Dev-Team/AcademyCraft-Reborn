@@ -60,7 +60,7 @@ public final class BladeGeometry {
             axis = start.cross(new Vec3(0.0, 1.0, 0.0));
             if (axis.lengthSqr() < 1.0E-8) axis = start.cross(new Vec3(1.0, 0.0, 0.0));
         }
-        var angle = Math.acos(Mth.clamp(start.dot(target), -1.0, 1.0)) * Mth.clamp(blend, 0.0, 1.0);
+        var angle = Math.acos(Math.clamp(start.dot(target), -1.0, 1.0)) * Math.clamp(blend, 0.0, 1.0);
         return rotate(start, axis.normalize(), angle);
     }
 

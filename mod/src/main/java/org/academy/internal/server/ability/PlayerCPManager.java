@@ -1181,7 +1181,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
     }
 
     public float getDamageMultiplier(UUID uuid) {
-        var ratio = Mth.clamp(getFreeCPRatio(uuid), 0, 1);
+        var ratio = Math.clamp(getFreeCPRatio(uuid), 0, 1);
         var cpMultiplier = ratio >= 0.5f
                 ? 1.0f
                 : 0.25f + (ratio / 0.5f) * 0.75f;
@@ -1319,13 +1319,13 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
     }
 
     public float getRangeMultiplier(UUID uuid) {
-        var ratio = Mth.clamp(getFreeCPRatio(uuid), 0, 1);
+        var ratio = Math.clamp(getFreeCPRatio(uuid), 0, 1);
         if (ratio >= 0.5f) return 1.0f;
         return 0.50f + (ratio / 0.5f) * 0.50f;
     }
 
     public float getEffectiveDistanceMultiplier(UUID uuid) {
-        var ratio = Mth.clamp(getFreeCPRatio(uuid), 0, 1);
+        var ratio = Math.clamp(getFreeCPRatio(uuid), 0, 1);
         if (ratio >= 0.5f) return 1.0f;
         return 0.40f + (ratio / 0.5f) * 0.60f;
     }

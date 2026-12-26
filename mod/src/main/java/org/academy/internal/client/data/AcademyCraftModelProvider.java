@@ -22,7 +22,7 @@ import static org.academy.AcademyCraft.academy;
 
 public final class AcademyCraftModelProvider extends ModelProvider {
     public AcademyCraftModelProvider(PackOutput output) {
-        super(output, AcademyCraft.MOD_ID);
+        super(output);
     }
 
     @Override
@@ -154,7 +154,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         blockModels.createTrivialBlock(Blocks.CAT_ENGINE.get(), createDefault(
                 _ ->
                         new TextureMapping().put(
-                                TextureSlot.ALL, new Material(academy("cat_engine").withPrefix("item/"))
+                                TextureSlot.ALL, new Material(academy("cat_engine").withPrefix("block/"))
                         ), ModelTemplates.CUBE_ALL)
         );
 
@@ -213,6 +213,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                     ExtendedModelTemplateBuilder
                             .builder()
                             .parent(CoinModelGenerator.COIN_ITEM_MODEL_ID)
+                            .requiredTextureSlot(TextureSlot.PARTICLE)
                             .requiredTextureSlot(TextureSlot.BACK)
                             .requiredTextureSlot(TextureSlot.FRONT)
                             .guiLight(UnbakedModel.GuiLight.FRONT)
@@ -243,6 +244,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                     modelTemplate.create(
                             ModelLocationUtils.getModelLocation(coinItem),
                             new TextureMapping()
+                                    .put(TextureSlot.PARTICLE, TextureMapping.getItemTexture(coinItem))
                                     .put(TextureSlot.FRONT, TextureMapping.getItemTexture(coinItem))
                                     .put(TextureSlot.BACK, TextureMapping.getItemTexture(coinItem, "_back")),
                             itemModels.modelOutput)
@@ -253,7 +255,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         itemModels.itemModelOutput.accept(
                 Items.WIRELESS_NODE.get(),
                 ItemModelUtils.specialModel(
-                        AcademyCraft.vanilla("block").withPrefix("block/"),
+                        academy("block/wireless_node"),
                         WirelessNodeSpecialRenderer.Unbaked.INSTANCE
                 )
         );
@@ -274,14 +276,14 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         itemModels.itemModelOutput.accept(
                 Items.OMNI_CRAFTING_TABLE.get(),
                 ItemModelUtils.specialModel(
-                        AcademyCraft.vanilla("block").withPrefix("block/"),
+                        academy("block/omni_crafting_table"),
                         OmniCraftingTableSpecialRenderer.Unbaked.INSTANCE
                 )
         );
         itemModels.itemModelOutput.accept(
                 Items.SOLAR_GEN.get(),
                 ItemModelUtils.specialModel(
-                        AcademyCraft.vanilla("block").withPrefix("block/"),
+                        academy("block/solar_gen"),
                         SolarGenSpecialRenderer.Unbaked.INSTANCE
                 )
         );

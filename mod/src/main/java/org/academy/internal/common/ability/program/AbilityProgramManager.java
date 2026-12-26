@@ -23,7 +23,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Mth;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -1427,7 +1426,7 @@ public final class AbilityProgramManager {
         ) {
             ProgramNetworkMetrics.send(player, new ResultPacket(
                     category,
-                    Mth.clamp(slot, 0, SLOT_COUNT - 1),
+                    Math.clamp(slot, 0, SLOT_COUNT - 1),
                     type,
                     Math.max(0L, revision),
                     code,

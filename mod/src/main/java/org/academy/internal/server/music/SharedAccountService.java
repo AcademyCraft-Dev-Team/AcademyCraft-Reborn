@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.music.provider.MusicProviders;
@@ -150,7 +150,7 @@ public final class SharedAccountService {
         var ok = true;
         switch (packet.action()) {
             case UPLOAD, CLEAR -> {
-                if (!Commands.LEVEL_GAMEMASTERS.check(player.permissions())) {
+                if (!CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())) {
                     sendStatus(player, provider, "message.academy.music_account.no_permission", false);
                     return;
                 }

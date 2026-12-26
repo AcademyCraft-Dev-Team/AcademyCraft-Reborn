@@ -5,6 +5,8 @@ import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
+import net.minecraft.client.gui.components.inventory.SlotWidget
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
@@ -13,8 +15,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.AbstractContainerMenu
-import net.minecraft.world.inventory.Slot
-import net.minecraft.world.item.ItemStack
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
@@ -28,7 +28,6 @@ import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
-import org.academy.api.client.render.Render
 import org.academy.api.client.resources.R
 
 abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructor(
@@ -181,12 +180,12 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         }
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         val renderTarget: RenderTarget = ScreenDispatcher.getRenderTarget()
         val colorTextureView = renderTarget.getColorTextureView() ?: return
 
         graphics.innerBlit(
-            Render.RenderPipelines.IMAGE_PREMULTIPLIED_ALPHA,
+            GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA,
             colorTextureView,
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
             0, 0, graphics.guiWidth(), graphics.guiHeight(),
@@ -202,12 +201,10 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
             graphics.pose().scale(1f, scaleY)
             graphics.pose().translate(0f, -topPos + invTranslationY())
 
-            extractContents(graphics, mouseX, mouseY, a)
-            extractCarriedItem(graphics, mouseX, mouseY)
+            super.extractRenderState(graphics)
 
             graphics.pose().popMatrix()
         }
-        extractTooltip(graphics, mouseX, mouseY)
     }
 
     override fun removed() {
@@ -217,35 +214,28 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         }
     }
 
-    override fun renderSlotContents(
-        graphics: GuiGraphicsExtractor,
-        itemstack: ItemStack,
-        slot: Slot,
-        itemCount: String?
-    ) {
-        val pose = graphics.pose()
-        pose.pushMatrix()
-
-        pose.translate(slot.x.toFloat(), slot.y.toFloat())
-        pose.translate(8.0f, 8.0f)
-
-        pose.scale(2 / 3f)
-
-        pose.translate(-8.0f, -8.0f)
-        pose.translate(-slot.x.toFloat(), -slot.y.toFloat())
-
-        super.renderSlotContents(graphics, itemstack, slot, itemCount)
-
-        pose.popMatrix()
+    override fun updateSlotWidgets() {
+        val tooltip = SlotWidget.defaultTooltip(minecraft)
+        setSlotWidgets(menu.slots.map { slot ->
+            object : SlotWidget(slot, minecraft, imageWidth, leftPos, topPos, tooltip) {
+                override fun extractWidgetRenderState(graphics: GuiGraphicsExtractor) {
+                    val pose = graphics.pose()
+                    pose.pushMatrix()
+                    pose.scaleAround(2f / 3f, x + 9f, y + 9f)
+                    super.extractWidgetRenderState(graphics)
+                    pose.popMatrix()
+                }
+            }
+        })
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
         extractBlurredBackground(graphics)
         extractTransparentBackground(graphics)
         minecraft.gui.hud.extractDeferredSubtitles()
     }
 
-    override fun extractLabels(graphics: GuiGraphicsExtractor, xm: Int, ym: Int) {
+    override fun extractLabels(graphics: GuiGraphicsExtractor) {
     }
 
     override fun mouseMoved(mouseX: Double, mouseY: Double) {
@@ -338,7 +328,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         return event.isConsumed || handleContainer && super.charTyped(e)
     }
 
-    override fun hasClickedOutside(mouseX: Double, mouseY: Double, guiLeft: Int, guiTop: Int): Boolean {
-        return mouseX < guiLeft || mouseY < guiTop - 22 || mouseX >= guiLeft + imageWidth || mouseY >= guiTop + 187
+    override fun hasClickedOutside(mouseX: Double, mouseY: Double): Boolean {
+        return mouseX < leftPos || mouseY < topPos - 22 || mouseX >= leftPos + imageWidth || mouseY >= topPos + 187
     }
 }

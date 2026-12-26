@@ -10,7 +10,7 @@ public final class MotionCurves {
     }
 
     public static float clamp01(float t) {
-        return Mth.clamp(t, 0.0f, 1.0f);
+        return Math.clamp(t, 0.0f, 1.0f);
     }
 
     public static float smoothStep(float t) {

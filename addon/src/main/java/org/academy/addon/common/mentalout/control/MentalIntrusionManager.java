@@ -9,7 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
@@ -76,7 +75,7 @@ public final class MentalIntrusionManager {
         }
         var skill = AddonSkills.MENTAL_INTRUSION.get();
         if (!skill.isEnabled(player)) return StartResult.UNAVAILABLE;
-        var level = Mth.clamp(skill.getLevel(player), 0, 2);
+        var level = Math.clamp(skill.getLevel(player), 0, 2);
         var target = MentaloutTargeting.findLookedAtLiving(
                 player,
                 MentaloutConfig.mentalIntrusionRange(player, level)
@@ -139,7 +138,7 @@ public final class MentalIntrusionManager {
         if (SESSIONS.containsKey(player.getUUID())) return null;
         var intrusion = AddonSkills.MENTAL_INTRUSION.get();
         if (!intrusion.isEnabled(player)) return null;
-        var level = Mth.clamp(intrusion.getLevel(player), 0, 2);
+        var level = Math.clamp(intrusion.getLevel(player), 0, 2);
         var range = MentaloutConfig.mentalIntrusionRange(player, level);
         if (COMBAT.preventsPvp(player, target)) return null;
         if (MentalControlRuntime.isProtectedTarget(target)) {

@@ -9,7 +9,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -69,8 +68,7 @@ final class RestorationPlacementView implements LevelReader {
     @Override public boolean hasChunk(int x, int z) { return host.getChunkSource().getChunkNow(x, z) != null; }
     @Override public int getHeight(Heightmap.Types type, int x, int z) { return loaded(x >> 4, z >> 4).getHeight(type, x & 15, z & 15) + 1; }
     @Override public int getSkyDarken() { return host.getSkyDarken(); }
-    @Override public BiomeManager getBiomeManager() { return host.getBiomeManager(); }
-    @Override public Holder<Biome> getUncachedNoiseBiome(int x, int y, int z) { return loaded(x >> 2, z >> 2).getNoiseBiome(x, y, z); }
+    @Override public Holder<Biome> getUncachedBiome(int x, int y, int z) { return loaded(x >> 4, z >> 4).getBiome(x, y, z); }
     @Override public boolean isClientSide() { return false; }
     @Override public int getSeaLevel() { return host.getSeaLevel(); }
     @Override public DimensionType dimensionType() { return host.dimensionType(); }

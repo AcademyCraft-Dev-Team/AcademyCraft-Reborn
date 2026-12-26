@@ -3,7 +3,6 @@ package org.academy.internal.common.world.entity.skill;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -102,7 +101,7 @@ public class RailgunRay extends RenderOnlyEntity {
                 ? Math.max(0.0f, widthMultiplier)
                 : 1.0f;
         var safeReflectionDistance = Float.isFinite(reflectionDistance)
-                ? Mth.clamp(reflectionDistance, 0.0f, safeLength)
+                ? Math.clamp(reflectionDistance, 0.0f, safeLength)
                 : 0.0f;
         var safeReturnLength = Float.isFinite(returnLength) ? Math.max(0.0f, returnLength) : 0.0f;
         var directionLengthSqr = returnDirection.lengthSqr();

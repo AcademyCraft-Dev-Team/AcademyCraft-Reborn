@@ -1,7 +1,7 @@
 package org.academy;
 
 import com.google.gson.Gson;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -121,13 +121,13 @@ public final class AcademyServices {
         }
 
         @Override
-        public IntegerArgumentType abilityLevelArgument() {
+        public ArgumentType<Integer> abilityLevelArgument() {
             return AcademyCraftCommand.abilityLevelArgument();
         }
 
         @Override
-        public CompletableFuture<Suggestions> suggestLearnedSkills(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-            return AcademyCraftCommand.suggestLearnedSkills(context, builder);
+        public CompletableFuture<Suggestions> suggestLearnedSkills(@Nullable Entity entity, SuggestionsBuilder builder) {
+            return AcademyCraftCommand.suggestLearnedSkills(entity, builder);
         }
 
         @Override

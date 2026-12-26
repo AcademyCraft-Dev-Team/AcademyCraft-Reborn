@@ -1,19 +1,22 @@
 package org.academy.internal.server.commands;
 
 import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
@@ -33,11 +36,12 @@ final class TemporalTimelineCommands {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> register() {
-        var id = argument("uuid", UuidArgument.uuid()).suggests((ctx, builder) -> {
-            var source = ctx.getSource();
-            return SharedSuggestionProvider.suggest(runtime(source).debugTimelines(source.getLevel()), builder,
+        var id = argument("uuid", UuidArgument.uuid()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> {
+            if (!(ctx.getSource().level() instanceof ServerLevel level)) return Suggestions.empty();
+            var runtime = (TemporalRuntime) TemporalApi.get(server);
+            return SuggestionContext.suggest(runtime.debugTimelines(level), builder,
                     session -> session.id().toString(), session -> Component.literal(describe(session)));
-        });
+        }));
         return controls(literal("timeline"), false)
                 .then(literal("list").executes(TemporalTimelineCommands::list))
                 .then(literal("id").then(controls(id, true)))
@@ -47,7 +51,7 @@ final class TemporalTimelineCommands {
                                 .then(profiles(argument("target", EntityArgument.entity()), Target.ENTITY)))
                         .then(literal("sphere")
                                 .then(argument("center", Vec3Argument.vec3())
-                                        .then(profiles(argument("radius", DoubleArgumentType.doubleArg(
+                                        .then(profiles(argument("radius", DoubleArgument.doubleArg(
                                                 0.01, TemporalTimeline.MAX_RADIUS)), Target.SPHERE)))));
     }
 
@@ -59,9 +63,9 @@ final class TemporalTimelineCommands {
     private static <B extends ArgumentBuilder<CommandSourceStack, B>> B controls(B node, boolean byId) {
         return node.executes(ctx -> execute(ctx, Action.STATUS, byId))
                 .then(literal("rewind")
-                        .then(argument("ticks", IntegerArgumentType.integer(1, TemporalTimeline.MAX_TICKS))
+                        .then(argument("ticks", IntegerArgument.integer(1, TemporalTimeline.MAX_TICKS))
                                 .executes(ctx -> execute(ctx, Action.REWIND, byId))
-                                .then(argument("speed", DoubleArgumentType.doubleArg(
+                                .then(argument("speed", DoubleArgument.doubleArg(
                                                 TemporalTimeline.MIN_SPEED, TemporalTimeline.MAX_SPEED))
                                         .executes(ctx -> execute(ctx, Action.RATE, byId)))))
                 .then(literal("pause").executes(ctx -> execute(ctx, Action.PAUSE, byId)))
@@ -106,7 +110,7 @@ final class TemporalTimelineCommands {
                     yield TemporalScope.entities(Set.of(target.getUUID()));
                 }
                 case SPHERE -> TemporalScope.sphere(level.dimension(), Vec3Argument.getVec3(ctx, "center"),
-                        DoubleArgumentType.getDouble(ctx, "radius"));
+                        DoubleArgument.getDouble(ctx, "radius"));
             };
             var session = runtime(source).recordDebug(scope, TemporalTimeline.MAX_TICKS, profile);
             source.sendSuccess(() -> Component.literal(describe(session)), false);
@@ -126,8 +130,8 @@ final class TemporalTimelineCommands {
             int result = 1;
             switch (action) {
                 case REWIND, RATE -> {
-                    result = session.rewind(IntegerArgumentType.getInteger(ctx, "ticks"),
-                            action == Action.RATE ? DoubleArgumentType.getDouble(ctx, "speed") : 1.0);
+                    result = session.rewind(IntegerArgument.getInteger(ctx, "ticks"),
+                            action == Action.RATE ? DoubleArgument.getDouble(ctx, "speed") : 1.0);
                     if (result == 0) throw new IllegalStateException("No recorded history to rewind");
                 }
                 case PAUSE -> session.pause();

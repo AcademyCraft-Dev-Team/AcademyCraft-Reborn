@@ -1,23 +1,28 @@
 package org.academy.internal.server.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.FloatArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -62,57 +67,60 @@ public final class AcademyCraftCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("academy")
                 .then(Commands.literal("learn_all")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(AcademyCraftCommand::learnAllSkills))
                 .then(Commands.literal("learned")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(AcademyCraftCommand::listLearnedSkills))
                 .then(Commands.literal("learn")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("skill_name", IdentifierArgument.id())
-                                .suggests(AcademyCraftCommand::suggestLearnableSkills)
+                                .suggests(SuggestionProviders.serverOnly((_, ctx, builder) ->
+                                        suggestLearnableSkills(ctx.getSource().entity(), builder)))
                                 .executes(AcademyCraftCommand::learnSingleSkill)))
                 .then(Commands.literal("set_category")
                         .then(Commands.argument("category_name", IdentifierArgument.id())
-                                .suggests(AcademyCraftCommand::suggestAbilityCategories)
+                                .suggests(SuggestionProviders.serverOnly((_, ctx, builder) ->
+                                        suggestAbilityCategories(ctx.getSource(), builder)))
                                 .executes(AcademyCraftCommand::setAbilityCategory)))
                 .then(Commands.literal("level")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.argument(
                                         "level",
                                         abilityLevelArgument()
                                 )
                                 .executes(AcademyCraftCommand::setAbilityLevel)))
                 .then(Commands.literal("set_exp")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("max")
                                 .executes(AcademyCraftCommand::maxSkillExp))
                         .then(Commands.argument("skill_name", IdentifierArgument.id())
-                                .suggests(AcademyCraftCommand::suggestLearnedSkills)
-                                .then(Commands.argument("amount", FloatArgumentType.floatArg(0, 3000))
+                                .suggests(SuggestionProviders.serverOnly((_, ctx, builder) ->
+                                        suggestLearnedSkills(ctx.getSource().entity(), builder)))
+                                .then(Commands.argument("amount", FloatArgument.floatArg(0, 3000))
                                         .executes(AcademyCraftCommand::setSkillExp)))
                 )
                 .then(propsCommands())
                 .then(debugCommands())
                 .then(Commands.literal("dev")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        .then(Commands.argument("state", BoolArgumentType.bool())
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("state", BooleanArgument.bool())
                                 .executes(AcademyCraftCommand::toggleDevMode))
                 )
                 .then(Commands.literal("ability_exp")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("get")
                                 .executes(ctx -> AbilityExpCommands.get(ctx, ctx.getSource().getPlayerOrException()))
                                 .then(Commands.argument("target", EntityArgument.player())
                                         .executes(ctx -> AbilityExpCommands.get(ctx, EntityArgument.getPlayer(ctx, "target")))))
                         .then(Commands.literal("set")
                                 .then(Commands.argument("target", EntityArgument.player())
-                                        .then(Commands.argument("amount", FloatArgumentType.floatArg(0))
-                                                .executes(ctx -> AbilityExpCommands.set(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgumentType.getFloat(ctx, "amount"))))))
+                                        .then(Commands.argument("amount", FloatArgument.floatArg(0))
+                                                .executes(ctx -> AbilityExpCommands.set(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgument.getFloat(ctx, "amount"))))))
                         .then(Commands.literal("add")
                                 .then(Commands.argument("target", EntityArgument.player())
-                                        .then(Commands.argument("amount", FloatArgumentType.floatArg())
-                                                .executes(ctx -> AbilityExpCommands.add(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgumentType.getFloat(ctx, "amount"))))))
+                                        .then(Commands.argument("amount", FloatArgument.floatArg())
+                                                .executes(ctx -> AbilityExpCommands.add(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgument.getFloat(ctx, "amount"))))))
                         .then(Commands.literal("info")
                                 .executes(ctx -> AbilityExpCommands.info(ctx, ctx.getSource().getPlayerOrException()))
                                 .then(Commands.argument("target", EntityArgument.player())
@@ -126,13 +134,13 @@ public final class AcademyCraftCommand {
         AcademyTeamsCommand.register(dispatcher);
     }
 
-    public static IntegerArgumentType abilityLevelArgument() {
-        return IntegerArgumentType.integer(MIN_COMMAND_ABILITY_LEVEL, MAX_COMMAND_ABILITY_LEVEL);
+    public static ArgumentType<Integer> abilityLevelArgument() {
+        return IntegerArgument.integer(MIN_COMMAND_ABILITY_LEVEL, MAX_COMMAND_ABILITY_LEVEL);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> debugCommands() {
         var builder = Commands.literal("debug")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("god")
                         .executes(AcademyCraftCommand::toggleSkillDebugMode))
                 .then(Commands.literal("vfxstats").executes(ctx -> {
@@ -173,7 +181,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int toggleDevMode(CommandContext<CommandSourceStack> context) {
-        var enabled = BoolArgumentType.getBool(context, "state");
+        var enabled = BooleanArgument.getBool(context, "state");
         AbilitySystemServer.setDevMode(enabled);
         context.getSource().sendSuccess(
                 () -> Component.literal("§e[AC Dev]§r Dev mode: " + (enabled ? "§aON" : "§cOFF")),
@@ -288,7 +296,7 @@ public final class AcademyCraftCommand {
             return 0;
         }
 
-        var isGameMaster = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)
+        var isGameMaster = Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)
                 .test(context.getSource());
         if (!canSetAbilityCategory(categoryIdentifier, isGameMaster)) {
             context.getSource().sendFailure(Component.literal(
@@ -313,7 +321,7 @@ public final class AcademyCraftCommand {
     private static int setAbilityLevel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
-        var level = IntegerArgumentType.getInteger(context, "level");
+        var level = IntegerArgument.getInteger(context, "level");
         var abilitySystemServer = CommandUtils.getSystem(context);
         var previousLevel = abilitySystemServer.getPlayerLevel(playerUuid);
 
@@ -325,31 +333,27 @@ public final class AcademyCraftCommand {
         return 1;
     }
 
-    private static CompletableFuture<Suggestions> suggestLearnableSkills(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        try {
-            var player = context.getSource().getPlayerOrException();
-            var playerUuid = player.getUUID();
-            var serverContext = player.level().getServer();
-            var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
-            var currentCategory = abilitySystemServer.getPlayerAbilityCategory(playerUuid);
-            var learnedSkills = abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap();
+    private static CompletableFuture<Suggestions> suggestLearnableSkills(@Nullable Entity entity, SuggestionsBuilder builder) {
+        if (!(entity instanceof ServerPlayer player)) return Suggestions.empty();
+        var playerUuid = player.getUUID();
+        var serverContext = player.level().getServer();
+        var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
+        var currentCategory = abilitySystemServer.getPlayerAbilityCategory(playerUuid);
+        var learnedSkills = abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap();
 
-            return SharedSuggestionProvider.suggest(
-                    LearningHelper.getAvailableSkillsForCategory(currentCategory).stream()
-                            .map(skill -> skill.getKey().toString())
-                            .filter(skillName -> !learnedSkills.containsKey(skillName)),
-                    builder
-            );
-        } catch (CommandSyntaxException e) {
-            return Suggestions.empty();
-        }
+        return SuggestionContext.suggest(
+                LearningHelper.getAvailableSkillsForCategory(currentCategory).stream()
+                        .map(skill -> skill.getKey().toString())
+                        .filter(skillName -> !learnedSkills.containsKey(skillName)),
+                builder
+        );
     }
 
     private static int setSkillExp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
         var skillIdentifier = IdentifierArgument.getId(context, "skill_name");
-        var amount = FloatArgumentType.getFloat(context, "amount");
+        var amount = FloatArgument.getFloat(context, "amount");
 
         var serverContext = player.level().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
@@ -404,10 +408,10 @@ public final class AcademyCraftCommand {
         return updated;
     }
 
-    private static CompletableFuture<Suggestions> suggestAbilityCategories(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        var isGameMaster = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)
-                .test(context.getSource());
-        return SharedSuggestionProvider.suggest(
+    private static CompletableFuture<Suggestions> suggestAbilityCategories(SuggestionContext context, SuggestionsBuilder builder) {
+        var isGameMaster = Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)
+                .test(context);
+        return SuggestionContext.suggest(
                 Registries.ABILITY_CATEGORIES.keySet().stream()
                         .filter(identifier -> canSetAbilityCategory(identifier, isGameMaster))
                         .map(Identifier::toString),
@@ -419,21 +423,17 @@ public final class AcademyCraftCommand {
         return isGameMaster || SELF_SERVICE_CATEGORY.equals(category);
     }
 
-    public static CompletableFuture<Suggestions> suggestLearnedSkills(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        try {
-            var player = context.getSource().getPlayerOrException();
-            var playerUuid = player.getUUID();
-            var serverContext = player.level().getServer();
-            var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
-            var learnedSkills = abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap();
+    public static CompletableFuture<Suggestions> suggestLearnedSkills(@Nullable Entity entity, SuggestionsBuilder builder) {
+        if (!(entity instanceof ServerPlayer player)) return Suggestions.empty();
+        var playerUuid = player.getUUID();
+        var serverContext = player.level().getServer();
+        var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
+        var learnedSkills = abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap();
 
-            return SharedSuggestionProvider.suggest(
-                    learnedSkills.keySet(),
-                    builder
-            );
-        } catch (CommandSyntaxException e) {
-            return Suggestions.empty();
-        }
+        return SuggestionContext.suggest(
+                learnedSkills.keySet(),
+                builder
+        );
     }
 
     private static final class VectorCompatibilityCommands {
@@ -443,17 +443,14 @@ public final class AcademyCraftCommand {
 
         static LiteralArgumentBuilder<CommandSourceStack> register() {
             return Commands.literal("vectorcompat")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("inspect")
                             .executes(VectorCompatibilityCommands::inspect))
                     .then(Commands.literal("mode")
                             .executes(VectorCompatibilityCommands::showMode)
-                            .then(Commands.argument("value", StringArgumentType.word())
-                                    .suggests((_, builder) -> SharedSuggestionProvider.suggest(
-                                            Arrays.stream(VectorCompatibilityMode.values())
-                                                    .map(value -> value.name().toLowerCase(Locale.ROOT)),
-                                            builder
-                                    ))
+                            .then(Commands.argument("value", StringArgument.word())
+                                    .suggests(SuggestLiteralString.suggestLiteral(Arrays.stream(VectorCompatibilityMode.values())
+                                            .map(value -> value.name().toLowerCase(Locale.ROOT)).toArray(String[]::new)))
                                     .executes(VectorCompatibilityCommands::setMode)));
         }
 
@@ -498,7 +495,7 @@ public final class AcademyCraftCommand {
         }
 
         private static int setMode(CommandContext<CommandSourceStack> context) {
-            var value = StringArgumentType.getString(context, "value");
+            var value = StringArgument.getString(context, "value");
             try {
                 var mode = VectorCompatibilityMode.valueOf(value.toUpperCase(Locale.ROOT));
                 VectorCompatProfileRegistry.setMode(mode);
@@ -543,8 +540,8 @@ public final class AcademyCraftCommand {
                             .executes(ctx -> info(ctx, ctx.getSource().getPlayerOrException(), false))
                             .then(Commands.argument("target", EntityArgument.player())
                                     .executes(ctx -> info(ctx, EntityArgument.getPlayer(ctx, "target"), false))
-                                    .then(Commands.argument("broadcast", BoolArgumentType.bool())
-                                            .executes(ctx -> info(ctx, EntityArgument.getPlayer(ctx, "target"), BoolArgumentType.getBool(ctx, "broadcast"))))))
+                                    .then(Commands.argument("broadcast", BooleanArgument.bool())
+                                            .executes(ctx -> info(ctx, EntityArgument.getPlayer(ctx, "target"), BooleanArgument.getBool(ctx, "broadcast"))))))
 
                     .then(Commands.literal("get")
                             .then(Commands.argument("target", EntityArgument.player())
@@ -558,27 +555,28 @@ public final class AcademyCraftCommand {
 
                     .then(Commands.literal("set")
                             .then(Commands.argument("target", EntityArgument.player())
-                                    .then(Commands.argument("value", FloatArgumentType.floatArg())
-                                            .executes(ctx -> set(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgumentType.getFloat(ctx, "value"), false))
-                                            .then(Commands.argument("broadcast", BoolArgumentType.bool())
-                                                    .executes(ctx -> set(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgumentType.getFloat(ctx, "value"), BoolArgumentType.getBool(ctx, "broadcast")))))))
+                                    .then(Commands.argument("value", FloatArgument.floatArg())
+                                            .executes(ctx -> set(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgument.getFloat(ctx, "value"), false))
+                                            .then(Commands.argument("broadcast", BooleanArgument.bool())
+                                                    .executes(ctx -> set(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgument.getFloat(ctx, "value"), BooleanArgument.getBool(ctx, "broadcast")))))))
 
                     .then(Commands.literal("set_max")
                             .then(Commands.argument("target", EntityArgument.player())
-                                    .then(Commands.argument("value", FloatArgumentType.floatArg(0))
-                                            .executes(ctx -> setMax(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgumentType.getFloat(ctx, "value"), false))
-                                            .then(Commands.argument("broadcast", BoolArgumentType.bool())
-                                                    .executes(ctx -> setMax(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgumentType.getFloat(ctx, "value"), BoolArgumentType.getBool(ctx, "broadcast")))))))
+                                    .then(Commands.argument("value", FloatArgument.floatArg(0))
+                                            .executes(ctx -> setMax(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgument.getFloat(ctx, "value"), false))
+                                            .then(Commands.argument("broadcast", BooleanArgument.bool())
+                                                    .executes(ctx -> setMax(ctx, EntityArgument.getPlayer(ctx, "target"), FloatArgument.getFloat(ctx, "value"), BooleanArgument.getBool(ctx, "broadcast")))))))
 
                     .then(Commands.literal("set_status")
                             .then(Commands.argument("target", EntityArgument.player())
-                                    .then(Commands.argument("status", StringArgumentType.word())
-                                            .suggests(CPDebugCommands::suggestStatus)
-                                            .executes(ctx -> setStatus(ctx, EntityArgument.getPlayer(ctx, "target"), StringArgumentType.getString(ctx, "status"), 0, false))
-                                            .then(Commands.argument("timer", IntegerArgumentType.integer(0))
-                                                    .executes(ctx -> setStatus(ctx, EntityArgument.getPlayer(ctx, "target"), StringArgumentType.getString(ctx, "status"), IntegerArgumentType.getInteger(ctx, "timer"), false))
-                                                    .then(Commands.argument("broadcast", BoolArgumentType.bool())
-                                                            .executes(ctx -> setStatus(ctx, EntityArgument.getPlayer(ctx, "target"), StringArgumentType.getString(ctx, "status"), IntegerArgumentType.getInteger(ctx, "timer"), BoolArgumentType.getBool(ctx, "broadcast"))))))));
+                                    .then(Commands.argument("status", StringArgument.word())
+                                            .suggests(SuggestLiteralString.suggestLiteral(Arrays.stream(AbilityData.Status.values())
+                                                    .map(Enum::name).toArray(String[]::new)))
+                                            .executes(ctx -> setStatus(ctx, EntityArgument.getPlayer(ctx, "target"), StringArgument.getString(ctx, "status"), 0, false))
+                                            .then(Commands.argument("timer", IntegerArgument.integer(0))
+                                                    .executes(ctx -> setStatus(ctx, EntityArgument.getPlayer(ctx, "target"), StringArgument.getString(ctx, "status"), IntegerArgument.getInteger(ctx, "timer"), false))
+                                                    .then(Commands.argument("broadcast", BooleanArgument.bool())
+                                                            .executes(ctx -> setStatus(ctx, EntityArgument.getPlayer(ctx, "target"), StringArgument.getString(ctx, "status"), IntegerArgument.getInteger(ctx, "timer"), BooleanArgument.getBool(ctx, "broadcast"))))))));
         }
 
         private static int info(CommandContext<CommandSourceStack> context, ServerPlayer player, boolean broadcast) {
@@ -673,38 +671,32 @@ public final class AcademyCraftCommand {
             }
         }
 
-        private static CompletableFuture<Suggestions> suggestStatus(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-            return SharedSuggestionProvider.suggest(
-                    Arrays.stream(AbilityData.Status.values()).map(Enum::name),
-                    builder
-            );
-        }
     }
 
     private static final class ProfileCommands {
         static LiteralArgumentBuilder<CommandSourceStack> register() {
             return Commands.literal("profile")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("start")
                             .executes(ctx -> start(ctx, 1))
-                            .then(Commands.argument("interval_ms", IntegerArgumentType.integer(1, 1000))
-                                    .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "interval_ms")))))
+                            .then(Commands.argument("interval_ms", IntegerArgument.integer(1, 1000))
+                                    .executes(ctx -> start(ctx, IntegerArgument.getInteger(ctx, "interval_ms")))))
                     .then(Commands.literal("stop").executes(ctx -> stop(ctx)))
                     .then(Commands.literal("reset").executes(ctx -> reset(ctx)))
                     .then(Commands.literal("status").executes(ctx -> status(ctx)))
                     .then(Commands.literal("zones")
                             .executes(ctx -> zones(ctx, null, 8))
-                            .then(Commands.argument("thread", StringArgumentType.word())
-                                    .executes(ctx -> zones(ctx, StringArgumentType.getString(ctx, "thread"), 8))
-                                    .then(Commands.argument("depth", IntegerArgumentType.integer(1, 20))
+                            .then(Commands.argument("thread", StringArgument.word())
+                                    .executes(ctx -> zones(ctx, StringArgument.getString(ctx, "thread"), 8))
+                                    .then(Commands.argument("depth", IntegerArgument.integer(1, 20))
                                             .executes(ctx -> zones(
                                                     ctx,
-                                                    StringArgumentType.getString(ctx, "thread"),
-                                                    IntegerArgumentType.getInteger(ctx, "depth"))))))
+                                                    StringArgument.getString(ctx, "thread"),
+                                                    IntegerArgument.getInteger(ctx, "depth"))))))
                     .then(Commands.literal("sampler")
                             .executes(ctx -> sampler(ctx, 30))
-                            .then(Commands.argument("top", IntegerArgumentType.integer(1, 200))
-                                    .executes(ctx -> sampler(ctx, IntegerArgumentType.getInteger(ctx, "top")))))
+                            .then(Commands.argument("top", IntegerArgument.integer(1, 200))
+                                    .executes(ctx -> sampler(ctx, IntegerArgument.getInteger(ctx, "top")))))
                     .then(Commands.literal("snapshot").executes(ctx -> snapshot(ctx)))
                     .then(Commands.literal("dump").executes(ctx -> dump(ctx)));
         }

@@ -594,13 +594,10 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     @Override
-    public void extractRenderState(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float partialTick
-    ) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        var mouseX = graphics.mouseX();
+        var mouseY = graphics.mouseY();
+        super.extractRenderState(graphics);
         extractModifierTooltip(graphics, mouseX, mouseY);
     }
 

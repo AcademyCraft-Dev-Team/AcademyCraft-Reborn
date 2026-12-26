@@ -510,10 +510,10 @@ public final class SubLevelInteractionController implements StructureInteraction
             }
             drops.publish();
             var center = hit.pose().localToWorldPoint(Vec3.atCenterOf(session.local));
-            var sound = adjusted.getSoundType(level, position, actor);
-            session.host.playSound(null, center.x, center.y, center.z, sound.getBreakSound(),
-                    net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
-                    sound.getPitch() * 0.8F);
+            var sound = adjusted.getSounds(level, position, actor);
+            sound.breakSound().ifPresent(event -> session.host.playSound(null, center.x, center.y, center.z, event.value(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, (sound.volume() + 1.0F) / 2.0F,
+                    sound.pitch() * 0.8F));
             session.host.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                             net.minecraft.core.particles.ParticleTypes.BLOCK, adjusted),
                     center.x, center.y, center.z, 24, 0.25, 0.25, 0.25, 0.05);

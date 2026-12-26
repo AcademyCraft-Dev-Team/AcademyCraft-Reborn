@@ -521,7 +521,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
     }
 
     public static void setSPReductionRate(LivingEntity entity, float rate) {
-        var clamped = Mth.clamp(rate, 0.0f, 1.0f);
+        var clamped = Math.clamp(rate, 0.0f, 1.0f);
         if (Float.compare(entity.getData(AttachmentTypes.SP_REDUCTION_RATE), clamped) != 0) {
             entity.setData(AttachmentTypes.SP_REDUCTION_RATE, clamped);
         }

@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.textures.*
+import net.minecraft.client.renderer.RenderPassLayouts
 import net.minecraft.resources.Identifier
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.graph.compile.DefaultGraphCompiler
@@ -115,7 +116,7 @@ class ShaderPreview(
         val device = RenderSystem.getDevice()
         val encoder = device.createCommandEncoder()
         try {
-            val renderPass = encoder.createRenderPass({ "Shader Preview" }, color, Optional.of(Vector4f(0f)))
+            val renderPass = encoder.createRenderPass({ "Shader Preview" }, RenderPassLayouts.COLOR_ONLY, color, Optional.of(Vector4f(0f)))
             renderPass.use {
                 it.setPipeline(compiledPipeline)
                 it.setUniform(GlslGenerator.UNIFORM_BLOCK_NAME, buffer.slice())

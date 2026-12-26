@@ -5,19 +5,19 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.FallingParticlesLeavesBlock;
-import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.sounds.AmbientLeavesBlockSoundPlayer;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.material.PushReaction;
 import org.academy.internal.common.core.particles.ParticleTypes;
+import java.util.Optional;
 
 public final class ImagPhaseLeavesBlock extends FallingParticlesLeavesBlock {
 
     public ImagPhaseLeavesBlock(Properties properties) {
-        super(0.5F, AmbientLeavesBlockSoundPlayer.noAmbientSound(), properties
+        super(0.5F, Optional.empty(), properties
                 .strength(0.2F)
                 .randomTicks()
                 .noOcclusion()
-                .sound(SoundType.CHAIN)
+                .sound(BlockSoundSets.CHAIN)
                 .isValidSpawn((state, level, pos, entityType)
                         -> entityType == EntityTypes.OCELOT || entityType == EntityTypes.PARROT)
                 .isSuffocating((state, level, pos) -> false)

@@ -3,7 +3,6 @@ package org.academy.addon.common.event;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -64,7 +63,7 @@ public final class DarkmatterEquipmentEvents {
     }
 
     static float damageMultiplier(int protectedPieces) {
-        return Math.max(0, 1.0f - Mth.clamp(protectedPieces, 0, 4) * 0.1f);
+        return Math.max(0, 1.0f - Math.clamp(protectedPieces, 0, 4) * 0.1f);
     }
 
     static float matterConversionTarget(float rawDamage, int abilityLevel) {

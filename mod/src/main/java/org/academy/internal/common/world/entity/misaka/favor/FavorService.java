@@ -6,7 +6,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.misaka.MisakaNAT;
@@ -50,7 +49,7 @@ public final class FavorService {
             record.favorByPlayerName.put(name, -20);
             return;
         }
-        record.favorByPlayerName.put(name, Mth.clamp(current + delta, -20, 20));
+        record.favorByPlayerName.put(name, Math.clamp(current + delta, -20, 20));
     }
 
     public static void modifyFavorLan(MinecraftServer server, MisakaSisterRecord origin, String name, int delta) {

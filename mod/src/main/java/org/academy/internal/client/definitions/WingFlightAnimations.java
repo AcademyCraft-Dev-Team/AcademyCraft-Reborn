@@ -3,6 +3,7 @@ package org.academy.internal.client.definitions;
 import com.geckolib.animation.AnimationProcessor;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.GeckoLibResources;
@@ -51,7 +52,8 @@ public final class WingFlightAnimations {
         var snapshots = new HashMap<String, BoneSnapshot>();
         model.boneLookup().get().forEach((name, bone) -> snapshots.put(name, BoneSnapshot.create(bone)));
         var point = AnimationPoint.createFor(animation, null, animation.loopType(), time);
-        var state = new ControllerState(point, null, -1.0, 0, false, null,
+        var stage = new AnimationTimeline.Stage(0, animation.length(), false, animation, animation.loopType());
+        var state = new ControllerState(point, null, -1.0, 0, stage, false, null,
                 renderState, Reference2DoubleMaps.emptyMap());
         AnimationProcessor.createBoneSnapshots(state, name -> Optional.ofNullable(snapshots.get(name)));
         return snapshots;

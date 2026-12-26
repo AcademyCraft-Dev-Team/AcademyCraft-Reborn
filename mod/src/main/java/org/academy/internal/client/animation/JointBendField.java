@@ -94,13 +94,13 @@ public final class JointBendField {
     }
 
     public static JointBendField arm(float elbowBendRad, float forearmTwistRad) {
-        float clampedBend = Mth.clamp(elbowBendRad, 0.0f, MAX_ELBOW_BEND_RAD);
-        float clampedTwist = Mth.clamp(forearmTwistRad, -MAX_FOREARM_TWIST_RAD, MAX_FOREARM_TWIST_RAD);
+        float clampedBend = Math.clamp(elbowBendRad, 0.0f, MAX_ELBOW_BEND_RAD);
+        float clampedTwist = Math.clamp(forearmTwistRad, -MAX_FOREARM_TWIST_RAD, MAX_FOREARM_TWIST_RAD);
         return new JointBendField(Mode.ARM, -clampedBend, clampedTwist, ARM_BAND_START, ARM_BAND_END, 0.0f, 0.0f, 0.0f);
     }
 
     public static JointBendField leg(float kneeBendRad) {
-        float clampedBend = Mth.clamp(kneeBendRad, 0.0f, MAX_KNEE_BEND_RAD);
+        float clampedBend = Math.clamp(kneeBendRad, 0.0f, MAX_KNEE_BEND_RAD);
         return new JointBendField(Mode.LEG, clampedBend, 0.0f, LEG_BAND_START, LEG_BAND_END, 0.0f, 0.0f, 0.0f);
     }
 
@@ -376,7 +376,7 @@ public final class JointBendField {
 
     private float armTwistAngleAt(float y) {
         if (mode != Mode.ARM || Math.abs(twistRad) <= 1.0e-5f) return 0.0f;
-        float u = Mth.clamp((y - 2.5f) / 7.5f, 0.0f, 1.0f);
+        float u = Math.clamp((y - 2.5f) / 7.5f, 0.0f, 1.0f);
         return twistRad * smoothStep(u);
     }
 
@@ -387,7 +387,7 @@ public final class JointBendField {
     }
 
     private static float smoothStep(float t) {
-        float x = Mth.clamp(t, 0.0f, 1.0f);
+        float x = Math.clamp(t, 0.0f, 1.0f);
         return x * x * (3.0f - 2.0f * x);
     }
 }

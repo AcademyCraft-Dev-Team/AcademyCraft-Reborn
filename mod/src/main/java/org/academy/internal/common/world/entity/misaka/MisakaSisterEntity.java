@@ -474,7 +474,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
         float holdY = player.getBbHeight() * 0.55f;
         float misakaTorso = getBbHeight() * 0.45f;
-        float feetY = Mth.clamp(holdY - misakaTorso, player.getBbHeight() * 0.12f, player.getBbHeight() * 0.42f);
+        float feetY = Math.clamp(holdY - misakaTorso, player.getBbHeight() * 0.12f, player.getBbHeight() * 0.42f);
 
         float yawRad = player.getYRot() * Mth.DEG_TO_RAD;
         float sin = Mth.sin(yawRad);

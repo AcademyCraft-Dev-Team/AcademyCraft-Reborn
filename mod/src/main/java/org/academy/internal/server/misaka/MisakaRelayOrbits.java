@@ -112,7 +112,7 @@ public final class MisakaRelayOrbits {
 
     public static double launchAltitudeY(double startY, double endY, int ageTicks, int launchDurationTicks) {
         int duration = Math.max(1, launchDurationTicks);
-        int age = Mth.clamp(ageTicks, 0, duration);
+        int age = Math.clamp(ageTicks, 0, duration);
         float t = age / (float) duration;
         float eased = t * t * (3.0f - 2.0f * t);
         double u = 1.0 - eased;
@@ -120,7 +120,7 @@ public final class MisakaRelayOrbits {
     }
 
     public static float launchExhaustTipAlong(float launchProgress) {
-        float t = Mth.clamp(launchProgress, 0.0f, 1.0f);
+        float t = Math.clamp(launchProgress, 0.0f, 1.0f);
         float smokeAlong = Mth.lerp(t, EXHAUST_SMOKE_ALONG0, EXHAUST_SMOKE_ALONG1);
         float smokeSize = Mth.lerp(t, EXHAUST_SMOKE_SIZE0, EXHAUST_SMOKE_SIZE1);
         float plumeAlong = Mth.lerp(t, EXHAUST_PLUME_ALONG0, EXHAUST_PLUME_ALONG1);

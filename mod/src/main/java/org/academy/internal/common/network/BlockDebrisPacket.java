@@ -3,6 +3,7 @@ package org.academy.internal.common.network;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -16,7 +17,7 @@ import org.misaka.api.common.network.packet.PacketType;
 public final class BlockDebrisPacket extends Packet<ClientPacketListener, BlockDebrisPacket> {
     public static final StreamCodec<ByteBuf, BlockDebrisPacket> CODEC = StreamCodec.composite(
             Identifier.STREAM_CODEC, p -> p.dimension, BlockPos.STREAM_CODEC, p -> p.pos,
-            ByteBufCodecs.VAR_INT, p -> p.stateId, ByteBufCodecs.fromCodec(MaterialGrid.CODEC), p -> p.grid,
+            ByteBufCodecs.VAR_INT, p -> p.stateId, ByteBufCodecs.fromCodec(MaterialGrid.CODEC, NbtAccounter::defaultQuota), p -> p.grid,
             BlockDebrisPacket::new);
     public final Identifier dimension;
     public final BlockPos pos;

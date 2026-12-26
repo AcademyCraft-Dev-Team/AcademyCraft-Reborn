@@ -49,7 +49,7 @@ public final class VectorReflectionClientRuntime {
         sanitize(player);
         var level = minecraft.level;
         if (level != null && level.getEntity(player.getId()) != player) {
-            player.revive();
+            player.unsetRemoved();
             level.addEntity(player);
         }
     }
@@ -142,7 +142,7 @@ public final class VectorReflectionClientRuntime {
     }
 
     public static void sanitize(LocalPlayer player) {
-        if (player.isRemoved()) player.revive();
+        if (player.isRemoved()) player.unsetRemoved();
         player.dead = false;
         clearHurtState(player);
         player.deathTime = 0;

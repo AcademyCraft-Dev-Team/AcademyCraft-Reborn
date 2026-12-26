@@ -54,7 +54,7 @@ public final class FirstPersonCastRenderer {
         public static final ArmPose REST = new ArmPose(0.06f, -0.10f, -0.04f, -4.0f, 8.0f, 30.0f, 10.0f, 0.0f);
 
         public ArmPose blendFromRest(float weight) {
-            float w = Mth.clamp(weight, 0.0f, 1.0f);
+            float w = Math.clamp(weight, 0.0f, 1.0f);
             return new ArmPose(
                     Mth.lerp(w, REST.shoulderOffsetX, shoulderOffsetX),
                     Mth.lerp(w, REST.shoulderOffsetY, shoulderOffsetY),
@@ -271,10 +271,10 @@ public final class FirstPersonCastRenderer {
         );
 
         Vector3f restWrist = new Vector3f(side * 0.40f, -0.44f + extraY, -0.46f);
-        float w = Mth.clamp(weight, 0.0f, 1.0f);
+        float w = Math.clamp(weight, 0.0f, 1.0f);
         Vector3f targetWrist = new Vector3f(restWrist).lerp(slashWrist, w);
 
-        float twistDeg = Mth.clamp(sweep.y * 36.0f * side * w, -42.0f, 42.0f);
+        float twistDeg = Math.clamp(sweep.y * 36.0f * side * w, -42.0f, 42.0f);
         return solveTwoBoneCameraArm(shoulder, targetWrist, side, twistDeg);
     }
 
@@ -303,7 +303,7 @@ public final class FirstPersonCastRenderer {
         Vector3f localWrist = new Vector3f();
         float maxReach = sampleLocalWristReach(loRad, localWrist);
         float minReach = sampleLocalWristReach(hiRad, localWrist);
-        float targetDist = Mth.clamp(rawDist, minReach, maxReach);
+        float targetDist = Math.clamp(rawDist, minReach, maxReach);
 
         for (int iter = 0; iter < 10; iter++) {
             float mid = 0.5f * (loRad + hiRad);
@@ -318,8 +318,8 @@ public final class FirstPersonCastRenderer {
         float solvedBendRad = 0.5f * (loRad + hiRad);
         float actualReach = sampleLocalWristReach(solvedBendRad, localWrist);
 
-        float cosBeta = Mth.clamp(localWrist.y / Math.max(1.0e-5f, actualReach), -1.0f, 1.0f);
-        float sinBeta = Mth.clamp(-localWrist.z / Math.max(1.0e-5f, actualReach), 0.0f, 1.0f);
+        float cosBeta = Math.clamp(localWrist.y / Math.max(1.0e-5f, actualReach), -1.0f, 1.0f);
+        float sinBeta = Math.clamp(-localWrist.z / Math.max(1.0e-5f, actualReach), 0.0f, 1.0f);
 
         Vector3f yAxis = new Vector3f(dir).mul(cosBeta).fma(sinBeta, eDir).normalize();
         Vector3f flexDir = new Vector3f(dir).mul(sinBeta).fma(-cosBeta, eDir).normalize();
@@ -343,9 +343,9 @@ public final class FirstPersonCastRenderer {
     }
 
     public static Matrix4f buildFirstPersonArmMatrix(ArmPose pose, float side, float extraY) {
-        float sx = side * (BASE_SHOULDER_X + Mth.clamp(pose.shoulderOffsetX(), -0.06f, 0.12f));
-        float sy = BASE_SHOULDER_Y + Mth.clamp(pose.shoulderOffsetY(), -0.16f, 0.16f) + extraY;
-        float sz = BASE_SHOULDER_Z + Mth.clamp(pose.shoulderOffsetZ(), -0.18f, 0.14f);
+        float sx = side * (BASE_SHOULDER_X + Math.clamp(pose.shoulderOffsetX(), -0.06f, 0.12f));
+        float sy = BASE_SHOULDER_Y + Math.clamp(pose.shoulderOffsetY(), -0.16f, 0.16f) + extraY;
+        float sz = BASE_SHOULDER_Z + Math.clamp(pose.shoulderOffsetZ(), -0.18f, 0.14f);
 
         Matrix4f m = new Matrix4f().translation(sx, sy, sz);
         m.rotateY(side * pose.yawInwardDeg() * D2R);
@@ -382,7 +382,7 @@ public final class FirstPersonCastRenderer {
             ArmPose pose,
             float weight
     ) {
-        float w = Mth.clamp(weight, 0.0f, 1.0f);
+        float w = Math.clamp(weight, 0.0f, 1.0f);
         float weaponDamp = kind == ItemKind.WEAPON ? 0.72f : 1.0f;
         float remoteDamp = kind == ItemKind.REMOTE ? 0.78f : 1.0f;
         float coinBoost = kind == ItemKind.COIN ? 1.12f : 1.0f;
@@ -390,7 +390,7 @@ public final class FirstPersonCastRenderer {
         float dYaw = (pose.yawInwardDeg() - ArmPose.REST.yawInwardDeg()) * 0.72f * remoteDamp * w;
         float dPitch = (pose.pitchDeg() - ArmPose.REST.pitchDeg()) * 0.72f * coinBoost * remoteDamp * w;
         float dRoll = (pose.rollInwardDeg() - ArmPose.REST.rollInwardDeg()) * 0.50f * weaponDamp * remoteDamp * w;
-        float bendFactor = Mth.clamp((pose.elbowBendDeg() - ArmPose.REST.elbowBendDeg()) / 90.0f, -0.3f, 1.0f) * w;
+        float bendFactor = Math.clamp((pose.elbowBendDeg() - ArmPose.REST.elbowBendDeg()) / 90.0f, -0.3f, 1.0f) * w;
 
         float px = side * ITEM_PIVOT_X;
         float py = ITEM_PIVOT_Y;
@@ -486,7 +486,7 @@ public final class FirstPersonCastRenderer {
             }
             case ELECTRO_NOVA_BURST -> {
                 float k = MotionCurves.kineticBurst(u, 0.22f, 0.44f, 0.72f, 0.45f, 0.16f);
-                float phase = Mth.clamp((k + 0.45f) / 1.61f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.45f) / 1.61f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.04f * phase, 0.04f * phase, -0.08f * phase,
                         Mth.lerp(phase, 14.0f, 20.0f),
@@ -497,9 +497,9 @@ public final class FirstPersonCastRenderer {
                 );
             }
             case ELECTRO_SKY_CALL -> {
-                float raise = MotionCurves.smoothStep(Mth.clamp(u / 0.34f, 0.0f, 1.0f));
-                float slam = MotionCurves.easeOutExpo(Mth.clamp((u - 0.38f) / 0.24f, 0.0f, 1.0f));
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.74f) / 0.26f, 0.0f, 1.0f));
+                float raise = MotionCurves.smoothStep(Math.clamp(u / 0.34f, 0.0f, 1.0f));
+                float slam = MotionCurves.easeOutExpo(Math.clamp((u - 0.38f) / 0.24f, 0.0f, 1.0f));
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.74f) / 0.26f, 0.0f, 1.0f));
                 float env = raise * fade;
                 yield new ArmPose(
                         0.02f, Mth.lerp(slam, 0.12f, -0.06f) * env, Mth.lerp(slam, -0.04f, -0.16f) * env,
@@ -525,7 +525,7 @@ public final class FirstPersonCastRenderer {
             }
             case ELECTRO_BIO_OVERDRIVE -> {
                 float k = MotionCurves.kineticBurst(u, 0.24f, 0.48f, 0.76f, 0.40f, 0.14f);
-                float phase = Mth.clamp((k + 0.40f) / 1.54f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.40f) / 1.54f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.02f, Mth.lerp(phase, -0.08f, 0.08f), -0.06f,
                         Mth.lerp(phase, 4.0f, 24.0f),
@@ -550,7 +550,7 @@ public final class FirstPersonCastRenderer {
             }
             case TELEPORT_DART_FLICK -> {
                 float k = MotionCurves.kineticBurst(u, 0.18f, 0.36f, 0.64f, 0.34f, 0.14f);
-                float phase = Mth.clamp((k + 0.34f) / 1.48f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.34f) / 1.48f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.02f, Mth.lerp(phase, -0.08f, 0.08f), Mth.lerp(phase, 0.08f, -0.16f),
                         Mth.lerp(phase, -4.0f, 20.0f),
@@ -608,7 +608,7 @@ public final class FirstPersonCastRenderer {
 
             case VECTOR_PALM_SNAP -> {
                 float k = MotionCurves.kineticBurst(u, 0.15f, 0.34f, 0.64f, 0.25f, 0.14f);
-                float phase = Mth.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.01f, Mth.lerp(phase, -0.03f, 0.06f), Mth.lerp(phase, 0.06f, -0.18f),
                         Mth.lerp(phase, 6.0f, 18.0f),
@@ -619,9 +619,9 @@ public final class FirstPersonCastRenderer {
                 );
             }
             case VECTOR_GROUND_STOMP -> {
-                float lift = MotionCurves.smoothStep(Mth.clamp(u / 0.22f, 0.0f, 1.0f));
-                float slam = MotionCurves.easeOutExpo(Mth.clamp((u - 0.22f) / 0.16f, 0.0f, 1.0f));
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.60f) / 0.40f, 0.0f, 1.0f));
+                float lift = MotionCurves.smoothStep(Math.clamp(u / 0.22f, 0.0f, 1.0f));
+                float slam = MotionCurves.easeOutExpo(Math.clamp((u - 0.22f) / 0.16f, 0.0f, 1.0f));
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.60f) / 0.40f, 0.0f, 1.0f));
                 float env = lift * fade;
                 yield new ArmPose(
                         0.04f * slam * env, Mth.lerp(slam, 0.06f, -0.12f) * env, -0.06f * env,
@@ -643,7 +643,7 @@ public final class FirstPersonCastRenderer {
             case VECTOR_ABYSS_SEVER -> evaluatePlaneSyncedItemSlash(-42.0f * D2R, 0.0f, 0.0f, 1.0f, u, side, true);
             case VECTOR_WING_SURGE -> {
                 float k = MotionCurves.kineticBurst(u, 0.22f, 0.46f, 0.74f, 0.45f, 0.16f);
-                float phase = Mth.clamp((k + 0.45f) / 1.61f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.45f) / 1.61f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.05f * phase, Mth.lerp(phase, -0.04f, 0.06f), Mth.lerp(phase, -0.04f, 0.08f),
                         Mth.lerp(phase, 8.0f, 18.0f),
@@ -656,7 +656,7 @@ public final class FirstPersonCastRenderer {
 
             case AERO_BREEZE_FLICK -> {
                 float k = MotionCurves.kineticBurst(u, 0.16f, 0.38f, 0.68f, 0.25f, 0.12f);
-                float phase = Mth.clamp((k + 0.25f) / 1.37f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.25f) / 1.37f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.02f, Mth.lerp(phase, -0.02f, 0.10f), -0.10f * Mth.sin(phase * Mth.PI),
                         Mth.lerp(phase, 10.0f, 24.0f),
@@ -668,7 +668,7 @@ public final class FirstPersonCastRenderer {
             }
             case AERO_PALM_PUSH -> {
                 float k = MotionCurves.kineticBurst(u, 0.20f, 0.42f, 0.70f, 0.35f, 0.16f);
-                float phase = Mth.clamp((k + 0.35f) / 1.51f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.35f) / 1.51f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.02f, 0.04f * phase, Mth.lerp(phase, 0.08f, -0.16f),
                         Mth.lerp(phase, 8.0f, 18.0f),
@@ -702,9 +702,9 @@ public final class FirstPersonCastRenderer {
             }
 
             case MENTAL_REMOTE_CLICK -> {
-                float lift = MotionCurves.easeOutCubic(Mth.clamp(u / 0.24f, 0.0f, 1.0f));
-                float press = Mth.sin(Mth.clamp((u - 0.24f) / 0.22f, 0.0f, 1.0f) * Mth.PI);
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.68f) / 0.32f, 0.0f, 1.0f));
+                float lift = MotionCurves.easeOutCubic(Math.clamp(u / 0.24f, 0.0f, 1.0f));
+                float press = Mth.sin(Math.clamp((u - 0.24f) / 0.22f, 0.0f, 1.0f) * Mth.PI);
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.68f) / 0.32f, 0.0f, 1.0f));
                 float env = lift * fade;
                 yield new ArmPose(
                         0.01f, (0.08f - 0.025f * press) * env, (-0.09f - 0.02f * press) * env,
@@ -720,9 +720,9 @@ public final class FirstPersonCastRenderer {
                     28.0f + breath * 1.5f, 14.0f, 76.0f, 102.0f, 28.0f
             );
             case MENTAL_QUEEN_SHATTER -> {
-                float raise = MotionCurves.smoothStep(Mth.clamp(u / 0.28f, 0.0f, 1.0f));
-                float slamDown = MotionCurves.easeOutExpo(Mth.clamp((u - 0.30f) / 0.22f, 0.0f, 1.0f));
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.72f) / 0.28f, 0.0f, 1.0f));
+                float raise = MotionCurves.smoothStep(Math.clamp(u / 0.28f, 0.0f, 1.0f));
+                float slamDown = MotionCurves.easeOutExpo(Math.clamp((u - 0.30f) / 0.22f, 0.0f, 1.0f));
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.72f) / 0.28f, 0.0f, 1.0f));
                 float env = raise * fade;
                 yield new ArmPose(
                         0.02f, Mth.lerp(slamDown, 0.12f, -0.05f) * env, Mth.lerp(slamDown, -0.04f, -0.14f) * env,
@@ -747,7 +747,7 @@ public final class FirstPersonCastRenderer {
                     evaluatePlaneSyncedItemSlash(rollRadians, forwardX, forwardY, forwardZ, u, side, false);
             case WINGS_SPREAD -> {
                 float k = MotionCurves.kineticBurst(u, 0.18f, 0.44f, 0.76f, 0.25f, 0.14f);
-                float phase = Mth.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
                 yield new ArmPose(
                         0.05f * phase, 0.08f * phase, 0.02f * phase,
                         Mth.lerp(phase, 10.0f, 22.0f),
@@ -780,9 +780,9 @@ public final class FirstPersonCastRenderer {
 
         float yawInward = 24.0f - outerCoord * 20.0f;
         float pitch = 14.0f + screenY * 24.0f;
-        float rollInward = 36.0f + Mth.clamp(sweep.y * 26.0f * side, -28.0f, 28.0f);
+        float rollInward = 36.0f + Math.clamp(sweep.y * 26.0f * side, -28.0f, 28.0f);
         float elbowBend = 48.0f - 34.0f * midPeak;
-        float forearmTwist = Mth.clamp(sweep.y * 36.0f * side, -42.0f, 42.0f);
+        float forearmTwist = Math.clamp(sweep.y * 36.0f * side, -42.0f, 42.0f);
 
         return new ArmPose(0.02f, screenY * 0.05f, -0.10f * midPeak, pitch, yawInward, rollInward, elbowBend, forearmTwist);
     }

@@ -114,7 +114,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
             return 1.0f;
         }
         int duration = launchDurationTicks();
-        return Mth.clamp((entityData.get(LAUNCH_AGE) + partialTick) / duration, 0.0f, 1.0f);
+        return Math.clamp((entityData.get(LAUNCH_AGE) + partialTick) / duration, 0.0f, 1.0f);
     }
 
     private int launchDurationTicks() {

@@ -147,7 +147,7 @@ public final class WorldLineOverlayPass {
                 try (var frame = dispatcher.prepareFrame(WORLD_STORAGE);
                      var renderPass = RenderSystem.getDevice()
                              .createCommandEncoder()
-                             .createRenderPass(() -> "World line overlay", colorTexture,
+                             .createRenderPass(() -> "World line overlay", Render.passLayout(depthTexture), colorTexture,
                                      Optional.empty(), depthTexture, OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(renderPass);
                     FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);

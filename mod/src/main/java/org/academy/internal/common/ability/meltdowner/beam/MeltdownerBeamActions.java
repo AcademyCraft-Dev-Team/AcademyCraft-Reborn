@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -357,6 +356,6 @@ public final class MeltdownerBeamActions {
     ) {
         var result = BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(),
                 radius, miningLevel, dropBlocks, spawnParticles, canBlock, simulate, dropHandler);
-        return Mth.clamp(result, 0.0, segment.length());
+        return Math.clamp(result, 0.0, segment.length());
     }
 }

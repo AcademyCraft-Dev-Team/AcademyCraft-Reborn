@@ -47,7 +47,7 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
         craftSlots = new TransientCraftingContainer(this, 3, 3);
         resultSlots = new ResultContainer();
 
-        addSlot(new Slot(container, 0, 62, 59) {
+        addSlot(new Slot(container, 0, 62, 59, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(Items.IMAG_PHASE_UNIT.get());
@@ -63,20 +63,11 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
         for (var row = 0; row < 3; ++row) {
             for (var column = 0; column < 3; ++column) {
                 addSlot(new Slot(craftSlots, column + row * 3,
-                        62 + column * 18, -7 + row * 18));
+                        62 + column * 18, -7 + row * 18, Slot.Section.INPUT));
             }
         }
 
-        for (var row = 0; row < 3; ++row) {
-            for (var column = 0; column < 9; ++column) {
-                addSlot(new Slot(playerInventory, column + row * 9 + 9,
-                        8 + column * 18, 84 + row * 18));
-            }
-        }
-
-        for (var column = 0; column < 9; ++column) {
-            addSlot(new Slot(playerInventory, column, 8 + column * 18, 142));
-        }
+        addStandardInventorySlots(playerInventory, 8, 84);
     }
 
     public OmniCraftingMenu(int id, Inventory playerInventory) {

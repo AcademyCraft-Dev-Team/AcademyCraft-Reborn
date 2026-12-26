@@ -14,6 +14,7 @@ import imgui.ImVec4
 import imgui.extension.implot.ImPlot
 import imgui.flag.ImGuiConfigFlags
 import imgui.type.ImInt
+import net.minecraft.client.renderer.RenderPassLayouts
 import org.academy.AcademyCraft
 import org.academy.api.client.render.Render
 import org.jetbrains.annotations.ApiStatus
@@ -191,7 +192,7 @@ class ImGuiBackend(
         try {
             uploadDrawData(drawData, encoder)
 
-            val renderPass = encoder.createRenderPass({ "ImGui" }, colorTextureView, Optional.empty())
+            val renderPass = encoder.createRenderPass({ "ImGui" }, RenderPassLayouts.COLOR_ONLY, colorTextureView, Optional.empty())
             renderPass.use {
                 renderDrawData(drawData, it, renderTarget.width, renderTarget.height)
             }
@@ -342,7 +343,7 @@ class ImGuiBackend(
         val fontView = fontTextureView
         val fontSampler = fontSampler
 
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMGUI))
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMGUI, renderPass.activeSubpass()))
         renderPass.setUniform("Projection", projMtx)
 
         val clipOffX = drawData.displayPosX

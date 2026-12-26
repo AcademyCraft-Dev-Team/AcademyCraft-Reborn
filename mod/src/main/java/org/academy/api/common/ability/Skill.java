@@ -48,7 +48,7 @@ public abstract class Skill {
     public static final boolean STACK_LIMITS_ENABLED = false;
     public static final Codec<Skill> CODEC =
             Codec.INT.xmap(Registries.SKILLS::byIdOrThrow, Registries.SKILLS::getId);
-    public static final StreamCodec<ByteBuf, Skill> STREAM_CODEC = ByteBufCodecs.idMapper(Registries.SKILLS);
+    public static final StreamCodec<ByteBuf, Skill> STREAM_CODEC = ByteBufCodecs.idMapper(Registries.SKILLS::byIdOrThrow, Registries.SKILLS::getIdOrThrow);
     private static final float TOGGLE_CP_EPSILON = 1.0E-4f;
     private final AbilityLevel recommendedLevel;
     private final int energyCostToLearn;
@@ -594,7 +594,7 @@ public abstract class Skill {
 
     public int getLevelForProficiency(float proficiency) {
         if (maxSkillLevel <= 0) return 0;
-        var clamped = Mth.clamp(proficiency, SkillData.MIN_PROFICIENCY, SkillData.MAX_PROFICIENCY);
+        var clamped = Math.clamp(proficiency, SkillData.MIN_PROFICIENCY, SkillData.MAX_PROFICIENCY);
         var level = Mth.floor(clamped / SkillData.MAX_PROFICIENCY * (maxSkillLevel + 1));
         return Math.min(maxSkillLevel, level);
     }

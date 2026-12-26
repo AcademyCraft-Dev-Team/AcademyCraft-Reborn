@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import org.academy.api.client.gui.environment.UiEnvironment;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
@@ -122,9 +123,9 @@ public final class BackdropBlurEngine {
 
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         try (var rp = encoder.createRenderPass(
-                () -> "Backdrop fillRegion -> " + target, target, Optional.empty()
+                () -> "Backdrop fillRegion -> " + target, RenderPassLayouts.COLOR_ONLY, target, Optional.empty()
         )) {
-            rp.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.BACKDROP_SAMPLE));
+            rp.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.BACKDROP_SAMPLE, rp.activeSubpass()));
             rp.setUniform("Sampler0", lo, sampler);
             rp.setUniform("Sampler1", hi, sampler);
             rp.setUniform("BackdropInfo", requireUbo().slice());

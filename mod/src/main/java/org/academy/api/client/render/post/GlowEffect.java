@@ -302,7 +302,6 @@ public final class GlowEffect {
 
             writeGlowUniforms(1.0f, 1.0f);
             var blendSamplers = List.of(
-                    new TextureBinding("Sampler0", main, sampler),
                     new TextureBinding("BlurTexture1", pongHalfView, sampler),
                     new TextureBinding("BlurTexture2", pongQuarterView, sampler),
                     new TextureBinding("BlurTexture3", pongEighthView, sampler)

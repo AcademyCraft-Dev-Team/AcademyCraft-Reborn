@@ -77,8 +77,8 @@ public final class CastPoseChoreography {
             case ELECTRO_RAILGUN_FIRE -> {
 
                 float kick = MotionCurves.kineticBurst(u, 0.08f, 0.24f, 0.58f, 0.14f, 0.22f);
-                float follow = MotionCurves.smoothStep(Mth.clamp((u - 0.12f) / 0.35f, 0.0f, 1.0f))
-                        * (1.0f - MotionCurves.easeInCubic(Mth.clamp((u - 0.52f) / 0.48f, 0.0f, 1.0f)));
+                float follow = MotionCurves.smoothStep(Math.clamp((u - 0.12f) / 0.35f, 0.0f, 1.0f))
+                        * (1.0f - MotionCurves.easeInCubic(Math.clamp((u - 0.52f) / 0.48f, 0.0f, 1.0f)));
                 float posKick = Math.max(0.0f, kick);
                 out.pelvisZ = 1.0f * kick;
                 out.pelvisY = 0.9f * posKick;
@@ -108,7 +108,7 @@ public final class CastPoseChoreography {
             case ELECTRO_ARC_SNAP -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.14f, 0.34f, 0.64f, 0.22f, 0.12f);
-                float phase = Mth.clamp((k + 0.22f) / 1.34f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.22f) / 1.34f, 0.0f, 1.0f);
                 out.torsoPitch = (4.0f * k) * D2R;
                 out.torsoYaw = (-14.0f * k) * D2R;
 
@@ -127,7 +127,7 @@ public final class CastPoseChoreography {
             case ELECTRO_SPEAR_THRUST -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.20f, 0.40f, 0.68f, 0.32f, 0.16f);
-                float phase = Mth.clamp((k + 0.32f) / 1.48f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.32f) / 1.48f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisZ = -1.2f * k;
                 out.pelvisY = 1.2f * posK;
@@ -156,7 +156,7 @@ public final class CastPoseChoreography {
             case ELECTRO_NOVA_BURST -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.22f, 0.44f, 0.72f, 0.45f, 0.15f);
-                float phase = Mth.clamp((k + 0.45f) / 1.60f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.45f) / 1.60f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisY = Mth.lerp(phase, 2.2f, 0.3f);
                 out.torsoPitch = (-14.0f * k) * D2R;
@@ -182,9 +182,9 @@ public final class CastPoseChoreography {
             }
             case ELECTRO_SKY_CALL -> {
 
-                float raise = MotionCurves.smoothStep(Mth.clamp(u / 0.34f, 0.0f, 1.0f));
-                float slam = MotionCurves.easeOutExpo(Mth.clamp((u - 0.38f) / 0.24f, 0.0f, 1.0f));
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.74f) / 0.26f, 0.0f, 1.0f));
+                float raise = MotionCurves.smoothStep(Math.clamp(u / 0.34f, 0.0f, 1.0f));
+                float slam = MotionCurves.easeOutExpo(Math.clamp((u - 0.38f) / 0.24f, 0.0f, 1.0f));
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.74f) / 0.26f, 0.0f, 1.0f));
                 float env = raise * fade;
 
                 out.torsoPitch = Mth.lerp(slam, -10.0f, 12.0f) * env * D2R;
@@ -232,7 +232,7 @@ public final class CastPoseChoreography {
             case ELECTRO_BIO_OVERDRIVE -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.24f, 0.48f, 0.76f, 0.40f, 0.14f);
-                float phase = Mth.clamp((k + 0.40f) / 1.54f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.40f) / 1.54f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisY = Mth.lerp(phase, 2.2f, 0.0f);
                 out.torsoPitch = (-10.0f * k) * D2R;
@@ -302,7 +302,7 @@ public final class CastPoseChoreography {
             case TELEPORT_DART_FLICK -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.18f, 0.36f, 0.64f, 0.35f, 0.14f);
-                float phase = Mth.clamp((k + 0.35f) / 1.49f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.35f) / 1.49f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisY = Mth.lerp(phase, 1.0f, 0.5f);
                 out.torsoPitch = (6.0f * k) * D2R;
@@ -348,7 +348,7 @@ public final class CastPoseChoreography {
             case MELT_PALM_BEAM -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.12f, 0.30f, 0.62f, 0.18f, 0.18f);
-                float phase = Mth.clamp((k + 0.18f) / 1.36f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.18f) / 1.36f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisZ = 0.9f * posK;
                 out.torsoPitch = (-8.0f * k) * D2R;
@@ -457,7 +457,7 @@ public final class CastPoseChoreography {
             case VECTOR_PALM_SNAP -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.15f, 0.34f, 0.64f, 0.25f, 0.14f);
-                float phase = Mth.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
                 out.torsoPitch = (6.0f * k) * D2R;
                 out.torsoYaw = (-20.0f * k) * D2R;
                 out.torsoRoll = (-4.0f * k) * D2R;
@@ -476,9 +476,9 @@ public final class CastPoseChoreography {
             }
             case VECTOR_GROUND_STOMP -> {
 
-                float lift = MotionCurves.smoothStep(Mth.clamp(u / 0.22f, 0.0f, 1.0f));
-                float slam = MotionCurves.easeOutExpo(Mth.clamp((u - 0.22f) / 0.16f, 0.0f, 1.0f));
-                float recover = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.60f) / 0.40f, 0.0f, 1.0f));
+                float lift = MotionCurves.smoothStep(Math.clamp(u / 0.22f, 0.0f, 1.0f));
+                float slam = MotionCurves.easeOutExpo(Math.clamp((u - 0.22f) / 0.16f, 0.0f, 1.0f));
+                float recover = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.60f) / 0.40f, 0.0f, 1.0f));
                 float env = lift * recover;
 
                 out.pelvisY = Mth.lerp(slam, -0.5f, 2.8f) * env;
@@ -531,7 +531,7 @@ public final class CastPoseChoreography {
             case VECTOR_WING_SURGE -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.22f, 0.46f, 0.74f, 0.45f, 0.16f);
-                float phase = Mth.clamp((k + 0.45f) / 1.61f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.45f) / 1.61f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisY = Mth.lerp(phase, 1.4f, -0.6f);
                 out.torsoPitch = (-18.0f * k) * D2R;
@@ -557,7 +557,7 @@ public final class CastPoseChoreography {
             case AERO_BREEZE_FLICK -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.16f, 0.38f, 0.68f, 0.25f, 0.12f);
-                float phase = Mth.clamp((k + 0.25f) / 1.37f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.25f) / 1.37f, 0.0f, 1.0f);
                 out.torsoPitch = (3.5f * k) * D2R;
                 out.torsoYaw = Mth.lerp(phase, 16.0f, -18.0f) * D2R;
 
@@ -576,7 +576,7 @@ public final class CastPoseChoreography {
             case AERO_PALM_PUSH -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.20f, 0.42f, 0.70f, 0.35f, 0.16f);
-                float phase = Mth.clamp((k + 0.35f) / 1.51f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.35f) / 1.51f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisZ = -1.0f * k;
                 out.pelvisY = 1.0f * posK;
@@ -642,9 +642,9 @@ public final class CastPoseChoreography {
 
             case MENTAL_REMOTE_CLICK -> {
 
-                float lift = MotionCurves.easeOutCubic(Mth.clamp(u / 0.24f, 0.0f, 1.0f));
-                float press = Mth.sin(Mth.clamp((u - 0.24f) / 0.22f, 0.0f, 1.0f) * Mth.PI);
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.68f) / 0.32f, 0.0f, 1.0f));
+                float lift = MotionCurves.easeOutCubic(Math.clamp(u / 0.24f, 0.0f, 1.0f));
+                float press = Mth.sin(Math.clamp((u - 0.24f) / 0.22f, 0.0f, 1.0f) * Mth.PI);
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.68f) / 0.32f, 0.0f, 1.0f));
                 float env = lift * fade;
 
                 out.torsoPitch = (-2.5f * env) * D2R;
@@ -687,9 +687,9 @@ public final class CastPoseChoreography {
             }
             case MENTAL_QUEEN_SHATTER -> {
 
-                float raise = MotionCurves.smoothStep(Mth.clamp(u / 0.28f, 0.0f, 1.0f));
-                float snap = MotionCurves.easeOutExpo(Mth.clamp((u - 0.30f) / 0.22f, 0.0f, 1.0f));
-                float fade = 1.0f - MotionCurves.easeInOutCubic(Mth.clamp((u - 0.72f) / 0.28f, 0.0f, 1.0f));
+                float raise = MotionCurves.smoothStep(Math.clamp(u / 0.28f, 0.0f, 1.0f));
+                float snap = MotionCurves.easeOutExpo(Math.clamp((u - 0.30f) / 0.22f, 0.0f, 1.0f));
+                float fade = 1.0f - MotionCurves.easeInOutCubic(Math.clamp((u - 0.72f) / 0.28f, 0.0f, 1.0f));
                 float env = raise * fade;
 
                 out.torsoPitch = Mth.lerp(snap, -10.0f, 10.0f) * env * D2R;
@@ -738,7 +738,7 @@ public final class CastPoseChoreography {
             case WINGS_SPREAD -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.18f, 0.44f, 0.76f, 0.25f, 0.14f);
-                float phase = Mth.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
+                float phase = Math.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisY = Mth.lerp(phase, 1.2f, -0.6f);
                 out.torsoPitch = (-16.0f * k) * D2R;

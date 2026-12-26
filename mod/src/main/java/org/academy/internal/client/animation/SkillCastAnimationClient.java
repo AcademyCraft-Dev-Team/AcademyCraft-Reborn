@@ -435,7 +435,7 @@ public final class SkillCastAnimationClient {
             this.forwardX = forwardX;
             this.forwardY = forwardY;
             this.forwardZ = forwardZ;
-            this.targetChargeProgress = Mth.clamp(initialCharge, 0.0f, 1.0f);
+            this.targetChargeProgress = Math.clamp(initialCharge, 0.0f, 1.0f);
             this.smoothedChargeProgress = this.targetChargeProgress;
             this.lastChargeSampleTick = startedAtTick;
         }
@@ -450,7 +450,7 @@ public final class SkillCastAnimationClient {
         float normalizedProgress(double nowTicks) {
             if (looping) return 0.5f;
             double elapsed = Math.max(0.0D, nowTicks - startedAtTick);
-            return (float) Mth.clamp(elapsed / (double) durationTicks, 0.0D, 1.0D);
+            return (float) Math.clamp(elapsed / (double) durationTicks, 0.0D, 1.0D);
         }
 
         float sampleSmoothedCharge(double nowTicks) {
@@ -460,7 +460,7 @@ public final class SkillCastAnimationClient {
                 float alpha = 1.0f - (float) Math.exp(-dtTicks * 0.45D);
                 smoothedChargeProgress = Mth.lerp(alpha, smoothedChargeProgress, targetChargeProgress);
             }
-            return Mth.clamp(smoothedChargeProgress, 0.0f, 1.0f);
+            return Math.clamp(smoothedChargeProgress, 0.0f, 1.0f);
         }
 
         float weightAt(double nowTicks) {

@@ -1,6 +1,5 @@
 package org.academy.api.common.ability;
 
-import net.minecraft.util.Mth;
 import org.academy.api.common.registries.Registries;
 
 import java.util.ArrayList;
@@ -43,7 +42,7 @@ public final class LearningHelper {
 
     public static float getAbilityProgress(AbilityCategory category, int currentLevel, float abilityExp) {
         var required = getAbilityExpRequirement(category, currentLevel);
-        return required <= 0.0f ? 1.0f : Mth.clamp(abilityExp / required, 0.0f, 1.0f);
+        return required <= 0.0f ? 1.0f : Math.clamp(abilityExp / required, 0.0f, 1.0f);
     }
 
     public static List<Skill> getAvailableSkillsForCategory(AbilityCategory category) {

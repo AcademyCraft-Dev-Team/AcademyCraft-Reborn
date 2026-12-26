@@ -1,5 +1,7 @@
 {
-  "parent": "minecraft:builtin/entity",
+  "textures": {
+    "particle": "academy:block/break_db"
+  },
   "display": {
     "thirdperson_righthand": {
       "rotation": [75, 45, 0],

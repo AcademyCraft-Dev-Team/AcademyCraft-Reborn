@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:special",
-    "base": "minecraft:block/block",
+    "base": "academy:block/wireless_node",
     "model": {
       "type": "academy:wireless_node"
     }

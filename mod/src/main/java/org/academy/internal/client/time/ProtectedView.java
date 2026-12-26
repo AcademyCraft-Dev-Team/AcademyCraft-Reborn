@@ -57,7 +57,7 @@ public final class ProtectedView {
     }
 
     static float ridingYaw(float head, float mount) {
-        float difference = Mth.clamp(Mth.wrapDegrees(head - mount), -85.0F, 85.0F);
+        float difference = Math.clamp(Mth.wrapDegrees(head - mount), -85.0F, 85.0F);
         float body = head - difference;
         if (Math.abs(difference) > 50.0F) body += difference * 0.2F;
         return body;

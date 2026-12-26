@@ -1,8 +1,8 @@
 package org.academy.api.client.gui.render
 
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.MeshData
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
 import org.academy.api.client.gui.command.ExpandableDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
@@ -315,7 +315,7 @@ object BatchProcessor {
         }
 
         val indexCount = meshDataList[0].drawState().indexCount()
-        val vertexStride = meshDataList[0].drawState().format().vertexSize
+        val vertexStride = state.pipeline.getVertexFormatBinding(state.slotIndices.first())!!.vertexSize
         val instanceCount = if (state.builders.size > 1) state.instanceCount else 1
 
         return PendingBatch(

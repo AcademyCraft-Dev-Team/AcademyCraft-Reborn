@@ -489,18 +489,18 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         for (var field : inputs) {
             var input = field.input;
             input.setY(bodyTop + (field.row - scroll) * rowHeight + 11);
-            input.visible = visible(field.row);
-            input.active = input.visible && pending == null;
+            input.setVisible(visible(field.row));
+            input.active = input.isVisible() && pending == null;
         }
         for (var control : controls) {
             if (control.row >= 0) {
                 control.setY(bodyTop + (control.row - scroll) * rowHeight + (rowHeight - 17) / 2);
-                control.visible = visible(control.row);
+                control.setVisible(visible(control.row));
             }
-            control.active = control.visible && control.available && pending == null;
+            control.active = control.isVisible() && control.available && pending == null;
             if (control.symbol != null) control.active &= control.symbol.equals("▴") ? scroll > 0 : scroll < maxScroll();
         }
-        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible) setFocused(null);
+        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.isVisible()) setFocused(null);
     }
 
     private boolean visible(int row) { return row >= scroll && row < scroll + visibleRows(); }
@@ -565,8 +565,10 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         };
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        var mouseX = g.mouseX();
+        var mouseY = g.mouseY();
+        super.extractRenderState(g);
         SkillChromeDraw.drawTerminalFrame(g, left, top, panelWidth, panelHeight);
         SkillChromeDraw.drawTitleAccentTick(g, left + 8, top + 7, 10, SkillGuiTokens.ACCENT_MELTDOWNER);
         int headerLeft = left + 14;
@@ -589,15 +591,15 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             SkillTypography.drawLabel(g, font, label.text.get(), contentLeft, rowY,
                     cell(1) - 4, rowHeight, SkillGuiTokens.TEXT_SECONDARY, mouseX, mouseY);
         }
-        for (var field : inputs) if (field.input.visible) {
+        for (var field : inputs) if (field.input.isVisible()) {
             var input = field.input;
             String fieldLabel = SkillTypography.ellipsize(font, field.label.getString(), input.getWidth() + 4);
             g.text(font, fieldLabel, input.getX(), input.getY() - 10, SkillGuiTokens.TEXT_SECONDARY, false);
             SkillChromeDraw.drawUnderlineInput(g, input.getX() - 2, input.getY() - 1,
                     input.getWidth() + 3, 12, input.isFocused(), false, SkillGuiTokens.ACCENT_MELTDOWNER);
-            input.extractRenderState(g, mouseX, mouseY, partialTick);
+            input.extractRenderState(g);
         }
-        for (var control : controls) if (control.visible) control.extractRenderState(g, mouseX, mouseY, partialTick);
+        for (var control : controls) if (control.isVisible()) control.extractRenderState(g);
         if (maxScroll() > 0) {
             int trackTop = bodyTop + 19;
             int trackBottom = bodyBottom - 19;
@@ -634,8 +636,8 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             this.row = row;
             if (net.minecraft.client.Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
         }
-        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-            boolean focus = isHoveredOrFocused();
+        @Override protected void extractContents(GuiGraphicsExtractor g) {
+            boolean focus = isHighlighted();
             boolean selected = style == Style.SELECTED;
             boolean primary = style == Style.PRIMARY;
             SkillChromeDraw.drawPlaneControl(g, getX(), getY(), getWidth(), getHeight(),

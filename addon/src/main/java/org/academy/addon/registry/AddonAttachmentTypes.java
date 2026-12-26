@@ -1,5 +1,6 @@
 package org.academy.addon.registry;
 
+import net.minecraft.nbt.NbtAccounter;
 import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
 import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
 import java.util.Map;
@@ -26,7 +27,7 @@ public final class AddonAttachmentTypes {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<Long, RealShapingOrigins.Origin>>> REAL_SHAPES =
             REGISTER.register("real_shapes", () -> AttachmentType.<Map<Long, RealShapingOrigins.Origin>>builder(Map::of)
                     .serialize(RealShapingOrigins.CODEC.fieldOf("origins"))
-                    .sync(ByteBufCodecs.fromCodec(RealShapingOrigins.CODEC)).build());
+                    .sync(ByteBufCodecs.fromCodec(RealShapingOrigins.CODEC, NbtAccounter::defaultQuota)).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<SixWingFlightState>> SIX_WING_FLIGHT =
             REGISTER.register("six_wing_flight", () -> AttachmentType.builder(() -> SixWingFlightState.GROUND)
                     .sync(ByteBufCodecs.idMapper(i -> SixWingFlightState.values()[i], Enum::ordinal)).build());

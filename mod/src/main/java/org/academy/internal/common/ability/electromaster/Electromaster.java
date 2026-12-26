@@ -393,7 +393,7 @@ public final class Electromaster extends AbilityCategory {
 
             static float distanceAttenuation(double distance, double range) {
                 if (!Double.isFinite(distance) || !Double.isFinite(range) || range <= 0.0) return 0.0f;
-                return (float) Mth.clamp(1.0 - Math.max(0.0, distance) / range, 0.0, 1.0);
+                return (float) Math.clamp(1.0 - Math.max(0.0, distance) / range, 0.0, 1.0);
             }
 
             @SubscribeEvent
@@ -500,7 +500,7 @@ public final class Electromaster extends AbilityCategory {
             }
 
             private static float clamp01(float value) {
-                return Float.isFinite(value) ? Mth.clamp(value, 0, 1) : 0;
+                return Float.isFinite(value) ? Math.clamp(value, 0, 1) : 0;
             }
 
             @Override

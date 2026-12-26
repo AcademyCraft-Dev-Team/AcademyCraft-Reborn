@@ -1,7 +1,5 @@
 package org.academy.internal.server.commands;
 
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -10,12 +8,15 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.Coordinates;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -121,7 +122,7 @@ final class TemporalTickDebugCommands {
                         .then(RequiredArgumentBuilder
                                 .<CommandSourceStack, String>argument(
                                         "control_id",
-                                        StringArgumentType.word()
+                                        StringArgument.word()
                                 )
                                 .executes(TemporalTickDebugCommands::removeField)))
                 .then(LiteralArgumentBuilder.<CommandSourceStack>literal("clear")
@@ -143,12 +144,12 @@ final class TemporalTickDebugCommands {
                                 .then(RequiredArgumentBuilder
                                         .<CommandSourceStack, String>argument(
                                                 "sources",
-                                                StringArgumentType.word()
+                                                StringArgument.word()
                                         )
-                                        .suggests((context, builder) -> suggestSources(builder, true))
+                                        .suggests(SuggestionProviders.serverOnly((_, _, builder) -> suggestSources(builder, true)))
                                         .executes(context -> addImmunity(
                                                 context,
-                                                parseSources(StringArgumentType.getString(
+                                                parseSources(StringArgument.getString(
                                                         context,
                                                         "sources"
                                                 ))
@@ -159,7 +160,7 @@ final class TemporalTickDebugCommands {
                         .then(RequiredArgumentBuilder
                                 .<CommandSourceStack, String>argument(
                                         "control_id",
-                                        StringArgumentType.word()
+                                        StringArgument.word()
                                 )
                                 .executes(TemporalTickDebugCommands::removeImmunity)))
                 .then(LiteralArgumentBuilder.<CommandSourceStack>literal("clear")
@@ -198,7 +199,7 @@ final class TemporalTickDebugCommands {
                                 .then(RequiredArgumentBuilder
                                         .<CommandSourceStack, Double>argument(
                                                 "radius",
-                                                DoubleArgumentType.doubleArg(0.001D)
+                                                DoubleArgument.doubleArg(0.001D)
                                         )
                                         .then(scaleAndChannels(context ->
                                                 TemporalScope.sphere(
@@ -207,7 +208,7 @@ final class TemporalTickDebugCommands {
                                                                 context,
                                                                 "center"
                                                         ),
-                                                        DoubleArgumentType.getDouble(
+                                                        DoubleArgument.getDouble(
                                                                 context,
                                                                 "radius"
                                                         )
@@ -229,7 +230,7 @@ final class TemporalTickDebugCommands {
         var scale = RequiredArgumentBuilder
                 .<CommandSourceStack, Double>argument(
                         "scale",
-                        DoubleArgumentType.doubleArg(
+                        DoubleArgument.doubleArg(
                                 0.0D,
                                 TemporalScale.DEFAULT_MAX_SCALE
                         )
@@ -242,13 +243,13 @@ final class TemporalTickDebugCommands {
         scale.then(RequiredArgumentBuilder
                 .<CommandSourceStack, String>argument(
                         "pause_source",
-                        StringArgumentType.word()
+                        StringArgument.word()
                 )
-                .suggests((context, builder) -> suggestSources(builder, false))
+                .suggests(SuggestionProviders.serverOnly((_, _, builder) -> suggestSources(builder, false)))
                 .executes(context -> addEntityField(
                         context,
                         entityChannels(),
-                        parseSingleSource(StringArgumentType.getString(
+                        parseSingleSource(StringArgument.getString(
                                 context,
                                 "pause_source"
                         ))
@@ -258,12 +259,12 @@ final class TemporalTickDebugCommands {
                 .then(RequiredArgumentBuilder
                         .<CommandSourceStack, String>argument(
                                 "channels",
-                                StringArgumentType.word()
+                                StringArgument.word()
                         )
-                        .suggests(TemporalTickDebugCommands::suggestChannels)
+                        .suggests(SuggestionProviders.serverOnly((_, _, builder) -> suggestChannels(builder)))
                         .executes(context -> addEntityField(
                                 context,
-                                parseChannels(StringArgumentType.getString(
+                                parseChannels(StringArgument.getString(
                                         context,
                                         "channels"
                                 )),
@@ -272,16 +273,16 @@ final class TemporalTickDebugCommands {
                         .then(RequiredArgumentBuilder
                                 .<CommandSourceStack, String>argument(
                                         "pause_source",
-                                        StringArgumentType.word()
+                                        StringArgument.word()
                                 )
-                                .suggests((context, builder) -> suggestSources(builder, false))
+                                .suggests(SuggestionProviders.serverOnly((_, _, builder) -> suggestSources(builder, false)))
                                 .executes(context -> addEntityField(
                                         context,
-                                        parseChannels(StringArgumentType.getString(
+                                        parseChannels(StringArgument.getString(
                                                 context,
                                                 "channels"
                                         )),
-                                        parseSingleSource(StringArgumentType.getString(
+                                        parseSingleSource(StringArgument.getString(
                                                 context,
                                                 "pause_source"
                                         ))
@@ -294,7 +295,7 @@ final class TemporalTickDebugCommands {
         return RequiredArgumentBuilder
                 .<CommandSourceStack, Double>argument(
                         "scale",
-                        DoubleArgumentType.doubleArg(
+                        DoubleArgument.doubleArg(
                                 0.0D,
                                 TemporalScale.DEFAULT_MAX_SCALE
                         )
@@ -302,9 +303,9 @@ final class TemporalTickDebugCommands {
                 .then(RequiredArgumentBuilder
                         .<CommandSourceStack, String>argument(
                                 "channels",
-                                StringArgumentType.word()
+                                StringArgument.word()
                         )
-                        .suggests(TemporalTickDebugCommands::suggestChannels)
+                        .suggests(SuggestionProviders.serverOnly((_, _, builder) -> suggestChannels(builder)))
                         .executes(context -> addField(
                                 context,
                                 scopeResolver.resolve(context),
@@ -313,13 +314,13 @@ final class TemporalTickDebugCommands {
                         .then(RequiredArgumentBuilder
                                 .<CommandSourceStack, String>argument(
                                         "pause_source",
-                                        StringArgumentType.word()
+                                        StringArgument.word()
                                 )
-                                .suggests((context, builder) -> suggestSources(builder, false))
+                                .suggests(SuggestionProviders.serverOnly((_, _, builder) -> suggestSources(builder, false)))
                                 .executes(context -> addField(
                                         context,
                                         scopeResolver.resolve(context),
-                                        parseSingleSource(StringArgumentType.getString(
+                                        parseSingleSource(StringArgument.getString(
                                                 context,
                                                 "pause_source"
                                         ))
@@ -368,8 +369,8 @@ final class TemporalTickDebugCommands {
             TemporalScope scope,
             TemporalPauseSource pauseSource
     ) throws CommandSyntaxException {
-        var scale = DoubleArgumentType.getDouble(context, "scale");
-        var channelExpression = StringArgumentType.getString(
+        var scale = DoubleArgument.getDouble(context, "scale");
+        var channelExpression = StringArgument.getString(
                 context,
                 "channels"
         );
@@ -399,7 +400,7 @@ final class TemporalTickDebugCommands {
         var field = new TemporalField(
                 scope,
                 channels,
-                DoubleArgumentType.getDouble(context, "scale"),
+                DoubleArgument.getDouble(context, "scale"),
                 pauseSource
         );
         var id = runtime(context.getSource()).addDebugField(field);
@@ -716,7 +717,7 @@ final class TemporalTickDebugCommands {
     private static UUID controlId(
             CommandContext<CommandSourceStack> context
     ) throws CommandSyntaxException {
-        var value = StringArgumentType.getString(context, "control_id");
+        var value = StringArgument.getString(context, "control_id");
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException ignored) {
@@ -800,10 +801,7 @@ final class TemporalTickDebugCommands {
         );
     }
 
-    private static CompletableFuture<Suggestions> suggestChannels(
-            CommandContext<CommandSourceStack> context,
-            SuggestionsBuilder builder
-    ) {
+    private static CompletableFuture<Suggestions> suggestChannels(SuggestionsBuilder builder) {
         var values = new LinkedHashSet<String>();
         values.add("integrated");
         values.add("spatial");
@@ -812,7 +810,7 @@ final class TemporalTickDebugCommands {
         for (var channel : TemporalChannel.values()) {
             values.add(channel.name().toLowerCase(Locale.ROOT));
         }
-        return SharedSuggestionProvider.suggest(values, builder);
+        return SuggestionContext.suggest(values, builder);
     }
 
     private static CompletableFuture<Suggestions> suggestSources(
@@ -824,7 +822,7 @@ final class TemporalTickDebugCommands {
         for (var source : TemporalPauseSource.values()) {
             values.add(source.name().toLowerCase(Locale.ROOT));
         }
-        return SharedSuggestionProvider.suggest(values, builder);
+        return SuggestionContext.suggest(values, builder);
     }
 
     private static String describeField(TemporalField field) {

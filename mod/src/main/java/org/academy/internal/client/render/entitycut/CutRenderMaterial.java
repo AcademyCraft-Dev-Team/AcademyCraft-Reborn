@@ -9,7 +9,7 @@ final class CutRenderMaterial {
     private CutRenderMaterial() {}
 
     static @Nullable RenderType forReplay(RenderType source) {
-        var namespace = source.pipeline().getLocation().getNamespace();
+        var namespace = source.nonOitPipeline.getLocation().getNamespace();
         if ((namespace.equals("minecraft") || namespace.equals("academy")) && hasKnownAttributes(source)) {
             return source;
         }
@@ -18,7 +18,7 @@ final class CutRenderMaterial {
         if (texture == null) return null;
         var location = texture.location();
         if (source.hasBlending()) return RenderTypes.entityTranslucent(location, false);
-        return source.pipeline().isCull() ? RenderTypes.entityCutoutCull(location) : RenderTypes.entityCutout(location, false);
+        return source.nonOitPipeline.isCull() ? RenderTypes.entityCutoutCull(location) : RenderTypes.entityCutout(location, false);
     }
 
     private static boolean hasKnownAttributes(RenderType source) {

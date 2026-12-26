@@ -2,9 +2,9 @@ package org.academy.api.client.gui.render
 
 import com.mojang.blaze3d.vertex.ByteBufferBuilder
 import com.mojang.blaze3d.vertex.MeshData
+import com.mojang.blaze3d.vertex.VertexFormat
 import com.mojang.renderpearl.api.pipeline.IndexType
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
-import com.mojang.renderpearl.api.vertex.VertexFormat
 import net.minecraft.util.ARGB
 import org.lwjgl.system.MemoryUtil
 
@@ -69,6 +69,6 @@ class MeshBuilder(
         val result = buffer.build() ?: return null
         val indices = topology.indexCount(vertices)
         val indexType = IndexType.least(vertices)
-        return MeshData(result, MeshData.DrawState(format, vertices, indices, topology, indexType))
+        return MeshData(result, MeshData.DrawState(vertices, indices, topology, indexType))
     }
 }

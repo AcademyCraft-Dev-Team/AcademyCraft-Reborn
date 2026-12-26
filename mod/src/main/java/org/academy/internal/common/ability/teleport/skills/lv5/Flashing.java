@@ -692,7 +692,7 @@ public final class Flashing extends Skill {
     @PacketTarget(ThreadType.SERVER)
     public static final class DashPacket extends Packet<ServerGamePacketListenerImpl, DashPacket> {
         public static final StreamCodec<ByteBuf, DashPacket> CODEC = ByteBufCodecs.VAR_INT.map(
-                ordinal -> new DashPacket(Direction.values()[Mth.clamp(
+                ordinal -> new DashPacket(Direction.values()[Math.clamp(
                         ordinal, 0, Direction.values().length - 1)]),
                 packet -> packet.direction.ordinal()
         );

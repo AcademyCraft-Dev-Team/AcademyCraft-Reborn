@@ -1,6 +1,7 @@
 package org.academy.internal.client.app.tutorial
 
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.texture.TextureProvider2d
 import net.minecraft.resources.Identifier
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
@@ -18,8 +19,8 @@ object TutorialApp : App {
     @SubscribeEvent
     fun registerNavigationTextures(event: AddClientReloadListenersEvent) {
         val textures = Minecraft.getInstance().textureManager
-        textures.registerForNextReload(R.textures.gui.icon.arrow_back)
-        textures.registerForNextReload(R.textures.gui.icon.arrow_foward)
+        textures.registerProvider(R.textures.gui.icon.arrow_back, TextureProvider2d.INSTANCE)
+        textures.registerProvider(R.textures.gui.icon.arrow_foward, TextureProvider2d.INSTANCE)
     }
 
     override fun createContext(): WidgetContext = object : WidgetContext {

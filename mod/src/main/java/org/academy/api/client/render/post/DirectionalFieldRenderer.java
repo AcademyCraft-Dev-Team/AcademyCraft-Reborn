@@ -1,6 +1,7 @@
 package org.academy.api.client.render.post;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -11,6 +12,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.LightLayer;
@@ -75,9 +77,9 @@ public final class DirectionalFieldRenderer {
 
     @SubscribeEvent
     public static void pipelines(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(SURFACE);
-        event.registerPipeline(VOLUME);
-        event.registerPipeline(COMPOSITE);
+        event.registerStaticPipeline(SURFACE, RenderPassLayouts.COLOR_ONLY);
+        event.registerStaticPipeline(VOLUME, RenderPassLayouts.COLOR_ONLY);
+        event.registerStaticPipeline(COMPOSITE, RenderPassLayouts.COLOR_ONLY);
     }
 
     public static long renderedFrames() {
@@ -217,8 +219,8 @@ public final class DirectionalFieldRenderer {
         );
         var names = samplerNames(pipeline.getLocation().getPath());
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Directional field " + pipeline.getLocation(), output, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                () -> "Directional field " + pipeline.getLocation(), RenderPassLayouts.COLOR_ONLY, output, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
             if (bounds != null) pass.enableScissor(bounds.x, bounds.y, bounds.width, bounds.height);
             for (var binding : bindings)
                 if (names.contains(binding.name()))

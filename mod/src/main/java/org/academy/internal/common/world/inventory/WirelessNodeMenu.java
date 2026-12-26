@@ -20,7 +20,7 @@ public final class WirelessNodeMenu extends AbstractContainerMenu {
         container = nodeContainer;
 
         for (int i = 0; i < 2; i++) {
-            addSlot(new Slot(nodeContainer, i, 44, -11 + i * 70) {
+            addSlot(new Slot(nodeContainer, i, 44, -11 + i * 70, Slot.Section.INPUT) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return EnergyChargeHelper.hasEnergyStorage(stack);
@@ -28,15 +28,7 @@ public final class WirelessNodeMenu extends AbstractContainerMenu {
             });
         }
 
-        for (var i = 0; i < 3; ++i) {
-            for (var j = 0; j < 9; ++j) {
-                addSlot(new Slot(playerInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
-            }
-        }
-
-        for (var k = 0; k < 9; ++k) {
-            addSlot(new Slot(playerInventory, k, 8 + k * 18, 142));
-        }
+        addStandardInventorySlots(playerInventory, 8, 84);
     }
 
     public WirelessNodeMenu(int id, Inventory playerInventory) {

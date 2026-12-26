@@ -1,10 +1,10 @@
 package org.academy.internal.server.commands;
 
-import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.network.chat.Component;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.structure.upgrade.lifecycle.LocalStructureRestorationBatch;
@@ -23,18 +23,18 @@ final class SubLevelDebugCommands {
                 .then(Commands.literal("capture").executes(SubLevelDebugCommands::capture))
                 .then(Commands.literal("remove").executes(SubLevelDebugCommands::remove))
                 .then(Commands.literal("shift")
-                        .then(Commands.argument("dx", DoubleArgumentType.doubleArg(-16, 16))
-                                .then(Commands.argument("dy", DoubleArgumentType.doubleArg(-16, 16))
-                                        .then(Commands.argument("dz", DoubleArgumentType.doubleArg(-16, 16))
+                        .then(Commands.argument("dx", DoubleArgument.doubleArg(-16, 16))
+                                .then(Commands.argument("dy", DoubleArgument.doubleArg(-16, 16))
+                                        .then(Commands.argument("dz", DoubleArgument.doubleArg(-16, 16))
                                                 .executes(SubLevelDebugCommands::shift)))))
                 .then(Commands.literal("rotate")
-                        .then(Commands.argument("yaw", DoubleArgumentType.doubleArg(-360, 360))
+                        .then(Commands.argument("yaw", DoubleArgument.doubleArg(-360, 360))
                                 .executes(SubLevelDebugCommands::rotate)))
                 .then(Commands.literal("launch")
-                        .then(Commands.argument("dx", DoubleArgumentType.doubleArg(-1, 1))
-                                .then(Commands.argument("dy", DoubleArgumentType.doubleArg(-1, 1))
-                                        .then(Commands.argument("dz", DoubleArgumentType.doubleArg(-1, 1))
-                                                .then(Commands.argument("speed", DoubleArgumentType.doubleArg(0.01, 64))
+                        .then(Commands.argument("dx", DoubleArgument.doubleArg(-1, 1))
+                                .then(Commands.argument("dy", DoubleArgument.doubleArg(-1, 1))
+                                        .then(Commands.argument("dz", DoubleArgument.doubleArg(-1, 1))
+                                                .then(Commands.argument("speed", DoubleArgument.doubleArg(0.01, 64))
                                                         .executes(SubLevelDebugCommands::launch))))));
     }
 
@@ -69,25 +69,25 @@ final class SubLevelDebugCommands {
 
     private static int shift(CommandContext<CommandSourceStack> context) {
         var result = SubLevelServer.shiftFirst(context.getSource().getServer(),
-                DoubleArgumentType.getDouble(context, "dx"), DoubleArgumentType.getDouble(context, "dy"),
-                DoubleArgumentType.getDouble(context, "dz"));
+                DoubleArgument.getDouble(context, "dx"), DoubleArgument.getDouble(context, "dy"),
+                DoubleArgument.getDouble(context, "dz"));
         context.getSource().sendSuccess(() -> Component.literal("[AC SubLevel] " + result), true);
         return result.startsWith("shifted ") ? 1 : 0;
     }
 
     private static int rotate(CommandContext<CommandSourceStack> context) {
         var result = SubLevelServer.rotateFirst(context.getSource().getServer(),
-                DoubleArgumentType.getDouble(context, "yaw"));
+                DoubleArgument.getDouble(context, "yaw"));
         context.getSource().sendSuccess(() -> Component.literal("[AC SubLevel] " + result), true);
         return result.startsWith("rotated ") ? 1 : 0;
     }
 
     private static int launch(CommandContext<CommandSourceStack> context) {
         var result = SubLevelServer.launchFirst(context.getSource().getServer(),
-                new net.minecraft.world.phys.Vec3(DoubleArgumentType.getDouble(context, "dx"),
-                        DoubleArgumentType.getDouble(context, "dy"),
-                        DoubleArgumentType.getDouble(context, "dz")),
-                DoubleArgumentType.getDouble(context, "speed"));
+                new net.minecraft.world.phys.Vec3(DoubleArgument.getDouble(context, "dx"),
+                        DoubleArgument.getDouble(context, "dy"),
+                        DoubleArgument.getDouble(context, "dz")),
+                DoubleArgument.getDouble(context, "speed"));
         context.getSource().sendSuccess(() -> Component.literal("[AC SubLevel] " + result), true);
         return result.startsWith("launched ") ? 1 : 0;
     }

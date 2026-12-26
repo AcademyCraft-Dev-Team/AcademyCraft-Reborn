@@ -2,7 +2,7 @@
   "parent": "minecraft:item/generated",
   "gui_light": "front",
   "textures": {
-    "layer0": "academy:block/air"
+    "layer0": "academy:item/air"
   },
   "display": {
     "thirdperson_righthand": {

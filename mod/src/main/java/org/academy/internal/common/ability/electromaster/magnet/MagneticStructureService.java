@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -317,9 +316,9 @@ public final class MagneticStructureService {
                 limitedShift(velocity.x * lookaheadSeconds, sizeX, occupied.getXsize(), trailingMargin),
                 limitedShift(velocity.y * lookaheadSeconds, sizeY, occupied.getYsize(), trailingMargin),
                 limitedShift(velocity.z * lookaheadSeconds, sizeZ, occupied.getZsize(), trailingMargin));
-        double x = Mth.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
-        double y = Mth.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
-        double z = Mth.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
+        double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
+        double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
+        double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
         var candidate = new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
         return contains(candidate, occupied) ? candidate : null;
@@ -560,7 +559,7 @@ public final class MagneticStructureService {
         control.moving = true;
         control.localForcePoint = localForcePoint == null ? null : localForcePoint.immutable();
         control.moveExpiresAt = level.getGameTime()
-                + Mth.clamp(durationTicks, 1L, MAXIMUM_PROGRAM_MOVE_TICKS);
+                + Math.clamp(durationTicks, 1L, MAXIMUM_PROGRAM_MOVE_TICKS);
         return ProgramResult.completed("move", reference);
     }
 
@@ -860,7 +859,7 @@ public final class MagneticStructureService {
 
     private static double limitedShift(double desired, double regionSize, double boxSize, double trailing) {
         double maximum = Math.max(0, (regionSize - boxSize) / 2.0 - trailing);
-        return Mth.clamp(desired, -maximum, maximum);
+        return Math.clamp(desired, -maximum, maximum);
     }
 
     private static @Nullable AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
@@ -868,9 +867,9 @@ public final class MagneticStructureService {
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
         var center = bounds.getCenter();
-        double x = Mth.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
-        double y = Mth.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
-        double z = Mth.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
+        double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
+        double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
+        double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
         return new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
     }

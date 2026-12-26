@@ -270,7 +270,7 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
 
         var progress = MagneticWeaponBladeMotion.progressAt(elapsed, timing, path);
         var sampled = MagneticWeaponBladeMotion.sample(path, sweep, progress);
-        var settle = Mth.clamp((elapsed - timing.totalTicks()) / MagneticWeaponBladeMotion.RETURN_GRACE_TICKS, 0.0, 1.0);
+        var settle = Math.clamp((elapsed - timing.totalTicks()) / MagneticWeaponBladeMotion.RETURN_GRACE_TICKS, 0.0, 1.0);
         var transform = BladeTransform.lerp(sampled, MagneticWeaponBladeMotion.idleTransform(idlePosition(owner)), settle);
         setPos(transform.position());
         setYRot(transform.yaw());
@@ -361,7 +361,7 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
     private float clientSettle() {
         var total = clientStrikeTicks + clientReturnTicks;
         if (total <= 0) return 1.0f;
-        return (float) Mth.clamp((clientElapsed - total) / MagneticWeaponBladeMotion.RETURN_GRACE_TICKS, 0.0, 1.0);
+        return (float) Math.clamp((clientElapsed - total) / MagneticWeaponBladeMotion.RETURN_GRACE_TICKS, 0.0, 1.0);
     }
 
     private int clientMaxElapsed() {

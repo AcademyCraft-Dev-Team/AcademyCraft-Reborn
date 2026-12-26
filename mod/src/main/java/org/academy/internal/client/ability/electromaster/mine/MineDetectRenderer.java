@@ -1,15 +1,17 @@
 package org.academy.internal.client.ability.electromaster.mine;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -74,9 +76,9 @@ public final class MineDetectRenderer implements AutoCloseable {
     private long frames;
 
     @SubscribeEvent public static void pipelines(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(MASK);
-        event.registerPipeline(OUTLINE);
-        event.registerPipeline(DILATE);
+        event.registerStaticPipeline(MASK, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(OUTLINE, RenderPassLayouts.COLOR_ONLY);
+        event.registerStaticPipeline(DILATE, RenderPassLayouts.COLOR_ONLY);
     }
 
     public long frames() { return frames; }
@@ -142,9 +144,9 @@ public final class MineDetectRenderer implements AutoCloseable {
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         int maxIndices = visible.stream().mapToInt(entry -> entry.getValue().indices).max().orElse(0);
         var indexBuffer = indices.getBuffer(maxIndices);
-        try (var pass = encoder.createRenderPass(() -> "Mine detect solid mask", mask.getColorTextureView(), Optional.empty(),
+        try (var pass = encoder.createRenderPass(() -> "Mine detect solid mask", RenderPassLayouts.COLOR_DEPTH, mask.getColorTextureView(), Optional.empty(),
                 mask.getDepthTextureView(), OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(MASK));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(MASK, pass.activeSubpass()));
             pass.setUniform("MineView", viewUniform.slice());
             pass.setIndexBuffer(indexBuffer, indices.type());
             for (int i = 0; i < visible.size(); i++) {

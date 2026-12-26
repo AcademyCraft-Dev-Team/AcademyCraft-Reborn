@@ -1,6 +1,5 @@
 package org.academy.api.common.data;
 
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityLevel;
 import org.jspecify.annotations.Nullable;
@@ -199,13 +198,13 @@ public class AbilityData {
 
     public void setCurrSP(int currSP) {
         normalizeSpLimit();
-        this.currSP = Mth.clamp(currSP, 0, FIXED_MAX_SP);
+        this.currSP = Math.clamp(currSP, 0, FIXED_MAX_SP);
         markDirty();
     }
 
     public void addSP(int amount) {
         normalizeSpLimit();
-        currSP = Mth.clamp(currSP + amount, 0, FIXED_MAX_SP);
+        currSP = Math.clamp(currSP + amount, 0, FIXED_MAX_SP);
         markDirty();
     }
 
@@ -234,7 +233,7 @@ public class AbilityData {
     }
 
     private void normalizeSpLimit() {
-        var normalized = Mth.clamp(currSP, 0, FIXED_MAX_SP);
+        var normalized = Math.clamp(currSP, 0, FIXED_MAX_SP);
         if (maxSP == FIXED_MAX_SP && currSP == normalized) return;
         maxSP = FIXED_MAX_SP;
         currSP = normalized;
@@ -364,7 +363,7 @@ public class AbilityData {
         }
 
         public Builder currSP(int currSP) {
-            data.currSP = Mth.clamp(currSP, 0, FIXED_MAX_SP);
+            data.currSP = Math.clamp(currSP, 0, FIXED_MAX_SP);
             return this;
         }
 

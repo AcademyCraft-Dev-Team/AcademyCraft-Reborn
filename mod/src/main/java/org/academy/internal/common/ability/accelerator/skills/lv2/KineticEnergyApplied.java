@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -126,7 +125,7 @@ public class KineticEnergyApplied extends Skill {
     }
 
     public static int clampImpactLevel(int level) {
-        return Mth.clamp(level, MIN_IMPACT_LEVEL, MAX_IMPACT_LEVEL);
+        return Math.clamp(level, MIN_IMPACT_LEVEL, MAX_IMPACT_LEVEL);
     }
 
     public static int nextImpactLevel(int level) {
@@ -139,7 +138,7 @@ public class KineticEnergyApplied extends Skill {
     }
 
     public static float getActorImpactRadius(int impactLevel) {
-        var level = Mth.clamp(impactLevel, MIN_IMPACT_LEVEL, MAX_ACTOR_IMPACT_LEVEL);
+        var level = Math.clamp(impactLevel, MIN_IMPACT_LEVEL, MAX_ACTOR_IMPACT_LEVEL);
         return level * 2.0f + 2.0f;
     }
 
@@ -148,7 +147,7 @@ public class KineticEnergyApplied extends Skill {
     }
 
     public static float getActorImpactDamage(int impactLevel, float abilityPower, float damageMultiplier) {
-        var level = Mth.clamp(impactLevel, MIN_IMPACT_LEVEL, MAX_ACTOR_IMPACT_LEVEL);
+        var level = Math.clamp(impactLevel, MIN_IMPACT_LEVEL, MAX_ACTOR_IMPACT_LEVEL);
         return (BASE_IMPACT_DAMAGE + level * level)
                 * Math.max(0.0f, abilityPower)
                 * Math.max(0.0f, damageMultiplier);
@@ -739,8 +738,8 @@ public class KineticEnergyApplied extends Skill {
             var soundPosition = player.level() == level ? audiblePosition(player, center) : center;
             level.playSound(null, soundPosition.x, soundPosition.y, soundPosition.z,
                     SoundEvents.KINETIC_SHOCKWAVE.get(), SoundSource.PLAYERS,
-                    Mth.clamp(0.75f + impactLevel * 0.08f, 0.75f, 1.25f),
-                    Mth.clamp(1.08f - impactLevel * 0.025f, 0.9f, 1.08f));
+                    Math.clamp(0.75f + impactLevel * 0.08f, 0.75f, 1.25f),
+                    Math.clamp(1.08f - impactLevel * 0.025f, 0.9f, 1.08f));
         }
 
         private static void spawnProjectileEffect(Projectile projectile, Entity shooter) {

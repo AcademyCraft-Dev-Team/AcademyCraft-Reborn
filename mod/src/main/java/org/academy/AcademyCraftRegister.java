@@ -86,7 +86,6 @@ public final class AcademyCraftRegister {
         SubLevelEnhancementBootstrap.register(modEventBus);
         org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap.register(modEventBus);
         org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap.register(modEventBus);
-        Fluids.FLUID_TYPES.register(modEventBus);
         Fluids.FLUIDS.register(modEventBus);
         Blocks.BLOCKS.register(modEventBus);
         Features.FEATURES.register(modEventBus);

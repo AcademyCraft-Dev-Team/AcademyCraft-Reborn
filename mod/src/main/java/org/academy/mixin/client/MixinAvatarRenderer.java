@@ -44,7 +44,7 @@ public abstract class MixinAvatarRenderer {
         HumanoidSurfacePose.captureRoot(state.id, matrix);
     }
 
-    @Inject(method = "renderHand", at = @At("RETURN"))
+    @Inject(method = "submitHand", at = @At("RETURN"))
     private void academy$captureFirstPersonArm(
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,

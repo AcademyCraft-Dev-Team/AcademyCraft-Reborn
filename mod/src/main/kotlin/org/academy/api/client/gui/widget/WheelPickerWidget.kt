@@ -336,12 +336,12 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
 
     protected open fun computeItemAlpha(distanceRatio: Float): Float {
         if (!isAtmospheric) return 1f
-        return Mth.clamp(1.0f - distanceRatio * 0.4f, 0.15f, 1.0f)
+        return Math.clamp(1.0f - distanceRatio * 0.4f, 0.15f, 1.0f)
     }
 
     protected open fun computeItemScale(distanceRatio: Float): Float {
         if (!isSelectedScaleEnabled) return 1f
-        return 1f - Mth.clamp(distanceRatio * 0.08f, 0.0f, 0.08f)
+        return 1f - Math.clamp(distanceRatio * 0.08f, 0.0f, 0.08f)
     }
 
     protected open fun renderCurtain(context: Canvas, centerY: Float) {
@@ -668,7 +668,7 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
         if (isCyclic || itemCount == 0) return
         val minOffset = -(itemCount - 1 - _selectedPosition) * itemHeight
         val maxOffset = _selectedPosition * itemHeight
-        scrollOffset = Mth.clamp(scrollOffset, minOffset, maxOffset)
+        scrollOffset = Math.clamp(scrollOffset, minOffset, maxOffset)
     }
 
     private fun clampSelection() {

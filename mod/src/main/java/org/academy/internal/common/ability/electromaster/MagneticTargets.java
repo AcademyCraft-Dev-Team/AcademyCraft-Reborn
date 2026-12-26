@@ -13,7 +13,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.AcademyCraft;
 
@@ -80,11 +80,11 @@ public final class MagneticTargets {
         var block = state.getBlock();
         var blockPath = BuiltInRegistries.BLOCK.getKey(block).getPath();
         if (blockPath.equals("obsidian") || blockPath.equals("crying_obsidian")) return false;
-        var sound = state.getSoundType();
+        var sound = state.getSounds().orElse(null);
         if (state.is(MAGNETIC_BLOCKS)
-                || sound == SoundType.IRON
-                || sound == SoundType.ANVIL
-                || sound == SoundType.CHAIN) {
+                || sound == BlockSoundSets.IRON
+                || sound == BlockSoundSets.ANVIL
+                || sound == BlockSoundSets.CHAIN) {
             return true;
         }
         if (hasMagneticKeyword(blockPath)) return true;

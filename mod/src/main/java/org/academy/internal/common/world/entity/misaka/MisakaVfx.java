@@ -3,7 +3,6 @@ package org.academy.internal.common.world.entity.misaka;
 import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
@@ -21,7 +20,7 @@ public final class MisakaVfx {
     }
 
     public static void affection(ServerLevel level, Vec3 at, float intensity) {
-        float scale = Mth.clamp(0.18f + intensity * 0.04f, 0.2f, 0.85f);
+        float scale = Math.clamp(0.18f + intensity * 0.04f, 0.2f, 0.85f);
         spawn(level, MIST_RING, at, UP, scale, 0.7f);
         if (intensity >= 6f) {
             spawn(level, SPARK, at, UP, scale * 0.55f, 0.55f);

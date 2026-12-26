@@ -21,9 +21,13 @@
 
 ### 如何构建？
 
+使用 JDK 25。在御坂网络的 26.4.1 工作区执行 `./gradlew :core:build :core:publishToMavenLocal`，将网络库安装到本地 Maven 仓库。随后回到本项目执行构建。
+
 ```bash
 ./gradlew :mod:build
 ```
+
+需要测试光影兼容时，在 Vitrail 的 26.4.1 工作区执行 `./gradlew build publishToMavenLocal`，再回到本项目执行 `./gradlew -DisCompat=true :addon:runClient`。
 
 ## 许可证
 本项目属于 **GPL-3.0** 许可证。

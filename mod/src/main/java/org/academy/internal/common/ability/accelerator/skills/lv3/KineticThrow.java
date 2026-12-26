@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -92,31 +91,31 @@ public final class KineticThrow extends Skill {
     }
 
     public static int chargeTier(long chargeTicks) {
-        return Mth.clamp((int) (Math.max(0L, chargeTicks) / TICKS_PER_CHARGE_TIER), 0, 2);
+        return Math.clamp((int) (Math.max(0L, chargeTicks) / TICKS_PER_CHARGE_TIER), 0, 2);
     }
 
     public static int horizontalRadius(int tier) {
-        return HORIZONTAL_RADII[Mth.clamp(tier, 0, 2)];
+        return HORIZONTAL_RADII[Math.clamp(tier, 0, 2)];
     }
 
     public static int verticalRadius(int tier) {
-        return VERTICAL_RADII[Mth.clamp(tier, 0, 2)];
+        return VERTICAL_RADII[Math.clamp(tier, 0, 2)];
     }
 
     public static int cylinderRadius(int tier) {
-        return CYLINDER_RADII[Mth.clamp(tier, 0, 2)];
+        return CYLINDER_RADII[Math.clamp(tier, 0, 2)];
     }
 
     public static int cylinderHeight(int tier) {
-        return CYLINDER_HEIGHTS[Mth.clamp(tier, 0, 2)];
+        return CYLINDER_HEIGHTS[Math.clamp(tier, 0, 2)];
     }
 
     public static int liftHeight(int tier) {
-        return LIFT_HEIGHTS[Mth.clamp(tier, 0, 2)];
+        return LIFT_HEIGHTS[Math.clamp(tier, 0, 2)];
     }
 
     public static int explosionRadius(int tier) {
-        return EXPLOSION_RADII[Mth.clamp(tier, 0, 2)];
+        return EXPLOSION_RADII[Math.clamp(tier, 0, 2)];
     }
 
     public static float structureDamage(int blockCount) {

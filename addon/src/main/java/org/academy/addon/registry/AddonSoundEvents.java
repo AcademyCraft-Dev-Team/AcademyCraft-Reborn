@@ -1,13 +1,13 @@
 package org.academy.addon.registry;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 
 public final class AddonSoundEvents {
-    public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, AcademyCraft.MOD_ID);
+    public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, AcademyCraft.MOD_ID);
     public static final DeferredHolder<SoundEvent, SoundEvent> MENTAL_INTRUSION = register("mental_intrusion");
     public static final DeferredHolder<SoundEvent, SoundEvent> SENSORY_DISTORTION = register("sensory_distortion");
     public static final DeferredHolder<SoundEvent, SoundEvent> PRECISION_OPERATION = register("precision_operation");

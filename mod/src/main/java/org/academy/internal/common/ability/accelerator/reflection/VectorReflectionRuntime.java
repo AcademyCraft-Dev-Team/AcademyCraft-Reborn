@@ -205,7 +205,7 @@ public final class VectorReflectionRuntime {
 
     private static void sanitize(ServerPlayer player, Anchor anchor) {
         if (player.isRemoved()) {
-            player.revive();
+            player.unsetRemoved();
             anchor.observerRebuildRequested = true;
         }
         player.setTicksFrozen(0);
@@ -233,7 +233,7 @@ public final class VectorReflectionRuntime {
         var registered = level.getEntity(player.getUUID());
         if (registered == null) {
             try {
-                player.revive();
+                player.unsetRemoved();
                 level.players().removeIf(candidate -> candidate == player);
                 level.addDuringTeleport(player);
                 anchor.observerRebuildRequested = true;

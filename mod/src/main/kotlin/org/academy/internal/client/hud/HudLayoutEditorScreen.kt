@@ -27,11 +27,13 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
 
     override fun isPauseScreen(): Boolean = false
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
         graphics.fill(0, 0, width, height, DIM)
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         val hiddenLabel = Component.translatable("hud.academy.layout.hidden").string
         for (region in HudLayout.Region.entries) {
             val rect = region.rect()

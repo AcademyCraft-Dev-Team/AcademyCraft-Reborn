@@ -1,6 +1,6 @@
 package org.academy.api.client.render.shader.pipeline;
 
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;

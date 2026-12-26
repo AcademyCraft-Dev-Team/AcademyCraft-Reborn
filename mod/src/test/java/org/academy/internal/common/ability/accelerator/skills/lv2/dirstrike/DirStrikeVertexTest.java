@@ -18,11 +18,11 @@ class DirStrikeVertexTest {
     @Test
     void shadedTintAndSmoothLightSurviveVertexPacking() {
         var instance = new QuadInstance();
-        instance.setColor(0xffcccccc);
-        instance.multiplyColor(0xff80c040);
+        instance.setColor(0xff80c040);
+        instance.setBrightness(0, (short) 204);
         instance.setLightCoords(LightCoordsUtil.smoothPack(36, 240));
         var vertex = new DirStrikeGroundEffect.CachedVertex(1, 2, 3,
-                ARGB.multiply(instance.getColor(0), -1), 0.5f, 0.25f, instance.overlayCoords(),
+                ARGB.scaleRGB(ARGB.multiply(instance.getColor(), -1), instance.getBrightness(0)), 0.5f, 0.25f, instance.overlayCoords(),
                 instance.getLightCoordsWithEmission(0, 0), 0, 1, 0);
         var target = ByteBuffer.allocateDirect(44).order(ByteOrder.nativeOrder());
         DirStrikeGroundEffect.putVertices(new PoseStack().last(), target, List.of(vertex), new Vector3f(), false);

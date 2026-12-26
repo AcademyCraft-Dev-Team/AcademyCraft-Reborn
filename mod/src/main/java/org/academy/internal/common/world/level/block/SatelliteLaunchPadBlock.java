@@ -27,15 +27,14 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
@@ -57,7 +56,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
     private static final VoxelShape SHAPE = Shapes.box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0);
 
     public SatelliteLaunchPadBlock(Properties properties) {
-        super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).noOcclusion());
+        super(properties.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL).noOcclusion());
         registerDefaultState(stateDefinition.any()
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
                 .setValue(BlockStateProperties.WATERLOGGED, false)
@@ -161,7 +160,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
     }
 
     @Override
-    public boolean canPlaceLiquid(@Nullable LivingEntity living, BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canPlaceLiquid(@Nullable LivingEntity living, BlockGetter level, BlockPos pos, BlockState state, FluidState fluid) {
 
         return false;
     }
@@ -242,7 +241,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
         if (waterMb <= 0) {
             return 0;
         }
-        return Mth.clamp(
+        return Math.clamp(
                 Mth.ceil(waterMb * 8.0 / SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB),
                 1,
                 8

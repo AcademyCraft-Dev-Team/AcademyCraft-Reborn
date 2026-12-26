@@ -1,5 +1,7 @@
 package org.academy.internal.server.commands;
 
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.junit.jupiter.api.Test;
@@ -8,11 +10,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AcademyCraftCommandTest {
     @Test
-    void levelCommandUsesPlayableAbilityLevelRange() {
+    void levelCommandUsesPlayableAbilityLevelRange() throws CommandSyntaxException {
         var argumentType = AcademyCraftCommand.abilityLevelArgument();
 
-        assertEquals(AcademyCraftCommand.MIN_COMMAND_ABILITY_LEVEL, argumentType.getMinimum());
-        assertEquals(AcademyCraftCommand.MAX_COMMAND_ABILITY_LEVEL, argumentType.getMaximum());
+        var minimum = AcademyCraftCommand.MIN_COMMAND_ABILITY_LEVEL;
+        var maximum = AcademyCraftCommand.MAX_COMMAND_ABILITY_LEVEL;
+        assertEquals(minimum, argumentType.parse(new StringReader(Integer.toString(minimum))));
+        assertEquals(maximum, argumentType.parse(new StringReader(Integer.toString(maximum))));
+        assertThrows(CommandSyntaxException.class, () -> argumentType.parse(new StringReader(Integer.toString(minimum - 1))));
+        assertThrows(CommandSyntaxException.class, () -> argumentType.parse(new StringReader(Integer.toString(maximum + 1))));
     }
 
     @Test

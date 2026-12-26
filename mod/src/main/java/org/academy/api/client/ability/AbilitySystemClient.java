@@ -5,7 +5,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
@@ -551,7 +550,7 @@ public final class AbilitySystemClient {
     }
 
     public static float getSkillProficiencyProgress(Skill skill) {
-        return Mth.clamp(getSkillProficiency(skill) / SkillData.MAX_PROFICIENCY, 0.0f, 1.0f);
+        return Math.clamp(getSkillProficiency(skill) / SkillData.MAX_PROFICIENCY, 0.0f, 1.0f);
     }
 
     public static void setSkillProficiency(Skill skill, float proficiency) {

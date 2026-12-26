@@ -9,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Mth;
 import org.academy.addon.client.mentalout.PrecisionOperationClient;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
@@ -355,7 +354,7 @@ public final class PrecisionOperationManager {
                 int affectedCount
         ) {
             MisakaNetworkServer.send(player, new ResultPacket(
-                    Mth.clamp(slot, 0, SLOT_COUNT - 1),
+                    Math.clamp(slot, 0, SLOT_COUNT - 1),
                     type,
                     revision,
                     diagnostic,

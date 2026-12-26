@@ -2,6 +2,7 @@ package org.academy.internal.server.world.level.storage;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -209,7 +210,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         }
         if (player instanceof ServerPlayer serverPlayer
                 && net.minecraft.commands.Commands.hasPermission(
-                        net.minecraft.commands.Commands.LEVEL_GAMEMASTERS)
+                        net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)
                 .test(serverPlayer.createCommandSourceStack())) {
             return true;
         }

@@ -7,7 +7,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.AerospaceSignalCabinBlockEntity;
@@ -58,7 +57,7 @@ public final class AerospaceSignalCabinMenu extends AbstractContainerMenu {
         }
 
         refreshViewerPermissions(playerInventory.player);
-        addPlayerInv(playerInventory);
+        addStandardInventorySlots(playerInventory, 8, 84);
         addDataSlots(viewerData);
     }
 
@@ -91,17 +90,6 @@ public final class AerospaceSignalCabinMenu extends AbstractContainerMenu {
 
     public int viewerPermissionTier() {
         return viewerData.get(DATA_PERM_TIER);
-    }
-
-    private void addPlayerInv(Inventory playerInventory) {
-        for (var i = 0; i < 3; ++i) {
-            for (var j = 0; j < 9; ++j) {
-                addSlot(new Slot(playerInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
-            }
-        }
-        for (var k = 0; k < 9; ++k) {
-            addSlot(new Slot(playerInventory, k, 8 + k * 18, 142));
-        }
     }
 
     @Override

@@ -1,7 +1,6 @@
 package org.academy.internal.common.world.entity.skill;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.util.MathUtil;
@@ -40,7 +39,7 @@ public class Smoke extends RenderOnlyEntity {
     }
 
     public void setLifetimeTicks(int lifetimeTicks) {
-        this.lifetimeTicks = Mth.clamp(lifetimeTicks, 1, DEFAULT_LIFETIME_TICKS);
+        this.lifetimeTicks = Math.clamp(lifetimeTicks, 1, DEFAULT_LIFETIME_TICKS);
     }
 
     @Override

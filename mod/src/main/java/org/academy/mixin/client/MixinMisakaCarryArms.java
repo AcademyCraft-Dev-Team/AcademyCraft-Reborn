@@ -31,8 +31,8 @@ public abstract class MixinMisakaCarryArms {
         pose.pushPose();
         try {
             MisakaCarryClient.applyFirstPersonCarryArm(pose, arm, inverseArmHeight);
-            if (arm == HumanoidArm.RIGHT) renderer.renderRightHand(pose, collector, light, skin, avatar.showRightSleeve);
-            else renderer.renderLeftHand(pose, collector, light, skin, avatar.showLeftSleeve);
+            if (arm == HumanoidArm.RIGHT) renderer.submitRightHand(pose, collector, light, skin, avatar.showRightSleeve);
+            else renderer.submitLeftHand(pose, collector, light, skin, avatar.showLeftSleeve);
         } finally {
             pose.popPose();
         }

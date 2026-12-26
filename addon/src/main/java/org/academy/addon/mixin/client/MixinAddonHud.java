@@ -1,6 +1,5 @@
 package org.academy.addon.mixin.client;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.util.Mth;
@@ -16,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 public abstract class MixinAddonHud {
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void extractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void extractCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
                 if (MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()
                 || PlayerControlClientState.isSubject()) ci.cancel();
     }
@@ -24,7 +23,6 @@ public abstract class MixinAddonHud {
     @Inject(method = "extractHotbar", at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledHotbar(
             GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -39,7 +37,6 @@ public abstract class MixinAddonHud {
     }, at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledStatus(
             GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -58,11 +55,10 @@ public abstract class MixinAddonHud {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void academy$extractMentalPerceptionOverlay(
             GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()) {
-            ControlledPlayerHudRenderer.extract(graphics, deltaTracker);
+            ControlledPlayerHudRenderer.extract(graphics, graphics.deltaTracker());
         }
         if (!MentalIntrusionClientState.isActive() && !MentalIntrusionClientState.hasFilters()
                 && !PlayerControlClientState.isActive()
@@ -89,7 +85,7 @@ public abstract class MixinAddonHud {
             var maxCp = PlayerControlClientState.controllerMaxCp();
             if (maxCp > 0.0f) {
                 graphics.fill(left, top + 9,
-                        left + Math.round(barWidth * Mth.clamp(
+                        left + Math.round(barWidth * Math.clamp(
                                 PlayerControlClientState.controllerCp() / maxCp, 0.0f, 1.0f)),
                         top + 11, 0xD85CB9D9);
             }

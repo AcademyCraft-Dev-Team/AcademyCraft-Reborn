@@ -404,7 +404,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     }
 
     public void setAttackDelayTicks(int ticks) {
-        entityData.set(ATTACK_DELAY_TICKS, Mth.clamp(ticks, 0, 20 * 60));
+        entityData.set(ATTACK_DELAY_TICKS, Math.clamp(ticks, 0, 20 * 60));
     }
 
     public float getBeamLength() {

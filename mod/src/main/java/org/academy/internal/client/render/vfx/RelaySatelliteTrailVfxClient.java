@@ -223,7 +223,7 @@ public final class RelaySatelliteTrailVfxClient {
 
     private static void tickPulses(RelaySatelliteEntity satellite, TrailBundle bundle) {
         if (bundle.mode == TrailMode.LAUNCH) {
-            float t = Mth.clamp(satellite.getLaunchProgress(1.0f), 0f, 1f);
+            float t = Math.clamp(satellite.getLaunchProgress(1.0f), 0f, 1f);
             if (shouldWashPad(satellite, bundle) && (bundle.ageTicks % 4) == 0) {
                 var wash = new Vector3f(
                         bundle.padOrigin.x,
@@ -266,7 +266,7 @@ public final class RelaySatelliteTrailVfxClient {
     ) {
         var anchors = resolveAnchors(satellite, bundle.mode, partialTick);
         float t = bundle.mode == TrailMode.LAUNCH
-                ? Mth.clamp(satellite.getLaunchProgress(partialTick), 0f, 1f)
+                ? Math.clamp(satellite.getLaunchProgress(partialTick), 0f, 1f)
                 : 0.5f;
         float coreScale = bundle.mode == TrailMode.LAUNCH ? Mth.lerp(t, 2.6f, 1.1f) : 2.2f;
         float plumeScale = bundle.mode == TrailMode.LAUNCH ? Mth.lerp(t, 3.4f, 1.4f) : 3.0f;

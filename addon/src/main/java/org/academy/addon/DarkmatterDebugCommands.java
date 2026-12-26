@@ -1,15 +1,16 @@
 package org.academy.addon;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.FloatArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.addon.common.darkmatter.Darkmatter;
@@ -32,34 +33,35 @@ final class DarkmatterDebugCommands {
                         .then(Commands.argument("target", EntityArgument.player())
                                 .then(Commands.argument("value", ABILITIES.abilityLevelArgument())
                                         .executes(ctx -> level(ctx, EntityArgument.getPlayer(ctx, "target"),
-                                                IntegerArgumentType.getInteger(ctx, "value"))))))
+                                                IntegerArgument.getInteger(ctx, "value"))))))
                 .then(Commands.literal("phase")
                         .then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("alpha_points", IntegerArgumentType.integer(0, 250))
+                                .then(Commands.argument("alpha_points", IntegerArgument.integer(0, 250))
                                         .executes(ctx -> phase(ctx, EntityArgument.getPlayer(ctx, "target"),
-                                                IntegerArgumentType.getInteger(ctx, "alpha_points"))))))
+                                                IntegerArgument.getInteger(ctx, "alpha_points"))))))
                 .then(Commands.literal("mp")
                         .then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("natural", FloatArgumentType.floatArg(0))
-                                        .then(Commands.argument("created", FloatArgumentType.floatArg(0))
-                                                .then(Commands.argument("cp_debt", FloatArgumentType.floatArg(0))
-                                                        .then(Commands.argument("reserved", FloatArgumentType.floatArg(0))
+                                .then(Commands.argument("natural", FloatArgument.floatArg(0))
+                                        .then(Commands.argument("created", FloatArgument.floatArg(0))
+                                                .then(Commands.argument("cp_debt", FloatArgument.floatArg(0))
+                                                        .then(Commands.argument("reserved", FloatArgument.floatArg(0))
                                                                 .executes(ctx -> pools(ctx,
                                                                         EntityArgument.getPlayer(ctx, "target"),
-                                                                        FloatArgumentType.getFloat(ctx, "natural"),
-                                                                        FloatArgumentType.getFloat(ctx, "created"),
-                                                                        FloatArgumentType.getFloat(ctx, "cp_debt"),
-                                                                        FloatArgumentType.getFloat(ctx, "reserved")))))))))
+                                                                        FloatArgument.getFloat(ctx, "natural"),
+                                                                        FloatArgument.getFloat(ctx, "created"),
+                                                                        FloatArgument.getFloat(ctx, "cp_debt"),
+                                                                        FloatArgument.getFloat(ctx, "reserved")))))))))
                 .then(Commands.literal("gamma")
                         .then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("active", BoolArgumentType.bool())
+                                .then(Commands.argument("active", BooleanArgument.bool())
                                         .executes(ctx -> gamma(ctx, EntityArgument.getPlayer(ctx, "target"),
-                                                BoolArgumentType.getBool(ctx, "active"))))))
+                                                BooleanArgument.getBool(ctx, "active"))))))
                 .then(Commands.literal("proficiency")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .then(Commands.argument("skill", IdentifierArgument.id())
-                                        .suggests(ABILITIES::suggestLearnedSkills)
-                                        .then(Commands.argument("value", FloatArgumentType.floatArg(0, 3000))
+                                        .suggests(SuggestionProviders.serverOnly((_, ctx, builder) ->
+                                                ABILITIES.suggestLearnedSkills(ctx.getSource().entity(), builder)))
+                                        .then(Commands.argument("value", FloatArgument.floatArg(0, 3000))
                                                 .executes(DarkmatterDebugCommands::proficiency)))));
     }
 
@@ -116,7 +118,7 @@ final class DarkmatterDebugCommands {
     private static int proficiency(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var player = EntityArgument.getPlayer(ctx, "target");
         var id = IdentifierArgument.getId(ctx, "skill");
-        var value = FloatArgumentType.getFloat(ctx, "value");
+        var value = FloatArgument.getFloat(ctx, "value");
         var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
         if (skill == null || skill.getCategory() != AddonAbilityCategories.DARKMATTER.get()
                 || !ABILITIES.system(ctx).setPlayerSkillProficiency(player.getUUID(), skill, value)) {

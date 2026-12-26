@@ -10,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -153,7 +152,7 @@ public class LightningStorm extends Skill {
             private float shakeIntensity = 1.0f;
 
             private static float sanitizeIntensity(float value) {
-                return Float.isFinite(value) ? Mth.clamp(value, 0.0f, 1.0f) : 1.0f;
+                return Float.isFinite(value) ? Math.clamp(value, 0.0f, 1.0f) : 1.0f;
             }
 
             public float getFlashIntensity() {

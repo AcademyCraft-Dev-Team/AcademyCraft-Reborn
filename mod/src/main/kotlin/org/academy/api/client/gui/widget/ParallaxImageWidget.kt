@@ -2,7 +2,6 @@ package org.academy.api.client.gui.widget
 
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.texture.IdentifierTextureSource
@@ -38,8 +37,8 @@ open class ParallaxImageWidget(texture: Identifier) : ImageWidget(IdentifierText
         val deviationX = ((mouseX - anchorX) / anchorX).toFloat()
         val deviationY = ((mouseY - anchorY) / anchorY).toFloat()
 
-        motionX = Mth.clamp(deviationX * parallaxFactorX, -1.0f, 1.0f)
-        motionY = Mth.clamp(deviationY * parallaxFactorY, -1.0f, 1.0f)
+        motionX = Math.clamp(deviationX * parallaxFactorX, -1.0f, 1.0f)
+        motionY = Math.clamp(deviationY * parallaxFactorY, -1.0f, 1.0f)
 
         val maxUOffset = 1.0f - imageToViewRatioWidth
         val maxVOffset = 1.0f - imageToViewRatioHeight
@@ -64,8 +63,8 @@ open class ParallaxImageWidget(texture: Identifier) : ImageWidget(IdentifierText
     }
 
     fun setImageToViewRatio(imageToViewRatioWidth: Float, imageToViewRatioHeight: Float): ParallaxImageWidget {
-        this.imageToViewRatioWidth = Mth.clamp(imageToViewRatioWidth, 0f, 1f)
-        this.imageToViewRatioHeight = Mth.clamp(imageToViewRatioHeight, 0f, 1f)
+        this.imageToViewRatioWidth = Math.clamp(imageToViewRatioWidth, 0f, 1f)
+        this.imageToViewRatioHeight = Math.clamp(imageToViewRatioHeight, 0f, 1f)
         return this
     }
 

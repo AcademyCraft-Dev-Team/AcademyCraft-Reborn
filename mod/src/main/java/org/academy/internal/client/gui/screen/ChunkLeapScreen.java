@@ -217,7 +217,7 @@ public final class ChunkLeapScreen extends UiScreen {
     private EditBox createCoordinateBox(String hintKey) {
         var box = new EditBox(mapFont, 0, 0, 1, 11, Component.translatable(hintKey));
         box.setHint(Component.literal("0"));
-        box.visible = false;
+        box.setVisible(false);
         box.setMaxLength(12);
         box.setBordered(false);
         box.setTextColor(TEXT);
@@ -374,7 +374,9 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        var mouseX = graphics.mouseX();
+        var mouseY = graphics.mouseY();
         if (pendingTeleportId != null && net.minecraft.util.Util.getMillis() >= teleportDeadline) {
             pendingTeleportId = null;
             flash("chunk_leap.status.teleport_timeout", DANGER);
@@ -414,8 +416,8 @@ public final class ChunkLeapScreen extends UiScreen {
 
         renderSidePanel(graphics, mouseX, mouseY);
         if (coordinateBoxesVisible && coordinateXBox != null && coordinateZBox != null) {
-            coordinateXBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
-            coordinateZBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            coordinateXBox.extractRenderState(graphics);
+            coordinateZBox.extractRenderState(graphics);
         }
         renderFooter(graphics, mouseX, mouseY);
         if (hasConfirmation()) {
@@ -477,7 +479,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         if (ChunkLeapGodView.isActive()) return;
         extractBlurredBackground(graphics);
         extractTransparentBackground(graphics);
@@ -690,8 +692,8 @@ public final class ChunkLeapScreen extends UiScreen {
         if (cursor < rail.bottom()) graphics.fill(x, cursor, rail.right(), cursor + 1, BORDER_DIM);
         cursor += 6;
         coordinateBoxesVisible = cursor + 29 <= rail.bottom();
-        coordinateXBox.visible = coordinateBoxesVisible;
-        coordinateZBox.visible = coordinateBoxesVisible;
+        coordinateXBox.setVisible(coordinateBoxesVisible);
+        coordinateZBox.setVisible(coordinateBoxesVisible);
         if (coordinateBoxesVisible) {
             fitText(graphics, Component.translatable("chunk_leap.coord.label"), x, cursor, w, DIM);
             cursor += 12;

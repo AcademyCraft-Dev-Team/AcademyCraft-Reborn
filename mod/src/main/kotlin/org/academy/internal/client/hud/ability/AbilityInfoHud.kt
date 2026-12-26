@@ -212,7 +212,7 @@ class AbilityInfoHud private constructor() {
             return try {
                 Minecraft.getInstance().textureManager
                     .getTexture(R.textures.hud.cp_bar_value)
-                    .getTextureView()
+                    .textureView()
                     .also { textureView = it }
             } catch (_: Exception) {
                 null
@@ -298,7 +298,7 @@ class AbilityInfoHud private constructor() {
             return try {
                 Minecraft.getInstance().textureManager
                     .getTexture(R.textures.SP_BAR_VALUE)
-                    .getTextureView()
+                    .textureView()
                     .also { textureView = it }
             } catch (_: Exception) {
                 null

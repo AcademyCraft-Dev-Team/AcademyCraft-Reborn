@@ -1,5 +1,6 @@
 package org.academy.internal.server.terminal;
 
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -91,7 +92,7 @@ public final class ControlTerminal {
     }
 
     private static boolean hasPermission(ServerPlayer player) {
-        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
+        return Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
     }
 
     public static boolean bypassesMentalProtection(ServerPlayer actor, Identifier source) {

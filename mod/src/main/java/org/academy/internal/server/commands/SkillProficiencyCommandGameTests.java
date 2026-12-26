@@ -69,11 +69,10 @@ public final class SkillProficiencyCommandGameTests {
             var system = AbilitySystemServer.getSystem(player);
             var uuid = player.getUUID();
             var data = system.getPlayerData(uuid);
-            var dispatcher = server.getCommands().getDispatcher();
             var source = server.createCommandSourceStack().withEntity(player)
                     .withPermission(PermissionSet.ALL_PERMISSIONS);
             helper.assertTrue(data.getSkillDataMap().isEmpty(), "New test player must have no learned skills");
-            helper.assertTrue(dispatcher.execute("academy set_exp max", source) == 0,
+            helper.assertTrue(GameTestData.execute("academy set_exp max", source) == 0,
                     "Empty learned skill list must report zero affected skills");
             helper.assertTrue(data.getSkillDataMap().isEmpty(), "Max must not learn skills for an empty player");
 
@@ -84,7 +83,7 @@ public final class SkillProficiencyCommandGameTests {
                 system.addPlayerSkill(player, skill.getKeyString());
             }
             var arc = Skills.ARC_GENERATE.get();
-            helper.assertTrue(dispatcher.execute("academy set_exp " + arc.getKeyString() + " 1200", source) == 1,
+            helper.assertTrue(GameTestData.execute("academy set_exp " + arc.getKeyString() + " 1200", source) == 1,
                     "Existing single-skill command must still execute");
             helper.assertTrue(data.getSkillDataMap().get(arc.getKeyString()).getProficiency() == 1200,
                     "Single-skill command must retain the requested proficiency");
@@ -93,7 +92,7 @@ public final class SkillProficiencyCommandGameTests {
                     .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().isEnabled()));
             var oldAbilityLevel = system.getPlayerLevel(uuid);
 
-            helper.assertTrue(dispatcher.execute("academy set_exp max", source) == skills.size(),
+            helper.assertTrue(GameTestData.execute("academy set_exp max", source) == skills.size(),
                     "Max must affect every learned category and common skill");
             helper.assertTrue(data.getSkillDataMap().keySet().equals(enabledStates.keySet()),
                     "Max must preserve exactly the learned skill set");
@@ -108,7 +107,7 @@ public final class SkillProficiencyCommandGameTests {
             }
             helper.assertTrue(system.getPlayerLevel(uuid) == oldAbilityLevel,
                     "Skill proficiency must not change the ability level");
-            helper.assertTrue(dispatcher.execute("academy set_exp max", source) == skills.size(),
+            helper.assertTrue(GameTestData.execute("academy set_exp max", source) == skills.size(),
                     "Repeating max on already-maximized skills must remain valid");
             helper.succeed();
         } catch (CommandSyntaxException exception) {

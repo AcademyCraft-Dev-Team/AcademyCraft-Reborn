@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -427,7 +426,7 @@ public final class VectorStructureService {
         held.programMove = true;
         held.liftTarget = target;
         held.expiresAt = Math.max(held.expiresAt, level.getGameTime()
-                + Mth.clamp(durationTicks, 1L, MAXIMUM_PROGRAM_MOVE_TICKS));
+                + Math.clamp(durationTicks, 1L, MAXIMUM_PROGRAM_MOVE_TICKS));
         return ProgramResult.completed("move", reference);
     }
 
@@ -1116,7 +1115,7 @@ public final class VectorStructureService {
                 positions.stream().mapToInt(BlockPos::getY).min().orElseThrow(),
                 positions.stream().mapToInt(BlockPos::getZ).min().orElseThrow());
 
-        var plan = liftProfile().planTarget(net.minecraft.util.Mth.clamp(tier, 0, 2),
+        var plan = liftProfile().planTarget(Math.clamp(tier, 0, 2),
                 new KineticLiftProfile.SourceBaseline(StructurePose.identity(sourceOrigin),
                         motion.localCenterOfMass()));
         traceLiftProbeBaseline(player, reference, motion, sourceOrigin, plan.sourceWorldCenterOfMass());
@@ -1267,7 +1266,7 @@ public final class VectorStructureService {
         var settings = KineticStructureControl.settings(motion.mass(), held.tier,
                 skill.getEffectiveProficiencyMilestone(player), range);
         var local = motion.localCenterOfMass();
-        var plan = liftProfile().planTarget(net.minecraft.util.Mth.clamp(held.tier, 0, 2),
+        var plan = liftProfile().planTarget(Math.clamp(held.tier, 0, 2),
                 new KineticLiftProfile.SourceBaseline(motion.pose(), motion.localCenterOfMass()));
         held.liftPlan = plan;
         held.liftStartY = plan.sourceWorldCenterOfMass().y;
@@ -1894,9 +1893,9 @@ public final class VectorStructureService {
                 limitedShift(velocity.x * lookaheadSeconds, sizeX, occupied.getXsize(), trailingMargin),
                 limitedShift(velocity.y * lookaheadSeconds, sizeY, occupied.getYsize(), trailingMargin),
                 limitedShift(velocity.z * lookaheadSeconds, sizeZ, occupied.getZsize(), trailingMargin));
-        double x = Mth.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
-        double y = Mth.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
-        double z = Mth.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
+        double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
+        double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
+        double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
         var candidate = new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
         return contains(candidate, occupied) ? candidate : null;
@@ -1904,7 +1903,7 @@ public final class VectorStructureService {
 
     private static double limitedShift(double desired, double regionSize, double boxSize, double trailing) {
         double maximum = Math.max(0, (regionSize - boxSize) / 2.0 - trailing);
-        return Mth.clamp(desired, -maximum, maximum);
+        return Math.clamp(desired, -maximum, maximum);
     }
 
     private static @Nullable AABB clampInside(AABB bounds, double minimumY, double maximumY, AABB limits) {
@@ -1912,9 +1911,9 @@ public final class VectorStructureService {
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
         var center = bounds.getCenter();
-        double x = Mth.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
-        double y = Mth.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
-        double z = Mth.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
+        double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
+        double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
+        double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
         return new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
     }

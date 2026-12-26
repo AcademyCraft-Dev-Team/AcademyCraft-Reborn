@@ -2,7 +2,7 @@ package org.academy.internal.gui.map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
@@ -263,7 +263,7 @@ public final class ChunkMapRenderer {
         var v = 8;
         var size = 8;
         var textureSize = 64f;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, skin,
+        graphics.blit(GuiPipeline.TEXTURED, skin,
                 centreX - half, centreZ - half,
                 u, v, diameter, diameter, size, size, (int) textureSize, (int) textureSize, tint);
     }

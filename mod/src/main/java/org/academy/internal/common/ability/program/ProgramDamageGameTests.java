@@ -54,9 +54,12 @@ public final class ProgramDamageGameTests {
         helper.assertTrue(VectorReflection.Server.usesFullInstanceProtection(defender), "Reflection not active");
         var cp = system.getPlayerAvailableCP(victim);
         var source = SkillDamageSource.of(player, Skills.VECTOR_BLAST.get(), DamageTypes.VEC);
-        var calls = new int[2];
+        var calls = new int[3];
         Consumer<LivingDamageIntentEvent> intent = event -> {
-            if (event.getEntity() == target || event.getEntity() == defender) calls[0]++;
+            if (event.getEntity() == target || event.getEntity() == defender) {
+                if (event.projectionApplied()) calls[2]++;
+                else calls[0]++;
+            }
         };
         Consumer<LivingIncomingDamageEvent> incoming = event -> {
             if (event.getEntity() == target || event.getEntity() == defender) {
@@ -117,9 +120,12 @@ public final class ProgramDamageGameTests {
                     "Composed attack entered vanilla damage");
             var result = HealthLossGuards.protectDeath(target, 1,
                     () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, 1000));
-            helper.assertTrue(result.value() && !result.preventedDeath() && EntityExecutionService.isTerminal(target),
-                    "Lethal abyss loss must complete without defensive admission");
-            helper.assertTrue(calls[0] == 0 && calls[1] == 0, "Abyss loss entered damage callbacks");
+            helper.assertTrue(result.value() && !result.preventedDeath() && target.dead
+                            && target.getHealth() == 0 && !target.isAlive(),
+                    "Lethal abyss loss must complete without defensive admission: result=" + result
+                            + ", dead=" + target.dead + ", health=" + target.getHealth());
+            helper.assertTrue(calls[0] == 0 && calls[1] == 0, "Abyss loss entered ordinary damage callbacks");
+            helper.assertTrue(calls[2] == 5, "Each abyss hit must publish exactly one projection, got " + calls[2]);
         } catch (Exception failure) {
             throw new IllegalStateException("Abyss settlement failed: " + failure, failure);
         } finally {

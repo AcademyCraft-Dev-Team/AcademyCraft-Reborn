@@ -1,8 +1,10 @@
 package org.academy.internal.client.ability.teleport;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.academy.AcademyCraft;
@@ -17,7 +19,7 @@ public final class ChunkMapTexture {
     private static final Identifier TEXTURE_ID = AcademyCraft.academy("chunk_leap/map");
 
     private final NativeImage image;
-    private @Nullable DynamicTexture texture;
+    private @Nullable TextureResources texture;
     private int originChunkX;
     private int originChunkZ;
     private boolean dirty;
@@ -27,8 +29,8 @@ public final class ChunkMapTexture {
         this.originChunkX = originChunkX;
         this.originChunkZ = originChunkZ;
         this.image = new NativeImage(NativeImage.Format.RGBA, SIZE, SIZE, true);
-        this.texture = new DynamicTexture(() -> "academy_chunk_leap_map", image);
-        Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, texture);
+        this.texture = TextureResources.from2dImage(() -> "academy_chunk_leap_map", image);
+        Minecraft.getInstance().getTextureManager().registerProvider(TEXTURE_ID, new ExternalTextureProvider(texture));
     }
 
     public int originChunkX() {
@@ -91,7 +93,7 @@ public final class ChunkMapTexture {
         if (!force && now - lastUploadMs < UPLOAD_INTERVAL_MS) return;
         dirty = false;
         lastUploadMs = now;
-        if (texture != null) texture.upload();
+        if (texture != null) image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
     }
 
     public Identifier textureId() {
@@ -100,9 +102,10 @@ public final class ChunkMapTexture {
 
     public void close() {
         if (texture != null) {
+            Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
             texture.close();
             texture = null;
+            image.close();
         }
-        image.close();
     }
 }

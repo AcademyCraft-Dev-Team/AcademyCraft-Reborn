@@ -8,5 +8,5 @@ import org.academy.api.common.registries.Registries;
 
 public record SyncKey(Identifier id) {
     public static final StreamCodec<ByteBuf, SyncKey> CODEC =
-            ByteBufCodecs.idMapper(Registries.SYNC_KEYS);
+            ByteBufCodecs.idMapper(Registries.SYNC_KEYS::byIdOrThrow, Registries.SYNC_KEYS::getIdOrThrow);
 }

@@ -127,7 +127,7 @@ public class IronSandArsenal extends Skill {
         public static Accelerator.Client.FirstPersonSweepGeometry.Point ironSandPosition(
                 float handSide, float progress, int particleIndex
         ) {
-            var clampedProgress = Mth.clamp(progress, 0.0f, 1.0f);
+            var clampedProgress = Math.clamp(progress, 0.0f, 1.0f);
             var radialProgress = particleIndex / (float) (IRON_SAND_PARTICLES - 1);
             var eased = clampedProgress * clampedProgress * (3.0f - 2.0f * clampedProgress);
             var sweepDegrees = handSide * (60.0f - eased * 120.0f);
@@ -148,7 +148,7 @@ public class IronSandArsenal extends Skill {
         }
 
         public static float ironSandAlpha(float progress, int particleIndex) {
-            var clampedProgress = Mth.clamp(progress, 0.0f, 1.0f);
+            var clampedProgress = Math.clamp(progress, 0.0f, 1.0f);
             var radialProgress = particleIndex / (float) (IRON_SAND_PARTICLES - 1);
             return (0.75f - radialProgress * 0.20f)
                     * Mth.sin(Mth.PI * clampedProgress);

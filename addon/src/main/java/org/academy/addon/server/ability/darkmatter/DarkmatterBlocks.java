@@ -119,7 +119,7 @@ public final class DarkmatterBlocks {
         }
 
         var fluid = liquid.fluid();
-        var source = fluid.getSource(false).createLegacyBlock();
+        var source = fluid.getSource().createLegacyBlock();
         var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
         int flags = Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
         if (!level.setBlock(pos, source, flags)) return LiquidPlacement.UNAVAILABLE;

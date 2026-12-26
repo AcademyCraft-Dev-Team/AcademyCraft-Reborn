@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "academy:item/cat_engine",
+      "sprite": "academy:block/cat_engine"
+    },
+    {
+      "type": "minecraft:filter",
+      "pattern": {
+        "namespace": "^academy$",
+        "path": "^block/wind_gen_pillar$"
+      }
+    }
+  ]
+}

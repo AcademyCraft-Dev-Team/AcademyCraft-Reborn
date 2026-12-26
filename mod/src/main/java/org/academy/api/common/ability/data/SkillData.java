@@ -2,7 +2,6 @@ package org.academy.api.common.ability.data;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 
@@ -101,7 +100,7 @@ public abstract class SkillData {
 
     public void setProficiency(float proficiency) {
         this.proficiency = Float.isFinite(proficiency)
-                ? Mth.clamp(proficiency, MIN_PROFICIENCY, MAX_PROFICIENCY)
+                ? Math.clamp(proficiency, MIN_PROFICIENCY, MAX_PROFICIENCY)
                 : MIN_PROFICIENCY;
         legacyProgress = false;
     }

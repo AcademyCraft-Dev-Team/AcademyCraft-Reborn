@@ -52,7 +52,7 @@ public final class SkillCastCameraImpulse {
     }
 
     public static void setCameraImpulseScale(float scale) {
-        cameraImpulseScale = Mth.clamp(Float.isFinite(scale) ? scale : 1.0f, 0.0f, 1.0f);
+        cameraImpulseScale = Math.clamp(Float.isFinite(scale) ? scale : 1.0f, 0.0f, 1.0f);
     }
 
     public static void addImpulse(float pitchVelocityDeg, float rollVelocityDeg, float strength) {
@@ -62,7 +62,7 @@ public final class SkillCastCameraImpulse {
         if (player == null || mc.isPaused() || TemporalPresentationClock.effectiveEntityRate(player) <= 0.0D) {
             return;
         }
-        float gain = Mth.clamp(strength, 0.0f, 1.0f) * cameraImpulseScale;
+        float gain = Math.clamp(strength, 0.0f, 1.0f) * cameraImpulseScale;
         if (gain <= 0.001f) return;
         PITCH_SPRING.impulse(pitchVelocityDeg * gain);
         ROLL_SPRING.impulse(rollVelocityDeg * gain);

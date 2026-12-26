@@ -57,11 +57,11 @@ public final class KineticShockwave extends RenderOnlyEntity {
 
     public void configure(Vec3 direction, float radius, float intensity) {
         var normalized = normalizeOrDefault(direction);
-        var clampedIntensity = Mth.clamp(intensity, 1.0f, 6.0f);
+        var clampedIntensity = Math.clamp(intensity, 1.0f, 6.0f);
         entityData.set(DIRECTION_X, (float) normalized.x);
         entityData.set(DIRECTION_Y, (float) normalized.y);
         entityData.set(DIRECTION_Z, (float) normalized.z);
-        entityData.set(MAX_RADIUS, Mth.clamp(radius, 0.5f, 24.0f));
+        entityData.set(MAX_RADIUS, Math.clamp(radius, 0.5f, 24.0f));
         entityData.set(INTENSITY, clampedIntensity);
         var progress = (clampedIntensity - 1.0f) / 5.0f;
         entityData.set(LIFE_TICKS, Mth.floor(MIN_LIFE_TICKS

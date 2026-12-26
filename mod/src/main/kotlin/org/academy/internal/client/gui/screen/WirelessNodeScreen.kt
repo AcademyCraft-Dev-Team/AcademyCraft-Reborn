@@ -3,7 +3,6 @@ package org.academy.internal.client.gui.screen
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
-import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Inventory
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
@@ -71,7 +70,7 @@ class WirelessNodeScreen(
                 frameIndex = if (wirelessNodeBlockEntity.connectedUsersCount == 0) {
                     if ((ticks / 20) % 2 == 0) 8 else 9
                 } else {
-                    Mth.clamp((progressCapacity * 8 - 1).toInt(), 0, 7)
+                    (progressCapacity * 8 - 1).toInt().coerceIn(0, 7)
                 }
 
                 true

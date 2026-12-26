@@ -1,14 +1,12 @@
 package org.academy.api.client.gui.environment
 
-import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.texture.IdentifierTextureSource
+import org.academy.api.client.gui.texture.ImageTextureProvider
 import org.academy.api.client.gui.texture.TextureSource
-import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.nio.file.Path
 
@@ -33,17 +31,15 @@ class MinecraftUiEnvironment : UiEnvironment {
         mc.resourceManager.getResource(Identifier.fromNamespaceAndPath(namespace, path)).map { it.open() }.orElse(null)
 
     override fun loadTexture(identifier: Identifier): GpuTextureView =
-        mc.textureManager.getTexture(identifier).getTextureView()
+        mc.textureManager.getTexture(identifier).textureView()
 
     override fun resolveTexture(identifier: Identifier): ResolvedTexture? {
         val texture = mc.textureManager.getTexture(identifier)
-        return ResolvedTexture(texture.getTextureView(), texture.getSampler())
+        return ResolvedTexture(texture.textureView(), texture.sampler())
     }
 
     override fun createDynamicTextureSource(identifier: Identifier, bytes: ByteArray): TextureSource {
-        val image = NativeImage.read(ByteArrayInputStream(bytes))
-        val texture = DynamicTexture({ "academy_${identifier.namespace}_${identifier.path}" }, image)
-        mc.textureManager.register(identifier, texture)
+        mc.textureManager.registerProvider(identifier, ImageTextureProvider(bytes))
         return IdentifierTextureSource(identifier, this)
     }
 

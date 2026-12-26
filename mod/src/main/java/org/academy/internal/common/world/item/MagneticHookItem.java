@@ -159,8 +159,8 @@ public final class MagneticHookItem extends Item {
     private static boolean recall(ServerPlayer player, MagneticHook hook) {
         if (hook == null || hook.isRemoved()) return false;
         hook.discard();
-        player.level().playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE,
-                SoundSource.PLAYERS, 0.55f, 1.35f);
+        SoundEvents.CHAIN.placeSound().ifPresent(event -> player.level().playSound(null, player.blockPosition(), event.value(),
+                SoundSource.PLAYERS, 0.55f, 1.35f));
         return true;
     }
 

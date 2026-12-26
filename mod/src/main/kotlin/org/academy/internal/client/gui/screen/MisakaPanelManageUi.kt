@@ -1,7 +1,6 @@
 package org.academy.internal.client.gui.screen
 
 import net.minecraft.network.chat.Component
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
@@ -48,8 +47,8 @@ internal object MisakaPanelManageUi {
             if (width <= 0f || height <= 0f || range <= 0f) {
                 return
             }
-            val ratio = Mth.clamp((progress - min) / range, 0f, 1f)
-            val markerX = Mth.clamp(width * ratio - MisakaNetworkPanelScreen.MARKER_WIDTH * 0.5f, 0f, width - MisakaNetworkPanelScreen.MARKER_WIDTH)
+            val ratio = Math.clamp((progress - min) / range, 0f, 1f)
+            val markerX = Math.clamp(width * ratio - MisakaNetworkPanelScreen.MARKER_WIDTH * 0.5f, 0f, width - MisakaNetworkPanelScreen.MARKER_WIDTH)
             context.pose().pushPose()
             context.pose().translate(markerX, -2f)
             context.submit(

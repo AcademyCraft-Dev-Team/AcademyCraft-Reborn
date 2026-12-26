@@ -3,6 +3,7 @@ package org.academy.addon.common.darkmatter;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -28,7 +29,7 @@ public record DarkmatterBlockProfile(float hardness, float explosionResistance, 
             ByteBufCodecs.FLOAT, DarkmatterBlockProfile::hardness,
             ByteBufCodecs.FLOAT, DarkmatterBlockProfile::explosionResistance,
             ByteBufCodecs.BOOL, DarkmatterBlockProfile::gravity,
-            ByteBufCodecs.fromCodec(DarkmatterBlockBehavior.CODEC), DarkmatterBlockProfile::behavior,
+            ByteBufCodecs.fromCodec(DarkmatterBlockBehavior.CODEC, NbtAccounter::defaultQuota), DarkmatterBlockProfile::behavior,
             DarkmatterBlockProfile::new);
 
     public DarkmatterBlockProfile(float hardness, float explosionResistance, boolean gravity) {

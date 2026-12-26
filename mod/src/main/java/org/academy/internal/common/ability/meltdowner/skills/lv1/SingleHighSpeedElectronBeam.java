@@ -61,7 +61,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
             Math.toRadians(MAX_AIM_DEVIATION_DEGREES));
 
     static float getAimCorrection(float proficiency) {
-        var progress = Mth.clamp(
+        var progress = Math.clamp(
                 proficiency / SkillData.MAX_PROFICIENCY,
                 0.0f,
                 1.0f
@@ -167,7 +167,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
                 CONFIG_ATTACK_DELAY_TICKS,
                 (float) DEFAULT_ATTACK_DELAY_TICKS
         );
-        return Mth.clamp(Math.round(configuredDelay), 0, 20 * 60);
+        return Math.clamp(Math.round(configuredDelay), 0, 20 * 60);
     }
 
     @Override

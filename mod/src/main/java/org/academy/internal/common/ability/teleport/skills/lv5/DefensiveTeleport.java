@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -142,7 +141,7 @@ public final class DefensiveTeleport extends Skill {
 
             @SubscribeEvent
             public void onScroll(MouseScrollEvent event) {
-                distance = Mth.clamp(distance + event.yOffset, 2.5, MAX_SELECTION_DISTANCE);
+                distance = Math.clamp(distance + event.yOffset, 2.5, MAX_SELECTION_DISTANCE);
                 event.setCanceled(true);
             }
 

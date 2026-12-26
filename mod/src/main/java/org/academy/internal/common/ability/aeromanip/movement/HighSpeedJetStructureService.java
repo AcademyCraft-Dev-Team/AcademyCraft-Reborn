@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -433,7 +432,7 @@ public final class HighSpeedJetStructureService {
         held.engaged = true;
         held.moveTarget = target;
         held.moveAnchorOffset = moveAnchorOffset;
-        held.remainingTicks = (int) Mth.clamp(
+        held.remainingTicks = (int) Math.clamp(
                 durationTicks, 1L, MAXIMUM_PROGRAM_MOVE_TICKS);
         engageNozzle(held);
         return ProgramResult.completed("move", reference);
@@ -471,7 +470,7 @@ public final class HighSpeedJetStructureService {
         held.moveAnchorOffset = null;
         held.programPower = power;
         held.launchDirection = direction.normalize();
-        held.remainingTicks = (int) Mth.clamp(
+        held.remainingTicks = (int) Math.clamp(
                 durationTicks, 1L, MAXIMUM_PROGRAM_LAUNCH_TICKS);
         engageNozzle(held);
         return ProgramResult.completed("launched", reference);
@@ -586,7 +585,7 @@ public final class HighSpeedJetStructureService {
 
     private static void engageNozzle(Session session) {
         if (session.targetNozzle == null || session.targetNozzle.isRemoved()) return;
-        session.targetNozzle.activate((int) Mth.clamp(
+        session.targetNozzle.activate((int) Math.clamp(
                 session.remainingTicks, 1L, MAXIMUM_PROGRAM_LAUNCH_TICKS));
     }
 
@@ -1657,9 +1656,9 @@ public final class HighSpeedJetStructureService {
                 limitedShift(velocity.x * lookaheadSeconds, sizeX, occupied.getXsize(), trailingMargin),
                 limitedShift(velocity.y * lookaheadSeconds, sizeY, occupied.getYsize(), trailingMargin),
                 limitedShift(velocity.z * lookaheadSeconds, sizeZ, occupied.getZsize(), trailingMargin));
-        double x = Mth.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
-        double y = Mth.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
-        double z = Mth.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
+        double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
+        double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
+        double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
         var candidate = new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
         return contains(candidate, occupied) ? candidate : null;
@@ -1667,7 +1666,7 @@ public final class HighSpeedJetStructureService {
 
     private static double limitedShift(double desired, double regionSize, double boxSize, double trailing) {
         double maximum = Math.max(0, (regionSize - boxSize) / 2.0 - trailing);
-        return Mth.clamp(desired, -maximum, maximum);
+        return Math.clamp(desired, -maximum, maximum);
     }
 
     private static boolean contains(AABB outer, AABB inner) {

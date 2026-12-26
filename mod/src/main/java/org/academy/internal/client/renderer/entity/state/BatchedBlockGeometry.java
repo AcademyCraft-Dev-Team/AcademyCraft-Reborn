@@ -93,10 +93,10 @@ final class BatchedBlockGeometry {
             BlockQuadOutput output = (x, y, z, quad, instance) -> {
                 var layer = forceOpaque ? ChunkSectionLayer.SOLID : quad.materialInfo().layer();
                 var vertexColors = BakedColors.of(
-                        ARGB.multiply(instance.getColor(0), quad.bakedColors().color(0)),
-                        ARGB.multiply(instance.getColor(1), quad.bakedColors().color(1)),
-                        ARGB.multiply(instance.getColor(2), quad.bakedColors().color(2)),
-                        ARGB.multiply(instance.getColor(3), quad.bakedColors().color(3)));
+                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(0)), instance.getBrightness(0)),
+                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(1)), instance.getBrightness(1)),
+                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(2)), instance.getBrightness(2)),
+                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(3)), instance.getBrightness(3)));
                 layers.computeIfAbsent(layer, ignored -> new ArrayList<>()).add(translate(quad,
                         block.localPosition().getX() + x, block.localPosition().getY() + y,
                         block.localPosition().getZ() + z, vertexColors));

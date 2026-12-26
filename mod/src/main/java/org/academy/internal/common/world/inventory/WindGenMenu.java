@@ -17,21 +17,13 @@ public final class WindGenMenu extends AbstractContainerMenu {
     public WindGenMenu(int containerId, Inventory playerInventory, ContainerLevelAccess pAccess, Container windgenContainer) {
         super(MenuTypes.WIND_GEN.get(), containerId);
         access = pAccess;
-        addSlot(new Slot(windgenContainer, 0, 44, 59) {
+        addSlot(new Slot(windgenContainer, 0, 44, 59, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return EnergyChargeHelper.hasEnergyStorage(stack);
             }
         });
-        for (var i = 0; i < 3; ++i) {
-            for (var j = 0; j < 9; ++j) {
-                addSlot(new Slot(playerInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
-            }
-        }
-
-        for (var k = 0; k < 9; ++k) {
-            addSlot(new Slot(playerInventory, k, 8 + k * 18, 142));
-        }
+        addStandardInventorySlots(playerInventory, 8, 84);
     }
 
     public WindGenMenu(int id, Inventory playerInventory) {

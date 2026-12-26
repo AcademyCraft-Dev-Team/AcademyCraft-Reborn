@@ -104,11 +104,11 @@ public class PlasmaGeneration extends Skill {
     }
 
     public static int calculateStage(long chargeTicks) {
-        return Mth.clamp((int) (Math.max(0L, chargeTicks) / TICKS_PER_STAGE), 0, MAX_STAGE);
+        return Math.clamp((int) (Math.max(0L, chargeTicks) / TICKS_PER_STAGE), 0, MAX_STAGE);
     }
 
     public static float getChargeProgress(long startTick, long currentTick) {
-        return Mth.clamp((float) Math.max(0, currentTick - startTick) / MAX_CHARGE_TICKS, 0.0f, 1.0f);
+        return Math.clamp((float) Math.max(0, currentTick - startTick) / MAX_CHARGE_TICKS, 0.0f, 1.0f);
     }
 
     @Override
@@ -436,12 +436,12 @@ public class PlasmaGeneration extends Skill {
                 if (plasma.isRemoved() || plasma.isLaunched()) {
                     return 0.0f;
                 }
-                var eased = (float) Mth.smoothstep(Mth.clamp(plasma.getGatherProgress(), 0.0f, 1.0f));
-                return Mth.clamp(0.32f + eased * 0.68f, 0.0f, 1.0f);
+                var eased = (float) Mth.smoothstep(Math.clamp(plasma.getGatherProgress(), 0.0f, 1.0f));
+                return Math.clamp(0.32f + eased * 0.68f, 0.0f, 1.0f);
             }
 
             private static float tornadoExpandRate(Plasma plasma) {
-                var firstStage = Mth.clamp(
+                var firstStage = Math.clamp(
                         plasma.getGatherProgress() * PlasmaGeneration.MAX_STAGE,
                         0.0f,
                         1.0f
@@ -697,7 +697,7 @@ public class PlasmaGeneration extends Skill {
             } else {
                 horizontal = horizontal.normalize();
             }
-            var y = Mth.clamp(player.getY() + 31.0, level.getMinY() + 1.0, level.getMaxY() - 1.0);
+            var y = Math.clamp(player.getY() + 31.0, level.getMinY() + 1.0, level.getMaxY() - 1.0);
             return new Vec3(
                     player.getX() + horizontal.x * 6.0,
                     y,

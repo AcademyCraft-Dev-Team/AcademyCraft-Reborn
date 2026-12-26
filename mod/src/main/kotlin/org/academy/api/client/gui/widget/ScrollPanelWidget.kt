@@ -1,6 +1,5 @@
 package org.academy.api.client.gui.widget
 
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
 import org.academy.api.client.gui.event.MouseEvent
@@ -130,8 +129,8 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
 
             if (needsClamping) scrollTo(currentScrollX, currentScrollY)
 
-            scrollTargetX = Mth.clamp(scrollTargetX, 0f, maxScrollX)
-            scrollTargetY = Mth.clamp(scrollTargetY, 0f, maxScrollY)
+            scrollTargetX = Math.clamp(scrollTargetX, 0f, maxScrollX)
+            scrollTargetY = Math.clamp(scrollTargetY, 0f, maxScrollY)
         }
         notifyScrollChanged()
     }
@@ -220,7 +219,7 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     override fun onMouseScrolled(event: MouseEvent) {
         if (isMouseOver(event.x, event.y)) {
             event.consume()
-            scrollTargetY = Mth.clamp(scrollTargetY - (event.delta * scrollSpeed).toFloat(), 0f, maxScrollY)
+            scrollTargetY = Math.clamp(scrollTargetY - (event.delta * scrollSpeed).toFloat(), 0f, maxScrollY)
             invalidate()
         }
     }
@@ -233,13 +232,13 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
 
     fun setScrollTarget(scrollTarget: Float): ScrollPanelWidget {
         if (orientation == Orientation.HORIZONTAL) {
-            val clamped = Mth.clamp(scrollTarget, 0f, maxScrollX)
+            val clamped = Math.clamp(scrollTarget, 0f, maxScrollX)
             if (scrollTargetX != clamped) {
                 scrollTargetX = clamped
                 invalidate()
             }
         } else {
-            val clamped = Mth.clamp(scrollTarget, 0f, maxScrollY)
+            val clamped = Math.clamp(scrollTarget, 0f, maxScrollY)
             if (scrollTargetY != clamped) {
                 scrollTargetY = clamped
                 invalidate()
@@ -268,8 +267,8 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
         val maxScrollX = max(0f, content!!.width - width)
         val maxScrollY = max(0f, content!!.height - height)
 
-        val finalX = Mth.clamp(x, 0f, maxScrollX)
-        val finalY = Mth.clamp(y, 0f, maxScrollY)
+        val finalX = Math.clamp(x, 0f, maxScrollX)
+        val finalY = Math.clamp(y, 0f, maxScrollY)
 
         val changed = scrollX != finalX || scrollY != finalY
         super.scrollTo(finalX, finalY)

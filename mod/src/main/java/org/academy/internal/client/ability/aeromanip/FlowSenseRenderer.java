@@ -1,5 +1,7 @@
 package org.academy.internal.client.ability.aeromanip;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -7,9 +9,9 @@ import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -64,7 +66,7 @@ public final class FlowSenseRenderer implements AutoCloseable {
     public long uploadNanos() { return uploadNanos; }
     public long frames() { return frames; }
     public int drawn() { return drawn; }
-    @SubscribeEvent public static void pipelines(RegisterRenderPipelinesEvent event) { event.registerPipeline(PIPELINE); }
+    @SubscribeEvent public static void pipelines(RegisterRenderPipelinesEvent event) { event.registerStaticPipeline(PIPELINE, RenderPassLayouts.COLOR_ONLY); }
 
     public void render(FlowObservationCache cache, long tick, Vec3 camera, Matrix4fc view, Matrix4fc projection) {
         long start = System.nanoTime();
@@ -138,8 +140,8 @@ public final class FlowSenseRenderer implements AutoCloseable {
         var indexBuffer = indices.getBuffer(6);
         boolean sampleGpu = profile != null && profileSlots < 256;
         if (sampleGpu) encoder.writeTimestamp(profile, profileSlots++);
-        try (var pass = encoder.createRenderPass(() -> "Flow sense markers", main.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE)); pass.setUniform("FlowView", uniformSlice);
+        try (var pass = encoder.createRenderPass(() -> "Flow sense markers", RenderPassLayouts.COLOR_ONLY, main.getColorTextureView(), Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass())); pass.setUniform("FlowView", uniformSlice);
             pass.setVertexBuffer(0, quad.slice()); pass.setVertexBuffer(1, instanceSlice);
             pass.setIndexBuffer(indexBuffer, indices.type());
             pass.drawIndexed(6, drawn, 0, 0, 0);

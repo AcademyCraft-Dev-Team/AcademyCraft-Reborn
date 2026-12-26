@@ -2,8 +2,8 @@ package org.academy.internal.common.world.level.block;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.WaterloggedTransparentBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.PushReaction;
@@ -68,10 +68,10 @@ public final class Blocks {
             );
     public static final DeferredHolder<Block, PhasedIronBlock> PHASED_IRON =
             BLOCKS.registerBlock("phased_iron_block", PhasedIronBlock::new,
-                    () -> phaseProperties().strength(5.0F, 3_600_000.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+                    () -> phaseProperties().strength(5.0F, 3_600_000.0F).sound(BlockSoundSets.METAL).requiresCorrectToolForDrops());
     public static final DeferredHolder<Block, InertAimDiffusionFieldBlock> INERT_AIM_DIFFUSION_FIELD =
             BLOCKS.registerBlock("inert_aim_diffusion_field", InertAimDiffusionFieldBlock::new,
-                    () -> phaseProperties().strength(-1.0F, 3_600_000.0F).sound(SoundType.EMPTY).noLootTable());
+                    () -> phaseProperties().strength(-1.0F, 3_600_000.0F).noSound().noLootTable());
     public static final DeferredHolder<Block, ImagPhaseLiquidBlock> IMAG_PHASE =
             BLOCKS.registerBlock(
                     "imag_phase",
@@ -84,7 +84,7 @@ public final class Blocks {
                             .pushReaction(PushReaction.POPPED)
                             .noLootTable()
                             .liquid()
-                            .sound(SoundType.EMPTY)
+                            .noSound()
             );
     public static final DeferredHolder<Block, Block> IMAG_PHASE_VEGETATION =
             BLOCKS.registerSimpleBlock("imag_phase_vegetation", BlockBehaviour.Properties::of);
@@ -97,7 +97,7 @@ public final class Blocks {
                     () -> BlockBehaviour.Properties.of()
                             .instrument(NoteBlockInstrument.BASS)
                             .strength(3.0F, 6.0F)
-                            .sound(SoundType.DEEPSLATE)
+                            .sound(BlockSoundSets.DEEPSLATE)
                             .ignitedByLava()
             );
     public static final DeferredHolder<Block, ImagPhaseLichenBlock> IMAG_PHASE_LICHEN =
@@ -110,7 +110,7 @@ public final class Blocks {
                             .strength(-1.0f, 3_600_000.0f)
                             .noOcclusion()
                             .noLootTable()
-                            .sound(SoundType.EMPTY)
+                            .noSound()
                             .pushReaction(PushReaction.POPPED)
                             .isSuffocating((state, level, pos) -> false)
                             .isViewBlocking((state, level, pos, nearPlaneBox) -> false)
@@ -137,13 +137,13 @@ public final class Blocks {
     private static BlockBehaviour.Properties laboratoryBlockProperties() {
         return BlockBehaviour.Properties.of()
                 .strength(3.0F, 6.0F)
-                .sound(SoundType.METAL)
+                .sound(BlockSoundSets.METAL)
                 .requiresCorrectToolForDrops();
     }
 
     private static BlockBehaviour.Properties laboratoryGrateProperties() {
         return laboratoryBlockProperties()
-                .sound(SoundType.COPPER_GRATE)
+                .sound(BlockSoundSets.COPPER_GRATE)
                 .noOcclusion()
                 .isValidSpawn((state, level, pos, entityType) -> false)
                 .isRedstoneConductor((state, level, pos) -> false)

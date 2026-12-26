@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.MouseEvent
@@ -34,11 +33,11 @@ class OutputControlScreen(
     private val heldInputType: InputSystem.InputType,
     private val heldInput: Int
 ) : UiScreen(Component.translatable("screen.academy.output_control.title")) {
-    private var abilityOutput = Mth.clamp(
+    private var abilityOutput = Math.clamp(
         initialAbilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX
     )
-    private var movementSpeed = Mth.clamp(initialMovementSpeed, 0f, 1f)
-    private var jumpHeight = Mth.clamp(initialJumpHeight, 0f, 1f)
+    private var movementSpeed = Math.clamp(initialMovementSpeed, 0f, 1f)
+    private var jumpHeight = Math.clamp(initialJumpHeight, 0f, 1f)
     private var lastSendNanos = 0L
     private var closing = false
 
@@ -186,7 +185,7 @@ class OutputControlScreen(
         lateinit var valueLabel: TextWidget
 
         fun applyValue(value: Float, forceSend: Boolean) {
-            val clamped = Mth.clamp(value, min, max)
+            val clamped = Math.clamp(value, min, max)
             slider.setProgress(clamped)
             valueLabel.text = formatter(clamped)
             onValueChanged(clamped)
@@ -304,7 +303,7 @@ class OutputControlScreen(
                     fromUser: Boolean
                 ) {
                     if (!fromUser) return
-                    val value = Mth.clamp(progress, min, max)
+                    val value = Math.clamp(progress, min, max)
                     valueLabel.text = formatter(value)
                     onValueChanged(value)
                     sendSettings(false)

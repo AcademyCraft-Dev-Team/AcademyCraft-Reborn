@@ -25,7 +25,7 @@ public abstract class AbilityCategory {
     public static final Codec<AbilityCategory> CODEC =
             Codec.INT.xmap(Registries.ABILITY_CATEGORIES::byIdOrThrow, Registries.ABILITY_CATEGORIES::getId);
     public static final StreamCodec<ByteBuf, AbilityCategory> STREAM_CODEC =
-            ByteBufCodecs.idMapper(Registries.ABILITY_CATEGORIES);
+            ByteBufCodecs.idMapper(Registries.ABILITY_CATEGORIES::byIdOrThrow, Registries.ABILITY_CATEGORIES::getIdOrThrow);
     private final float probability;
     private final @Nullable AbilityFactorProfile developmentProfile;
 

@@ -266,7 +266,7 @@ public final class NativeStructureBreakDrops {
             }
             stage.phase = "accepted";
             for (var entity : stage.entities) captureItem(entity);
-            state.spawnAfterBreak(storage, position, tool, false);
+            state.spawnAfterBreak(storage, position, tool, false, breaker);
             if (event.getDroppedExperience() > 0) state.getBlock().popExperience(storage, position, event.getDroppedExperience());
             stage.phase = "captured";
         }
@@ -366,7 +366,7 @@ public final class NativeStructureBreakDrops {
                 var reporter = new ProblemReporter.Collector();
                 var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
                 oldBlockEntity.saveWithFullMetadata(output);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode remaining native block entity: " + reporter.getReport());
+                if (reporter.hasAnyProblems()) throw new IllegalStateException("Cannot encode remaining native block entity: " + reporter.getReport());
                 result.put("remaining_block_entity", output.buildResult());
             }
             var outputs = new ListTag();
@@ -406,7 +406,7 @@ public final class NativeStructureBreakDrops {
                 var reporter = new ProblemReporter.Collector();
                 var raw = TagValueOutput.createWithContext(reporter, storage.registryAccess());
                 raw.store("items", ItemStack.OPTIONAL_CODEC.listOf(), stage.rawItems);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode unfinished native loot: " + reporter.getReport());
+                if (reporter.hasAnyProblems()) throw new IllegalStateException("Cannot encode unfinished native loot: " + reporter.getReport());
                 row.put("raw_loot_observation_do_not_replay", raw.buildResult());
                 unsubmittedLoot.add(row);
             }
@@ -422,7 +422,7 @@ public final class NativeStructureBreakDrops {
             var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
             output.putString("id", entity.typeHolder().getRegisteredName());
             entity.saveWithoutId(output);
-            if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode native output: " + reporter.getReport());
+            if (reporter.hasAnyProblems()) throw new IllegalStateException("Cannot encode native output: " + reporter.getReport());
             return output.buildResult();
         }
 

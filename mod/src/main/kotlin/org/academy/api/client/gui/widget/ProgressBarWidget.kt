@@ -1,7 +1,6 @@
 package org.academy.api.client.gui.widget
 
 import net.minecraft.util.ARGB
-import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.layout.Orientation
@@ -47,7 +46,7 @@ open class ProgressBarWidget : AbstractWidget() {
 
         val range = max - min
         var ratio = if (range > 0) (progress - min) / range else 0.0f
-        ratio = Mth.clamp(ratio, 0.0f, 1.0f)
+        ratio = Math.clamp(ratio, 0.0f, 1.0f)
 
         val fgRed = ARGB.red(progressColor) / 255.0f
         val fgGreen = ARGB.green(progressColor) / 255.0f
@@ -127,7 +126,7 @@ open class ProgressBarWidget : AbstractWidget() {
     }
 
     open fun setProgress(progress: Float): ProgressBarWidget {
-        val clampedProgress = Mth.clamp(progress, min, max)
+        val clampedProgress = Math.clamp(progress, min, max)
         if (this.progress != clampedProgress) {
             this.progress = clampedProgress
             invalidate()

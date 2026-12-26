@@ -255,7 +255,7 @@ public final class MisakaOrbitalStrikeSupport {
         entry.strikeTicks++;
         switch (entry.strikeMode) {
             case APPROACHING -> {
-                float t = Mth.clamp(entry.strikeTicks / (float) APPROACH_TICKS, 0.0f, 1.0f);
+                float t = Math.clamp(entry.strikeTicks / (float) APPROACH_TICKS, 0.0f, 1.0f);
                 float eased = t * t * (3.0f - 2.0f * t);
                 Vec3 from = entry.strikeApproachFrom != null ? entry.strikeApproachFrom : proxy.position();
                 proxy.moveToSlot(from.lerp(zenith, eased));
@@ -285,7 +285,7 @@ public final class MisakaOrbitalStrikeSupport {
                 Vec3 home = MisakaRelayOrbits.orbitSlotWorld(
                         entry.laserPos, orbitY, time, entry.satelliteId.hashCode()
                 );
-                float t = Mth.clamp(entry.strikeTicks / (float) RETURN_TICKS, 0.0f, 1.0f);
+                float t = Math.clamp(entry.strikeTicks / (float) RETURN_TICKS, 0.0f, 1.0f);
                 float eased = t * t * (3.0f - 2.0f * t);
                 Vec3 from = entry.strikeApproachFrom != null ? entry.strikeApproachFrom : zenith;
                 proxy.moveToSlot(from.lerp(home, eased));
@@ -326,7 +326,7 @@ public final class MisakaOrbitalStrikeSupport {
         Vec3 zenith = strikeApex(level, entry.strikeTarget, orbitY);
         return switch (entry.strikeMode) {
             case APPROACHING -> {
-                float t = Mth.clamp(entry.strikeTicks / (float) APPROACH_TICKS, 0.0f, 1.0f);
+                float t = Math.clamp(entry.strikeTicks / (float) APPROACH_TICKS, 0.0f, 1.0f);
                 float eased = t * t * (3.0f - 2.0f * t);
                 Vec3 from = entry.strikeApproachFrom != null ? entry.strikeApproachFrom : zenith;
                 yield from.lerp(zenith, eased);
@@ -337,7 +337,7 @@ public final class MisakaOrbitalStrikeSupport {
                 Vec3 home = MisakaRelayOrbits.orbitSlotWorld(
                         entry.laserPos, orbitY, time, entry.satelliteId.hashCode()
                 );
-                float t = Mth.clamp(entry.strikeTicks / (float) RETURN_TICKS, 0.0f, 1.0f);
+                float t = Math.clamp(entry.strikeTicks / (float) RETURN_TICKS, 0.0f, 1.0f);
                 float eased = t * t * (3.0f - 2.0f * t);
                 Vec3 from = entry.strikeApproachFrom != null ? entry.strikeApproachFrom : zenith;
                 yield from.lerp(home, eased);
@@ -383,7 +383,7 @@ public final class MisakaOrbitalStrikeSupport {
         if (!entry.strikeTerrainTarget) return;
         int meltR = entry.hyper ? HYPER_MELT_RADIUS : MELT_RADIUS;
 
-        float fireT = Mth.clamp(entry.strikeTicks / (float) FIRE_TICKS, 0.0f, 1.0f);
+        float fireT = Math.clamp(entry.strikeTicks / (float) FIRE_TICKS, 0.0f, 1.0f);
         int waveR = Math.max(0, Mth.ceil(fireT * meltR));
         int cx = impact.getX();
         int cy = impact.getY();

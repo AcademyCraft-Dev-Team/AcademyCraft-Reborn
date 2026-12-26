@@ -5,7 +5,7 @@ import net.minecraft.world.phys.Vec3;
 
 public record BladeTransform(Vec3 position, float yaw, float pitch, float roll) {
     public static BladeTransform lerp(BladeTransform from, BladeTransform to, double blend) {
-        var t = Mth.clamp(blend, 0.0, 1.0);
+        var t = Math.clamp(blend, 0.0, 1.0);
         var position = from.position.lerp(to.position, t);
         var direction = BladeGeometry.rotateTowards(
                 BladeGeometry.direction(from.yaw, from.pitch),

@@ -26,12 +26,12 @@ public abstract class MixinFoodData {
             method = "tick",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/server/level/ServerPlayer;heal(F)V"
+                    target = "Lnet/minecraft/server/level/ServerPlayer;healNaturally(F)V"
             )
     )
     private void academy$trackNaturalRegeneration(ServerPlayer player, float amount) {
         var healthBefore = player.getHealth();
-        player.heal(amount);
+        player.healNaturally(amount);
         academy$naturalRegenerationHealed = academy$didHealthIncrease(
                 healthBefore, player.getHealth());
     }

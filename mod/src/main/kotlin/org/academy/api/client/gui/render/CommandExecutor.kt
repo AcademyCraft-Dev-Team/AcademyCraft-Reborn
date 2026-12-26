@@ -1,13 +1,14 @@
 package org.academy.api.client.gui.render
 
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.commands.GpuFence
 import com.mojang.renderpearl.api.commands.RenderPass
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.textures.GpuTextureView
+import net.minecraft.client.renderer.RenderPassLayouts
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.render.TextureBinding
@@ -105,7 +106,7 @@ class CommandExecutor : AutoCloseable {
             val batch = batches[batchIdx]
             for (meshIdx in batch.meshDataList.indices) {
                 val mesh = batch.meshDataList[meshIdx]
-                val stride = mesh.drawState().format().vertexSize
+                val stride = batch.pipeline.getVertexFormatBinding(batch.slotIndices[meshIdx])!!.vertexSize
                 currentPtr = align(currentPtr, stride)
                 outOffsets.add(MeshOffsetInfo(batchIdx, meshIdx, currentPtr, mesh.vertexBuffer().remaining().toLong()))
                 currentPtr += mesh.vertexBuffer().remaining().toLong()
@@ -176,7 +177,7 @@ class CommandExecutor : AutoCloseable {
 
         val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
         commandEncoder.createRenderPass(
-            { "UIRender" }, color, Optional.empty()
+            { "UIRender" }, RenderPassLayouts.COLOR_ONLY, color, Optional.empty()
         ).use { renderPass ->
             renderPass.setIndexBuffer(indexBuffer, indexType)
             for (drawCall in drawCalls) {
@@ -207,7 +208,7 @@ class CommandExecutor : AutoCloseable {
         dynamicTransformsUbo: GpuBuffer,
         guiScale: Float
     ): Boolean {
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(drawCall.pipeline))
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(drawCall.pipeline, renderPass.activeSubpass()))
 
         val bindings = drawCall.pipeline.vertexFormatBindings
         for (i in bindings.indices) {

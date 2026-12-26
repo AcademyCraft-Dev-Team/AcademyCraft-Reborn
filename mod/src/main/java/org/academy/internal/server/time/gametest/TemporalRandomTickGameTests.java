@@ -302,7 +302,7 @@ public final class TemporalRandomTickGameTests {
             String command
     ) {
         try {
-            return level.getServer().getCommands().getDispatcher().execute(
+            return GameTestData.execute(
                     command,
                     level.getServer().createCommandSourceStack()
                             .withLevel(level)

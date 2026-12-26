@@ -85,7 +85,7 @@ public final class Mentalout extends AbilityCategory {
                     position.y += living.getBbHeight() + 0.44f + bob;
                     if (position.distanceSquared(camera.position()) > 96 * 96) continue;
                     float pulse = stupor ? 0.94f : 0.94f + 0.08f * Mth.sin(time * 3.4f + phase);
-                    float size = Mth.clamp(0.24f + living.getBbWidth() * 0.14f, 0.28f, 0.56f) * pulse;
+                    float size = Math.clamp(0.24f + living.getBbWidth() * 0.14f, 0.28f, 0.56f) * pulse;
                     int base = count++;
                     int glow = count++;
                     while (buffer.count() < count) buffer.spawn();

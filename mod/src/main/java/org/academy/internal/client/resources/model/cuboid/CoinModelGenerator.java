@@ -51,7 +51,7 @@ public class CoinModelGenerator implements UnbakedModel {
                 builder.addUnculledFace(
                         FaceBakery.bakeQuad(interner, from, to, ItemModelGenerator.NORTH_FACE_UVS, Quadrant.R0, backInfo, Direction.NORTH, modelState, null, ExtraFaceData.DEFAULT)
                 );
-                ItemModelGenerator.bakeSideFaces(builder, interner, modelState, frontInfo, ExtraFaceData.DEFAULT);
+                ItemModelGenerator.bakeSideFaces(builder, interner, modelState, frontInfo, 0, ExtraFaceData.DEFAULT);
                 return builder.build();
             });
         }

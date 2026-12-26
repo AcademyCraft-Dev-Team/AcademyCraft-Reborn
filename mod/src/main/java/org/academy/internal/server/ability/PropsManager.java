@@ -271,7 +271,7 @@ public final class PropsManager implements AbilitySubsystem {
                 var startChunk = chunks.getChunkNow(chunkPos.x(), chunkPos.z());
                 if (startChunk == null) continue;
                 var start = startChunk.getStartForStructure(structure);
-                if (start == null || !start.isValid() || !start.getBoundingBox().isInside(pos)) continue;
+                if (start == null || !start.getBoundingBox().isInside(pos)) continue;
                 if (!data.visitStructure(key)) continue;
                 changed = true;
                 award(player, AbilityFactor.NEURAL_ACTIVITY, 20.0, true);

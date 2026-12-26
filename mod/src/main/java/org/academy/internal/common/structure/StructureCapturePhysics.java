@@ -2,7 +2,6 @@ package org.academy.internal.common.structure;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
 import org.jspecify.annotations.Nullable;
@@ -42,9 +41,9 @@ public final class StructureCapturePhysics {
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) return null;
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
         var center = bounds.getCenter();
-        double x = Mth.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
-        double y = Mth.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
-        double z = Mth.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
+        double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
+        double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
+        double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
         return new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
     }

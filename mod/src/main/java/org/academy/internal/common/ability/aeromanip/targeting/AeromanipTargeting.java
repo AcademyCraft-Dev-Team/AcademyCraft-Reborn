@@ -2,7 +2,6 @@ package org.academy.internal.common.ability.aeromanip.targeting;
 
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -85,7 +84,7 @@ public final class AeromanipTargeting {
         var maximum = Math.max(minimum, maxDistance);
         var value = Double.isFinite(current) ? current : minimum;
         var adjustment = Integer.signum(steps) * Math.max(0.0, stepSize);
-        return Mth.clamp(value + adjustment, minimum, maximum);
+        return Math.clamp(value + adjustment, minimum, maximum);
     }
 
     public static Vec3 pointOutside(AABB box, Vec3 direction, double offset) {

@@ -1,45 +1,44 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
+import org.academy.AcademyCraft;
 import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 
-@EventBusSubscriber(Dist.CLIENT)
 public final class BlockEntityRenderers {
     private BlockEntityRenderers() {
     }
 
-    @SubscribeEvent
-    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(BlockEntityTypes.INERT_AIM_DIFFUSION_FIELD.get(),
+    public static void register(IEventBus bus) {
+        var renderers = DependentDeferredRegister.createBlockEntityRenderers(AcademyCraft.MOD_ID);
+        renderers.registerRenderer(BlockEntityTypes.INERT_AIM_DIFFUSION_FIELD,
                 _ -> new InertAimDiffusionFieldRenderer());
-        event.registerBlockEntityRenderer(BlockEntityTypes.HIBERNATION_POD.get(), HibernationPodRenderer::new);
-        event.registerBlockEntityRenderer(BlockEntityTypes.ENERGY_LASER_TOWER.get(),
+        renderers.registerRenderer(BlockEntityTypes.HIBERNATION_POD, HibernationPodRenderer::new);
+        renderers.registerRenderer(BlockEntityTypes.ENERGY_LASER_TOWER,
                 EnergyLaserTowerRenderer::new);
-        event.registerBlockEntityRenderer(BlockEntityTypes.MISAKA_DINING_TABLE.get(),
+        renderers.registerRenderer(BlockEntityTypes.MISAKA_DINING_TABLE,
                 MisakaDiningTableRenderer::new);
-        event.registerBlockEntityRenderer(BlockEntityTypes.AEROSPACE_SIGNAL_CABIN.get(),
+        renderers.registerRenderer(BlockEntityTypes.AEROSPACE_SIGNAL_CABIN,
                 AerospaceSignalCabinRenderer::new);
-        event.registerBlockEntityRenderer(BlockEntityTypes.SATELLITE_LAUNCH_PAD.get(),
+        renderers.registerRenderer(BlockEntityTypes.SATELLITE_LAUNCH_PAD,
                 SatelliteLaunchPadRenderer::new);
-        event.registerBlockEntityRenderer(BlockEntityTypes.WIND_GEN_TOP.get(),
+        renderers.registerRenderer(BlockEntityTypes.WIND_GEN_TOP,
                 _ -> WindGenTopRenderer.INSTANCE);
-        event.registerBlockEntityRenderer(BlockEntityTypes.ABILITY_DEVELOPER.get(),
+        renderers.registerRenderer(BlockEntityTypes.ABILITY_DEVELOPER,
                 _ -> AbilityDeveloperRenderer.INSTANCE
         );
-        event.registerBlockEntityRenderer(BlockEntityTypes.WIRELESS_NODE.get(),
+        renderers.registerRenderer(BlockEntityTypes.WIRELESS_NODE,
                 _ -> WirelessNodeRenderer.INSTANCE);
-        event.registerBlockEntityRenderer(BlockEntityTypes.OMNI_CRAFTING_TABLE.get(),
+        renderers.registerRenderer(BlockEntityTypes.OMNI_CRAFTING_TABLE,
                 _ -> OmniCraftingTableRenderer.INSTANCE);
-        event.registerBlockEntityRenderer(BlockEntityTypes.CAT_ENGINE.get(),
+        renderers.registerRenderer(BlockEntityTypes.CAT_ENGINE,
                 _ -> CatEngineRenderer.INSTANCE);
-        event.registerBlockEntityRenderer(BlockEntityTypes.WIND_GEN_BASE.get(),
+        renderers.registerRenderer(BlockEntityTypes.WIND_GEN_BASE,
                 _ -> WindGenBaseRenderer.INSTANCE);
-        event.registerBlockEntityRenderer(BlockEntityTypes.WIND_GEN_PILLAR.get(),
+        renderers.registerRenderer(BlockEntityTypes.WIND_GEN_PILLAR,
                 _ -> WindGenPillarRenderer.INSTANCE);
-        event.registerBlockEntityRenderer(BlockEntityTypes.SOLAR_GEN.get(),
+        renderers.registerRenderer(BlockEntityTypes.SOLAR_GEN,
                 _ -> SolarGenRenderer.INSTANCE);
+        renderers.register(bus);
     }
 }

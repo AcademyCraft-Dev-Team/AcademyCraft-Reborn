@@ -177,7 +177,7 @@ public final class VectorAccel extends Skill {
             }
 
             private static float modifiedFriction(float friction, float modifier) {
-                return Mth.clamp(1.0f - (1.0f - friction) * modifier, 0.0f, 1.0f);
+                return Math.clamp(1.0f - (1.0f - friction) * modifier, 0.0f, 1.0f);
             }
 
             public void release() {
@@ -386,7 +386,7 @@ public final class VectorAccel extends Skill {
             @SubscribeEvent
             public void onScroll(MouseScrollEvent event) {
                 distance += event.yOffset;
-                distance = Mth.clamp(distance, 0, 20);
+                distance = Math.clamp(distance, 0, 20);
                 event.setCanceled(true);
             }
 
@@ -441,7 +441,7 @@ public final class VectorAccel extends Skill {
         }
 
         public static float getChargeRatio(double startTick, double releaseTick, long maxChargeTicks) {
-            return Mth.clamp((float) Math.max(0, releaseTick - startTick)
+            return Math.clamp((float) Math.max(0, releaseTick - startTick)
                     / Math.max(1L, maxChargeTicks), 0.0f, 1.0f);
         }
 
@@ -462,7 +462,7 @@ public final class VectorAccel extends Skill {
         }
 
         public static double getSpeed(float chargeRatio) {
-            var speedScalarProg = Mth.lerp(Mth.clamp(chargeRatio, 0.0f, 1.0f), 0.4f, 1.0f);
+            var speedScalarProg = Mth.lerp(Math.clamp(chargeRatio, 0.0f, 1.0f), 0.4f, 1.0f);
             return Mth.sin(speedScalarProg) * MAX_VELOCITY_SCALAR;
         }
 

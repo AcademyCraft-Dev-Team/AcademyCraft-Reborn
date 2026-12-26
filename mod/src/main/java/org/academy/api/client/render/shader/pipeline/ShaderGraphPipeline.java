@@ -1,10 +1,12 @@
 package org.academy.api.client.render.shader.pipeline;
 
+import com.mojang.blaze3d.pipeline.PipelineBuilder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.*;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
 import org.academy.api.client.render.graph.compile.CompiledGraph;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.shader.codegen.GlslGenerator;
@@ -12,9 +14,6 @@ import org.academy.api.client.render.shader.codegen.GlslNodeRegistry;
 
 /**
  * Shader 图管线：代码生成 → 动态着色器源注册 → RenderPipeline 构建 → 预编译。
- *
- * <p>全程仅使用图形 API 无关抽象层（PROGRAM.md R1）。预编译经
- * {@link GpuDevice#compilePipeline(RenderPipeline, ShaderSource, java.util.concurrent.Executor)} 写入管线缓存。</p>
  */
 public final class ShaderGraphPipeline {
     private final GlslNodeRegistry generators;
@@ -37,7 +36,9 @@ public final class ShaderGraphPipeline {
      * 预编译到 GPU 管线缓存；仅在有 GpuDevice 的环境（游戏/桌面编辑器）调用。
      */
     public CompiledRenderPipeline precompile(GpuDevice device, ShaderGraphResult result) {
-        return device.compilePipeline(result.pipeline(), shaderSource, Util.backgroundExecutor()).join().finishCompile();
+        try (var builder = new PipelineBuilder(device)) {
+            return builder.compilePipeline(result.pipeline(), RenderPassLayouts.COLOR_ONLY.subpass(0), shaderSource).finishCompile();
+        }
     }
 
     private static RenderPipeline buildPipeline(Identifier fragment, Identifier vertex, int samplerCount) {

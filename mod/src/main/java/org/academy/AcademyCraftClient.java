@@ -1,15 +1,20 @@
 package org.academy;
 
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.internal.client.misaka.MisakaPickupClient;
+import org.academy.internal.client.renderer.blockentity.BlockEntityRenderers;
+import org.academy.internal.client.renderer.entity.EntityRenderers;
 import org.academy.internal.common.network.misaka.MisakaPackets;
 import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
 import org.academy.internal.client.gui.screen.MisakaDiningTableScreen;
 import org.academy.internal.common.world.inventory.MenuTypes;
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.ClientAvatarEntity;
@@ -129,6 +134,15 @@ public final class AcademyCraftClient {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static boolean renderInitialized = false;
 
+    public AcademyCraftClient(IEventBus bus) {
+        EntityRenderers.register(bus);
+        BlockEntityRenderers.register(bus);
+        registerParticleProviders(bus);
+        var screens = DependentDeferredRegister.createMenuScreens(AcademyCraft.MOD_ID);
+        screens.registerScreen(MenuTypes.MISAKA_DINING_TABLE, MisakaDiningTableScreen::new);
+        screens.register(bus);
+    }
+
     public static boolean isUiDebugEnvironment() {
         return Dev.HAS_IM_GUI && Boolean.parseBoolean(System.getenv("IS_DEV"));
     }
@@ -241,14 +255,14 @@ public final class AcademyCraftClient {
                                         .then(
                                                 Commands.literal("spawn")
                                                         .then(
-                                                                Commands.argument("graph", StringArgumentType.word())
+                                                                Commands.argument("graph", StringArgument.word())
                                                                         .executes(ctx -> spawnVfx(ctx.getArgument("graph", String.class), null))
                                                                         .then(
-                                                                                Commands.argument("x", FloatArgumentType.floatArg())
+                                                                                Commands.argument("x", FloatArgument.floatArg())
                                                                                         .then(
-                                                                                                Commands.argument("y", FloatArgumentType.floatArg())
+                                                                                                Commands.argument("y", FloatArgument.floatArg())
                                                                                                         .then(
-                                                                                                                Commands.argument("z", FloatArgumentType.floatArg())
+                                                                                                                Commands.argument("z", FloatArgument.floatArg())
                                                                                                                         .executes(ctx -> spawnVfx(
                                                                                                                                 ctx.getArgument("graph", String.class),
                                                                                                                                 new Vector3f(
@@ -291,8 +305,8 @@ public final class AcademyCraftClient {
                                                     }
                                                 })))
                                 .then(Commands.literal("textdump")
-                                        .then(Commands.argument("px", FloatArgumentType.floatArg(1f))
-                                                .then(Commands.argument("text", StringArgumentType.greedyString())
+                                        .then(Commands.argument("px", FloatArgument.floatArg(1f))
+                                                .then(Commands.argument("text", StringArgument.greedyString())
                                                         .executes(ctx -> textDump(
                                                                 ctx.getArgument("px", Float.class),
                                                                 ctx.getArgument("text", String.class)
@@ -307,7 +321,7 @@ public final class AcademyCraftClient {
                                                 .executes(_ -> atlasDump("msdf"))))
                                 .then(Commands.literal("font")
                                         .executes(_ -> fontDump(""))
-                                        .then(Commands.argument("text", StringArgumentType.greedyString())
+                                        .then(Commands.argument("text", StringArgument.greedyString())
                                                 .executes(ctx -> fontDump(ctx.getArgument("text", String.class)))))
                                 .then(Commands.literal("imgui")
                                         .executes(_ -> setImGuiDebug(ImGuiUIDebugger.INSTANCE.toggle()))
@@ -600,10 +614,10 @@ public final class AcademyCraftClient {
         };
     }
 
-    @SubscribeEvent
-    public static void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
-        event.registerSpriteSet(ParticleTypes.IMAG_PHASE_LEAVES.get(), ImagPhaseLeavesParticle.Provider::new);
-        event.registerSpriteSet(ParticleTypes.IMAG_PHASE_FLUID.get(), sprites ->
+    private static void registerParticleProviders(IEventBus bus) {
+        var particles = DependentDeferredRegister.createParticleProviders(AcademyCraft.MOD_ID);
+        particles.registerSpriteRegistration(ParticleTypes.IMAG_PHASE_LEAVES, ImagPhaseLeavesParticle.Provider::new);
+        particles.registerSpriteRegistration(ParticleTypes.IMAG_PHASE_FLUID, sprites ->
                 (_, level, x, y, z, xSpeed, ySpeed, zSpeed, random) -> {
                     var particle = new ImagPhaseFluidParticle(
                             level, sprites, x, y, z, xSpeed, ySpeed, zSpeed, random
@@ -621,34 +635,22 @@ public final class AcademyCraftClient {
                     );
                     return particle;
                 });
-        event.registerSpriteSet(ParticleTypes.VECTOR_BLAST.get(), VectorBlastParticle.Provider::new);
-        event.registerSpriteSet(ParticleTypes.BLOOD_SPLASH.get(), BloodSplashParticle.Provider::new);
-        event.registerSpriteSet(ParticleTypes.BLOOD_SPRAY_GROUND.get(), BloodSprayParticle.Provider::new);
-        event.registerSpriteSet(ParticleTypes.BLOOD_SPRAY_WALL.get(), BloodSprayParticle.Provider::new);
+        particles.registerSpriteRegistration(ParticleTypes.VECTOR_BLAST, VectorBlastParticle.Provider::new);
+        particles.registerSpriteRegistration(ParticleTypes.BLOOD_SPLASH, BloodSplashParticle.Provider::new);
+        particles.registerSpriteRegistration(ParticleTypes.BLOOD_SPRAY_GROUND, BloodSprayParticle.Provider::new);
+        particles.registerSpriteRegistration(ParticleTypes.BLOOD_SPRAY_WALL, BloodSprayParticle.Provider::new);
+        particles.register(bus);
     }
 
     @SubscribeEvent
-    public static void onRegisterSpecialModelRenderer(RegisterSpecialModelRendererEvent event) {
-        event.register(
-                academy("wireless_node"),
-                WirelessNodeSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("ability_control_tablet"),
-                AbilityControlTabletSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("omni_crafting_table"),
-                OmniCraftingTableSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("solar_gen"),
-                SolarGenSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("imag_phase_dowsing_rod"),
-                ImagPhaseDowsingRodSpecialRenderer.Unbaked.MAP_CODEC
-        );
+    public static void onRegisterSpecialModelRenderer(RegisterEvent event) {
+        event.register(ClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, registry -> {
+            registry.register(academy("wireless_node"), WirelessNodeSpecialRenderer.Unbaked.MAP_CODEC);
+            registry.register(academy("ability_control_tablet"), AbilityControlTabletSpecialRenderer.Unbaked.MAP_CODEC);
+            registry.register(academy("omni_crafting_table"), OmniCraftingTableSpecialRenderer.Unbaked.MAP_CODEC);
+            registry.register(academy("solar_gen"), SolarGenSpecialRenderer.Unbaked.MAP_CODEC);
+            registry.register(academy("imag_phase_dowsing_rod"), ImagPhaseDowsingRodSpecialRenderer.Unbaked.MAP_CODEC);
+        });
     }
 
     @SubscribeEvent
@@ -677,11 +679,7 @@ public final class AcademyCraftClient {
                 FluidTintSources.constant(0x9908050D),
                 ImagPhaseFluidRenderer.INSTANCE
         );
-        event.register(
-                model,
-                Fluids.IMAG_PHASE,
-                Fluids.FLOWING_IMAG_PHASE
-        );
+        event.register(Fluids.IMAG_PHASE, model);
     }
 
     public static final class Config {
@@ -701,9 +699,5 @@ public final class AcademyCraftClient {
         }
     }
 
-    @SubscribeEvent
-    private static void registerMenuScreens(RegisterMenuScreensEvent event) {
-        event.register(MenuTypes.MISAKA_DINING_TABLE.get(), MisakaDiningTableScreen::new);
-    }
 
 }

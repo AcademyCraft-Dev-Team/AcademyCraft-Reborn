@@ -13,7 +13,7 @@ final class AddonCamera {
 
     static void updateFog(Camera camera, FogData fog) {
         if (WideAreaInterferenceClientState.isRtsView()
-                && camera.getFluidInCamera() == FogType.ATMOSPHERIC
+                && camera.getFogType() == FogType.ATMOSPHERIC
                 && !(camera.entity() instanceof LivingEntity living
                 && (living.hasEffect(MobEffects.BLINDNESS)
                 || living.hasEffect(MobEffects.DARKNESS)))) {

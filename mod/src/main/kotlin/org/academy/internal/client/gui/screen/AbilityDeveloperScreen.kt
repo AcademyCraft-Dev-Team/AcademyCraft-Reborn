@@ -1037,10 +1037,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
 
                     val texManager = Minecraft.getInstance().textureManager
                     if (!::outlineTexView.isInitialized || outlineTexView.isClosed) {
-                        outlineTexView = texManager.getTexture(skill_outline).getTextureView()
+                        outlineTexView = texManager.getTexture(skill_outline).textureView()
                     }
                     if (!::maskTexView.isInitialized || maskTexView.isClosed) {
-                        maskTexView = texManager.getTexture(skill_radial_mask).getTextureView()
+                        maskTexView = texManager.getTexture(skill_radial_mask).textureView()
                     }
 
                     if (!hasPaddedArea()) return
@@ -1346,10 +1346,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     private fun renderSkillIcon(context: Canvas, finalAlpha: Float, progress: Float, iconTexture: Identifier) {
         val texManager = Minecraft.getInstance().textureManager
         val outlineTex = if (progress >= 1.0f) skill_view_outline_glow else skill_view_outline
-        val backView = texManager.getTexture(skill_back).getTextureView()
-        val outlineView = texManager.getTexture(outlineTex).getTextureView()
-        val maskView = texManager.getTexture(skill_radial_mask).getTextureView()
-        val iconView = texManager.getTexture(iconTexture).getTextureView()
+        val backView = texManager.getTexture(skill_back).textureView()
+        val outlineView = texManager.getTexture(outlineTex).textureView()
+        val maskView = texManager.getTexture(skill_radial_mask).textureView()
+        val iconView = texManager.getTexture(iconTexture).textureView()
         val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
 
         context.pose().pushPose()

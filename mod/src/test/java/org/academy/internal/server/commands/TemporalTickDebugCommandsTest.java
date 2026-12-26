@@ -1,6 +1,7 @@
 package org.academy.internal.server.commands;
 
 import com.mojang.brigadier.tree.ArgumentCommandNode;
+import net.minecraft.commands.arguments.SerializableArgument;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -50,7 +51,7 @@ class TemporalTickDebugCommandsTest {
         assertNotNull(timeline.getChild("list").getCommand());
         var selected = timeline.getChild("id").getChild("uuid");
         var argument = assertInstanceOf(ArgumentCommandNode.class, selected);
-        assertInstanceOf(UuidArgument.class, argument.getType());
+        assertInstanceOf(UuidArgument.class, SerializableArgument.unwrapOrThrow(argument.getType()));
         assertNotNull(argument.getCustomSuggestions());
         for (var controls : List.of(timeline, selected)) {
             assertNotNull(controls.getCommand());

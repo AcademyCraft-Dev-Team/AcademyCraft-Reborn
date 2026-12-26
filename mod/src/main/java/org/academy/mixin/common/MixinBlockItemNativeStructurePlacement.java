@@ -2,6 +2,7 @@ package org.academy.mixin.common;
 
 import net.minecraft.advancements.triggers.ItemUsedOnLocationTrigger;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -28,12 +29,12 @@ public abstract class MixinBlockItemNativeStructurePlacement {
     }
 
     @Redirect(method = "place", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"))
-    private void academy$deferNativePlacementSound(Level level, Entity except, BlockPos position, SoundEvent sound,
+            target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;FF)V"))
+    private void academy$deferNativePlacementSound(Level level, Entity except, BlockPos position, Holder<SoundEvent> sound,
                                                   SoundSource source, float volume, float pitch,
                                                   BlockPlaceContext context) {
         if (context instanceof NativeStructurePlaceContext nativeContext) {
-            nativeContext.captureSound(position, sound, source, volume, pitch);
+            nativeContext.captureSound(position, sound.value(), source, volume, pitch);
         } else {
             level.playSound(except, position, sound, source, volume, pitch);
         }

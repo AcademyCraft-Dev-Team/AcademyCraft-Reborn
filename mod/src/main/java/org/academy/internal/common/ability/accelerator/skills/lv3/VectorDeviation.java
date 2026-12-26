@@ -105,7 +105,7 @@ public class VectorDeviation extends Skill {
             Vec3 viewDirection,
             Vec3 incomingDirection
     ) {
-        var clampedY = Mth.clamp(direction.y, 0.0, MAX_REFRACTION_VERTICAL_COMPONENT);
+        var clampedY = Math.clamp(direction.y, 0.0, MAX_REFRACTION_VERTICAL_COMPONENT);
         var horizontal = new Vec3(direction.x, 0.0, direction.z);
         if (horizontal.lengthSqr() < 1.0E-8) {
             horizontal = horizontalOrZero(viewDirection);

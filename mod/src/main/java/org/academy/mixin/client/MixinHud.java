@@ -7,7 +7,6 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
@@ -43,7 +42,7 @@ public abstract class MixinHud {
     }
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void extractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void extractCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (TerminalHud.Companion.isActive()) ci.cancel();
     }
 }

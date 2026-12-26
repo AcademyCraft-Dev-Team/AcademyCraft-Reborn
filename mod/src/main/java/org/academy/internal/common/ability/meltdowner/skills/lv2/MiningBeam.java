@@ -454,7 +454,7 @@ public final class MiningBeam extends Skill {
         for (var drop : Block.getDrops(state, level, pos, blockEntity, player, tool)) {
             if (!drop.isEmpty()) Block.popResource(level, pos, drop);
         }
-        state.spawnAfterBreak(level, pos, tool, true);
+        state.spawnAfterBreak(level, pos, tool, true, player);
         return true;
     }
 

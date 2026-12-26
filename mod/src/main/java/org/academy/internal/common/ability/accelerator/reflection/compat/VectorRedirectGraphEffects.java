@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
 
@@ -32,7 +31,7 @@ public final class VectorRedirectGraphEffects {
         var seed = (float) plan.attack().fingerprint();
         var level = plan.redirector().level();
         if (plan.attack().executionPolicy().visualStyle() == VectorVisualStyle.ARC) {
-            var clampedRadius = Mth.clamp(radius, 0.02f, 4.0f);
+            var clampedRadius = Math.clamp(radius, 0.02f, 4.0f);
             var jaggedness = plan.kind() == VectorRedirectKind.REFRACTION ? 0.18f : 0.1f;
             SpawnVfxGraphPacket.broadcast(level,
                     AcademyCraft.academy("vfxgraph/vector_redirect_arc"),

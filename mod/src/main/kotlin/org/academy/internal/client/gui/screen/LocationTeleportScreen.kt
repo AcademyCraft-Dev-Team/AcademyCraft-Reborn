@@ -102,8 +102,8 @@ class LocationTeleportScreen : UiScreen(label("title")) {
 
     private fun placeInput(box: EditBox, frame: LocationTeleportRect?, padding: Int) {
         if (frame == null && focused === box) clearInputFocus()
-        box.visible = frame != null
-        box.active = box.visible
+        box.isVisible = frame != null
+        box.active = box.isVisible
         if (frame != null) {
             box.x = frame.x + padding
             box.y = SkillTypography.centerY(frame.y, frame.height, uiFont)
@@ -111,8 +111,11 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         }
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
+        val a = graphics.partialTicks()
+        super.extractRenderState(graphics)
         if (!::layout.isInitialized) return
         val panel = layout.panel
         if (layout.title.width <= 0 || panel.height < 48) return
@@ -320,7 +323,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         if (axis != null) graphics.text(uiFont, axis, bounds.x + 5, box.y, if (invalid) ERROR else MUTED, false)
         val content = bounds.inset(2, 1)
         graphics.enableScissor(content.x, content.y, content.right, content.bottom)
-        box.extractRenderState(graphics, mouseX, mouseY, a)
+        box.extractRenderState(graphics)
         graphics.disableScissor()
     }
 

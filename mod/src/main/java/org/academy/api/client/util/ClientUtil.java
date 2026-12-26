@@ -40,9 +40,9 @@ public final class ClientUtil {
 
     public static void playDownSound() {
         var minecraft = Minecraft.getInstance();
-        BuiltInRegistries.SOUND_EVENT.getOptional(UI_SELECT_SOUND)
+        BuiltInRegistries.SOUND_EVENT.get(UI_SELECT_SOUND)
                 .ifPresent(sound -> minecraft.getSoundManager().play(
-                        SimpleSoundInstance.forUI(sound, 1.0F)
+                        SimpleSoundInstance.forUI(sound)
                 ));
     }
 
@@ -58,7 +58,7 @@ public final class ClientUtil {
             @InputConstants.Value int key, int scancode, @InputWithModifiers.Modifiers int modifiers
     ) {
         var options = Minecraft.getInstance().options;
-        var event = new KeyEvent(key, scancode, modifiers);
+        var event = new KeyEvent(key, scancode, modifiers, false);
         var isHotbarKey = false;
         for (var hotbarKey : options.keyHotbarSlots) {
             if (hotbarKey.matches(event)) {

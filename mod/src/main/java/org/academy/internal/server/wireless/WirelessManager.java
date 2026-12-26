@@ -292,7 +292,7 @@ public class WirelessManager {
 
         var transferRate = Math.max(0, node.getEnergyTransferRate());
         var maxEnergy = Math.max(0, node.getMaxEnergyStorage());
-        var energyStored = Mth.clamp(node.getEnergyStored(), 0, maxEnergy);
+        var energyStored = Math.clamp(node.getEnergyStored(), 0, maxEnergy);
         if (transferRate == 0 || maxEnergy == 0) return;
 
         var extractSources = new ArrayList<TransferCandidate>();
@@ -315,8 +315,8 @@ public class WirelessManager {
                     ? node.insertIntoUser(user, transferRate, true)
                     : 0;
 
-            canExtract = Mth.clamp(canExtract, 0, transferRate);
-            canInsert = Mth.clamp(canInsert, 0, transferRate);
+            canExtract = Math.clamp(canExtract, 0, transferRate);
+            canInsert = Math.clamp(canInsert, 0, transferRate);
 
             if (canExtract > 0) {
                 extractSources.add(new TransferCandidate(user, canExtract, receiveWeight));
@@ -379,7 +379,7 @@ public class WirelessManager {
         var movedTotal = 0;
         for (var candidate : candidates) {
             if (candidate.allocated == 0) continue;
-            var moved = Mth.clamp(mover.move(candidate.user, candidate.allocated, false), 0, candidate.allocated);
+            var moved = Math.clamp(mover.move(candidate.user, candidate.allocated, false), 0, candidate.allocated);
             movedTotal += moved;
         }
         return movedTotal;

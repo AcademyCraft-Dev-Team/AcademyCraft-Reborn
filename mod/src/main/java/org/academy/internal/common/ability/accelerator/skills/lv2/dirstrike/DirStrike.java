@@ -367,12 +367,12 @@ public class DirStrike extends Skill {
                 var riseTicks = Math.clamp(duration * 0.45f, 2.0f, RISE_TICKS);
                 var fallTicks = Math.max(6.0f, duration - riseTicks);
                 if (activeTick <= riseTicks) {
-                    var rise = Mth.clamp(activeTick / riseTicks, 0.0f, 1.0f);
+                    var rise = Math.clamp(activeTick / riseTicks, 0.0f, 1.0f);
                     var inverse = 1.0f - rise;
                     return 1.0f - inverse * inverse * inverse;
                 }
                 if (activeTick <= riseTicks + holdTicks) return 1.0f;
-                var fall = Mth.clamp((activeTick - riseTicks - holdTicks) / fallTicks, 0.0f, 1.0f);
+                var fall = Math.clamp((activeTick - riseTicks - holdTicks) / fallTicks, 0.0f, 1.0f);
                 return 1.0f - fall * fall;
             }
 
@@ -597,7 +597,7 @@ public class DirStrike extends Skill {
                             position.x() + x,
                             position.y() + y,
                             position.z() + z,
-                            ARGB.multiply(instance.getColor(vertexIndex), quad.bakedColors().color(vertexIndex)),
+                            ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(vertexIndex)), instance.getBrightness(vertexIndex)),
                             UVPair.unpackU(packedUv),
                             UVPair.unpackV(packedUv),
                             instance.overlayCoords(),

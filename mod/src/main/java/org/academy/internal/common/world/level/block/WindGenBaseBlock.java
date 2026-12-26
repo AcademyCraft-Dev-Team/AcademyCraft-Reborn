@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -97,8 +96,8 @@ public final class WindGenBaseBlock extends MultiBlock {
                     var guiX = (1.0f - normX) * WindGenWorldGui.WIDTH;
                     var guiY = normY * WindGenWorldGui.HEIGHT;
 
-                    guiX = Mth.clamp(guiX, (float) 0, WindGenWorldGui.WIDTH);
-                    guiY = Mth.clamp(guiY, (float) 0, WindGenWorldGui.HEIGHT);
+                    guiX = Math.clamp(guiX, (float) 0, WindGenWorldGui.WIDTH);
+                    guiY = Math.clamp(guiY, (float) 0, WindGenWorldGui.HEIGHT);
 
                     LOGGER.info("Intersection in GUI coords: {}, {}", guiX, guiY);
                 }

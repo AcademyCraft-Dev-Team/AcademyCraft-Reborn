@@ -22,7 +22,7 @@ public abstract class MixinBlaze implements DirectMobMovementAccess {
         var delta = destination.subtract(blaze.position());
         if (delta.lengthSqr() > 1.0E-6) {
             var desired = delta.normalize().scale(0.16 * speedModifier);
-            var verticalVelocity = Mth.clamp(desired.y, -0.15, 0.15);
+            var verticalVelocity = Math.clamp(desired.y, -0.15, 0.15);
             blaze.setDeltaMovement(
                     Mth.lerp(0.35, movement.x, desired.x),
                     verticalVelocity,

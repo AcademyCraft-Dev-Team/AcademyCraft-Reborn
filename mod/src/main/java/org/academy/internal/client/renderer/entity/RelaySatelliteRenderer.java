@@ -119,8 +119,8 @@ public final class RelaySatelliteRenderer
         var ux = -velocity.x / speed;
         var uy = -velocity.y / speed;
         var uz = -velocity.z / speed;
-        var trailLen = Mth.clamp(2.2f + speed * 2.5f, 2.5f, 9.0f);
-        var half = Mth.clamp(0.16f + speed * 0.04f, 0.16f, 0.32f);
+        var trailLen = Math.clamp(2.2f + speed * 2.5f, 2.5f, 9.0f);
+        var half = Math.clamp(0.16f + speed * 0.04f, 0.16f, 0.32f);
 
         var side = new Vector3f(uy, -ux, 0.0f);
         if (side.lengthSquared() < 1.0e-4f) {

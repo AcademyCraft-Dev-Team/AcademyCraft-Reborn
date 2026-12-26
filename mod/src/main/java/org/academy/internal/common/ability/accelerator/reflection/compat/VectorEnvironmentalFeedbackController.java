@@ -5,7 +5,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -205,9 +204,9 @@ public final class VectorEnvironmentalFeedbackController {
 
     private static Vec3 closestPoint(AABB bounds, Vec3 point) {
         return new Vec3(
-                Mth.clamp(point.x, bounds.minX, bounds.maxX),
-                Mth.clamp(point.y, bounds.minY, bounds.maxY),
-                Mth.clamp(point.z, bounds.minZ, bounds.maxZ)
+                Math.clamp(point.x, bounds.minX, bounds.maxX),
+                Math.clamp(point.y, bounds.minY, bounds.maxY),
+                Math.clamp(point.z, bounds.minZ, bounds.maxZ)
         );
     }
 

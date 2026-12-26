@@ -1,5 +1,6 @@
 package org.academy.addon;
 
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
@@ -12,11 +13,13 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import org.academy.AcademyCraft;
 import org.academy.addon.client.darkmatter.DarkmatterClientState;
 import org.academy.addon.client.hud.ability.ControlledTargetsHud;
 import org.academy.addon.client.mentalout.*;
@@ -47,7 +50,7 @@ import static org.academy.AcademyPresentation.PRESENTATION;
 @Mod(value = AcademyAddon.MOD_ID, dist = Dist.CLIENT)
 public final class AcademyAddonClient {
     public AcademyAddonClient(IEventBus bus) {
-        bus.addListener(AcademyAddonClient::registerRenderers);
+        registerRenderers(bus);
         bus.addListener(AcademyAddonClient::addLayers);
         bus.addListener(AcademyAddonClient::registerAvatarState);
         bus.addListener(AcademyAddonClient::registerSpecialRenderer);
@@ -142,20 +145,25 @@ public final class AcademyAddonClient {
         );
     }
 
-    private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(org.academy.addon.registry.AddonBlockEntityTypes.DARKMATTER_BLOCK.get(),
+    private static void registerRenderers(IEventBus bus) {
+        var blocks = DependentDeferredRegister.createBlockEntityRenderers(AcademyCraft.MOD_ID);
+        blocks.registerRenderer(org.academy.addon.registry.AddonBlockEntityTypes.DARKMATTER_BLOCK,
                 org.academy.addon.client.renderer.blockentity.DarkmatterBlockRenderer::new);
-        event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_CUT_SLASH.get(), DarkmatterCutSlashRenderer::new);
-        event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), NoopRenderer::new);
-        event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_CREATURE_PROJECTILE.get(),
+        blocks.register(bus);
+        var entities = DependentDeferredRegister.createEntityRenderers(AcademyCraft.MOD_ID);
+        entities.registerRenderer(AddonEntityTypes.DARKMATTER_CUT_SLASH, DarkmatterCutSlashRenderer::new);
+        entities.registerRenderer(AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE, NoopRenderer::new);
+        entities.registerRenderer(AddonEntityTypes.DARKMATTER_CREATURE_PROJECTILE,
                 context -> new ThrownItemRenderer<>(context, 0.35f, true));
-        event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_SPEAR_PROJECTILE.get(),
+        entities.registerRenderer(AddonEntityTypes.DARKMATTER_SPEAR_PROJECTILE,
                 context -> new ThrownItemRenderer<>(context, 1.25f, true));
-        event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_BEETLE.get(), DarkmatterBeetleRenderer::new);
+        entities.registerRenderer(AddonEntityTypes.DARKMATTER_BEETLE, DarkmatterBeetleRenderer::new);
+        entities.register(bus);
     }
 
-    private static void registerSpecialRenderer(RegisterSpecialModelRendererEvent event) {
-        event.register(academy("darkmatter_trident"), DarkmatterTridentSpecialRenderer.Unbaked.MAP_CODEC);
+    private static void registerSpecialRenderer(RegisterEvent event) {
+        event.register(ClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, academy("darkmatter_trident"),
+                () -> DarkmatterTridentSpecialRenderer.Unbaked.MAP_CODEC);
     }
 
     private static void registerExtensions(RegisterClientExtensionsEvent event) {

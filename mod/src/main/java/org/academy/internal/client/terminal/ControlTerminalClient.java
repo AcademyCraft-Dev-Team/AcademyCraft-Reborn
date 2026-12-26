@@ -1,7 +1,7 @@
 package org.academy.internal.client.terminal;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -36,7 +36,7 @@ public final class ControlTerminalClient {
         var client = Minecraft.getInstance();
         var player = client.player;
         if (player == null || client.gui.screen() != null || !player.isAlive()
-                || !Commands.LEVEL_GAMEMASTERS.check(player.permissions())
+                || !CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())
                 || !event.isAttack() && !event.isUseItem()) return;
         if (!player.getMainHandItem().is(Items.ACADEMY_CONTROL_TERMINAL)
                 && !player.getOffhandItem().is(Items.ACADEMY_CONTROL_TERMINAL)) return;

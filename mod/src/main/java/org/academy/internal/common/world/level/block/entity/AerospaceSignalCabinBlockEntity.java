@@ -7,7 +7,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.Packet;
@@ -15,7 +15,6 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -258,7 +257,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             refreshRetargetNetworks(level);
             return;
         }
-        selectedSatelliteIndex = Mth.clamp(selectedSatelliteIndex, 0, managedSatelliteCount - 1);
+        selectedSatelliteIndex = Math.clamp(selectedSatelliteIndex, 0, managedSatelliteCount - 1);
         int crashTimeout = Math.max(1, level.getServer().getAcademyCraftServer() != null
                 ? level.getServer().getAcademyCraftServer().getGenericConfig().misakaRelayCrashTicks
                 : 6000);
@@ -302,7 +301,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         UUID selectedNet = null;
         var sats = managedEntries(level);
         if (!sats.isEmpty()) {
-            int idx = Mth.clamp(selectedSatelliteIndex, 0, sats.size() - 1);
+            int idx = Math.clamp(selectedSatelliteIndex, 0, sats.size() - 1);
             selectedNet = sats.get(idx).networkId;
         }
         var registry = MisakaNetworkRegistry.get(level.getServer());
@@ -345,7 +344,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             markAndSync();
             return;
         }
-        selectedSatelliteIndex = Mth.clamp(index, 0, managedSatelliteCount - 1);
+        selectedSatelliteIndex = Math.clamp(index, 0, managedSatelliteCount - 1);
         setOpsFeedback("");
         refreshRetargetNetworks(level);
         refreshRebindLasers(level);
@@ -404,7 +403,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             markAndSync();
             return false;
         }
-        int index = Mth.clamp(selectedSatelliteIndex, 0, list.size() - 1);
+        int index = Math.clamp(selectedSatelliteIndex, 0, list.size() - 1);
         selectedSatelliteIndex = index;
         boolean ok = MisakaRelayRegistry.get(level.getServer())
                 .retargetNetwork(level.getServer(), list.get(index).satelliteId, networkId);
@@ -440,7 +439,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             markAndSync();
             return false;
         }
-        int index = Mth.clamp(selectedSatelliteIndex, 0, list.size() - 1);
+        int index = Math.clamp(selectedSatelliteIndex, 0, list.size() - 1);
         selectedSatelliteIndex = index;
         var entry = list.get(index);
         if (entry.phase != MisakaRelayEntry.Phase.ORBIT
@@ -481,7 +480,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             markAndSync();
             return false;
         }
-        int index = Mth.clamp(selectedSatelliteIndex, 0, list.size() - 1);
+        int index = Math.clamp(selectedSatelliteIndex, 0, list.size() - 1);
         selectedSatelliteIndex = index;
         var entry = list.get(index);
         boolean ok = MisakaRelayRegistry.get(level.getServer()).scheduleForceCrash(
@@ -509,7 +508,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             markAndSync();
             return false;
         }
-        int index = Mth.clamp(selectedSatelliteIndex, 0, list.size() - 1);
+        int index = Math.clamp(selectedSatelliteIndex, 0, list.size() - 1);
         selectedSatelliteIndex = index;
         var entry = list.get(index);
         boolean ok = MisakaRelayRegistry.get(level.getServer()).cancelForceCrash(
@@ -541,7 +540,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             markAndSync();
             return false;
         }
-        int index = Mth.clamp(selectedSatelliteIndex, 0, list.size() - 1);
+        int index = Math.clamp(selectedSatelliteIndex, 0, list.size() - 1);
         selectedSatelliteIndex = index;
         var entry = list.get(index);
         if (entry.phase == MisakaRelayEntry.Phase.CRASHING) {
@@ -797,7 +796,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveWithoutMetadata(registries);
         appendOpsSnapshot(tag);
         return tag;

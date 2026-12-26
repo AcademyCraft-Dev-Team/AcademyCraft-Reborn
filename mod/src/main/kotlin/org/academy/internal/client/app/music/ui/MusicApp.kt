@@ -4,6 +4,7 @@ import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.texture.TextureProvider2d
 import net.minecraft.resources.Identifier
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
@@ -61,8 +62,8 @@ object MusicApp : App {
     @SubscribeEvent
     fun registerSearchTextures(event: AddClientReloadListenersEvent) {
         val textures = Minecraft.getInstance().textureManager
-        textures.registerForNextReload(MusicIcons.play)
-        textures.registerForNextReload(Icons.add)
+        textures.registerProvider(MusicIcons.play, TextureProvider2d.INSTANCE)
+        textures.registerProvider(Icons.add, TextureProvider2d.INSTANCE)
     }
 
     override fun createContext(): WidgetContext {

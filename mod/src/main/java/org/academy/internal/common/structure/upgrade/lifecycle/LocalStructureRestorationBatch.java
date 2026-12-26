@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
@@ -43,7 +44,7 @@ public final class LocalStructureRestorationBatch {
 
     public static int start(CommandSourceStack source) {
         var server = source.getServer();
-        if (!server.isSameThread() || !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)) return 0;
+        if (!server.isSameThread() || !Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source)) return 0;
         var previous = JOBS.get(server);
         if (previous != null && previous.running) {
             source.sendFailure(Component.literal("本地结构归块任务正在执行；使用 /academy debug sublevel restore_all status 查看进度。"));
@@ -78,7 +79,7 @@ public final class LocalStructureRestorationBatch {
     }
 
     public static int report(CommandSourceStack source) {
-        if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)) return 0;
+        if (!Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source)) return 0;
         var job = JOBS.get(source.getServer());
         if (job == null) { source.sendFailure(Component.literal("没有本地结构归块任务。")); return 0; }
         source.sendSuccess(() -> Component.literal(summary(job)), false);
@@ -89,7 +90,7 @@ public final class LocalStructureRestorationBatch {
     }
 
     public static int cancel(CommandSourceStack source) {
-        if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)) return 0;
+        if (!Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source)) return 0;
         var job = JOBS.get(source.getServer());
         if (job == null || !job.running) return 0;
         release(job);

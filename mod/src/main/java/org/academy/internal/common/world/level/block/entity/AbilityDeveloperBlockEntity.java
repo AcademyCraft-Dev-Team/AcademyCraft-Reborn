@@ -2,7 +2,6 @@ package org.academy.internal.common.world.level.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
@@ -59,10 +58,10 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         if (elapsedMillis > 0) {
             var elapsedSeconds = elapsedMillis / 1000.0f;
             var totalDuration = targetAnimationDefinition.lengthInSeconds();
-            var targetStartSeconds = Mth.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
+            var targetStartSeconds = Math.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
             var targetElapsedTicks = (long) (targetStartSeconds * 20.0f);
             var adjustedStartTick = ticks - targetElapsedTicks;
-            targetAnimationState.start((int) Mth.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
+            targetAnimationState.start((int) Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
         } else {
             targetAnimationState.start(ticks);
         }
@@ -95,10 +94,10 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         if (elapsedMillis > 0) {
             var elapsedSeconds = elapsedMillis / 1000.0f;
             var totalDuration = targetAnimationDefinition.lengthInSeconds();
-            var targetStartSeconds = Mth.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
+            var targetStartSeconds = Math.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
             var targetElapsedTicks = (long) (targetStartSeconds * 20.0f);
             var adjustedStartTick = ticks - targetElapsedTicks;
-            targetAnimationState.start((int) Mth.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
+            targetAnimationState.start((int) Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
         } else {
             targetAnimationState.start(ticks);
         }
@@ -190,7 +189,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
     }
 
     public void setEnergyStored(int newEnergy) {
-        var clamped = Mth.clamp(newEnergy, 0, getMaxEnergyStorage());
+        var clamped = Math.clamp(newEnergy, 0, getMaxEnergyStorage());
         if (clamped != energyStored) {
             energyStored = clamped;
             setChanged();
@@ -220,7 +219,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         if (isMain()) {
-            energyStored = Mth.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
+            energyStored = Math.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
             connectedNodePos = null;
             input.getLong("connected_node_pos").ifPresent(nodePos -> connectedNodePos = BlockPos.of(nodePos));
         } else {
@@ -269,11 +268,11 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         var ageInTicks = ticks + partialTick;
         if (standingState.isStarted()) {
             var elapsedSeconds = standingState.getTimeInMillis(ageInTicks) / 1000.0f;
-            return Mth.clamp(elapsedSeconds, 0.0f, 1.5f);
+            return Math.clamp(elapsedSeconds, 0.0f, 1.5f);
         }
         if (lyingDownState.isStarted()) {
             var elapsedSeconds = lyingDownState.getTimeInMillis(ageInTicks) / 1000.0f;
-            return Mth.clamp(1.5f - elapsedSeconds, 0.0f, 1.5f);
+            return Math.clamp(1.5f - elapsedSeconds, 0.0f, 1.5f);
         }
         return 0.0f;
     }

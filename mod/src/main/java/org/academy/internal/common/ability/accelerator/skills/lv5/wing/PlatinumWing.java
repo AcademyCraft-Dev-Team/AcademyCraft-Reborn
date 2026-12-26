@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -260,7 +259,7 @@ public final class PlatinumWing extends Skill {
                     var level = minecraft.level;
                     if (level == null) return 1f;
                     var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-                    return Mth.clamp(
+                    return Math.clamp(
                             (float) ((level.getGameTime() + partialTick - startTick) / durationTicks),
                             0f,
                             1f);

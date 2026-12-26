@@ -5,13 +5,11 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBuffers;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
@@ -121,20 +119,15 @@ public final class WorldSurfaceMasks {
         if (color == null || depth == null) return;
         seedDepth(depth, sceneDepth);
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Directional field transparent surfaces", color, Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
+                () -> "Directional field transparent surfaces", RenderPassLayouts.COLOR_DEPTH, color, Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
-            draw.chunks().renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, pass, draw.sampler(), draw.atlas(), false);
+            draw.chunks().renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, pass, draw.sampler(), draw.atlas(), null, false, false);
         }
     }
 
     private static void seedDepth(GpuTextureView depth, GpuTextureView sceneDepth) {
-        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                RenderPassDescriptor.builder(() -> "Directional field mask depth").withDepthAttachment(depth).build())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.BLIT_DEPTH));
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("InSampler", sceneDepth, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.draw(3, 1, 0, 0);
-        }
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                sceneDepth.texture(), depth.texture(), 0, 0, 0, 0, 0, depth.getWidth(0), depth.getHeight(0));
     }
 
     private static void ensureTargets() {
@@ -196,7 +189,7 @@ public final class WorldSurfaceMasks {
         }
         try (var frame = dispatcher.prepareFrame(storage);
              var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                     () -> "Directional field entity mask", color,
+                     () -> "Directional field entity mask", RenderPassLayouts.COLOR_DEPTH, color,
                      Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             FeatureRenderDispatcher.renderAllFeatures(pass, frame);

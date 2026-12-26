@@ -2,6 +2,7 @@ package org.academy.internal.client.renderer.entity;
 
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.ControllerState;
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.constant.DataTickets;
@@ -110,7 +111,8 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             }
             double time = secondsAt(next, phase, animation.length());
             var point = AnimationPoint.createFor(animation, null, LoopType.LOOP, time);
-            var controller = new ControllerState(point, null, -1.0, 0, false, null, geo, Reference2DoubleMaps.emptyMap());
+            var stage = new AnimationTimeline.Stage(0, animation.length(), false, animation, LoopType.LOOP);
+            var controller = new ControllerState(point, null, -1.0, 0, stage, false, null, geo, Reference2DoubleMaps.emptyMap());
             geo.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[]{controller});
         }
 

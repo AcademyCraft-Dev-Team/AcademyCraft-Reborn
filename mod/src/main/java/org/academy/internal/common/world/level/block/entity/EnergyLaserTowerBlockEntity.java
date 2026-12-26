@@ -6,7 +6,6 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -359,7 +358,7 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
             main.setEnergyStored(energy);
             return;
         }
-        int clamped = Mth.clamp(energy, 0, getMaxEnergyStorage());
+        int clamped = Math.clamp(energy, 0, getMaxEnergyStorage());
         if (clamped != energyStored) {
             boolean crossedEmpty = energyStored == 0 || clamped == 0;
             energyStored = clamped;

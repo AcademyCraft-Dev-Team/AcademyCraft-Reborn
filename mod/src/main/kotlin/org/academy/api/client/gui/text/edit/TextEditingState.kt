@@ -1,6 +1,5 @@
 package org.academy.api.client.gui.text.edit
 
-import net.minecraft.util.Mth
 import java.util.function.Predicate
 import kotlin.math.abs
 import kotlin.math.max
@@ -58,7 +57,7 @@ class TextEditingState(var maxLength: Int) {
     }
 
     fun setCaret(position: Int) {
-        caretPos = Mth.clamp(position, 0, codePointCount)
+        caretPos = position.coerceIn(0, codePointCount)
         clearSelection()
     }
 
@@ -69,8 +68,8 @@ class TextEditingState(var maxLength: Int) {
     }
 
     fun dragSelection(anchor: Int, position: Int) {
-        val a = Mth.clamp(anchor, 0, codePointCount)
-        val p = Mth.clamp(position, 0, codePointCount)
+        val a = anchor.coerceIn(0, codePointCount)
+        val p = position.coerceIn(0, codePointCount)
         selectionStart = a
         selectionEnd = p
         hasSelection = a != p
@@ -187,7 +186,7 @@ class TextEditingState(var maxLength: Int) {
     }
 
     private fun commitInsert(insertText: String): Boolean {
-        caretPos = Mth.clamp(caretPos, 0, codePointCount)
+        caretPos = caretPos.coerceIn(0, codePointCount)
         val potential = buildPotential(insertText)
         if (potential.codePointCount(0, potential.length) > maxLength) return false
         if (inputValidator != null && !inputValidator!!.test(potential)) return false

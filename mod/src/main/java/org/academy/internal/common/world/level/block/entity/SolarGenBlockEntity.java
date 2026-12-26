@@ -72,7 +72,7 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
             target = Math.round(target * Mth.cos(sunAngle));
         }
 
-        var brightness = Mth.clamp(target, 0, 15);
+        var brightness = Math.clamp(target, 0, 15);
         var hasBrightness = brightness != 0;
         foldingState.animateWhen(!hasBrightness, ticks);
         unfoldingState.animateWhen(hasBrightness, ticks);
@@ -128,7 +128,7 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
     }
 
     public void setEnergyStored(int newEnergy) {
-        var clamped = Mth.clamp(newEnergy, 0, getMaxEnergyStorage());
+        var clamped = Math.clamp(newEnergy, 0, getMaxEnergyStorage());
         if (clamped != energyStored) {
             energyStored = clamped;
             setChanged();

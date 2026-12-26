@@ -19,10 +19,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
@@ -47,7 +47,7 @@ public final class EnergyLaserTowerBlock extends MultiBlock {
     public static final List<Vec3i> SUBJECT_BLOCKS = List.of();
 
     public EnergyLaserTowerBlock(Properties properties) {
-        super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).noOcclusion());
+        super(properties.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL).noOcclusion());
         registerDefaultState(stateDefinition.any()
                 .setValue(TYPE, MultiBlockType.MAIN)
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));

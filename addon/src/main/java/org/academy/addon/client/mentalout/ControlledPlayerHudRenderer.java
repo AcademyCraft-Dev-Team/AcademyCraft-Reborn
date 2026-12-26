@@ -3,7 +3,7 @@ package org.academy.addon.client.mentalout;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -50,9 +50,9 @@ public final class ControlledPlayerHudRenderer {
     ) {
         var center = graphics.guiWidth() / 2;
         var bottom = graphics.guiHeight();
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, center - 91, bottom - 22, 182, 22);
+        graphics.blitSprite(GuiPipeline.TEXTURED, HOTBAR, center - 91, bottom - 22, 182, 22);
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 HOTBAR_SELECTION,
                 center - 92 + state.selectedSlot() * 20,
                 bottom - 23,
@@ -66,9 +66,9 @@ public final class ControlledPlayerHudRenderer {
         var offhandArm = mainArm.getOpposite();
         if (!state.offhand().isEmpty()) {
             if (offhandArm == HumanoidArm.LEFT) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, OFFHAND_LEFT, center - 120, bottom - 23, 29, 24);
+                graphics.blitSprite(GuiPipeline.TEXTURED, OFFHAND_LEFT, center - 120, bottom - 23, 29, 24);
             } else {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, OFFHAND_RIGHT, center + 91, bottom - 23, 29, 24);
+                graphics.blitSprite(GuiPipeline.TEXTURED, OFFHAND_RIGHT, center + 91, bottom - 23, 29, 24);
             }
         }
 
@@ -86,11 +86,11 @@ public final class ControlledPlayerHudRenderer {
         if (state.attackStrength() < 1.0f) {
             var x = offhandArm == HumanoidArm.RIGHT ? center - 113 : center + 97;
             var y = bottom - 20;
-            var progress = Mth.clamp((int) (state.attackStrength() * 19.0f), 0, 18);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ATTACK_BACKGROUND, x, y, 18, 18);
+            var progress = Math.clamp((int) (state.attackStrength() * 19.0f), 0, 18);
+            graphics.blitSprite(GuiPipeline.TEXTURED, ATTACK_BACKGROUND, x, y, 18, 18);
             if (progress > 0) {
                 graphics.blitSprite(
-                        RenderPipelines.GUI_TEXTURED,
+                        GuiPipeline.TEXTURED,
                         ATTACK_PROGRESS,
                         18,
                         18,
@@ -141,20 +141,20 @@ public final class ControlledPlayerHudRenderer {
         for (var index = containers - 1; index >= 0; index--) {
             var x = xLeft + index % 10 * 8;
             var y = yBase - index / 10 * rowHeight;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_CONTAINER, x, y, 9, 9);
+            graphics.blitSprite(GuiPipeline.TEXTURED, HEART_CONTAINER, x, y, 9, 9);
             var halfIndex = index * 2;
             if (halfIndex < maxHealthHalves) {
                 if (halfIndex + 1 < healthHalves) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_FULL, x, y, 9, 9);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, HEART_FULL, x, y, 9, 9);
                 } else if (halfIndex < healthHalves) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_HALF, x, y, 9, 9);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, HEART_HALF, x, y, 9, 9);
                 }
             } else if (index >= healthContainers) {
                 var absorptionIndex = halfIndex - healthContainers * 2;
                 if (absorptionIndex + 1 < absorptionHalves) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ABSORPTION_FULL, x, y, 9, 9);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, ABSORPTION_FULL, x, y, 9, 9);
                 } else if (absorptionIndex < absorptionHalves) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ABSORPTION_HALF, x, y, 9, 9);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, ABSORPTION_HALF, x, y, 9, 9);
                 }
             }
         }
@@ -164,21 +164,21 @@ public final class ControlledPlayerHudRenderer {
             var value = index * 2 + 1;
             var sprite = value < state.armor() ? ARMOR_FULL
                     : value == state.armor() ? ARMOR_HALF : ARMOR_EMPTY;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, xLeft + index * 8, armorY, 9, 9);
+            graphics.blitSprite(GuiPipeline.TEXTURED, sprite, xLeft + index * 8, armorY, 9, 9);
         }
 
         for (var index = 0; index < 10; index++) {
             var value = index * 2 + 1;
             var sprite = value < state.food() ? FOOD_FULL
                     : value == state.food() ? FOOD_HALF : FOOD_EMPTY;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, xRight - index * 8 - 9, yBase, 9, 9);
+            graphics.blitSprite(GuiPipeline.TEXTURED, sprite, xRight - index * 8 - 9, yBase, 9, 9);
         }
 
         if (state.air() < state.maxAir()) {
             var full = Mth.ceil(state.air() * 10.0f / state.maxAir());
             for (var index = 0; index < 10; index++) {
                 var sprite = index < full ? AIR : AIR_EMPTY;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, xRight - index * 8 - 9, yBase - 10, 9, 9);
+                graphics.blitSprite(GuiPipeline.TEXTURED, sprite, xRight - index * 8 - 9, yBase - 10, 9, 9);
             }
         }
 

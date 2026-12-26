@@ -149,7 +149,7 @@ public abstract class MixinCamera {
         if (offset.isZero() && castImpulse.isZero()) return;
         var camera = (Camera) (Object) this;
         camera.setRotation(camera.yRot() + offset.yaw() + castImpulse.rollDeg() * 0.35f,
-                Mth.clamp(camera.xRot() + offset.pitch() + castImpulse.pitchDeg(), -90.0f, 90.0f));
+                Math.clamp(camera.xRot() + offset.pitch() + castImpulse.pitchDeg(), -90.0f, 90.0f));
     }
 
     @Inject(method = "update", at = @At("TAIL"))

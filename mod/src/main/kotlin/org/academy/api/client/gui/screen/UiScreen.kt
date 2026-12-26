@@ -3,6 +3,7 @@ package org.academy.api.client.gui.screen
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
@@ -13,7 +14,6 @@ import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.widget.FrameLayoutWidget
-import org.academy.api.client.render.Render
 
 abstract class UiScreen protected constructor(title: Component) : Screen(title), RenderRoot {
     override val root: FrameLayoutWidget = FrameLayoutWidget()
@@ -33,12 +33,12 @@ abstract class UiScreen protected constructor(title: Component) : Screen(title),
 
     protected abstract fun onInit()
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         val renderTarget = ScreenDispatcher.getRenderTarget()
         val colorTextureView = renderTarget.getColorTextureView() ?: return
 
         graphics.innerBlit(
-            Render.RenderPipelines.IMAGE_PREMULTIPLIED_ALPHA,
+            GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA,
             colorTextureView,
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
             0, 0, graphics.guiWidth(), graphics.guiHeight(),
@@ -46,7 +46,7 @@ abstract class UiScreen protected constructor(title: Component) : Screen(title),
         )
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
         extractBlurredBackground(graphics)
         extractTransparentBackground(graphics)
         minecraft.gui.hud.extractDeferredSubtitles()

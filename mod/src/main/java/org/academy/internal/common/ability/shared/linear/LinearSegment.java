@@ -38,7 +38,7 @@ public record LinearSegment(Vec3 start, Vec3 end) {
 
     public Vec3 pointAt(double progress) {
         if (!Double.isFinite(progress)) return start;
-        return start.add(delta().scale(Mth.clamp(progress, 0.0, 1.0)));
+        return start.add(delta().scale(Math.clamp(progress, 0.0, 1.0)));
     }
 
     public LinearSegment reversed() {

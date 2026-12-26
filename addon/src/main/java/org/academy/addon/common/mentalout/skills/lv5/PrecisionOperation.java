@@ -2,7 +2,6 @@ package org.academy.addon.common.mentalout.skills.lv5;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
 import org.academy.addon.registry.AddonAbilityCategories;
@@ -121,31 +120,31 @@ public final class PrecisionOperation {
         }
 
         public @Nullable AbilityProgram program(UUID ownerId, int slot) {
-            return programBook(ownerId).slot(Mth.clamp(slot, 0, SLOT_COUNT - 1)).program();
+            return programBook(ownerId).slot(Math.clamp(slot, 0, SLOT_COUNT - 1)).program();
         }
 
         public void replaceProgram(UUID ownerId, int slot, AbilityProgram program) {
             var changed = programBook(ownerId).replaceSlot(
-                    Mth.clamp(slot, 0, SLOT_COUNT - 1), program);
+                    Math.clamp(slot, 0, SLOT_COUNT - 1), program);
             installBook(changed);
         }
 
         public PrecisionGraph slot(int slot) {
             var book = programBook(LEGACY_OWNER);
-            var exported = PrecisionProgramExporter.export(book.slot(Mth.clamp(slot, 0, 3)).program());
+            var exported = PrecisionProgramExporter.export(book.slot(Math.clamp(slot, 0, 3)).program());
             return exported.valid() ? exported.graph() : PrecisionGraph.EMPTY;
         }
 
         public PrecisionGraph legacySlot(int slot) {
             normalizeLegacyData(this);
-            return slots.get(Mth.clamp(slot, 0, 3));
+            return slots.get(Math.clamp(slot, 0, 3));
         }
 
         public void replaceSlot(int slot, PrecisionGraph graph) {
             var validation = graph == null ? PrecisionGraph.EMPTY.validate() : graph.validate();
             if (!validation.valid()) throw new IllegalArgumentException(validation.diagnostic().name());
             var legacy = legacySnapshot();
-            var index = Mth.clamp(slot, 0, 3);
+            var index = Math.clamp(slot, 0, 3);
             legacy.set(index, validation.normalized());
             slots = legacy;
             revision++;

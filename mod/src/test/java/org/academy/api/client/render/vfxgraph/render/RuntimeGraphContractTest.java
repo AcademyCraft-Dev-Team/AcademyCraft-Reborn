@@ -1,13 +1,14 @@
 package org.academy.api.client.render.vfxgraph.render;
 
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.pipeline.GlslCompiler;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.device.DeviceFeatures;
 import com.mojang.renderpearl.api.device.DeviceInfo;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.device.HintsAndWorkarounds;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.renderpearl.frontend.shaders.GlslCompiler;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.resources.Identifier;
 import org.academy.VfxSeriesTestRegistration;
@@ -20,6 +21,7 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -65,7 +67,8 @@ class RuntimeGraphContractTest {
         var device = RenderSystem.class.getDeclaredField("DEVICE");
         device.setAccessible(true);
         var previous = device.get(null);
-        var info = new DeviceInfo("test", "", "", true, "headless", 0, null, null, Set.of(),
+        var info = new DeviceInfo("test", "", "", true, "headless", 0, null,
+                new DeviceFeatures(false, false, false, false, false, false, false, false, false), Set.of(),
                 new HintsAndWorkarounds(false, false, false, false), null);
         if (previous == null) {
             device.set(null, Proxy.newProxyInstance(GpuDevice.class.getClassLoader(), new Class<?>[]{GpuDevice.class},
@@ -74,7 +77,7 @@ class RuntimeGraphContractTest {
                         throw new UnsupportedOperationException(method.getName());
                     }));
         }
-        try (var compiler = new GlslCompiler(true, false)) {
+        try (var compiler = new GlslCompiler()) {
             validateAssets(compiler);
         } finally {
             device.set(null, previous);
@@ -149,8 +152,12 @@ class RuntimeGraphContractTest {
         }
         var type = suffix.equals(".vsh") ? ShaderType.VERTEX : ShaderType.FRAGMENT;
         assertDoesNotThrow(() -> {
-            try (var module = compiler.compileToSpv(path.toString(), expanded, type, ShaderDefines.EMPTY, NO_INCLUDES)) {
-                assertTrue(module.spv().remaining() > 0);
+            var module = compiler.compileToSpv(path.toString(), expanded, type, ShaderDefines.EMPTY, NO_INCLUDES,
+                    RenderSystem.getDevice().getDeviceInfo());
+            try {
+                assertTrue(module.hasRemaining());
+            } finally {
+                MemoryUtil.memFree(module);
             }
         }, path.toString());
         stages.put(path, stage);

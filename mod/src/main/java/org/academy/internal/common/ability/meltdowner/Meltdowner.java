@@ -235,9 +235,9 @@ public final class Meltdowner extends AbilityCategory {
                 if (continuous) return 1.0f;
                 var charge = Math.max(1.0f, chargeTicks);
                 if (peakAge < 0.0f) {
-                    return Mth.clamp(ageTicks / charge, 0.0f, 1.0f);
+                    return Math.clamp(ageTicks / charge, 0.0f, 1.0f);
                 }
-                return Mth.clamp(1.0f - (ageTicks - peakAge) / RAY_DECAY_TICKS, 0.0f, 1.0f);
+                return Math.clamp(1.0f - (ageTicks - peakAge) / RAY_DECAY_TICKS, 0.0f, 1.0f);
             }
 
             public static Quaternionf beamRotation(float xRot, float yRot) {
@@ -298,7 +298,7 @@ public final class Meltdowner extends AbilityCategory {
                     poseSegment(shaft, visualStart, visualEnd, width);
                     poseBall(muzzle, visualStart, visualEnd, radius);
                 } else {
-                    var reflectedLength = Mth.clamp(beam.getReflectionDistance(), 0.0f, originalLength);
+                    var reflectedLength = Math.clamp(beam.getReflectionDistance(), 0.0f, originalLength);
                     var reflectionPoint = origin.add(logicalDirection.scale(reflectedLength));
                     var returnEnd = ReflectedBeamVisualGeometry.directionalEnd(
                             reflectionPoint,

@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.data.CommonSkillData;
@@ -475,12 +474,12 @@ public final class PlayerData implements org.academy.api.server.ability.AbilityP
     }
 
     public float getChallengeCpBonus() {
-        return Mth.clamp(challengeCpBonus, 0.0f, 200.0f);
+        return Math.clamp(challengeCpBonus, 0.0f, 200.0f);
     }
 
     public boolean addChallengeCpBonus(float amount) {
         if (!Float.isFinite(amount) || amount <= 0.0f) return false;
-        var next = Mth.clamp(getChallengeCpBonus() + amount, 0.0f, 200.0f);
+        var next = Math.clamp(getChallengeCpBonus() + amount, 0.0f, 200.0f);
         if (Float.compare(challengeCpBonus, next) == 0) return false;
         challengeCpBonus = next;
         markDirty();
@@ -628,7 +627,7 @@ public final class PlayerData implements org.academy.api.server.ability.AbilityP
         if (!changed) return false;
 
         if (legacyLevel != null) {
-            cpData.setLevel(AbilityLevel.fromLevelCode(Mth.clamp(legacyLevel, 0, 6)));
+            cpData.setLevel(AbilityLevel.fromLevelCode(Math.clamp(legacyLevel, 0, 6)));
         }
         if (legacyMaxComputingPower != null && Float.isFinite(legacyMaxComputingPower)) {
             cpData.setMaxCP(Math.max(0.0f, legacyMaxComputingPower));
@@ -665,7 +664,7 @@ public final class PlayerData implements org.academy.api.server.ability.AbilityP
             if (!Float.isFinite(proficiency)) return;
             migrated.merge(
                     canonicalizeSkillId(skillId),
-                    Mth.clamp(proficiency, SkillData.MIN_PROFICIENCY, SkillData.MAX_PROFICIENCY),
+                    Math.clamp(proficiency, SkillData.MIN_PROFICIENCY, SkillData.MAX_PROFICIENCY),
                     Math::max
             );
         });

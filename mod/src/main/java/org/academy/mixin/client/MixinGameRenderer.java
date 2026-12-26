@@ -49,7 +49,6 @@ import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.electromaster.skills.lv4.BioelectricOperation;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.joml.Matrix4f;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -79,7 +78,7 @@ public abstract class MixinGameRenderer {
             method = "renderLevel",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V"
+                    target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V"
             )
     )
     private void renderLevel(
@@ -88,15 +87,13 @@ public abstract class MixinGameRenderer {
             boolean renderOutline,
             CameraRenderState cameraState,
             GpuBufferSlice terrainFog,
-            Vector4f fogColor,
-            boolean shouldRenderSky,
             boolean consistentDepthRequired,
             Operation<Void> original,
             @Local(name = "projectionMatrix") Matrix4f projectionMatrix
     ) {
         try (var ignored = FrameProjectionContext.push(projectionMatrix)) {
             original.call(renderer, resourceAllocator, renderOutline, cameraState,
-                    terrainFog, fogColor, shouldRenderSky, consistentDepthRequired);
+                    terrainFog, consistentDepthRequired);
             WorldLineOverlayPass.renderWorld(
                     featureRenderDispatcher,
                     cameraState.viewRotationMatrix
@@ -105,12 +102,12 @@ public abstract class MixinGameRenderer {
     }
 
     @WrapOperation(method = "extractCamera", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/fog/FogRenderer;setupFog(Lnet/minecraft/client/Camera;ILnet/minecraft/client/DeltaTracker;FLnet/minecraft/client/multiplayer/ClientLevel;)Lnet/minecraft/client/renderer/fog/FogData;"))
+            target = "Lnet/minecraft/client/renderer/fog/FogRenderer;setupFog(Lnet/minecraft/client/Camera;ILnet/minecraft/client/DeltaTracker;FLnet/minecraft/client/multiplayer/ClientLevel;Z)Lnet/minecraft/client/renderer/fog/FogData;"))
     private FogData extractCamera(
             FogRenderer renderer, Camera camera,
             int renderDistanceInChunks, DeltaTracker deltaTracker, float darkenWorldAmount, ClientLevel level,
-            Operation<FogData> original) {
-        var fog = original.call(renderer, camera, renderDistanceInChunks, deltaTracker, darkenWorldAmount, level);
+            boolean bossFog, Operation<FogData> original) {
+        var fog = original.call(renderer, camera, renderDistanceInChunks, deltaTracker, darkenWorldAmount, level, bossFog);
         ClientAddonHooks.updateFog(camera, fog);
         return fog;
     }
@@ -156,7 +153,7 @@ public abstract class MixinGameRenderer {
                 if (!hidden) LightShieldEffectRenderer.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial);
                 try (var frame = featureRenderDispatcher.prepareFrame(output);
                      var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                             () -> "Academy first person", target, Optional.empty(), depthTextureView, OptionalDouble.empty())) {
+                             () -> "Academy first person", Render.passLayout(depthTextureView), target, Optional.empty(), depthTextureView, OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
                     FeatureRenderDispatcher.renderAllFeatures(pass, frame);
                 }

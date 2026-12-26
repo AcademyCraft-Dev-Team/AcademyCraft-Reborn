@@ -1,6 +1,5 @@
 package org.academy.api.client.ability.program;
 
-import net.minecraft.util.Mth;
 
 public final class PrecisionEditorGeometry {
     public static final double MIN_ZOOM = 0.15;
@@ -43,7 +42,7 @@ public final class PrecisionEditorGeometry {
                 || (currentZoom > 1.0 && scrollDirection < 0.0))) {
             next = 1.0;
         }
-        return Mth.clamp(next, MIN_ZOOM, MAX_ZOOM);
+        return Math.clamp(next, MIN_ZOOM, MAX_ZOOM);
     }
 
     public static int gridStep(double zoom) {
@@ -98,7 +97,7 @@ public final class PrecisionEditorGeometry {
     ) {
         var graphX = screenToGraph(mouseX, canvasX, panX, currentZoom);
         var graphY = screenToGraph(mouseY, canvasY, panY, currentZoom);
-        var zoom = Mth.clamp(requestedZoom, MIN_ZOOM, MAX_ZOOM);
+        var zoom = Math.clamp(requestedZoom, MIN_ZOOM, MAX_ZOOM);
         return new View(
                 mouseX - canvasX - graphX * zoom,
                 mouseY - canvasY - graphY * zoom,
