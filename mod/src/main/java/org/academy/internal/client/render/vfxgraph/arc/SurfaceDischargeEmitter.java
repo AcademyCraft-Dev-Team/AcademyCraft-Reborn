@@ -12,6 +12,7 @@ import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +56,7 @@ public final class SurfaceDischargeEmitter {
         private final long group = SkyDischargeEmitter.newGroup();
         private final List<Trace> traces = new ArrayList<>();
         private final TraceShape shape = new TraceShape();
-        private Layout layout;
+        private @Nullable Layout layout;
         private float epoch = Float.NaN;
         private int count;
 

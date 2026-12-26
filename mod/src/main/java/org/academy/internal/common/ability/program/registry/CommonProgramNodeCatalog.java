@@ -9,6 +9,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.program.*;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.*;
@@ -47,7 +48,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 

@@ -288,7 +288,7 @@ public final class BioelectricOperation extends Skill {
                 effect.render(target, depth, state);
             }
 
-            public static void renderGlow(GpuTextureView glowTarget, GpuTextureView glowDepth,
+            public static void renderGlow(@Nullable GpuTextureView glowTarget, GpuTextureView glowDepth,
                                           CameraRenderState state) {
                 var minecraft = Minecraft.getInstance();
                 if (!enabled || effect == null || glowTarget == null || glowDepth == null || minecraft.player == null

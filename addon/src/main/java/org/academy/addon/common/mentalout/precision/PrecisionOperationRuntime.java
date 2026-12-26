@@ -185,7 +185,7 @@ public final class PrecisionOperationRuntime {
         );
     }
 
-    private static void observeNativeFailure(ServerPlayer player, Invocation invocation,
+    private static void observeNativeFailure(ServerPlayer player, @Nullable Invocation invocation,
                                              ProgramActionTransaction transaction, ProgramVmResult failure, boolean priorRollbackIncomplete) {
         boolean rollbackIncomplete = priorRollbackIncomplete || transaction.state() == ProgramActionTransaction.State.RELEASED;
         if (!rollbackIncomplete) {
@@ -201,14 +201,14 @@ public final class PrecisionOperationRuntime {
             ServerPlayer player,
             int slot,
             @Nullable ActiveContext[] slots,
-            ActiveContext previous,
+            @Nullable ActiveContext previous,
             boolean feedback,
             float costMultiplier,
             ProgramActionTransaction transaction,
             ArrayList<ActiveAction> activeActions,
             NativePlanner planner,
             ProgramVmResult vmResult,
-            Invocation invocation
+            @Nullable Invocation invocation
     ) {
         var nativeResult = PrecisionProgramExecutionBridge.nativeResult(vmResult);
 
@@ -1678,7 +1678,7 @@ public final class PrecisionOperationRuntime {
         return living;
     }
 
-    private static void requireUsable(Entity entity) {
+    private static void requireUsable(@Nullable Entity entity) {
         if (entity == null || !entity.isAlive() || entity.isRemoved()) {
             throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
         }
@@ -2304,13 +2304,13 @@ public final class PrecisionOperationRuntime {
             PrecisionGraph.NodeKind kind,
             UUID scopeId,
             List<LivingEntity> entities,
-            LivingEntity entity,
-            ControlDestination destination,
+            @Nullable LivingEntity entity,
+            @Nullable ControlDestination destination,
             long expiresAt,
             GuardSettings guardSettings
     ) {
         private PendingAction(int nodeId, PrecisionGraph.NodeKind kind, UUID scopeId, List<LivingEntity> entities,
-                              LivingEntity entity, ControlDestination destination, long expiresAt) {
+                              @Nullable LivingEntity entity, @Nullable ControlDestination destination, long expiresAt) {
             this(nodeId, kind, scopeId, entities, entity, destination, expiresAt, GuardSettings.DEFAULT);
         }
 
@@ -2385,7 +2385,7 @@ public final class PrecisionOperationRuntime {
                 return total;
             }
 
-            private void close(ServerPlayer player) {
+            private void close(@Nullable ServerPlayer player) {
                 actions.forEach(action -> action.close(player));
                 actions.clear();
             }
@@ -2462,7 +2462,7 @@ public final class PrecisionOperationRuntime {
                 Map<UUID, List<AutoCloseable>> subjectHandles,
                 Map<UUID, Float> subjectCosts,
                 float fixedCost,
-                UUID intrusionSession,
+                @Nullable UUID intrusionSession,
                 Set<UUID> targetIds
         ) {
             this.nodeId = nodeId;
@@ -2520,7 +2520,7 @@ public final class PrecisionOperationRuntime {
                     .toList());
         }
 
-        private void close(ServerPlayer player) {
+        private void close(@Nullable ServerPlayer player) {
             subjectHandles.values().forEach(PrecisionOperationRuntime::closeReverse);
             subjectHandles.clear();
             subjectCosts.clear();

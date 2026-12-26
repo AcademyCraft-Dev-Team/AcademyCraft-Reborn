@@ -98,7 +98,7 @@ public final class FavorRuleRegistry {
     private static void applyKilledBenevolentLan(
             MinecraftServer server,
             Player victim,
-            LivingEntity killer
+            @Nullable LivingEntity killer
     ) {
         if (!(killer instanceof Player)) {
             return;
@@ -122,7 +122,7 @@ public final class FavorRuleRegistry {
         }
     }
 
-    private static void propagateWitnessDeaths(ServerLevel level, LivingEntity killer, LivingEntity victim) {
+    private static void propagateWitnessDeaths(ServerLevel level, @Nullable LivingEntity killer, LivingEntity victim) {
         if (killer == null || !(killer instanceof Player player)) {
             return;
         }

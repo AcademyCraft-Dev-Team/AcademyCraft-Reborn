@@ -93,9 +93,9 @@ public final class EntityVitalTransferRuntime {
     private static final class Retained {
         LivingEntity subject;
         @Nullable LivingEntity previous;
-        final VitalSuppressionState health;
+        final @Nullable VitalSuppressionState health;
         final Map<Identifier, VitalSuppressionState> shields;
-        Retained(LivingEntity subject, VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
+        Retained(LivingEntity subject, @Nullable VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
             this.subject = subject;
             this.health = health;
             this.shields = shields;
@@ -125,7 +125,7 @@ public final class EntityVitalTransferRuntime {
         private LivingEntity subject;
         private final LivingEntity original;
         private final ServerLevel source, destination;
-        private final VitalSuppressionState health;
+        private final @Nullable VitalSuppressionState health;
         private final Map<Identifier, VitalSuppressionState> shields;
         private long clock;
         private boolean closed;

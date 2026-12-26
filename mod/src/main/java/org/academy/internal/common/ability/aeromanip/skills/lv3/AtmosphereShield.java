@@ -49,6 +49,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -448,7 +449,7 @@ public final class AtmosphereShield extends Skill {
         }
 
         private static void syncModifier(
-                AttributeInstance attribute,
+                @Nullable AttributeInstance attribute,
                 Identifier id,
                 double amount,
                 boolean enabled

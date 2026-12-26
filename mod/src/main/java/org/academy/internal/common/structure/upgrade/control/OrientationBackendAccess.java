@@ -5,6 +5,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -75,7 +76,7 @@ public interface OrientationBackendAccess {
             }
         }
 
-        public boolean sameObservation(Body other) {
+        public boolean sameObservation(@Nullable Body other) {
             return other != null && reference.equals(other.reference) && runtimeId.equals(other.runtimeId)
                     && contentRevision == other.contentRevision && poseRevision == other.poseRevision
                     && motion.equals(other.motion) && linearVelocity.equals(other.linearVelocity)

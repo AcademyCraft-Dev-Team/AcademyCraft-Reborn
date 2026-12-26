@@ -1,6 +1,7 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaClientVitalAccess {
     public interface Authority {
@@ -9,7 +10,7 @@ public final class MisakaClientVitalAccess {
         boolean serial(Entity entity, int incoming);
     }
 
-    private static volatile Authority authority;
+    private static volatile @Nullable Authority authority;
 
     private MisakaClientVitalAccess() {
     }

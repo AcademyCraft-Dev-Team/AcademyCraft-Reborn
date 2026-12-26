@@ -86,7 +86,7 @@ public final class PerceptionService {
         return gained;
     }
 
-    public static void tryIntegrateIfEligible(MinecraftServer server, MisakaSisterRecord record) {
+    public static void tryIntegrateIfEligible(@Nullable MinecraftServer server, MisakaSisterRecord record) {
         if (server == null || record == null) {
             return;
         }

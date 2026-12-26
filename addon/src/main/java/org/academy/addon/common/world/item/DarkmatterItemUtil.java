@@ -16,6 +16,7 @@ import org.academy.addon.common.darkmatter.equipment.DarkmatterEnchantments;
 import org.academy.addon.common.darkmatter.resource.DarkmatterIntegrityCurve;
 import org.academy.addon.registry.AddonItemDataComponents;
 import org.academy.addon.registry.AddonItems;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 
@@ -250,7 +251,7 @@ public final class DarkmatterItemUtil {
     }
 
     public static ItemStack createAnvilUpgradeResult(RegistryAccess access, ItemStack left,
-                                                     String renameText) {
+                                                     @Nullable String renameText) {
         if (left.isEmpty()) return ItemStack.EMPTY;
         var result = left.copy();
         var changed = repairDurability(result)

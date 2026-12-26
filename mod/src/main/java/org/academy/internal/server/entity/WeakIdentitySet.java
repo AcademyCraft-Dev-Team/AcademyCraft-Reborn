@@ -1,5 +1,7 @@
 package org.academy.internal.server.entity;
 
+import org.jspecify.annotations.Nullable;
+
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,9 +64,9 @@ final class WeakIdentitySet<T> {
 
     private static final class Entry<T> extends WeakReference<T> {
         private final int hash;
-        private volatile Entry<T> next;
+        private volatile @Nullable Entry<T> next;
 
-        private Entry(T value, ReferenceQueue<T> queue, int hash, Entry<T> next) {
+        private Entry(T value, ReferenceQueue<T> queue, int hash, @Nullable Entry<T> next) {
             super(value, queue);
             this.hash = hash;
             this.next = next;

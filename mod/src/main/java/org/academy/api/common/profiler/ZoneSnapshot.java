@@ -1,5 +1,7 @@
 package org.academy.api.common.profiler;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -28,7 +30,7 @@ public class ZoneSnapshot {
         return slices.get(ZoneProfiler.ROOT);
     }
 
-    public ZoneSlice sliceAt(String path) {
+    public @Nullable ZoneSlice sliceAt(String path) {
         return slices.get(path);
     }
 

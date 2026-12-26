@@ -1868,8 +1868,8 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     private boolean shouldFallback(
-            Entity entity,
-            ServerLevel expectedLevel,
+            @Nullable Entity entity,
+            @Nullable ServerLevel expectedLevel,
             TickSnapshot snapshot
     ) {
         if (snapshot.heartbeat != heartbeat || !shouldTrack(entity, expectedLevel)) {
@@ -1973,7 +1973,7 @@ public final class TemporalRuntime implements TemporalService {
         return null;
     }
 
-    private boolean shouldTrack(Entity entity, @Nullable ServerLevel expectedLevel) {
+    private boolean shouldTrack(@Nullable Entity entity, @Nullable ServerLevel expectedLevel) {
         if (entity == null || entity.isRemoved() || entity.isPassenger()) return false;
         if (!(entity.level() instanceof ServerLevel level) || level.getServer() != server) {
             return false;

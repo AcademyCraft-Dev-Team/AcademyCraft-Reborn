@@ -113,7 +113,7 @@ public final class PortableAbilityResources {
         float fill(ServerPlayer player, ItemStack stack, float limit);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("PortableAbilityResources already initialized");

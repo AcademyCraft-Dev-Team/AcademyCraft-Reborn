@@ -12,7 +12,7 @@ final class MisakaWeakIdentityMap<K, V> {
     private final ReferenceQueue<K> collected = new ReferenceQueue<>();
     private final Map<Key<K>, V> entries = new HashMap<>();
 
-    V get(K key) {
+    @Nullable V get(K key) {
         drain();
         return entries.get(new Key<>(key, null));
     }

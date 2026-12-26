@@ -730,7 +730,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         if (entityReference instanceof ProgramProjection handle) {
             var pos = handle.requireEntity(player).position();
             return Optional.of(new ProgramWorldPosition(handle.level().dimension().identifier(), pos.x, pos.y, pos.z));
@@ -739,7 +739,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 

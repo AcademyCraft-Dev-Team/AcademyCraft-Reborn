@@ -370,7 +370,7 @@ public final class StructureCaptureExtractions {
         long finishedAt;
         String detail = "capture_selection_pending";
         StructureCaptureClearance.@Nullable Selection selection;
-        StructureCaptureResult result;
+        @Nullable StructureCaptureResult result;
         boolean sweepCleared;
         boolean cancelled;
         boolean facade;

@@ -66,7 +66,7 @@ public final class MentaloutControlContext extends ServerContext {
         super(player);
     }
 
-    public static MentaloutControlContext get(ServerPlayer player) {
+    public static @Nullable MentaloutControlContext get(ServerPlayer player) {
         return BY_CONTROLLER.get(player.getUUID());
     }
 
@@ -169,7 +169,7 @@ public final class MentaloutControlContext extends ServerContext {
         REVISIONS.clear();
     }
 
-    public static ToggleResult toggleTarget(ServerPlayer player, LivingEntity target) {
+    public static ToggleResult toggleTarget(ServerPlayer player, @Nullable LivingEntity target) {
         var existing = get(player);
         if (existing != null && target != null && existing.entries.containsKey(target.getUUID())) {
             MentalControlMemory.forget(player, target);
@@ -1278,7 +1278,7 @@ public final class MentaloutControlContext extends ServerContext {
         private MentaloutTargetValidation() {
         }
 
-        private static boolean isValidRosterTarget(ServerPlayer player, LivingEntity subject) {
+        private static boolean isValidRosterTarget(ServerPlayer player, @Nullable LivingEntity subject) {
             if (player == null || subject == null || subject == player) return false;
             if (subject instanceof ServerPlayer targetPlayer) {
                 if (!MentaloutConfig.allowPlayerRoster(player)
@@ -1301,7 +1301,7 @@ public final class MentaloutControlContext extends ServerContext {
         }
 
         private static boolean isRetained(ServerPlayer player, LivingEntity subject,
-                Projection projection) {
+                @Nullable Projection projection) {
             return subject.isAlive()
                     && !subject.isRemoved()
                     && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))

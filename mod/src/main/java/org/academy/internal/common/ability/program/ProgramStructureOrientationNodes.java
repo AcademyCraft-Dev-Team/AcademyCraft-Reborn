@@ -39,7 +39,7 @@ public final class ProgramStructureOrientationNodes {
     public static ProgramNodeType<SpinConfiguration> groupSpinType(ProgramNodeScope scope) {
         return new OrientationNodeType<>(SpinConfiguration.CODEC, groupSchema("axis", ProgramValueTypes.DIRECTION), scope);
     }
-    private static ProgramNodeSchema groupSchema(@Nullable String parameter, ProgramValueType type) {
+    private static ProgramNodeSchema groupSchema(@Nullable String parameter, @Nullable ProgramValueType type) {
         var inputs = new ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.optionalInput("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.optionalInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE)));

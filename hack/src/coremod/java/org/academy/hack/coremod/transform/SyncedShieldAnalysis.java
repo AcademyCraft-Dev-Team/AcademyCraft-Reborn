@@ -22,7 +22,7 @@ public final class SyncedShieldAnalysis {
 
     private record MethodKey(String owner, String name, String descriptor) {}
     private record FieldKey(String owner, String name) {}
-    private record Analysis(DeathControlFlow flow, Frame<SourceValue>[] frames) {}
+    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {}
 
     private SyncedShieldAnalysis(Map<String, byte[]> hierarchy) {
         for (var bytes : hierarchy.values()) {
@@ -107,13 +107,13 @@ public final class SyncedShieldAnalysis {
     }
 
     private Analysis analyze(String owner, MethodNode method) throws AnalyzerException {
-        var frames = new AtomicReference<Frame<SourceValue>[]>();
+        var frames = new AtomicReference<@Nullable Frame<SourceValue>[]>();
         var flow = new DeathControlFlow(method, instruction -> terminalCall(instruction, method, frames.get()));
         frames.set(flow.analyze(owner));
         return new Analysis(flow, frames.get());
     }
 
-    private boolean terminalCall(AbstractInsnNode instruction, MethodNode method, Frame<SourceValue>[] frames) {
+    private boolean terminalCall(AbstractInsnNode instruction, MethodNode method, @Nullable Frame<SourceValue>[] frames) {
         if (!(instruction instanceof MethodInsnNode call) || !call.desc.endsWith(")V")
                 || call.getOpcode() == Opcodes.INVOKESTATIC) return false;
         if (!call.owner.equals("net/minecraft/world/entity/Entity") && !classes.containsKey(call.owner)) return false;
@@ -195,7 +195,7 @@ public final class SyncedShieldAnalysis {
         }
     }
 
-    private @Nullable FieldKey storageRead(SourceValue value, MethodNode method, Frame<SourceValue>[] frames,
+    private @Nullable FieldKey storageRead(SourceValue value, MethodNode method, @Nullable Frame<SourceValue>[] frames,
                                  Set<AbstractInsnNode> visited) {
         if (value.insns.size() != 1) return null;
         var source = value.insns.iterator().next();

@@ -72,7 +72,7 @@ final class MixinInjectorMetadata {
         return matches.size() == 1 ? matches.getFirst() : null;
     }
 
-    static boolean condition(AnnotationNode annotation) {
+    static boolean condition(@Nullable AnnotationNode annotation) {
         return annotation != null && (annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/WrapWithCondition;")
                 || annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;"));
     }
@@ -85,13 +85,13 @@ final class MixinInjectorMetadata {
         return null;
     }
 
-    static @Nullable Object value(AnnotationNode annotation, String key) {
+    static @Nullable Object value(@Nullable AnnotationNode annotation, String key) {
         if (annotation != null && annotation.values != null) for (int i = 0; i + 1 < annotation.values.size(); i += 2)
             if (key.equals(annotation.values.get(i))) return annotation.values.get(i + 1);
         return null;
     }
 
-    static @Nullable String string(AnnotationNode annotation, String key) {
+    static @Nullable String string(@Nullable AnnotationNode annotation, String key) {
         Object value = value(annotation, key);
         return value instanceof String string ? string : null;
     }

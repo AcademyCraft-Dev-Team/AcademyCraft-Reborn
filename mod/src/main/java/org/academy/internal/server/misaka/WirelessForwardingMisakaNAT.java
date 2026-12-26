@@ -34,7 +34,7 @@ public final class WirelessForwardingMisakaNAT implements MisakaNAT {
     }
 
     @Override
-    public UUID resolveNetworkId(ServerLevel level, BlockPos nodePos) {
+    public UUID resolveNetworkId(ServerLevel level, @Nullable BlockPos nodePos) {
         return MisakaComputeIndex.get(level.getServer()).resolveNetworkIdCached(level, nodePos);
     }
 

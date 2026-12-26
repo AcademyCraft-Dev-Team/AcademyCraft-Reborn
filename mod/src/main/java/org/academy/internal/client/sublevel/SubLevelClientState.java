@@ -43,7 +43,7 @@ public final class SubLevelClientState {
     private static final AtomicInteger ENTITY_IDS = new AtomicInteger(-1_000_000);
     private static List<CarryFrame> pendingCarry = List.of();
     private static @Nullable ClientLevel carryLevel;
-    private static ClientLevel retainedCurrentLevel;
+    private static @Nullable ClientLevel retainedCurrentLevel;
     private static long discardedOnLevelChange;
 
     private SubLevelClientState() {
@@ -204,7 +204,7 @@ public final class SubLevelClientState {
         return states == null ? List.of() : states.values().stream().toList();
     }
 
-    private static void retainCurrentLevel(ClientLevel current) {
+    private static void retainCurrentLevel(@Nullable ClientLevel current) {
         if (retainedCurrentLevel == current) return;
         retainedCurrentLevel = current;
         var oldLevels = new HashSet<ClientLevel>();

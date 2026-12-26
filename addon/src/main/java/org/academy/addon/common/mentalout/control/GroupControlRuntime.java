@@ -428,13 +428,13 @@ public final class GroupControlRuntime {
                 GroupControlRequest request,
                 LivingEntity subject,
                 int subjectIndex,
-                SharedWorkPlan sharedWork
+                @Nullable SharedWorkPlan sharedWork
         ) {
             return start(request, subject, subjectIndex, sharedWork, null);
         }
 
         private GroupControlHandle start(GroupControlRequest request, LivingEntity subject, int subjectIndex,
-                                         SharedWorkPlan sharedWork, WorkOrderData.@Nullable Entry restored) {
+                                         @Nullable SharedWorkPlan sharedWork, WorkOrderData.@Nullable Entry restored) {
             var key = new TaskKey(request.controller().getUUID(), request.source(), subject.getUUID());
             var previous = TASKS.remove(key);
             if (previous != null) previous.close();
@@ -483,7 +483,7 @@ public final class GroupControlRuntime {
         private final int priority;
         private final int subjectIndex;
         private final int subjectCount;
-        private final SharedWorkPlan sharedWork;
+        private final @Nullable SharedWorkPlan sharedWork;
         private final UUID scopeId = UUID.randomUUID();
         private final ArrayDeque<BlockPos> pendingBlocks = new ArrayDeque<>();
         private final HashSet<BlockPos> queuedBlocks = new HashSet<>();
@@ -515,7 +515,7 @@ public final class GroupControlRuntime {
                 GroupControlRequest request,
                 LivingEntity subject,
                 int subjectIndex,
-                SharedWorkPlan sharedWork
+                @Nullable SharedWorkPlan sharedWork
         ) {
             this.key = key;
             controllerId = request.controller().getUUID();

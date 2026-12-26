@@ -92,7 +92,7 @@ public final class MentalIntrusionClientState {
         return isActive();
     }
 
-    public static boolean isHidden(Entity entity) {
+    public static boolean isHidden(@Nullable Entity entity) {
         return entity != null && FILTERS.containsKey(entity.getUUID());
     }
 

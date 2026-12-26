@@ -9,6 +9,7 @@ import org.academy.api.client.render.graph.compile.CompiledGraph;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.shader.codegen.GlslGenerator;
 import org.academy.api.client.render.shader.codegen.GlslNodeRegistry;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Shader 图管线：代码生成 → 动态着色器源注册 → RenderPipeline 构建 → 预编译。
@@ -36,7 +37,7 @@ public final class ShaderGraphPipeline {
     /**
      * 预编译到 GPU 管线缓存；仅在有 GpuDevice 的环境（游戏/桌面编辑器）调用。
      */
-    public CompiledRenderPipeline precompile(GpuDevice device, ShaderGraphResult result) {
+    public @Nullable CompiledRenderPipeline precompile(GpuDevice device, ShaderGraphResult result) {
         return device.compilePipeline(result.pipeline(), shaderSource, Util.backgroundExecutor()).join().finishCompile();
     }
 

@@ -38,7 +38,7 @@ public record CompiledProgram(
         return endpoint == null ? null : endpoint.nodeId();
     }
 
-    public ProgramGraph.Endpoint flowEndpoint(int nodeId, String port) {
+    public ProgramGraph.@Nullable Endpoint flowEndpoint(int nodeId, String port) {
         return flowTargets.get(new FlowKey(nodeId, port));
     }
 

@@ -329,7 +329,7 @@ public final class MisakaClientLifecycleGuard {
         if (scope == null) SCOPE.remove(); else SCOPE.set(scope);
     }
 
-    private static void trace(String message, Object... args) {
+    private static void trace(String message, @Nullable Object... args) {
         if (TRACE_ENABLED && TRACE_COUNT.getAndIncrement() < 128) AcademyCraft.LOGGER.info("[Misaka lifecycle] " + message, args);
     }
 
@@ -509,7 +509,7 @@ public final class MisakaClientLifecycleGuard {
         }
     }
 
-    private record Receipt(Connection connection, PacketListener listener, List<Packet<?>> batch,
+    private record Receipt(Connection connection, @Nullable PacketListener listener, List<Packet<?>> batch,
                            int index, @Nullable Float health, @Nullable Integer serial,
                            List<ClientboundUpdateAttributesPacket.AttributeSnapshot> attributes) {
     }

@@ -30,6 +30,7 @@ import org.academy.internal.client.render.erosion.BlockDebrisVisual;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.BeamMeltPacket;
 import org.academy.internal.common.network.BlockDebrisPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -45,7 +46,7 @@ public final class BeamMeltClient {
     private static final LinkedHashMap<BlockPos, Hole> holes = new LinkedHashMap<>();
     private static final LinkedHashMap<Integer, Wound> wounds = new LinkedHashMap<>();
     private static final LinkedHashMap<BlockPos, Contact> contacts = new LinkedHashMap<>();
-    private static ClientLevel scene;
+    private static @Nullable ClientLevel scene;
     private static long dropTick;
     private static int dropsThisTick;
     private static int poseCursor;

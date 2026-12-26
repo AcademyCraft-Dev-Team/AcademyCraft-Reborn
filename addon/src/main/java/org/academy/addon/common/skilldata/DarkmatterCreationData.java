@@ -5,6 +5,7 @@ import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +17,7 @@ public final class DarkmatterCreationData extends SkillData {
     public static final int BLUEPRINT_SLOTS = 4;
 
     @SerializedName("ownedBeetles")
-    private List<String> legacyOwnedBeetles = new ArrayList<>();
+    private @Nullable List<String> legacyOwnedBeetles = new ArrayList<>();
     @SerializedName("legacyMigrated")
     private boolean legacyMigrated;
     @SerializedName("selectedSlot")
@@ -24,9 +25,9 @@ public final class DarkmatterCreationData extends SkillData {
     @SerializedName("revision")
     private long revision;
     @SerializedName("blueprints")
-    private List<DarkmatterCreatureBlueprint> blueprints = new ArrayList<>();
+    private @Nullable List<DarkmatterCreatureBlueprint> blueprints = new ArrayList<>();
     @SerializedName("summons")
-    private List<SummonRecord> summons = new ArrayList<>();
+    private @Nullable List<SummonRecord> summons = new ArrayList<>();
 
     @Override
     public Identifier getType() {
@@ -209,15 +210,15 @@ public final class DarkmatterCreationData extends SkillData {
 
     public static final class SummonRecord {
         @SerializedName("uuid")
-        private String uuid;
+        private @Nullable String uuid;
         @SerializedName("name")
-        private String name;
+        private @Nullable String name;
         @SerializedName("investment")
         private int investment;
         @SerializedName("slot")
         private int slot;
         @SerializedName("dimension")
-        private String dimension;
+        private @Nullable String dimension;
         @SerializedName("x")
         private double x;
         @SerializedName("y")

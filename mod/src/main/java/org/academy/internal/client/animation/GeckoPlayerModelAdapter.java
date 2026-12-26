@@ -6,6 +6,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
@@ -26,7 +27,7 @@ public final class GeckoPlayerModelAdapter {
         applyPart(model.leftLeg, snapshots.get("leftLeg"), snapshots);
     }
 
-    private static void applyPart(ModelPart part, BoneSnapshot snapshot, Map<String, BoneSnapshot> snapshots) {
+    private static void applyPart(ModelPart part, @Nullable BoneSnapshot snapshot, Map<String, BoneSnapshot> snapshots) {
         if (snapshot == null) return;
         var transform = ancestors(snapshot, snapshots);
         transform.mul(deformation(snapshot, new Vector3f(part.x, part.y, part.z)));

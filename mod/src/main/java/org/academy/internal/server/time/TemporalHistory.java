@@ -1,13 +1,14 @@
 package org.academy.internal.server.time;
 
 import org.academy.api.server.time.TemporalTimeline;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 final class TemporalHistory<T> {
-    private final List<T> frames;
+    private final List<@Nullable T> frames;
     private long first;
     private long last;
     private long target;

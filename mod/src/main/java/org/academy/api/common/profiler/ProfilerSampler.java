@@ -1,6 +1,5 @@
 package org.academy.api.common.profiler;
 
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -159,7 +158,7 @@ public final class ProfilerSampler {
             return;
         }
         var ids = enabledIds.stream().mapToLong(Long::longValue).toArray();
-        ThreadInfo[] infos;
+        @Nullable ThreadInfo[] infos;
         try {
             infos = threadBean.getThreadInfo(ids, MAX_DEPTH);
         } catch (Throwable t) {
@@ -181,7 +180,7 @@ public final class ProfilerSampler {
         }
     }
 
-    private static @NonNull ThreadInfo threadInfoAt(ThreadInfo[] infos, int index) {
+    private static @Nullable ThreadInfo threadInfoAt(@Nullable ThreadInfo[] infos, int index) {
         return infos[index];
     }
 

@@ -84,7 +84,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
             cast(Skills.THUNDER_LANCE.get(), target);
     }
 
-    private boolean cast(Skill skill, LivingEntity target) {
+    private boolean cast(Skill skill, @Nullable LivingEntity target) {
         return EntityAbilityService.tryCast(sister,
                 AbilityCastRequest.autonomous(skill.getKey(), target))
                 == AbilityCastResult.ACCEPTED;

@@ -84,7 +84,7 @@ final class VectorMixinIntegrity {
     }
 
     static int restore(ClassNode baseline, ClassNode woven, Predicate<String> authorized,
-                       Function<MethodNode, AnnotationNode> metadata) {
+                       Function<MethodNode, @Nullable AnnotationNode> metadata) {
         Map<String, MethodNode> originals = new HashMap<>();
         baseline.methods.forEach(method -> originals.put(method.name + method.desc, method));
         Set<String> denied = new HashSet<>();
@@ -244,7 +244,7 @@ final class VectorMixinIntegrity {
         return unresolved ? -1 : changed;
     }
 
-    private static AbstractInsnNode previousCode(AbstractInsnNode instruction) {
+    private static @Nullable AbstractInsnNode previousCode(AbstractInsnNode instruction) {
         var previous = instruction.getPrevious();
         while (previous instanceof LineNumberNode || previous instanceof FrameNode) previous = previous.getPrevious();
         return previous;
@@ -354,7 +354,7 @@ final class VectorMixinIntegrity {
         return fields == 1;
     }
 
-    private static String origin(MethodNode method) {
+    private static @Nullable String origin(MethodNode method) {
         return origin(method.visibleAnnotations);
     }
 

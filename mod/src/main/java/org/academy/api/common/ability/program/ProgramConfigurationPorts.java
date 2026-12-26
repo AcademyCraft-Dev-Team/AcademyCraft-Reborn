@@ -140,7 +140,7 @@ public final class ProgramConfigurationPorts {
     private static JsonElement encodedValue(
             ProgramValueType targetType,
             Object value,
-            JsonElement existing
+            @Nullable JsonElement existing
     ) {
         if (targetType.equals(ProgramValueTypes.BOOLEAN)) {
             return new JsonPrimitive((Boolean) value);

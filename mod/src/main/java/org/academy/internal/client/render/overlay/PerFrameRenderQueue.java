@@ -18,7 +18,7 @@ final class PerFrameRenderQueue<T> {
         if (level != null) entries.add(entry);
     }
 
-    List<T> consume(Object level) {
+    List<T> consume(@Nullable Object level) {
         if (this.level != level) {
             clear();
             return List.of();

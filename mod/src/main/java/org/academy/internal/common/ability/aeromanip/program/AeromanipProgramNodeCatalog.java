@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
 import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
@@ -112,7 +113,7 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 

@@ -28,6 +28,7 @@ import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.Combat;
 import org.academy.api.server.ability.SkillAvailability;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -81,7 +82,7 @@ public final class MentaloutEffects {
                 });
     }
 
-    public static UUID takeAttention(ServerPlayer subject) {
+    public static @Nullable UUID takeAttention(ServerPlayer subject) {
         return ATTENTION.remove(subject);
     }
 

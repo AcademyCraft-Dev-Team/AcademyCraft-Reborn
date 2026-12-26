@@ -2,6 +2,7 @@ package org.academy.api.server.ability;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -31,7 +32,7 @@ public final class AcceleratorVisualEffects {
         void abyssSeparateFinish(LivingEntity actor, LivingEntity target);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("AcceleratorVisualEffects already initialized");

@@ -97,7 +97,7 @@ public final class VitalSuppressionService {
         void recordCommittedHealth(LivingEntity subject, float health);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VitalSuppressionService already initialized");

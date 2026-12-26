@@ -22,6 +22,7 @@ import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -86,7 +87,7 @@ public final class ServerProgramTargetResolver implements Targets {
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
@@ -94,7 +95,7 @@ public final class ServerProgramTargetResolver implements Targets {
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }

@@ -85,7 +85,7 @@ public final class SubLevelCollisionIndex {
     public static final class Entry {
         private final SubLevelId id;
         private final List<AABB> localBoxes;
-        private final AABB localUnion;
+        private final @Nullable AABB localUnion;
         private StructurePose pose;
         private StructurePose previousPose;
         private @Nullable AABB worldBounds;
@@ -143,7 +143,7 @@ public final class SubLevelCollisionIndex {
             return navigationBoxes;
         }
 
-        private static AABB union(List<AABB> boxes) {
+        private static @Nullable AABB union(List<AABB> boxes) {
             AABB result = null;
             for (var box : boxes) result = result == null ? box : result.minmax(box);
             return result;

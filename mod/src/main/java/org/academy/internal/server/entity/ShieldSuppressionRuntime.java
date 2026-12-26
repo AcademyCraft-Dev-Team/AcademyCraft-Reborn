@@ -324,7 +324,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private static void notifyLoss(Entity subject, Identifier pool, float before, float remaining, DamageSource source) {
+    private static void notifyLoss(Entity subject, Identifier pool, float before, float remaining, @Nullable DamageSource source) {
         if (!valid(before) || !valid(remaining) || remaining >= before) return;
         if (isReconciling(subject)) { reconcileObservations(subject, pool, remaining); return; }
         var observations = OBSERVATIONS.get();

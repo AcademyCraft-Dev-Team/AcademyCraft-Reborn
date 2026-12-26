@@ -35,7 +35,7 @@ public interface MisakaNAT {
 
     Optional<BlockPos> findNode(ServerLevel level, String nodeName);
 
-    UUID resolveNetworkId(ServerLevel level, BlockPos nodePos);
+    UUID resolveNetworkId(ServerLevel level, @Nullable BlockPos nodePos);
 
     default Optional<UUID> networkAt(ServerLevel level, BlockPos nodePos) {
         return Optional.empty();

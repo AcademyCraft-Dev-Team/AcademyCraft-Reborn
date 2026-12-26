@@ -3,6 +3,7 @@ package org.academy.api.common.ability.program;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.structure.StructureBlockSummary;
 import org.academy.api.common.structure.StructureDynamics;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -52,10 +53,10 @@ public interface ProgramTargetResolver {
         return Optional.empty();
     }
 
-    Optional<ProgramWorldPosition> positionOf(Object entityReference);
+    Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference);
 
     default Optional<ProgramWorldPosition> positionOf(
-            Object entityReference,
+            @Nullable Object entityReference,
             ProgramEntityPositionAnchor anchor
     ) {
         var feet = positionOf(entityReference);
@@ -70,7 +71,7 @@ public interface ProgramTargetResolver {
                 feet.get().dimension(), position.x, position.y, position.z));
     }
 
-    Optional<ProgramDirection> lookDirectionOf(Object entityReference);
+    Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);
 
     default Optional<ProgramVector> motionOf(Object entityReference) {
         if (!(entityReference instanceof Entity entity)) return Optional.empty();

@@ -30,7 +30,7 @@ public final class ServerJukeboxManager {
     private static @Nullable SkipVoteSession votes;
     private static volatile boolean playingPreset;
 
-    private static MinecraftServer server;
+    private static @Nullable MinecraftServer server;
     private static MusicConfig.JukeboxSettings settings = new MusicConfig.JukeboxSettings();
     private static boolean initialized;
     private static long lastHeartbeatTick = Long.MIN_VALUE;

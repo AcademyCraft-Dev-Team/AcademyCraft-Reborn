@@ -73,7 +73,7 @@ public final class ErosionFragment extends Entity {
     private static final int MAX_NEARBY = 64;
     private boolean loadedFromSave;
     private @Nullable AABB localBounds;
-    private List<Piece> cached;
+    private @Nullable List<Piece> cached;
     public ErosionFragment(EntityType<?> type, Level level) { super(type, level); }
 
     public static boolean spawn(ServerLevel level, Vec3 origin, List<Piece> pieces, Vec3 velocity, float yaw) {

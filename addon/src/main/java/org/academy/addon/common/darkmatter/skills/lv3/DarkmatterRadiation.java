@@ -675,7 +675,7 @@ public final class DarkmatterRadiation extends Skill {
                 return now - lastContact > EXPOSURE_GRACE_TICKS;
             }
 
-            static Exposure contact(Exposure previous, long now, int pulseTicks) {
+            static Exposure contact(@Nullable Exposure previous, long now, int pulseTicks) {
                 var progress = previous == null || previous.expired(now) ? 0 : previous.ticks();
                 return new Exposure(progress + pulseTicks, now);
             }

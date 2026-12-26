@@ -75,7 +75,7 @@ public abstract class KeyBindingConfig {
         return Map.copyOf(result);
     }
 
-    public void setKeyBinding(String name, InputSystem.KeyCombination keyBinding) {
+    public void setKeyBinding(String name, InputSystem.@Nullable KeyCombination keyBinding) {
         keyBindingMap().put(name, GSON.toJsonTree(keyBinding));
     }
 

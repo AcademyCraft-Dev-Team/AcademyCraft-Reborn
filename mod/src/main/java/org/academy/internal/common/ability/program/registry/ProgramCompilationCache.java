@@ -258,7 +258,7 @@ final class ProgramCompilationCache {
         output.append(value.length()).append(':').append(value);
     }
 
-    static boolean immutableConfiguration(Object value, int depth) {
+    static boolean immutableConfiguration(@Nullable Object value, int depth) {
         if (value == null || depth > 8) return false;
         if (value instanceof ProgramPackageNodes.Signature
                 || value instanceof ProgramPackageNodes.Call) return true;

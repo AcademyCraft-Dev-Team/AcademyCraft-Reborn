@@ -33,6 +33,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -166,7 +167,7 @@ public final class CommandPositioning extends Skill {
             int skipped,
             int failed,
             Map<UUID, AutoCloseable> handles,
-            LivingEntity protectedTarget
+            @Nullable LivingEntity protectedTarget
     ) {
         public PositioningResult {
             handles = Map.copyOf(handles);

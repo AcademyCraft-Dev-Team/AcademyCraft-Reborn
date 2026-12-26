@@ -86,8 +86,8 @@ public final class DarkmatterProgramExecutionBridge {
             long gameTime,
             DarkmatterProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            Invocation invocation,
-            LongSupplier worldGameTime
+            @Nullable Invocation invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");

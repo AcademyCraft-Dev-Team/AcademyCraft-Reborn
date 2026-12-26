@@ -600,7 +600,7 @@ public final class BlockStructureEntity extends Entity
         return true;
     }
 
-    public BlockStructureTransferState pendingTransfer() {
+    public @Nullable BlockStructureTransferState pendingTransfer() {
         return pendingTransfer;
     }
 

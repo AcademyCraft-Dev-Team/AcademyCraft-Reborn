@@ -347,7 +347,7 @@ public final class EntityMotionGuard {
         }
     }
 
-    public static void runWithMotionSource(Entity source, Runnable action) {
+    public static void runWithMotionSource(@Nullable Entity source, Runnable action) {
         if (source == null || action == null) {
             if (action != null) action.run();
             return;
@@ -366,7 +366,7 @@ public final class EntityMotionGuard {
         }
     }
 
-    public static <T> T callWithMotionSource(Entity source, Supplier<T> action) {
+    public static <T extends @Nullable Object> T callWithMotionSource(Entity source, Supplier<T> action) {
         if (action == null) return null;
         if (source == null) return action.get();
         var sources = MOTION_SOURCES.get();

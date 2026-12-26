@@ -421,7 +421,7 @@ public final class KineticStructureFlight {
         StructurePose previousPose;
         double travelled;
         StructureDamage.@Nullable Cell obstacle;
-        UUID directHit;
+        @Nullable UUID directHit;
         Vec3 obstacleVelocity = Vec3.ZERO;
         long obstacleAt;
         @Nullable StructurePose obstaclePose, obstaclePrediction;

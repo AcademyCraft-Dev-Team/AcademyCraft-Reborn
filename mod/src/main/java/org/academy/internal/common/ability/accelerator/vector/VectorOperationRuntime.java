@@ -251,7 +251,7 @@ public final class VectorOperationRuntime {
     }
 
     private static String admission(AbilityActorContext actor, VectorOperationAuthority authority,
-                                    Projectile projectile, VectorOperationRequest request, PrecisionTarget binding) {
+                                    Projectile projectile, VectorOperationRequest request, @Nullable PrecisionTarget binding) {
         var subject = actor.subject();
         if (!subject.isAlive() || subject.isRemoved() || subject.isSpectator()
                 || subject instanceof ServerPlayer player && player.hasDisconnected()) return "actor_unavailable";

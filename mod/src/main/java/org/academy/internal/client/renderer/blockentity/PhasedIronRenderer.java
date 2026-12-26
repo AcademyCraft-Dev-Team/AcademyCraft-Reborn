@@ -34,7 +34,7 @@ public final class PhasedIronRenderer {
     private static final Map<ChunkPos, Set<BlockPos>> CHUNKS = new HashMap<>();
     private static final Map<ChunkPos, List<Face>> MESHES = new HashMap<>();
     private static @Nullable ClientLevel trackedLevel;
-    private static BlockStateModelSet cachedModels;
+    private static @Nullable BlockStateModelSet cachedModels;
     private static List<BlockStateModelPart> model = List.of();
 
     private PhasedIronRenderer() {

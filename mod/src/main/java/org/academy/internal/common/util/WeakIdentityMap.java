@@ -66,9 +66,9 @@ public final class WeakIdentityMap<K, V> {
     private static final class Entry<K, V> extends WeakReference<K> {
         private final int hash;
         private final V value;
-        private Entry<K, V> next;
+        private @Nullable Entry<K, V> next;
 
-        private Entry(K key, ReferenceQueue<K> queue, int hash, V value, Entry<K, V> next) {
+        private Entry(K key, ReferenceQueue<K> queue, int hash, V value, @Nullable Entry<K, V> next) {
             super(key, queue);
             this.hash = hash;
             this.value = value;

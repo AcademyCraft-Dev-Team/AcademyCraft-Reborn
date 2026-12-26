@@ -39,17 +39,17 @@ public final class MaterialGrid {
     private final BitSet bits;
     private final int count;
     private final MaterialHeat heat;
-    private volatile VoxelShape shape;
-    private volatile List<Face> faces;
+    private volatile @Nullable VoxelShape shape;
+    private volatile @Nullable List<Face> faces;
     private record ThermalMesh(MaterialGrid original, List<Face> faces) {}
-    private volatile ThermalMesh thermalMesh;
-    private volatile List<MaterialGrid> components;
+    private volatile @Nullable ThermalMesh thermalMesh;
+    private volatile @Nullable List<MaterialGrid> components;
     private record Sweep(Vec3 radius, VoxelShape shape) {}
-    private volatile Sweep sweep;
-    private volatile Sweep blockSweep;
+    private volatile @Nullable Sweep sweep;
+    private volatile @Nullable Sweep blockSweep;
     private record Bore(Vec3 start, Vec3 end, double radius, AABB bounds, MaterialGrid original, MaterialGrid footprint,
-                        AxisBore axis) {}
-    private volatile Bore bore;
+                        @Nullable AxisBore axis) {}
+    private volatile @Nullable Bore bore;
 
     private MaterialGrid(BitSet bits) {
         this(bits, MaterialHeat.COLD);

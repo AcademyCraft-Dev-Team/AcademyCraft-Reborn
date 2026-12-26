@@ -156,6 +156,6 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
     private record ModifierKey(Holder<Attribute> attribute, Identifier id) {
     }
 
-    private record ModifierSnapshot(AttributeModifier modifier, boolean permanent) {
+    private record ModifierSnapshot(@Nullable AttributeModifier modifier, boolean permanent) {
     }
 }

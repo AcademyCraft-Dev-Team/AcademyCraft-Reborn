@@ -873,7 +873,7 @@ public final class BlockStructureManager {
         }
     }
 
-    private static @Nullable CompoundTag saveBlockEntity(BlockEntity blockEntity, ServerLevel level) {
+    private static @Nullable CompoundTag saveBlockEntity(@Nullable BlockEntity blockEntity, ServerLevel level) {
         return blockEntity == null ? null
                 : blockEntity.saveWithFullMetadata(level.registryAccess());
     }
@@ -903,16 +903,16 @@ public final class BlockStructureManager {
     private record Placement(
             BlockPos position,
             BlockState state,
-            CompoundTag blockEntityData,
+            @Nullable CompoundTag blockEntityData,
             BlockState previousState,
-            CompoundTag previousBlockEntityData
+            @Nullable CompoundTag previousBlockEntityData
     ) {
     }
 
     private record SettlementPlacement(
             BlockPos position,
             BlockState state,
-            CompoundTag blockEntityData,
+            @Nullable CompoundTag blockEntityData,
             BlockStructureSettlementMode settlementMode
     ) {
     }

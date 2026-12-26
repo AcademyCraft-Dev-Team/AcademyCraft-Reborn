@@ -38,7 +38,7 @@ public final class VectorProjectileTargeting {
     private VectorProjectileTargeting() {
     }
 
-    public static void retargetAfterRedirect(Projectile projectile, Entity previousOwner) {
+    public static void retargetAfterRedirect(Projectile projectile, @Nullable Entity previousOwner) {
         if (projectile == null) return;
         var replacement = validReplacement(projectile, previousOwner);
         assignAll(projectile, replacement);
@@ -78,12 +78,12 @@ public final class VectorProjectileTargeting {
         return owner == candidate || owner != null && owner.getUUID().equals(candidate.getUUID());
     }
 
-    private static @Nullable Entity validReplacement(Projectile projectile, Entity candidate) {
+    private static @Nullable Entity validReplacement(Projectile projectile, @Nullable Entity candidate) {
         return candidate != null && candidate.isAlive() && candidate != projectile.getOwner()
                 ? candidate : null;
     }
 
-    private static void assignAll(Projectile projectile, Entity replacement) {
+    private static void assignAll(Projectile projectile, @Nullable Entity replacement) {
         for (var slot : TARGET_SLOTS.get(projectile.getClass())) {
             slot.assign(projectile, replacement);
         }
@@ -126,7 +126,7 @@ public final class VectorProjectileTargeting {
                 || type == long.class || type == Long.class;
     }
 
-    private static @Nullable Object converted(Class<?> type, Entity replacement) {
+    private static @Nullable Object converted(Class<?> type, @Nullable Entity replacement) {
         if (Entity.class.isAssignableFrom(type)) {
             return replacement == null || type.isInstance(replacement) ? replacement : null;
         }
@@ -144,12 +144,12 @@ public final class VectorProjectileTargeting {
     }
 
     private interface TargetSlot {
-        void assign(Projectile projectile, Entity replacement);
+        void assign(Projectile projectile, @Nullable Entity replacement);
     }
 
     private record MethodSlot(Method method, Class<?> valueType) implements TargetSlot {
         @Override
-        public void assign(Projectile projectile, Entity replacement) {
+        public void assign(Projectile projectile, @Nullable Entity replacement) {
             try {
                 method.invoke(projectile, converted(valueType, replacement));
             } catch (Throwable ignored) {
@@ -159,7 +159,7 @@ public final class VectorProjectileTargeting {
 
     private record FieldSlot(Field field, Class<?> valueType) implements TargetSlot {
         @Override
-        public void assign(Projectile projectile, Entity replacement) {
+        public void assign(Projectile projectile, @Nullable Entity replacement) {
             try {
                 field.set(projectile, converted(valueType, replacement));
             } catch (Throwable ignored) {

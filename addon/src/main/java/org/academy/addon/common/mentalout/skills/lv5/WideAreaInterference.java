@@ -544,7 +544,7 @@ public final class WideAreaInterference extends Skill {
             POSITIONING_HANDLES.clear();
         }
 
-        private static void close(AutoCloseable handle) {
+        private static void close(@Nullable AutoCloseable handle) {
             if (handle == null) return;
             try {
                 handle.close();

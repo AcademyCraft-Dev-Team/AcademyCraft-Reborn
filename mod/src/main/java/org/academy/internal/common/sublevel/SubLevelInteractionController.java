@@ -511,7 +511,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
     }
 
-    private @Nullable StructureHit validateTarget(ServerPlayer actor, StructureHit observation) {
+    private @Nullable StructureHit validateTarget(ServerPlayer actor, @Nullable StructureHit observation) {
         if (actor == null || observation == null) return null;
         var server = actor.level().getServer();
         if (server == null || !server.isSameThread()) return null;

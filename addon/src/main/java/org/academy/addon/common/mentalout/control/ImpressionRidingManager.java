@@ -361,7 +361,7 @@ public final class ImpressionRidingManager {
         private final ServerPlayer rider;
         private final LivingEntity mount;
         private final long releaseShiftDeadline;
-        private ControlHandle handle;
+        private @Nullable ControlHandle handle;
         private Vec3 lastGoodPosition;
         private boolean active;
         private boolean closed;

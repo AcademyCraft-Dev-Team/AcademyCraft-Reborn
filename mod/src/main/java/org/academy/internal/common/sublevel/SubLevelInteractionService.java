@@ -28,7 +28,7 @@ public final class SubLevelInteractionService {
     private SubLevelInteractionService() {
     }
 
-    private static @Nullable SubLevelRuntime interactionRuntime(MinecraftServer server, SubLevelId id, ServerPlayer player) {
+    private static @Nullable SubLevelRuntime interactionRuntime(MinecraftServer server, SubLevelId id, @Nullable ServerPlayer player) {
         return SubLevelServer.runtime(server, id)
                 .filter(runtime -> player == null || player.level() == runtime.host())
                 .filter(runtime -> runtime.get(id).filter(SubLevelServer::published).isPresent())

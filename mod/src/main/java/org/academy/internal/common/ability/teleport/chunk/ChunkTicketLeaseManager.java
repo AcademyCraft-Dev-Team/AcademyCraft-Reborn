@@ -70,15 +70,15 @@ public final class ChunkTicketLeaseManager {
     private ChunkTicketLeaseManager() {
     }
 
-    public static synchronized Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region) {
+    public static synchronized @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region) {
         return acquire(level, owner, region, 0);
     }
 
-    public static synchronized Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
+    public static synchronized @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
         return acquire(level, owner, region, radius, ChunkLeapTickets.MAP_VIEW.get());
     }
 
-    public static synchronized Lease acquireSpatial(ServerLevel level, String owner, ChunkLeapRegion region) {
+    public static synchronized @Nullable Lease acquireSpatial(ServerLevel level, String owner, ChunkLeapRegion region) {
         return acquire(level, owner, region, 0, ChunkLeapTickets.SPATIAL_TRANSFER.get());
     }
 
@@ -136,7 +136,7 @@ public final class ChunkTicketLeaseManager {
         return load(owner, acquireSpatial(level, owner, region));
     }
 
-    private static CompletableFuture<Void> load(String owner, Lease lease) {
+    private static CompletableFuture<Void> load(String owner, @Nullable Lease lease) {
         if (lease == null) return CompletableFuture.failedFuture(
                 new IllegalArgumentException("Invalid chunk preload lease"));
         var level = lease.level;

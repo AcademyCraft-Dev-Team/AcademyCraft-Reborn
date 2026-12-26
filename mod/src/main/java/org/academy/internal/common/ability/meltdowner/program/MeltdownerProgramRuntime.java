@@ -11,7 +11,7 @@ public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction destroyProjectile(Object projectile) {
         throw new UnsupportedOperationException("Projectile destruction is unavailable");
     }
-    default SpatialTransferOperations.Handle prepareTransfer(
+    default SpatialTransferOperations.@Nullable Handle prepareTransfer(
             boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
             @Nullable ProgramWorldPosition secondCorner,
             MeltdownerProgramNodeCatalog.TransferConfiguration configuration, BooleanSupplier active) {

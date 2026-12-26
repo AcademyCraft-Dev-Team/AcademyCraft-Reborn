@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.chunk.VisGraph;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +17,7 @@ import java.util.BitSet;
 @Mixin(VisGraph.class)
 abstract class MixinErodedSectionVisibility {
     @Unique private boolean academy$checkedSection;
-    @Unique private BitSet academy$openCells;
+    @Unique private @Nullable BitSet academy$openCells;
 
     @Inject(method = "setOpaque", at = @At("HEAD"), cancellable = true)
     private void academy$keepBoresVisible(BlockPos pos, CallbackInfo ci) {

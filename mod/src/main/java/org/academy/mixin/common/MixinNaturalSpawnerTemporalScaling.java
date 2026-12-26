@@ -7,6 +7,7 @@ import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalRuntime;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(value = NaturalSpawner.class, priority = 1900)
 public abstract class MixinNaturalSpawnerTemporalScaling {
     @Unique
-    private static TemporalRuntime.NaturalSpawningHook academy$naturalSpawningHook;
+    private static TemporalRuntime.@Nullable NaturalSpawningHook academy$naturalSpawningHook;
 
     @Redirect(
             method = "spawnCategoryForChunk",

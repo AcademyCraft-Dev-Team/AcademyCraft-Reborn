@@ -198,7 +198,7 @@ public final class DarkmatterPhaseTuning extends Skill {
 
         public static class Config extends KeyBindingConfig {
             private int selectedPreset = 2;
-            private int[] alphaPresets = {80, 50, 20};
+            private int @Nullable [] alphaPresets = {80, 50, 20};
 
             private int[] presets() {
                 if (alphaPresets == null || alphaPresets.length != 3) alphaPresets = new int[]{80, 50, 20};
@@ -357,7 +357,7 @@ public final class DarkmatterPhaseTuning extends Skill {
 
         private static final class TuningState {
             private static final long LEASE_TICKS = 60;
-            private final Direction direction;
+            private final @Nullable Direction direction;
             private final int targetPercent;
             private final Object level;
             private long lastProcessedAt;
@@ -365,7 +365,7 @@ public final class DarkmatterPhaseTuning extends Skill {
             private boolean visualActive;
             private long lastVisualTick;
 
-            private TuningState(Direction direction, Object level, long lastProcessedAt,
+            private TuningState(@Nullable Direction direction, Object level, long lastProcessedAt,
                                 long leaseExpiresAt, int targetPercent) {
                 this.direction = direction;
                 this.level = level;

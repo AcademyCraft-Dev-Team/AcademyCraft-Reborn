@@ -89,7 +89,7 @@ public final class EntityExecutionService {
         boolean tryBeginDeathLoot(LivingEntity entity);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityExecutionService already initialized");

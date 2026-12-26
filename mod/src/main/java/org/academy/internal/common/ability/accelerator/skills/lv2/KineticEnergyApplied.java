@@ -465,7 +465,7 @@ public class KineticEnergyApplied extends Skill {
         }
 
         private static boolean executeImpact(ServerLevel level, ServerPlayer player, Vec3 center,
-                                             Vec3 direction, int impactLevel, BlockPos priorityBlock) {
+                                             Vec3 direction, int impactLevel, @Nullable BlockPos priorityBlock) {
             var system = AbilitySystemServer.getSystem(player);
             if (!system.tryTimedAttackOccupation(
                     player.getUUID(),
@@ -483,7 +483,7 @@ public class KineticEnergyApplied extends Skill {
                 Vec3 center,
                 Vec3 direction,
                 int impactLevel,
-                BlockPos priorityBlock,
+                @Nullable BlockPos priorityBlock,
                 AbilitySystemServer system
         ) {
             var blockRadius = getImpactRadius(impactLevel);
@@ -791,12 +791,12 @@ public class KineticEnergyApplied extends Skill {
 
         private static void enqueueBreakTask(ServerLevel level, ServerPlayer player, Vec3 center,
                                              float radius, Vec3 direction, int impactLevel,
-                                             BlockPos priorityBlock) {
+                                             @Nullable BlockPos priorityBlock) {
             enqueueBreakTask(level, player, center, radius, direction, impactLevel, priorityBlock, null);
         }
 
         private static void enqueueBreakTask(ServerLevel level, ServerPlayer player, Vec3 center,
-                float radius, Vec3 direction, int impactLevel, BlockPos priorityBlock, @Nullable ProgramProjection projection) {
+                float radius, Vec3 direction, int impactLevel, @Nullable BlockPos priorityBlock, @Nullable ProgramProjection projection) {
             var tasks = BREAK_TASKS.computeIfAbsent(player.getUUID(), ignored -> new ArrayDeque<>());
             while (tasks.size() >= MAX_TASKS_PER_PLAYER) tasks.removeFirst().cancel();
             tasks.addLast(new BreakTask(
@@ -869,7 +869,7 @@ public class KineticEnergyApplied extends Skill {
             MIGRATED_PLAYERS.add(player);
         }
 
-        private static void mergeProgress(SkillData target, SkillData legacy) {
+        private static void mergeProgress(SkillData target, @Nullable SkillData legacy) {
             if (legacy == null) return;
             target.setProficiency(Math.max(target.getProficiency(), legacy.getProficiency()));
         }
@@ -884,7 +884,7 @@ public class KineticEnergyApplied extends Skill {
             syncModifier(player.getAttribute(Attributes.JUMP_STRENGTH), MOD_JUMP_STRENGTH, 0.58, enabled);
         }
 
-        private static void syncModifier(AttributeInstance attribute, Identifier id, double amount, boolean enabled) {
+        private static void syncModifier(@Nullable AttributeInstance attribute, Identifier id, double amount, boolean enabled) {
             if (attribute == null) return;
             var current = attribute.getModifier(id);
             if (!enabled) {

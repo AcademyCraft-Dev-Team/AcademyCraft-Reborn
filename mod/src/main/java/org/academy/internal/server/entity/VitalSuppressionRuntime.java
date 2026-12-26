@@ -219,9 +219,9 @@ public final class VitalSuppressionRuntime {
         synchronized (STATES) { return STATES.get(subject); }
     }
 
-    static VitalSuppressionState captureTransfer(LivingEntity subject) { return state(subject); }
+    static @Nullable VitalSuppressionState captureTransfer(LivingEntity subject) { return state(subject); }
 
-    static void bindTransfer(LivingEntity previous, LivingEntity replacement, VitalSuppressionState state, long delta) {
+    static void bindTransfer(LivingEntity previous, LivingEntity replacement, @Nullable VitalSuppressionState state, long delta) {
         if (state == null) return;
         synchronized (STATES) {
             STATES.remove(previous, state);

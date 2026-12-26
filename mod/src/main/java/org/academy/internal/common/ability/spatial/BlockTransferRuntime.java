@@ -365,7 +365,7 @@ public final class BlockTransferRuntime {
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) { PLANS.values().removeIf(plan -> plan.server == event.getServer()); }
 
     record Cell(BlockPos from, BlockPos to, TransferBlockData source, TransferBlockData before,
-                TransferBlockData after, BlockEntity sourceEntity) {
+                TransferBlockData after, @Nullable BlockEntity sourceEntity) {
         Cell(BlockPos from, BlockPos to, TransferBlockData source, TransferBlockData before, TransferBlockData after) {
             this(from, to, source, before, after, null);
         }

@@ -303,7 +303,7 @@ public final class TemporalEntityPresentation {
         return true;
     }
 
-    public static boolean deferDeathRemoval(Entity entity) {
+    public static boolean deferDeathRemoval(@Nullable Entity entity) {
         var tail = DEATH_TAILS.get(entity);
         if (tail == null) return false;
         tail.removeRequested = true;

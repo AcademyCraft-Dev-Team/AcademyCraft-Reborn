@@ -64,11 +64,11 @@ public record CompiledPrecisionProgram(
         );
     }
 
-    public PrecisionGraph.Edge input(int nodeId, int port) {
+    public PrecisionGraph.@Nullable Edge input(int nodeId, int port) {
         return inputs.get(new InputKey(nodeId, port));
     }
 
-    public Integer flowTarget(int nodeId, int outputPort) {
+    public @Nullable Integer flowTarget(int nodeId, int outputPort) {
         return flowTargets.get(new FlowKey(nodeId, outputPort));
     }
 

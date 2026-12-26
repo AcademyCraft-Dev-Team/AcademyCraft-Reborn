@@ -76,7 +76,7 @@ public final class SubLevelTerrainBreaker {
     }
 
     public static void beforeStep(ServerLevel host, SubLevel subLevel,
-                                  SubLevelPhysicsUniverse.Motion motion, List<AABB> localBoxes,
+                                  SubLevelPhysicsUniverse.@Nullable Motion motion, List<AABB> localBoxes,
                                   double duration) {
         if (motion == null || motion.sleeping() || !GRANTS.containsKey(subLevel.id())) return;
         var linear = motion.linearVelocity();

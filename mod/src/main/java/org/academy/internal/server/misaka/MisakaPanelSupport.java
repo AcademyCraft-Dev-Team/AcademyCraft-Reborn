@@ -26,7 +26,7 @@ public final class MisakaPanelSupport {
     private MisakaPanelSupport() {
     }
 
-    public static Optional<MisakaSisterEntity> findLoadedEntity(Entity entity) {
+    public static Optional<MisakaSisterEntity> findLoadedEntity(@Nullable Entity entity) {
         if (entity instanceof MisakaSisterEntity sister) {
             return Optional.of(sister);
         }
@@ -128,7 +128,7 @@ public final class MisakaPanelSupport {
 
     public static @Nullable MisakaSisterRecord resolveRecord(
             MisakaSisterEntity sister,
-            UUID misakaUuid
+            @Nullable UUID misakaUuid
     ) {
         if (sister.getMisakaUuid() != null && !sister.getMisakaUuid().equals(misakaUuid)) {
             return null;

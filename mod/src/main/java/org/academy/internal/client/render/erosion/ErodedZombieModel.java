@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.erosion.ZombieErosion.Part;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -32,7 +33,7 @@ public final class ErodedZombieModel {
         set(model.leftLeg, wounds.get(Part.LEFT_LEG));
         set(model.rightLeg, wounds.get(Part.RIGHT_LEG));
     }
-    private static void set(ModelPart part, MaterialGrid grid) {
+    private static void set(ModelPart part, @Nullable MaterialGrid grid) {
         for (var cube : part.cubes) {
             if (grid == null) GRIDS.remove(cube); else GRIDS.put(cube, grid);
         }
