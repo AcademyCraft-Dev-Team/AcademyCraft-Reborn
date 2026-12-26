@@ -46,6 +46,7 @@ import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -67,7 +68,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     private final ServerProgramTargetResolver targets;
     private final ProgramReach actionReach;
     @Override
-    public ProgramTargetResolver targetResolver() {
+    public @NonNull ProgramTargetResolver targetResolver() {
         return targets;
     }
 
@@ -83,12 +84,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     @Override
-    public Object caster() {
+    public @NonNull Object caster() {
         return targets.caster();
     }
 
     @Override
-    public Optional<Object> lookTarget() {
+    public @NonNull Optional<Object> lookTarget() {
         return targets.lookTarget();
     }
 
@@ -181,7 +182,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     @Override
-    public Optional<ProgramBlockPosition> lookBlockTarget() {
+    public @NonNull Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
     }
 
@@ -204,7 +205,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
                 requireCasterReady(skill);
                 plan = requireBeamPlan(origin, direction, target, electronBeamLength(power));
@@ -247,7 +248,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 var skill = Skills.MINING_BEAM.get();
                 requireCasterReady(skill);
                 plan = requireMiningPlan(origin, direction, target, legacyBlock, miningBeamRange(power));
@@ -314,7 +315,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var skill = Skills.JET_STRIKE.get();
                 var previousMotion = target.getDeltaMovement();
@@ -351,33 +352,33 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
     @Override
-    public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+    public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
         return targets.entitiesAround(center, radius);
     }
 
     @Override
-    public Optional<ProgramBlockPosition> raycastBlock(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
-    public Optional<Object> raycastEntity(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<Object> raycastEntity(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastEntity(origin, direction, maximumDistance);

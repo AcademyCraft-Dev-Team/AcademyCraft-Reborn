@@ -27,6 +27,7 @@ import org.academy.internal.common.sublevel.SubLevelDirectControl;
 import org.academy.internal.common.sublevel.SubLevelSkillSupport;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
@@ -529,8 +530,8 @@ public final class StructureBackendRouter {
             // Sable owns loading, persistence and gameplay block interaction. The currently
             // supported bridge must not imitate these contracts with unsafe assembly/removal.
             backend = new StructureBackend() {
-                @Override public Identifier id() { return SABLE_ID; }
-                @Override public Optional<StructureHandle> createEmpty(ServerLevel host, StructurePose pose) {
+                @Override public @NonNull Identifier id() { return SABLE_ID; }
+                @Override public @NonNull Optional<StructureHandle> createEmpty(@NonNull ServerLevel host, @NonNull StructurePose pose) {
                     requireThread(server);
                     Objects.requireNonNull(host, "hostLevel");
                     Objects.requireNonNull(pose, "pose");
@@ -539,13 +540,13 @@ public final class StructureBackendRouter {
                     }
                     return Optional.empty();
                 }
-                @Override public Optional<StructureHandle> resolve(StructureRef reference) {
+                @Override public @NonNull Optional<StructureHandle> resolve(@NonNull StructureRef reference) {
                     requireThread(server);
                     Objects.requireNonNull(reference, "reference");
                     return bridge == null ? Optional.empty() : bridge.resolve(server, reference);
                 }
-                @Override public Optional<StructureHandle> load(StructureRef reference) { return resolve(reference); }
-                @Override public boolean unload(StructureRef reference) {
+                @Override public @NonNull Optional<StructureHandle> load(@NonNull StructureRef reference) { return resolve(reference); }
+                @Override public boolean unload(@NonNull StructureRef reference) {
                     requireThread(server);
                     Objects.requireNonNull(reference, "reference");
                     return false;

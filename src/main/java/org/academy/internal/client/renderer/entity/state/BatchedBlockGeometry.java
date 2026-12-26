@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,7 +37,7 @@ final class BatchedBlockGeometry {
     private static final Map<NativeStructureView, Batch> CACHE = new WeakHashMap<>();
     private static final CardinalLighting UNSHADED = new CardinalLighting(1, 1, 1, 1, 1, 1);
     private static final BlockTintSource WHITE = state -> -1;
-    private static Object cachedModels;
+    private static @Nullable Object cachedModels;
     private static boolean cachedAmbientOcclusion;
     private static boolean cachedCutoutLeaves;
 
@@ -132,7 +133,7 @@ final class BatchedBlockGeometry {
     }
 
     /** Keep original cell-local quads for the vanilla per-vertex lighting calculation. */
-    private static Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
+    private static @Nullable Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
                                                            boolean ambientOcclusion, boolean nonEmissive) {
         var result = new IdentityHashMap<BakedQuad, LightQuad>();
         boolean perPart = net.neoforged.neoforge.client.config.NeoForgeClientConfig.INSTANCE
@@ -191,7 +192,7 @@ final class BatchedBlockGeometry {
                 quad.direction(), quad.materialInfo(), quad.bakedNormals(), colors);
     }
 
-    record LightQuad(BakedQuad quad, boolean ambientOcclusion, Direction flatFace) {}
+    record LightQuad(BakedQuad quad, boolean ambientOcclusion, @Nullable Direction flatFace) {}
     record Cell(BlockPos position, ChunkSectionLayer layer, List<BakedQuad> quads, List<LightQuad> lightQuads) {}
     record Batch(List<Cell> cells, Set<BlockPos> positions) {}
 }

@@ -31,6 +31,7 @@ import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalFieldLease;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -292,17 +293,17 @@ public final class TemporalTickEventCompatibilityGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runCompatibilityTest(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Temporal tick event compatibility"
                     .toLowerCase(Locale.ROOT));
         }

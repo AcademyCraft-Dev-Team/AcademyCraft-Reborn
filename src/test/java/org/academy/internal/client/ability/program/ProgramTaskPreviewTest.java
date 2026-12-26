@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.math.BigInteger;
@@ -92,6 +93,7 @@ class ProgramTaskPreviewTest {
         var definition = AbilityProgramDefinitions.require(category);
         var id = AcademyCraft.academy("program/accelerator/action/structure/staticize");
         var entry = definition.editorCatalog().entry(id);
+        assertNotNull(entry);
         var program = new AbilityProgram(1, UUID.randomUUID(), "legacy", category,
                 new ProgramGraph(List.of(new ProgramGraph.Node(1, id, entry.type().schemaVersion(),
                         entry.defaultConfiguration())), List.of()), ProgramEditorLayout.EMPTY);
@@ -105,6 +107,7 @@ class ProgramTaskPreviewTest {
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("meltdowner"));
         for (var id : List.of(MeltdownerProgramNodeIds.ELECTRON_BEAM, MeltdownerProgramNodeIds.MINING_BEAM)) {
             var entry = definition.editorCatalog().entry(id);
+            assertNotNull(entry);
             var graph = new ProgramGraph(List.of(
                     new ProgramGraph.Node(1, BaseAbilityProgramDefinition.entryId(definition.category()), 1, new JsonObject()),
                     new ProgramGraph.Node(2, id, entry.type().schemaVersion(), entry.defaultConfiguration())),
@@ -141,7 +144,7 @@ class ProgramTaskPreviewTest {
         var program = new AbilityProgram(1, UUID.randomUUID(), "dynamic constant", definition.category(), graph, ProgramEditorLayout.EMPTY);
         var compiled = definition.compile(program, Set.of());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(42, 100, definition.executors(), null).status());
         assertEquals(BigInteger.valueOf(42), session.variables().get("observed").value(),
                 "The real executor reads the connected override, not the stored value 3");

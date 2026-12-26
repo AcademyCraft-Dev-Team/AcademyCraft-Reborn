@@ -19,6 +19,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
@@ -47,20 +48,20 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
     }
 
     @Override
-    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+    protected void addAdditionalSaveData(@NonNull StructurePieceSerializationContext context, CompoundTag tag) {
         tag.store("origin", BlockPos.CODEC, origin);
         tag.putLong("layout_seed", seed);
     }
 
     @Override
-    public BlockPos getLocatorPosition() {
+    public @NonNull BlockPos getLocatorPosition() {
         return origin.offset(8, 1, 8);
     }
 
     @Override
     public void postProcess(
-            WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
-            BoundingBox chunkBounds, ChunkPos chunkPos, BlockPos reference
+            WorldGenLevel level, @NonNull StructureManager structures, @NonNull ChunkGenerator generator, @NonNull RandomSource random,
+            @NonNull BoundingBox chunkBounds, @NonNull ChunkPos chunkPos, @NonNull BlockPos reference
     ) {
         if (!level.getLevel().dimension().equals(Level.OVERWORLD)) return;
         var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
@@ -106,13 +107,15 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
         var result = blueprint;
         if (result != null) return result;
         synchronized (this) {
-            if (blueprint == null) {
+            result = blueprint;
+            if (result == null) {
                 var manager = level.getLevel().getStructureManager();
-                blueprint = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
+                result = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
                         module -> manager.get(module.id).map(template -> template.save(new CompoundTag())));
-                if (blueprint.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
+                blueprint = result;
+                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
             }
-            return blueprint;
+            return result;
         }
     }
 

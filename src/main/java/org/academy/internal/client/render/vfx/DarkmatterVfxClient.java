@@ -33,6 +33,7 @@ import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -47,7 +48,7 @@ public final class DarkmatterVfxClient {
     private static final StableEffectAdmission<Key> ADMISSION = new StableEffectAdmission<>(MAX_EFFECTS, 2, .85);
     private static final Map<Key, Visual> EFFECTS = new LinkedHashMap<>();
     private static final Map<Key, Pending> PENDING = new LinkedHashMap<>();
-    private static ClientLevel world;
+    private static @Nullable ClientLevel world;
     private DarkmatterVfxClient() { }
 
     public static void accept(DarkmatterVisualPacket packet) {
@@ -77,7 +78,7 @@ public final class DarkmatterVfxClient {
                 remove(victim.getKey());
             }
             try {
-                current = new Visual(packet, (LivingEntity) subject);
+                current = new Visual(world, packet, (LivingEntity) subject);
                 EFFECTS.put(key, current);
             } catch (RuntimeException failure) {
                 AcademyCraft.getLogger().error("Unable to create darkmatter surface effect", failure);
@@ -136,8 +137,8 @@ public final class DarkmatterVfxClient {
                 "repair_progress_3", "repair_progress_4", "repair_progress_5"};
         static final float[][] BODY_MIN = {{-4, 0, -2}, {-4, -8, -4}, {-3, -2, -2}, {-1, -2, -2}, {-2, 0, -2}, {-2, 0, -2}};
         static final float[][] BODY_MAX = {{4, 12, 2}, {4, 0, 4}, {1, 10, 2}, {3, 10, 2}, {2, 12, 2}, {2, 12, 2}};
-        final LivingEntity subject;
-        ActiveEffect effect;
+        final @Nullable LivingEntity subject;
+        @Nullable ActiveEffect effect;
         final EffectParameterCache params = new EffectParameterCache();
         final EffectEnvironmentSample environment = new EffectEnvironmentSample();
         final Vector3f position = new Vector3f(), viewPosition = new Vector3f(), viewDirection = new Vector3f(), sunlight = new Vector3f();
@@ -175,14 +176,14 @@ public final class DarkmatterVfxClient {
         double startedAge = Double.NaN;
         Vec3 origin;
         boolean firstPerson, posedAvailable;
-        Matrix4f[] bones;
+        Matrix4f @Nullable [] bones;
         Matrix4f modelRoot;
         float progress;
         float visualAge;
 
-        Visual(DarkmatterVisualPacket packet, LivingEntity subject) {
+        Visual(ClientLevel level, DarkmatterVisualPacket packet, @Nullable LivingEntity subject) {
             this.subject = subject;
-            level = world;
+            this.level = level;
             state = packet;
             origin = packet.position;
             suspendedTick = level.getGameTime();
@@ -453,7 +454,7 @@ public final class DarkmatterVfxClient {
             int part = Math.floorMod(index, RepairVisualTimeline.PATCH_COUNT);
             if (!repairTimeline.active(part, frameTick)) return false;
             if (firstPerson) {
-                if (part != 2 && part != 3) return false;
+                if (subject == null || (part != 2 && part != 3)) return false;
                 boolean mainPatch = (part == 2) == (subject.getMainArm() == HumanoidArm.RIGHT);
                 if (!mainPatch && subject.getOffhandItem().isEmpty()
                         && !(subject.getMainHandItem().getItem() instanceof net.minecraft.world.item.MapItem)) return false;

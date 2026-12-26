@@ -1,11 +1,12 @@
 package org.academy.internal.common.structure.physics.validation;
 
-import org.academy.internal.common.structure.physics.BodyType;
-import org.academy.internal.common.structure.physics.NativePhysicsLibrary;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsPose;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
+import org.academy.nativebridge.physics.BodyType;
+import org.academy.nativebridge.physics.NativePhysicsLibrary;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 
 import java.io.IOException;
 import java.util.List;
@@ -15,19 +16,21 @@ final class NativePhysicsSmokeChecks {
     private NativePhysicsSmokeChecks() {}
 
     static String run() throws IOException {
-        var ownerModule = NativePhysicsLibrary.class.getModule();
+        var ownerModule = NativePhysicsSmokeChecks.class.getModule();
         require(ownerModule.isNamed() && "academy".equals(ownerModule.getName()),
                 "Mod loading probe must execute its owner in the academy game module");
         String bindingModule;
         boolean bindingNativeAccess;
         double height;
         double velocity;
-        try (var library = NativePhysicsLibrary.openConfigured();
+        try (var library = NativePhysicsRuntime.openConfigured();
              var world = library.createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0))) {
             bindingModule = library.bindingModuleName();
             bindingNativeAccess = library.bindingNativeAccessEnabled();
-            require("ALL-UNNAMED".equals(bindingModule) && bindingNativeAccess,
-                    "FFM binding must run in an explicitly authorized unnamed module");
+            var nativeModule = NativePhysicsLibrary.class.getModule();
+            require(bindingModule.equals(nativeModule.isNamed() ? nativeModule.getName() : "ALL-UNNAMED")
+                            || "ALL-UNNAMED".equals(bindingModule) && bindingNativeAccess,
+                    "Unexpected native physics binding module");
             var floor = world.createBody(BodyType.FIXED, pose(0, -0.5, 0), boxes(8, 0.5, 8), 1, 0.6, 0, false);
             var falling = world.createBody(BodyType.DYNAMIC, pose(0, 4, 0), boxes(0.5, 0.5, 0.5), 1, 0.6, 0, true);
             for (int step = 0; step < 60; step++) world.step(1.0 / 120.0, 1);

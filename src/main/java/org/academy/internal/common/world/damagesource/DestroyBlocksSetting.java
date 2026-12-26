@@ -15,6 +15,7 @@ import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -67,7 +68,7 @@ public final class DestroyBlocksSetting {
     public static boolean isServerBlockDestructionAllowed(net.minecraft.world.level.Level level) {
         try {
             var server = level.getServer();
-            if (server == null || server.getAcademyCraftServer() == null) return true;
+            if (server == null || !server.hasAcademyCraftServer()) return true;
             return server.getAcademyCraftServer().getGenericConfig().general.blockDestruction;
         } catch (Throwable ignored) {
             return true;
@@ -114,7 +115,7 @@ public final class DestroyBlocksSetting {
         }
         try {
             var server = player.level().getServer();
-            if (server == null || server.getAcademyCraftServer() == null) return true;
+            if (server == null || !server.hasAcademyCraftServer()) return true;
             return SkillTuning.allowBlockDestruction(
                     server.getAcademyCraftServer().getAbilityConfig(), skill);
         } catch (Throwable ignored) {
@@ -126,7 +127,7 @@ public final class DestroyBlocksSetting {
         return skill != null && usesIndependentBlockDestructionSetting(skill.getKeyString());
     }
 
-    static boolean usesIndependentBlockDestructionSetting(String skillId) {
+    static boolean usesIndependentBlockDestructionSetting(@Nullable String skillId) {
         return skillId != null && GLOBAL_SETTING_INDEPENDENT_SKILLS.contains(skillId);
     }
 

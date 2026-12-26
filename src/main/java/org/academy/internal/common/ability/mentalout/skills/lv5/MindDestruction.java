@@ -47,6 +47,7 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -118,7 +119,7 @@ public final class MindDestruction extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -299,13 +300,13 @@ public final class MindDestruction extends Skill {
         }
 
         private static void toggleAreaMode() {
-            if (ClientUtil.hasScreen()) return;
-            areaMode = !areaMode;
+            if (ClientUtil.hasScreen()
+                    || !AbilitySystemClient.canToggleSkill(Skills.MIND_DESTRUCTION.get())) return;
             var player = net.minecraft.client.Minecraft.getInstance().player;
-            if (player != null) {
-                player.sendOverlayMessage(Component.literal(
-                        areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"));
-            }
+            if (player == null) return;
+            areaMode = !areaMode;
+            player.sendOverlayMessage(Component.literal(
+                    areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"));
         }
 
         private static void use() {
@@ -322,12 +323,12 @@ public final class MindDestruction extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -470,7 +471,7 @@ public final class MindDestruction extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
             return PacketTypes.MIND_DESTRUCTION_USE.get();
         }
     }

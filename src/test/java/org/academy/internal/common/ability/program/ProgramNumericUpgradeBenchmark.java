@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDe
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.lang.management.ManagementFactory;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramNumericUpgradeBenchmark {
     private static final Identifier CATEGORY = AcademyCraft.academy("accelerator");
     private static final int WARMUP = 32, SAMPLES = 128, BATCH = 4;
-    private static volatile Object blackhole;
+    private static volatile @Nullable Object blackhole;
 
     @Test
     void measureLegacyAndExplicitNumericGraphs() throws Exception {
@@ -83,7 +84,7 @@ class ProgramNumericUpgradeBenchmark {
 
     private static String characterize(CompiledProgram program, String kind, int size, ProgramExecutorLookup executors) {
         var calls = new int[]{0};
-        ProgramExecutorLookup counted = id -> counting(executors.find(id), calls);
+        ProgramExecutorLookup counted = id -> counting(Objects.requireNonNull(executors.find(id)), calls);
         var run = execute(program, counted, size);
         assertEquals(ProgramVmResult.Status.COMPLETED, run.result.status());
         assertEquals(size - 1, calls[0], "Each non-entry node should execute once at this exact fuel boundary");

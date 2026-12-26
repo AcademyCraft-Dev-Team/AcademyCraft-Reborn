@@ -18,15 +18,18 @@ import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramExecutionFrame;
 import org.academy.internal.common.ability.program.ProgramVm;
 import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterProgramExecutionBridgeTest {
@@ -47,16 +50,13 @@ class DarkmatterProgramExecutionBridgeTest {
                     entry.exclusiveCategory().orElseThrow());
         }
         assertEquals(Set.of(DarkmatterProgramCapabilities.DISASSEMBLE),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.DISASSEMBLE)
+                assertNode(DarkmatterProgramNodeCatalog.INSTANCE, DarkmatterProgramNodeIds.DISASSEMBLE)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(DarkmatterProgramCapabilities.DARKMATTER_CUT),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.DARKMATTER_CUT)
+                assertNode(DarkmatterProgramNodeCatalog.INSTANCE, DarkmatterProgramNodeIds.DARKMATTER_CUT)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(DarkmatterProgramCapabilities.CREATE_BEETLE),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.CREATE_BEETLE)
+                assertNode(DarkmatterProgramNodeCatalog.INSTANCE, DarkmatterProgramNodeIds.CREATE_BEETLE)
                         .scope().requiredCapabilities());
 
         var invalid = new JsonObject();
@@ -136,7 +136,7 @@ class DarkmatterProgramExecutionBridgeTest {
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = new ProgramVm.Session(compiled.program()).run(100L, 64,
+        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(100L, 64,
                 id -> id.equals(collection) ? (_, _, _) -> ProgramNodeStep.data(
                         Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, targets)))
                         : definition.executors().find(id), new ProgramExecutionFrame(transaction, runtime));
@@ -214,12 +214,12 @@ class DarkmatterProgramExecutionBridgeTest {
         private List<ProgramFactor> disassemblyTargets = List.of();
 
         @Override
-        public Object caster() {
+        public @NonNull Object caster() {
             return "caster";
         }
 
         @Override
-        public Optional<Object> lookTarget() {
+        public @NonNull Optional<Object> lookTarget() {
             return Optional.of("look_target");
         }
 
@@ -255,24 +255,24 @@ class DarkmatterProgramExecutionBridgeTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+        public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
             return List.of("first", "second", "third");
         }
 
         @Override
-        public Optional<ProgramBlockPosition> raycastBlock(
-                ProgramWorldPosition origin,
-                ProgramDirection direction,
+        public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+                @NonNull ProgramWorldPosition origin,
+                @NonNull ProgramDirection direction,
                 double maximumDistance
         ) {
             return Optional.empty();

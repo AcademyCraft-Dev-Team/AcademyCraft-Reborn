@@ -7,8 +7,9 @@ import net.minecraft.core.BlockPos;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureCapturePhysics;
 import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.structure.physics.NativePhysicsArtifact;
+import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Locale;
@@ -36,7 +37,7 @@ public final class StructurePhysics {
             case SABLE -> Optional.empty();
             case NATIVE -> {
                 try {
-                    NativePhysicsArtifact.configured();
+                    NativePhysicsRuntime.configuredArtifact();
                     yield Optional.empty();
                 } catch (IOException | RuntimeException unavailable) {
                     yield Optional.of("native_physics_unavailable:" + unavailable.getMessage());
@@ -147,7 +148,7 @@ public final class StructurePhysics {
         }
     }
 
-    private static AABB publishedBounds(ServerLevel host, StructureHandle handle) {
+    private static @Nullable AABB publishedBounds(ServerLevel host, StructureHandle handle) {
         var origin = handle.pose().worldOrigin();
         AABB occupied = null;
         for (var projection : host.getEntitiesOfClass(NativeStructureProjectionEntity.class,
@@ -158,7 +159,7 @@ public final class StructurePhysics {
         return occupied;
     }
 
-    private static AABB requireAdoptableCohort(ServerLevel host, NativeStructureRuntime runtime,
+    private static @Nullable AABB requireAdoptableCohort(ServerLevel host, NativeStructureRuntime runtime,
                                                StructurePhysicsRegion region) {
         if (region.status() != StructurePhysicsRegion.Status.READY
                 && !List.of("awaiting_saved_geometry", "awaiting_geometry", "awaiting_rebound_geometry")
@@ -168,7 +169,7 @@ public final class StructurePhysics {
         AABB required = null;
         for (var member : runtime.savedPhysicsEntries(host, region.id())) {
             var handle = runtime.resolve(member.reference()).orElse(null);
-            if (!member.active() || member.quarantined() || !member.physicsAttachment().resumeAllowed()
+            if (!member.active() || member.quarantined() || !member.requirePhysicsAttachment().resumeAllowed()
                     || handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
                 throw new IllegalStateException("The overlapping physics region has an unavailable saved member");
             }
@@ -180,7 +181,7 @@ public final class StructurePhysics {
     }
 
     /** Reuses existing slack, moving bounds only as far as all current bodies require. */
-    static AABB adoptionBounds(AABB previous, AABB required) {
+    static @Nullable AABB adoptionBounds(AABB previous, AABB required) {
         if (required.getXsize() > MAX_REGION_AXIS || required.getYsize() > MAX_REGION_AXIS
                 || required.getZsize() > MAX_REGION_AXIS) return null;
         double x = Math.max(previous.getXsize(), required.getXsize());
@@ -203,8 +204,8 @@ public final class StructurePhysics {
      * does not capture host blocks, attach structures automatically, or provide entity transport.
      *
      * <p>The solver resolves an explicit {@code academy.nativePhysics.library} / manifest pair,
-     * a game-directory deployment, or the project's signed in-JAR artifact. JDK 25 permits the
-     * FFM calls with a warning; set {@code -Dacademy.nativePhysics.requireNativeAccess=true} to
+     * a game-directory deployment, or the project's bundled JNI artifact. External libraries
+     * use the C ABI via FFM. Set {@code -Dacademy.nativePhysics.requireNativeAccess=true} to
      * enforce {@code --enable-native-access=ALL-UNNAMED}. Missing or invalid artifacts fail
      * explicitly, without another backend or simulated-success fallback.</p>
      *

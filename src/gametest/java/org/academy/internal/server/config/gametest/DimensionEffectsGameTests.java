@@ -38,9 +38,11 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.config.DimensionEffectsConfig;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -121,13 +123,13 @@ public final class DimensionEffectsGameTests {
             config.blockDestruction.blacklist = Set.of(Level.NETHER.identifier().toString());
             var nether = level.getServer().getLevel(Level.NETHER);
             helper.assertTrue(nether != null, "Nether level must be present");
-            helper.assertTrue(AbilityEffectPolicy.blockDestruction(nether) == AbilityEffectPolicy.Decision.DENY,
+            helper.assertTrue(AbilityEffectPolicy.blockDestruction(Objects.requireNonNull(nether)) == AbilityEffectPolicy.Decision.DENY,
                     "Simultaneous white and black lists must distinguish levels on the same server");
             helper.assertTrue(AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.ALLOW,
                     "Adding a blacklist must not suppress other whitelisted dimensions");
             var endLevel = level.getServer().getLevel(Level.END);
             helper.assertTrue(endLevel != null, "End level must be present");
-            helper.assertTrue(AbilityEffectPolicy.pvp(endLevel) == AbilityEffectPolicy.Decision.DEFAULT
+            helper.assertTrue(AbilityEffectPolicy.pvp(Objects.requireNonNull(endLevel)) == AbilityEffectPolicy.Decision.DEFAULT
                             && AbilityEffectPolicy.blockDestruction(endLevel) == AbilityEffectPolicy.Decision.DEFAULT,
                     "Dimensions outside both lists must remain player-controlled");
             var remoteProfile = new GameProfile(UUID.randomUUID(), "policy-remote");
@@ -241,17 +243,17 @@ public final class DimensionEffectsGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             verify(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Server dimension effect authority");
         }
     }

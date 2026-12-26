@@ -28,6 +28,7 @@ import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.common.network.ControlTerminalPackets.*;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.terminal.ControlTerminal;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Optional;
@@ -115,8 +116,8 @@ public final class TemporalTerminalGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Terminal rewind controls"); }
+        @Override public void run(@NonNull GameTestHelper helper) { verify(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Terminal rewind controls"); }
     }
 }

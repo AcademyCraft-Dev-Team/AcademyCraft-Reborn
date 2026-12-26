@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.sublevel.*;
@@ -69,7 +69,10 @@ public final class StructureFractureSmoke {
                     check(player.level().getBlockState(origin.east(x)).isAir(), "occupied fixture site");
                     player.level().setBlock(origin.east(x), (x == 3 ? Blocks.CHEST : Blocks.IRON_BLOCK).defaultBlockState(), 3);
                 }
-                ((ChestBlockEntity) player.level().getBlockEntity(origin.east(3))).setItem(0, new ItemStack(Items.DIAMOND, 3));
+                if (!(player.level().getBlockEntity(origin.east(3)) instanceof ChestBlockEntity container)) {
+                    throw new IllegalStateException("Missing fixture chest");
+                }
+                container.setItem(0, new ItemStack(Items.DIAMOND, 3));
                 parent = SubLevelCaptureService.capture(player.level(), runtime,
                         List.of(origin, origin.east(), origin.east(2), origin.east(3))).id();
                 var body = runtime.get(parent).orElseThrow();

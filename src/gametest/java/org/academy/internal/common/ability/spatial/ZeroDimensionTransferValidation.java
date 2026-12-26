@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -34,6 +35,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Shared real-world exercise for the filtered GameTest and opt-in integrated-client smoke. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -78,7 +81,7 @@ public final class ZeroDimensionTransferValidation {
                 AcademyCraft.academy("transfer_permanent"), -1, 13);
         var timed = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(target,
                 AcademyCraft.academy("transfer_timed"), 1200, 13);
-        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_ABSORPTION).setBaseValue(20);
+        requireAttribute(target, Attributes.MAX_ABSORPTION).setBaseValue(20);
         target.setAbsorptionAmount(10);
         var shield = org.academy.api.server.entity.ShieldSuppressionService.acquireCommitted(target,
                 AcademyCraft.academy("transfer_shield"), -1, 4);

@@ -37,6 +37,7 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -213,17 +214,17 @@ public final class MisakaFriendlyFireGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             MisakaFriendlyFireGameTests.run(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Misaka sister skill friendly-fire protection");
         }
     }

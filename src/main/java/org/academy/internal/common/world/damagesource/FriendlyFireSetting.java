@@ -17,6 +17,7 @@ import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -54,7 +55,7 @@ public final class FriendlyFireSetting {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    public static boolean shouldPrevent(Player attacker, LivingEntity target) {
+    public static boolean shouldPrevent(@Nullable Player attacker, LivingEntity target) {
         if (attacker == null || target == null) return false;
         if (PvpSetting.shouldPrevent(attacker, target)) return true;
         if (isFriendlyFireEnabled(attacker)) return false;
@@ -78,19 +79,19 @@ public final class FriendlyFireSetting {
         return false;
     }
 
-    static UUID getOwnerUuid(Entity entity) {
+    static @Nullable UUID getOwnerUuid(Entity entity) {
         var value = invoke(entity, "getOwnerUUID");
         if (value instanceof UUID uuid) return uuid;
         var owner = getOwnerEntity(entity);
         return owner == null ? null : owner.getUUID();
     }
 
-    static Entity getOwnerEntity(Entity entity) {
+    static @Nullable Entity getOwnerEntity(@Nullable Entity entity) {
         var value = invoke(entity, "getOwner");
         return value instanceof Entity owner ? owner : null;
     }
 
-    private static Object invoke(Entity entity, String name) {
+    private static @Nullable Object invoke(@Nullable Entity entity, String name) {
         if (entity == null) return null;
         try {
             var method = entity.getClass().getMethod(name);

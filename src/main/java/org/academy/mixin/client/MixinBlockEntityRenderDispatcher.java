@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.time.TemporalBlockEntityPresentation;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -27,7 +28,7 @@ public abstract class MixinBlockEntityRenderDispatcher {
             float partialTick,
             ModelFeatureRenderer.CrumblingOverlay crumblingOverlay,
             boolean force,
-            CallbackInfoReturnable<S> cir
+            CallbackInfoReturnable<@Nullable S> cir
     ) {
         if (WideAreaInterferenceClientState.isBlockHidden(blockEntity.getBlockPos())) {
             cir.setReturnValue(null);

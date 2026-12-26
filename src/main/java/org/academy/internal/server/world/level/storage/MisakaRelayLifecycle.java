@@ -62,7 +62,7 @@ final class MisakaRelayLifecycle {
         return true;
     }
 
-    boolean retargetNetwork(MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
+    boolean retargetNetwork(@Nullable MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
         var entry = registry.get(satelliteId);
         if (entry == null || newNetworkId == null || !entry.phase.isActive()) {
             return false;
@@ -89,7 +89,7 @@ final class MisakaRelayLifecycle {
      * Coverage network is unchanged; orbit anchor moves to the new tower.
      */
     boolean rebindLaser(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID satelliteId,
             BlockPos newLaserPos,
             ResourceKey<Level> newLaserDimension
@@ -126,7 +126,7 @@ final class MisakaRelayLifecycle {
      * Launch ascent finished: satellite has reached its scheduled orbit slot.
      * Orbit phase is registry-only — discard any cosmetic launch entity.
      */
-    void completeLaunch(MinecraftServer server, UUID satelliteId) {
+    void completeLaunch(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || entry.phase != MisakaRelayEntry.Phase.LAUNCHING) {
             return;
@@ -144,7 +144,7 @@ final class MisakaRelayLifecycle {
      * Satellite's bound energy laser tower was destroyed: clear laser ownership and drop into the
      * normal unpowered countdown ({@code misakaRelayCrashTicks}). Stay in orbit until rebound or timeout crash.
      */
-    void unbindLaser(MinecraftServer server, UUID satelliteId) {
+    void unbindLaser(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || !entry.laserBound) {
             return;
@@ -173,7 +173,7 @@ final class MisakaRelayLifecycle {
      * cosmetic crash entity. Laser ownership must not wait for ground impact — the pad can relaunch
      * while the old satellite is still falling.
      */
-    void beginCrash(MinecraftServer server, UUID satelliteId) {
+    void beginCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || entry.phase == MisakaRelayEntry.Phase.CRASHING) {
             return;
@@ -204,7 +204,7 @@ final class MisakaRelayLifecycle {
         }
     }
 
-    void completeCrash(MinecraftServer server, UUID satelliteId) {
+    void completeCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null) {
             return;
@@ -225,14 +225,14 @@ final class MisakaRelayLifecycle {
         }
     }
 
-    void onLaserRemoved(MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
+    void onLaserRemoved(@Nullable MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
         UUID id = registry.laserOwner.get(MisakaRelayRegistry.laserKey(laserDim, laserPos));
         if (id != null) {
             unbindLaser(server, id);
         }
     }
 
-    void moveOrbitAnchor(MinecraftServer server, MisakaRelayEntry entry) {
+    void moveOrbitAnchor(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
         if (server == null) {
             return;
         }
@@ -249,7 +249,7 @@ final class MisakaRelayLifecycle {
         entity.setOrbitAnchor(entry.laserPos.getX() + 0.5, orbitY, entry.laserPos.getZ() + 0.5);
     }
 
-    void tryRespawnMissing(MinecraftServer server) {
+    void tryRespawnMissing(@Nullable MinecraftServer server) {
         var failedRespawns = new ArrayList<UUID>();
         for (var entry : registry.byId.values()) {
             if (entry.phase == MisakaRelayEntry.Phase.ORBIT) {
@@ -324,7 +324,7 @@ final class MisakaRelayLifecycle {
         registry.markPersistentDirty();
     }
 
-    @Nullable RelaySatelliteEntity spawnCrashEntity(MinecraftServer server, MisakaRelayEntry entry) {
+    @Nullable RelaySatelliteEntity spawnCrashEntity(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
         if (server == null) {
             return null;
         }
@@ -374,7 +374,7 @@ final class MisakaRelayLifecycle {
         return new Vec3(entry.laserPos.getX() + 0.5, startY, entry.laserPos.getZ() + 0.5);
     }
 
-    static @Nullable RelaySatelliteEntity findEntity(MinecraftServer server, MisakaRelayEntry entry) {
+    static @Nullable RelaySatelliteEntity findEntity(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
         if (server == null || entry.entityUuid == null) {
             return null;
         }

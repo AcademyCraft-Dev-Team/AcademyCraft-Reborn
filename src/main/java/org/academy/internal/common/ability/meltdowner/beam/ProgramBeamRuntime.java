@@ -171,7 +171,7 @@ public final class ProgramBeamRuntime {
             return true;
         }
 
-        SkillVfxState.Beam snapshot(int charge, ResolvedLinearAttack attack) {
+        SkillVfxState.Beam snapshot(int charge, @Nullable ResolvedLinearAttack attack) {
             var direction = path.direction();
             float pitch = (float) Math.toDegrees(-Math.atan2(direction.y, direction.horizontalDistance()));
             float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));

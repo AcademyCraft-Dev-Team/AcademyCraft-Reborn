@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class DeathCallbackDispatcherTransformerTest {
     @Test
@@ -23,6 +24,7 @@ class DeathCallbackDispatcherTransformerTest {
         var name = Type.getInternalName(DispatchLoops.class);
         byte[] bytes;
         try (var input = DispatchLoops.class.getResourceAsStream("/" + name + ".class")) {
+            assertNotNull(input);
             bytes = input.readAllBytes();
         }
         var targets = new HashSet<String>();

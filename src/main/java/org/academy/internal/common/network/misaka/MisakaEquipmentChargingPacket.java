@@ -5,6 +5,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaEquipmentCharging;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -48,7 +49,7 @@ public final class MisakaEquipmentChargingPacket extends Packet<ServerGamePacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, MisakaEquipmentChargingPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, MisakaEquipmentChargingPacket> getPacketType() {
         return PacketTypes.MISAKA_EQUIPMENT_CHARGING.get();
     }
 

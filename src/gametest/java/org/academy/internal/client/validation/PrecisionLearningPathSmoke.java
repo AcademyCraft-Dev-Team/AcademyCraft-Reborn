@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -588,21 +589,21 @@ public final class PrecisionLearningPathSmoke {
             this.capabilities = capabilities;
         }
 
-        @Override public Component title() { return Component.literal("Precision B / " + SCENES.get(index).name()); }
+        @Override public @NonNull Component title() { return Component.literal("Precision B / " + SCENES.get(index).name()); }
         @Override public int slotCount() { return 1; }
         @Override public int selectedSlot() { return 0; }
         @Override public long revision() { return 0; }
-        @Override public AbilityProgram editableProgram(int slot) { return draft; }
-        @Override public AbilityProgram emptyProgram(int slot) { return draft; }
+        @Override public @NonNull AbilityProgram editableProgram(int slot) { return draft; }
+        @Override public @NonNull AbilityProgram emptyProgram(int slot) { return draft; }
         @Override public AbilityProgram restoredProgram(int slot) { return null; }
-        @Override public Set<Identifier> capabilities() { return capabilities; }
-        @Override public void updateLocalProgram(int slot, AbilityProgram value) { draft = value; }
+        @Override public @NonNull Set<Identifier> capabilities() { return capabilities; }
+        @Override public void updateLocalProgram(int slot, @NonNull AbilityProgram value) { draft = value; }
         @Override public void selectSlot(int slot) { check(slot == 0, "unexpected slot selection"); }
         @Override public void saveProgram(int slot, AbilityProgram value, long revision) {
             saveAttempts++;
             throw new IllegalStateException("save forbidden in learning-path fixture");
         }
-        @Override public void closed(ModularProgramScreen value) {}
+        @Override public void closed(@NonNull ModularProgramScreen value) {}
         @Override public boolean showStarter() { return false; }
         @Override public void dismissStarterForWorld() { throw new IllegalStateException("preference packets forbidden in fixture"); }
     }

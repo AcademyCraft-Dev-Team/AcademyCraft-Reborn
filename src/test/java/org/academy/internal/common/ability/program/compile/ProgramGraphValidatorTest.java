@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -193,7 +194,7 @@ class ProgramGraphValidatorTest {
     ) {
         return new ProgramNodeType<>() {
             @Override
-            public Codec<Unit> configurationCodec() {
+            public @NonNull Codec<Unit> configurationCodec() {
                 return MapCodec.unit(Unit.INSTANCE).codec();
             }
 
@@ -203,24 +204,24 @@ class ProgramGraphValidatorTest {
             }
 
             @Override
-            public ProgramNodeSchema schema(Unit configuration) {
+            public @NonNull ProgramNodeSchema schema(@NonNull Unit configuration) {
                 return schema;
             }
 
             @Override
-            public ProgramNodeRole role() {
+            public @NonNull ProgramNodeRole role() {
                 return role;
             }
 
             @Override
-            public ProgramNodePurity purity() {
+            public @NonNull ProgramNodePurity purity() {
                 return role == ProgramNodeRole.ACTION
                         ? ProgramNodePurity.ACTION
                         : ProgramNodePurity.PURE;
             }
 
             @Override
-            public ProgramNodeScope scope() {
+            public @NonNull ProgramNodeScope scope() {
                 return scope;
             }
         };

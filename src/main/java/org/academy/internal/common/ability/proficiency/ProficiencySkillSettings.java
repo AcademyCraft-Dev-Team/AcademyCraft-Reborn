@@ -11,6 +11,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -38,7 +39,7 @@ public final class ProficiencySkillSettings {
     private ProficiencySkillSettings() {
     }
 
-    public static boolean isEnabled(Player player, String option) {
+    public static boolean isEnabled(@Nullable Player player, String option) {
         if (player == null || !ALLOWED_OPTIONS.contains(option)) return false;
         return player.getData(AttachmentTypes.SKILL_PROFICIENCY_OPTIONS.get())
                 .getOrDefault(option, true);
@@ -55,7 +56,7 @@ public final class ProficiencySkillSettings {
         }
     }
 
-    public static int getMode(Player player, String option) {
+    public static int getMode(@Nullable Player player, String option) {
         if (player == null || !MAX_MODE_VALUES.containsKey(option)) return 0;
         return sanitizeMode(option, player.getData(AttachmentTypes.SKILL_PROFICIENCY_MODES.get())
                 .getOrDefault(option, 0));

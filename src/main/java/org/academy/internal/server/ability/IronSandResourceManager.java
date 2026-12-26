@@ -22,6 +22,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.migration.ElectromasterSkillMigration;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -140,7 +141,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
     }
 
     public boolean tryCast(ServerPlayer player, Skill skill, float cpCost, float massCost,
-                           int iterationTicks, String stackGroup, int stackLimit) {
+                           int iterationTicks, @Nullable String stackGroup, int stackLimit) {
         if (!available(player)) return false;
         reconcileCapacity(player);
         if (!cpManager.tryOccupationAndConsumeMP(player, cpCost, massCost, skill,

@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URL;
 import java.security.ProtectionDomain;
@@ -28,8 +29,8 @@ public abstract class SkillData {
     @SerializedName("enabled")
     private boolean enabled = true;
     private transient boolean legacyProgress;
-    private transient Class<?> activationOwner;
-    private transient Consumer<Boolean> activationStateListener;
+    private transient @Nullable Class<?> activationOwner;
+    private transient @Nullable Consumer<Boolean> activationStateListener;
 
     public SkillData() {
         proficiency = 0;
@@ -180,13 +181,13 @@ public abstract class SkillData {
                                 || !frame.getMethodName().equals(entryMethod))
                         .skip(1)
                         .map(StackWalker.StackFrame::getDeclaringClass)
-                        .findFirst()
-                        .orElse(null));
+                        .findFirst())
+                .orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class)
                 || sameStateCodeSource(caller, owner);
     }
 
-    private static boolean sameStateCodeSource(Class<?> left, Class<?> right) {
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, Class<?> right) {
         if (left == null || right == null) return false;
         var leftDomain = stateProtectionDomain(left);
         var rightDomain = stateProtectionDomain(right);
@@ -196,7 +197,7 @@ public abstract class SkillData {
         return leftLocation != null && leftLocation.equals(rightLocation);
     }
 
-    private static ProtectionDomain stateProtectionDomain(Class<?> type) {
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
         try {
             return type.getProtectionDomain();
         } catch (SecurityException ignored) {
@@ -204,7 +205,7 @@ public abstract class SkillData {
         }
     }
 
-    private static URL stateCodeSourceLocation(ProtectionDomain domain) {
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
         return domain == null || domain.getCodeSource() == null
                 ? null : domain.getCodeSource().getLocation();
     }

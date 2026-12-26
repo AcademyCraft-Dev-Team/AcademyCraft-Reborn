@@ -2,6 +2,7 @@ package org.academy.api.common.ability.electromaster;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** Entity-independent motion profiles for magnetic anchoring and terrain-following flight. */
 public final class MagneticMovement {
@@ -40,7 +41,7 @@ public final class MagneticMovement {
      * Rising is clamped more generously than falling: ground coming up into the mover is what must not be
      * clipped through, while an unsupported drop is allowed to be slow.</p>
      */
-    public static double hoverVertical(double input, double clearance, LevitationTuning tuning) {
+    public static double hoverVertical(double input, double clearance, @Nullable LevitationTuning tuning) {
         return hoverVertical(input, clearance, Double.POSITIVE_INFINITY, tuning);
     }
 
@@ -52,7 +53,7 @@ public final class MagneticMovement {
      * at a steady ceiling. Pass the field reach so the model only requests what is reachable.</p>
      */
     public static double hoverVertical(double input, double clearance, double maxClearance,
-                                       LevitationTuning tuning) {
+                                       @Nullable LevitationTuning tuning) {
         if (!Double.isFinite(input) || !Double.isFinite(clearance) || tuning == null) return 0.0;
         var ceiling = Double.isFinite(maxClearance) && maxClearance >= MIN_CLEARANCE
                 ? maxClearance : Double.POSITIVE_INFINITY;

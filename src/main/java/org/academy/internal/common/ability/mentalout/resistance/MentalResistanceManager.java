@@ -23,6 +23,7 @@ import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRun
 import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -104,7 +105,7 @@ public final class MentalResistanceManager {
                     && subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE);
         })) {
             var subject = findSubject(server, subjectId);
-            if (subject != null) breakFreeAutomatically(subject);
+            if (subject != null) breakFreeAutomatically(server, subject);
         }
         for (var challenge : List.copyOf(CHALLENGES.values())) {
             challenge.exposures.entrySet().removeIf(entry -> entry.getValue().lastSeenTick < now);
@@ -254,16 +255,15 @@ public final class MentalResistanceManager {
         }
     }
 
-    private static LivingEntity findSubject(MinecraftServer server, UUID subjectId) {
+    private static @Nullable LivingEntity findSubject(MinecraftServer server, UUID subjectId) {
         for (var level : server.getAllLevels()) {
             if (level.getEntity(subjectId) instanceof LivingEntity subject) return subject;
         }
         return null;
     }
 
-    private static void breakFreeAutomatically(LivingEntity subject) {
+    private static void breakFreeAutomatically(MinecraftServer server, LivingEntity subject) {
         var id = subject.getUUID();
-        var server = subject.level().getServer();
         if (subject instanceof ServerPlayer player) {
             CHALLENGES.remove(id);
             PlayerControlSessionManager.breakFree(player);

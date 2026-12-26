@@ -86,7 +86,9 @@ class MaterialGridTest {
         assertNotNull(grid.sweptShape(new Vec3(.24,.24,.24)).clip(a,b,BlockPos.ZERO));
         var block = grid.sweptBlockShape(new Vec3(.03,.03,.03));
         assertNull(block.clip(a,b,BlockPos.ZERO));
-        assertEquals(0,block.clip(a.add(.32,0,0),b.add(.32,0,0),BlockPos.ZERO).getLocation().z,1e-8);
+        var hit = block.clip(a.add(.32,0,0),b.add(.32,0,0),BlockPos.ZERO);
+        assertNotNull(hit);
+        assertEquals(0,hit.getLocation().z,1e-8);
         assertSame(grid, grid.carve(a,b,3/16.,MaterialGrid.UNIT));
         assertEquals(1,grid.components().size());
         var restored = MaterialGrid.CODEC.parse(JsonOps.INSTANCE,MaterialGrid.CODEC.encodeStart(JsonOps.INSTANCE,grid)

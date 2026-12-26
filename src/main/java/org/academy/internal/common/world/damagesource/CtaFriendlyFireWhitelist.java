@@ -54,7 +54,7 @@ public final class CtaFriendlyFireWhitelist {
     private static List<String> getList(Entity entity) {
         try {
             var server = entity.level().getServer();
-            if (server == null || server.getAcademyCraftServer() == null) return DEFAULT;
+            if (server == null || !server.hasAcademyCraftServer()) return DEFAULT;
             var configured = server.getAcademyCraftServer().getGenericConfig().friendlyFire.ctaWhitelist;
             return configured == null ? DEFAULT : configured;
         } catch (Throwable ignored) {

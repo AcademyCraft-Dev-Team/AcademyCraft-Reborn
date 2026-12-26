@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -131,7 +132,7 @@ public final class AbilityProgramDefinition {
         executors = ProgramExecutorLookup.firstOf(Map.copyOf(factorExecutors)::get, originalExecutors);
     }
 
-    private static boolean hasEditorType(ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
+    private static boolean hasEditorType(@Nullable ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
         if (editor instanceof ProgramGroupAction<?> group) return hasEditorType(group.original(), declared);
         return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
     }

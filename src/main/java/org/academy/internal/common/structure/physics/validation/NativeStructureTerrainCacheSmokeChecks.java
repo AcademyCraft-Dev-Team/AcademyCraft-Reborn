@@ -5,11 +5,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsGeometry;
 import org.academy.internal.common.structure.physics.NativeStructureTerrainCache;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsVector;
 
 import java.util.HashMap;
 import java.util.List;

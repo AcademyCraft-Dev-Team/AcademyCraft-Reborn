@@ -2,6 +2,7 @@ package org.academy.api.server.ability;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -36,7 +37,7 @@ public final class AbilityCpAccount implements AbilityResourceAccount {
     public double current() { return Math.max(0, capacity - occupations.stream().mapToDouble(Occupation::amount).sum()); }
 
     /** Null means rejected. -1 is a permanent reservation; all other durations must be positive. */
-    public String reserve(double amount, int ticks) {
+    public @Nullable String reserve(double amount, int ticks) {
         if (!Double.isFinite(amount) || amount < 0 || (ticks != -1 && ticks <= 0) || amount > current()) return null;
         String token = UUID.randomUUID().toString();
         occupations.add(new Occupation(token, amount, ticks));
@@ -60,7 +61,7 @@ public final class AbilityCpAccount implements AbilityResourceAccount {
 
     public boolean tryConsume(double amount) { return reserve(amount, 20) != null; }
     @Override
-    public Debit debit(double amount) {
+    public @Nullable Debit debit(double amount) {
         var token = reserve(amount, 20);
         if (token == null) return null;
         return new Debit() {

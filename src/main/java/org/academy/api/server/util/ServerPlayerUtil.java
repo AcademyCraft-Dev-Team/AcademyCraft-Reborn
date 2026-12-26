@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import org.academy.api.common.vanilla.OpenScreenPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.packet.S2CPacket;
 
 import java.util.function.Consumer;
@@ -15,7 +16,9 @@ public final class ServerPlayerUtil {
     private ServerPlayerUtil() {
     }
 
-    public static void openMenuScreen(ServerPlayer serverPlayer, MenuProvider menuProvider, String screenName, Consumer<FriendlyByteBuf> payloadWriter) {
+    public static void openMenuScreen(ServerPlayer serverPlayer, @Nullable MenuProvider menuProvider,
+                                      String screenName, Consumer<FriendlyByteBuf> payloadWriter) {
+        if (menuProvider == null) return;
         if (serverPlayer.containerMenu != serverPlayer.inventoryMenu) {
             serverPlayer.closeContainer();
         }

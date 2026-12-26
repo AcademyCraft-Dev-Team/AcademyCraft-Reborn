@@ -6,6 +6,9 @@ import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
@@ -133,7 +136,7 @@ public final class NativeStructureMultiplayerClientSmoke {
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_MULTIPLAYER_CLIENT_PHASE role={} phase={}", role, phase);
         }
         require(++age < 2200, "Client phase deadline: " + phase);
-        var projection = projection(mc);
+        var projection = projection(mc.level);
         if ((phase == Phase.MINE || phase == Phase.RACE) && age % 20 == 0) {
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_MULTIPLAYER_MINING_CLIENT phase={} age={} role={} status={} stage={} request={} active={} hasFocus={} mouseGrabbed={} sent={} selected={} remoteCracks={}",
                     phase, age, role, NativeStructureMiningClient.currentStatus(), NativeStructureMiningClient.currentStage(),
@@ -225,7 +228,7 @@ public final class NativeStructureMultiplayerClientSmoke {
                 }
                 var picked = aim(mc, projection, SUPPORT, 2);
                 if (picked == null) return;
-                sync(mc);
+                sync(mc.getConnection(), mc.player);
                 if (!sent) {
                     raceHit = picked.structureHit(); raceAge = 0;
                     MisakaNetworkClient.send(new NativeStructureMinePacket(NativeStructureMinePacket.Action.START, RACE_REQUEST, raceHit));
@@ -340,22 +343,27 @@ public final class NativeStructureMultiplayerClientSmoke {
 
     private static NativeStructureRaycast.Hit aim(Minecraft mc, NativeStructureProjectionEntity projection, BlockPos target, int slot) {
         if (mc.gui.screen() != null) return null;
-        mc.player.getInventory().setSelectedSlot(slot);
+        var player = mc.player;
+        require(player != null, "Missing player while aiming at a structure");
+        player.getInventory().setSelectedSlot(slot);
         var point = projection.renderPose(1).localToWorldPoint(new Vec3(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.999));
-        var direction = point.subtract(mc.player.getEyePosition());
-        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-direction.x, direction.z)));
-        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(direction.y, Math.hypot(direction.x, direction.z))));
-        var picked = NativeStructureRaycast.pick(mc.player, mc.player.blockInteractionRange(), 1).orElse(null);
+        var direction = point.subtract(player.getEyePosition());
+        player.setYRot((float) Math.toDegrees(Math.atan2(-direction.x, direction.z)));
+        player.setXRot((float) -Math.toDegrees(Math.atan2(direction.y, Math.hypot(direction.x, direction.z))));
+        var picked = NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1).orElse(null);
         return picked != null && picked.reference().id().toString().equals(reference) && picked.localPosition().equals(target) ? picked : null;
     }
-    private static void sync(Minecraft mc) {
-        mc.getConnection().send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
-        mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(mc.player.getYRot(), mc.player.getXRot(),
-                mc.player.onGround(), mc.player.horizontalCollision));
+    private static void sync(ClientPacketListener connection, LocalPlayer player) {
+        connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
+        connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
+                player.onGround(), player.horizontalCollision));
     }
     private static void click(Minecraft mc, ChestMenu menu, int slot, int button, ContainerInput input) {
-        require(mc.gameMode != null, "Missing real client game mode");
-        mc.gameMode.handleContainerInput(menu.containerId, slot, button, input, mc.player);
+        var gameMode = mc.gameMode;
+        var player = mc.player;
+        if (gameMode == null) throw new IllegalStateException("Missing real client game mode");
+        if (player == null) throw new IllegalStateException("Missing player for container input");
+        gameMode.handleContainerInput(menu.containerId, slot, button, input, player);
     }
     private static void releaseMining(Minecraft mc) {
         mc.options.keyAttack.setDown(false);
@@ -384,9 +392,9 @@ public final class NativeStructureMultiplayerClientSmoke {
         lastPhaseSequence = sequence; lastPhaseRecord = values;
         return values;
     }
-    private static NativeStructureProjectionEntity projection(Minecraft mc) {
+    private static NativeStructureProjectionEntity projection(ClientLevel level) {
         NativeStructureProjectionEntity found = null;
-        for (var entity : mc.level.entitiesForRendering()) if (entity instanceof NativeStructureProjectionEntity candidate
+        for (var entity : level.entitiesForRendering()) if (entity instanceof NativeStructureProjectionEntity candidate
                 && candidate.viewState().reference().id().toString().equals(reference)) {
             require(found == null, "Duplicate structure projection"); found = candidate;
         }

@@ -24,6 +24,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
@@ -114,17 +115,17 @@ public final class NativeStructureMiningPolicyGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             verify(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Native structure iron mining policy regression");
         }
     }

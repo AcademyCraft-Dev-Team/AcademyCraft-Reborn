@@ -1,8 +1,10 @@
 package org.academy.api.common.vfx;
 
+import org.jspecify.annotations.Nullable;
+
 /** Tick-based staggered sampling, independent of FPS and invalidated by scope or position changes. */
 public final class EffectUpdateCadence {
-    private Object scope;
+    private @Nullable Object scope;
     private long lastTick = Long.MIN_VALUE, nextTick = Long.MIN_VALUE, sampleKey;
     private int period;
     private boolean dirty = true;

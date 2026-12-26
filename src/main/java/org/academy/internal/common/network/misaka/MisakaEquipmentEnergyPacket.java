@@ -9,6 +9,7 @@ import org.academy.api.server.wireless.EquipmentEnergy;
 import org.academy.api.server.wireless.SatelliteEnergyService;
 import org.academy.internal.client.misaka.MisakaEquipmentEnergyClient;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
@@ -112,7 +113,7 @@ public final class MisakaEquipmentEnergyPacket extends Packet<ClientPacketListen
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaEquipmentEnergyPacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaEquipmentEnergyPacket> getPacketType() {
         return PacketTypes.MISAKA_EQUIPMENT_ENERGY.get();
     }
 

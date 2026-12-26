@@ -18,7 +18,10 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureGridRestoration;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.structure.transaction.SubLevelCaptureTarget;
 import org.academy.internal.common.sublevel.*;
+import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -104,14 +107,20 @@ public final class LocalStructureRestorationBatch {
         var job = JOBS.get(server);
         if (job == null || !job.running) return;
         try {
-            if (job.current == null) {
+            var current = job.current;
+            boolean starting = current == null;
+            if (current == null) {
                 if (job.queue.isEmpty()) { finish(job); return; }
-                job.current = job.queue.removeFirst();
+                current = job.queue.removeFirst();
+                job.current = current;
                 job.started = server.getTickCount();
-                job.host = server.getLevel(ResourceKey.create(Registries.DIMENSION, job.current.dimension()));
-                if (job.host == null) { retain(job, "host_dimension_unavailable"); return; }
-                var runtime = SubLevelServer.runtime(job.host).orElse(null);
-                var id = new SubLevelId(job.current.id());
+                job.host = server.getLevel(ResourceKey.create(Registries.DIMENSION, current.dimension()));
+            }
+            var host = job.host;
+            if (host == null) { retain(job, "host_dimension_unavailable"); return; }
+            if (starting) {
+                var runtime = SubLevelServer.runtime(host).orElse(null);
+                var id = new SubLevelId(current.id());
                 var body = runtime == null ? null : runtime.get(id).orElse(null);
                 if (body == null) {
                     if (runtime != null && !runtime.hasPersisted(id)) absent(job);
@@ -119,8 +128,7 @@ public final class LocalStructureRestorationBatch {
                     return;
                 }
                 var image = runtime.view(id).cells();
-                if (new org.academy.internal.common.structure.transaction.SubLevelCaptureTarget(server)
-                        .restorationCells(job.current).isEmpty()) {
+                if (new SubLevelCaptureTarget(server).restorationCells(current).isEmpty()) {
                     retain(job, "unsupported_or_unavailable_payload"); return;
                 }
                 if (image.size() > org.academy.internal.common.structure.transaction.StructureTransactionJournal.MAX_CELLS) {
@@ -139,7 +147,7 @@ public final class LocalStructureRestorationBatch {
                 if ((long) (maxX - minX + 1) * (maxZ - minZ + 1) > MAX_CHUNKS) { retain(job, "chunk_budget_exceeded"); return; }
                 for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
                     var chunk = new ChunkPos(x, z);
-                    NativeStructureTickets.restoration(job.host, chunk, true);
+                    NativeStructureTickets.restoration(host, chunk, true);
                     job.chunks.add(chunk);
                 }
                 return;
@@ -147,10 +155,10 @@ public final class LocalStructureRestorationBatch {
             long waited = server.getTickCount() - job.started;
             if (waited >= WAIT_TICKS) { retain(job, job.detail); return; }
             if (waited % 5 != 0) return;
-            if (job.chunks.stream().anyMatch(chunk -> job.host.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null)) {
+            if (job.chunks.stream().anyMatch(chunk -> host.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null)) {
                 job.detail = "host_chunks_loading_timeout"; return;
             }
-            var manager = ((org.academy.mixin.common.ServerLevelEntityManagerAccessor) job.host).academy$getEntityManager();
+            var manager = ((ServerLevelEntityManagerAccessor) host).academy$getEntityManager();
             @SuppressWarnings("unchecked")
             var managerAccess = (org.academy.mixin.common.PersistentEntitySectionManagerAccessor<net.minecraft.world.entity.Entity>) (Object) manager;
             int queued = 0;
@@ -159,13 +167,13 @@ public final class LocalStructureRestorationBatch {
                 if (++queued == 4) break;
             }
             if (queued > 0) { job.detail = "host_entities_loading_timeout"; return; }
-            var runtime = SubLevelServer.runtime(job.host).orElse(null);
-            var id = new SubLevelId(job.current.id());
+            var runtime = SubLevelServer.runtime(host).orElse(null);
+            var id = new SubLevelId(current.id());
             if (runtime != null && runtime.get(id).isEmpty() && !runtime.hasPersisted(id)) { absent(job); return; }
             var activation = SubLevelActivationRegistry.find(id).orElse(null);
             if (activation == null) { retain(job, "activation_unavailable"); return; }
-            var live = new StructureRef(job.current.id(), job.current.dimension(), job.current.backend(), activation.generation());
-            var result = MarkedGridRestoration.INSTANCE.restoreAdministrative(job.source, job.host, live);
+            var live = new StructureRef(current.id(), current.dimension(), current.backend(), activation.generation());
+            var result = MarkedGridRestoration.INSTANCE.restoreAdministrative(job.source, host, live);
             job.detail = result.detail();
             if (result.value().isPresent()) {
                 var phase = result.value().orElseThrow().phase();
@@ -181,10 +189,12 @@ public final class LocalStructureRestorationBatch {
     }
 
     private static void retain(Job job, String detail) {
-        String key = job.current.dimension() + "/" + job.current.id();
+        var current = job.current;
+        if (current == null) return;
+        String key = current.dimension() + "/" + current.id();
         if (job.host != null) {
             var runtime = SubLevelServer.runtime(job.host).orElse(null);
-            var body = runtime == null ? null : runtime.get(new SubLevelId(job.current.id())).orElse(null);
+            var body = runtime == null ? null : runtime.get(new SubLevelId(current.id())).orElse(null);
             if (body != null) detail += " at " + net.minecraft.core.BlockPos.containing(body.pose().worldOrigin()).toShortString();
         }
         job.retained.put(key, detail);
@@ -235,8 +245,8 @@ public final class LocalStructureRestorationBatch {
         final List<ChunkPos> chunks = new ArrayList<>();
         final Map<String, String> retained = new LinkedHashMap<>();
         final int total;
-        StructureRef current;
-        ServerLevel host;
+        @Nullable StructureRef current;
+        @Nullable ServerLevel host;
         long started;
         int processed, restored, alreadyAbsent, recoveryPending;
         boolean running = true;

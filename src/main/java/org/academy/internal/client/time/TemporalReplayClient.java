@@ -70,8 +70,9 @@ public final class TemporalReplayClient {
         }
         // Single-subject recordings do not need a sweep of every loaded entity.
         for (var track : TRACKS.subjects.values()) {
-            if (track.playing()) continue;
-            var entity = current.getEntity(track.state.subject());
+            var subject = track.state.subject();
+            if (subject == null || track.playing()) continue;
+            var entity = current.getEntity(subject);
             if (entity != null && track(entity) == track) record.accept(entity, track);
         }
     }
@@ -121,8 +122,9 @@ public final class TemporalReplayClient {
                 if (byId.size() >= TemporalTimeline.MAX_TIMELINES_PER_DIMENSION) return;
                 track = new Track(state);
                 byId.put(state.id(), track);
-                if (track.spatial()) indexAreas();
-                else subjects.put(state.subject(), track);
+                var subject = state.subject();
+                if (subject == null) indexAreas();
+                else subjects.put(subject, track);
                 return;
             }
             boolean branch = track.playing() && state.mode() == TemporalTimeline.Mode.RECORDING;

@@ -17,6 +17,7 @@ import org.academy.api.client.renderer.TargetSelectionModel;
 import org.academy.api.client.renderer.TargetSelectionRenderer.Palette;
 import org.academy.api.client.renderer.TargetSelectionRenderer.State;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -28,7 +29,7 @@ public final class TargetSelectionOverlay {
     private static final double TRANSITION_SECONDS = 0.12;
     private static final float OCCLUDED_CORNER_OPACITY = 0.45f;
     private static final Map<Object, Marker> MARKERS = new HashMap<>();
-    private static ClientLevel markerLevel;
+    private static @Nullable ClientLevel markerLevel;
     private TargetSelectionOverlay() { }
 
     @SubscribeEvent

@@ -10,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
 import org.academy.internal.client.renderer.item.GeoBlockItemRenderer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -44,7 +45,7 @@ public class GeoBlockItem extends BlockItem implements GeoItem {
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
         consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
+            private @Nullable GeoItemRenderer<?> renderer;
 
             @Override
             public GeoItemRenderer<?> getGeoItemRenderer() {

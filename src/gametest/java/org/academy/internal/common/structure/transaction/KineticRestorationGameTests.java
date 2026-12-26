@@ -32,8 +32,10 @@ import org.academy.api.common.structure.StructureTransactions;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @EventBusSubscriber
@@ -59,12 +61,12 @@ public final class KineticRestorationGameTests extends GameTestInstance {
     }
 
     @Override
-    public MapCodec<? extends GameTestInstance> codec() {
+    public @NonNull MapCodec<? extends GameTestInstance> codec() {
         return CODEC;
     }
 
     @Override
-    protected MutableComponent typeDescription() {
+    protected @NonNull MutableComponent typeDescription() {
         return Component.literal("Kinetic throw automatic restoration and chunk reload");
     }
 
@@ -136,7 +138,7 @@ public final class KineticRestorationGameTests extends GameTestInstance {
             var seed = center.above(2);
             level.setBlock(seed, Blocks.IRON_BLOCK.defaultBlockState(), 2);
             level.setBlock(seed.east(), Blocks.CHEST.defaultBlockState(), 2);
-            var chest = (ChestBlockEntity) level.getBlockEntity(seed.east());
+            var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(seed.east()));
             chest.setItem(0, new ItemStack(Items.DIAMOND, 19));
             var request = new StructureCaptureRequest(List.of(seed, seed.east()), 8, 8, StructureCaptureRequest.ALLOW, true)
                     .withSkillCreation(UUID.randomUUID(), AcademyCraft.academy("kinetic_throw"));

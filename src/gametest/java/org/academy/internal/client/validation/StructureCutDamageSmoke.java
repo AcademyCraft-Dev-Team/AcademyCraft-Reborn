@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -150,8 +151,12 @@ public final class StructureCutDamageSmoke {
             }
             if (name().contains("partial")) check(LaminarCutter.Server.canCutBlock(3, state,
                     domain.storage(), domain.position(CELL)), "partial-shape fixture must be cuttable");
-            if (name().endsWith("_chest")) ((net.minecraft.world.Container) domain.storage().getBlockEntity(domain.position(CELL)))
-                    .setItem(0, new ItemStack(Items.DIAMOND, 19));
+            if (name().endsWith("_chest")) {
+                if (!(domain.storage().getBlockEntity(domain.position(CELL)) instanceof Container container)) {
+                    throw new IllegalStateException("Missing fixture chest");
+                }
+                container.setItem(0, new ItemStack(Items.DIAMOND, 19));
+            }
             if (name().startsWith("rotated")) rotate();
             center = handle.pose().localToWorldPoint(new Vec3(.5,1.5,.5));
             var a = new Vec3(-2, name().contains("gap") ? 1.85 : 1.5,

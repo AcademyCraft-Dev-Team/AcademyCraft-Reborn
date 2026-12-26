@@ -160,6 +160,7 @@ public final class MentaloutEffects {
         var skill = impression ? Skills.IMPRESSION_MANIPULATION.get() : Skills.MENTAL_STUPOR.get();
         if (!skill.isEnabled(caster) || !enroll(caster, subjects)) return false;
         var roster = MentaloutControlContext.get(caster);
+        if (roster == null) return false;
         var ids = subjects.stream().filter(subject -> valid(caster, subject)).map(LivingEntity::getUUID)
                 .collect(Collectors.toUnmodifiableSet());
         var result = impression ? roster.enableImpression(ids) : roster.enableStupor(ids);
@@ -173,6 +174,7 @@ public final class MentaloutEffects {
                 || observers.stream().anyMatch(observer -> observer.level() != hidden.level())
                 || !enroll(caster, observers)) return false;
         var roster = MentaloutControlContext.get(caster);
+        if (roster == null) return false;
         var targets = observers.stream().filter(observer -> observer != hidden && valid(caster, observer)
                 && roster.contains(observer.getUUID()) && !MentalControlApi.hasMentalProtection(observer)).toList();
         if (targets.isEmpty()) return false;

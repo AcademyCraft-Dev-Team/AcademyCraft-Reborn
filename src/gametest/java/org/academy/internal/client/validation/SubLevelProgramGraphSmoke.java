@@ -41,6 +41,7 @@ import org.misaka.MisakaNetworkClient;
 import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -465,7 +466,8 @@ final class SubLevelProgramGraphSmoke {
     }
 
     private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, JsonObject config) {
-        return new ProgramGraph.Node(id, type, definition.nodeLookup().find(type).schemaVersion(), config);
+        var nodeType = Objects.requireNonNull(definition.nodeLookup().find(type), "Missing graph node type");
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), config);
     }
 
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {

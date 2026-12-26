@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -48,7 +49,7 @@ public abstract class MixinNativeStructureBoundary {
     @Inject(method = "getBlockEntity(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/entity/BlockEntity;",
             at = @At("HEAD"), cancellable = true)
     private void academy$encloseStructureBlockEntityReads(BlockPos position,
-                                                          CallbackInfoReturnable<BlockEntity> callback) {
+                                                          CallbackInfoReturnable<@Nullable BlockEntity> callback) {
         if (academy$isOutsideStructureSpace(position)) callback.setReturnValue(null);
     }
 }

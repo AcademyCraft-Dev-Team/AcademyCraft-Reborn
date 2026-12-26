@@ -6,6 +6,7 @@ import org.academy.api.common.structure.StructurePipeline;
 import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructureMotionState;
 import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -24,38 +25,39 @@ public final class SubLevelPipelineDraft implements StructurePipeline {
     private final PipelineMeshPlanner meshes = new PipelineMeshPlanner();
 
     @Override
-    public CaptureSlice advanceCapture(ServerLevel host, UUID transactionId, WorkLimit limit) {
+    public @NonNull CaptureSlice advanceCapture(@NonNull ServerLevel host, @NonNull UUID transactionId,
+                                                @NonNull WorkLimit limit) {
         return StructureCaptureCoordinator.advance(host, transactionId, limit);
     }
 
     @Override
-    public Geometry compileGeometry(GeometryInput input, WorkLimit limit) {
+    public @NonNull Geometry compileGeometry(@NonNull GeometryInput input, @NonNull WorkLimit limit) {
         return geometry.compile(input, limit);
     }
 
     @Override
-    public TerrainReceipt publishTerrain(ServerLevel host, TerrainPublication publication) {
+    public @NonNull TerrainReceipt publishTerrain(@NonNull ServerLevel host, @NonNull TerrainPublication publication) {
         return terrain.publish(host, publication);
     }
 
     @Override
-    public SubstepForce controlSubstep(StructurePhysicsControl command, StructureMotionState motion, double seconds) {
+    public @NonNull SubstepForce controlSubstep(@NonNull StructurePhysicsControl command, @NonNull StructureMotionState motion, double seconds) {
         return control.control(command, motion, seconds);
     }
 
     @Override
-    public LiftState advanceLift(LiftRequest request, LiftState previous, StructureDynamics.State actual,
+    public @NonNull LiftState advanceLift(@NonNull LiftRequest request, @NonNull LiftState previous, StructureDynamics.@NonNull State actual,
                                  long serverTick) {
         return lift.advance(request, previous, actual, serverTick);
     }
 
     @Override
-    public PoseSample samplePose(List<PoseFrame> history, double serverTick, double maximumExtrapolationTicks) {
+    public @NonNull PoseSample samplePose(@NonNull List<PoseFrame> history, double serverTick, double maximumExtrapolationTicks) {
         return poses.sample(history, serverTick, maximumExtrapolationTicks);
     }
 
     @Override
-    public MeshPlan planMesh(MeshRequest request) {
+    public @NonNull MeshPlan planMesh(@NonNull MeshRequest request) {
         return meshes.plan(request);
     }
 

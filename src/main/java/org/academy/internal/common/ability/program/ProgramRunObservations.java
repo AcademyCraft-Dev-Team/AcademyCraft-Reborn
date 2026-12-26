@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
@@ -81,7 +82,8 @@ public final class ProgramRunObservations {
             };
             tracker.update(binding.handle, new ProgramRunStatusTracker.Progress(phase, view.kind(), result.nodeId(),
                     view.sourceNodeId(), view.nodeType(), view.logicalTick(), view.wakeAt(), frame.gameTime().orElse(-1),
-                    result.diagnostic().name(), result.port(), reason, false), tick(binding.server));
+                    result.diagnostic().name(), Objects.requireNonNullElse(result.port(), ""), reason, false),
+                    tick(binding.server));
         } catch (RuntimeException ignored) { }
     }
 
@@ -101,7 +103,8 @@ public final class ProgramRunObservations {
         if (invocation.observation == null) return;
         try {
             var binding = invocation.observation; var tracker = TRACKERS.get(binding.server);
-            if (tracker != null) tracker.finish(binding.handle, phase, nodeId, diagnostic.name(), port, detail,
+            if (tracker != null) tracker.finish(binding.handle, phase, nodeId, diagnostic.name(),
+                    Objects.requireNonNullElse(port, ""), Objects.requireNonNullElse(detail, ""),
                     rollbackIncomplete, worldTick, tick(binding.server));
         } catch (RuntimeException ignored) { }
     }

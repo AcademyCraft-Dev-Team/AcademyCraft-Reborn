@@ -13,12 +13,13 @@ import java.util.Objects;
 public record DarkmatterCreatureModuleType(
         Identifier id,
         int budgetCost,
-        @Nullable ModuleHandler handler
+        ModuleHandler handler
 ) {
-    public DarkmatterCreatureModuleType {
-        Objects.requireNonNull(id, "id");
+    public DarkmatterCreatureModuleType(Identifier id, int budgetCost, @Nullable ModuleHandler handler) {
+        this.id = Objects.requireNonNull(id, "id");
         if (budgetCost < 0) throw new IllegalArgumentException("budgetCost must be non-negative");
-        handler = handler == null ? ModuleHandler.NONE : handler;
+        this.budgetCost = budgetCost;
+        this.handler = handler == null ? ModuleHandler.NONE : handler;
     }
 
     /**

@@ -19,6 +19,8 @@ import org.academy.internal.client.gui.chrome.SkillTypography;
 import org.academy.internal.common.gui.AcademyTextStyle;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,12 +43,12 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private State state;
     private Settings draft;
     private Page page;
-    private Action pending;
+    private @Nullable Action pending;
     private final Map<String, String> edits = new HashMap<>();
     private final List<Field> inputs = new ArrayList<>();
     private final List<Control> controls = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
-    private Component error;
+    private @Nullable Component error;
     private int confirmDelete = -1;
     private int left, top, panelWidth, panelHeight, contentLeft, contentWidth, bodyTop, bodyBottom, rowHeight, rows, scroll;
     private boolean useSidebar;
@@ -87,10 +89,6 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             draft = editable(next.settings());
             edits.keySet().removeIf(key -> !key.equals("mark_name") && !key.equals("player"));
         }
-        if (success && acknowledged == Action.SAVE) {
-            super.onClose();
-            return;
-        }
         Page nextPage = page;
         if (inSession(next)) nextPage = Page.REVIEW;
         else if (page == Page.REVIEW || success && acknowledged == Action.LOAD_MARK) nextPage = Page.HOME;
@@ -107,6 +105,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             confirmDelete = -1;
             if (minecraft != null && minecraft.gui.screen() == this) rebuild();
         }
+        if (success && acknowledged == Action.SAVE && minecraft.gui.screen() == this) super.onClose();
     }
 
     @Override protected void onInit() { rebuild(); }
@@ -327,10 +326,14 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         for (int i = 0; i < state.consent().size(); i++) label(i + 2, Component.literal(state.consent().get(i)));
     }
 
+    private Session reviewSession() {
+        return Objects.requireNonNull(state.session(), "Transfer review requires a session");
+    }
+
     private void review() {
-        var session = state.session();
-        label(0, () -> text("source", coordinate(state.session().source())));
-        label(1, () -> text("destination", coordinate(state.session().destination())));
+        var session = reviewSession();
+        label(0, () -> text("source", coordinate(reviewSession().source())));
+        label(1, () -> text("destination", coordinate(reviewSession().destination())));
         int row = 2;
         if (session.quote() != null) label(row++, text("quote", number(session.quote().cp()), session.quote().iterationPoints()));
         if (session.status() == Status.SELECTING) {
@@ -345,7 +348,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         int y = top + panelHeight - 24;
         if (page == Page.REVIEW) {
             fixed(0, 2, y, text("cancel"), Style.ACTION, () -> send(Action.CANCEL, "", -1, null));
-            if (state.session().status() == Status.READY) {
+            if (reviewSession().status() == Status.READY) {
                 fixed(1, 2, y, text("commit"), Style.PRIMARY, () -> send(Action.COMMIT, "", -1, null));
             }
         } else if (page == Page.HOME) {
@@ -371,7 +374,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         ZeroDimensionTransferClient.send(new Command(action, settings, "", -1, null, null));
     }
 
-    private void send(Action action, String argument, int slot, UUID target) {
+    private void send(Action action, String argument, int slot, @Nullable UUID target) {
         if (pending != null) return;
         boolean usesDraft = page != Page.REVIEW && action != Action.CONSENT;
         Settings settings = usesDraft ? settings(action) : null;
@@ -568,7 +571,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         };
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         SkillChromeDraw.drawTerminalFrame(g, left, top, panelWidth, panelHeight);
         SkillChromeDraw.drawTitleAccentTick(g, left + 8, top + 7, 10, SkillGuiTokens.ACCENT_MELTDOWNER);
@@ -612,9 +615,11 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         g.fill(left + 8, bodyBottom + 1, right, bodyBottom + 2, SkillGuiTokens.DIVIDER_INNER);
         Component status = error;
         if (status == null && !state.message().isEmpty()) status = Component.translatable("message.academy.zero_transfer." + state.message());
-        if (page == Page.REVIEW && status == null) status = Component.translatable("message.academy.zero_transfer." + state.session().detail());
-        if (page == Page.REVIEW && state.session().status() == Status.CHARGING)
-            status = text("review_progress", ZeroDimensionTransferClient.remaining());
+        if (page == Page.REVIEW) {
+            var session = reviewSession();
+            if (status == null) status = Component.translatable("message.academy.zero_transfer." + session.detail());
+            if (session.status() == Status.CHARGING) status = text("review_progress", ZeroDimensionTransferClient.remaining());
+        }
         if (status == null && page == Page.HOME && draft.mode() != Mode.CUT) status = text("prepare_fee");
         if (status != null) {
             int statusColor = error != null ? SkillGuiTokens.SEMANTIC_DANGER : SkillGuiTokens.TEXT_SECONDARY;
@@ -630,14 +635,14 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         final int row;
         final Style style;
         boolean available = true;
-        String symbol;
+        @Nullable String symbol;
         Control(int x, int width, Component title, Style style, int row, Runnable run) {
             super(x, 0, width, 17, title, ignored -> run.run(), DEFAULT_NARRATION);
             this.style = style;
             this.row = row;
             if (AcademyGuiFont.get().width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
         }
-        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        @Override protected void extractContents(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             boolean focus = isHoveredOrFocused();
             boolean selected = style == Style.SELECTED;
             boolean primary = style == Style.PRIMARY;

@@ -56,6 +56,7 @@ import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -112,11 +113,7 @@ public final class LightShield extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        if (!Client.CONFIG.containsKeyBinding(Client.KEY_NAME_END)
-                && Client.CONFIG.containsKeyBinding(Client.OLD_KEY_NAME_STOP)) {
-            Client.CONFIG.setKeyBinding(Client.KEY_NAME_END,
-                    Client.CONFIG.getKeyBinding(Client.OLD_KEY_NAME_STOP));
-        }
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_END, Client.OLD_KEY_NAME_STOP);
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H, InputConstants.PRESS, 0)
@@ -147,7 +144,7 @@ public final class LightShield extends Skill {
         public static final String KEY_NAME_END = SkillNames.LIGHT_SHIELD + "_end";
         private static final String OLD_KEY_NAME_STOP = SkillNames.LIGHT_SHIELD + "_stop";
         public static Config CONFIG = new Config();
-        private static SoundInstance loopSound;
+        private static @Nullable SoundInstance loopSound;
         private static boolean enabled;
 
         private static void start() {

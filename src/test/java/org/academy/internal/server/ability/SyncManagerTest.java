@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SyncManagerTest {
     @Test
     void ignoresLateSyncRequestsAfterPlayerLogout() {
-        var manager = new SyncManager(null);
+        var manager = OfflineSyncFixture.create();
         var playerId = UUID.randomUUID();
 
         assertFalse(manager.schedulePlayerSync(playerId, SyncTypes.SKILL_DATA));
@@ -25,7 +25,7 @@ class SyncManagerTest {
 
     @Test
     void rejectsInvalidSyncRequestsWithoutCreatingQueues() {
-        var manager = new SyncManager(null);
+        var manager = OfflineSyncFixture.create();
         var playerId = UUID.randomUUID();
 
         manager.registerPlayer(playerId);

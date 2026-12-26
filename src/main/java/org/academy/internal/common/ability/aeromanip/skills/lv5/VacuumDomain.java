@@ -46,6 +46,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AeromanipResourceManager;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -133,7 +134,7 @@ public final class VacuumDomain extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -167,12 +168,12 @@ public final class VacuumDomain extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -248,8 +249,8 @@ public final class VacuumDomain extends Skill {
                 visual = new VacuumVisuals.Lease(owner);
                 query = AreaQueryService.open(level, owner, AreaQueryService.Point.BOUNDS_CENTER, this);
             }
-            @Override public boolean matches(LivingEntity target) { return canAffectTarget(owner, target); }
-            @Override public void apply(LivingEntity target, long tick) {
+            @Override public boolean matches(@NonNull LivingEntity target) { return canAffectTarget(owner, target); }
+            @Override public void apply(@NonNull LivingEntity target, long tick) {
                 boolean protectedByBubble = BreathingBubble.Server.protects(target);
                 float suffocation;
                 if (protectedByBubble) {
@@ -270,7 +271,7 @@ public final class VacuumDomain extends Skill {
                     }
                 } else damageAt.put(target.getId(), due);
             }
-            @Override public void removed(LivingEntity target) { damageAt.remove(target.getId()); }
+            @Override public void removed(@NonNull LivingEntity target) { damageAt.remove(target.getId()); }
             @Override public void closed() { lease.close(); visual.close(); damageAt.clear(); }
         }
     }
@@ -336,7 +337,7 @@ public final class VacuumDomain extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
             return PacketTypes.VACUUM_DOMAIN_TOGGLE.get();
         }
     }

@@ -25,12 +25,13 @@ public final class MisakaComputeDevice {
     private final @Nullable BiConsumer<ServerPlayer, Float> onCompute;
     private final @Nullable BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> onFinalGrant;
 
-    private MisakaComputeDevice(Builder builder) {
+    private MisakaComputeDevice(Builder builder, Component displayName, MisakaComputePresence presence,
+                                MisakaComputeSpendMode spendMode, Predicate<ItemStack> matches) {
         this.id = builder.id;
-        this.displayName = builder.displayName;
-        this.presence = builder.presence;
-        this.spendMode = builder.spendMode;
-        this.matches = builder.matches;
+        this.displayName = displayName;
+        this.presence = presence;
+        this.spendMode = spendMode;
+        this.matches = matches;
         this.isLoaded = builder.isLoaded;
         this.onCompute = builder.onCompute;
         this.onFinalGrant = builder.onFinalGrant;
@@ -152,7 +153,7 @@ public final class MisakaComputeDevice {
             if (spendMode != MisakaComputeSpendMode.ACTUAL && onFinalGrant != null) {
                 throw new IllegalStateException("Misaka compute device " + id + " requires ACTUAL for final grants");
             }
-            return new MisakaComputeDevice(this);
+            return new MisakaComputeDevice(this, displayName, presence, spendMode, matches);
         }
     }
 }

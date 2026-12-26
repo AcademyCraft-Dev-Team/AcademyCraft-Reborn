@@ -3,6 +3,7 @@ package org.academy.internal.coremod.transform;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Type;
 
@@ -59,7 +60,7 @@ class ExternalVitalFlowIndexTest {
     }
 
     record Pulse(int player, int amount, Object context) implements CustomPacketPayload {
-        @Override public CustomPacketPayload.Type<Pulse> type() { throw new UnsupportedOperationException(); }
+        @Override public CustomPacketPayload.@NonNull Type<Pulse> type() { throw new UnsupportedOperationException(); }
     }
 
     static class Storage {

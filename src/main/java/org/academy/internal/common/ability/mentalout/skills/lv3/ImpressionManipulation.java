@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGua
 import org.academy.internal.common.ability.mentalout.skills.lv1.MentalIntervention;
 import org.academy.internal.common.ability.mentalout.skills.lv1.TargetMisidentification;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -78,7 +79,7 @@ public final class ImpressionManipulation extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -116,12 +117,12 @@ public final class ImpressionManipulation extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -196,7 +197,7 @@ public final class ImpressionManipulation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
             return PacketTypes.IMPRESSION_MANIPULATION_USE.get();
         }
     }

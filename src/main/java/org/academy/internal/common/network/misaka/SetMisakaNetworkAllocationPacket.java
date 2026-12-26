@@ -7,6 +7,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -109,7 +110,7 @@ public final class SetMisakaNetworkAllocationPacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkAllocationPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkAllocationPacket> getPacketType() {
         return PacketTypes.SET_MISAKA_NETWORK_ALLOCATION.get();
     }
 

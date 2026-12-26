@@ -273,7 +273,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new DarkmatterBlockEntity(pos, state);
     }
 

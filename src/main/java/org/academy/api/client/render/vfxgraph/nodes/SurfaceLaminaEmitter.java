@@ -12,6 +12,7 @@ import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -175,7 +176,7 @@ public final class SurfaceLaminaEmitter {
         };
     }
 
-    private static boolean sample(SurfaceSampler sampler, int patch, float u, float v, Vector3f min, Vector3f max,
+    private static boolean sample(@Nullable SurfaceSampler sampler, int patch, float u, float v, Vector3f min, Vector3f max,
                                   Matrix4f identity, Vector3f point, Vector3f normal) {
         u = Math.clamp(u, 0.015f, 0.985f); v = Math.clamp(v, 0.015f, 0.985f);
         if (sampler != null) return sampler.sample(patch, u, v, point, normal);

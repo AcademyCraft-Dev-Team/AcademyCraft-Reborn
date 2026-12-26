@@ -56,6 +56,7 @@ import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -132,7 +133,7 @@ public final class DarkmatterRadiation extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -209,12 +210,12 @@ public final class DarkmatterRadiation extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -742,7 +743,7 @@ public final class DarkmatterRadiation extends Skill {
         private TogglePacket() {}
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
             return PacketTypes.DARKMATTER_RADIATION_TOGGLE.get();
         }
     }
@@ -758,7 +759,7 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         @Override
-        public PacketType<ClientPacketListener, ExposurePacket> getPacketType() {
+        public @NonNull PacketType<ClientPacketListener, ExposurePacket> getPacketType() {
             return PacketTypes.DARKMATTER_RADIATION_EXPOSURE.get();
         }
     }
@@ -772,7 +773,7 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.DARKMATTER_RADIATION_START.get();
         }
     }
@@ -786,7 +787,7 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.DARKMATTER_RADIATION_STOP.get();
         }
     }

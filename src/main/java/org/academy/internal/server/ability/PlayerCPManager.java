@@ -182,7 +182,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         return Float.isFinite(maxCP) ? Math.max(0.0f, maxCP) : 0.0f;
     }
 
-    static float resolveEffectiveMaxCP(float naturalMaxCP, Float debugOverride) {
+    static float resolveEffectiveMaxCP(float naturalMaxCP, @Nullable Float debugOverride) {
         return debugOverride == null
                 ? normalizeDebugMaxCP(naturalMaxCP)
                 : normalizeDebugMaxCP(debugOverride);
@@ -501,7 +501,7 @@ public class PlayerCPManager implements AbilitySubsystem {
                 payment.commit();
                 return true;
             }
-            @Override public Debit debit(double amount) {
+            @Override public @Nullable Debit debit(double amount) {
                 if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
                 if (!Double.isFinite(amount) || amount < 0 || amount > current() || amount > Float.MAX_VALUE) return null;
                 var data = playerDataManager.getData(uuid);
@@ -562,7 +562,7 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     public boolean tryOccupation(UUID uuid, float amount, Skill skill, int iterationTicks,
-                                 boolean isPermanent, String stackGroup, int stackLimit) {
+                                 boolean isPermanent, @Nullable String stackGroup, int stackLimit) {
         return tryOccupationAndConsumeMP(
                 uuid, amount, 0.0f, skill, iterationTicks, isPermanent, stackGroup, stackLimit);
     }
@@ -574,7 +574,7 @@ public class PlayerCPManager implements AbilitySubsystem {
             Skill skill,
             int iterationTicks,
             boolean isPermanent,
-            String stackGroup,
+            @Nullable String stackGroup,
             int stackLimit
     ) {
         return tryOccupationAndConsumeMP(syncManager.getOnlinePlayer(uuid), uuid, cpAmount, mpAmount, skill,
@@ -582,14 +582,14 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     public boolean tryOccupationAndConsumeMP(ServerPlayer player, float cpAmount, float mpAmount, Skill skill,
-                                             int iterationTicks, boolean isPermanent, String stackGroup, int stackLimit) {
+                                             int iterationTicks, boolean isPermanent, @Nullable String stackGroup, int stackLimit) {
         return tryOccupationAndConsumeMP(player, player.getUUID(), cpAmount, mpAmount, skill,
                 iterationTicks, isPermanent, stackGroup, stackLimit);
     }
 
     private boolean tryOccupationAndConsumeMP(@Nullable ServerPlayer player, UUID uuid, float cpAmount, float mpAmount,
                                               Skill skill, int iterationTicks, boolean isPermanent,
-                                              String stackGroup, int stackLimit) {
+                                              @Nullable String stackGroup, int stackLimit) {
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null || skill == null
                 || !Float.isFinite(cpAmount) || cpAmount < 0.0f
@@ -737,7 +737,7 @@ public class PlayerCPManager implements AbilitySubsystem {
             occupations.add(new AbilityData.CpOccupationData(
                     plan.timedAmount(),
                     plan.iterationTicks(),
-                    plan.timedSkill().getKeyString(),
+                    Objects.requireNonNull(plan.timedSkill(), "Missing skill for timed occupation").getKeyString(),
                     false
             ));
         }
@@ -795,7 +795,7 @@ public class PlayerCPManager implements AbilitySubsystem {
     public boolean canReplacePermanentOccupationsAndTryOccupation(
             UUID uuid,
             Map<Skill, Float> permanentAmounts,
-            Skill timedSkill,
+            @Nullable Skill timedSkill,
             float timedAmount,
             int iterationTicks
     ) {
@@ -864,7 +864,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         return createMixedOccupationPlan(uuid, skill, permanentAmount, timedCharges) != null;
     }
 
-    private MixedOccupationPlan createMixedOccupationPlan(
+    private @Nullable MixedOccupationPlan createMixedOccupationPlan(
             UUID uuid,
             Skill skill,
             float permanentAmount,
@@ -919,18 +919,18 @@ public class PlayerCPManager implements AbilitySubsystem {
         );
     }
 
-    private AtomicOccupationPlan createAtomicOccupationPlan(
+    private @Nullable AtomicOccupationPlan createAtomicOccupationPlan(
             UUID uuid,
             Map<Skill, Float> permanentAmounts,
-            Skill timedSkill,
+            @Nullable Skill timedSkill,
             float timedAmount,
             int iterationTicks
     ) {
         return createAtomicOccupationPlan(uuid, permanentAmounts, timedSkill, timedAmount, iterationTicks, true);
     }
 
-    private AtomicOccupationPlan createAtomicOccupationPlan(
-            UUID uuid, Map<Skill, Float> permanentAmounts, Skill timedSkill,
+    private @Nullable AtomicOccupationPlan createAtomicOccupationPlan(
+            UUID uuid, Map<Skill, Float> permanentAmounts, @Nullable Skill timedSkill,
             float timedAmount, int iterationTicks, boolean enterOverload
     ) {
         var playerData = playerDataManager.getData(uuid);
@@ -1125,6 +1125,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         if (playerData == null) return 1f;
 
         var categoryId = playerData.getAbilityCategory();
+        if (categoryId == null) return 1f;
 
         var categoryRef = Registries.ABILITY_CATEGORIES.get(Identifier.parse(categoryId));
         if (categoryRef.isEmpty()) return 1f;
@@ -1146,9 +1147,11 @@ public class PlayerCPManager implements AbilitySubsystem {
 
             var mul = 1.0f;
             var categoryId = playerData.getAbilityCategory();
-            var categoryRef = Registries.ABILITY_CATEGORIES.get(Identifier.parse(categoryId));
-            if (categoryRef.isPresent()) {
-                mul = categoryRef.get().value().getProgIncrRate();
+            if (categoryId != null) {
+                var categoryRef = Registries.ABILITY_CATEGORIES.get(Identifier.parse(categoryId));
+                if (categoryRef.isPresent()) {
+                    mul = categoryRef.get().value().getProgIncrRate();
+                }
             }
             cpData.setAbilityExp(Math.min(getAbilityExpMax(uuid), cpData.getAbilityExp() + amount * mul));
         });
@@ -1236,8 +1239,8 @@ public class PlayerCPManager implements AbilitySubsystem {
                         || !frame.getMethodName().equals("setStatus"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst())
+                .orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;
@@ -1262,8 +1265,8 @@ public class PlayerCPManager implements AbilitySubsystem {
                         || !frame.getMethodName().equals("setStateTimer"))
                 .skip(1)
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+                .findFirst())
+                .orElse(null);
         var callerDomain = caller == null ? null : caller.getProtectionDomain();
         var academyDomain = AcademyCraft.class.getProtectionDomain();
         var allowed = callerDomain != null && callerDomain == academyDomain;
@@ -1366,11 +1369,11 @@ public class PlayerCPManager implements AbilitySubsystem {
         return changed;
     }
 
-    static boolean restoreAcademyMaxCp(Player playerData, Float debugOverride) {
+    static boolean restoreAcademyMaxCp(Player playerData, @Nullable Float debugOverride) {
         return restoreAcademyMaxCp(playerData, debugOverride, 0);
     }
 
-    static boolean restoreAcademyMaxCp(Player playerData, Float debugOverride, float equipmentBonus) {
+    static boolean restoreAcademyMaxCp(Player playerData, @Nullable Float debugOverride, float equipmentBonus) {
         var cpData = playerData.getCpData();
         var restored = academyMaxCp(playerData);
         var changed = Float.compare(playerData.getAcademyMaxCp(), restored) != 0;
@@ -1547,7 +1550,7 @@ public class PlayerCPManager implements AbilitySubsystem {
             Player playerData,
             Map<Skill, Float> permanentAmounts,
             Set<String> replacementIds,
-            Skill timedSkill,
+            @Nullable Skill timedSkill,
             float timedAmount,
             int iterationTicks,
             float availableAfterRelease,

@@ -124,15 +124,18 @@ public final class SpellCastGeometry {
 
     public Vec3 directionFor(LivingEntity caster) {
         if (hasDirection()) return direction;
-        if (hasEndpoint()) return unit(request.endpoint().subtract(originFor(caster)), "endpoint");
-        if (hasTarget()) return unit(request.target().getBoundingBox().getCenter().subtract(originFor(caster)), "target");
+        var endpoint = request.endpoint();
+        if (endpoint != null) return unit(endpoint.subtract(originFor(caster)), "endpoint");
+        var target = request.target();
+        if (target != null) return unit(target.getBoundingBox().getCenter().subtract(originFor(caster)), "target");
         return unit(caster.getLookAngle(), "native direction");
     }
 
     /** Native ray length is always an upper bound, including explicit endpoint/target requests. */
     public double rayLength(LivingEntity caster, double nativeMaximum) {
         if (!Double.isFinite(nativeMaximum) || nativeMaximum < 0) throw new IllegalArgumentException("Invalid native range");
-        return hasEndpoint() ? Math.min(nativeMaximum, request.endpoint().distanceTo(originFor(caster))) : nativeMaximum;
+        var endpoint = request.endpoint();
+        return endpoint != null ? Math.min(nativeMaximum, endpoint.distanceTo(originFor(caster))) : nativeMaximum;
     }
 
     private static Vec3 finite(Vec3 value, String label) {

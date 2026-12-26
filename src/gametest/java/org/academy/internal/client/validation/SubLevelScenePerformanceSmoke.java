@@ -12,6 +12,7 @@ import org.academy.internal.client.renderer.entity.NativeStructureProjectionRend
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /** Read-only view of a caller-prepared test2 copy, at the saved player position and orientation. */
@@ -64,7 +65,8 @@ public final class SubLevelScenePerformanceSmoke {
         var mc = Minecraft.getInstance();
         int structures = 0, cells = 0, batches = 0, fallback = 0, quads = 0;
         var materials = new TreeMap<String, Integer>();
-        for (var entity : mc.level.entitiesForRendering()) {
+        var level = Objects.requireNonNull(mc.level);
+        for (var entity : level.entitiesForRendering()) {
             if (!(entity instanceof NativeStructureProjectionEntity projection)) continue;
             structures++;
             batches += NativeStructureProjectionRenderer.lastSubmittedBatchCount(projection.getId());
@@ -77,11 +79,12 @@ public final class SubLevelScenePerformanceSmoke {
         }
         var sorted = new ArrayList<>(FRAMES);
         sorted.sort(Double::compare);
+        var player = Objects.requireNonNull(mc.player);
         AcademyCraft.LOGGER.info("SUBLEVEL_SCENE_BENCHMARK structures={} cells={} samples={} fps={} "
                         + "frame_ms_p50={} frame_ms_p95={} position={} yaw={} pitch={} materials={}",
                 structures, cells, FRAMES.size(), FRAMES.size() * 1_000_000_000.0 / (now - start),
                 sorted.get(sorted.size() / 2), sorted.get((int) Math.ceil(sorted.size() * .95) - 1),
-                mc.player.position(), mc.player.getYRot(), mc.player.getXRot(), materials);
+                player.position(), player.getYRot(), player.getXRot(), materials);
         AcademyCraft.LOGGER.info("SUBLEVEL_SCENE_BATCHES submissions={} fallback_cells={} cached_quads={}",
                 batches, fallback, quads);
         finished = true;

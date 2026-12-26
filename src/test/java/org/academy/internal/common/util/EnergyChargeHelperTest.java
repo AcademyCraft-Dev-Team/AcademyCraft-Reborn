@@ -7,6 +7,7 @@ import org.academy.api.common.energy.AcademyEnergyItem;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.world.item.AbilityControlTabletItem;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,12 +93,12 @@ class EnergyChargeHelperTest {
         }
 
         @Override
-        public BlockPos getConnectedNodePosition() {
+        public @Nullable BlockPos getConnectedNodePosition() {
             return null;
         }
 
         @Override
-        public void setConnectedNodePosition(BlockPos nodePos) {
+        public void setConnectedNodePosition(@Nullable BlockPos nodePos) {
         }
 
         @Override

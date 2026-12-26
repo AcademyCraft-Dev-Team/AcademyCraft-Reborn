@@ -80,7 +80,7 @@ public abstract class Skill {
     private boolean resolved;
     private final SkillScope scope;
     private final DataFactory dataFactory;
-    private final SkillStateType<?> stateType;
+    private final @Nullable SkillStateType<?> stateType;
     private final int maxSkillLevel;
     /**
      * 技能迭代时间间隔，单位为tick
@@ -491,8 +491,8 @@ public abstract class Skill {
                                 || !frame.getMethodName().equals(entryMethod))
                         .skip(1)
                         .map(StackWalker.StackFrame::getDeclaringClass)
-                        .findFirst()
-                        .orElse(null));
+                        .findFirst())
+                .orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class)
                 || sameStateCodeSource(caller, owner);
     }

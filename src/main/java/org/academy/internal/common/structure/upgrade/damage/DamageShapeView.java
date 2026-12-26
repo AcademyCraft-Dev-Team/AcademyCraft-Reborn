@@ -6,6 +6,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /** Limit arbitrary shape dependency reads without loading chunks or entering adjacent plots. */
@@ -21,9 +22,9 @@ final class DamageShapeView implements BlockGetter {
         if (chunk == null) throw new IllegalStateException("damage_shape_unloaded");
         return chunk;
     }
-    public BlockState getBlockState(BlockPos position) { return chunk(position).getBlockState(position); }
-    public @Nullable BlockEntity getBlockEntity(BlockPos position) { return chunk(position).getBlockEntities().get(position); }
-    public FluidState getFluidState(BlockPos position) { return getBlockState(position).getFluidState(); }
+    public @NonNull BlockState getBlockState(@NonNull BlockPos position) { return chunk(position).getBlockState(position); }
+    public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos position) { return chunk(position).getBlockEntities().get(position); }
+    public @NonNull FluidState getFluidState(@NonNull BlockPos position) { return getBlockState(position).getFluidState(); }
     public int getHeight() { return level.getHeight(); }
     public int getMinY() { return level.getMinY(); }
 }

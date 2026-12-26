@@ -22,6 +22,7 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 public final class VectorDeliveryPlaySmoke {
@@ -54,10 +55,11 @@ public final class VectorDeliveryPlaySmoke {
                 new ProgramExecutionFrame(transaction, new ServerAcceleratorProgramRuntime(player)));
         var id = CommonProgramNodeIds.THROW_HELD_BLOCK;
         var definition = AbilityProgramDefinitions.require(AbilityCategories.ACCELERATOR.get().getKey());
-        var executor = (ProgramNodeExecutor<Object>) definition.executors().find(id);
+        var executor = (ProgramNodeExecutor<Object>)
+                Objects.requireNonNull(definition.executors().find(id));
         var json = new JsonObject();
         json.addProperty("mode", "direction_distance");
-        var config = definition.nodeLookup().find(id).configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow();
+        var config = Objects.requireNonNull(definition.nodeLookup().find(id)).configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow();
         var inputs = new ProgramInputView(Map.of(
                 "direction", List.of(new ProgramValue<>(ProgramValueTypes.VECTOR, new ProgramVector(7, 0, 0))),
                 "distance", List.of(new ProgramValue<>(ProgramValueTypes.FLOAT, 16.0))));

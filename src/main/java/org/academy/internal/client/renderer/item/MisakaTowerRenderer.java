@@ -8,9 +8,9 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import org.academy.AcademyCraft;
-import org.jspecify.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
 
-public final class MisakaTowerRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<T> {
+public final class MisakaTowerRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<@NonNull T> {
     public MisakaTowerRenderer() {
         super(new DefaultedItemGeoModel<>(AcademyCraft.academy("misaka_tower")));
         useAlternateGuiLighting();
@@ -18,7 +18,7 @@ public final class MisakaTowerRenderer<T extends Item & GeoAnimatable> extends G
     }
 
     @Override
-    public @Nullable RenderType getRenderType(GeoRenderState renderState, Identifier texture) {
+    public @NonNull RenderType getRenderType(@NonNull GeoRenderState renderState, @NonNull Identifier texture) {
         return MisakaTowerRenderTypes.body(texture);
     }
 }

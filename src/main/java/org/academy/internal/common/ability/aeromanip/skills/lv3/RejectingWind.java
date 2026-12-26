@@ -43,6 +43,7 @@ import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -118,7 +119,7 @@ public final class RejectingWind extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -157,12 +158,12 @@ public final class RejectingWind extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -208,7 +209,7 @@ public final class RejectingWind extends Skill {
             }
 
             @Override
-            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
                 var skill = Skills.REJECTING_WIND.get();
                 var cp = switch (tier) {
                     case INSTANT -> 25.0f;
@@ -228,7 +229,7 @@ public final class RejectingWind extends Skill {
             }
 
             @Override
-            protected void onTierReached(AeromanipChargeTier tier) {
+            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
                 player.level().playSound(null, player.blockPosition(),
                         SoundEvents.AIRFLOW_IMPACT.get(), SoundSource.PLAYERS,
                         0.7f, tier == AeromanipChargeTier.FULL ? 0.65f : 0.85f);
@@ -362,7 +363,7 @@ public final class RejectingWind extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.REJECTING_WIND_START.get();
         }
     }
@@ -376,7 +377,7 @@ public final class RejectingWind extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.REJECTING_WIND_STOP.get();
         }
     }

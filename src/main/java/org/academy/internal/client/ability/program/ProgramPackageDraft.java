@@ -63,11 +63,11 @@ record ProgramPackageDraft(Map<String, ProgramPackage> base, Map<String, Program
         if (value.length() > ((ProgramBookCodec.MAX_BOOK_ENCODED_BYTES + 2) / 3) * 4) {
             throw new IllegalArgumentException("Package draft exceeds storage limit");
         }
-        var decoded = ProgramBookCodec.decodePackageLibrary(Base64.getDecoder().decode(value));
-        if (!decoded.valid() || decoded.book().packages().values().stream()
+        var book = ProgramBookCodec.decodePackageLibrary(Base64.getDecoder().decode(value)).bookIfValid();
+        if (book == null || book.packages().values().stream()
                 .anyMatch(item -> !item.program().category().equals(category))) {
             throw new IllegalArgumentException("Invalid package draft");
         }
-        return decoded.book().packages();
+        return book.packages();
     }
 }

@@ -31,6 +31,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -48,15 +49,15 @@ public final class HighSpeedJetNozzle extends Entity {
     private static final double JET_LENGTH = 14.0;
     private static final double JET_RADIUS = 1.35;
 
-    private UUID ownerUuid;
+    private @Nullable UUID ownerUuid;
     private BlockPos supportPos = BlockPos.ZERO;
-    private UUID supportEntityUuid;
-    private StructureRef structureSupport;
-    private BlockPos structureSupportOffset;
-    private Direction structureSupportFace;
+    private @Nullable UUID supportEntityUuid;
+    private @Nullable StructureRef structureSupport;
+    private @Nullable BlockPos structureSupportOffset;
+    private @Nullable Direction structureSupportFace;
     private int missingSupportTicks;
     private boolean temporary;
-    private ProgramProjection projection;
+    private @Nullable ProgramProjection projection;
 
     public void bindProjection(ProgramProjection handle) {
         if (!temporary || handle.level() != level()) throw ProgramProjection.unavailable();
@@ -118,7 +119,7 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     public void attachToStructure(
-            UUID ownerUuid,
+            @Nullable UUID ownerUuid,
             StructureRef support,
             BlockPos supportOffset,
             Direction face
@@ -138,7 +139,7 @@ public final class HighSpeedJetNozzle extends Entity {
         snapToSurface();
     }
 
-    public UUID ownerUuid() {
+    public @Nullable UUID ownerUuid() {
         var syncedOwner = parseUuid(entityData.get(OWNER_UUID));
         return syncedOwner == null ? ownerUuid : syncedOwner;
     }
@@ -198,11 +199,11 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     /** A trusted split may change the support identity, without renewing activation or ownership. */
-    public boolean rebindFragment(StructureMount expected, UUID expectedOwner, StructureRef child) {
+    public boolean rebindFragment(StructureMount expected, @Nullable UUID expectedOwner, StructureRef child) {
         return rebindFragment(expected, expectedOwner, child, expected.offset(), expected.face());
     }
 
-    public boolean rebindFragment(StructureMount expected, UUID expectedOwner, StructureRef child,
+    public boolean rebindFragment(StructureMount expected, @Nullable UUID expectedOwner, StructureRef child,
                                   BlockPos childOffset, Direction childFace) {
         if (isRemoved() || !(level() instanceof ServerLevel host)
                 || childOffset == null || childFace == null
@@ -393,7 +394,7 @@ public final class HighSpeedJetNozzle extends Entity {
         setPos(center.x, center.y, center.z);
     }
 
-    private StructurePose structurePose() {
+    private @Nullable StructurePose structurePose() {
         if (structureSupport == null || !(level() instanceof ServerLevel serverLevel)) return null;
         var handle = StructureSpaces.resolve(serverLevel.getServer(), structureSupport).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) return null;
@@ -404,7 +405,7 @@ public final class HighSpeedJetNozzle extends Entity {
         }
     }
 
-    private Entity supportEntity() {
+    private @Nullable Entity supportEntity() {
         Entity support = null;
         var supportId = entityData.get(SUPPORT_ENTITY_ID);
         if (supportId >= 0) support = level().getEntity(supportId);
@@ -526,7 +527,7 @@ public final class HighSpeedJetNozzle extends Entity {
         output.putFloat("academy_direction_pitch", getXRot());
     }
 
-    private static StructureRef readStructureSupport(ValueInput input) {
+    private static @Nullable StructureRef readStructureSupport(ValueInput input) {
         var id = input.getString("academy_structure_support_id")
                 .map(HighSpeedJetNozzle::parseUuid)
                 .orElse(null);
@@ -540,7 +541,7 @@ public final class HighSpeedJetNozzle extends Entity {
         return generation < 0 ? null : new StructureRef(id, dimension, backend, generation);
     }
 
-    private static UUID parseUuid(String value) {
+    private static @Nullable UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException ignored) {

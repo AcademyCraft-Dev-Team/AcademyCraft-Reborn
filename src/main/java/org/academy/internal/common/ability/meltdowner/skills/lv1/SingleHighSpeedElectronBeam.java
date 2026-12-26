@@ -164,7 +164,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
 
     public static int getConfiguredAttackDelayTicks(ServerPlayer player) {
         var server = player.level().getServer();
-        if (server == null || server.getAcademyCraftServer() == null) {
+        if (server == null || !server.hasAcademyCraftServer()) {
             return DEFAULT_ATTACK_DELAY_TICKS;
         }
         var settings = server.getAcademyCraftServer().getAbilityConfig()

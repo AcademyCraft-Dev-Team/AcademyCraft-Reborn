@@ -93,7 +93,7 @@ public final class MineDetectSettingsSmoke {
         if (!ready || reload != null && !reload.isDone() || mc.gui.screen() != null) return;
         ticks++;
         if (ticks == 30) {
-            require(MineDetectClient.scan().radius() == 64, "Default radius must respect the base proficiency limit");
+            requireRadius(64, "Default radius must respect the base proficiency limit");
             openSettings();
         }
         if (ticks == 45 || ticks == 135 || ticks == 185) revealSlider();
@@ -104,7 +104,7 @@ public final class MineDetectSettingsSmoke {
         }
         if (ticks == 65) {
             require(MineDetect.Client.CONFIG.getScanRadius() == 8, "Dragging must update the selected radius");
-            require(MineDetectClient.scan().radius() == 8, "Dragging must update the live scan");
+            requireRadius(8, "Dragging must update the live scan");
             require(savedRadius() == 80, "Dragging must not write intermediate values to disk");
             capture("settings-zh-minimum");
             drag(24);
@@ -112,7 +112,7 @@ public final class MineDetectSettingsSmoke {
         if (ticks == 70) {
             release();
             require(savedRadius() == 24, "Releasing must persist the selected radius");
-            require(MineDetectClient.scan().radius() == 24, "Expanding the range must take effect");
+            requireRadius(24, "Expanding the range must take effect");
             TerminalHud.Companion.getINSTANCE().getRoot().dispatchEvent(
                     new KeyEvent(EventType.KEY_RELEASED, InputConstants.KEY_RIGHT, 0, 0));
             require(MineDetect.Client.CONFIG.getScanRadius() == 25 && savedRadius() == 25,
@@ -124,7 +124,7 @@ public final class MineDetectSettingsSmoke {
             MineDetect.Client.CONFIG.setScanRadius(8);
         }
         if (ticks == 105) {
-            require(MineDetectClient.scan().radius() == 8, "Minimum radius is active");
+            requireRadius(8, "Minimum radius is active");
             capture("world-radius-8");
             MineDetect.Client.CONFIG.setScanRadius(25);
         }
@@ -145,12 +145,12 @@ public final class MineDetectSettingsSmoke {
             require(savedRadius() == 80, "Maximum must persist after dragging");
         }
         if (ticks == 210) {
-            require(MineDetectClient.scan().radius() == 64, "Client maximum cannot bypass the skill limit");
+            requireRadius(64, "Client maximum cannot bypass the skill limit");
             server(p -> AbilitySystemServer.getSystem(p).setPlayerSkillProficiency(
                     p.getUUID(), Skills.MINE_DETECT.get(), 2000));
         }
         if (ticks == 240) {
-            require(MineDetectClient.scan().radius() == 80, "Upgraded skill must use the configured maximum");
+            requireRadius(80, "Upgraded skill must use the configured maximum");
             capture("settings-en-maximum");
             TerminalHud.Companion.getINSTANCE().toggleActive();
             MineDetect.Client.CONFIG.setScanRadius(originalRadius);
@@ -162,6 +162,12 @@ public final class MineDetectSettingsSmoke {
             System.out.println("[mine-settings-smoke] PASS");
         }
         if (ticks == 250) mc.stop();
+    }
+
+    private static void requireRadius(int expected, String message) {
+        var scan = MineDetectClient.scan();
+        if (scan == null) throw new IllegalStateException("No active ore scan at tick " + ticks + ": " + message);
+        require(scan.radius() == expected, message);
     }
 
     private static void openSettings() throws Exception {
@@ -178,10 +184,17 @@ public final class MineDetectSettingsSmoke {
         var label = find(root, widget -> widget instanceof TextWidget text && text.getText().equals(
                 Language.getInstance().getOrDefault("app.academy.skill_settings.advanced.mine_detect.scan_radius")));
         require(label != null, "Range row must exist in skill advanced settings");
-        slider = (SeekBarWidget) label.getParent().getChildren().get("slider");
-        Widget ancestor = label;
-        while (!(ancestor instanceof ScrollPanelWidget)) ancestor = ancestor.getParent();
-        var panel = (ScrollPanelWidget) ancestor;
+        var row = label.getParent();
+        if (row == null) throw new IllegalStateException("Range label is detached");
+        if (!(row.getChildren().get("slider") instanceof SeekBarWidget range)) {
+            throw new IllegalStateException("Range row is missing its slider");
+        }
+        slider = range;
+        Widget ancestor = row;
+        while (!(ancestor instanceof ScrollPanelWidget panel)) {
+            ancestor = ancestor.getParent();
+            if (ancestor == null) throw new IllegalStateException("Range row has no scroll panel");
+        }
         panel.setScrollTarget(panel.getScrollY() + label.getAbsoluteY() - panel.getAbsoluteY() - 110);
     }
 
@@ -222,12 +235,7 @@ public final class MineDetectSettingsSmoke {
         reload = mc.reloadResourcePacks();
     }
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(action, error -> serverFailure = error);
     }
     private static Path output() { return Path.of(System.getProperty("academy.mineDetectOutput")); }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }

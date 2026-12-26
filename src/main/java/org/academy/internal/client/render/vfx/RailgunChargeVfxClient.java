@@ -16,6 +16,7 @@ import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -28,7 +29,7 @@ public final class RailgunChargeVfxClient {
 
     private static final class Hands {
         final ActiveEffect charge;
-        ActiveEffect hint;
+        @Nullable ActiveEffect hint;
         Hands(Player player) { charge = create(player, false); }
         void stop() {
             charge.stop();

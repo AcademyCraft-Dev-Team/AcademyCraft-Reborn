@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EmitterShapeMeshTest {
@@ -75,6 +76,7 @@ class EmitterShapeMeshTest {
                 f 1 2 3 4
                 """));
         var triangles = MeshAssets.triangles("demo");
+        assertNotNull(triangles);
         assertEquals(18, triangles.length); // 一个四边形 → 2 三角形 → 18 float
         var shape = new MeshShape(0f, 0f, 0f, 1f, triangles);
         var out = new float[3];

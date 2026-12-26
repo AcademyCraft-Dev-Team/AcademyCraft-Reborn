@@ -291,7 +291,7 @@ public final class VectorReflectionRuntime {
     }
 
     private static void logRecoveryFailure(ServerPlayer player, String operation,
-                                           Throwable error, Anchor anchor) {
+                                           @Nullable Throwable error, Anchor anchor) {
         var now = System.nanoTime();
         if (now - anchor.lastFailureLogNanos < 5_000_000_000L) return;
         anchor.lastFailureLogNanos = now;
@@ -322,8 +322,8 @@ public final class VectorReflectionRuntime {
         private volatile boolean observerRebuildRequested;
         private volatile long lastObserverRebuildTick = Long.MIN_VALUE / 2L;
         private volatile long lastFailureLogNanos;
-        private SurvivalDefenseLease survivalDefense;
-        private TemporalImmunityLease temporalImmunity;
+        private @Nullable SurvivalDefenseLease survivalDefense;
+        private @Nullable TemporalImmunityLease temporalImmunity;
 
         private Anchor(ServerPlayer player) {
             this.player = new WeakReference<>(player);

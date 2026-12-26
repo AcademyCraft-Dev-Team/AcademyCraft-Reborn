@@ -12,13 +12,15 @@ public record DarkmatterCreaturePartType(
         Identifier id,
         BodySlot slot,
         int clientModelId,
-        @Nullable StatProcessor statProcessor
+        StatProcessor statProcessor
 ) {
-    public DarkmatterCreaturePartType {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(slot, "slot");
-        statProcessor = statProcessor == null ? StatProcessor.NONE : statProcessor;
+    public DarkmatterCreaturePartType(Identifier id, BodySlot slot, int clientModelId,
+                                      @Nullable StatProcessor statProcessor) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.slot = Objects.requireNonNull(slot, "slot");
+        this.statProcessor = statProcessor == null ? StatProcessor.NONE : statProcessor;
         if (clientModelId < 0) throw new IllegalArgumentException("clientModelId must be non-negative");
+        this.clientModelId = clientModelId;
     }
 
     /**

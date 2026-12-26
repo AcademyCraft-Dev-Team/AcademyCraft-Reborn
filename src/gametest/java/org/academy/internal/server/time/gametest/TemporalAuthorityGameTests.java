@@ -22,6 +22,7 @@ import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.api.server.time.*;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.academy.internal.server.time.TemporalRuntime;
+import org.jspecify.annotations.NonNull;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
@@ -216,8 +217,8 @@ public final class TemporalAuthorityGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Source-scoped time-rate immunity and owned lease close"); }
+        @Override public void run(@NonNull GameTestHelper helper) { verify(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Source-scoped time-rate immunity and owned lease close"); }
     }
 }

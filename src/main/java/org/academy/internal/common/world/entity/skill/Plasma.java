@@ -61,8 +61,8 @@ public class Plasma extends RenderOnlyEntity {
     private int proficiencyMilestone;
     private int launchDelayTicks;
     private int flightTicks;
-    private Vec3 visualChargeOrigin;
-    private SkillVfxState.Plasma visualSnapshot;
+    private @Nullable Vec3 visualChargeOrigin;
+    private SkillVfxState.@Nullable Plasma visualSnapshot;
     private long visualReceivedAt;
 
     public Plasma(EntityType<?> entityType, Level level) {
@@ -241,7 +241,7 @@ public class Plasma extends RenderOnlyEntity {
     public float visualSpeed() { return (float) travelSpeed; }
     public int visualLaunchDelay() { return launchDelayTicks; }
     public float getLaunchScale() { return launchScale; }
-    public Vec3 visualChargeOrigin() { return visualChargeOrigin; }
+    public @Nullable Vec3 visualChargeOrigin() { return visualChargeOrigin; }
 
     public void applyVisualSnapshot(SkillVfxState.Plasma state, float elapsed) {
         if (!level().isClientSide()) throw new IllegalStateException("Visual snapshot on server");

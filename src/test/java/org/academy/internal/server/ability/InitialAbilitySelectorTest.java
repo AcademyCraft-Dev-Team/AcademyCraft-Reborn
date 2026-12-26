@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.level0.Level0;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
 import org.academy.internal.common.ability.mentalout.Mentalout;
 import org.academy.internal.common.ability.teleport.Teleport;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -61,7 +62,7 @@ class InitialAbilitySelectorTest {
     }
 
     private static final class TestCategory extends AbilityCategory {
-        private TestCategory(float probability, AbilityFactorProfile profile) {
+        private TestCategory(float probability, @Nullable AbilityFactorProfile profile) {
             super(probability, profile);
         }
 

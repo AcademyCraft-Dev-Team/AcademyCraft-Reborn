@@ -125,6 +125,10 @@ public final class MisakaOrbitalStrikeSupport {
         proxy.configure(satelliteId, entry.hyper, target.immutable());
         proxy.moveToSlot(from);
         level.addFreshEntity(proxy);
+        if (registry.get(satelliteId) != entry) {
+            proxy.discard();
+            return BeginResult.NOT_FOUND;
+        }
 
         entry.strikeMode = MisakaRelayEntry.StrikeMode.APPROACHING;
         entry.strikeTarget = target.immutable();
@@ -218,7 +222,7 @@ public final class MisakaOrbitalStrikeSupport {
         }
     }
 
-    public static void cancel(MinecraftServer server, UUID satelliteId) {
+    public static void cancel(@Nullable MinecraftServer server, UUID satelliteId) {
         if (server == null || satelliteId == null) {
             return;
         }

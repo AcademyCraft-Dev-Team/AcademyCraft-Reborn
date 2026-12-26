@@ -23,6 +23,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.item.Items;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -42,8 +43,8 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
     private static final EntityDataAccessor<Boolean> BOOSTED =
             SynchedEntityData.defineId(PaperAirplane.class, EntityDataSerializers.BOOLEAN);
 
-    private UUID attachedEntityUuid;
-    private UUID boosterUuid;
+    private @Nullable UUID attachedEntityUuid;
+    private @Nullable UUID boosterUuid;
     private int attachedTicks;
 
     public PaperAirplane(EntityType<? extends AbstractArrow> type, Level level) {
@@ -144,7 +145,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         setDeltaMovement(Vec3.ZERO);
     }
 
-    private Entity resolveAttachedEntity() {
+    private @Nullable Entity resolveAttachedEntity() {
         var id = attachedEntityId();
         var attached = id < 0 ? null : level().getEntity(id);
         if (attached != null && !attached.isRemoved()) return attached;
@@ -209,7 +210,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         output.putInt("academy_attached_ticks", attachedTicks);
     }
 
-    private static UUID parseUuid(String value) {
+    private static @Nullable UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException ignored) {

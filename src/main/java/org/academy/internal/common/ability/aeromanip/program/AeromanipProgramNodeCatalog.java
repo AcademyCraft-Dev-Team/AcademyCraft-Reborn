@@ -13,6 +13,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -118,7 +119,7 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public ProgramNodeType<?> find(@NonNull Identifier id) {
         return types.get(id);
     }
 
@@ -738,7 +739,7 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schema;
         }
     }
@@ -756,7 +757,7 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schemaFactory.apply(configuration);
         }
     }

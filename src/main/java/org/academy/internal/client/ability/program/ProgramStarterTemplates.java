@@ -31,26 +31,28 @@ public final class ProgramStarterTemplates {
         if (!empty.graph().nodes().isEmpty()) {
             throw new IllegalArgumentException("Starter template requires an empty slot");
         }
-        var catalog = definition.editorCatalog();
-        var entryId = kind == Kind.CHAT ? CommonProgramNodeIds.TRIGGER_CHAT
-                : catalog.entries().stream()
-                .filter(entry -> entry.id().getPath().endsWith("entry/on_cast"))
+        var entries = definition.editorCatalog().entries();
+        var trigger = entries.stream()
+                .filter(entry -> kind == Kind.CHAT ? entry.id().equals(CommonProgramNodeIds.TRIGGER_CHAT)
+                        : entry.id().getPath().endsWith("entry/on_cast"))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("No manual program entry"))
-                .id();
-        var entryConfiguration = catalog.entry(entryId).defaultConfiguration().getAsJsonObject().deepCopy();
+                .orElseThrow(() -> new IllegalStateException(kind == Kind.CHAT
+                        ? "No chat program entry" : "No manual program entry"));
+        var entryConfiguration = trigger.defaultConfiguration().getAsJsonObject();
         if (kind == Kind.CHAT) {
             entryConfiguration.addProperty("mode", "equals");
             entryConfiguration.addProperty("keyword", chatKeyword);
             entryConfiguration.addProperty("sender", "self");
         }
-        var outputConfiguration = catalog.entry(CommonProgramNodeIds.CHAT_TEXT)
+        var outputConfiguration = entries.stream()
+                .filter(entry -> entry.id().equals(CommonProgramNodeIds.CHAT_TEXT))
+                .findFirst().orElseThrow(() -> new IllegalStateException("No chat text node"))
                 .defaultConfiguration().getAsJsonObject();
         var valueConfiguration = new JsonObject();
         valueConfiguration.addProperty("value", outputText);
 
         var document = new ProgramEditorDocument(empty, definition, capabilities);
-        var entry = add(document, entryId, 12, 42, entryConfiguration);
+        var entry = add(document, trigger.id(), 12, 42, entryConfiguration);
         var output = add(entry.document, CommonProgramNodeIds.CHAT_TEXT,
                 260, 42, outputConfiguration);
         var value = add(output.document, CommonProgramNodeIds.TEXT_CONSTANT,
@@ -70,9 +72,8 @@ public final class ProgramStarterTemplates {
     ) {
         var before = document.program().graph().nodes().stream()
                 .map(ProgramGraph.Node::id).collect(java.util.stream.Collectors.toSet());
-        var result = document.addNode(type, x, y, configuration);
-        if (!result.successful()) throw new IllegalStateException("Starter template node is unavailable");
-        var updated = result.document();
+        var updated = document.addNode(type, x, y, configuration).document();
+        if (updated == null) throw new IllegalStateException("Starter template node is unavailable");
         var id = updated.program().graph().nodes().stream()
                 .map(ProgramGraph.Node::id).filter(candidate -> !before.contains(candidate))
                 .findFirst().orElseThrow();

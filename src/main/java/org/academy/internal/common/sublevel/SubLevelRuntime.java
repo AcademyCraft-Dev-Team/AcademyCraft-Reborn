@@ -10,8 +10,8 @@ import org.academy.api.common.structure.StructureProjectileFlight;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureSimulationBudget;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
 
@@ -557,9 +557,9 @@ public final class SubLevelRuntime {
         var motion = universe.motion(id).orElse(null);
         if (motion == null) return false;
         speed = Math.min(speed, 400.0);
-        boolean launched = universe.setVelocity(id, new org.academy.internal.common.structure.physics.PhysicsVector(
+        boolean launched = universe.setVelocity(id, new org.academy.nativebridge.physics.PhysicsVector(
                 unit.x * speed, unit.y * speed, unit.z * speed),
-                org.academy.internal.common.structure.physics.PhysicsVector.ZERO);
+                org.academy.nativebridge.physics.PhysicsVector.ZERO);
         if (launched) SubLevelMotionController.cancel(id);
         return launched;
     }
@@ -589,8 +589,8 @@ public final class SubLevelRuntime {
         if (managed == null || restorationIsolation.containsKey(id) || universe.motion(id).isEmpty()) return false;
         if (!universe.setPose(id, physicsPose(destination))) return false;
         if (!universe.setVelocity(id,
-                new org.academy.internal.common.structure.physics.PhysicsVector(linearVelocity.x, linearVelocity.y, linearVelocity.z),
-                new org.academy.internal.common.structure.physics.PhysicsVector(angularVelocity.x, angularVelocity.y, angularVelocity.z))) {
+                new org.academy.nativebridge.physics.PhysicsVector(linearVelocity.x, linearVelocity.y, linearVelocity.z),
+                new org.academy.nativebridge.physics.PhysicsVector(angularVelocity.x, angularVelocity.y, angularVelocity.z))) {
             throw new IllegalStateException("Relocated body rejected velocity publication");
         }
         SubLevelMotionController.cancel(id);
@@ -1100,9 +1100,9 @@ public final class SubLevelRuntime {
     }
 
     private static PhysicsPose physicsPose(StructurePose pose) {
-        return new PhysicsPose(new org.academy.internal.common.structure.physics.PhysicsVector(
+        return new PhysicsPose(new org.academy.nativebridge.physics.PhysicsVector(
                 pose.worldOrigin().x, pose.worldOrigin().y, pose.worldOrigin().z),
-                new org.academy.internal.common.structure.physics.PhysicsQuaternion(
+                new org.academy.nativebridge.physics.PhysicsQuaternion(
                         pose.rotationX(), pose.rotationY(), pose.rotationZ(), pose.rotationW()));
     }
 

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,8 +38,8 @@ public final class PhasedIronRenderer {
     private static final int MAX_DISTANCE_SQUARED = 96 * 96;
     private static final Map<ChunkPos, Set<BlockPos>> CHUNKS = new HashMap<>();
     private static final Map<ChunkPos, List<Face>> MESHES = new HashMap<>();
-    private static ClientLevel trackedLevel;
-    private static BlockStateModelSet cachedModels;
+    private static @Nullable ClientLevel trackedLevel;
+    private static @Nullable BlockStateModelSet cachedModels;
     private static List<BlockStateModelPart> model = List.of();
 
     private PhasedIronRenderer() {

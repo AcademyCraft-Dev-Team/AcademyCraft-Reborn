@@ -139,6 +139,7 @@ class VectorHealthFieldIndexTest {
         var original = index(Pools.class, Thresholds.class);
         var session = original.copy();
         try (var input = UnrelatedDeath.class.getResourceAsStream("/" + Type.getInternalName(UnrelatedDeath.class) + ".class")) {
+            assertNotNull(input);
             session.inspect(input.readAllBytes());
         }
         session.finish();

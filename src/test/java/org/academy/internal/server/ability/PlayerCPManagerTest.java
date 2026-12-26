@@ -2,13 +2,36 @@ package org.academy.internal.server.ability;
 
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.data.AbilityData;
+import org.academy.internal.server.config.AbilityConfig;
+import org.academy.internal.server.world.level.storage.Player;
+import org.academy.internal.server.world.level.storage.WorldData;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerCPManagerTest {
+    @Test
+    void usesDefaultProgressUntilAnAbilityCategoryIsAssigned() {
+        var world = new WorldData();
+        var id = UUID.randomUUID();
+        var player = new Player();
+        world.getPlayers().put(id, player);
+        var sync = OfflineSyncFixture.create();
+        var data = new PlayerDataManager(world, sync);
+        var manager = new PlayerCPManager(data, new AbilityConfig(), sync);
+
+        assertNull(player.getAbilityCategory());
+        assertEquals(1f, manager.getAbilityExpMax(id));
+        manager.addLevelProgress(id, 0.25f);
+        assertEquals(0.25f, manager.getAbilityExp(id));
+        manager.addLevelProgress(id, 2f);
+        assertEquals(1f, manager.getAbilityExp(id));
+        assertNull(player.getAbilityCategory());
+    }
+
     @Test
     void automaticallyEnablesSkillDebugModeForNamedPlayers() {
         assertTrue(PlayerCPManager.isAutomaticSkillDebugPlayer("Dev"));

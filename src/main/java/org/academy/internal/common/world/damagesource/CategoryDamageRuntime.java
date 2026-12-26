@@ -70,7 +70,8 @@ public final class CategoryDamageRuntime {
     private CategoryDamageRuntime() {}
 
     public static long now(LivingEntity target) {
-        return target.level().getServer().getTickCount();
+        var server = Objects.requireNonNull(target.level().getServer(), "CategoryDamageRuntime.now requires a server-backed level");
+        return server.getTickCount();
     }
 
     public static int chargePoints(String skill) {

@@ -60,6 +60,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -375,7 +376,7 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
         var skill = Skills.MINING_BEAM.get();
@@ -391,7 +392,7 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
         if (!Skills.MINING_BEAM.get().hasProficiencyMilestone(player, 3)) {
@@ -422,7 +423,7 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
         var drops = Block.getDrops(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
@@ -453,7 +454,7 @@ public final class MiningBeam extends Skill {
             ServerLevel level,
             BlockPos pos,
             BlockState state,
-            BlockEntity blockEntity,
+            @Nullable BlockEntity blockEntity,
             ServerPlayer player,
             ResourceKey<Enchantment> enchantment,
             int enchantmentLevel

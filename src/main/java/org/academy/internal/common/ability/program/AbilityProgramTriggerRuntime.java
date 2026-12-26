@@ -18,6 +18,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -71,7 +72,7 @@ public final class AbilityProgramTriggerRuntime {
         }
     }
 
-    static Identifier currentTriggerSkill(UUID player) {
+    static @Nullable Identifier currentTriggerSkill(UUID player) {
         return TRIGGER_SKILLS.get(player);
     }
 
@@ -169,7 +170,7 @@ public final class AbilityProgramTriggerRuntime {
             UUID programId,
             int slot,
             ProgramTriggers.Type trigger,
-            CommonProgramNodeCatalog.MovementCondition movement,
+            CommonProgramNodeCatalog.@Nullable MovementCondition movement,
             long loopIndex
     ) {
         var id = player.getUUID();
@@ -247,7 +248,7 @@ public final class AbilityProgramTriggerRuntime {
     private static void dispatch(
             ServerPlayer player,
             ProgramTriggers.Type type,
-            CommonProgramNodeCatalog.MovementCondition movement
+            CommonProgramNodeCatalog.@Nullable MovementCondition movement
     ) {
         var id = player.getUUID();
         if (!EXECUTING.add(id)) return;

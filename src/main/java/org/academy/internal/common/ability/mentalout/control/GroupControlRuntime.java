@@ -27,6 +27,7 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.IShearable;
 import org.academy.api.server.ability.AbilityBlockDrops;
+import org.academy.api.server.ability.SectionEntityIndex;
 import org.academy.internal.common.ability.mentalout.control.MentalControlMemory;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
@@ -44,6 +45,7 @@ import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.server.storage.SpatialStorageService;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -284,7 +286,7 @@ public final class GroupControlRuntime {
                 var command = new GroupControlCommand.Work(entry.region(), entry.settings());
                 var groupKey = new WorkGroupKey(controllerId, entry.source(), entry.orderId());
                 var shared = WORK_GROUPS.computeIfAbsent(groupKey, unused -> {
-                    var plan = SharedWorkPlan.create(command);
+                    var plan = SharedWorkPlan.forWork(command);
                     plan.orderId = entry.orderId();
                     return plan;
                 });
@@ -422,13 +424,13 @@ public final class GroupControlRuntime {
                 GroupControlRequest request,
                 LivingEntity subject,
                 int subjectIndex,
-                SharedWorkPlan sharedWork
+                @Nullable SharedWorkPlan sharedWork
         ) {
             return start(request, subject, subjectIndex, sharedWork, null);
         }
 
         private GroupControlHandle start(GroupControlRequest request, LivingEntity subject, int subjectIndex,
-                                         SharedWorkPlan sharedWork, WorkOrderData.Entry restored) {
+                                         @Nullable SharedWorkPlan sharedWork, WorkOrderData.@Nullable Entry restored) {
             var key = new TaskKey(request.controller().getUUID(), request.source(), subject.getUUID());
             var previous = TASKS.remove(key);
             if (previous != null) previous.close();
@@ -461,7 +463,7 @@ public final class GroupControlRuntime {
         private final Identifier source;
         private final LivingEntity subject;
         private final GroupControlCommand command;
-        private final WorkSettings settings;
+        private final @Nullable WorkSettings settings;
         private boolean paused;
         private boolean faulted;
         private long revision;
@@ -477,24 +479,24 @@ public final class GroupControlRuntime {
         private final int priority;
         private final int subjectIndex;
         private final int subjectCount;
-        private final SharedWorkPlan sharedWork;
+        private final @Nullable SharedWorkPlan sharedWork;
         private final UUID scopeId = UUID.randomUUID();
         private final ArrayDeque<BlockPos> pendingBlocks = new ArrayDeque<>();
         private final HashSet<BlockPos> queuedBlocks = new HashSet<>();
         private final ArrayList<ItemStack> bufferedDrops = new ArrayList<>();
-        private ControlHandle movement;
-        private ControlHandle aiControl;
-        private BlockPos currentBlock;
-        private BlockPos workApproachBlock;
-        private Vec3 workApproachPoint;
-        private Entity workEntity;
-        private UUID entityCandidateCursor;
+        private @Nullable ControlHandle movement;
+        private @Nullable ControlHandle aiControl;
+        private @Nullable BlockPos currentBlock;
+        private @Nullable BlockPos workApproachBlock;
+        private @Nullable Vec3 workApproachPoint;
+        private @Nullable Entity workEntity;
+        private @Nullable UUID entityCandidateCursor;
         private boolean entitySelectionDeferred;
-        private GroupControlNavigation.Search workSearch;
-        private GroupControlNavigation.Search moveSearch;
+        private GroupControlNavigation.@Nullable Search workSearch;
+        private GroupControlNavigation.@Nullable Search moveSearch;
         private long workApproachRetry;
-        private Vec3 resolvedMovePoint;
-        private ControlDestination resolvedMoveDestination;
+        private @Nullable Vec3 resolvedMovePoint;
+        private @Nullable ControlDestination resolvedMoveDestination;
         private long nextFarmScanTick;
         private long movementStartedTick;
         private double lastMovementDistance = Double.MAX_VALUE;
@@ -509,7 +511,7 @@ public final class GroupControlRuntime {
                 GroupControlRequest request,
                 LivingEntity subject,
                 int subjectIndex,
-                SharedWorkPlan sharedWork
+                @Nullable SharedWorkPlan sharedWork
         ) {
             this.key = key;
             controllerId = request.controller().getUUID();
@@ -547,7 +549,7 @@ public final class GroupControlRuntime {
             if (queuedBlocks.add(immutable)) pendingBlocks.addLast(immutable);
         }
 
-        private BlockPos pollBlock() {
+        private @Nullable BlockPos pollBlock() {
             if (sharedWork != null) return sharedWork.claimNearest(subject);
             var block = pendingBlocks.pollFirst();
             if (block != null) queuedBlocks.remove(block);
@@ -642,22 +644,22 @@ public final class GroupControlRuntime {
             if (settings != null && subject.level().getGameTime() < retryAfter) return;
             workStatus = "working";
             if (settings != null && settings.mode().supplyOrder()) {
-                tickSupplyOrder(controller, region);
+                tickSupplyOrder(controller, region, settings);
                 return;
             }
             if (settings != null && settings.mode() == WorkSettings.Mode.COLLECT) {
-                tickCollection(controller, region);
+                tickCollection(controller, region, settings);
                 return;
             }
             if (settings != null && settings.mode().animals()) {
-                tickAnimalWork(controller, region);
+                tickAnimalWork(controller, region, settings);
                 return;
             }
             if (command instanceof GroupControlCommand.Farm) tickFarm(controller, region);
             else tickMining(controller, region);
         }
 
-        private void tickSupplyOrder(ServerPlayer controller, BlockWorkRegion region) {
+        private void tickSupplyOrder(ServerPlayer controller, BlockWorkRegion region, WorkSettings settings) {
             var level = (ServerLevel) subject.level();
             var sourcePos = settings.input().orElseThrow();
             if (controller.level() != level && !source.equals(PROJECTED_WORK) || !(subject instanceof Mob mob)) {
@@ -692,6 +694,7 @@ public final class GroupControlRuntime {
                 return;
             }
 
+            var sharedWork = workPlan();
             if (sharedWork.constructionFinished()) {
                 finish(GroupControlTaskEvent.Status.COMPLETED);
                 return;
@@ -776,7 +779,7 @@ public final class GroupControlRuntime {
             }
         }
 
-        private Vec3 resolveMove(ControlDestination destination, ServerPlayer controller) {
+        private @Nullable Vec3 resolveMove(ControlDestination destination, ServerPlayer controller) {
             if (!(destination instanceof ControlDestination.Position(var dimension, var value))) {
                 return resolve(destination, controller);
             }
@@ -794,7 +797,7 @@ public final class GroupControlRuntime {
 
         private void tickMining(ServerPlayer controller, BlockWorkRegion region) {
             if (sharedWork != null && sharedWork.mining != null) {
-                tickPlannedMining(controller, region);
+                tickPlannedMining(controller, region, sharedWork.mining);
                 return;
             }
             if (currentBlock == null) currentBlock = nextMiningBlock();
@@ -869,8 +872,8 @@ public final class GroupControlRuntime {
             advanceBlock();
         }
 
-        private void refreshMiningPlan(ServerLevel level, boolean finalCheck) {
-            sharedWork.mining.refresh(level.getGameTime(), finalCheck, pos -> {
+        private void refreshMiningPlan(MiningWorkPlan plan, ServerLevel level, boolean finalCheck) {
+            plan.refresh(level.getGameTime(), finalCheck, pos -> {
                 if (!level.hasChunkAt(pos)) return MiningWorkPlan.Eligibility.UNLOADED;
                 return matchesWorkBlock(pos, level.getBlockState(pos))
                         ? MiningWorkPlan.Eligibility.ELIGIBLE : MiningWorkPlan.Eligibility.EXCLUDED;
@@ -884,23 +887,24 @@ public final class GroupControlRuntime {
             clearWorkApproach();
         }
 
-        private void blockMiningTarget(String reason, int retryTicks) {
-            sharedWork.mining.block(currentBlock, reason, subject.level().getGameTime() + retryTicks);
+        private void blockMiningTarget(MiningWorkPlan plan, BlockPos target, String reason, int retryTicks) {
+            plan.block(target, reason, subject.level().getGameTime() + retryTicks);
             workStatus = reason;
             clearMiningTarget();
         }
 
-        private void tickPlannedMining(ServerPlayer controller, BlockWorkRegion region) {
+        private void tickPlannedMining(ServerPlayer controller, BlockWorkRegion region, MiningWorkPlan plan) {
             var level = (ServerLevel) subject.level();
-            var plan = sharedWork.mining;
+            var settings = workSettings();
+            var sharedWork = workPlan();
             var now = level.getGameTime();
-            refreshMiningPlan(level, false);
+            refreshMiningPlan(plan, level, false);
             if (currentBlock == null) currentBlock = plan.claim(subject.getUUID(), subject.position(), now,
                     pos -> sharedWork.exposed(level, pos), 32,
                     () -> WorkScheduling.budget(level).spend(WorkBudget.Operation.CLAIM));
             if (currentBlock == null) {
                 closeMovement();
-                if (plan.progress().remaining() == 0) refreshMiningPlan(level, true);
+                if (plan.progress().remaining() == 0) refreshMiningPlan(plan, level, true);
                 if (!plan.completionVerified()) {
                     workStatus = plan.blockedReason();
                     if (!bufferedDrops.isEmpty() && settings.output().isPresent()) depositWorkCargo(controller, region);
@@ -912,7 +916,7 @@ public final class GroupControlRuntime {
                 return;
             }
             if (!plan.owns(subject.getUUID(), currentBlock)) { clearMiningTarget(); return; }
-            if (!level.hasChunkAt(currentBlock)) { blockMiningTarget("unloaded", 20); return; }
+            if (!level.hasChunkAt(currentBlock)) { blockMiningTarget(plan, currentBlock, "unloaded", 20); return; }
             var state = level.getBlockState(currentBlock);
             if (!matchesWorkBlock(currentBlock, state)) {
                 plan.resolve(currentBlock);
@@ -922,7 +926,7 @@ public final class GroupControlRuntime {
             var tool = miningTool(state);
             if (!isHarvestable(state, tool)) {
                 if (!supplyTool(controller, region, stack -> !stack.isEmpty() && isHarvestable(state, stack))) {
-                    if (movement == null || workStatus.equals("path")) blockMiningTarget("tool", 100);
+                    if (movement == null || workStatus.equals("path")) blockMiningTarget(plan, currentBlock, "tool", 100);
                     return;
                 }
                 tool = miningTool(state);
@@ -938,7 +942,7 @@ public final class GroupControlRuntime {
                         || hasStalledPath(approach) || stalledTicks >= 60;
                 if (!failed) { workStatus = "approaching"; return; }
                 if (settings.miningReach() == WorkSettings.MiningReach.NEARBY) {
-                    blockMiningTarget("path", 40);
+                    blockMiningTarget(plan, currentBlock, "path", 40);
                     return;
                 }
                 remoteMining = true;
@@ -949,7 +953,7 @@ public final class GroupControlRuntime {
             if (miningProgressTicks % 5 == 1) subject.swing(InteractionHand.MAIN_HAND);
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
-            if (!canBreak(controller, level, currentBlock)) { blockMiningTarget("permission", 100); return; }
+            if (!canBreak(controller, level, currentBlock)) { blockMiningTarget(plan, currentBlock, "permission", 100); return; }
             if (!AbilityBlockDrops.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
                 for (var drop : drops) {
                     if (!drop.isEmpty() && (!settings.positions().isEmpty() || !SpatialStorageService.collect(controller, drop))) {
@@ -957,7 +961,7 @@ public final class GroupControlRuntime {
                     }
                 }
             })) {
-                blockMiningTarget("permission", 100);
+                blockMiningTarget(plan, currentBlock, "permission", 100);
                 return;
             }
             ControlledEquipment.damageRealTool(subject, tool, 1);
@@ -1052,7 +1056,7 @@ public final class GroupControlRuntime {
             }
         }
 
-        private BlockPos nextMiningBlock() {
+        private @Nullable BlockPos nextMiningBlock() {
             int checked = 0;
             while (checked++ < 16 && (sharedWork != null ? sharedWork.hasPending() : !pendingBlocks.isEmpty())) {
                 var candidate = pollBlock();
@@ -1085,7 +1089,7 @@ public final class GroupControlRuntime {
             clearWorkApproach();
         }
 
-        private Vec3 workApproach(BlockPos block) {
+        private @Nullable Vec3 workApproach(BlockPos block) {
             var now = subject.level().getGameTime();
             if (block.equals(workApproachBlock) && (workApproachPoint != null || now < workApproachRetry)) return workApproachPoint;
             if (!block.equals(workApproachBlock)) {
@@ -1147,7 +1151,7 @@ public final class GroupControlRuntime {
             return Math.max(1, Mth.ceil(hardness * 30.0f / speed));
         }
 
-        private Vec3 resolve(ControlDestination destination, ServerPlayer controller) {
+        private @Nullable Vec3 resolve(ControlDestination destination, ServerPlayer controller) {
             if (destination instanceof ControlDestination.Position(var dimension, var value)) {
                 return dimension.equals(subject.level().dimension().identifier()) ? value : null;
             }
@@ -1318,6 +1322,14 @@ public final class GroupControlRuntime {
                     : ((GroupControlCommand.GatherResources) command).region();
         }
 
+        private WorkSettings workSettings() {
+            return Objects.requireNonNull(settings, "Work order settings");
+        }
+
+        private SharedWorkPlan workPlan() {
+            return Objects.requireNonNull(sharedWork, "Shared work plan");
+        }
+
         private void saveOrder() {
             if (settings == null || closed || !(subject.level() instanceof ServerLevel level)) return;
             WorkOrderData.get(level.getServer()).put(orderSnapshot());
@@ -1327,7 +1339,7 @@ public final class GroupControlRuntime {
             var region = workRegion();
             return new WorkOrderData.Entry(controllerId.toString(),
                     subject.getUUID().toString(), source, region.dimension(), region.minimum(), region.maximum(),
-                    settings, priority, paused, bufferedDrops, sharedWork.orderId, revision, false, faulted);
+                    workSettings(), priority, paused, bufferedDrops, workPlan().orderId, revision, false, faulted);
         }
 
         private void finishPersistent(GroupControlTaskEvent.Status status) {
@@ -1351,6 +1363,7 @@ public final class GroupControlRuntime {
         }
 
         private boolean matchesWorkBlock(BlockPos pos, BlockState state) {
+            var settings = workSettings();
             if (state.isAir() || !settings.harvest() || !settings.matches(state) || state.getDestroySpeed(subject.level(), pos) < 0
                     || subject.level().getBlockEntity(pos) != null) return false;
             return switch (settings.mode()) {
@@ -1375,13 +1388,13 @@ public final class GroupControlRuntime {
                     || subject.level().getBlockState(pos.below()).is(Blocks.GRASS_BLOCK)));
         }
 
-        private void tickCollection(ServerPlayer controller, BlockWorkRegion region) {
+        private void tickCollection(ServerPlayer controller, BlockWorkRegion region, WorkSettings settings) {
             var level = (ServerLevel) subject.level();
             if (level.getGameTime() < nextAnimalAction || !settings.harvest()) return;
             var item = (ItemEntity) selectWorkEntity(candidate -> candidate instanceof ItemEntity drop
                     && !drop.hasPickUpDelay() && !drop.getItem().isEmpty() && settings.matches(drop.getItem()));
             if (item == null) {
-                if (entitySelectionDeferred || sharedWork.entityScanPending() || !sharedWork.entityClaims.isEmpty()) { workStatus = "scanning"; return; }
+                if (entitySelectionDeferred || workPlan().hasEntityWork()) { workStatus = "scanning"; return; }
                 workStatus = "waiting";
                 if (!depositWorkCargo(controller, region)) return;
                 closeMovement();
@@ -1412,6 +1425,7 @@ public final class GroupControlRuntime {
                                    Predicate<ItemStack> suitable) {
             workStatus = "tool";
             if (subject.level().getGameTime() < nextSupplyCheck) return false;
+            var settings = workSettings();
             if (settings.input().isEmpty()) { closeMovement(); return false; }
             var pos = settings.input().get();
             var level = (ServerLevel) subject.level();
@@ -1453,7 +1467,7 @@ public final class GroupControlRuntime {
             return false;
         }
 
-        private void tickAnimalWork(ServerPlayer controller, BlockWorkRegion region) {
+        private void tickAnimalWork(ServerPlayer controller, BlockWorkRegion region, WorkSettings settings) {
             var level = (ServerLevel) subject.level();
             if (level.getGameTime() < nextAnimalAction) return;
             if (!settings.harvest()) { workStatus = "waiting"; return; }
@@ -1466,7 +1480,7 @@ public final class GroupControlRuntime {
                 default -> false;
             });
             if (target == null) {
-                if (entitySelectionDeferred || sharedWork.entityScanPending() || !sharedWork.entityClaims.isEmpty()) { workStatus = "scanning"; return; }
+                if (entitySelectionDeferred || workPlan().hasEntityWork()) { workStatus = "scanning"; return; }
                 workStatus = "waiting";
                 closeMovement();
                 if (!depositWorkCargo(controller, region)) return;
@@ -1518,12 +1532,13 @@ public final class GroupControlRuntime {
 
         private boolean isSeed(ItemStack stack) {
             return !stack.isEmpty() && stack.getItem() instanceof BlockItem item
-                    && item.getBlock() instanceof CropBlock crop && settings.matches(crop.defaultBlockState());
+                    && item.getBlock() instanceof CropBlock crop && workSettings().matches(crop.defaultBlockState());
         }
 
         private boolean collectSeeds(ServerPlayer controller, BlockWorkRegion region) {
             workStatus = "materials";
             if (subject.level().getGameTime() < nextSeedCheck) return false;
+            var settings = workSettings();
             if (settings.input().isEmpty()) { closeMovement(); return false; }
             var pos = settings.input().get();
             var level = (ServerLevel) subject.level();
@@ -1583,6 +1598,7 @@ public final class GroupControlRuntime {
             bufferedDrops.removeIf(ItemStack::isEmpty);
             if (bufferedDrops.isEmpty()) return true;
             if (subject.level().getGameTime() < nextDepositCheck) { workStatus = "output"; return false; }
+            var settings = workSettings();
             if (settings.output().isEmpty()) {
                 if (bufferedDrops.size() < 18) return true;
                 workStatus = "output";
@@ -1729,7 +1745,8 @@ public final class GroupControlRuntime {
             clearWorkApproach();
         }
 
-        private Entity selectWorkEntity(Predicate<Entity> filter) {
+        private @Nullable Entity selectWorkEntity(Predicate<Entity> filter) {
+            var sharedWork = workPlan();
             if (workEntity != null && sharedWork.validEntity(workEntity)
                     && subject.getUUID().equals(sharedWork.entityClaims.get(workEntity.getUUID())) && filter.test(workEntity)) return workEntity;
             releaseEntity();
@@ -1791,29 +1808,29 @@ public final class GroupControlRuntime {
         private String orderId = UUID.randomUUID().toString();
         private int workers;
         private int constructionIndex;
-        private UUID constructionOwner;
+        private @Nullable UUID constructionOwner;
         private static final int FARM_SCAN_INTERVAL_TICKS = 20;
         private final BlockWorkRegion region;
         private final boolean farming;
         private final List<BlockPos> positions;
         private final Set<BlockPos> positionSet;
-        private MiningWorkPlan mining;
+        private @Nullable MiningWorkPlan mining;
         private long surfaceTick = Long.MIN_VALUE;
         private final Map<BlockPos, Boolean> surfaces = new HashMap<>();
         private final LinkedHashSet<BlockPos> pending = new LinkedHashSet<>();
         private final Set<BlockPos> queued = new HashSet<>();
         private final Set<BlockPos> claimed = new HashSet<>();
         private final LinkedHashSet<BlockPos> containerPositions = new LinkedHashSet<>();
-        private Iterator<BlockPos> containerScan;
+        private @Nullable Iterator<BlockPos> containerScan;
         private long nextContainerScan, containerScanTick = Long.MIN_VALUE;
         private long nextFarmScanTick = Long.MIN_VALUE;
-        private Iterator<BlockPos> scan;
+        private @Nullable Iterator<BlockPos> scan;
         private long scanTick = Long.MIN_VALUE;
         private boolean scanCompleted, scanUnloaded;
         private final LinkedHashSet<BlockPos> changedBlocks = new LinkedHashSet<>();
         private final TreeMap<UUID, Entity> entities = new TreeMap<>();
         private final Map<UUID, UUID> entityClaims = new HashMap<>();
-        private org.academy.api.server.ability.SectionEntityIndex<Entity>.Cursor entityScan;
+        private SectionEntityIndex<Entity>.@Nullable Cursor entityScan;
         private long nextEntityScan, entityScanTick = Long.MIN_VALUE;
         private boolean entitiesScanned;
 
@@ -1821,7 +1838,7 @@ public final class GroupControlRuntime {
             return constructionIndex >= positions.size();
         }
 
-        private BlockPos claimConstruction(UUID worker) {
+        private @Nullable BlockPos claimConstruction(UUID worker) {
             if (constructionFinished() || constructionOwner != null && !constructionOwner.equals(worker)) return null;
             constructionOwner = worker;
             return positions.get(constructionIndex);
@@ -1873,20 +1890,26 @@ public final class GroupControlRuntime {
             nextContainerScan = 0;
         }
 
-        private static SharedWorkPlan create(GroupControlCommand command) {
+        private static @Nullable SharedWorkPlan create(GroupControlCommand command) {
             return switch (command) {
                 case GroupControlCommand.GatherResources gather ->
                         new SharedWorkPlan(gather.region(), false);
                 case GroupControlCommand.Farm farm -> new SharedWorkPlan(farm.region(), true);
                 case GroupControlCommand.MoveTo ignored -> null;
-                case GroupControlCommand.Work work -> {
-                    var positions = work.settings().positions();
-                    var plan = new SharedWorkPlan(work.region(), true, positions);
-                    work.orderId().ifPresent(id -> plan.orderId = id.toString());
-                    if (work.settings().minesBlocks()) plan.mining = new MiningWorkPlan(work.region(), positions);
-                    yield plan;
-                }
+                case GroupControlCommand.Work work -> forWork(work);
             };
+        }
+
+        private static SharedWorkPlan forWork(GroupControlCommand.Work work) {
+            var positions = work.settings().positions();
+            var plan = new SharedWorkPlan(work.region(), true, positions);
+            work.orderId().ifPresent(id -> plan.orderId = id.toString());
+            if (work.settings().minesBlocks()) plan.mining = new MiningWorkPlan(work.region(), positions);
+            return plan;
+        }
+
+        private boolean hasEntityWork() {
+            return entityScanPending() || !entityClaims.isEmpty();
         }
 
         private boolean exposed(ServerLevel level, BlockPos pos) {
@@ -1933,7 +1956,7 @@ public final class GroupControlRuntime {
             pending.add(immutable);
         }
 
-        private synchronized BlockPos claimNearest(LivingEntity subject) {
+        private synchronized @Nullable BlockPos claimNearest(LivingEntity subject) {
             var budget = WorkScheduling.budget((ServerLevel) subject.level());
             if (!farming && scan != null && scanTick != subject.level().getGameTime()) {
                 scanTick = subject.level().getGameTime();
@@ -2016,7 +2039,7 @@ public final class GroupControlRuntime {
                     (pos, state) -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state));
         }
 
-        private synchronized BlockPos nextContainer(ServerLevel level) {
+        private synchronized @Nullable BlockPos nextContainer(ServerLevel level) {
             long now = level.getGameTime();
             if (containerScanTick != now && (containerScan != null || now >= nextContainerScan)) {
                 containerScanTick = now;

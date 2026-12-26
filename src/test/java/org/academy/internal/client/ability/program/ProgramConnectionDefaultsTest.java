@@ -13,12 +13,15 @@ class ProgramConnectionDefaultsTest {
     void scalarConstantsMatchDraggedInputsWithoutChangingPaletteDefaults() {
         var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.SCALAR_CONSTANT);
+        assertNotNull(entry);
         for (var type : new ProgramValueType[]{
                 ProgramValueTypes.FLOAT, ProgramValueTypes.INTEGER,
                 ProgramValueTypes.BIG_INTEGER, ProgramValueTypes.BOOLEAN}) {
             var configuration = ProgramConfigurationOptions.defaultsForConnection(catalog, entry, type, true);
             assertNotNull(configuration, type.toString());
-            assertEquals(type, catalog.schema(entry.id(), configuration).outputs().getFirst().type());
+            var schema = catalog.schema(entry.id(), configuration);
+            assertNotNull(schema);
+            assertEquals(type, schema.outputs().getFirst().type());
         }
         assertEquals("integer", entry.defaultConfiguration().getAsJsonObject().get("type").getAsString());
         assertNull(ProgramConfigurationOptions.defaultsForConnection(
@@ -29,10 +32,12 @@ class ProgramConnectionDefaultsTest {
     void downstreamComparisonMatchesFloatingPointOutput() {
         var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.NUMERIC_COMPARE);
+        assertNotNull(entry);
         var configuration = ProgramConfigurationOptions.defaultsForConnection(
                 catalog, entry, ProgramValueTypes.FLOAT, false);
         assertNotNull(configuration);
         var schema = catalog.schema(entry.id(), configuration);
+        assertNotNull(schema);
         assertEquals(ProgramValueTypes.FLOAT, schema.input("left").orElseThrow().type());
         assertEquals(ProgramValueTypes.FLOAT, schema.input("right").orElseThrow().type());
     }

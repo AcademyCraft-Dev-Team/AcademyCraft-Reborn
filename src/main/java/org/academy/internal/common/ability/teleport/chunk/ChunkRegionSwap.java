@@ -79,7 +79,7 @@ final class ChunkRegionSwap {
     }
 
     static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB,
-                        ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, ServerPlayer actor) {
+                        ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
         if (chunkA == chunkB) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
         return applyBatch(level, level, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
     }
@@ -99,7 +99,7 @@ final class ChunkRegionSwap {
 
     static Result applyAcrossLevels(ServerLevel levelA, LevelChunk chunkA,
                                     ServerLevel levelB, LevelChunk chunkB,
-                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, ServerPlayer actor) {
+                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
         var band = ChunkVerticalBand.overlap(levelA, levelB);
         if (band.isEmpty()) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
         return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
@@ -169,7 +169,7 @@ final class ChunkRegionSwap {
     }
 
     static Result applyBatch(ServerLevel levelA, ServerLevel levelB, List<Pair> pairs,
-                             boolean movePlayers, ServerPlayer actor) {
+                             boolean movePlayers, @Nullable ServerPlayer actor) {
         var plan = plan(levelA, levelB, pairs);
         var band = plan.band;
         var deltaAtoB = plan.delta;

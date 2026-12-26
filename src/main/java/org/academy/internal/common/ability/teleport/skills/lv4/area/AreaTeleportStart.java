@@ -658,7 +658,7 @@ public final class AreaTeleportStart {
         }
     }
 
-    private record Cell(BlockState state, CompoundTag tag) {
+    private record Cell(BlockState state, @Nullable CompoundTag tag) {
     }
 
     private record ScheduledTickSnapshot<T>(
@@ -675,7 +675,7 @@ public final class AreaTeleportStart {
         private final Vec3 position;
         private final float yRot;
         private final float xRot;
-        private final Entity vehicle;
+        private final @Nullable Entity vehicle;
         private final boolean noGravity;
         private final boolean noAi;
 

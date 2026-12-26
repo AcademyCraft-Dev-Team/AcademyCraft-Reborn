@@ -47,6 +47,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -122,7 +123,7 @@ public final class BlackWing extends Skill {
         public static Config CONFIG = new Config();
         private static final WingControlIntent.Sender CONTROL_SENDER = new WingControlIntent.Sender();
         private static long controlEpoch = -1, controlSequence;
-        private static ClientLevel controlLevel;
+        private static @Nullable ClientLevel controlLevel;
 
         private Client() {
         }
@@ -185,7 +186,7 @@ public final class BlackWing extends Skill {
             final ServerLevel level;
             long sequence;
             final WingControlIntent.Mailbox controls = new WingControlIntent.Mailbox();
-            BlackWingAttackPacket lastAttack;
+            @Nullable BlackWingAttackPacket lastAttack;
             AttackSession(ServerPlayer player) { level = player.level(); }
         }
 
@@ -199,7 +200,7 @@ public final class BlackWing extends Skill {
             }
         }
 
-        private static AttackSession refreshSession(ServerPlayer player) {
+        private static @Nullable AttackSession refreshSession(ServerPlayer player) {
             var session = ATTACK_SESSIONS.get(player);
             boolean active = isActive(player) && player.isAlive() && !player.hasDisconnected();
             if (session != null && (!active || session.level != player.level())) {

@@ -7,6 +7,7 @@ import net.minecraft.client.input.KeyEvent;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -32,6 +33,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.item.MisakaEquipmentItem;
+import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
 import org.academy.internal.server.misaka.*;
 import org.academy.internal.server.misaka.gametest.SatelliteEnergyGameTests;
 import org.academy.internal.server.world.level.storage.*;
@@ -97,10 +99,10 @@ public final class MisakaEquipmentClientSmoke {
                         fixture = SatelliteEnergyGameTests.prepare(level, new BlockPos(0, 200, 0), player);
                         var nodePos = new BlockPos(4, 200, 0);
                         level.setBlockAndUpdate(nodePos, org.academy.internal.common.world.level.block.Blocks.WIRELESS_NODE.get().defaultBlockState());
-                        var node = (org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity) level.getBlockEntity(nodePos);
+                        var node = (WirelessNodeBlockEntity) Objects.requireNonNull(level.getBlockEntity(nodePos));
                         node.setOwnerUuid(player.getUUID());
                         node.setEnergyStored(node.getMaxEnergyStorage());
-                        var network = WirelessNetworkData.get(level).ensureNodeRegistered(nodePos);
+                        var network = Objects.requireNonNull(WirelessNetworkData.get(level).ensureNodeRegistered(nodePos));
                         MisakaNetworkRegistry.get(level.getServer()).testingBind(nodePos, fixture.network());
                         org.academy.api.server.wireless.WirelessManager.handleConnect(player, level,
                                 fixture.tower().getBlockPos(), network.name, network.password);
@@ -220,7 +222,7 @@ public final class MisakaEquipmentClientSmoke {
                 case 8 -> {
                     if (waited < 25 || MisakaEquipmentClient.state().targetUuid() == null) return;
                     firstTarget = MisakaEquipmentClient.state().targetUuid();
-                    var target = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(MisakaEquipmentClient.state().targetId());
+                    var target = Objects.requireNonNull((LivingEntity) client.level.getEntity(MisakaEquipmentClient.state().targetId()));
                     double alignment = EquipmentTargeting.headPosition(target).subtract(client.player.getEyePosition()).normalize()
                             .dot(client.player.getLookAngle());
                     require(alignment > 0.999, "Client aim snaps to target head");
@@ -261,7 +263,7 @@ public final class MisakaEquipmentClientSmoke {
                         var bandage = player.getItemBySlot(EquipmentSlot.LEGS);
                         player.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
                         curios.getStacksHandler("body").orElseThrow().getStacks().setStackInSlot(0, bandage);
-                        player.teleportTo(player.level().getServer().getLevel(Level.NETHER), 0.5, 100, 0.5, Set.of(), 0, 0, true);
+                        player.teleportTo(Objects.requireNonNull(player.level().getServer().getLevel(Level.NETHER)), 0.5, 100, 0.5, Set.of(), 0, 0, true);
                         player.setNoGravity(true);
                     });
                     next();
@@ -301,7 +303,7 @@ public final class MisakaEquipmentClientSmoke {
                     var page = new String[]{"electrode", "goggles", "bandage"}[phase - 14];
                     var button = (RadioButtonWidget) find(TerminalHud.INSTANCE.getRoot(), "misaka_" + page);
                     require(button != null, "Tutorial navigation for " + page);
-                    button.getRadioGroup().selectButton(button);
+                    Objects.requireNonNull(button.getRadioGroup(), "Tutorial page lacks a radio group").selectButton(button);
                     requestCapture("equipment-tutorial-" + page + "-scale3");
                     next();
                 }
@@ -367,7 +369,7 @@ public final class MisakaEquipmentClientSmoke {
     private static void click(Widget root, String name) {
         var button = (ButtonWidget) find(root, name);
         require(button != null && button.isAbsoluteEnabled(), "Enabled equipment app control " + name);
-        button.getOnClickListener().onClick(button);
+        Objects.requireNonNull(button.getOnClickListener(), "App control lacks a click listener").onClick(button);
     }
 
     private static Widget find(Widget root, String name) {
@@ -384,9 +386,10 @@ public final class MisakaEquipmentClientSmoke {
 
     private static CompletableFuture<Void> server(Consumer<net.minecraft.server.level.ServerPlayer> action) {
         var client = Minecraft.getInstance();
-        var server = client.getSingleplayerServer();
-        var id = client.player.getUUID();
-        return CompletableFuture.runAsync(() -> action.accept(server.getPlayerList().getPlayer(id)), server);
+        var server = Objects.requireNonNull(client.getSingleplayerServer(), "Missing integrated server");
+        var id = Objects.requireNonNull(client.player, "Client player missing").getUUID();
+        return CompletableFuture.runAsync(() ->
+                action.accept(Objects.requireNonNull(server.getPlayerList().getPlayer(id))), server);
     }
 
     private static boolean ready() {

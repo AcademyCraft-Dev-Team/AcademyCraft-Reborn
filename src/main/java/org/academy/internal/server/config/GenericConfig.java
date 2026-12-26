@@ -1,7 +1,9 @@
 package org.academy.internal.server.config;
 
+import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import org.academy.api.common.gson.TypeHandler;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,7 +79,7 @@ public class GenericConfig {
      * {@code ctaFriendlyFireWhitelist} to the friendly-fire list. A typed key explicitly present in
      * the file always wins; legacy values only fill keys the file does not define.
      */
-    void migrateLegacyKeys(com.google.gson.JsonObject root) {
+    void migrateLegacyKeys(JsonObject root) {
         var booleanMap = objectAt(root, "booleanMap");
         if (booleanMap != null) {
             if (booleanMap.has("destroyBlocks") && !generalHas(root, "blockDestruction")) {
@@ -104,24 +106,24 @@ public class GenericConfig {
         }
     }
 
-    private static boolean generalHas(com.google.gson.JsonObject root, String key) {
+    private static boolean generalHas(JsonObject root, String key) {
         return sectionHas(root, "general", key);
     }
 
-    private static boolean worldgenHas(com.google.gson.JsonObject root, String key) {
+    private static boolean worldgenHas(JsonObject root, String key) {
         return sectionHas(root, "worldgen", key);
     }
 
-    private static boolean friendlyFireHas(com.google.gson.JsonObject root, String key) {
+    private static boolean friendlyFireHas(JsonObject root, String key) {
         return sectionHas(root, "friendlyFire", key);
     }
 
-    private static boolean sectionHas(com.google.gson.JsonObject root, String section, String key) {
+    private static boolean sectionHas(JsonObject root, String section, String key) {
         var object = objectAt(root, section);
         return object != null && object.has(key);
     }
 
-    private static com.google.gson.JsonObject objectAt(com.google.gson.JsonObject root, String name) {
+    private static @Nullable JsonObject objectAt(JsonObject root, String name) {
         return root.has(name) && root.get(name).isJsonObject() ? root.getAsJsonObject(name) : null;
     }
 

@@ -26,6 +26,7 @@ import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.item.MisakaEquipmentItem;
 import org.academy.internal.server.misaka.MisakaDevicePresence;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
@@ -148,7 +149,7 @@ public final class MisakaEquipmentGameTests {
             data.getMutableCpOccupations().clear();
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka equipment runtime and CP lifecycle"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Misaka equipment runtime and CP lifecycle"); }
     }
 }

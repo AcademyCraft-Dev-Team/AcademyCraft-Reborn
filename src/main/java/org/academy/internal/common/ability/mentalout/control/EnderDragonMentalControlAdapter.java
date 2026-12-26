@@ -17,6 +17,7 @@ import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.Optional;
@@ -63,7 +64,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         dragon.move(MoverType.SELF, delta.scale(Math.min(distance, maximumStep) / distance));
     }
 
-    private static ResolvedDestination resolve(EnderDragon dragon, ControlDestination destination) {
+    private static @Nullable ResolvedDestination resolve(EnderDragon dragon, ControlDestination destination) {
         return switch (destination) {
             case ControlDestination.Entity entity -> {
                 var target = MentalControlRuntime.findLivingEntity(dragon.level().getServer(), entity.uuid());
@@ -228,7 +229,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         private final ControlDestination destination;
         private final double arrivalRadiusSqr;
         private boolean complete;
-        private ControlFailureReason failureReason;
+        private @Nullable ControlFailureReason failureReason;
 
         private MoveBinding(EnderDragon dragon, ControlDestination destination, double arrivalRadius) {
             this.dragon = dragon;
@@ -279,7 +280,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         private final EnderDragon dragon;
         private final UUID targetId;
         private boolean complete;
-        private ControlFailureReason failureReason;
+        private @Nullable ControlFailureReason failureReason;
 
         private LookBinding(EnderDragon dragon, UUID targetId) {
             this.dragon = dragon;
@@ -334,9 +335,9 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         private final double arrivalRadiusSqr;
         private final double pursuitRadiusSqr;
         private final Vec3 stationOffset;
-        private LivingEntity threat;
+        private @Nullable LivingEntity threat;
         private boolean complete;
-        private ControlFailureReason failureReason;
+        private @Nullable ControlFailureReason failureReason;
         private int scanTicker;
 
         private GuardBinding(
@@ -386,7 +387,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
             }
         }
 
-        private LivingEntity findThreat(ResolvedDestination anchor) {
+        private @Nullable LivingEntity findThreat(ResolvedDestination anchor) {
             var point = anchor.position();
             return dragon.level().getEntitiesOfClass(
                             LivingEntity.class,
@@ -399,7 +400,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
                     .orElse(null);
         }
 
-        private boolean validThreat(LivingEntity candidate, ResolvedDestination anchor) {
+        private boolean validThreat(@Nullable LivingEntity candidate, ResolvedDestination anchor) {
             if (candidate == null || candidate == dragon || candidate == controller
                     || !candidate.isAlive() || candidate.isRemoved()
                     || candidate.level() != dragon.level()
@@ -419,7 +420,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
             return hostile;
         }
 
-        private boolean isProtected(LivingEntity entity, LivingEntity anchorEntity) {
+        private boolean isProtected(@Nullable LivingEntity entity, @Nullable LivingEntity anchorEntity) {
             return entity != null && (entity == anchorEntity || entity == controller
                     || TeamRelations.areAllied(controller, entity)
                     || FriendlyFireSetting.shouldPrevent(controller, entity));
@@ -450,6 +451,6 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         }
     }
 
-    private record ResolvedDestination(Vec3 position, LivingEntity entity) {
+    private record ResolvedDestination(Vec3 position, @Nullable LivingEntity entity) {
     }
 }

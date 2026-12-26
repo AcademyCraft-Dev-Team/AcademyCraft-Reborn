@@ -1,6 +1,7 @@
 package org.academy.internal.common.authority;
 
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.NonNull;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -49,7 +50,7 @@ public final class CallerAuthority {
         }
     };
     private static final ClassValue<Map<String, Origin>> MERGED_ORIGINS = new ClassValue<>() {
-        @Override protected Map<String, Origin> computeValue(Class<?> type) {
+        @Override protected Map<String, Origin> computeValue(@NonNull Class<?> type) {
             var result = new HashMap<String, Origin>();
             MERGED_METHODS.get(type).values().forEach(name ->
                     result.computeIfAbsent(name, ignored -> mixinOrigin(type, name)));
@@ -71,7 +72,7 @@ public final class CallerAuthority {
         }
     };
     private static final ClassValue<Map<String, Set<String>>> MERGED_REDIRECTS = new ClassValue<>() {
-        @Override protected Map<String, Set<String>> computeValue(Class<?> type) {
+        @Override protected Map<String, Set<String>> computeValue(@NonNull Class<?> type) {
             var result = new HashMap<String, Set<String>>();
             MERGED_METHODS.get(type).forEach((signature, mixin) -> {
                 if (mixin.isEmpty()) return;
@@ -125,7 +126,7 @@ public final class CallerAuthority {
         }
     };
     private static final ClassValue<Map<String, Function<Stream<StackWalker.StackFrame>, Caller>>> BOUNDARIES = new ClassValue<>() {
-        @Override protected Map<String, Function<Stream<StackWalker.StackFrame>, Caller>> computeValue(Class<?> type) {
+        @Override protected Map<String, Function<Stream<StackWalker.StackFrame>, Caller>> computeValue(@NonNull Class<?> type) {
             var result = new HashMap<String, Function<Stream<StackWalker.StackFrame>, Caller>>();
             CALLERS.get(type).keySet().forEach(method -> result.put(method, boundaryWalk(type, method, NO_BRIDGES)));
             return Map.copyOf(result);

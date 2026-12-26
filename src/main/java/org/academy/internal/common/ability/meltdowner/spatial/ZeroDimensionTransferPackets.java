@@ -6,6 +6,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -37,7 +38,7 @@ public final class ZeroDimensionTransferPackets {
                 buffer -> new Request(ZeroDimensionTransferData.JSON.fromJson(new FriendlyByteBuf(buffer).readUtf(8192), Command.class)));
         public final Command command;
         public Request(Command command) { this.command = Objects.requireNonNull(command); }
-        @Override public PacketType<ServerGamePacketListenerImpl, Request> getPacketType() { return PacketTypes.ZERO_DIMENSION_TRANSFER_REQUEST.get(); }
+        @Override public @NonNull PacketType<ServerGamePacketListenerImpl, Request> getPacketType() { return PacketTypes.ZERO_DIMENSION_TRANSFER_REQUEST.get(); }
     }
 
     @PacketTarget(ThreadType.CLIENT)
@@ -47,6 +48,6 @@ public final class ZeroDimensionTransferPackets {
                 buffer -> new Response(ZeroDimensionTransferData.JSON.fromJson(new FriendlyByteBuf(buffer).readUtf(131072), ZeroDimensionTransferData.State.class)));
         public final ZeroDimensionTransferData.State state;
         public Response(ZeroDimensionTransferData.State state) { this.state = Objects.requireNonNull(state); }
-        @Override public PacketType<ClientPacketListener, Response> getPacketType() { return PacketTypes.ZERO_DIMENSION_TRANSFER_RESPONSE.get(); }
+        @Override public @NonNull PacketType<ClientPacketListener, Response> getPacketType() { return PacketTypes.ZERO_DIMENSION_TRANSFER_RESPONSE.get(); }
     }
 }

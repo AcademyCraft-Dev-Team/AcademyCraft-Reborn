@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureTransactions;
-import org.academy.internal.common.structure.physics.*;
+import org.academy.nativebridge.physics.*;
 import org.academy.internal.common.sublevel.*;
 
 import java.util.List;

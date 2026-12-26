@@ -106,7 +106,7 @@ public final class DarkmatterVfxClientSmoke {
                 for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(80))) old.discard();
                 var zombie = new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE, p.level());
                 zombie.setPos(0, 81, 180); zombie.setNoAi(true); zombie.setNoGravity(true);
-                zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+                SmokeClient.setMaxHealth(zombie, 1000);
                 zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
                 zombie.setHealth(1000); p.level().addFreshEntity(zombie); hostile = zombie;
                 command(p, "time set noon");
@@ -195,17 +195,17 @@ public final class DarkmatterVfxClientSmoke {
                 Skills.DARKMATTER_REPAIR.get().toggle(p);
                 var cow = new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
                 cow.setPos(0, 81, 178); cow.setNoAi(true); cow.setNoGravity(true);
-                cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+                SmokeClient.setMaxHealth(cow, 1000);
                 cow.setHealth(1000); p.level().addFreshEntity(cow); friendly = cow;
             });
         }
         if (ticks == 205) server(p -> require(DarkmatterDisassemble.Server.tryProgramAttack(p, friendly, 16, 0.01f, 0), "Actual disassemble hit succeeds"));
-        if (ticks == 207) server(p -> require(friendly.isAlive(), "Nonterminal target remains alive"));
+        if (ticks == 207) server(() -> require(friendly.isAlive(), "Nonterminal target remains alive"));
         if (ticks == 208) { require("darkmatter_disassemble"); capture("client_disassemble_surface"); }
         if (ticks >= 208 && ticks <= 217) capture("motion/disassemble_" + ticks);
         if (ticks == 213) capture("client_disassemble_smoke");
         if (ticks == 225) server(p -> { friendly.setHealth(1); require(DarkmatterDisassemble.Server.tryProgramAttack(p, friendly, 16, 2, 0), "Actual terminal disassemble succeeds"); });
-        if (ticks == 227) server(p -> require(!friendly.isAlive(), "Terminal target actually died"));
+        if (ticks == 227) server(() -> require(!friendly.isAlive(), "Terminal target actually died"));
         if (ticks == 228) capture("client_disassemble_terminal");
         if (ticks == 246) server(p -> {
             var pos = new BlockPos(0, 82, 178);
@@ -250,7 +250,7 @@ public final class DarkmatterVfxClientSmoke {
         }
         if(ticks>=336 && ticks<=345) capture("motion/feather_"+String.format("%03d",ticks));
         if(ticks==337) { require("darkmatter_feather"); capture("client_feather_flight"); }
-        if(ticks==350) server(p -> {
+        if(ticks==350) server(() -> {
             require(observedExit, "Feather remains visible beyond the target's far surface");
             require(friendly.getHealth()<targetBefore, "Feather damages its target");
             require(behind.getHealth()==behindBefore, "Visual penetration does not damage a second target");
@@ -305,12 +305,12 @@ public final class DarkmatterVfxClientSmoke {
         if (!condition) throw new IllegalStateException(message);
         System.out.println("[darkmatter-vfx-smoke] " + message);
     }
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> serverFailure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(task, error -> serverFailure = error);
     }
     private static void capture(String name) {
         var output = Path.of(System.getProperty("academy.darkmatterVfxOutput")).resolve(name + ".png");

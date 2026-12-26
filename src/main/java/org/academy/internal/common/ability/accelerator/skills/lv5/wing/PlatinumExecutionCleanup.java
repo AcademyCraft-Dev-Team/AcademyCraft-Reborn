@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Array;
@@ -203,7 +204,7 @@ final class PlatinumExecutionCleanup {
         }
     }
 
-    private static boolean matchesExecution(Object value, PendingCleanup pending) {
+    private static boolean matchesExecution(@Nullable Object value, PendingCleanup pending) {
         if (value == null) return false;
         var target = pending.target.get();
         if (value == target || value.equals(pending.targetUuid)) return true;
@@ -250,7 +251,7 @@ final class PlatinumExecutionCleanup {
         }
     }
 
-    private static Object read(Field field, Object owner) {
+    private static @Nullable Object read(Field field, @Nullable Object owner) {
         try {
             if (!field.trySetAccessible()) return null;
             return field.get(owner);
@@ -260,7 +261,7 @@ final class PlatinumExecutionCleanup {
         }
     }
 
-    private static void write(Field field, Object owner, Object value) {
+    private static void write(Field field, Object owner, @Nullable Object value) {
         try {
             if (field.trySetAccessible()) field.set(owner, value);
         } catch (Throwable throwable) {

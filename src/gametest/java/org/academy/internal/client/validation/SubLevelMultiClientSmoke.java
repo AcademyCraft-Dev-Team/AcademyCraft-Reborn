@@ -15,7 +15,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.sublevel.SubLevelCaptureService;
 import org.academy.internal.common.sublevel.SubLevelServer;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 
 import java.util.ArrayList;

@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.accelerator.reflection;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,7 +36,7 @@ class ExternalAttachmentFieldsTest {
         @Override public boolean hasAttachments() { return false; }
         @Override public boolean hasData(AttachmentType<?> type) { return false; }
         @Override public <T> T getData(AttachmentType<T> type) { throw new UnsupportedOperationException(); }
-        @Override public <T> T getExistingDataOrNull(AttachmentType<T> type) { return null; }
+        @Override public <T> @Nullable T getExistingDataOrNull(AttachmentType<T> type) { return null; }
         @Override public <T> T setData(AttachmentType<T> type, T data) { throw new UnsupportedOperationException(); }
         @Override public <T> T removeData(AttachmentType<T> type) { throw new UnsupportedOperationException(); }
     }

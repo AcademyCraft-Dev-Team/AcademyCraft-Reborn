@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -147,7 +148,7 @@ class ExternalVitalRestrictionTest {
     }
 
     record Payload(Identifier channel, int id, Vec3 position, Vec3 vector) implements CustomPacketPayload {
-        @Override public CustomPacketPayload.Type<Payload> type() { throw new UnsupportedOperationException(); }
+        @Override public CustomPacketPayload.@NonNull Type<Payload> type() { throw new UnsupportedOperationException(); }
     }
 
     static final class State {

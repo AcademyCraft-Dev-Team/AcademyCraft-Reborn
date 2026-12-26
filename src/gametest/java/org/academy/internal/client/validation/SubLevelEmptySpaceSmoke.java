@@ -21,6 +21,7 @@ import org.academy.internal.common.sublevel.SubLevelCollisionRuntime;
 import org.academy.internal.common.sublevel.SubLevelId;
 
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Negative collision regression: walk and jump inside a hollow body's outer bounding box. */
@@ -77,7 +78,8 @@ public final class SubLevelEmptySpaceSmoke {
                 INPUT.jump = true;
             }
             var entry = SubLevelCollisionRuntime.index(mc.level).orElseThrow().entry(structure).orElseThrow();
-            if (entry.worldBounds().intersects(actor.getBoundingBox())) insideOuterBounds++;
+            var bounds = Objects.requireNonNull(entry.worldBounds());
+            if (bounds.intersects(actor.getBoundingBox())) insideOuterBounds++;
             if (jumped) {
                 jumpHeight = Math.max(jumpHeight, actor.getY() - origin.getY());
                 if (!actor.onGround()) airborne++;

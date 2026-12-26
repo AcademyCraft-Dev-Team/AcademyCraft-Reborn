@@ -33,6 +33,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.api.common.ability.AbilityCategory;
@@ -66,6 +68,7 @@ import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -348,7 +351,7 @@ public final class ProgramAdvancedTaskGameTests {
             var previous = level.getBlockState(pos);
             try {
                 level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
-                var chest = (ChestBlockEntity) level.getBlockEntity(pos);
+                var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
                 chest.setItem(0, new ItemStack(Items.DIAMOND, 17));
                 chest.setChanged();
                 var action = new ServerTeleportProgramRuntime(player).teleportBlockOrItem(
@@ -419,8 +422,9 @@ public final class ProgramAdvancedTaskGameTests {
                         new ProgramGraph.Node(3, action, 1, configuration)));
                 var edges = new ArrayList<>(List.of(waitArithmeticEdge(0, "flow", 3, "flow"),
                         waitArithmeticEdge(1, "vector", 3, "position")));
-                if (wiring[slot] != null) {
-                    nodes.add(waitArithmeticInteger(2, wiring[slot]));
+                var wiredSlot = wiring[slot];
+                if (wiredSlot != null) {
+                    nodes.add(waitArithmeticInteger(2, wiredSlot));
                     edges.add(waitArithmeticEdge(2, "value", 3, "slot"));
                 }
                 var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
@@ -647,7 +651,7 @@ public final class ProgramAdvancedTaskGameTests {
             set(target, org.academy.internal.common.world.level.block.Blocks.WIRELESS_NODE.get().defaultBlockState());
             check(level.getBlockEntity(target) instanceof WirelessNodeBlockEntity,
                     "wireless storage fixture is missing");
-            var storage = (WirelessNodeBlockEntity) level.getBlockEntity(target);
+            var storage = (WirelessNodeBlockEntity) Objects.requireNonNull(level.getBlockEntity(target));
             int capacity = storage.getMaxEnergyStorage();
             rechargeAt(kind, storage, capacity / 2, false);
             open(kind, "recharge-quarter");
@@ -1251,7 +1255,7 @@ public final class ProgramAdvancedTaskGameTests {
                             new ProgramValue<>(ProgramValueTypes.FACTOR, destinations.get(slot)));
                     var graph = new ProgramGraph(List.of(
                             new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
-                            new ProgramGraph.Node(1, roster, 1, definition.editorCatalog().entry(roster).defaultConfiguration()),
+                            new ProgramGraph.Node(1, roster, 1, requireEntry(definition, roster).defaultConfiguration()),
                             new ProgramGraph.Node(2, shared, 1, reference),
                             new ProgramGraph.Node(3, action, 1, actionConfig)),
                             List.of(waitArithmeticEdge(0, "flow", 3, "flow"),
@@ -1328,9 +1332,9 @@ public final class ProgramAdvancedTaskGameTests {
             config.addProperty("parameter", 10);
             var graph = new ProgramGraph(List.of(
                     new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
-                    new ProgramGraph.Node(1, caster, 1, definition.editorCatalog().entry(caster).defaultConfiguration()),
-                    new ProgramGraph.Node(2, roster, 1, definition.editorCatalog().entry(roster).defaultConfiguration()),
-                    new ProgramGraph.Node(3, sight, 1, definition.editorCatalog().entry(sight).defaultConfiguration()),
+                    new ProgramGraph.Node(1, caster, 1, requireEntry(definition, caster).defaultConfiguration()),
+                    new ProgramGraph.Node(2, roster, 1, requireEntry(definition, roster).defaultConfiguration()),
+                    new ProgramGraph.Node(3, sight, 1, requireEntry(definition, sight).defaultConfiguration()),
                     new ProgramGraph.Node(4, guard, 1, config)),
                     List.of(waitArithmeticEdge(0, "flow", 4, "flow"),
                             waitArithmeticEdge(1, "entity", 3, "observer"),
@@ -1389,7 +1393,7 @@ public final class ProgramAdvancedTaskGameTests {
             var entry = definition.editorCatalog().entries().stream()
                     .filter(node -> node.id().getPath().endsWith("entry/on_cast")).findFirst().orElseThrow();
             var action = AcademyCraft.academy("program/aeromanip/action/laminar_cut");
-            var configuration = definition.editorCatalog().entry(action).defaultConfiguration().getAsJsonObject().deepCopy();
+            var configuration = requireEntry(definition, action).defaultConfiguration().getAsJsonObject().deepCopy();
             configuration.addProperty("plane_mode", "direction");
             var book = ProgramBook.empty(10);
             for (int slot = 0; slot < 3; slot++) {
@@ -1487,7 +1491,7 @@ public final class ProgramAdvancedTaskGameTests {
                         new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
                         new ProgramGraph.Node(1, AcademyCraft.academy("program/core/query/factor_shared_variable"), 1, sourceConfig),
                         vectorNode(2, 1, 0, 0),
-                        new ProgramGraph.Node(3, impulse, 1, definition.editorCatalog().entry(impulse).defaultConfiguration()),
+                        new ProgramGraph.Node(3, impulse, 1, requireEntry(definition, impulse).defaultConfiguration()),
                         new ProgramGraph.Node(4, AcademyCraft.academy("program/core/value/float"), 1, velocityConfig)));
                 var edges = new ArrayList<>(List.of(waitArithmeticEdge(0, "flow", 3, "flow"),
                         waitArithmeticEdge(1, "value", 3, "entity"), waitArithmeticEdge(2, "vector", 3, "direction"),
@@ -1499,7 +1503,7 @@ public final class ProgramAdvancedTaskGameTests {
                 var graph = new ProgramGraph(nodes, edges);
                 var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
                         "Airflow range", category, graph, ProgramEditorLayout.EMPTY);
-                var compiled = definition.compile(program, definition.nodeLookup().find(impulse).scope().requiredCapabilities());
+                var compiled = definition.compile(program, requireType(definition, impulse).scope().requiredCapabilities());
                 check(compiled.valid(), "airflow range graph did not compile: " + compiled.diagnostics());
                 book = book.replaceSlot(slot, program);
             }
@@ -1619,7 +1623,7 @@ public final class ProgramAdvancedTaskGameTests {
             var entry = definition.editorCatalog().entries().stream()
                     .filter(node -> node.id().getPath().endsWith("entry/on_cast")).findFirst().orElseThrow();
             var action = AcademyCraft.academy("program/darkmatter/action/create_beetle");
-            var config = definition.editorCatalog().entry(action).defaultConfiguration();
+            var config = requireEntry(definition, action).defaultConfiguration();
             var point = center.add(0, 0, 4);
             var graph = new ProgramGraph(List.of(new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
                     vectorNode(1, point.x, point.y, point.z), new ProgramGraph.Node(3, action, 1, config)),
@@ -1705,7 +1709,7 @@ public final class ProgramAdvancedTaskGameTests {
                 var action = slot == 0 || slot == 3 ? electron : mining;
                 boolean deferred = slot == 1;
                 boolean legacy = slot == 2;
-                var config = definition.editorCatalog().entry(action).defaultConfiguration().getAsJsonObject().deepCopy();
+                var config = requireEntry(definition, action).defaultConfiguration().getAsJsonObject().deepCopy();
                 config.addProperty("aim_mode", legacy ? "direction" : "target");
                 if (action.equals(electron)) config.addProperty("destroy_blocks", false);
                 if (slot == 4) config.addProperty("power", 2.0);
@@ -1725,7 +1729,7 @@ public final class ProgramAdvancedTaskGameTests {
                 }
                 var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
                         "Beam aim points", category, new ProgramGraph(nodes, edges), ProgramEditorLayout.EMPTY);
-                var capabilities = definition.nodeLookup().find(action).scope().requiredCapabilities();
+                var capabilities = requireType(definition, action).scope().requiredCapabilities();
                 var compiled = definition.compile(program, capabilities);
                 check(compiled.valid(), "beam aim graph " + slot + " did not compile: " + compiled.diagnostics());
                 book = book.replaceSlot(slot, program);
@@ -1804,7 +1808,7 @@ public final class ProgramAdvancedTaskGameTests {
                                 waitArithmeticEdge(2, "vector", 3, "direction")));
                 var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
                         "Single block displacement", category, graph, ProgramEditorLayout.EMPTY);
-                var compiled = definition.compile(program, definition.nodeLookup().find(action).scope().requiredCapabilities());
+                var compiled = definition.compile(program, requireType(definition, action).scope().requiredCapabilities());
                 check(compiled.valid(), "block displacement fixture did not compile: " + compiled.diagnostics());
                 book = book.replaceSlot(slot, program);
             }
@@ -1896,7 +1900,7 @@ public final class ProgramAdvancedTaskGameTests {
             var entry = definition.editorCatalog().entries().stream()
                     .filter(node -> node.id().getPath().endsWith("entry/on_cast")).findFirst().orElseThrow();
             var action = AcademyCraft.academy("program/accelerator/action/kinetic_shockwave");
-            var config = definition.editorCatalog().entry(action).defaultConfiguration().getAsJsonObject().deepCopy();
+            var config = requireEntry(definition, action).defaultConfiguration().getAsJsonObject().deepCopy();
             config.addProperty("destroy_blocks", true);
             config.addProperty("radius", 6);
             var book = ProgramBook.empty(10);
@@ -1911,7 +1915,7 @@ public final class ProgramAdvancedTaskGameTests {
                                 waitArithmeticEdge(2, "vector", 3, "direction")));
                 var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
                         "Shockwave caster boundary", category, graph, ProgramEditorLayout.EMPTY);
-                var valid = definition.compile(program, definition.nodeLookup().find(action).scope().requiredCapabilities());
+                var valid = definition.compile(program, requireType(definition, action).scope().requiredCapabilities());
                 check(valid.valid(), "shockwave range fixture did not compile: " + valid.diagnostics());
                 book = book.replaceSlot(slot, program);
             }
@@ -2018,7 +2022,7 @@ public final class ProgramAdvancedTaskGameTests {
             var compiled = definition.compile(seed, ProgramTaskTemplates.requiredCapabilities(definition, seedKind));
             check(compiled.valid(), "real prior mental action did not compile");
             var seedInvocation = invocation(seed);
-            var started = PrecisionOperationRuntime.execute(player, 0, compiled.program(), false, 1, seedInvocation);
+            var started = PrecisionOperationRuntime.execute(player, 0, Objects.requireNonNull(compiled.program()), false, 1, seedInvocation);
             lastExecution = started; lastInvocation = seedInvocation;
             check(started.state() == PrecisionOperationRuntime.ExecutionState.STARTED,
                     "prior real mental control did not start: " + started);
@@ -2077,7 +2081,7 @@ public final class ProgramAdvancedTaskGameTests {
             lastInvocation = invocation; lastExecution = null; lastRejection = null;
             var definition = AbilityProgramDefinitions.require(program.category());
             var capabilities = new HashSet<Identifier>();
-            program.graph().nodes().forEach(node -> capabilities.addAll(definition.nodeLookup().find(node.type()).scope().requiredCapabilities()));
+            program.graph().nodes().forEach(node -> capabilities.addAll(requireType(definition, node.type()).scope().requiredCapabilities()));
             var compiled = definition.compile(program, capabilities);
             check(compiled.valid(), "real execution recipe did not compile: " + compiled.diagnostics());
             var player = peer.player();
@@ -2107,7 +2111,7 @@ public final class ProgramAdvancedTaskGameTests {
                     lastExecution = executionDetails(result.vmResult(), result.transactionResult()); yield result.successful();
                 }
                 case "mentalout" -> {
-                    var result = PrecisionOperationRuntime.execute(player, 0, compiled.program(), false, 1, invocation);
+                    var result = PrecisionOperationRuntime.execute(player, 0, Objects.requireNonNull(compiled.program()), false, 1, invocation);
                     lastExecution = result;
                     yield result.state() == PrecisionOperationRuntime.ExecutionState.COMPLETED;
                 }
@@ -2259,6 +2263,14 @@ public final class ProgramAdvancedTaskGameTests {
         }
     }
 
+    private static ProgramEditorNodeCatalog.Entry requireEntry(AbilityProgramDefinition definition, Identifier id) {
+        return Objects.requireNonNull(definition.editorCatalog().entry(id), id::toString);
+    }
+
+    private static ProgramNodeType<?> requireType(AbilityProgramDefinition definition, Identifier id) {
+        return Objects.requireNonNull(definition.nodeLookup().find(id), id::toString);
+    }
+
     private static ProgramInvocationContext invocation(AbilityProgram program) {
         return new ProgramInvocationContext(program.id(), 0, null, null, 0, null, null, null);
     }
@@ -2292,49 +2304,49 @@ public final class ProgramAdvancedTaskGameTests {
     private static final class TemplateSpinInstance extends GameTestInstance {
         static final MapCodec<TemplateSpinInstance> CODEC = TestData.CODEC.xmap(TemplateSpinInstance::new, TemplateSpinInstance::info);
         TemplateSpinInstance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(Suite.TEMPLATE_SPIN); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Factor template spin"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(Suite.TEMPLATE_SPIN); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Factor template spin"); }
     }
 
     private static final class TeleportDestinationInstance extends GameTestInstance {
         static final MapCodec<TeleportDestinationInstance> CODEC =
                 TestData.CODEC.xmap(TeleportDestinationInstance::new, TeleportDestinationInstance::info);
         TeleportDestinationInstance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(Suite.TELEPORT_DESTINATION); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Self-teleport fallback and rejection"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(Suite.TELEPORT_DESTINATION); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Self-teleport fallback and rejection"); }
     }
 
     private static final class RechargeInstance extends GameTestInstance {
         static final MapCodec<RechargeInstance> CODEC = TestData.CODEC.xmap(RechargeInstance::new, RechargeInstance::info);
         RechargeInstance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(Suite.RECHARGE); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Low-battery recharge transfer and threshold"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(Suite.RECHARGE); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Low-battery recharge transfer and threshold"); }
     }
 
     private static final class OwnedMovementInstance extends GameTestInstance {
         static final MapCodec<OwnedMovementInstance> CODEC = TestData.CODEC.xmap(OwnedMovementInstance::new, OwnedMovementInstance::info);
         OwnedMovementInstance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(Suite.OWNED_STRUCTURE); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Owned structure group movement"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(Suite.OWNED_STRUCTURE); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Owned structure group movement"); }
     }
 
     private static final class DeferredInstance extends GameTestInstance {
         static final MapCodec<DeferredInstance> CODEC = TestData.CODEC.xmap(DeferredInstance::new, DeferredInstance::info);
         DeferredInstance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(Suite.DEFERRED); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Manual delayed precision error feedback"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(Suite.DEFERRED); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Manual delayed precision error feedback"); }
     }
 
     private static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(Suite.ADVANCED); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Seven editable advanced ability tasks and real target snapshots"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(Suite.ADVANCED); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Seven editable advanced ability tasks and real target snapshots"); }
     }
 }

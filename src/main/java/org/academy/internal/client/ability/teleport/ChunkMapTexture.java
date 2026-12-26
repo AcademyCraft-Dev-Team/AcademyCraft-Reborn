@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Supplier;
 
@@ -35,7 +36,7 @@ public final class ChunkMapTexture {
     private static final Identifier TEXTURE_ID = AcademyCraft.academy("chunk_leap/map");
 
     private final NativeImage image;
-    private DynamicTexture texture;
+    private @Nullable DynamicTexture texture;
     private int originChunkX;
     private int originChunkZ;
     private boolean dirty;
@@ -128,7 +129,7 @@ public final class ChunkMapTexture {
         if (!force && now - lastUploadMs < UPLOAD_INTERVAL_MS) return;
         dirty = false;
         lastUploadMs = now;
-        texture.upload();
+        if (texture != null) texture.upload();
     }
 
     public Identifier textureId() {

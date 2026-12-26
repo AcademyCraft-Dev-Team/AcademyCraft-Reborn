@@ -111,10 +111,12 @@ class PrecisionGraphTest {
 
         assertTrue(validation.valid());
         assertTrue(compiled.valid());
-        assertEquals(List.of(7, 3), compiled.program().order().stream()
+        var program = compiled.program();
+        assertNotNull(program);
+        assertEquals(List.of(7, 3), program.order().stream()
                 .map(PrecisionGraph.Node::id)
                 .toList());
-        assertNotNull(compiled.program().input(3, 0));
+        assertNotNull(program.input(3, 0));
     }
 
     @Test
@@ -296,8 +298,10 @@ class PrecisionGraphTest {
         assertTrue(validation.valid());
         assertTrue(compiled.valid());
         assertEquals(List.of(3, 4, 5), validation.actionOrder());
-        assertEquals(4, compiled.program().flowTarget(3, 0));
-        assertEquals(5, compiled.program().flowTarget(3, 1));
+        var program = compiled.program();
+        assertNotNull(program);
+        assertEquals(4, program.flowTarget(3, 0));
+        assertEquals(5, program.flowTarget(3, 1));
         assertEquals(2, PrecisionGraph.NodeKind.HEALTH_RATIO_BRANCH.flowOutputCount());
     }
 

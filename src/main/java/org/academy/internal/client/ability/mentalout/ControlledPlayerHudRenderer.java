@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.client.gui.AcademyGuiFont;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Draws the controlled player's combat HUD without mutating the controller's inventory.
@@ -110,7 +111,7 @@ public final class ControlledPlayerHudRenderer {
 
     private static void renderItem(
             GuiGraphicsExtractor graphics,
-            LivingEntity entity,
+            @Nullable LivingEntity entity,
             ItemStack stack,
             int x,
             int y,

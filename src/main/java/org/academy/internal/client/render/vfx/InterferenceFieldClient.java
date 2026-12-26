@@ -42,13 +42,14 @@ public final class InterferenceFieldClient {
         resetWorld();
         if (world == null || !world.dimension().identifier().equals(packet.dimension)) return;
         if (!packet.active) { remove(packet.entityId); return; }
-        if (packet.area == null) return;
+        var area = packet.area;
+        if (area == null) return;
         var actor = world.getEntity(packet.entityId) instanceof LivingEntity living ? living : null;
         var entry = FIELDS.get(packet.entityId);
         if (entry != null && (entry.actor != actor || entry.effect.isStopped())) { remove(packet.entityId); entry = null; }
         if (entry == null) {
             try {
-                entry = new Entry(actor, packet, world);
+                entry = new Entry(actor, packet, area, world);
                 FIELDS.put(packet.entityId, entry);
                 frameDirty = true;
             } catch (RuntimeException failure) {
@@ -56,7 +57,7 @@ public final class InterferenceFieldClient {
                 return;
             }
         }
-        entry.refresh(packet);
+        entry.refresh(packet, area);
     }
 
     private static void remove(int id) { var previous = FIELDS.remove(id); if (previous != null) { previous.effect.stop(); frameDirty = true; } }
@@ -79,7 +80,7 @@ public final class InterferenceFieldClient {
             HISTORY.beginFrame();
             var visible = new ArrayList<Field>(FIELDS.size());
             for (var entry : FIELDS.values()) {
-                var area = entry.packet.area;
+                var area = entry.area;
                 if (HISTORY.live(entry.actor, area.origin(), 384, null,
                         () -> new Field(area, entry.style, entry.level.getGameTime()))) {
                     visible.add(new Field(area, entry.style));
@@ -91,8 +92,8 @@ public final class InterferenceFieldClient {
             frame = styledFrame.stream().map(Field::area).toList();
             frameDirty = true; // Restore the live cache as soon as the timeline closes.
         } else if (frameDirty) {
-            frame = FIELDS.values().stream().map(entry -> entry.packet.area).toList();
-            styledFrame = FIELDS.values().stream().map(entry -> new Field(entry.packet.area, entry.style)).toList();
+            frame = FIELDS.values().stream().map(entry -> entry.area).toList();
+            styledFrame = FIELDS.values().stream().map(entry -> new Field(entry.area, entry.style)).toList();
             frameDirty = false;
         }
         WorldSurfaceMasks.beginFrame(frame);
@@ -128,6 +129,7 @@ public final class InterferenceFieldClient {
         final ClientLevel level;
         final ActiveEffect effect;
         DarkmatterVisualPacket packet;
+        DirectionalArea area;
         long tick;
         final EffectParameterCache params = new EffectParameterCache();
         final EffectEnvironmentSample environment = new EffectEnvironmentSample();
@@ -136,20 +138,20 @@ public final class InterferenceFieldClient {
         final Matrix4f cameraInverse = new Matrix4f();
         boolean constantsDirty = true, styleDirty = true;
         DirectionalFieldStyle style;
-        GraphEffect styleGraph;
+        @Nullable GraphEffect styleGraph;
         long styleTick = Long.MIN_VALUE;
         float surface, air, edge;
         int scatter;
 
-        Entry(@Nullable LivingEntity actor, DarkmatterVisualPacket packet, ClientLevel level) {
-            this.actor = actor; this.packet = packet; this.level = level;
+        Entry(@Nullable LivingEntity actor, DarkmatterVisualPacket packet, DirectionalArea area, ClientLevel level) {
+            this.actor = actor; this.packet = packet; this.area = area; this.level = level;
             effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_interference"), packet.position.toVector3f());
             effect.bindReplaySubject(actor);
             effect.setRenderDistance(128);
             effect.bindFrame((active, camera, partialTick) -> {
                 if (!valid()) return false;
                 active.setPosition(origin); active.setRotation(rotation);
-                active.setCullingSphere(origin, (float) this.packet.area.radius() + 1);
+                active.setCullingSphere(origin, (float) this.area.radius() + 1);
                 inverse.transform(eye.set(camera.position()).sub(origin));
                 cameraInverse.set(camera.viewRotation()).invert().transformDirection(forward.set(0, 0, -1));
                 inverse.transform(forward).normalize();
@@ -157,7 +159,7 @@ public final class InterferenceFieldClient {
                 var graph = active.effect();
                 boolean reloaded = params.begin(graph);
                 if (reloaded || constantsDirty) {
-                    params.putFloat("range", (float) this.packet.area.radius());
+                    params.putFloat("range", (float) this.area.radius());
                     params.putFloat("width", this.packet.width); params.putFloat("height", this.packet.height);
                     params.putFloat("alpha", alpha()); params.putFloat("beta", beta()); params.putFloat("gamma", this.packet.gamma);
                     constantsDirty = false;
@@ -171,13 +173,13 @@ public final class InterferenceFieldClient {
             });
         }
 
-        void refresh(DarkmatterVisualPacket packet) {
-            if (!this.packet.area.equals(packet.area) || this.packet.alpha != packet.alpha || this.packet.beta != packet.beta) { frameDirty = true; styleDirty = true; }
+        void refresh(DarkmatterVisualPacket packet, DirectionalArea area) {
+            if (!this.area.equals(area) || this.packet.alpha != packet.alpha || this.packet.beta != packet.beta) { frameDirty = true; styleDirty = true; }
             constantsDirty |= this.packet.width != packet.width || this.packet.height != packet.height
-                    || this.packet.area.radius() != packet.area.radius() || this.packet.alpha != packet.alpha || this.packet.beta != packet.beta || this.packet.gamma != packet.gamma;
-            this.packet = packet; tick = level.getGameTime();
+                    || this.area.radius() != area.radius() || this.packet.alpha != packet.alpha || this.packet.beta != packet.beta || this.packet.gamma != packet.gamma;
+            this.packet = packet; this.area = area; tick = level.getGameTime();
             origin.set((float) packet.position.x, (float) packet.position.y, (float) packet.position.z);
-            var direction = packet.area.direction();
+            var direction = area.direction();
             rotation.rotationTo(0, 0, 1, (float) direction.x, (float) direction.y, (float) direction.z);
             inverse.set(rotation).conjugate();
         }

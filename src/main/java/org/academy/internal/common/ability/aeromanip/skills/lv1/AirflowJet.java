@@ -51,6 +51,7 @@ import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.projectile.PaperAirplane;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -165,7 +166,7 @@ public final class AirflowJet extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
         MisakaNetworkServer.NETWORK_MANAGER.register(AeromanipChargeSync.class);
     }
@@ -206,12 +207,12 @@ public final class AirflowJet extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -291,7 +292,7 @@ public final class AirflowJet extends Skill {
             }
 
             @Override
-            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
                 if (propulsionTicks > 0) return;
                 // A release can arrive before the server tick that starts full propulsion.
                 var releaseTier = tier == AeromanipChargeTier.FULL ? AeromanipChargeTier.HALF : tier;
@@ -307,7 +308,7 @@ public final class AirflowJet extends Skill {
             }
 
             @Override
-            protected void onTierReached(AeromanipChargeTier tier) {
+            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
                 if (tier != AeromanipChargeTier.HALF) return;
                 player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                         SoundSource.PLAYERS, 0.45f, 1.2f);
@@ -315,7 +316,7 @@ public final class AirflowJet extends Skill {
             }
 
             @Override
-            protected void onChargeUpdate(AeromanipChargeTier tier) {
+            protected void onChargeUpdate(@NonNull AeromanipChargeTier tier) {
                 if (tier != AeromanipChargeTier.FULL) {
                     var progress = (float) chargeTicks() / AeromanipChargeTier.FULL_CHARGE_TICKS;
                     if (chargeTicks() == 1) {
@@ -492,7 +493,7 @@ public final class AirflowJet extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.AIRFLOW_JET_START.get();
         }
     }
@@ -506,7 +507,7 @@ public final class AirflowJet extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.AIRFLOW_JET_STOP.get();
         }
     }

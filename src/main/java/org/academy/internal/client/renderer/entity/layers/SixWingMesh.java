@@ -14,13 +14,14 @@ import org.academy.internal.client.animation.MotionCurves;
 import org.academy.internal.client.animation.SixWingMotion;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Bakes the atlas quads once per Gecko resource reload. Both sides share one immutable bind mesh. */
 final class SixWingMesh {
-    private record Joint(GeoBone bone, int parent, int channel, int side, Vector3f mountOffset,
+    private record Joint(GeoBone bone, int parent, int channel, int side, @Nullable Vector3f mountOffset,
                          Matrix4f bind, Matrix4f inverseBind) {}
     private record Vertex(Vector3f pos, Vector3f normal, float u, float v, int owner, int other, float weight) {}
     private final List<Joint> joints = new ArrayList<>();

@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -67,12 +68,12 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
     private final long requestId;
     private final long sequence;
     private final int actorEntityId;
-    private final SubLevelId id;
+    private final @Nullable SubLevelId id;
     private final BlockPos local;
     private final int stage;
 
     public SubLevelMiningProgressPacket(Status status, long requestId, long sequence, int actorEntityId,
-                                        SubLevelId id, BlockPos local, int stage) {
+                                        @Nullable SubLevelId id, BlockPos local, int stage) {
         this.status = Objects.requireNonNull(status, "status");
         this.id = id;
         this.local = Objects.requireNonNull(local, "local").immutable();
@@ -86,7 +87,7 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
     public long requestId() { return requestId; }
     public long sequence() { return sequence; }
     public int actorEntityId() { return actorEntityId; }
-    public SubLevelId id() { return id; }
+    public @Nullable SubLevelId id() { return id; }
     public BlockPos local() { return local; }
     public int stage() { return stage; }
 

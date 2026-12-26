@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.mentalout.control.MentalIntrusionMana
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.control.MentalIntrusionManager;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -277,7 +278,7 @@ public final class MentalPerceptionRuntime {
             int priority,
             long expiresAt,
             long order,
-            boolean suppressAmbient, ProgramProjection projection
+            boolean suppressAmbient, @Nullable ProgramProjection projection
     ) {
     }
 

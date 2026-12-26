@@ -2,9 +2,11 @@ package org.academy.api.common.ability.program;
 
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.Operation;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +32,55 @@ class ProgramStructureGroupControlTest {
         assertEquals("group_member_2:unavailable", group.start().result().detail());
         assertTrue(backend.events.isEmpty()); assertTrue(group.finished());
         assertFalse(group.workStarted());
+    }
+    @Test void cancellationDuringSubmissionStopsTheNextMemberAndReleasesInFlightWork() {
+        for (var phase : List.of("check", "acquire", "start")) {
+            var backend = new Backend();
+            try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+                backend.callback = step -> {
+                    if (phase.equals(step)) group.close();
+                };
+                assertEquals("group_cancelled", group.start().result().detail(), phase);
+                assertEquals(phase.equals("start"), group.workStarted());
+                assertFalse(backend.events.contains("start:2"));
+                assertEquals(phase.equals("check"), backend.events.isEmpty());
+                assertTrue(backend.leases.isEmpty());
+                assertTrue(backend.running.isEmpty());
+            }
+        }
+    }
+    @Test void cancellationOnRejectionOnlyChargesPreviouslyAcceptedMembers() {
+        for (var denied : List.of(A, B)) {
+            var backend = new Backend();
+            try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+                backend.failStart = denied;
+                backend.callback = step -> {
+                    if (step.equals("denied")) group.close();
+                };
+                assertEquals("group_cancelled", group.start().result().detail());
+                assertEquals(denied.equals(B), group.workStarted());
+                assertTrue(backend.leases.isEmpty());
+                assertTrue(backend.running.isEmpty());
+            }
+        }
+    }
+    @Test void cancellationDuringPollingKeepsTheCancelledReceiptAndReleasesOnlyOnce() {
+        for (var phase : List.of("check", "status", "release")) {
+            var backend = new Backend();
+            try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+                group.start();
+                backend.complete.addAll(List.of(A, B));
+                backend.callback = step -> {
+                    if (phase.equals(step)) group.close();
+                };
+                var result = group.poll();
+                assertEquals(phase.equals("release") ? "group_completed" : "group_cancelled", result.result().detail());
+                assertEquals(result, group.poll());
+                assertEquals(List.of("release:2", "release:1"), backend.events.subList(4, backend.events.size()));
+                assertTrue(backend.leases.isEmpty());
+                assertTrue(backend.running.isEmpty());
+            }
+        }
     }
     @Test void allLeasesPrecedeCommandsAndRepeatedStartDoesNotDuplicateWork() {
         var backend = new Backend(); var group = new ProgramStructureGroupControl(List.of(A, B), backend);
@@ -115,31 +166,40 @@ class ProgramStructureGroupControlTest {
         final List<String> events = new ArrayList<>();
         ProgramStructureReference reject, throwAcquire, failStart, throwRelease;
         boolean changedReceipt, throwStatus, throwStart;
+        Consumer<String> callback = step -> {};
         private String event(String action, ProgramStructureGroupControl.Member member) { return action + ":" + member.target().reference().id().getLeastSignificantBits(); }
-        @Override public String rejection(ProgramStructureGroupControl.Member member, boolean acquired) {
+        @Override public String rejection(ProgramStructureGroupControl.@NonNull Member member, boolean acquired) {
+            callback.accept("check");
             return member.target().equals(reject) ? "unavailable" : null;
         }
-        @Override public boolean acquire(ProgramStructureGroupControl.Member member) {
+        @Override public boolean acquire(ProgramStructureGroupControl.@NonNull Member member) {
             events.add(event("acquire", member));
             if (leases.containsKey(member.target())) return false;
+            callback.accept("acquire");
             leases.put(member.target(), member.controlId());
             if (member.target().equals(throwAcquire)) throw new IllegalStateException("acquisition failure after taking the lease");
             return true;
         }
-        @Override public Operation start(ProgramStructureGroupControl.Member member) {
+        @Override public @NonNull Operation start(ProgramStructureGroupControl.@NonNull Member member) {
             events.add(event("start", member));
-            if (member.target().equals(failStart)) return Operation.rejected("denied");
+            if (member.target().equals(failStart)) {
+                callback.accept("denied");
+                return Operation.rejected("denied");
+            }
+            callback.accept("start");
             var id = UUID.randomUUID(); running.put(member.target(), id);
             if (throwStart) throw new IllegalStateException("submission failed after starting work");
             return Operation.pending(id, "started");
         }
-        @Override public Operation status(ProgramStructureGroupControl.Member member, UUID receipt) {
+        @Override public @NonNull Operation status(ProgramStructureGroupControl.@NonNull Member member, @NonNull UUID receipt) {
             assertEquals(running.get(member.target()), receipt);
+            callback.accept("status");
             if (throwStatus) throw new IllegalStateException("poll failed");
             return complete.contains(member.target()) ? Operation.completed("done") : Operation.pending(changedReceipt ? UUID.randomUUID() : receipt, "running");
         }
-        @Override public void release(ProgramStructureGroupControl.Member member) {
+        @Override public void release(ProgramStructureGroupControl.@NonNull Member member) {
             events.add(event("release", member));
+            callback.accept("release");
             if (leases.remove(member.target(), member.controlId())) running.remove(member.target());
             if (member.target().equals(throwRelease)) throw new IllegalStateException("cleanup failed");
         }

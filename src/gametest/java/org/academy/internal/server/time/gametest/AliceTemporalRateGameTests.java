@@ -25,6 +25,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -82,8 +83,9 @@ public final class AliceTemporalRateGameTests {
             helper.assertTrue(VectorReflection.Server.isActive(player), "Real reflection did not activate");
             var service = TemporalApi.get(player);
             var lease = reflectionLease(player);
-            helper.assertTrue(lease != null && lease.isActive() && lease.policy() == TemporalImmunityPolicy.ALL_RATES,
-                    "Reflection did not acquire its own all-rates lease");
+            if (lease == null || !lease.isActive() || lease.policy() != TemporalImmunityPolicy.ALL_RATES) {
+                throw helper.assertionException(Component.literal("Reflection did not acquire its own all-rates lease"));
+            }
             TemporalAuthorityGameTests.closeFromForeignArtifact(lease);
             helper.assertTrue(lease.isActive(), "Foreign code closed the actual reflection lease");
             try (var domain = new AliceDomain(player)) {
@@ -191,8 +193,8 @@ public final class AliceTemporalRateGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Actual Alice time contributions and reflection authority"); }
+        @Override public void run(@NonNull GameTestHelper helper) { verify(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Actual Alice time contributions and reflection authority"); }
     }
 }

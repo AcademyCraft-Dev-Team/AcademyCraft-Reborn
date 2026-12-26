@@ -6,7 +6,6 @@ import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -37,7 +36,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
+
+import static org.academy.internal.client.validation.PrecisionSmokeSupport.server;
 
 /** Explicit upgrade UI and actual saved-program execution; only runs in a disposable copied world. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -90,8 +90,9 @@ public final class PrecisionNumericUpgradeSmoke {
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.RequestPacket(CATEGORY)); next();
                 }
                 case 2 -> {
-                    if (saved(client) == null || saved(client).revision() != revision) return;
-                    same(original, saved(client).slot(0).program(), "request automatically changed the legacy graph");
+                    var book = saved(client);
+                    if (book == null || book.revision() != revision) return;
+                    same(original, book.slot(0).program(), "request automatically changed the legacy graph");
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.ExecutePacket(CATEGORY, 0, 1)); next();
                 }
                 case 3 -> {
@@ -123,7 +124,8 @@ public final class PrecisionNumericUpgradeSmoke {
                     var json = JsonParser.parseString(Files.readString(backup.path())).getAsJsonObject();
                     same(original, ProgramClipboardCodec.decodeProgram(json.get("original_clipboard").getAsString(), CATEGORY), "backup clipboard did not preserve the old graph");
                     check(Arrays.equals(ProgramBookCodec.encodeProgram(original), Base64.getDecoder().decode(json.get("original_codec_base64").getAsString())), "backup codec bytes differ from the original");
-                    same(original, saved(client).slot(0).program(), "apply silently saved the server graph");
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    same(original, book.slot(0).program(), "apply silently saved the server graph");
                     var metrics = ProgramNetworkMetrics.snapshot();
                     check(calls(metrics, "save", "send") == 0 && calls(metrics, "execute", "send") == 1,
                             "preview or draft application sent an unexpected save/execute packet");
@@ -139,8 +141,9 @@ public final class PrecisionNumericUpgradeSmoke {
                     tool(9); client.gui.setScreen(null); next();
                 }
                 case 7 -> {
-                    if (saved(client).revision() != revision + 1) return;
-                    revision++; same(candidate, saved(client).slot(0).program(), "actual save/sync did not retain the reviewed candidate");
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (book.revision() != revision + 1) return;
+                    revision++; same(candidate, book.slot(0).program(), "actual save/sync did not retain the reviewed candidate");
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.ExecutePacket(CATEGORY, 0, 2)); next();
                 }
                 case 8 -> {
@@ -166,8 +169,9 @@ public final class PrecisionNumericUpgradeSmoke {
                 }
                 case 11 -> { if (!screenshotDone) return; tool(9); client.gui.setScreen(null); next(); }
                 case 12 -> {
-                    if (saved(client).revision() != revision + 1) return;
-                    revision++; same(original, saved(client).slot(0).program(), "restored old graph did not save/sync normally");
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (book.revision() != revision + 1) return;
+                    revision++; same(original, book.slot(0).program(), "restored old graph did not save/sync normally");
                     pending = server(AbilityProgramManager::bookForAddon); next();
                 }
                 case 13 -> {
@@ -239,14 +243,13 @@ public final class PrecisionNumericUpgradeSmoke {
         catch (InvocationTargetException failure) { if (failure.getCause() instanceof Exception exception) throw exception; if (failure.getCause() instanceof Error error) throw error; throw failure; }
     }
     private static int rect(Object bounds, String name) throws Exception { var method = bounds.getClass().getDeclaredMethod("get" + Character.toUpperCase(name.charAt(0)) + name.substring(1)); method.setAccessible(true); return (int) method.invoke(bounds); }
-    private static Object state(Minecraft client) throws Exception { return ((Map<?, ?>) field(null, AbilityProgramEditorClient.class, "STATES")).get(client.player.getUUID() + "|" + CATEGORY); }
+    private static Object state(Minecraft client) throws Exception {
+        var states = (Map<?, ?>) field(null, AbilityProgramEditorClient.class, "STATES");
+        return states.get(PrecisionSmokeSupport.playerId(client) + "|" + CATEGORY);
+    }
     private static ProgramBook saved(Minecraft client) throws Exception { var state = state(client); return state == null ? null : (ProgramBook) field(state, state.getClass(), "saved"); }
     @SuppressWarnings("unchecked") private static Map<Integer, List<ProgramRunTrace.Step>> traces(Minecraft client) throws Exception { var state = state(client); return (Map<Integer, List<ProgramRunTrace.Step>>) field(state, state.getClass(), "runTraces"); }
     @SuppressWarnings("unchecked") private static long calls(Map<String, Object> metrics, String kind, String phase) { return ((List<Map<String, Object>>) metrics.get("operations")).stream().filter(row -> kind.equals(row.get("kind")) && phase.equals(row.get("phase"))).mapToLong(row -> ((Number) row.get("calls")).longValue()).sum(); }
-    private static <T> CompletableFuture<T> server(Function<ServerPlayer, T> action) {
-        var client = Minecraft.getInstance(); var id = client.player.getUUID(); var server = client.getSingleplayerServer(); var result = new CompletableFuture<T>();
-        server.execute(() -> { try { result.complete(action.apply(Objects.requireNonNull(server.getPlayerList().getPlayer(id)))); } catch (Throwable failure) { result.completeExceptionally(failure); } }); return result;
-    }
     private static Path isolated(Minecraft client) { var path = client.gameDirectory.toPath().toAbsolutePath().normalize(); check(path.getParent().getFileName().toString().equals("run") && path.getFileName().toString().startsWith("native-sublevel-direct-smoke-precision-numeric-upgrade-"), "a disposable copied numeric-upgrade world is required"); return path; }
     private static void next() { phase++; phaseTicks = 0; }
     private static void finish(Minecraft client, Throwable failure) {

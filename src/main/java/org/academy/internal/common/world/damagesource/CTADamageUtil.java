@@ -3,11 +3,12 @@ package org.academy.internal.common.world.damagesource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
 
 public final class CTADamageUtil {
     public static final float CTA_DAMAGE_AMOUNT = 4.0f;
     private static final ThreadLocal<Boolean> IN_CTA = ThreadLocal.withInitial(() -> false);
-    private static final ThreadLocal<LivingEntity> CTA_ATTACKER = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable LivingEntity> CTA_ATTACKER = new ThreadLocal<>();
 
     private CTADamageUtil() {
     }
@@ -20,7 +21,7 @@ public final class CTADamageUtil {
         runGuarded(null, action);
     }
 
-    public static void runGuarded(LivingEntity attacker, Runnable action) {
+    public static void runGuarded(@Nullable LivingEntity attacker, Runnable action) {
         if (IN_CTA.get()) {
             action.run();
             return;
@@ -35,7 +36,7 @@ public final class CTADamageUtil {
         }
     }
 
-    public static LivingEntity getCtaAttackerOrNull() {
+    public static @Nullable LivingEntity getCtaAttackerOrNull() {
         return CTA_ATTACKER.get();
     }
 

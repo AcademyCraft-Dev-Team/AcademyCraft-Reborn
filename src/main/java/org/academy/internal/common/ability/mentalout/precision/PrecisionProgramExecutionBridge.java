@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.LongSupplier;
@@ -62,8 +63,8 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         var execution = prepareNative(
                 program,
@@ -83,8 +84,8 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         var environment = new NativeEnvironment(runtimeView, targetResolver, nodeHandler);
         return new NativeExecution(
@@ -505,7 +506,7 @@ final class PrecisionProgramExecutionBridge {
 
             private static ProgramNodeStep selectedOutput(
                     PrecisionGraph.NodeKind kind,
-                    Object value
+                    @Nullable Object value
             ) {
                 return value == null ? ProgramNodeStep.data(Map.of()) : dataOutput(kind, value);
             }

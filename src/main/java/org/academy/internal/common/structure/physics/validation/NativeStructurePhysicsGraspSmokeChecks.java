@@ -527,11 +527,13 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
         closed = true;
         manualState = new ManualState("RESTORE_BINDINGS", "Restore original bindings", false, true);
         PneumaticGrasp.Server.stop(player);
-        if (camera != null) PneumaticGrasp.Server.stop(camera);
-        if (originalAirCapacity != null) {
-            AeromanipConfig.settings(camera).compressedAirCapacity = originalAirCapacity;
-            resources(camera).getAeromanipResourceManager().onPlayerLogin(camera);
-            originalAirCapacity = null;
+        if (camera != null) {
+            PneumaticGrasp.Server.stop(camera);
+            if (originalAirCapacity != null) {
+                AeromanipConfig.settings(camera).compressedAirCapacity = originalAirCapacity;
+                resources(camera).getAeromanipResourceManager().onPlayerLogin(camera);
+                originalAirCapacity = null;
+            }
         }
         if (competingLease != null) competingLease.close();
         if (npcSession != null) npcSession.close();

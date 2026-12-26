@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -88,9 +89,9 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     public float length = 50f;
     public boolean fired = false;
     private int deferredTicks;
-    private UUID ownerId;
-    private UUID ignoredTargetId;
-    private Skill sourceSkill;
+    private @Nullable UUID ownerId;
+    private @Nullable UUID ignoredTargetId;
+    private @Nullable Skill sourceSkill;
     private float baseDamage;
     private float targetMaxHealthDamageRatio;
     private float abilityPower = 1.0f;
@@ -287,14 +288,15 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
 
     private void tryFire(ServerLevel serverLevel) {
         var owner = resolveOwner(serverLevel);
-        if (owner == null || sourceSkill == null) {
+        var skill = sourceSkill;
+        if (owner == null || skill == null) {
             fired = true;
             kill(serverLevel);
             return;
         }
         var settled = outputAdjustmentBypassed
-                ? OutputControl.callWithoutOutputAdjustment(() -> fire(serverLevel, owner))
-                : fire(serverLevel, owner);
+                ? OutputControl.callWithoutOutputAdjustment(() -> fire(serverLevel, owner, skill))
+                : fire(serverLevel, owner, skill);
         if (!settled) {
             setDeltaMovement(Vec3.ZERO);
             if (++deferredTicks > MAX_DEFERRED_TICKS) discard();
@@ -304,11 +306,11 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         markFired();
     }
 
-    private boolean fire(ServerLevel level, ServerPlayer owner) {
+    private boolean fire(ServerLevel level, ServerPlayer owner, Skill skill) {
         var start = position();
         var result = MeltdownerBeamActions.firePulse(level, owner,
                 new LinearSegment(start, start.add(getLookAngle().scale(length))),
-                new MeltdownerBeamActions.Pulse(sourceSkill, baseDamage, targetMaxHealthDamageRatio,
+                new MeltdownerBeamActions.Pulse(skill, baseDamage, targetMaxHealthDamageRatio,
                         abilityPower, playerDamageMultiplier, powerScaledBase, radiationEnabled, destroysBlocks(),
                         destroysProjectiles, proficiencyMilestone, ignoredTargetId));
         if (result.isEmpty()) return false;
@@ -328,7 +330,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         return true;
     }
 
-    private ServerPlayer resolveOwner(ServerLevel level) {
+    private @Nullable ServerPlayer resolveOwner(ServerLevel level) {
         if (ownerId == null || sourceSkill == null) return null;
         var owner = level.getServer().getPlayerList().getPlayer(ownerId);
         if (owner == null

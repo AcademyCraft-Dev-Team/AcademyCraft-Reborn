@@ -43,6 +43,7 @@ import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureHandle;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -429,9 +430,9 @@ public final class ProgramQueryBenchmarkGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() {
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Production program query timings, fixed profiler counters and live-query semantics");
         }
     }

@@ -26,6 +26,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
+import org.jspecify.annotations.NonNull;
 
 /** Views deliberately route every mutation through the same policy, including iterator and entry writes. */
 public final class MisakaGuardedCollections {
@@ -131,7 +132,7 @@ public final class MisakaGuardedCollections {
             return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, protectValue.apply(value));
         }
 
-        @Override public V computeIfAbsent(K key, Function<? super K, ? extends V> factory) {
+        @Override public V computeIfAbsent(K key, @NonNull Function<? super K, ? extends V> factory) {
             java.util.Objects.requireNonNull(factory);
             V value = get(key);
             if (value == null) {
@@ -153,11 +154,11 @@ public final class MisakaGuardedCollections {
             for (var key : new ArrayList<>(source.keySet())) remove(key);
         }
 
-        @Override public Set<Map.Entry<K, V>> entrySet() {
+        @Override public @NonNull Set<Map.Entry<K, V>> entrySet() {
             return new AbstractSet<>() {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedMap.this.clear(); }
-                @Override public Iterator<Map.Entry<K, V>> iterator() {
+                @Override public @NonNull Iterator<Map.Entry<K, V>> iterator() {
                     var keys = new ArrayList<>(source.keySet());
                     return new Iterator<>() {
                         private int cursor;
@@ -241,7 +242,7 @@ public final class MisakaGuardedCollections {
             return new AbstractObjectSet<>() {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedInts.this.clear(); }
-                @Override public ObjectIterator<Int2ObjectMap.Entry<V>> iterator() {
+                @Override public @NonNull ObjectIterator<Int2ObjectMap.Entry<V>> iterator() {
                     int[] keys = snapshotKeys();
                     return new ObjectIterator<>() {
                         private int cursor;
@@ -302,7 +303,7 @@ public final class MisakaGuardedCollections {
         @Override public void clear() {
             for (int index = source.size() - 1; index >= 0; index--) remove(index);
         }
-        @Override public boolean removeIf(Predicate<? super V> filter) {
+        @Override public boolean removeIf(@NonNull Predicate<? super V> filter) {
             boolean changed = false;
             for (int index = source.size() - 1; index >= 0; index--) {
                 V value = source.get(index);
@@ -313,8 +314,8 @@ public final class MisakaGuardedCollections {
             }
             return changed;
         }
-        @Override public Iterator<V> iterator() { return listIterator(0); }
-        @Override public ListIterator<V> listIterator(int start) {
+        @Override public @NonNull Iterator<V> iterator() { return listIterator(0); }
+        @Override public @NonNull ListIterator<V> listIterator(int start) {
             var snapshot = new ArrayList<>(source);
             var iterator = snapshot.listIterator(start);
             return new ListIterator<>() {
@@ -372,7 +373,7 @@ public final class MisakaGuardedCollections {
             return new AbstractObjectSet<>() {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedLongs.this.clear(); }
-                @Override public ObjectIterator<Long2ObjectMap.Entry<V>> iterator() {
+                @Override public @NonNull ObjectIterator<Long2ObjectMap.Entry<V>> iterator() {
                     long[] keys = source.keySet().toLongArray();
                     return new ObjectIterator<>() {
                         private int cursor;
@@ -424,7 +425,7 @@ public final class MisakaGuardedCollections {
         @Override public LongSortedSet subSet(long from, long to) { return new GuardedLongSet(source.subSet(from, to), mayRemove); }
         @Override public LongSortedSet headSet(long to) { return new GuardedLongSet(source.headSet(to), mayRemove); }
         @Override public LongSortedSet tailSet(long from) { return new GuardedLongSet(source.tailSet(from), mayRemove); }
-        @Override public LongBidirectionalIterator iterator() { return snapshot(Long.MIN_VALUE, false); }
+        @Override public @NonNull LongBidirectionalIterator iterator() { return snapshot(Long.MIN_VALUE, false); }
         @Override public LongBidirectionalIterator iterator(long from) { return snapshot(from, true); }
         private LongBidirectionalIterator snapshot(long from, boolean positioned) {
             long[] values = source.toLongArray();
@@ -470,7 +471,7 @@ public final class MisakaGuardedCollections {
             // permission and must not pay for stack inspection on that hot path.
             return !source.contains(value) && mayAdd.test(value) && source.add(value);
         }
-        @Override public Iterator<V> iterator() {
+        @Override public @NonNull Iterator<V> iterator() {
             var values = new ArrayList<>(source).iterator();
             return new Iterator<>() {
                 private V current;

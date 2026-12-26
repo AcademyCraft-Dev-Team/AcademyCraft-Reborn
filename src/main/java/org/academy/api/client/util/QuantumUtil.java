@@ -6,13 +6,14 @@ import net.minecraft.world.entity.player.Player;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.jspecify.annotations.Nullable;
 
 public class QuantumUtil {
     public static boolean shouldSkipQuantum(boolean alive, boolean spectator, boolean creative) {
         return !alive || spectator || creative;
     }
 
-    public static boolean isImmuneTarget(LivingEntity target) {
+    public static boolean isImmuneTarget(@Nullable LivingEntity target) {
         if (target == null) return true;
         boolean spectator = target.isSpectator();
         boolean creative = target instanceof Player player && DamageTypes.isImmunePlayer(player);

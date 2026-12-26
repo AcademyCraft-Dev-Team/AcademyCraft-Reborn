@@ -1,6 +1,8 @@
 package org.academy.internal.common.network;
 
 import net.minecraft.network.PacketListener;
+import net.minecraft.network.codec.StreamCodec;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.misaka.api.common.network.NetworkManager;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -33,9 +35,12 @@ class NetworkRegistrationPolicyTest {
     }
 
     public static final class TestPacket extends Packet<PacketListener, TestPacket> {
+        private static final PacketType<PacketListener, TestPacket> TYPE =
+                new PacketType<>(TestPacket.class, StreamCodec.unit(new TestPacket()));
+
         @Override
-        public PacketType<PacketListener, TestPacket> getPacketType() {
-            return null;
+        public @NonNull PacketType<PacketListener, TestPacket> getPacketType() {
+            return TYPE;
         }
     }
 }

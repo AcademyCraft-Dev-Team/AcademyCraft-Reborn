@@ -84,6 +84,21 @@ class ProgramBookCodecTest {
     }
 
     @Test
+    void decodedBookRequiresBothSuccessAndContent() {
+        var book = ProgramBook.empty(1);
+        for (var diagnostic : ProgramBookCodec.Diagnostic.values()) {
+            var missing = new ProgramBookCodec.DecodeResult(null, diagnostic);
+            assertFalse(missing.valid());
+            assertNull(missing.bookIfValid());
+
+            var decoded = new ProgramBookCodec.DecodeResult(book, diagnostic);
+            var valid = diagnostic == ProgramBookCodec.Diagnostic.OK;
+            assertEquals(valid, decoded.valid());
+            assertSame(valid ? book : null, decoded.bookIfValid());
+        }
+    }
+
+    @Test
     void emptySingleProgramEnvelopeRoundTripsAsAnIntentionalClear() {
         var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(null));
 

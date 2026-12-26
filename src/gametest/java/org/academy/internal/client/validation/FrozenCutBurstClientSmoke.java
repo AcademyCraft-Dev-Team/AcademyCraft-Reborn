@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -37,9 +38,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Finite isolated probe for a 24-kill burst and real frozen vanilla, ModelPart and GeckoLib models. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -101,7 +105,7 @@ public final class FrozenCutBurstClientSmoke {
                 committedBefore = EntityCutClient.diagnostics().committed();
                 // Force native removal ahead of PREPARE for six mixed-model identities.
                 for (var id : TARGETS.subList(0, 6)) {
-                    var target = mc.level.getEntity(id);
+                    var target = Objects.requireNonNull(mc.level.getEntity(id), "Frozen target disappeared");
                     mc.level.removeEntity(target.getId(), Entity.RemovalReason.DISCARDED);
                 }
                 server(player -> {
@@ -239,8 +243,9 @@ public final class FrozenCutBurstClientSmoke {
     }
 
     private static LivingEntity spawn(ServerPlayer player, String id, Vec3 position) {
-        var target = (Mob) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(id)).create(player.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        var type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(id));
+        var target = (Mob) Objects.requireNonNull(type.create(player.level(), EntitySpawnReason.COMMAND), id);
+        requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(40);
         target.setHealth(40);
         target.setNoGravity(true); target.setNoAi(true); target.setPersistenceRequired();
         target.snapTo(position.x, position.y, position.z, 180, 0);
@@ -283,9 +288,11 @@ public final class FrozenCutBurstClientSmoke {
     private static void next(int value) { phase = value; phaseTicks = 0; }
     private static void check(boolean value, String message) { if (!value) throw new IllegalStateException(message); }
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance(); var server = mc.getSingleplayerServer(); var id = mc.player.getUUID();
+        var mc = Minecraft.getInstance();
+        var server = Objects.requireNonNull(mc.getSingleplayerServer());
+        var id = Objects.requireNonNull(mc.player).getUUID();
         server.execute(() -> {
-            try { action.accept(server.getPlayerList().getPlayer(id)); }
+            try { action.accept(Objects.requireNonNull(server.getPlayerList().getPlayer(id))); }
             catch (Throwable error) { failure = error.toString(); AcademyCraft.LOGGER.error("Frozen cut server fixture failed", error); }
         });
     }

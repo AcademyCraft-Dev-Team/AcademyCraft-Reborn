@@ -177,7 +177,7 @@ class VfxPreview(
         if (container != null) {
             if (playing) {
                 container.step(dt)
-                val arcsEmpty = (container.arcBuffer().count() ?: 0) == 0
+                val arcsEmpty = container.arcBuffer().count() == 0
                 if (loop && container.buffer().count() == 0 && arcsEmpty && container.time() > 0f && canLoopRestart()) {
                     // 重播但延续 time（避免编辑后粒子为 0 时每帧重建导致 time 归零、t 冻结）。
                     // 节流：避免每次重建把 spawn 累加器归零导致永远 spawn 不出粒子（渲染不可见）

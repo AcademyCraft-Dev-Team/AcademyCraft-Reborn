@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -79,7 +81,7 @@ public final class NativeStructurePhysicsWorldClientSmoke {
             mc.player.onUpdateAbilities();
         }
         var state = NativeStructurePhysicsWorldSmoke.clientState();
-        observeGraspInput(mc, graspState);
+        observeGraspInput(mc, mc.player, graspState);
         require(state.failure() == null, "Server physics scenario failed: " + state.failure());
         if (state.complete()) {
             restoreBindings();
@@ -89,9 +91,9 @@ public final class NativeStructurePhysicsWorldClientSmoke {
             mc.stop();
             return;
         }
-        var projection = projection(mc, state.first());
+        var projection = projection(mc.level, state.first());
         if (state.scenarioFinished()) {
-            if (projection != null || projection(mc, state.second()) != null) { absentTicks = 0; return; }
+            if (projection != null || projection(mc.level, state.second()) != null) { absentTicks = 0; return; }
             if (++absentTicks < 15 || finishRequested) return;
             require(captures.contains("before") && captures.contains("landed") && movingSamples >= 3,
                     "Completion requires both rendered screenshots and moving pose synchronization");
@@ -136,7 +138,8 @@ public final class NativeStructurePhysicsWorldClientSmoke {
         });
     }
 
-    private static void observeGraspInput(Minecraft mc, NativeStructurePhysicsGraspSmokeChecks.ManualState state) {
+    private static void observeGraspInput(Minecraft mc, LocalPlayer player,
+                                          NativeStructurePhysicsGraspSmokeChecks.ManualState state) {
         if (!Boolean.getBoolean("academy.nativeStructurePhysicsGraspSmoke")) return;
         if (state.restoreBindings()) { restoreBindings(); return; }
         if (!state.waiting()) return;
@@ -159,7 +162,7 @@ public final class NativeStructurePhysicsWorldClientSmoke {
         if (!inputStage.equals(state.stage())) {
             inputStage = state.stage();
             if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
-            mc.player.sendSystemMessage(Component.literal("[Physics input check] " + state.instruction()));
+            player.sendSystemMessage(Component.literal("[Physics input check] " + state.instruction()));
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_GRASP_CLIENT_INPUT stage={} custom_binding={} instruction={}",
                     state.stage(), customBinding, state.instruction());
         }
@@ -192,8 +195,10 @@ public final class NativeStructurePhysicsWorldClientSmoke {
     }
 
     private static void publishInput(Minecraft mc) {
+        var player = mc.player;
+        require(player != null, "Missing player while recording grasp input");
         NativeStructurePhysicsGraspSmokeChecks.observeInputs(new NativeStructurePhysicsGraspSmokeChecks.Inputs(
-                mc.player.getUUID(), gPress, gRelease, hRelease, scrolls, scrollSteps, customBinding,
+                player.getUUID(), gPress, gRelease, hRelease, scrolls, scrollSteps, customBinding,
                 observingInput(mc) && AbilitySystemClient.canUseSkillSilently(Skills.PNEUMATIC_GRASP.get())));
     }
 
@@ -208,10 +213,10 @@ public final class NativeStructurePhysicsWorldClientSmoke {
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { restoreBindings(); }
 
-    private static NativeStructureProjectionEntity projection(Minecraft mc, StructureRef reference) {
+    private static NativeStructureProjectionEntity projection(ClientLevel level, StructureRef reference) {
         if (reference == null) return null;
         NativeStructureProjectionEntity found = null;
-        for (var entity : mc.level.entitiesForRendering()) {
+        for (var entity : level.entitiesForRendering()) {
             if (entity instanceof NativeStructureProjectionEntity projection && reference.equals(projection.viewState().reference())) {
                 require(found == null, "One structure has duplicate projections");
                 found = projection;

@@ -1,12 +1,13 @@
 package org.academy.internal.client.app.music.qq;
 
 import com.google.gson.annotations.SerializedName;
+import org.jspecify.annotations.Nullable;
 
 public final class QqCredential {
     @SerializedName("musicid")
-    private String musicId = "";
+    private @Nullable String musicId = "";
     @SerializedName("musickey")
-    private String musicKey = "";
+    private @Nullable String musicKey = "";
     @SerializedName("keyExpiresIn")
     private long keyExpiresIn;
     @SerializedName("musickeyCreateTime")
@@ -19,7 +20,7 @@ public final class QqCredential {
     public QqCredential() {
     }
 
-    public QqCredential(String musicId, String musicKey, long keyExpiresIn, long musicKeyCreateTime, String refreshKey, String refreshToken) {
+    public QqCredential(@Nullable String musicId, @Nullable String musicKey, long keyExpiresIn, long musicKeyCreateTime, String refreshKey, String refreshToken) {
         this.musicId = musicId;
         this.musicKey = musicKey;
         this.keyExpiresIn = keyExpiresIn;
@@ -45,11 +46,11 @@ public final class QqCredential {
         return "uin=" + musicId + "; qm_keyst=" + musicKey;
     }
 
-    public String getMusicId() {
+    public @Nullable String getMusicId() {
         return musicId;
     }
 
-    public String getMusicKey() {
+    public @Nullable String getMusicKey() {
         return musicKey;
     }
 

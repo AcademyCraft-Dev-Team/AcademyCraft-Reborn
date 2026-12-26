@@ -183,7 +183,7 @@ public final class StructurePayloadSmoke {
         // Barrier exercises both direct inventory/capability-style access and world destruction.
         var image = StructureCellPayload.read(player.level(), seed); var owner = UUID.randomUUID();
         PayloadIsolation.lock(player.level(), List.of(seed), owner);
-        var container = (Container) player.level().getBlockEntity(seed);
+        var container = (Container) Objects.requireNonNull(player.level().getBlockEntity(seed));
         check(container.getItem(0).isEmpty() && !container.canPlaceItem(1, new ItemStack(Items.DIRT)), "pending inventory accessible");
         check(!player.level().destroyBlock(seed,true), "pending image destroyed");
         check(StructureCellPayload.read(player.level(), seed).equals(image), "barrier access changed payload or generated loot");

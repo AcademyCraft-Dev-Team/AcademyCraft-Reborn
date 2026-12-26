@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
@@ -8,6 +9,7 @@ import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramN
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -16,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramSpatialTransferExecutorsTest {
@@ -32,7 +35,7 @@ class ProgramSpatialTransferExecutorsTest {
             assertEquals(id.equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER), schema.input("entity").isPresent());
             if (id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
                 assertFalse(schema.input("second_corner").orElseThrow().required());
-                assertTrue(definition.editorCatalog().schema(id, new com.google.gson.JsonObject()).input("second_corner").isPresent());
+                assertTrue(assertSchema(definition.editorCatalog(), id, new JsonObject()).input("second_corner").isPresent());
             } else assertTrue(schema.input("second_corner").isEmpty());
             assertTrue(entry.visible());
         }
@@ -109,7 +112,7 @@ class ProgramSpatialTransferExecutorsTest {
         public UUID id() { return id; }
         public SpatialTransferOperations.Status status() { return status; }
         public String detail() { return detail; }
-        public SpatialTransferOperations.Preview preview() { return null; }
+        public SpatialTransferOperations.@Nullable Preview preview() { return null; }
         public int remainingTicks() { return 1; }
         public boolean select(UUID target) { return false; }
         public boolean commit() { commits++; status = SpatialTransferOperations.Status.TRANSFERRED; return true; }

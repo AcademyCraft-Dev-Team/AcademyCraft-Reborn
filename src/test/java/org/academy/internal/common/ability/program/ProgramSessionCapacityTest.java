@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,7 +31,7 @@ class ProgramSessionCapacityTest {
             cancelled.merge(key, 1, Integer::sum);
         };
         for (int key = 0; key < ProgramSessionScheduler.DEFAULT_MAX_SESSIONS; key++) {
-            assertTrue(scheduler.start(key, compiled.program(), definition.executors(), null, 1, 0, 100, listener));
+            assertTrue(scheduler.start(key, Objects.requireNonNull(compiled.program()), definition.executors(), null, 1, 0, 100, listener));
         }
         assertEquals(256, scheduler.size());
         assertFalse(scheduler.start(256, compiled.program(), definition.executors(), null, 1, 0, 100, listener));

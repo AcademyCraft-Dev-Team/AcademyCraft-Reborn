@@ -11,6 +11,8 @@ class SpellCastGeometryTest {
         var geometry = SpellCastGeometry.resolve(new SpatialCastRequest(origin, origin.add(0, 0, 8), null, null),
                 Vec3.ZERO, new Vec3(1, 0, 0));
         assertEquals(origin, geometry.origin());
+        assertTrue(geometry.hasEndpoint());
+        assertFalse(geometry.hasTarget());
         assertEquals(new Vec3(0, 0, 1), geometry.direction());
         assertEquals(SpatialCastRequest.ORIGIN | SpatialCastRequest.ENDPOINT, geometry.request().inputMask());
     }
@@ -18,6 +20,8 @@ class SpellCastGeometryTest {
     @Test void directionIsNotSpeedAndNativeDefaultsRemainDistinct() {
         var nativeGeometry = SpellCastGeometry.resolve(SpatialCastRequest.nativeCast(), new Vec3(1, 2, 3), new Vec3(0, 2, 0));
         assertTrue(nativeGeometry.isNative());
+        assertFalse(nativeGeometry.hasEndpoint());
+        assertFalse(nativeGeometry.hasTarget());
         assertEquals(new Vec3(0, 1, 0), nativeGeometry.direction());
         var specified = SpellCastGeometry.resolve(new SpatialCastRequest(null, null, new Vec3(10, 0, 0), null),
                 Vec3.ZERO, new Vec3(0, 0, 1));

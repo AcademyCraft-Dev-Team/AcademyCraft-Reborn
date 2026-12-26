@@ -15,6 +15,8 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.slf4j.Logger;
 
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
+
 /** Opt-in integrated-client test; only use with an isolated quick-play world. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class TrueHealthOffsetClientSmoke {
@@ -43,7 +45,7 @@ public final class TrueHealthOffsetClientSmoke {
                     if (player == null) throw new IllegalStateException("Missing integrated player");
                     var level = player.level();
                     var cow = new LockedCow(level);
-                    cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+                    requireAttribute(cow, Attributes.MAX_HEALTH).setBaseValue(100);
                     cow.setHealth(100);
                     cow.locked = true;
                     cow.setNoAi(true);

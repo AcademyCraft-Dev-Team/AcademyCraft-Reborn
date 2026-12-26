@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -69,7 +70,7 @@ final class MountedJetStructureControls {
         if (slots.isEmpty()) CONTROLS.remove(player.getUUID());
     }
 
-    private static Control acquire(ServerPlayer player, ServerLevel host, StructureHandle handle,
+    private static @Nullable Control acquire(ServerPlayer player, ServerLevel host, StructureHandle handle,
                                    StructurePhysicsControl command) {
         var control = new Control(host, handle.reference(), handle.runtimeId());
         if (handle.reference().backend().equals(StructureBackendRouter.SABLE_ID)
@@ -110,8 +111,8 @@ final class MountedJetStructureControls {
         final ServerLevel host;
         final StructureRef reference;
         final UUID runtimeId;
-        StructurePhysicsLease lease;
-        StructurePhysicsRegion region;
+        @Nullable StructurePhysicsLease lease;
+        @Nullable StructurePhysicsRegion region;
         boolean direct;
 
         Control(ServerLevel host, StructureRef reference, UUID runtimeId) {
@@ -122,7 +123,7 @@ final class MountedJetStructureControls {
 
         boolean update(ServerPlayer player, StructurePhysicsControl command) {
             if (direct) return StructureDirectControl.submit(host, reference, player, id, command);
-            if (lease == null || lease.state() != StructurePhysicsLease.State.ACTIVE) return false;
+            if (region == null || lease == null || lease.state() != StructurePhysicsLease.State.ACTIVE) return false;
             try {
                 lease.setControl(command);
                 lease.renew(3);

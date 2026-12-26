@@ -96,7 +96,12 @@ public final class StructurePathDamageSmoke {
                         :Set.of("tier_blocker","outbound_blocker","return_blocker").contains(name())?Blocks.OBSIDIAN.defaultBlockState()
                         :Blocks.IRON_BLOCK.defaultBlockState();
                 player.level().setBlock(seed,state,2);
-                if(name().contains("chest")) ((Container)player.level().getBlockEntity(seed)).setItem(0,new ItemStack(Items.DIAMOND,19));
+                if (name().contains("chest")) {
+                    if (!(player.level().getBlockEntity(seed) instanceof Container container)) {
+                        throw new IllegalStateException("Missing fixture chest");
+                    }
+                    container.setItem(0, new ItemStack(Items.DIAMOND, 19));
+                }
                 var positions=new ArrayList<BlockPos>();positions.add(seed);
                 if(name().equals("supported_plant")) {
                     player.level().setBlock(seed,Blocks.DIRT.defaultBlockState(),2);

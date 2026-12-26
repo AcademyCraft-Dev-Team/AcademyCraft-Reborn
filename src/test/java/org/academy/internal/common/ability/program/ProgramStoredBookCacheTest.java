@@ -7,6 +7,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -34,7 +36,9 @@ class ProgramStoredBookCacheTest {
         assertEquals(0, configuration(a).getAsJsonObject().get("value").getAsInt());
         assertEquals(1, configuration(b).getAsJsonObject().get("value").getAsInt());
         assertNotSame(a, b, "Gson's numeric equality collision must never merge different encoded books");
-        assertEquals(2, decode(cache, encoded(book(2, "9007199254740993")), loads).book().revision());
+        var updated = decode(cache, encoded(book(2, "9007199254740993")), loads).book();
+        assertNotNull(updated);
+        assertEquals(2, updated.revision());
         assertEquals(3, loads.get()); assertEquals(1, cache.stats().hits());
     }
 
@@ -43,7 +47,8 @@ class ProgramStoredBookCacheTest {
         String source = encoded(book(1, "7"));
         var decoded = decode(cache, source, loads);
         configuration(decoded).getAsJsonObject().addProperty("value", -50);
-        assertThrows(UnsupportedOperationException.class, () -> decoded.book().slot(0).program().editorLayout().nodePositions().clear());
+        var layout = storedProgram(decoded).editorLayout();
+        assertThrows(UnsupportedOperationException.class, () -> layout.nodePositions().clear());
         assertEquals(7, configuration(decode(cache, source, loads)).getAsJsonObject().get("value").getAsInt());
         assertEquals(1, loads.get());
     }
@@ -92,7 +97,9 @@ class ProgramStoredBookCacheTest {
             String source = encoded(legacy);
             var first = AbilityProgramManager.decodeStoredBook(CATEGORY, source);
             var second = AbilityProgramManager.decodeStoredBook(CATEGORY, source);
-            assertEquals(CommonProgramNodeIds.INTEGER_CONSTANT, first.slot(0).program().graph().nodes().getFirst().type());
+            var migrated = first.slot(0).program();
+            assertNotNull(migrated);
+            assertEquals(CommonProgramNodeIds.INTEGER_CONSTANT, migrated.graph().nodes().getFirst().type());
             assertEquals(first, second); assertTrue(AbilityProgramManager.storedBookCacheStats().hits() > 0);
             var foreign = AbilityProgramManager.decodeStoredBook(Identifier.fromNamespaceAndPath("academy", "teleport"), source);
             assertTrue(foreign.slots().stream().allMatch(ProgramBook.Slot::empty));
@@ -150,7 +157,7 @@ class ProgramStoredBookCacheTest {
         var cache = new ProgramStoredBookCache(); var loads = new AtomicInteger();
         var sources = java.util.stream.IntStream.range(0, 16).mapToObj(i -> encoded(book(i, "7"))).toList();
         try (var pool = Executors.newFixedThreadPool(4)) {
-            var jobs = new ArrayList<java.util.concurrent.Callable<Void>>();
+            var jobs = new ArrayList<Callable<@Nullable Void>>();
             for (int thread = 0; thread < 4; thread++) jobs.add(() -> {
                 for (int repeat = 0; repeat < 8; repeat++) for (var source : sources) assertTrue(decode(cache, source, loads).valid());
                 return null;
@@ -164,8 +171,16 @@ class ProgramStoredBookCacheTest {
     private static ProgramBookCodec.DecodeResult decode(ProgramStoredBookCache cache, String source, AtomicInteger loads) {
         return cache.decode(source, () -> { loads.incrementAndGet(); return ProgramBookCodec.decode(Base64.getDecoder().decode(source)); });
     }
+    private static AbilityProgram storedProgram(ProgramBookCodec.DecodeResult result) {
+        var book = result.book();
+        assertNotNull(book);
+        var program = book.slot(0).program();
+        assertNotNull(program);
+        return program;
+    }
+
     private static com.google.gson.JsonElement configuration(ProgramBookCodec.DecodeResult result) {
-        return result.book().slot(0).program().graph().nodes().getFirst().configuration();
+        return storedProgram(result).graph().nodes().getFirst().configuration();
     }
     private static String encoded(ProgramBook book) { return Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book)); }
     private static ProgramBook book(long revision, String literal) {

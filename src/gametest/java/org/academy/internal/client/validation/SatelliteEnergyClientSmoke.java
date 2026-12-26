@@ -22,6 +22,7 @@ import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
 import org.academy.internal.client.app.tutorial.TutorialApp;
 import org.academy.internal.client.misaka.MisakaEquipmentEnergyClient;
 import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
 import org.academy.internal.server.misaka.gametest.SatelliteEnergyGameTests;
 import org.academy.internal.server.world.level.storage.MisakaEquipmentChargingData;
 import org.misaka.MisakaNetworkClient;
@@ -32,6 +33,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -42,7 +44,7 @@ public final class SatelliteEnergyClientSmoke {
     private static final boolean ENABLED = Boolean.getBoolean("academy.satelliteEnergySmoke");
     private static final List<String> CHECKS = new ArrayList<>();
     private static SatelliteEnergyGameTests.Fixture fixture;
-    private static org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity sourceNode;
+    private static WirelessNodeBlockEntity sourceNode;
     private static CompletableFuture<Void> pending;
     private static int phase;
     private static int ticks;
@@ -80,11 +82,11 @@ public final class SatelliteEnergyClientSmoke {
                         var nodePos = new BlockPos(4, 200, 0);
                         source.setBlockAndUpdate(nodePos,
                                 org.academy.internal.common.world.level.block.Blocks.WIRELESS_NODE.get().defaultBlockState());
-                        sourceNode = (org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity) source.getBlockEntity(nodePos);
+                        sourceNode = (WirelessNodeBlockEntity) Objects.requireNonNull(source.getBlockEntity(nodePos));
                         sourceNode.setOwnerUuid(player.getUUID());
                         sourceNode.setEnergyStored(sourceNode.getMaxEnergyStorage());
                         var nodes = org.academy.internal.server.world.level.storage.WirelessNetworkData.get(source);
-                        var config = nodes.ensureNodeRegistered(nodePos);
+                        var config = Objects.requireNonNull(nodes.ensureNodeRegistered(nodePos));
                         org.academy.internal.server.world.level.storage.MisakaNetworkRegistry.get(source.getServer())
                                 .testingBind(nodePos, fixture.network());
                         org.academy.api.server.wireless.WirelessManager.handleConnect(player, source,
@@ -205,7 +207,7 @@ public final class SatelliteEnergyClientSmoke {
                     CHECKS.add("An unpowered source is reported in the app while stored equipment energy remains");
                     open(TutorialApp.INSTANCE);
                     var page = (RadioButtonWidget) find(TerminalHud.INSTANCE.getRoot(), "misaka_charging");
-                    page.getRadioGroup().selectButton(page);
+                    Objects.requireNonNull(page.getRadioGroup(), "Tutorial page lacks a radio group").selectButton(page);
                     requestCapture("tutorial-charging-zh-scale2");
                     next();
                 }
@@ -221,7 +223,7 @@ public final class SatelliteEnergyClientSmoke {
                     TerminalHud.INSTANCE.toggleActive();
                     open(TutorialApp.INSTANCE);
                     var scaledPage = (RadioButtonWidget) find(TerminalHud.INSTANCE.getRoot(), "misaka_charging");
-                    scaledPage.getRadioGroup().selectButton(scaledPage);
+                    Objects.requireNonNull(scaledPage.getRadioGroup(), "Tutorial page lacks a radio group").selectButton(scaledPage);
                     requestCapture("tutorial-charging-zh-scale3");
                     next();
                 }
@@ -255,7 +257,7 @@ public final class SatelliteEnergyClientSmoke {
     private static void click(String name) {
         var button = (ButtonWidget) find(TerminalHud.INSTANCE.getRoot(), name);
         require(button != null && button.isAbsoluteEnabled(), "Enabled app control " + name);
-        button.getOnClickListener().onClick(button);
+        Objects.requireNonNull(button.getOnClickListener(), "App control lacks a click listener").onClick(button);
     }
 
     private static Widget find(Widget root, String name) {
@@ -272,9 +274,10 @@ public final class SatelliteEnergyClientSmoke {
 
     private static CompletableFuture<Void> server(Consumer<net.minecraft.server.level.ServerPlayer> action) {
         var client = Minecraft.getInstance();
-        var server = client.getSingleplayerServer();
-        var id = client.player.getUUID();
-        return CompletableFuture.runAsync(() -> action.accept(server.getPlayerList().getPlayer(id)), server);
+        var server = Objects.requireNonNull(client.getSingleplayerServer(), "Missing integrated server");
+        var id = Objects.requireNonNull(client.player, "Client player missing").getUUID();
+        return CompletableFuture.runAsync(() ->
+                action.accept(Objects.requireNonNull(server.getPlayerList().getPlayer(id))), server);
     }
 
     private static boolean ready() {

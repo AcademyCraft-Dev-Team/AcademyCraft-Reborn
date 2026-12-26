@@ -26,6 +26,7 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.server.world.level.storage.Player;
 import org.academy.internal.server.world.level.storage.WorldData;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -118,7 +119,7 @@ public final class ProgramEditorClientSmoke {
             if (ticks == 260) inspectNode(2);
             if (ticks == 275) capture("text-split-inspector");
             if (ticks == 277) {
-                var current = (ModularProgramScreen) minecraft.gui.screen();
+                var current = editorScreen();
                 var zoom = doubleField(current, "zoom");
                 for (var index = 0; index < 10; index++) {
                     current.mouseScrolled(canvasField(current, "canvasX") + canvasField(current, "canvasW") - 15,
@@ -150,6 +151,7 @@ public final class ProgramEditorClientSmoke {
         var nodes = new ArrayList<ProgramGraph.Node>();
         for (var id : ids) {
             var entry = definition.editorCatalog().entry(id);
+            if (entry == null) throw new IllegalStateException("Missing text program node: " + id);
             nodes.add(new ProgramGraph.Node(nodes.size(), id, entry.type().schemaVersion(), entry.defaultConfiguration()));
         }
         var graph = new ProgramGraph(nodes, List.of(textEdge(0, "flow", 4, "flow"),
@@ -169,9 +171,14 @@ public final class ProgramEditorClientSmoke {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }
 
+    private static ModularProgramScreen editorScreen() {
+        if (Minecraft.getInstance().gui.screen() instanceof ModularProgramScreen screen) return screen;
+        throw new IllegalStateException("Expected program editor at tick " + ticks);
+    }
+
     private static void inspectNode(int id) {
         try {
-            var screen = Minecraft.getInstance().gui.screen();
+            var screen = editorScreen();
             var select = ModularProgramScreen.class.getDeclaredMethod("selectNode", int.class);
             select.setAccessible(true);
             select.invoke(screen, id);
@@ -185,7 +192,7 @@ public final class ProgramEditorClientSmoke {
 
     private static void requireStarter(boolean expected) {
         try {
-            var screen = Minecraft.getInstance().gui.screen();
+            var screen = editorScreen();
             var method = ModularProgramScreen.class.getDeclaredMethod("showStarter");
             method.setAccessible(true);
             if (!Boolean.valueOf(expected).equals(method.invoke(screen))) {
@@ -197,7 +204,7 @@ public final class ProgramEditorClientSmoke {
     }
 
     private static void clickStarter(int offsetX, int offsetY) {
-        var screen = (ModularProgramScreen) Minecraft.getInstance().gui.screen();
+        var screen = editorScreen();
         var x = canvasField(screen, "canvasX");
         var y = canvasField(screen, "canvasY");
         var width = canvasField(screen, "canvasW");
@@ -257,7 +264,7 @@ public final class ProgramEditorClientSmoke {
         public void dismissStarterForWorld() { playerData.dismissProgramStarter(); }
 
         @Override
-        public Component title() {
+        public @NonNull Component title() {
             return Component.translatable("screen.academy.program.editor.title", "Mental Out");
         }
 
@@ -271,19 +278,19 @@ public final class ProgramEditorClientSmoke {
         public long revision() { return 0; }
 
         @Override
-        public AbilityProgram editableProgram(int slot) { return program; }
+        public @NonNull AbilityProgram editableProgram(int slot) { return program; }
 
         @Override
-        public AbilityProgram emptyProgram(int slot) { return empty; }
+        public @NonNull AbilityProgram emptyProgram(int slot) { return empty; }
 
         @Override
         public AbilityProgram restoredProgram(int slot) { return program; }
 
         @Override
-        public Set<Identifier> capabilities() { return Set.of(); }
+        public @NonNull Set<Identifier> capabilities() { return Set.of(); }
 
         @Override
-        public void updateLocalProgram(int slot, AbilityProgram updated) { program = updated; }
+        public void updateLocalProgram(int slot, @NonNull AbilityProgram updated) { program = updated; }
 
         @Override
         public void selectSlot(int slot) {
@@ -294,7 +301,7 @@ public final class ProgramEditorClientSmoke {
         }
 
         @Override
-        public void closed(ModularProgramScreen screen) {
+        public void closed(@NonNull ModularProgramScreen screen) {
         }
     }
 }

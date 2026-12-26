@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -26,7 +27,7 @@ public interface LivingEntityDamageInvoker {
     void academy$playSecondaryHurtSound(DamageSource source);
 
     @Invoker("getDeathSound")
-    SoundEvent academy$getDeathSound();
+    @Nullable SoundEvent academy$getDeathSound();
 
     @Invoker("getSoundVolume")
     float academy$getSoundVolume();
@@ -35,7 +36,7 @@ public interface LivingEntityDamageInvoker {
     void academy$handleKillingBlow();
 
     @Invoker("createWitherRose")
-    void academy$createWitherRose(LivingEntity killer);
+    void academy$createWitherRose(@Nullable LivingEntity killer);
 
     @Invoker("dropAllDeathLoot")
     void academy$dropAllDeathLoot(ServerLevel level, DamageSource source);

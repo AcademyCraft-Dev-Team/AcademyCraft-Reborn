@@ -7,6 +7,7 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Entity.class)
 public abstract class MixinMisakaLifecycleEntity {
     @WrapOperation(method = "teleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;teleportCrossDimension(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity;"))
-    private Entity academy$completeMisakaTransfer(Entity instance, ServerLevel oldLevel, ServerLevel newLevel,
+    private @Nullable Entity academy$completeMisakaTransfer(Entity instance, ServerLevel oldLevel, ServerLevel newLevel,
                                                    TeleportTransition transition, Operation<Entity> original) {
         MisakaLifecycleGuard.beginTransfer(instance, newLevel);
         Entity result = null;

@@ -3,6 +3,7 @@ package org.academy.internal.client.time;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.UiInputContext;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.internal.client.ability.AbilityAttackInput;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
@@ -180,12 +181,28 @@ public final class TemporalClientRuntime {
                 && TemporalControlProvenance.isExternalControl();
     }
 
-    /** Protects only the gameplay camera; vanilla alignment and Academy-controlled views remain valid. */
-    public static boolean shouldBlockCameraMutation(Camera camera) {
+    public static float cameraPhase(float phase, Camera camera) {
+        var entity = camera.entity();
+        if (entity != null && TemporalEntityPresentation.hold(entity)) return 1.0F;
+        return entity instanceof LocalPlayer player ? sampleLocalPlayerPhase(player, phase) : phase;
+    }
+
+    public static boolean protectsLocalRender(Entity entity) {
+        return entity instanceof LocalPlayer player && Minecraft.getInstance().player == player && protectsView(player);
+    }
+
+    public static boolean protectsView(LocalPlayer player) {
+        return isExternallyImmune(player) || ControlSovereignty.inputGuard(player);
+    }
+
+    public static boolean protectsCamera(Camera camera) {
         var minecraft = Minecraft.getInstance();
-        return minecraft != null && minecraft.gameRenderer != null
-                && minecraft.gameRenderer.mainCamera() == camera && isExternallyImmune(minecraft.player)
-                && !UiInputContext.isActive() && TemporalControlProvenance.isExternalControl();
+        return minecraft != null && minecraft.gameRenderer != null && minecraft.player != null
+                && minecraft.gameRenderer.mainCamera() == camera && protectsView(minecraft.player);
+    }
+
+    public static boolean shouldBlockCameraMutation(Camera camera) {
+        return protectsCamera(camera) && TemporalControlProvenance.isExternalControl();
     }
 
     public static boolean guardCameraDetached(Camera camera, boolean requested) {

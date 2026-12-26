@@ -23,6 +23,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -229,7 +230,7 @@ public final class PlayerAttributeRuntime {
         if (source != null) DAMAGE_CONTEXT.get().push(source);
     }
 
-    public static @org.jspecify.annotations.Nullable DamageSource currentDamageSource() {
+    public static @Nullable DamageSource currentDamageSource() {
         return DAMAGE_CONTEXT.get().peek();
     }
 
@@ -268,7 +269,7 @@ public final class PlayerAttributeRuntime {
         return Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
     }
 
-    private static void syncModifier(AttributeInstance attribute, Identifier id, double amount,
+    private static void syncModifier(@Nullable AttributeInstance attribute, Identifier id, double amount,
                                      AttributeModifier.Operation operation, boolean permanent) {
         if (attribute == null) return;
         var current = attribute.getModifier(id);
@@ -296,7 +297,7 @@ public final class PlayerAttributeRuntime {
         }
     }
 
-    private static Player resolvePlayer(DamageSource source) {
+    private static @Nullable Player resolvePlayer(DamageSource source) {
         if (source == null) return null;
         if (source.getEntity() instanceof Player player) return player;
         if (source.getEntity() instanceof TamableAnimal tamable

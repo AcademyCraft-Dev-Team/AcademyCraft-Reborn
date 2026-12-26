@@ -241,6 +241,7 @@ class AbilityProgramEditorClientTest {
         var pending = new ProgramPackageDraft(Map.of(), Map.of(), Map.of(item.name(), item));
         var restored = ProgramPackageDraft.decode(pending.encode(), category);
         assertEquals(pending, restored);
+        assertNotNull(restored);
         assertEquals(Map.of(other.name(), other), restored.rebase(Map.of(item.name(), item, other.name(), other)));
         assertNull(ProgramPackageDraft.decode(pending.encode(), AcademyCraft.academy(AbilityCategoryNames.TELEPORT)));
         var changed = new ProgramPackage(item.name(), new AbilityProgram(1, UUID.randomUUID(), "Changed",

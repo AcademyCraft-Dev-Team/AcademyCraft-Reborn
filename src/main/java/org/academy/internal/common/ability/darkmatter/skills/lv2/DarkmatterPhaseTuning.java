@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -111,7 +112,7 @@ public final class DarkmatterPhaseTuning extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -216,12 +217,12 @@ public final class DarkmatterPhaseTuning extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -417,7 +418,7 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, PresetPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, PresetPacket> getPacketType() {
             return PacketTypes.DARKMATTER_PHASE_PRESET.get();
         }
     }
@@ -449,7 +450,7 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
             return PacketTypes.DARKMATTER_PHASE_TUNING_CONTROL.get();
         }
     }

@@ -90,7 +90,8 @@ public final class BlackWingClientSmoke {
             }
             return;
         }
-        if (mc.player == null || mc.getSingleplayerServer() == null) return;
+        var server = mc.getSingleplayerServer();
+        if (mc.player == null || server == null) return;
         mc.options.pauseOnLostFocus = false;
         if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
         float yaw = ticks >= 345 && ticks < 370 ? 0 : 180;
@@ -102,8 +103,8 @@ public final class BlackWingClientSmoke {
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             mc.getTutorial().setStep(TutorialSteps.NONE);
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var server = mc.getSingleplayerServer(); var player = server.getPlayerList().getPlayer(id);
+            server.execute(() -> {
+                var player = SmokeClient.requirePlayer(server, id);
                 var level = player.level(); level.getChunk(0, 10);
                 double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 175) + 28;
                 center = new Vec3(0, y, 175);
@@ -118,14 +119,14 @@ public final class BlackWingClientSmoke {
         if (ticks == 60) capture("hero_idle");
         if (ticks >= 70 && ticks < 150 && (ticks - 70) % 16 == 0) {
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> BlackWing.Server.onLeftClickSwing(mc.getSingleplayerServer().getPlayerList().getPlayer(id)));
+            server.execute(() -> BlackWing.Server.onLeftClickSwing(SmokeClient.requirePlayer(server, id)));
         }
         if (ticks >= 78 && ticks < 158 && (ticks - 78) % 16 == 0) capture("hero_attack_" + ((ticks - 78) / 16));
         if (ticks == 180) {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var server = mc.getSingleplayerServer(); var viewer = server.getPlayerList().getPlayer(id);
+            server.execute(() -> {
+                var viewer = SmokeClient.requirePlayer(server, id);
                 BlackWing.Server.forceDeactivate(viewer);
                 viewer.setGameMode(GameType.SPECTATOR);
                 viewer.teleportTo(viewer.level(), center.x, center.y + 4, center.z + 42, Set.of(), 180, 5, false);
@@ -147,7 +148,7 @@ public final class BlackWingClientSmoke {
         if (ticks == 220 || ticks == 280) {
             for (var player : mc.level.players()) System.out.println("[black-wing-smoke] client actor " + player.getName().getString()
                     + " position=" + player.position() + " active=" + player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get()));
-            mc.getSingleplayerServer().execute(() -> {
+            server.execute(() -> {
                 for (var actor : actors) System.out.println("[black-wing-smoke] server actor " + actor.getName().getString()
                         + " position=" + actor.position() + " active=" + BlackWing.Server.isActive(actor)
                         + " enabled=" + Skills.BLACK_WING.get().isEnabled(actor) + " ticks=" + actor.tickCount
@@ -156,7 +157,7 @@ public final class BlackWingClientSmoke {
         }
         if (ticks == 245) capture("eight_idle");
         if (ticks >= 260 && ticks < 340 && (ticks - 260) % 16 == 0)
-            mc.getSingleplayerServer().execute(() -> actors.forEach(BlackWing.Server::onLeftClickSwing));
+            server.execute(() -> actors.forEach(BlackWing.Server::onLeftClickSwing));
         if (ticks >= 268 && ticks < 348 && (ticks - 268) % 16 == 0) capture("eight_attack_" + ((ticks - 268) / 16));
         var diagnostics = WingVfx.blackDiagnostics();
         maxVisible = Math.max(maxVisible, diagnostics.visibleEffects());
@@ -169,8 +170,8 @@ public final class BlackWingClientSmoke {
             System.out.println("[black-wing-smoke] completed maxVisible=" + maxVisible + " culled=" + culled
                     + " reentered=" + reentered + " passed=" + passed);
             if (!passed) throw new IllegalStateException("Black-wing client smoke did not satisfy playback/culling assertions");
-            mc.getSingleplayerServer().execute(() -> {
-                var players = mc.getSingleplayerServer().getPlayerList();
+            server.execute(() -> {
+                var players = server.getPlayerList();
                 actors.forEach(players::remove); actors.clear();
             });
         }

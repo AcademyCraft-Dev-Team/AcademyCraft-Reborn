@@ -1,5 +1,7 @@
 package org.academy.api.client.render.vfxgraph.shape;
 
+import org.jspecify.annotations.Nullable;
+
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.Objects;
@@ -8,7 +10,7 @@ import java.util.WeakHashMap;
 /** Shared world-tick budget; visibility samplers cannot multiply ray work by render FPS. */
 public final class OcclusionQueryBudget {
     private final int limit;
-    private WeakReference<Object> world = new WeakReference<>(null);
+    private WeakReference<@Nullable Object> world = new WeakReference<>(null);
     private final WeakHashMap<Object, Request> waiting = new WeakHashMap<>();
     private final ArrayDeque<Request> queue = new ArrayDeque<>();
     private long tick = Long.MIN_VALUE;

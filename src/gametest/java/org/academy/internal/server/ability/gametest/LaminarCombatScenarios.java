@@ -23,6 +23,7 @@ import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 
 final class LaminarCombatScenarios {
@@ -63,7 +64,7 @@ final class LaminarCombatScenarios {
     static void attack(GameTestHelper helper, ServerPlayer caster, ServerPlayer victim, String scenario, Runnable finish) {
         prepare(caster);
         for (var player : java.util.List.of(caster, victim)) {
-            player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80);
+            requireAttribute(player, Attributes.MAX_HEALTH).setBaseValue(80);
             player.setHealth(80);
             player.invulnerableTime = 0;
         }

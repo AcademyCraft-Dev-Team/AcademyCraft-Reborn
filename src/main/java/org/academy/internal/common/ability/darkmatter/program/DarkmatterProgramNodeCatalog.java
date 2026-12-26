@@ -9,6 +9,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.NonNull;
 
 import java.util.HashMap;
 import java.util.List;
@@ -51,7 +52,7 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public ProgramNodeType<?> find(@NonNull Identifier id) {
         return types.get(id);
     }
 
@@ -183,7 +184,7 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schema;
         }
     }

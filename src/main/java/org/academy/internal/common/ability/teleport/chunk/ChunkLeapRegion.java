@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An axis-aligned rectangle of chunks in a single dimension, plus the codec used to move it
@@ -73,7 +74,7 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
     }
 
     /** True when both regions live in the same dimension and share at least one chunk. */
-    public boolean intersects(ChunkLeapRegion other) {
+    public boolean intersects(@Nullable ChunkLeapRegion other) {
         if (other == null || !other.dimension().equals(dimension)) return false;
         return minChunkX <= other.maxChunkX() && maxChunkX() >= other.minChunkX()
                 && minChunkZ <= other.maxChunkZ() && maxChunkZ() >= other.minChunkZ();
@@ -138,7 +139,7 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return new ChunkLeapRegion(dimension, newMinX, newMinZ, width, height);
     }
 
-    public ServerLevel resolve(MinecraftServer server) {
+    public @Nullable ServerLevel resolve(MinecraftServer server) {
         return server == null ? null : server.getLevel(dimension);
     }
 

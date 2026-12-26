@@ -18,7 +18,7 @@ import org.academy.api.common.structure.StructureWorldAccess;
 import org.academy.api.common.structure.StructureWriteResult;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureCapturePhysics;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsGeometry;
 import org.jspecify.annotations.Nullable;
 

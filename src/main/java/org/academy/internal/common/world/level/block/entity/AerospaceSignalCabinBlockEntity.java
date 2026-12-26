@@ -264,7 +264,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             return;
         }
         selectedSatelliteIndex = Mth.clamp(selectedSatelliteIndex, 0, managedSatelliteCount - 1);
-        int crashTimeout = Math.max(1, level.getServer().getAcademyCraftServer() != null
+        int crashTimeout = Math.max(1, level.getServer().hasAcademyCraftServer()
                 ? level.getServer().getAcademyCraftServer().getGenericConfig().misakaRelayCrashTicks
                 : 6000);
         var rows = new ArrayList<ManagedSatRow>(list.size());

@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +27,7 @@ public final class BlockStructureRenderState extends EntityRenderState {
 
     private final Long2ObjectMap<BlockState> localStates = new Long2ObjectOpenHashMap<>();
     private BlockStructureSnapshot cachedSnapshot = BlockStructureSnapshot.EMPTY;
-    private BlockPos sampleOrigin;
+    private @Nullable BlockPos sampleOrigin;
 
     public void updateBlocks(
             BlockStructureSnapshot snapshot,

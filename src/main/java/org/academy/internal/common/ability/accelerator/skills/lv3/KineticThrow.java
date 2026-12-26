@@ -43,6 +43,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.movement.VectorStructureService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -363,7 +364,7 @@ public final class KineticThrow extends Skill {
             }
         }
 
-        private static BlockHitResult lookedAtBlock(ServerPlayer player) {
+        private static @Nullable BlockHitResult lookedAtBlock(ServerPlayer player) {
             var range = Skills.KINETIC_THROW.get().scaledRange(player, TARGET_RANGE);
             var start = player.getEyePosition();
             var end = start.add(player.getLookAngle().scale(range));

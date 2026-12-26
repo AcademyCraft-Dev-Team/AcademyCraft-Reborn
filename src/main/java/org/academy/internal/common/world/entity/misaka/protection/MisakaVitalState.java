@@ -219,9 +219,11 @@ public final class MisakaVitalState {
         }
         if (!sister.level().isClientSide()) {
             sister.rosterRecord().ifPresent(record -> {
+                var server = sister.level().getServer();
+                if (server == null) return;
                 if (record.incapacitated != entry.snapshot.incapacitated()) {
                     record.incapacitated = entry.snapshot.incapacitated();
-                    MisakaSisterRoster.get(sister.level().getServer()).setDirty();
+                    MisakaSisterRoster.get(server).setDirty();
                 }
             });
         }
@@ -321,10 +323,12 @@ public final class MisakaVitalState {
     private static void publishTransition(MisakaSisterEntity sister, boolean downed, @Nullable DamageSource source) {
         sister.sanitizePoseAfterLoad();
         sister.rosterRecord().ifPresent(record -> {
+            var server = sister.level().getServer();
+            if (server == null) return;
             record.incapacitated = downed;
-            MisakaSisterRoster.get(sister.level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             MisakaSisterRosterSync.syncFromRecord(sister, record);
-            MisakaComputeContribution.refreshCpForRecord(sister.level().getServer(), record);
+            MisakaComputeContribution.refreshCpForRecord(server, record);
             if (downed && source != null) {
                 LivingEntity killer = source.getEntity() instanceof LivingEntity living ? living : null;
                 FavorRuleRegistry.trigger(FavorContext.killedSister(sister, record, killer));

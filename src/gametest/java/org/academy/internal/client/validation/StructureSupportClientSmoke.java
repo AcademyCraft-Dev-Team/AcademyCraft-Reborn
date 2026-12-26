@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Disposable integrated-client regression through real player movement and network handling. */
@@ -78,9 +79,10 @@ public final class StructureSupportClientSmoke {
             if (age > 110 && age <= 150) jumpHeight = Math.max(jumpHeight, gap);
             if (age == 150) {
                 var id = player.getUUID();
-                mc.getSingleplayerServer().execute(() -> {
+                var server = Objects.requireNonNull(mc.getSingleplayerServer());
+                server.execute(() -> {
                     try {
-                        var actor = mc.getSingleplayerServer().getPlayerList().getPlayer(id);
+                        var actor = server.getPlayerList().getPlayer(id);
                         require(actor != null, "Support actor left");
                         control.close();
                         control = BlockStructureKinetics.holdAt(serverStructure, actor,
@@ -102,10 +104,13 @@ public final class StructureSupportClientSmoke {
         require(server != null && server.getWorldPath(LevelResource.ROOT).toRealPath()
                 .equals(directory.resolve("saves").resolve(WORLD)), "Support fixture refuses unrelated world");
         require(!Files.exists(directory.resolve("structure-support-result.txt")), "Support result already exists");
-        started = true; originalInput = mc.player.input; mc.player.input = fixtureInput;
+        started = true;
+        var localPlayer = Objects.requireNonNull(mc.player);
+        originalInput = localPlayer.input;
+        localPlayer.input = fixtureInput;
         originalPauseOnLostFocus = mc.options.pauseOnLostFocus;
         mc.options.pauseOnLostFocus = false;
-        var id = mc.player.getUUID();
+        var id = localPlayer.getUUID();
         server.execute(() -> {
             try {
                 var player = server.getPlayerList().getPlayer(id);

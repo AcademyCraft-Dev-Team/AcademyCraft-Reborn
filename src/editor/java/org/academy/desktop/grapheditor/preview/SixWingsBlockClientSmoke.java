@@ -214,7 +214,7 @@ public final class SixWingsBlockClientSmoke {
         return count;
     }
     private static void diagnoseBoundary(String stage) {
-        var actor = Minecraft.getInstance().player;
+        var actor = SmokeClient.getPlayer();
         var graph = wings.effect();
         System.out.println("[six-wings-block-smoke] Diagnostic " + stage + " position=" + actor.position()
                 + " onGround=" + actor.onGround() + " flying=" + actor.getAbilities().flying
@@ -241,11 +241,7 @@ public final class SixWingsBlockClientSmoke {
         var server = p.level().getServer(); server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), text);
     }
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable e) { failure = e; }
-        });
+        SmokeClient.onServer(action, error -> failure = error);
     }
     private static void require(boolean condition, String message) { require(condition, message, true); }
     private static void require(boolean condition, String message, boolean log) {

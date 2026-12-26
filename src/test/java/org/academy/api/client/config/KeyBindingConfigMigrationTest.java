@@ -14,6 +14,31 @@ class KeyBindingConfigMigrationTest {
     private static final String NAME = "legacy_test_cast";
 
     @Test
+    void copiesDecodableLegacyBindingOnlyWhenTheNewKeyIsAbsent() {
+        var config = new TestConfig();
+        var custom = InputSystem.combo(InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_R, InputConstants.RELEASE, InputConstants.MOD_CONTROL);
+        config.setKeyBinding("old", custom);
+        config.copyLegacyKeyBinding(NAME, "old");
+        assertEquals(custom, config.getKeyBinding(NAME));
+        assertEquals(custom, config.getKeyBinding("old"));
+
+        config.setKeyBinding(NAME, defaultBinding());
+        config.copyLegacyKeyBinding(NAME, "old");
+        assertEquals(defaultBinding(), config.getKeyBinding(NAME));
+    }
+
+    @Test
+    void malformedLegacyBindingLeavesTheNewKeyForDefaultResolution() {
+        var config = GSON.fromJson("""
+                {"keyBindings":{"old":false}}
+                """, TestConfig.class);
+        config.copyLegacyKeyBinding(NAME, "old");
+        assertFalse(config.containsKeyBinding(NAME));
+        assertEquals(defaultBinding(), config.getKeyBinding(NAME, defaultBinding()));
+    }
+
+    @Test
     void migratesLegacyInputPairAndPreservesCustomBinding() {
         var config = GSON.fromJson("""
                 {

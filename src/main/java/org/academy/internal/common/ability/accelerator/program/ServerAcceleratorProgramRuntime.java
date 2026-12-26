@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ProgramStructureMoveRequest;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.WhiteWingAction;
@@ -46,6 +47,7 @@ import org.academy.api.server.ability.AbilityCastResult;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramProjectionIndex;
 import org.academy.internal.common.ability.program.CheckedProgramTarget;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
@@ -63,6 +65,7 @@ import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -102,7 +105,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private final Map<UUID, ProgramStructureControl> issuedControls = new HashMap<>();
 
     @Override
-    public ProgramTargetResolver targetResolver() {
+    public @NonNull ProgramTargetResolver targetResolver() {
         return targets;
     }
 
@@ -123,7 +126,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public Object caster() {
+    public @NonNull Object caster() {
         return player;
     }
 
@@ -146,7 +149,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 var handle = binding == null ? CrossingTheAbyss.Server.tryProgramSeparation(player, target, costMultiplier)
                         : binding.within(() -> CrossingTheAbyss.Server.tryProgramSeparation(player, target, costMultiplier));
                 if (handle == null) throw new IllegalStateException("Soul separation was rejected");
@@ -211,7 +214,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 if (subjects.isEmpty()) return ProgramActionTransaction.Undo.NONE;
                 var handle = WhiteWingActionsRuntime.tryGuard(player, subjects, costMultiplier, projected);
                 if (handle == null) throw new ProgramActionFailure(ProgramVmDiagnostic.NATIVE_CAST_REJECTED, "white_wing_guard");
@@ -235,7 +238,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 var handle = WhiteWingActionsRuntime.tryAction(player, action, null, costScale, damageScale);
                 if (handle == null) throw new IllegalStateException("White-wing action was rejected");
                 return handle::stop;
@@ -244,12 +247,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public Optional<Object> lookTarget() {
+    public @NonNull Optional<Object> lookTarget() {
         return targets.lookTarget();
     }
 
     @Override
-    public Optional<ProgramBlockPosition> lookBlockTarget() {
+    public @NonNull Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
     }
 
@@ -274,7 +277,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                                     || ProgramProjection.loaded(level, projectile.blockPosition()) != null
                                             && level.mayInteract(player, projectile.blockPosition()))));
             if (effectiveRadius > localRadius) {
-                org.academy.internal.common.ability.program.ProgramProjectionIndex.distant(player, level, center, localRadius, effectiveRadius, entity -> {
+                ProgramProjectionIndex.distant(player, level, center, localRadius, effectiveRadius, Projectile.class, entity -> {
                     if (entity instanceof Projectile projectile && isIncomingProjectile(player, center, projectile)
                             && ProgramProjection.loaded(level, projectile.blockPosition()) != null
                             && level.mayInteract(player, projectile.blockPosition())) {
@@ -345,7 +348,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 if (activeProjection != null) validate();
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalStateException("Target rejected forced movement");
@@ -456,7 +459,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalStateException("Target rejected forced movement");
@@ -543,7 +546,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 }
             }
 
-            @Override public ProgramActionTransaction.Undo apply() {
+            @Override public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 if (!impactBatch.reserve(player)) throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
                 if (!KineticEnergyApplied.Server.executeConfiguredProgramImpact(
@@ -591,7 +594,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 if (activeProjection != null && activeProjection.requireHostileProjectile(player) != projectile)
                     throw ProgramProjection.unavailable();
                 var world = projectile.level();
@@ -697,7 +700,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 if (activeProjection != null) validate();
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalStateException("Target rejected forced movement");
@@ -760,7 +763,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 if (projection != null) projection.requireBlock(player);
                 if (!world.hasChunkAt(sourcePos) || !world.hasChunkAt(destinationPos)
                         || !world.getBlockState(sourcePos).equals(sourceState)
@@ -895,7 +898,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public ProgramStructureOperationResult finishStructureMovement(ProgramStructureControl control) {
+    public @NonNull ProgramStructureOperationResult finishStructureMovement(@NonNull ProgramStructureControl control) {
         var status = structureControlStatus(control);
         if (status.status() != ProgramStructureOperationResult.Status.COMPLETED) return status;
         if (SubLevelStructureRefs.isSubLevel(control.reference())) return subLevelControls.stopMovement(control);
@@ -903,7 +906,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
+    public @NonNull ProgramStructureOperationResult structureControlStatus(@NonNull ProgramStructureControl control) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         var rejection = validateControl(control);
         return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
@@ -944,48 +947,48 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public Operation rotateOrientation(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
+    public @NonNull Operation rotateOrientation(@NonNull ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         return orientationControls.rotate(control, pose, Skills.KINETIC_THROW.get(), STRUCTURE_MOVE_COST * costMultiplier);
     }
 
     @Override
-    public Operation resetOrientation(ProgramStructureControl control, ResetRequest request) {
+    public @NonNull Operation resetOrientation(@NonNull ProgramStructureControl control, @NonNull ResetRequest request) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         return orientationControls.reset(control, request, Skills.KINETIC_THROW.get(), STRUCTURE_MOVE_COST * costMultiplier);
     }
 
     @Override
-    public Operation spinStructure(ProgramStructureControl control, SpinRequest request) {
+    public @NonNull Operation spinStructure(@NonNull ProgramStructureControl control, @NonNull SpinRequest request) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         return orientationControls.spin(control, request, Skills.KINETIC_THROW.get(), STRUCTURE_MOVE_COST * costMultiplier);
     }
 
     @Override
-    public Operation orientationStatus(ProgramStructureControl control, UUID operationId) {
+    public @NonNull Operation orientationStatus(@NonNull ProgramStructureControl control, @NonNull UUID operationId) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         return orientationControls.status(control, operationId);
     }
 
-    @Override public java.util.Optional<ProgramVector> defaultStructureDisplacement() {
+    @Override public @NonNull Optional<ProgramVector> defaultStructureDisplacement() {
         var look = player.getLookAngle().scale(3);
         return java.util.Optional.of(new ProgramVector(look.x, look.y, look.z));
     }
 
-    @Override public Operation moveStructures(java.util.List<ProgramStructureReference> structures, org.academy.api.common.ability.program.ProgramStructureMoveRequest request) {
+    @Override public @NonNull Operation moveStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ProgramStructureMoveRequest request) {
         return groupControls.moveStructures(structures, request);
     }
 
-    @Override public Operation rotateStructures(java.util.List<ProgramStructureReference> structures, ProgramStructurePose pose) {
+    @Override public @NonNull Operation rotateStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ProgramStructurePose pose) {
         return groupControls.rotateStructures(structures, pose);
     }
-    @Override public Operation resetStructures(java.util.List<ProgramStructureReference> structures, ResetRequest request) {
+    @Override public @NonNull Operation resetStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ResetRequest request) {
         return groupControls.resetStructures(structures, request);
     }
-    @Override public Operation spinStructures(java.util.List<ProgramStructureReference> structures, SpinRequest request) {
+    @Override public @NonNull Operation spinStructures(@NonNull List<ProgramStructureReference> structures, @NonNull SpinRequest request) {
         return groupControls.spinStructures(structures, request);
     }
-    @Override public Operation structureGroupStatus(UUID receipt) { return groupControls.structureGroupStatus(receipt); }
+    @Override public @NonNull Operation structureGroupStatus(@NonNull UUID receipt) { return groupControls.structureGroupStatus(receipt); }
     @Override public void closeStructureGroups() { groupControls.closeStructureGroups(); }
 
     @Override
@@ -1080,33 +1083,33 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
     @Override
-    public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+    public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
         return targets.entitiesAround(center, radius);
     }
 
     @Override
-    public Optional<ProgramBlockPosition> raycastBlock(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
-    public Optional<Object> raycastEntity(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<Object> raycastEntity(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastEntity(origin, direction, maximumDistance);

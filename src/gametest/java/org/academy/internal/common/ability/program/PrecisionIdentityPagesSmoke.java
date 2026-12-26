@@ -42,8 +42,9 @@ public final class PrecisionIdentityPagesSmoke {
     @SuppressWarnings("unchecked")
     private static String verify(ServerPlayer player, String kind, BlockPos low, Set<ProgramFactor> expected) {
         var program = UUID.randomUUID();
-        var box = (ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration>) AbilityProgramDefinitions
-                .require(AcceleratorProgramNodeCatalog.ACCELERATOR).executors().find(CommonProgramNodeIds.FACTOR_BOX_TARGETS);
+        var box = (ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration>)
+                Objects.requireNonNull(AbilityProgramDefinitions
+                .require(AcceleratorProgramNodeCatalog.ACCELERATOR).executors().find(CommonProgramNodeIds.FACTOR_BOX_TARGETS));
         var config = new ProgramFactorSpatialNodes.BoxConfiguration(kind, false);
         var from = new ProgramVector(low.getX() + .25, low.getY() + .25, low.getZ() + .25);
         var to = from.add(new ProgramVector(15.5, 7.5, 15.5));

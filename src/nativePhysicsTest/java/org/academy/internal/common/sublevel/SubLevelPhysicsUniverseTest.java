@@ -1,11 +1,11 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.internal.common.structure.physics.NativePhysicsLibrary;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsPose;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.NativePhysicsLibrary;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,7 +75,7 @@ final class SubLevelPhysicsUniverseTest {
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             for (int section = 0; section < 16; section++) {
-                world.createBody(org.academy.internal.common.structure.physics.BodyType.FIXED,
+                world.createBody(org.academy.nativebridge.physics.BodyType.FIXED,
                         new PhysicsPose(new PhysicsVector(section * 32.0, 0, 0), PhysicsQuaternion.IDENTITY),
                         terrainBoxes, 0.0, 0.6, 0.0, false);
             }

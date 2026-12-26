@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramStructureOrientationRuntime;
 import org.academy.api.common.ability.program.ProgramRunStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -27,7 +28,7 @@ public final class ServerProgramExecution {
             ProgramExecutorLookup executors,
             ProgramExecutionFrame frame,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation
+            @Nullable ProgramInvocationContext invocation
     ) {
         boolean scheduled = false;
         try {

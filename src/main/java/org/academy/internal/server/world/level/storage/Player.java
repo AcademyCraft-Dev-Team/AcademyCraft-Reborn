@@ -11,6 +11,7 @@ import org.academy.internal.common.ability.darkmatter.resource.DarkmatterStateDa
 import org.academy.internal.common.ability.program.ProgramSharedVariables;
 import org.academy.internal.common.skilldata.CommonSkillData;
 import org.academy.internal.common.skilldata.SkillData;
+import org.jspecify.annotations.Nullable;
 
 import java.net.URL;
 import java.security.ProtectionDomain;
@@ -72,9 +73,9 @@ public final class Player {
     @SerializedName("programSharedVariables")
     private Map<String, Map<String, ProgramSharedVariables.SavedValue>> programSharedVariables = new HashMap<>();
     @SerializedName("skills")
-    private Set<String> legacySkills;
+    private @Nullable Set<String> legacySkills;
     @SerializedName("abilityCategory")
-    private String abilityCategory;
+    private @Nullable String abilityCategory;
     @SerializedName("propsData")
     private PropsData propsData = new PropsData();
 
@@ -106,13 +107,13 @@ public final class Player {
     private float challengeCpBonus;
 
     @SerializedName("level")
-    private Integer legacyLevel;
+    private @Nullable Integer legacyLevel;
     @SerializedName("computingPower")
-    private Float legacyComputingPower;
+    private @Nullable Float legacyComputingPower;
     @SerializedName("maxComputingPower")
-    private Float legacyMaxComputingPower;
+    private @Nullable Float legacyMaxComputingPower;
     @SerializedName("computingPowerRecoverySpeed")
-    private Float legacyComputingPowerRecoverySpeed;
+    private @Nullable Float legacyComputingPowerRecoverySpeed;
 
     private transient volatile boolean isDirty = false;
     private transient boolean skillActivationSyncDirty;
@@ -155,7 +156,7 @@ public final class Player {
         return isDirty;
     }
 
-    public String getAbilityCategory() {
+    public @Nullable String getAbilityCategory() {
         return abilityCategory;
     }
 
@@ -326,12 +327,12 @@ public final class Player {
                                 || !frame.getMethodName().equals(entryMethod))
                         .skip(1)
                         .map(StackWalker.StackFrame::getDeclaringClass)
-                        .findFirst()
-                        .orElse(null));
+                        .findFirst())
+                .orElse(null);
         return sameStateCodeSource(caller, AcademyCraft.class);
     }
 
-    private static boolean sameStateCodeSource(Class<?> left, Class<?> right) {
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, Class<?> right) {
         if (left == null || right == null) return false;
         var leftDomain = stateProtectionDomain(left);
         var rightDomain = stateProtectionDomain(right);
@@ -341,7 +342,7 @@ public final class Player {
         return leftLocation != null && leftLocation.equals(rightLocation);
     }
 
-    private static ProtectionDomain stateProtectionDomain(Class<?> type) {
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
         try {
             return type.getProtectionDomain();
         } catch (SecurityException ignored) {
@@ -349,7 +350,7 @@ public final class Player {
         }
     }
 
-    private static URL stateCodeSourceLocation(ProtectionDomain domain) {
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
         return domain == null || domain.getCodeSource() == null
                 ? null : domain.getCodeSource().getLocation();
     }

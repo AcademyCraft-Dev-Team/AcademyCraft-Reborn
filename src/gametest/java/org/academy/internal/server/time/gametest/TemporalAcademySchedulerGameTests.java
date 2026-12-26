@@ -37,6 +37,7 @@ import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.ProgramSessionScheduler;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
@@ -264,7 +265,7 @@ public final class TemporalAcademySchedulerGameTests {
     private static ProgramNodeType<Unit> entryType() {
         return new ProgramNodeType<>() {
             @Override
-            public Codec<Unit> configurationCodec() {
+            public @NonNull Codec<Unit> configurationCodec() {
                 return MapCodec.unit(Unit.INSTANCE).codec();
             }
 
@@ -274,22 +275,22 @@ public final class TemporalAcademySchedulerGameTests {
             }
 
             @Override
-            public ProgramNodeSchema schema(Unit configuration) {
+            public @NonNull ProgramNodeSchema schema(@NonNull Unit configuration) {
                 return ProgramNodeSchema.EMPTY;
             }
 
             @Override
-            public ProgramNodeRole role() {
+            public @NonNull ProgramNodeRole role() {
                 return ProgramNodeRole.ENTRY;
             }
 
             @Override
-            public ProgramNodePurity purity() {
+            public @NonNull ProgramNodePurity purity() {
                 return ProgramNodePurity.STATE;
             }
 
             @Override
-            public ProgramNodeScope scope() {
+            public @NonNull ProgramNodeScope scope() {
                 return ProgramNodeScope.COMMON;
             }
         };
@@ -315,17 +316,17 @@ public final class TemporalAcademySchedulerGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runOwnerPauseTest(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Temporal Academy scheduler owner pause");
         }
     }

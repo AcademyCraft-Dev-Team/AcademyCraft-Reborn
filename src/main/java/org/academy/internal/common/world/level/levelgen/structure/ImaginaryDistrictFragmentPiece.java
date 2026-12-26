@@ -16,6 +16,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.jspecify.annotations.NonNull;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -43,21 +44,21 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
     }
 
     @Override
-    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+    protected void addAdditionalSaveData(@NonNull StructurePieceSerializationContext context, CompoundTag tag) {
         tag.store("origin", BlockPos.CODEC, origin);
         tag.putLong("layout_seed", layoutSeed);
         tag.putInt("layout_version", layoutVersion);
     }
 
     @Override
-    public BlockPos getLocatorPosition() {
+    public @NonNull BlockPos getLocatorPosition() {
         return origin.offset(8, 1, 8);
     }
 
     @Override
     public void postProcess(
-            WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
-            BoundingBox chunkBounds, ChunkPos chunkPos, BlockPos reference
+            @NonNull WorldGenLevel level, @NonNull StructureManager structures, @NonNull ChunkGenerator generator, @NonNull RandomSource random,
+            @NonNull BoundingBox chunkBounds, @NonNull ChunkPos chunkPos, @NonNull BlockPos reference
     ) {
         if (layoutVersion != LAYOUT_VERSION || !level.getLevel().dimension().equals(Level.OVERWORLD)) return;
         var chunk = level.getChunk(chunkPos.x(), chunkPos.z());

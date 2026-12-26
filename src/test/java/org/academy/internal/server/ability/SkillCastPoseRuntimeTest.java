@@ -4,6 +4,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.internal.server.ability.SkillCastPoseRuntime.LoopSource;
 import org.academy.internal.server.ability.SkillCastPoseRuntime.PoseUpdate;
 import org.academy.internal.server.ability.SkillCastPoseRuntime.State;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.academy.internal.common.network.SkillCastPosePacket.*;
@@ -65,12 +66,12 @@ class SkillCastPoseRuntimeTest {
         assertEquals(loop, state.refresh(21));
     }
 
-    private static void assertCharge(PoseUpdate update, float progress) {
+    private static void assertCharge(@Nullable PoseUpdate update, float progress) {
         assertEquals(new PoseUpdate(CHARGE, (byte) (FLAG_ACTIVE | FLAG_LOOPING | FLAG_CHARGING), 30, 0, progress),
                 update);
     }
 
-    private static void assertCleared(PoseUpdate update) {
+    private static void assertCleared(@Nullable PoseUpdate update) {
         assertEquals(new PoseUpdate(SkillCastPoseId.NONE, (byte) 0, 0, 0, 0), update);
     }
 }

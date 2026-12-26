@@ -96,7 +96,6 @@ public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
         markAndSync();
     }
 
-    @Nullable
     @Override
     public boolean suppliesWirelessEnergy() {
         return false;
@@ -108,7 +107,7 @@ public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    public BlockPos getConnectedNodePosition() {
+    public @Nullable BlockPos getConnectedNodePosition() {
         var main = mainEntity();
         return main == null ? null : main == this ? connectedNodePos : main.getConnectedNodePosition();
     }

@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.jspecify.annotations.NonNull;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -25,12 +26,12 @@ public final class DarkmatterJadePlugin implements IWailaPlugin {
         INSTANCE;
 
         @Override
-        public Identifier getUid() {
+        public @NonNull Identifier getUid() {
             return AcademyCraft.academy("darkmatter_disguise");
         }
 
         @Override
-        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+        public void appendTooltip(@NonNull ITooltip tooltip, BlockAccessor accessor, @NonNull IPluginConfig config) {
             var origin = org.academy.internal.common.world.level.block.entity.RealShapingOrigins.get(accessor.getLevel(), accessor.getPosition());
             var profile = origin != null ? origin.profile() : accessor.getBlockEntity() instanceof DarkmatterBlockEntity block ? block.profile() : null;
             if (profile == null) return;

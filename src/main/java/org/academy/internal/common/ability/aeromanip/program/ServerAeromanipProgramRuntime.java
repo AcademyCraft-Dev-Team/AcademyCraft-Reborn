@@ -12,6 +12,7 @@ import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
+import org.academy.api.common.ability.program.ProgramStructureMoveRequest;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramStructureControl;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
@@ -50,6 +51,7 @@ import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -94,7 +96,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     private long extractionDeadline;
     private final Map<UUID, ProgramStructureControl> issuedControls = new HashMap<>();
     @Override
-    public ProgramTargetResolver targetResolver() {
+    public @NonNull ProgramTargetResolver targetResolver() {
         return targets;
     }
 
@@ -115,17 +117,17 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Object caster() {
+    public @NonNull Object caster() {
         return targets.caster();
     }
 
     @Override
-    public Optional<Object> lookTarget() {
+    public @NonNull Optional<Object> lookTarget() {
         return targets.lookTarget();
     }
 
     @Override
-    public Optional<ProgramBlockPosition> lookBlockTarget() {
+    public @NonNull Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
     }
 
@@ -149,7 +151,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 var skill = Skills.PNEUMATIC_GRASP.get();
                 requireCasterReady(skill);
                 target = requirePushTarget(entityReference, pushRange(power));
@@ -252,7 +254,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var bladePlane = requireBladePlane(
                         normalizedDirection, planeDirection, planeMode, true);
@@ -308,7 +310,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var nozzle = activeProjection != null ? HighSpeedJet.Server.placeProjectedNozzle(player, support,
                         normalizedDirection, costMultiplier, activeProjection)
@@ -336,7 +338,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
                 durationTicks = requireJetDuration(durationSeconds);
                 var previousTicks = new LinkedHashMap<HighSpeedJetNozzle, Integer>();
@@ -433,7 +435,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
                 seed = requireLaunchSeed(seedReference);
                 launchDirection = normalizedVector(direction);
@@ -557,7 +559,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public ProgramStructureOperationResult finishStructureMovement(ProgramStructureControl control) {
+    public @NonNull ProgramStructureOperationResult finishStructureMovement(@NonNull ProgramStructureControl control) {
         var status = structureControlStatus(control);
         if (status.status() != ProgramStructureOperationResult.Status.COMPLETED) return status;
         if (SubLevelStructureRefs.isSubLevel(control.reference())) return subLevelControls.stopMovement(control);
@@ -565,7 +567,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
+    public @NonNull ProgramStructureOperationResult structureControlStatus(@NonNull ProgramStructureControl control) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         var rejection = validateControl(control);
         return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
@@ -617,48 +619,48 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Operation rotateOrientation(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
+    public @NonNull Operation rotateOrientation(@NonNull ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         return orientationControls.rotate(control, pose, Skills.HIGH_SPEED_JET.get(), STRUCTURE_MOVE_COST * costMultiplier);
     }
 
     @Override
-    public Operation resetOrientation(ProgramStructureControl control, ResetRequest request) {
+    public @NonNull Operation resetOrientation(@NonNull ProgramStructureControl control, @NonNull ResetRequest request) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         return orientationControls.reset(control, request, Skills.HIGH_SPEED_JET.get(), STRUCTURE_MOVE_COST * costMultiplier);
     }
 
     @Override
-    public Operation spinStructure(ProgramStructureControl control, SpinRequest request) {
+    public @NonNull Operation spinStructure(@NonNull ProgramStructureControl control, @NonNull SpinRequest request) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         return orientationControls.spin(control, request, Skills.HIGH_SPEED_JET.get(), STRUCTURE_MOVE_COST * costMultiplier);
     }
 
     @Override
-    public Operation orientationStatus(ProgramStructureControl control, UUID operationId) {
+    public @NonNull Operation orientationStatus(@NonNull ProgramStructureControl control, @NonNull UUID operationId) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         return orientationControls.status(control, operationId);
     }
 
-    @Override public java.util.Optional<ProgramVector> defaultStructureDisplacement() {
+    @Override public @NonNull Optional<ProgramVector> defaultStructureDisplacement() {
         var look = player.getLookAngle().scale(3);
         return java.util.Optional.of(new ProgramVector(look.x, look.y, look.z));
     }
 
-    @Override public Operation moveStructures(java.util.List<ProgramStructureReference> structures, org.academy.api.common.ability.program.ProgramStructureMoveRequest request) {
+    @Override public @NonNull Operation moveStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ProgramStructureMoveRequest request) {
         return groupControls.moveStructures(structures, request);
     }
 
-    @Override public Operation rotateStructures(java.util.List<ProgramStructureReference> structures, ProgramStructurePose pose) {
+    @Override public @NonNull Operation rotateStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ProgramStructurePose pose) {
         return groupControls.rotateStructures(structures, pose);
     }
-    @Override public Operation resetStructures(java.util.List<ProgramStructureReference> structures, ResetRequest request) {
+    @Override public @NonNull Operation resetStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ResetRequest request) {
         return groupControls.resetStructures(structures, request);
     }
-    @Override public Operation spinStructures(java.util.List<ProgramStructureReference> structures, SpinRequest request) {
+    @Override public @NonNull Operation spinStructures(@NonNull List<ProgramStructureReference> structures, @NonNull SpinRequest request) {
         return groupControls.spinStructures(structures, request);
     }
-    @Override public Operation structureGroupStatus(UUID receipt) { return groupControls.structureGroupStatus(receipt); }
+    @Override public @NonNull Operation structureGroupStatus(@NonNull UUID receipt) { return groupControls.structureGroupStatus(receipt); }
     @Override public void closeStructureGroups() { groupControls.closeStructureGroups(); }
 
     @Override
@@ -760,7 +762,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
         if (entityReference instanceof ProgramProjection handle) {
             var pos = handle.requireEntity(player).position();
             return Optional.of(new ProgramWorldPosition(handle.level().dimension().identifier(), pos.x, pos.y, pos.z));
@@ -769,28 +771,28 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
     @Override
-    public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+    public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
         return targets.entitiesAround(center, radius);
     }
 
     @Override
-    public Optional<ProgramBlockPosition> raycastBlock(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
-    public Optional<Object> raycastEntity(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<Object> raycastEntity(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastEntity(origin, direction, maximumDistance);

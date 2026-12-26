@@ -57,6 +57,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramDamage;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
@@ -119,7 +120,7 @@ public final class DarkmatterDisassemble extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -154,12 +155,12 @@ public final class DarkmatterDisassemble extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -848,7 +849,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
             return PacketTypes.DARKMATTER_DISASSEMBLE_CAST.get();
         }
     }

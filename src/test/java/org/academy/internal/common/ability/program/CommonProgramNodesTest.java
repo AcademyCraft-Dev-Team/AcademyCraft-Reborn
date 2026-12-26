@@ -22,17 +22,20 @@ import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CommonProgramNodesTest {
@@ -153,12 +156,12 @@ class CommonProgramNodesTest {
     @Test
     void mergedScalarArithmeticAndComparisonNodesDriveDynamicPortTypes() {
         var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
-        assertTrue(catalog.entry(CommonProgramNodeIds.SCALAR_CONSTANT).visible());
-        assertTrue(catalog.entry(CommonProgramNodeIds.NUMERIC_ARITHMETIC).visible());
-        assertTrue(catalog.entry(CommonProgramNodeIds.NUMERIC_COMPARE).visible());
-        assertFalse(catalog.entry(CommonProgramNodeIds.INTEGER_CONSTANT).visible());
-        assertFalse(catalog.entry(CommonProgramNodeIds.BIG_INTEGER_ADD).visible());
-        assertFalse(catalog.entry(CommonProgramNodeIds.FLOAT_GREATER).visible());
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.SCALAR_CONSTANT).visible());
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.NUMERIC_ARITHMETIC).visible());
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.NUMERIC_COMPARE).visible());
+        assertFalse(assertEntry(catalog, CommonProgramNodeIds.INTEGER_CONSTANT).visible());
+        assertFalse(assertEntry(catalog, CommonProgramNodeIds.BIG_INTEGER_ADD).visible());
+        assertFalse(assertEntry(catalog, CommonProgramNodeIds.FLOAT_GREATER).visible());
         var floatConfiguration = new JsonObject();
         floatConfiguration.addProperty("type", "float");
         floatConfiguration.addProperty("value", "1.5");
@@ -471,7 +474,7 @@ class CommonProgramNodesTest {
                 }
         );
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
 
         assertEquals(ProgramVmResult.Status.SUSPENDED,
                 session.run(10, 1_000, CommonProgramExecutors.INSTANCE, null).status());
@@ -1578,13 +1581,13 @@ class CommonProgramNodesTest {
 
     private record Run(ProgramVm.Session session, ProgramVmResult result) {}
 
-    private static ProgramVm.Session run(ProgramGraph graph, Object attachment) {
+    private static ProgramVm.Session run(ProgramGraph graph, @Nullable Object attachment) {
         var run = execute(graph, attachment);
         assertEquals(ProgramVmResult.Status.COMPLETED, run.result().status(), () -> run.result().toString());
         return run.session();
     }
 
-    private static Run execute(ProgramGraph graph, Object attachment) {
+    private static Run execute(ProgramGraph graph, @Nullable Object attachment) {
         var compiled = ProgramCompiler.compile(
                 graph,
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
@@ -1594,7 +1597,7 @@ class CommonProgramNodesTest {
                 }
         );
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         var result = session.run(0, 1_000, CommonProgramExecutors.INSTANCE, attachment);
         return new Run(session, result);
     }

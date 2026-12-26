@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -34,8 +36,9 @@ class ShaderNodesCatalogTest {
 
     private String singleNode(String typeId, Map<String, String> props) {
         var nodeType = registry.find(typeId);
+        assertNotNull(nodeType);
         var node = GraphFixtures.node(nodeType, "n", props, 0f, 0f);
-        var out = GraphFixtures.node(registry.find("output.color"), "out", Map.of(), 0f, 0f);
+        var out = GraphFixtures.node(Objects.requireNonNull(registry.find("output.color")), "out", Map.of(), 0f, 0f);
         var outPort = nodeType.ports().stream()
                 .filter(p -> p.direction() == PortDirection.OUTPUT).findFirst().orElseThrow();
         var edges = new ArrayList<Edge>();

@@ -12,12 +12,14 @@ import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -306,10 +308,10 @@ class ProgramSamplingVmTest {
                         return testType == null ? CommonProgramNodeCatalog.INSTANCE.find(id) : testType;
                     });
             assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-            return compiled.program();
+            return Objects.requireNonNull(compiled.program());
         }
 
-        private ProgramNodeExecutor<?> executor(Identifier id) {
+        private @Nullable ProgramNodeExecutor<?> executor(Identifier id) {
             var testExecutor = executors.get(id);
             return testExecutor == null ? CommonProgramExecutors.INSTANCE.find(id) : testExecutor;
         }

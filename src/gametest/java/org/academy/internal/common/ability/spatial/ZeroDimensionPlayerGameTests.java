@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -94,9 +95,12 @@ public final class ZeroDimensionPlayerGameTests {
         var handle = ZeroDimensionTransferServer.prepareAuthorized(caster, new SpatialTransferOperations.Request(
                 SpatialTransferOperations.Kind.ENTITY, selection.expectedSource(), endpoint, victim.getUUID(), List.of(), Rotation.NONE,
                 false, false, false), () -> true, 1);
-        helper.assertTrue(handle != null, "Cooperative player operation was rejected");
+        if (handle == null) {
+            throw helper.assertionException(Component.literal("Cooperative player operation was rejected"));
+        }
         var runtime = new ServerMeltdownerProgramRuntime(caster);
         var remote = level.getServer().getLevel(Level.NETHER);
+        if (remote == null) throw helper.assertionException(Component.literal("Missing Nether dimension"));
         var farSource = new Vec3(from.x + 96, 90, from.z);
         var farDestination = new Vec3(farSource.x + 128, remote.getMaxY() - 8, farSource.z);
         var farBlock = BlockPos.containing(farDestination).east(4);
@@ -106,7 +110,8 @@ public final class ZeroDimensionPlayerGameTests {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(handle.status() == SpatialTransferOperations.Status.READY,
                         "Cooperative player operation not ready " + handle.detail()))
                 .thenExecute(() -> {
-                    helper.assertTrue(handle.preview().quote().cp() == 100 && handle.preview().quote().preparationTicks() == 8,
+                    var preview = handle.preview();
+                    helper.assertTrue(preview != null && preview.quote().cp() == 100 && preview.quote().preparationTicks() == 8,
                             "Cooperative player received hostile cost");
                     helper.assertTrue(handle.commit() && victim.position().distanceToSqr(to) < .001,
                             "PVP-disabled cooperative player migration failed " + handle.detail());
@@ -124,7 +129,9 @@ public final class ZeroDimensionPlayerGameTests {
                     level.setBlockAndUpdate(landedBlock, Blocks.AIR.defaultBlockState());
                     level.getChunkAt(BlockPos.containing(farSource));
                     var target = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
-                    helper.assertTrue(target != null, "Remote entity fixture could not be created");
+                    if (target == null) {
+                        throw helper.assertionException(Component.literal("Remote entity fixture could not be created"));
+                    }
                     target.setNoAi(true);
                     target.setNoGravity(true);
                     target.snapTo(farSource.x, farSource.y, farSource.z, 0, 0);
@@ -138,8 +145,9 @@ public final class ZeroDimensionPlayerGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(program[0].commit(), "Program entity transfer failed " + program[0].detail());
                     var arrived = remote.getEntity(programTarget[0]);
-                    helper.assertTrue(arrived != null && arrived.position().distanceToSqr(farDestination) < .001,
-                            "Program entity missed its remote destination");
+                    if (arrived == null || !(arrived.position().distanceToSqr(farDestination) < .001)) {
+                        throw helper.assertionException(Component.literal("Program entity missed its remote destination"));
+                    }
                     arrived.discard();
                     remote.setBlockAndUpdate(farBlock, Blocks.IRON_BLOCK.defaultBlockState());
                     program[0] = runtime.prepareTransfer(true, position(remote, Vec3.atCenterOf(farBlock)),
@@ -188,8 +196,8 @@ public final class ZeroDimensionPlayerGameTests {
     private static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) { super(data); }
-        @Override public void run(GameTestHelper helper) { exercise(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("zero dimension players"); }
+        @Override public void run(@NonNull GameTestHelper helper) { exercise(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("zero dimension players"); }
     }
 }

@@ -3,6 +3,7 @@ package org.academy.internal.client.app.music.qq;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -250,7 +251,7 @@ public final class QqLoginService {
         }
     }
 
-    private static String authorize(String uin, String ptOauthToken, String pSkey) throws IOException {
+    private static @Nullable String authorize(String uin, String ptOauthToken, String pSkey) throws IOException {
         updateStatus("QQ 音乐：阶段 3/4 请求 authorize");
         var gtk = calculateGtk(pSkey);
         Map<String, String> formData = new LinkedHashMap<>();
@@ -324,7 +325,7 @@ public final class QqLoginService {
         return authCode;
     }
 
-    private static String authorizeViaConcertoFlow() {
+    private static @Nullable String authorizeViaConcertoFlow() {
         try {
             updateStatus("QQ 音乐：阶段 3/4 请求 authorize");
             var pSkey = AUTH_SESSION_COOKIES.get("p_skey");
@@ -387,7 +388,7 @@ public final class QqLoginService {
         }
     }
 
-    private static QqCredential qqConnectLoginServer(String code) {
+    private static @Nullable QqCredential qqConnectLoginServer(String code) {
         HttpURLConnection connection = null;
         try {
             var comm = new JsonObject();
@@ -490,7 +491,7 @@ public final class QqLoginService {
         return new LoginExchangeResult(rootCode, serviceCode, responseKey, CredentialSource.NONE, null);
     }
 
-    private static QqCredential credentialFromData(JsonObject data, Map<String, String> cookies) {
+    private static @Nullable QqCredential credentialFromData(@Nullable JsonObject data, Map<String, String> cookies) {
         if (data == null) {
             return null;
         }
@@ -520,7 +521,7 @@ public final class QqLoginService {
         return credential.isValid() ? credential : null;
     }
 
-    private static QqCredential credentialFromCookies(Map<String, String> cookies) {
+    private static @Nullable QqCredential credentialFromCookies(Map<String, String> cookies) {
         if (cookies == null || cookies.isEmpty()) {
             return null;
         }
@@ -531,7 +532,7 @@ public final class QqLoginService {
         return credential.isValid() ? credential : null;
     }
 
-    private static JsonObject getObject(JsonObject object, String key) {
+    private static @Nullable JsonObject getObject(JsonObject object, String key) {
         if (object == null || !object.has(key) || !object.get(key).isJsonObject()) {
             return null;
         }
@@ -586,7 +587,7 @@ public final class QqLoginService {
         }
     }
 
-    private static void followAuthorizeSessionRedirects(String redirectUrl) {
+    private static void followAuthorizeSessionRedirects(@Nullable String redirectUrl) {
         if (redirectUrl == null || redirectUrl.isBlank()) {
             AcademyCraft.LOGGER.warn("QQ music login stage session follow skipped: empty redirect url");
             return;
@@ -632,7 +633,7 @@ public final class QqLoginService {
         }
     }
 
-    private static String followAuthorizeCodeRedirects(String startUrl) {
+    private static @Nullable String followAuthorizeCodeRedirects(String startUrl) {
         var currentUrl = startUrl;
         var referer = LOGIN_JUMP_URL;
         for (var step = 0; step < 5 && currentUrl != null && !currentUrl.isBlank(); step++) {
@@ -690,7 +691,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String requestLoginJumpCode() {
+    private static @Nullable String requestLoginJumpCode() {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(LOGIN_JUMP_URL).openConnection();
@@ -738,7 +739,7 @@ public final class QqLoginService {
         }
     }
 
-    private static String requestLocalJumpCode(String uin) {
+    private static @Nullable String requestLocalJumpCode(String uin) {
         var normalizedUin = normalizeUin(uin);
         var ptLocalToken = AUTH_SESSION_COOKIES.get("pt_local_token");
         if (normalizedUin == null || normalizedUin.isBlank() || ptLocalToken == null || ptLocalToken.isBlank()) {
@@ -753,7 +754,7 @@ public final class QqLoginService {
         return requestPtloginJumpCode(normalizedUin, session);
     }
 
-    private static PtLocalSession fetchPtLocalSession(String normalizedUin, String ptLocalToken) {
+    private static @Nullable PtLocalSession fetchPtLocalSession(String normalizedUin, String ptLocalToken) {
         List<Integer> ports = new ArrayList<>();
         for (var port = 4301; port <= 4309; port += 2) {
             ports.add(port);
@@ -799,7 +800,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String requestPtloginJumpCode(String normalizedUin, PtLocalSession session) {
+    private static @Nullable String requestPtloginJumpCode(String normalizedUin, PtLocalSession session) {
         HttpURLConnection connection = null;
         try {
             var builder = PTLOGIN_JUMP_URL +
@@ -856,7 +857,7 @@ public final class QqLoginService {
         }
     }
 
-    private static String requestXloginCode() {
+    private static @Nullable String requestXloginCode() {
         HttpURLConnection connection = null;
         try {
             var xloginUrl = buildXloginUrl();
@@ -948,7 +949,7 @@ public final class QqLoginService {
         return normalized.substring(0, 240) + "...";
     }
 
-    private static String extractCookieValue(String cookie, String key) {
+    private static @Nullable String extractCookieValue(String cookie, String key) {
         var prefix = key + "=";
         for (var part : cookie.split(";")) {
             var trimmed = part.trim();
@@ -959,7 +960,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String extractCode(String... candidates) {
+    private static @Nullable String extractCode(@Nullable String... candidates) {
         if (candidates == null) {
             return null;
         }
@@ -975,7 +976,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String extractPortalCode(String... candidates) {
+    private static @Nullable String extractPortalCode(@Nullable String... candidates) {
         if (candidates == null) {
             return null;
         }
@@ -991,7 +992,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String extractNumericField(String body, String fieldName) {
+    private static @Nullable String extractNumericField(String body, String fieldName) {
         if (body == null || body.isBlank() || fieldName == null || fieldName.isBlank()) {
             return null;
         }
@@ -1009,7 +1010,7 @@ public final class QqLoginService {
         return numericMatcher.find() ? numericMatcher.group(1) : null;
     }
 
-    private static String extractCallbackCode(String body) {
+    private static @Nullable String extractCallbackCode(String body) {
         if (body == null || body.isBlank()) {
             return null;
         }
@@ -1024,7 +1025,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String normalizeUin(String rawUin) {
+    private static @Nullable String normalizeUin(@Nullable String rawUin) {
         if (rawUin == null || rawUin.isBlank()) {
             return rawUin;
         }
@@ -1041,7 +1042,7 @@ public final class QqLoginService {
         builder.append(URLEncoder.encode(value, StandardCharsets.UTF_8));
     }
 
-    private static String firstNonBlank(String... values) {
+    private static @Nullable String firstNonBlank(String... values) {
         if (values == null) {
             return null;
         }
@@ -1053,7 +1054,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static String extractNextUrl(String body, String refresh) {
+    private static @Nullable String extractNextUrl(String body, @Nullable String refresh) {
         if (refresh != null && !refresh.isBlank()) {
             var refreshMatcher = META_REFRESH_PATTERN.matcher(refresh);
             if (refreshMatcher.find()) {
@@ -1177,7 +1178,7 @@ public final class QqLoginService {
             int serviceCode,
             String responseKey,
             CredentialSource credentialSource,
-            QqCredential credential
+            @Nullable QqCredential credential
     ) {
     }
 

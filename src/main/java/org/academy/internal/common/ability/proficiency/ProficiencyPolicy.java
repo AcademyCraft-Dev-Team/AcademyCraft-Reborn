@@ -33,12 +33,12 @@ public final class ProficiencyPolicy {
     }
 
     public static Snapshot server(ServerPlayer player) {
-        if (player == null || player.level().getServer() == null
-                || player.level().getServer().getAcademyCraftServer() == null) {
+        if (player == null) return Snapshot.DEFAULT;
+        var server = player.level().getServer();
+        if (server == null || !server.hasAcademyCraftServer()) {
             return Snapshot.DEFAULT;
         }
-        return sanitize(player.level().getServer().getAcademyCraftServer()
-                .getAbilityConfig().proficiency);
+        return sanitize(server.getAcademyCraftServer().getAbilityConfig().proficiency);
     }
 
     public static Snapshot client() {

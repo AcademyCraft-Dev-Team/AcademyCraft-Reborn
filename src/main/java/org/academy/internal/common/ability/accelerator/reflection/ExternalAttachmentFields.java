@@ -39,7 +39,7 @@ public final class ExternalAttachmentFields {
             throw new UnsupportedOperationException("Probe holder is immutable");
         }
     };
-    private static final ThreadLocal<List<Object>> BYPASS_HOLDERS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable List<Object>> BYPASS_HOLDERS = new ThreadLocal<>();
     private static final Map<DefaultCacheKey, Map<String, Number>> PURE_DEFAULTS = new ConcurrentHashMap<>();
     private static final ClassValue<Map<String, Field>> FIELDS = new ClassValue<>() {
         @Override

@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureSimulationBudget;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -31,7 +32,7 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
     }
 
     @Override
-    public synchronized FramePlan plan(ServerLevel host, long serverTick, List<WorkItem> work, Limits limits) {
+    public synchronized @NonNull FramePlan plan(@NonNull ServerLevel host, long serverTick, @NonNull List<WorkItem> work, @NonNull Limits limits) {
         requireHost(host);
         Objects.requireNonNull(work, "work");
         var checked = requireLimits(limits);
@@ -76,7 +77,7 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
     }
 
     @Override
-    public synchronized DirtyVersion invalidate(ServerLevel host, StructureRef reference, DirtyPart part) {
+    public synchronized @NonNull DirtyVersion invalidate(@NonNull ServerLevel host, @NonNull StructureRef reference, @NonNull DirtyPart part) {
         requireHost(host);
         Objects.requireNonNull(reference, "reference");
         Objects.requireNonNull(part, "part");
@@ -96,7 +97,7 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
     }
 
     @Override
-    public synchronized void record(ServerLevel host, StructureRef reference, Phase phase, long elapsedNanos, long workUnits) {
+    public synchronized void record(@NonNull ServerLevel host, @NonNull StructureRef reference, @NonNull Phase phase, long elapsedNanos, long workUnits) {
         requireHost(host);
         Objects.requireNonNull(reference, "reference");
         Objects.requireNonNull(phase, "phase");
@@ -105,7 +106,7 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
     }
 
     @Override
-    public synchronized FrameMetrics metrics(ServerLevel host, long serverTick) {
+    public synchronized @NonNull FrameMetrics metrics(@NonNull ServerLevel host, long serverTick) {
         requireHost(host);
         return new FrameMetrics(serverTick, state(host).metricsFor(serverTick));
     }

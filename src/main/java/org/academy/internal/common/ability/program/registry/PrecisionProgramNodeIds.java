@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.program.registry;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -88,7 +89,7 @@ public final class PrecisionProgramNodeIds {
         return AcademyCraft.academy("program/" + PATHS[kind.wireId()]);
     }
 
-    public static PrecisionGraph.NodeKind kind(Identifier id) {
+    public static PrecisionGraph.@Nullable NodeKind kind(Identifier id) {
         return KINDS_BY_ID.get(id);
     }
 

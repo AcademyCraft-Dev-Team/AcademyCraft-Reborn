@@ -7,6 +7,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -62,7 +63,7 @@ public final class WingAvatarRegistry {
         HANDS.put(state.id, hands);
     }
 
-    public static Matrix4f handTransform(int entityId, boolean right) {
+    public static @Nullable Matrix4f handTransform(int entityId, boolean right) {
         var root = ROOTS.get(entityId);
         var hands = HANDS.get(entityId);
         return root == null || hands == null ? null : new Matrix4f(root).mul(hands[right ? 0 : 1]);

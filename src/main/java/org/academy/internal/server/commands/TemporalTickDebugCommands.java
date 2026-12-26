@@ -32,6 +32,7 @@ import org.academy.api.server.time.TemporalScale;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.internal.server.time.TemporalTickDiagnostics;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -328,7 +329,7 @@ final class TemporalTickDebugCommands {
 
     private static int inspectSource(
             CommandContext<CommandSourceStack> context,
-            Entity target
+            @Nullable Entity target
     ) {
         var source = context.getSource();
         var level = target != null && target.level() instanceof ServerLevel targetLevel

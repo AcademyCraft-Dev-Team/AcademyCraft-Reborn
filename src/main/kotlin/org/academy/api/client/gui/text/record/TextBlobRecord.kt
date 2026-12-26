@@ -10,6 +10,7 @@ import org.academy.api.client.gui.text.atlas.GlyphSignal
 import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.text.shape.ShapingCache
 import org.academy.api.client.render.Render
+import kotlin.math.floor
 
 class TextBlobRecord : DrawCommand(
     Render.RenderPipelines.BITMAP_TEXT,
@@ -54,6 +55,9 @@ class TextBlobRecord : DrawCommand(
     private var cache: List<DrawCommand>? = null
     private var cachedGuiScale = -1f
     private var cachedDeviceScale = -1f
+    private var cachedHasBitmap = false
+    private var cachedBitmapOriginX = 0.0
+    private var cachedBitmapOriginY = 0.0
     private var cachedVersion = -1L
 
     override fun generateVertices(writer: VertexWriter, pose: PoseStack.Pose, alphaMul: Float) {
@@ -64,10 +68,15 @@ class TextBlobRecord : DrawCommand(
         val guiScale = UiEnvironment.get().guiScale
         val version = GlyphSignal.version
         val deviceScale = contentScale * Canvas.maxScale(matrix)
+        val uniformAxisAligned = matrix.m00() > 0f && matrix.m00() == matrix.m11() &&
+                matrix.m01() == 0f && matrix.m10() == 0f
+        val bitmapOriginX = if (uniformAxisAligned) pixelFraction(matrix.m30(), guiScale) else 0.0
+        val bitmapOriginY = if (uniformAxisAligned) pixelFraction(matrix.m31(), guiScale) else 0.0
 
         val cached = cache
         if (cached != null &&
             guiScale == cachedGuiScale && deviceScale == cachedDeviceScale &&
+            (!cachedHasBitmap || bitmapOriginX == cachedBitmapOriginX && bitmapOriginY == cachedBitmapOriginY) &&
             version == cachedVersion
         ) {
             return cached
@@ -79,12 +88,21 @@ class TextBlobRecord : DrawCommand(
             shaped, fontSize, thickness, red, green, blue, alpha,
             contentScale, deviceScale, guiScale,
             revealCodeUnits,
-            fadeViewportLeft, fadeViewportWidth, fadeLength, fadeLeftStrength, fadeRightStrength
+            fadeViewportLeft, fadeViewportWidth, fadeLength, fadeLeftStrength, fadeRightStrength,
+            bitmapOriginX, bitmapOriginY
         )
         cache = generated
         cachedGuiScale = guiScale
         cachedDeviceScale = deviceScale
+        cachedHasBitmap = generated.any { it.pipeline == Render.RenderPipelines.BITMAP_TEXT }
+        cachedBitmapOriginX = bitmapOriginX
+        cachedBitmapOriginY = bitmapOriginY
         cachedVersion = version
         return generated
+    }
+
+    private fun pixelFraction(value: Float, guiScale: Float): Double {
+        val pixels = value.toDouble() * guiScale
+        return pixels - floor(pixels)
     }
 }

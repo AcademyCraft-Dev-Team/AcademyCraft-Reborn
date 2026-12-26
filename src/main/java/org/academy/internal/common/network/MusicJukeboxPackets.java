@@ -37,10 +37,7 @@ public final class MusicJukeboxPackets {
         SUBSCRIBE,
         REQUEST_STATE;
 
-        private static final JukeboxAction[] VALUES = values();
-
-        public static final StreamCodec<ByteBuf, JukeboxAction> CODEC = ByteBufCodecs.idMapper(index ->
-                index >= 0 && index < VALUES.length ? VALUES[index] : null, JukeboxAction::ordinal);
+        public static final StreamCodec<ByteBuf, JukeboxAction> CODEC = MusicActionCodecs.byOrdinal(values());
     }
 
     @PacketTarget(ThreadType.SERVER)

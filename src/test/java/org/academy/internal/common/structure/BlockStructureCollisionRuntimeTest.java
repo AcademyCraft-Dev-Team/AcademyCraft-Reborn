@@ -4,6 +4,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -103,14 +104,14 @@ class BlockStructureCollisionRuntimeTest {
         }
 
         @Override
-        public void collectCollisionShapes(AABB bounds, Consumer<VoxelShape> output) {
+        public void collectCollisionShapes(@NonNull AABB bounds, @NonNull Consumer<VoxelShape> output) {
             queries++;
             lastBounds = bounds;
             shapes.forEach(output);
         }
 
         @Override
-        public boolean supports(AABB entityBounds, double tolerance) {
+        public boolean supports(@NonNull AABB entityBounds, double tolerance) {
             return false;
         }
 

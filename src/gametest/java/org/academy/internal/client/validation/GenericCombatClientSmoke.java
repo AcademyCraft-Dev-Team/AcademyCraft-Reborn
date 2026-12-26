@@ -9,6 +9,7 @@ import org.academy.AcademyCraft;
 import org.academy.internal.server.entity.gametest.GenericCombatGameTests;
 
 import java.nio.file.Files;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /** Executes the same generic combat regression inside a real integrated client/server session. */
@@ -23,15 +24,15 @@ public final class GenericCombatClientSmoke {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!Boolean.getBoolean("academy.genericCombatSmoke") || finished) return;
         var client = Minecraft.getInstance();
-        if (client.player == null || client.level == null || client.getSingleplayerServer() == null) return;
+        var server = client.getSingleplayerServer();
+        if (client.player == null || client.level == null || server == null) return;
         if (++ticks < 60) return;
         try {
             if (pending == null) {
                 client.options.pauseOnLostFocus = false;
-                var server = client.getSingleplayerServer();
                 var playerId = client.player.getUUID();
                 pending = CompletableFuture.runAsync(() -> {
-                    var player = server.getPlayerList().getPlayer(playerId);
+                    var player = Objects.requireNonNull(server.getPlayerList().getPlayer(playerId), "Fixture player left the server");
                     var origin = player.blockPosition().above(12);
                     GenericCombatGameTests.verify(player.level(), origin, true);
                 }, server);

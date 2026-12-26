@@ -44,6 +44,7 @@ import org.academy.api.common.structure.StructureSpaces;
 import org.academy.api.common.structure.StructureTransactions;
 import org.academy.api.common.structure.StructureWriteResult;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.jspecify.annotations.NonNull;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -547,7 +548,7 @@ public final class StructureTransactionGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             var scenario = new Scenario(helper);
             helper.startSequence()
                     .thenExecute(scenario::beginCapture)
@@ -580,12 +581,12 @@ public final class StructureTransactionGameTests {
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Staged structure capture, rejection and restart recovery");
         }
     }

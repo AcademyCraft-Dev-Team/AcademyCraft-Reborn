@@ -1,7 +1,6 @@
 package org.academy.internal.server.entity;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -20,6 +19,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.AcceleratorVisualEffects;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.entity.*;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.EntityExecutionStatePacket;
@@ -27,6 +27,7 @@ import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
@@ -44,7 +45,7 @@ public final class EntityExecutionRuntime {
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
     private static final Map<Identifier, EntityExecutionProvider> PROVIDERS = new ConcurrentHashMap<>();
     private static final AtomicLong GENERATIONS = new AtomicLong();
-    private static final ThreadLocal<Session> DEATH_SCOPE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Session> DEATH_SCOPE = new ThreadLocal<>();
     private static volatile Predicate<Entity> clientTerminal = entity -> false;
 
     private EntityExecutionRuntime() {
@@ -216,14 +217,18 @@ public final class EntityExecutionRuntime {
     }
 
     public static boolean isDeathCommit(LivingEntity entity) {
+        return deathCommit(entity) != null;
+    }
+
+    private static @Nullable Session deathCommit(LivingEntity entity) {
         var session = DEATH_SCOPE.get();
         return session != null && session.context.target() == entity
-                && session.level.getServer().isSameThread();
+                && session.level.getServer().isSameThread() ? session : null;
     }
 
     public static boolean tryBeginDeathProcedure(LivingEntity entity) {
-        if (!isDeathCommit(entity)) return !isTerminal(entity);
-        var session = DEATH_SCOPE.get();
+        var session = deathCommit(entity);
+        if (session == null) return !isTerminal(entity);
         if (session.deathProcedureEntered) return false;
         session.deathProcedureEntered = true;
         return true;
@@ -235,8 +240,8 @@ public final class EntityExecutionRuntime {
     }
 
     public static boolean tryBeginDeathLoot(LivingEntity entity) {
-        if (!isDeathCommit(entity)) return !isTerminal(entity);
-        var session = DEATH_SCOPE.get();
+        var session = deathCommit(entity);
+        if (session == null) return !isTerminal(entity);
         if (session.deathLootObserved) return false;
         session.deathLootObserved = true;
         return true;
@@ -322,7 +327,7 @@ public final class EntityExecutionRuntime {
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
-        private final org.academy.api.server.ability.program.PrecisionTarget binding;
+        private final @Nullable PrecisionTarget binding;
         private final Set<UUID> waitingClients = new HashSet<>();
         private volatile EntityExecutionState state = EntityExecutionState.PREPARING;
         private volatile EntityExecutionReceipt receipt;
@@ -349,7 +354,7 @@ public final class EntityExecutionRuntime {
         private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
                         BooleanSupplier authorizationStillValid, boolean lethalCompletion, boolean abyssGrace) {
             this.context = context;
-            binding = org.academy.api.server.ability.program.PrecisionTarget.current(context.actor());
+            binding = PrecisionTarget.current(context.actor());
             this.level = level;
             this.targetId = context.target().getUUID();
             this.targetEntityId = context.target().getId();
@@ -521,9 +526,9 @@ public final class EntityExecutionRuntime {
             if (phase == EntityExecutionStatePacket.REMOVED) removalBroadcastStarted = true;
         }
 
-        @Override public UUID executionId() { return context.executionId(); }
-        @Override public EntityExecutionState state() { return state; }
-        @Override public EntityExecutionReceipt receipt() { return receipt; }
+        @Override public @NonNull UUID executionId() { return context.executionId(); }
+        @Override public @NonNull EntityExecutionState state() { return state; }
+        @Override public @NonNull EntityExecutionReceipt receipt() { return receipt; }
         @Override public boolean tick() { return state == EntityExecutionState.PREPARING; }
 
         @Override

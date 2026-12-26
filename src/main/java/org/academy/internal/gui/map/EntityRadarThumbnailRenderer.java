@@ -24,6 +24,7 @@ import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEven
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -182,13 +183,13 @@ public final class EntityRadarThumbnailRenderer {
         private LivingEntity cachedPrototype;
 
         @Override
-        public Class<ThumbnailState> getRenderStateClass() {
+        public @NonNull Class<ThumbnailState> getRenderStateClass() {
             return ThumbnailState.class;
         }
 
         @Override
-        protected void renderToTexture(ThumbnailState state, PoseStack poseStack,
-                                       SubmitNodeCollector submitNodeCollector) {
+        protected void renderToTexture(ThumbnailState state, @NonNull PoseStack poseStack,
+                                       @NonNull SubmitNodeCollector submitNodeCollector) {
             cachedPrototype = state.prototype();
             try {
                 Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
@@ -226,13 +227,13 @@ public final class EntityRadarThumbnailRenderer {
         }
 
         @Override
-        public boolean canBeReusedFor(ThumbnailState state, int textureWidth, int textureHeight) {
+        public boolean canBeReusedFor(@NonNull ThumbnailState state, int textureWidth, int textureHeight) {
             return (cachedPrototype == null || cachedPrototype == state.prototype())
                     && super.canBeReusedFor(state, textureWidth, textureHeight);
         }
 
         @Override
-        protected String getTextureLabel() {
+        protected @NonNull String getTextureLabel() {
             return "academy_chunk_map_entity";
         }
     }

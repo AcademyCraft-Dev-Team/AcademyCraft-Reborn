@@ -31,18 +31,22 @@ class ProgramRunStatusTrackerTest {
         var first = tracker.begin(owner, TARGET, 0, 100);
         assertNotNull(first);
         tracker.finish(first, ProgramRunStatus.Phase.COMPLETED, 5, "NONE", "", "committed", false, 100, 0);
-        var finished = tracker.poll(owner, 0); assertEquals(ProgramRunStatus.Phase.COMPLETED, finished.phase());
+        var finished = tracker.poll(owner, 0);
+        assertNotNull(finished);
+        assertEquals(ProgramRunStatus.Phase.COMPLETED, finished.phase());
         var second = tracker.begin(owner, TARGET, 1, 101); assertNotNull(second);
         assertTrue(second.runSequence() > first.runSequence());
         tracker.finish(first, ProgramRunStatus.Phase.CANCELLED, 5, "NONE", "", "stale", false, 102, 2);
         assertNull(tracker.poll(owner, 4));
         var preparing = tracker.poll(owner, 5);
+        assertNotNull(preparing);
         assertEquals(second.runSequence(), preparing.runSequence());
         assertEquals(ProgramRunStatus.Phase.PREPARING, preparing.phase());
         assertTrue(preparing.updateSequence() > finished.updateSequence());
         tracker.finish(second, ProgramRunStatus.Phase.FAILED, 8, "ACTION_REJECTED", "value", "failed", true, 106, 6);
         tracker.update(second, waiting(10, 15, 106), 7);
         var failed = tracker.poll(owner, 10);
+        assertNotNull(failed);
         assertEquals(ProgramRunStatus.Phase.FAILED, failed.phase()); assertTrue(failed.rollbackIncomplete());
     }
 
@@ -61,8 +65,10 @@ class ProgramRunStatusTrackerTest {
         var tracker = new ProgramRunStatusTracker(); var owner = UUID.randomUUID(); var token = UUID.randomUUID();
         tracker.subscribe(owner, token, TARGET, 0, 100000);
         var handle = tracker.begin(owner, TARGET, 0, 100000);
+        assertNotNull(handle);
         tracker.update(handle, waiting(10, 110, 100000), 0);
         var status = tracker.poll(owner, 0);
+        assertNotNull(status);
         assertEquals(10, status.logicalTick()); assertEquals(110, status.wakeAtLogicalTick()); assertEquals(100000, status.worldGameTick());
         assertTrue(tracker.matches(owner, token, TARGET, 399));
         tracker.subscribe(owner, token, TARGET, 399, 999999);
@@ -91,16 +97,21 @@ class ProgramRunStatusTrackerTest {
         var tracker = new ProgramRunStatusTracker(); var owner = UUID.randomUUID();
         tracker.subscribe(owner, UUID.randomUUID(), TARGET, 0, 0);
         var handle = tracker.begin(owner, TARGET, 0, 0);
+        assertNotNull(handle);
         var transaction = new ProgramActionTransaction(); var calls = new java.util.concurrent.atomic.AtomicInteger();
         transaction.stage(7, () -> { calls.incrementAndGet(); throw new IllegalStateException("commit rejected"); });
         tracker.update(handle, new ProgramRunStatusTracker.Progress(ProgramRunStatus.Phase.RUNNING, ProgramRunStatus.WaitKind.NONE,
                 7, -1, null, 10, -1, 100, "NONE", "", "settling_transaction", false), 0);
-        assertEquals(ProgramRunStatus.Phase.RUNNING, tracker.poll(owner, 0).phase());
+        var running = tracker.poll(owner, 0);
+        assertNotNull(running);
+        assertEquals(ProgramRunStatus.Phase.RUNNING, running.phase());
         assertEquals(0, calls.get());
         var committed = transaction.commit(); assertFalse(committed.successful());
         tracker.finish(handle, ProgramRunStatus.Phase.FAILED, committed.nodeId(), "ACTION_REJECTED", "", "commit_failed",
                 committed.rollbackFailures() > 0, 100, 1);
-        assertEquals(ProgramRunStatus.Phase.FAILED, tracker.poll(owner, 5).phase());
+        var failed = tracker.poll(owner, 5);
+        assertNotNull(failed);
+        assertEquals(ProgramRunStatus.Phase.FAILED, failed.phase());
         assertEquals(1, calls.get());
     }
 

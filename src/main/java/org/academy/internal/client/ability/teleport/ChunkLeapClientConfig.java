@@ -5,6 +5,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
@@ -177,12 +178,12 @@ public class ChunkLeapClientConfig extends KeyBindingConfig {
         }
 
         @Override
-        public ChunkLeapClientConfig getDefault() {
+        public @NonNull ChunkLeapClientConfig getDefault() {
             return new ChunkLeapClientConfig();
         }
 
         @Override
-        public Class<ChunkLeapClientConfig> getTypeClass() {
+        public @NonNull Class<ChunkLeapClientConfig> getTypeClass() {
             return ChunkLeapClientConfig.class;
         }
     }

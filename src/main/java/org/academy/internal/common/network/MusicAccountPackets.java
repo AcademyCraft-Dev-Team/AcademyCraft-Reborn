@@ -131,10 +131,7 @@ public final class MusicAccountPackets {
         CLEAR,
         STATUS;
 
-        private static final AccountAction[] VALUES = values();
-
-        public static final StreamCodec<ByteBuf, AccountAction> CODEC = ByteBufCodecs.idMapper(index ->
-                index >= 0 && index < VALUES.length ? VALUES[index] : null, AccountAction::ordinal);
+        public static final StreamCodec<ByteBuf, AccountAction> CODEC = MusicActionCodecs.byOrdinal(values());
     }
 
     @PacketTarget(ThreadType.SERVER)

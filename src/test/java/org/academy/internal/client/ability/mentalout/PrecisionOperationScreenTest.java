@@ -1,7 +1,6 @@
 package org.academy.internal.client.ability.mentalout;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
@@ -9,6 +8,7 @@ import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.internal.common.ability.program.compile.PrecisionProgramCompilation;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migration.PrecisionProgramBookMigrator;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -149,6 +149,7 @@ class PrecisionOperationScreenTest {
         document = document.addNode(PrecisionProgramNodeIds.ON_CAST, 0, 0).orElseThrow();
         document = document.addNode(CommonProgramNodeIds.BOOLEAN_CONSTANT, 0, 48).orElseThrow();
         document = document.addNode(CommonProgramNodeIds.BRANCH, 112, 0).orElseThrow();
+        assertFalse(PrecisionProgramCompilation.hasAction(document.program()));
         document = document.addNode(
                 PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.END_INTRUSION),
                 224,
@@ -160,6 +161,7 @@ class PrecisionOperationScreenTest {
         var validation = document.validation();
         assertTrue(validation.valid(), () -> validation.diagnostics().toString());
         var program = document.program();
+        assertTrue(PrecisionProgramCompilation.hasAction(program));
         var book = new ProgramBook(
                 ProgramBook.CURRENT_SCHEMA_VERSION,
                 12L,

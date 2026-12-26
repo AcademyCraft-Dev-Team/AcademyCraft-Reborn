@@ -121,7 +121,7 @@ public final class EntityCutClientSmoke {
                 }
                 case WAIT_ENTITY -> {
                     if (targetId == null || mc.level.getEntity(targetId) == null || phaseTicks < 15) return;
-                    var entity = mc.level.getEntity(targetId);
+                    var entity = Objects.requireNonNull(mc.level.getEntity(targetId));
                     var dispatcher = mc.getEntityRenderDispatcher();
                     rendererClass = dispatcher.getRenderer(dispatcher.extractEntity(entity, 1)).getClass().getName();
                     if (entity instanceof net.minecraft.client.player.AbstractClientPlayer player) {

@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Placement context whose level is the shared plot. Directions, yaw and the nearest-look order are
@@ -38,7 +39,7 @@ final class SubLevelPlaceContext extends BlockPlaceContext {
     }
 
     @Override
-    public Direction getHorizontalDirection() {
+    public @NonNull Direction getHorizontalDirection() {
         return Direction.fromYRot(localRotation);
     }
 
@@ -48,17 +49,17 @@ final class SubLevelPlaceContext extends BlockPlaceContext {
     }
 
     @Override
-    public Direction getNearestLookingDirection() {
+    public @NonNull Direction getNearestLookingDirection() {
         return localNearest[0];
     }
 
     @Override
-    public Direction getNearestLookingVerticalDirection() {
+    public @NonNull Direction getNearestLookingVerticalDirection() {
         return localLook.y > 0 ? Direction.UP : Direction.DOWN;
     }
 
     @Override
-    public Direction[] getNearestLookingDirections() {
+    public Direction @NonNull [] getNearestLookingDirections() {
         var directions = localNearest.clone();
         if (replacingClickedOnBlock()) return directions;
         var clickedFace = getClickedFace();

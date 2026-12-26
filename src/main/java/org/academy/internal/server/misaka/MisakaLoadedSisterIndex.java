@@ -5,6 +5,7 @@ import org.academy.internal.common.util.WeakIdentityMap;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -173,7 +174,7 @@ public final class MisakaLoadedSisterIndex {
             return keys == null ? List.of() : List.copyOf(keys);
         }
 
-        @Override public synchronized MisakaSisterEntity put(K key, MisakaSisterEntity sister) {
+        @Override public synchronized MisakaSisterEntity put(@NonNull K key, @NonNull MisakaSisterEntity sister) {
             var previous = super.put(key, sister);
             if (previous != sister) {
                 forget(key, previous);
@@ -182,7 +183,7 @@ public final class MisakaLoadedSisterIndex {
             return previous;
         }
 
-        @Override public synchronized MisakaSisterEntity remove(Object key) {
+        @Override public synchronized MisakaSisterEntity remove(@NonNull Object key) {
             var previous = super.remove(key);
             forget(key, previous);
             return previous;

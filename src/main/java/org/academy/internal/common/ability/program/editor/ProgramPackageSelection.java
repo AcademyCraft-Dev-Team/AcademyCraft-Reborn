@@ -14,11 +14,18 @@ public final class ProgramPackageSelection {
     public static Result pack(ProgramEditorDocument document, Set<Integer> selection, String name) {
         var original = document.program();
         var catalog = document.catalog();
-        var selected = original.graph().nodes().stream()
-                .filter(node -> selection.contains(node.id()))
-                .filter(node -> catalog.entry(node.type()) != null
-                        && catalog.entry(node.type()).type().role() != ProgramNodeRole.ENTRY)
-                .sorted(Comparator.comparingInt(ProgramGraph.Node::id)).toList();
+        var selected = new ArrayList<ProgramGraph.Node>();
+        boolean requiresFlow = false;
+        for (var node : original.graph().nodes()) {
+            if (!selection.contains(node.id())) continue;
+            var entry = catalog.entry(node.type());
+            if (entry == null) continue;
+            var role = entry.type().role();
+            if (role == ProgramNodeRole.ENTRY) continue;
+            selected.add(node);
+            requiresFlow |= role.requiresFlow();
+        }
+        selected.sort(Comparator.comparingInt(ProgramGraph.Node::id));
         if (selected.isEmpty()) throw new IllegalArgumentException("Package selection is empty");
         var ids = selected.stream().map(ProgramGraph.Node::id).collect(Collectors.toUnmodifiableSet());
         var allEdges = original.graph().edges();
@@ -77,7 +84,7 @@ public final class ProgramPackageSelection {
             }
         }
         var usesFlow = !roots.isEmpty();
-        if (!usesFlow && selected.stream().anyMatch(node -> catalog.entry(node.type()).type().role().requiresFlow())) {
+        if (!usesFlow && requiresFlow) {
             throw new IllegalArgumentException("Package flow must have an entry");
         }
 

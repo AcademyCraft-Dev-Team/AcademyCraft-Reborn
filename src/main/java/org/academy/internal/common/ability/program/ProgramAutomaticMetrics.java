@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,13 +31,13 @@ final class ProgramAutomaticMetrics {
         final String label = "program.trigger." + name().toLowerCase(java.util.Locale.ROOT);
     }
 
-    private static final Scope DISABLED = new Scope(null, false, false, false, false);
+    private static final Scope DISABLED = new Scope(null, false, false, false);
     private static final long[][] totals = new long[Stage.values().length][4];
     private static final long[] counts = new long[Counter.values().length];
     private static Set<UUID> owners = Set.of();
     private static boolean dispatchRecorded;
-    private static java.lang.management.ThreadMXBean cpu;
-    private static com.sun.management.ThreadMXBean allocation;
+    private static @Nullable ThreadMXBean cpu;
+    private static com.sun.management.@Nullable ThreadMXBean allocation;
     private static boolean restoreCpuDisabled, restoreAllocationDisabled;
 
     private ProgramAutomaticMetrics() {}
@@ -102,7 +104,7 @@ final class ProgramAutomaticMetrics {
     static Scope stage(Stage stage) {
         boolean profile = capturing();
         if (!dispatchRecorded && !profile) return DISABLED;
-        return new Scope(stage, dispatchRecorded, push(stage, profile), false, false);
+        return new Scope(dispatchRecorded ? stage : null, push(stage, profile), false, false);
     }
 
     private static Scope context(Stage stage, UUID owner) {
@@ -110,7 +112,7 @@ final class ProgramAutomaticMetrics {
         dispatchRecorded = owners.contains(owner);
         boolean profile = capturing();
         if (!previous && !dispatchRecorded && !profile) return DISABLED;
-        return new Scope(stage, dispatchRecorded, push(stage, profile), true, previous);
+        return new Scope(dispatchRecorded ? stage : null, push(stage, profile), true, previous);
     }
 
     private static boolean capturing() {
@@ -152,27 +154,28 @@ final class ProgramAutomaticMetrics {
     }
 
     static final class Scope implements AutoCloseable {
-        private final Stage stage;
-        private final boolean recording, profiling, restoreContext, previousContext;
+        private final @Nullable Stage recordingStage;
+        private final boolean profiling, restoreContext, previousContext;
         private final long wall, cpuStart, allocationStart;
         private boolean closed;
 
-        private Scope(Stage stage, boolean recording, boolean profiling, boolean restoreContext, boolean previousContext) {
-            this.stage = stage; this.recording = recording; this.profiling = profiling;
+        private Scope(@Nullable Stage recordingStage, boolean profiling, boolean restoreContext, boolean previousContext) {
+            this.recordingStage = recordingStage;
+            this.profiling = profiling;
             this.restoreContext = restoreContext; this.previousContext = previousContext;
-            cpuStart = recording ? cpuNow() : -1;
-            allocationStart = recording ? allocatedNow() : -1;
-            wall = recording ? System.nanoTime() : 0;
+            cpuStart = recordingStage != null ? cpuNow() : -1;
+            allocationStart = recordingStage != null ? allocatedNow() : -1;
+            wall = recordingStage != null ? System.nanoTime() : 0;
         }
 
         @Override public void close() {
             if (this == DISABLED || closed) return;
             closed = true;
             try {
-                if (recording) {
+                if (recordingStage != null) {
                     long elapsed = System.nanoTime() - wall;
                     long allocated = allocatedNow(), consumedCpu = cpuNow();
-                    var row = totals[stage.ordinal()];
+                    var row = totals[recordingStage.ordinal()];
                     row[0]++; row[1] += elapsed;
                     row[2] = cpuStart < 0 || consumedCpu < cpuStart || row[2] < 0 ? -1 : row[2] + consumedCpu - cpuStart;
                     row[3] = allocationStart < 0 || allocated < allocationStart || row[3] < 0 ? -1 : row[3] + allocated - allocationStart;

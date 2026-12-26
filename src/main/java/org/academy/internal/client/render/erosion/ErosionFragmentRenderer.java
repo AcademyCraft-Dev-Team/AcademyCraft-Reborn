@@ -24,6 +24,7 @@ import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 
 public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragment, ErosionFragmentRenderer.State> {
     private static final Identifier SKIN = Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
@@ -52,8 +53,8 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
         private double now;
     }
     public ErosionFragmentRenderer(EntityRendererProvider.Context context) { super(context); }
-    @Override public State createRenderState() { return new State(); }
-    @Override public void extractRenderState(ErosionFragment entity, State state, float partialTick) {
+    @Override public @NonNull State createRenderState() { return new State(); }
+    @Override public void extractRenderState(@NonNull ErosionFragment entity, @NonNull State state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         state.surfaces.clear();
         state.bodies.clear();
@@ -95,7 +96,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
                     sprite == null ? null : ThermalFinish.sprite(org.academy.api.common.geometry.MaterialGrid.Finish.MOLTEN, level, entity.blockPosition())));
         }
     }
-    @Override public void submit(State state, PoseStack poses, SubmitNodeCollector output, CameraRenderState camera) {
+    @Override public void submit(State state, @NonNull PoseStack poses, @NonNull SubmitNodeCollector output, @NonNull CameraRenderState camera) {
         for (var body : state.bodies) {
             var piece = body.piece();
             poses.pushPose();

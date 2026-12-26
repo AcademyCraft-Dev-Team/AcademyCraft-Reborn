@@ -10,6 +10,7 @@ import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -84,9 +85,9 @@ public final class LinearAttackExecutor {
             LinearSegment segment,
             LinearAttackPayload payload,
             boolean reflected,
-            LivingEntity reflector,
-            Entity excludedEntity,
-            Set<Entity> excludedFoldHits
+            @Nullable LivingEntity reflector,
+            @Nullable Entity excludedEntity,
+            @Nullable Set<Entity> excludedFoldHits
     ) {
         if (!segment.hasFiniteCoordinates()) return List.of();
         var pointSegment = !(segment.lengthSqr() > 1.0E-12);
@@ -113,7 +114,7 @@ public final class LinearAttackExecutor {
         var segmentHits = new HashSet<Entity>();
         var source = reflected
                 ? ReflectedSkillDamageSource.from(
-                payload.outgoingDamageSource(), reflector, payload.skill(), payload.subject())
+                payload.outgoingDamageSource(), Objects.requireNonNull(reflector), payload.skill(), payload.subject())
                 : payload.outgoingDamageSource();
         for (var target : candidates) {
             if (!segmentHits.add(target)) continue;

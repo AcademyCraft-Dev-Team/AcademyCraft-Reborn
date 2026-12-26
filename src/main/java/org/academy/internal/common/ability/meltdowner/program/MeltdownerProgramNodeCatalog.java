@@ -10,6 +10,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.function.Function;
@@ -66,7 +67,7 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public ProgramNodeType<?> find(@NonNull Identifier id) {
         return types.get(id);
     }
 
@@ -80,7 +81,7 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         static final Codec<AddressSource> CODEC = StringRepresentable.fromEnum(AddressSource::values)
                 .optionalFieldOf("address_source", REMOTE).codec();
 
-        @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
+        @Override public @NonNull String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
 
     private static ProgramNodeSchema querySchema() {
@@ -332,7 +333,7 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schemaFactory.apply(configuration);
         }
     }

@@ -84,29 +84,21 @@ object BackdropBlur {
             val swapView = swap.getColorTextureView() ?: return
             val blurUboSlice = Render.BlurUniforms.getBlurUniformsBuffer().slice()
             val gpuSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
-            val textures = listOf(TextureBinding("Sampler0", sampler, gpuSampler))
             val uniforms = listOf(UniformBinding("BlurInfo", blurUboSlice))
-            val vec2 = Vector2f(width.toFloat(), height.toFloat())
+            val size = Vector2f(width.toFloat(), height.toFloat())
+            val quad = Render.Buffers.getInstance().fsQuadVBNDC
 
-            val horizontalPipeline = if (depth != null) Render.RenderPipelines.CUTOUT_GAUSSIAN_BLUR
-            else Render.RenderPipelines.GAUSSIAN_BLUR
-
-            Render.BlurUniforms.writeBlurUniforms(vec2, 1f, 0f, radius)
+            Render.BlurUniforms.writeBlurUniforms(size, 1f, 0f, radius)
             Render.runBlitPass(
-                swapView, depth, false, false, horizontalPipeline,
-                Render.Buffers.getInstance().fsQuadVBNDC, textures, uniforms
+                swapView, null, false, false, Render.RenderPipelines.GAUSSIAN_BLUR,
+                quad, listOf(TextureBinding("Sampler0", sampler, gpuSampler)), uniforms
             )
-            if (depth != null) {
-                Render.runBlitPass(
-                    swapView, depth, false, false,
-                    Render.RenderPipelines.BLIT_SCREEN_WITHOUT_BLEND_INVERSE_CUTOUT,
-                    Render.Buffers.getInstance().fsQuadVBNDC, textures, emptyList()
-                )
-            }
-            Render.BlurUniforms.writeBlurUniforms(vec2, 0f, 1f, radius)
+
+            val verticalPipeline = if (depth != null) Render.RenderPipelines.CUTOUT_GAUSSIAN_BLUR
+            else Render.RenderPipelines.GAUSSIAN_BLUR
+            Render.BlurUniforms.writeBlurUniforms(size, 0f, 1f, radius)
             Render.runBlitPass(
-                output, depth, false, false, horizontalPipeline,
-                Render.Buffers.getInstance().fsQuadVBNDC,
+                output, depth, false, false, verticalPipeline, quad,
                 listOf(TextureBinding("Sampler0", swapView, gpuSampler)), uniforms
             )
         } finally {

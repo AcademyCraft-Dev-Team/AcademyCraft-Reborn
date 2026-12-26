@@ -14,6 +14,7 @@ import org.academy.internal.client.render.vfx.LightningRenderData;
 import org.academy.internal.client.render.vfx.TemporalGraphFrame;
 import org.academy.internal.client.render.vfx.TubeMesh;
 import org.academy.internal.client.time.TemporalReplayClient.Track;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -86,7 +87,7 @@ public final class TemporalEffectHistory {
         if (frame == null) return output;
         return new VfxSink() {
             @Override
-            public <T extends VfxRenderData> void push(T data) {
+            public <T extends VfxRenderData> void push(@NonNull T data) {
                 output.push(data);
                 if (data instanceof LightningMeshData lightning) {
                     // ArcTube publishes a new immutable mesh on its worker; never retain the mutable tube.

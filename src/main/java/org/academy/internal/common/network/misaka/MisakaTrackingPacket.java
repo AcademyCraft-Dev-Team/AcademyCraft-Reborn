@@ -6,6 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.packet.Packet;
@@ -64,7 +65,7 @@ public final class MisakaTrackingPacket extends Packet<ClientPacketListener, Mis
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaTrackingPacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaTrackingPacket> getPacketType() {
         return PacketTypes.MISAKA_TRACKING.get();
     }
 }

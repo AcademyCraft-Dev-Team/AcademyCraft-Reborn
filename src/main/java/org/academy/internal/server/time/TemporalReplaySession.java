@@ -12,6 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.network.TemporalReplayState;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -64,7 +65,13 @@ final class TemporalReplaySession implements TemporalTimeline {
         subject = scope instanceof TemporalScope.Entities entities ? entities.entityIds().iterator().next() : null;
         bounds = scope instanceof TemporalScope.Sphere sphere
                 ? new AABB(sphere.center(), sphere.center()).inflate(sphere.radius()) : null;
-        originalId = subject == null ? -1 : level.getEntity(subject).getId();
+        if (subject == null) {
+            originalId = -1;
+        } else {
+            var entity = level.getEntity(subject);
+            if (entity == null) throw new IllegalArgumentException("Target must be loaded in the timeline dimension");
+            originalId = entity.getId();
+        }
         life = profile == Profile.WORLD ? new TemporalLifecycle(runtime, level, scope) : null;
         adapters = profile == Profile.WORLD ? runtime.replayAdapters().open() : null;
         history = new TemporalHistory<>(ticks, capture(Map.of()));
@@ -72,11 +79,11 @@ final class TemporalReplaySession implements TemporalTimeline {
     }
 
     ServerLevel level() { return level; }
-    @Override public UUID id() { return id; }
-    @Override public TemporalScope scope() { return scope; }
-    @Override public Mode mode() { return mode; }
+    @Override public @NonNull UUID id() { return id; }
+    @Override public @NonNull TemporalScope scope() { return scope; }
+    @Override public @NonNull Mode mode() { return mode; }
     @Override public int availableTicks() { return mode == Mode.CLOSED ? 0 : history.available(); }
-    @Override public Profile profile() { return profile; }
+    @Override public @NonNull Profile profile() { return profile; }
     @Override public int skippedChanges() {
         return skipped + (blocks == null ? 0 : blocks.skipped()) + (life == null ? 0 : life.skipped())
                 + (adapters == null ? 0 : adapters.skipped());
@@ -104,7 +111,7 @@ final class TemporalReplaySession implements TemporalTimeline {
     }
 
     private void requireTarget() {
-        if (subject != null && !liveSubject() && !hasDeath()) {
+        if (subject != null && !liveSubject(subject) && !hasDeath()) {
             throw new IllegalStateException("Target is immune or no longer available for time reversal");
         }
     }
@@ -199,7 +206,7 @@ final class TemporalReplaySession implements TemporalTimeline {
 
     void tick() {
         if (level.getServer().getLevel(level.dimension()) != level
-                || subject != null && !subjectPresent() && !hasDeath()) {
+                || subject != null && !subjectPresent(level.getEntity(subject)) && !hasDeath()) {
             stop();
             return;
         }
@@ -278,16 +285,16 @@ final class TemporalReplaySession implements TemporalTimeline {
         return life == null ? entity.getId() : life.recordedId(entity);
     }
 
-    private boolean liveSubject() {
-        return subjectPresent() && eligible(level.getEntity(subject));
+    private boolean liveSubject(UUID id) {
+        var entity = level.getEntity(id);
+        return subjectPresent(entity) && eligible(entity);
     }
 
     private boolean hasDeath() {
         return life != null && life.pending(subject);
     }
 
-    private boolean subjectPresent() {
-        var entity = level.getEntity(subject);
+    private boolean subjectPresent(@Nullable Entity entity) {
         return entity != null && entity.isAlive() && recordedId(entity) == originalId;
     }
 

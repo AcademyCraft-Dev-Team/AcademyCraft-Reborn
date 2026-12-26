@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.BlockStructureOrientedBox;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -111,12 +112,12 @@ public final class NativeStructureTraction {
             reference = handle.reference(); runtimeId = handle.runtimeId(); observedPoint = point; target = point;
         }
 
-        @Override public StructureRef reference() { requireThread(server); return reference; }
-        @Override public UUID runtimeId() { requireThread(server); return runtimeId; }
-        @Override public Vec3 localPoint() { requireThread(server); return localPoint; }
-        @Override public Vec3 targetPosition() { requireThread(server); return target; }
+        @Override public @NonNull StructureRef reference() { requireThread(server); return reference; }
+        @Override public @NonNull UUID runtimeId() { requireThread(server); return runtimeId; }
+        @Override public @NonNull Vec3 localPoint() { requireThread(server); return localPoint; }
+        @Override public @NonNull Vec3 targetPosition() { requireThread(server); return target; }
 
-        @Override public Vec3 worldPoint() {
+        @Override public @NonNull Vec3 worldPoint() {
             requireThread(server);
             try {
                 if (state == ACTIVE && handle.lifecycle() == StructureLifecycle.ACTIVE
@@ -125,12 +126,12 @@ public final class NativeStructureTraction {
             return observedPoint;
         }
 
-        @Override public StructureTraction.Status status() {
+        @Override public StructureTraction.@NonNull Status status() {
             requireThread(server);
             return state == ACTIVE && lease.state() != StructurePhysicsLease.State.ACTIVE ? NOT_AVAILABLE : state;
         }
 
-        @Override public StructureTraction.Status update(Vec3 targetPosition, Vec3 targetVelocity) {
+        @Override public StructureTraction.@NonNull Status update(@NonNull Vec3 targetPosition, @NonNull Vec3 targetVelocity) {
             requireThread(server);
             if (updating) throw new IllegalStateException("Cannot reenter a traction update");
             if (status() != ACTIVE) return finish(status());

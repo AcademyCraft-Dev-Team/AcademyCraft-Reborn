@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,8 +36,8 @@ class SubGraphFlattenerTest {
         return new Graph(
                 "sub",
                 List.of(
-                        GraphFixtures.node(registry.find("input.param_float"), "p1", Map.of("param", "x"), 0f, 0f),
-                        GraphFixtures.node(registry.find("output.color"), "o", Map.of(), 0f, 0f)
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("input.param_float")), "p1", Map.of("param", "x"), 0f, 0f),
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("output.color")), "o", Map.of(), 0f, 0f)
                 ),
                 List.of(new Edge(new Edge.PortRef("p1", "out"), new Edge.PortRef("o", "color"))),
                 List.of(new GraphParameter("x", "X", ValueType.FLOAT, Value.of(2f), Optional.empty())),
@@ -52,9 +53,9 @@ class SubGraphFlattenerTest {
         var parent = new Graph(
                 "g",
                 List.of(
-                        GraphFixtures.node(registry.find("input.constant"), "c", Map.of("value", "5.0"), 0f, 0f),
-                        GraphFixtures.node(registry.find("subgraph"), "s", Map.of("graph", "sub"), 0f, 0f),
-                        GraphFixtures.node(registry.find("output.color"), "out", Map.of(), 0f, 0f)
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("input.constant")), "c", Map.of("value", "5.0"), 0f, 0f),
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("subgraph")), "s", Map.of("graph", "sub"), 0f, 0f),
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("output.color")), "out", Map.of(), 0f, 0f)
                 ),
                 List.of(
                         new Edge(new Edge.PortRef("c", "out"), new Edge.PortRef("s", "in0")),
@@ -80,8 +81,8 @@ class SubGraphFlattenerTest {
         var parent = new Graph(
                 "g",
                 List.of(
-                        GraphFixtures.node(registry.find("subgraph"), "s", Map.of("graph", "sub"), 0f, 0f),
-                        GraphFixtures.node(registry.find("output.color"), "out", Map.of(), 0f, 0f)
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("subgraph")), "s", Map.of("graph", "sub"), 0f, 0f),
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("output.color")), "out", Map.of(), 0f, 0f)
                 ),
                 List.of(new Edge(new Edge.PortRef("s", "out"), new Edge.PortRef("out", "color"))),
                 List.of(),
@@ -103,7 +104,7 @@ class SubGraphFlattenerTest {
         var parent = new Graph(
                 "g",
                 List.of(
-                        GraphFixtures.node(registry.find("subgraph"), "s", Map.of("graph", "nope"), 0f, 0f)
+                        GraphFixtures.node(Objects.requireNonNull(registry.find("subgraph")), "s", Map.of("graph", "nope"), 0f, 0f)
                 ),
                 List.of(),
                 List.of(),

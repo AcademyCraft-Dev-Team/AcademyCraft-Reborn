@@ -51,6 +51,7 @@ import org.academy.internal.common.ability.teleport.skills.lv2.SpatialSynergy;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.LocationTeleportData;
 import org.academy.internal.common.skilldata.LocationTeleportData.Mark;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -90,7 +91,7 @@ public final class LocationTeleport extends Skill {
     }
 
     static boolean addDeathMark(
-            LocationTeleportData data,
+            @Nullable LocationTeleportData data,
             String dimension,
             BlockPos position,
             LocalDateTime deathTime
@@ -148,7 +149,7 @@ public final class LocationTeleport extends Skill {
         );
         public static final String KEY_NAME_OPEN = SkillNames.LOCATION_TELEPORT + "_open";
         public static Config CONFIG = new Config();
-        private static LocationTeleportScreen lastScreen;
+        private static @Nullable LocationTeleportScreen lastScreen;
 
         private static void open() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.LOCATION_TELEPORT.get())) return;
@@ -312,36 +313,36 @@ public final class LocationTeleport extends Skill {
             });
         }
 
-        public static LocationTeleportData getData(ServerPlayer player) {
+        public static @Nullable LocationTeleportData getData(ServerPlayer player) {
             return Skills.LOCATION_TELEPORT.get().<LocationTeleportData>getRuntimeData(player).orElse(null);
         }
 
         @Deprecated(forRemoval = false)
-        public static Mark getSelectedMark(ServerPlayer player) {
+        public static @Nullable Mark getSelectedMark(ServerPlayer player) {
             return getQuickMark(player);
         }
 
-        public static Mark getQuickMark(ServerPlayer player) {
+        public static @Nullable Mark getQuickMark(ServerPlayer player) {
             var data = getData(player);
             if (data == null) return null;
             var index = data.getQuickMarkIndex();
             return index < 0 || index >= data.getMarks().size() ? null : data.getMarks().get(index);
         }
 
-        public static Mark getDefensiveMark(ServerPlayer player) {
+        public static @Nullable Mark getDefensiveMark(ServerPlayer player) {
             var data = getData(player);
             if (data == null) return null;
             var index = data.getDefensiveMarkIndex();
             return index < 0 || index >= data.getMarks().size() ? null : data.getMarks().get(index);
         }
 
-        public static ServerLevel resolveLevel(ServerPlayer player, Mark mark) {
+        public static @Nullable ServerLevel resolveLevel(ServerPlayer player, Mark mark) {
             var id = Identifier.tryParse(mark.dimension());
             if (id == null) return null;
             return player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
         }
 
-        public static Vec3 safeDestination(ServerPlayer player, ServerLevel level, Mark mark) {
+        public static @Nullable Vec3 safeDestination(ServerPlayer player, ServerLevel level, Mark mark) {
             forceDestinationChunk(level, mark.x(), mark.z(), "location_check_" + player.getStringUUID());
             level.getChunk(mark.x() >> 4, mark.z() >> 4);
             var center = new Vec3(mark.x() + 0.5, mark.y() + 0.5, mark.z() + 0.5);

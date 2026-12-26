@@ -23,6 +23,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -319,7 +320,7 @@ public final class NativeStructureQueries {
         }
 
         @Override
-        public @Nullable BlockEntity getBlockEntity(BlockPos position) {
+        public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos position) {
             if (outside(position)) return null;
             if (observations != null) return observations.blockEntity(position);
             requireLoaded(position);
@@ -327,7 +328,7 @@ public final class NativeStructureQueries {
         }
 
         @Override
-        public BlockState getBlockState(BlockPos position) {
+        public @NonNull BlockState getBlockState(@NonNull BlockPos position) {
             if (outside(position)) return Blocks.AIR.defaultBlockState();
             if (observations != null) return observations.state(position);
             requireLoaded(position);
@@ -335,7 +336,7 @@ public final class NativeStructureQueries {
         }
 
         @Override
-        public FluidState getFluidState(BlockPos position) {
+        public @NonNull FluidState getFluidState(@NonNull BlockPos position) {
             return getBlockState(position).getFluidState();
         }
 

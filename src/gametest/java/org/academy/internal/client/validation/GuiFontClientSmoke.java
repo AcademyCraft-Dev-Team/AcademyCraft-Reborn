@@ -26,6 +26,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilt
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilterScreen;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
 import org.academy.internal.common.gui.AcademyTextStyle;
+import org.jspecify.annotations.NonNull;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -113,7 +114,7 @@ public final class GuiFontClientSmoke {
     private static List<TextRenderable.Styled> glyphs(Font font, Component text) {
         var glyphs = new ArrayList<TextRenderable.Styled>();
         font.prepareText(text.getVisualOrderText(), 0, 0, -1, false, false, 0).visit(new Font.GlyphVisitor() {
-            @Override public void acceptGlyph(TextRenderable.Styled glyph) {
+            @Override public void acceptGlyph(TextRenderable.@NonNull Styled glyph) {
                 glyphs.add(glyph);
             }
         });

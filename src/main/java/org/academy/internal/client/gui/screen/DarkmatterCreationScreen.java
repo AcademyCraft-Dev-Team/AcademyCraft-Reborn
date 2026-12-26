@@ -18,6 +18,7 @@ import org.academy.internal.common.ability.darkmatter.creature.DarkmatterCreatur
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
             DarkmatterCreatureRegistries.MODULE_SELF_REPAIR.toString(),
             DarkmatterCreatureRegistries.MODULE_FORMATION.toString()};
 
-    private static DarkmatterCreation.EditorSnapshotPacket latest;
+    private static DarkmatterCreation.@Nullable EditorSnapshotPacket latest;
     private DarkmatterCreation.EditorSnapshotPacket snapshot;
     private DarkmatterCreatureBlueprint editing;
     private int selectedSlot;
@@ -63,26 +64,28 @@ public final class DarkmatterCreationScreen extends UiScreen {
     private boolean dirty;
     private int rosterPage;
     private int widgetCounter;
-    private TextInputWidget nameBox;
+    private @Nullable TextInputWidget nameBox;
     private FrameLayoutWidget panel;
-    private DarkmatterBeetle previewEntity;
+    private @Nullable DarkmatterBeetle previewEntity;
     private int panelWidth = PANEL_W;
     private int panelHeight = PANEL_H;
     private int panelX;
     private int panelY;
     private boolean compact;
-    private String summonStatus;
+    private @Nullable String summonStatus;
     private final List<ModuleHoverTarget> moduleHoverTargets = new ArrayList<>();
 
     public DarkmatterCreationScreen() {
         super(Component.translatable("screen.academy.darkmatter_creation.title"));
-        snapshot = latest;
-        if (snapshot == null) {
+        var current = latest;
+        if (current == null) {
             var defaults = new ArrayList<DarkmatterCreatureBlueprint>();
             for (var slot = 0; slot < 4; slot++) {
                 defaults.add(DarkmatterCreatureBlueprint.defaultFor(slot, 4));
             }
             snapshot = new DarkmatterCreation.EditorSnapshotPacket(0, 4, 0, defaults, List.of());
+        } else {
+            snapshot = current;
         }
         selectedSlot = snapshot.selectedSlot;
         editing = blueprint(selectedSlot);

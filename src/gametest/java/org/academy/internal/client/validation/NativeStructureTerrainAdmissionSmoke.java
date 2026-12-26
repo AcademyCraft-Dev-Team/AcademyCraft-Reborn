@@ -9,10 +9,10 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsGeometry;
 import org.academy.internal.common.structure.physics.NativeStructureTerrainCache;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 
 import java.util.List;
 

@@ -136,7 +136,7 @@ public final class AbilityVfxClientSmoke {
                 zombie.setPos(0, 81, 183); cow.setPos(0, 81, 188);
                 for (var mob : java.util.List.of(zombie, cow)) {
                     mob.setNoAi(true); mob.setNoGravity(true);
-                    mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+                    SmokeClient.setMaxHealth(mob, 100);
                     mob.setHealth(100); level.addFreshEntity(mob);
                 }
                 hostile = zombie; friendly = cow;
@@ -153,7 +153,7 @@ public final class AbilityVfxClientSmoke {
         if (ticks == 138) {
             var blast = require("vector_blast").effect();
             require(blast.buffer().count() == 1024, "Blast uses a bounded cloud volume");
-            require(blast.arcBuffer().count() == 0, "Blast has no spiral lines or rings");
+            require(SmokeClient.requireArcs(blast).count() == 0, "Blast has no spiral lines or rings");
             require(maxAlpha(require("vector_blast")) <= 0.111f, "First-person cloud opacity is reduced");
             capture("client_vector_blast");
         }
@@ -170,7 +170,7 @@ public final class AbilityVfxClientSmoke {
             require(maxAlpha(require("vector_blast")) <= 0.111f, "F5 back to first-person reduces opacity again");
             capture("client_vector_blast_eye");
         }
-        if (ticks == 160) { require(gameplayPassed, "Blast server checks complete"); server(p -> { hostile.discard(); friendly.discard(); }); }
+        if (ticks == 160) { require(gameplayPassed, "Blast server checks complete"); server(() -> { hostile.discard(); friendly.discard(); }); }
         if (ticks == 161) {
             yaw = -90; pitch = 4;
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -314,9 +314,12 @@ public final class AbilityVfxClientSmoke {
         if (!condition) throw new IllegalStateException(message);
         System.out.println("[ability-vfx-smoke] " + message);
     }
+    private static void server(Runnable task) {
+        SmokeClient.getServer().execute(task);
+    }
+
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)));
+        SmokeClient.onServer(task);
     }
     private static void capture(String name) {
         var output = Path.of(System.getProperty("academy.abilityVfxOutput")).resolve(name + ".png");

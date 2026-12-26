@@ -43,6 +43,8 @@ import org.academy.internal.common.world.item.DarkmatterBlockItem;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
 import org.academy.internal.common.world.item.Items;
 import org.academy.mixin.client.AbstractContainerScreenAccessor;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -94,7 +96,7 @@ public final class DarkmatterShaping extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         DarkmatterModifiers.bootstrap();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
@@ -166,12 +168,12 @@ public final class DarkmatterShaping extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -355,7 +357,7 @@ public final class DarkmatterShaping extends Skill {
         }
 
         public static ModifierValidation validateModifiers(
-                DarkmatterShape shape, Map<String, Integer> requested,
+                @Nullable DarkmatterShape shape, Map<String, Integer> requested,
                 int abilityLevel, int milestone
         ) {
             DarkmatterModifiers.bootstrap();
@@ -380,6 +382,7 @@ public final class DarkmatterShaping extends Skill {
                     errors.add("locked_modifier:" + type.id() + ":" + type.requiredAbilityLevel());
                     continue;
                 }
+                if (shape == null) continue;
                 if (!type.supports(shape)) {
                     errors.add("incompatible:" + entry.getKey());
                     continue;
@@ -728,7 +731,7 @@ public final class DarkmatterShaping extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
             return PacketTypes.DARKMATTER_SHAPING_CAST.get();
         }
     }
@@ -758,7 +761,7 @@ public final class DarkmatterShaping extends Skill {
         }
 
         @Override
-        public PacketType<ClientPacketListener, ResultPacket> getPacketType() {
+        public @NonNull PacketType<ClientPacketListener, ResultPacket> getPacketType() {
             return PacketTypes.DARKMATTER_SHAPING_RESULT.get();
         }
     }

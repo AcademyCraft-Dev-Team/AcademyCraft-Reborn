@@ -47,9 +47,12 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Exercises loaded damage tags and both the player and mob damage pipelines. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -93,12 +96,12 @@ public final class DamagePenetrationGameTests {
         target.removeAllEffects();
         target.stopUsingItem();
         target.invulnerableTime = 0;
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
-        target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(1000);
-        target.getAttribute(Attributes.ARMOR).setBaseValue(30);
-        target.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(20);
+        requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(1000);
+        requireAttribute(target, Attributes.MAX_ABSORPTION).setBaseValue(1000);
+        requireAttribute(target, Attributes.ARMOR).setBaseValue(30);
+        requireAttribute(target, Attributes.ARMOR_TOUGHNESS).setBaseValue(20);
         if (target instanceof ServerPlayer player) {
-            player.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(0);
+            requireAttribute(player, PlayerAttributes.TRUE_RESISTANCE).setBaseValue(0);
         }
         PlayerAttributeRuntime.runWithoutResistance(() -> target.setHealth(1000));
         target.setAbsorptionAmount(absorption);
@@ -144,7 +147,7 @@ public final class DamagePenetrationGameTests {
 
             if (target instanceof ServerPlayer defender) {
                 reset(target, true, 50);
-                defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
+                requireAttribute(defender, PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
                 target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
                 if (melt) target.setAbsorptionAmount(0);
                 helper.assertTrue(SkillDamageUtil.apply(attacker, target, hit.skill, hit.type, 20, 10),
@@ -183,7 +186,8 @@ public final class DamagePenetrationGameTests {
                         label + " must bypass hurt cooldown on consecutive hits");
             }
             closeTo(helper, target.getHealth(), 960, label + " retains armor bypass");
-            helper.assertTrue(target.getLastDamageSource().is(hit.type), label + " retains type");
+            var lastSource = target.getLastDamageSource();
+            helper.assertTrue(lastSource != null && lastSource.is(hit.type), label + " retains type");
             for (var slot : ARMOR) {
                 helper.assertTrue(target.getItemBySlot(slot).getDamageValue() == 0,
                         label + " percentage-only hit must not add heavy-cut equipment wear");
@@ -198,7 +202,7 @@ public final class DamagePenetrationGameTests {
             reset(target, false, 0);
             target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
             if (target instanceof ServerPlayer defender) {
-                defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
+                requireAttribute(defender, PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
             }
             target.hurtServer(helper.getLevel(), source, 20);
             closeTo(helper, target.getHealth(), target instanceof ServerPlayer ? 987.2f : 984,
@@ -220,8 +224,9 @@ public final class DamagePenetrationGameTests {
             helper.assertTrue(CategoryDamageRuntime.electricalCharge(target) == 0,
                     "Discharge must not award itself another charge");
             helper.assertTrue(CategoryDamageRuntime.isParalyzed(target), "Discharge retains paralysis");
-            helper.assertTrue(target.getLastDamageSource().is(DamageTypes.ELECTRO_DAMAGE)
-                            && target.getLastDamageSource().getEntity() == attacker,
+            var dischargeSource = target.getLastDamageSource();
+            helper.assertTrue(dischargeSource != null && dischargeSource.is(DamageTypes.ELECTRO_DAMAGE)
+                            && dischargeSource.getEntity() == attacker,
                     "Discharge retains electrical type and attacker");
 
             helper.assertTrue(target.getLastDamageSource() instanceof SkillDamageSource skillSource
@@ -283,7 +288,7 @@ public final class DamagePenetrationGameTests {
 
                 reset(target, false, 0);
                 config.damageMultiplier = previousMultiplier;
-                target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+                requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(100);
                 target.setHealth(100);
                 org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 5, arc);
                 closeTo(helper, target.getHealth(), 97, "Configured minimum must win on small targets");
@@ -382,7 +387,7 @@ public final class DamagePenetrationGameTests {
     private static void verifyDirectEntryValidation(GameTestHelper helper, ServerPlayer attacker) {
         var level = helper.getLevel();
         var target = new CountingCow(level);
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
+        requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(20);
         target.setNoAi(true);
         target.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 5)));
         level.addFreshEntity(target);
@@ -412,7 +417,7 @@ public final class DamagePenetrationGameTests {
 
             target.discard();
             target = new CountingCow(level);
-            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
+            requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(20);
             target.setNoAi(true);
             target.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 5)));
             level.addFreshEntity(target);
@@ -441,7 +446,7 @@ public final class DamagePenetrationGameTests {
         }
 
         @Override
-        protected void actuallyHurt(ServerLevel level, DamageSource source, float amount) {
+        protected void actuallyHurt(@NonNull ServerLevel level, @NonNull DamageSource source, float amount) {
             damageCalls++;
             super.actuallyHurt(level, source, amount);
         }
@@ -479,17 +484,17 @@ public final class DamagePenetrationGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             verify(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Category penetration and direct air damage");
         }
     }

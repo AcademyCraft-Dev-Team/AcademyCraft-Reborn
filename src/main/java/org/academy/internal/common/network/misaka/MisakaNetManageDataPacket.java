@@ -8,6 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -286,7 +287,7 @@ public final class MisakaNetManageDataPacket
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaNetManageDataPacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaNetManageDataPacket> getPacketType() {
         return PacketTypes.MISAKA_NET_MANAGE_DATA.get();
     }
 

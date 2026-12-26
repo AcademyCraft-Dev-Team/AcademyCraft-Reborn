@@ -21,6 +21,7 @@ import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -94,7 +95,7 @@ public final class ErosionFragment extends Entity {
     }
 
     public List<Piece> pieces() { return getData(AttachmentTypes.FRAGMENT_PIECES); }
-    @Override protected AABB makeBoundingBox(Vec3 position) {
+    @Override protected @NonNull AABB makeBoundingBox(@NonNull Vec3 position) {
         if (!hasData(AttachmentTypes.FRAGMENT_PIECES)) return super.makeBoundingBox(position);
         var pieces = pieces();
         if (cached != pieces) {
@@ -143,8 +144,8 @@ public final class ErosionFragment extends Entity {
     @Override public boolean isAttackable() { return false; }
     @Override public boolean shouldBeSaved() { return false; }
     @Override public boolean canBeCollidedWith(@Nullable Entity other) { return false; }
-    @Override public boolean hurtServer(ServerLevel level, DamageSource damage, float amount) { return false; }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-    @Override protected void readAdditionalSaveData(ValueInput input) { loadedFromSave = true; }
-    @Override protected void addAdditionalSaveData(ValueOutput output) {}
+    @Override public boolean hurtServer(@NonNull ServerLevel level, @NonNull DamageSource damage, float amount) { return false; }
+    @Override protected void defineSynchedData(SynchedEntityData.@NonNull Builder builder) {}
+    @Override protected void readAdditionalSaveData(@NonNull ValueInput input) { loadedFromSave = true; }
+    @Override protected void addAdditionalSaveData(@NonNull ValueOutput output) {}
 }

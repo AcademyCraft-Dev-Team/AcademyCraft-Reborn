@@ -1,5 +1,7 @@
 package org.academy.api.server.ability;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 import java.util.UUID;
 
@@ -13,7 +15,7 @@ public final class CpSponsorshipService {
     }
 
     private static final ThreadLocal<Boolean> IN_SPONSORSHIP = ThreadLocal.withInitial(() -> false);
-    private static volatile Sponsor sponsor;
+    private static volatile @Nullable Sponsor sponsor;
 
     private CpSponsorshipService() {
     }

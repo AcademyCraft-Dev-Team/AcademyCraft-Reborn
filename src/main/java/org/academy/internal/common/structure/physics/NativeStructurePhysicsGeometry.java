@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.physics;
 
+import org.academy.nativebridge.physics.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +18,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.internal.common.structure.space.NativeStructureChanges;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -461,7 +463,7 @@ public final class NativeStructurePhysicsGeometry {
             return current;
         }
 
-        @Override public BlockState getBlockState(BlockPos position) {
+        @Override public @NonNull BlockState getBlockState(@NonNull BlockPos position) {
             if (++reads > maxReads) throw denied(Failure.LIMIT_EXCEEDED, "Collision shape state-read budget exceeded");
             if (level.isOutsideBuildHeight(position)) return Blocks.AIR.defaultBlockState();
             if (structure && !NativeStructureDimensions.contains(position)) {
@@ -478,11 +480,11 @@ public final class NativeStructurePhysicsGeometry {
             return state;
         }
 
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos position) {
+        @Override public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos position) {
             throw denied(Failure.UNSUPPORTED_CONTENT, "Block entity dependent collision shape requires an adapter");
         }
 
-        @Override public FluidState getFluidState(BlockPos position) { return getBlockState(position).getFluidState(); }
+        @Override public @NonNull FluidState getFluidState(@NonNull BlockPos position) { return getBlockState(position).getFluidState(); }
         @Override public int getHeight() { return level.getHeight(); }
         @Override public int getMinY() { return level.getMinY(); }
     }

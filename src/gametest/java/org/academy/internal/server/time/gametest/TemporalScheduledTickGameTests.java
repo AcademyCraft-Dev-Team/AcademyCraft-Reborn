@@ -31,9 +31,11 @@ import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.mixin.common.LevelTicksAccessor;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /** End-to-end validation for scheduled-tick pause and resume rebasing. */
@@ -128,14 +130,12 @@ public final class TemporalScheduledTickGameTests {
                     position,
                     Fluids.WATER
             );
-            helper.assertTrue(
-                    pausedBlockTick != null,
-                    "Paused block tick disappeared"
-            );
-            helper.assertTrue(
-                    pausedFluidTick != null,
-                    "Paused fluid tick disappeared"
-            );
+            if (pausedBlockTick == null) {
+                throw helper.assertionException(Component.literal("Paused block tick disappeared"));
+            }
+            if (pausedFluidTick == null) {
+                throw helper.assertionException(Component.literal("Paused fluid tick disappeared"));
+            }
             helper.assertValueEqual(
                     pausedBlockTick.triggerTick(),
                     initialNow + 1L,
@@ -173,8 +173,8 @@ public final class TemporalScheduledTickGameTests {
                         pausedFluidTick != null,
                         "Fluid tick executed during temporal pause"
                 );
-                assertOrdering(helper, pausedBlockTick);
-                assertOrdering(helper, pausedFluidTick);
+                assertOrdering(helper, Objects.requireNonNull(pausedBlockTick));
+                assertOrdering(helper, Objects.requireNonNull(pausedFluidTick));
 
                 lease.close();
                 var resumedAt = level.getGameTime();
@@ -188,14 +188,12 @@ public final class TemporalScheduledTickGameTests {
                         position,
                         Fluids.WATER
                 );
-                helper.assertTrue(
-                        resumedBlockTick != null,
-                        "Resumed block tick disappeared"
-                );
-                helper.assertTrue(
-                        resumedFluidTick != null,
-                        "Resumed fluid tick disappeared"
-                );
+                if (resumedBlockTick == null) {
+                    throw helper.assertionException(Component.literal("Resumed block tick disappeared"));
+                }
+                if (resumedFluidTick == null) {
+                    throw helper.assertionException(Component.literal("Resumed fluid tick disappeared"));
+                }
                 helper.assertValueEqual(
                         resumedBlockTick.triggerTick(),
                         resumedAt + ORIGINAL_DELAY,
@@ -266,17 +264,17 @@ public final class TemporalScheduledTickGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runPauseResumeTest(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Temporal scheduled tick pause resume"
                     .toLowerCase(Locale.ROOT));
         }

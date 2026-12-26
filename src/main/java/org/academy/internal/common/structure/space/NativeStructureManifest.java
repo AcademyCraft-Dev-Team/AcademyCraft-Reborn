@@ -80,6 +80,10 @@ public final class NativeStructureManifest {
         public Entry withPhysicsAttachment(@Nullable NativeStructurePhysicsAttachment replacement) {
             return new Entry(reference, slot, pose, active, quarantined, replacement);
         }
+
+        public NativeStructurePhysicsAttachment requirePhysicsAttachment() {
+            return Objects.requireNonNull(physicsAttachment, "Saved physics member has no attachment");
+        }
     }
 
     private final Path directory;

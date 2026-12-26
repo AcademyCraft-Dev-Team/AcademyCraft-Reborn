@@ -291,7 +291,7 @@ public final class FavorService {
         return null;
     }
 
-    private static @Nullable ResourceKey<Level> positionDimension(MisakaSisterRecord record) {
+    private static ResourceKey<Level> positionDimension(MisakaSisterRecord record) {
         return record.lastKnownDimension != null ? record.lastKnownDimension : OVERWORLD_KEY;
     }
 

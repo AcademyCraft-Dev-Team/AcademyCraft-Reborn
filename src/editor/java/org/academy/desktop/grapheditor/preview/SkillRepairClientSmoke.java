@@ -3,6 +3,8 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -123,9 +125,9 @@ public final class SkillRepairClientSmoke {
             });
         }
         if (ticks == 330) captureImage("charge_remote_right");
-        if (ticks == 350) server(player -> remote.setShiftKeyDown(true));
+        if (ticks == 350) server(() -> remote.setShiftKeyDown(true));
         if (ticks == 390) captureImage("charge_remote_crouching");
-        if (ticks == 410) server(player -> {
+        if (ticks == 410) server(() -> {
             remote.setShiftKeyDown(false);
             remote.setData(org.academy.internal.common.attachment.AttachmentTypes.RAILGUN_DATA,
                     new org.academy.internal.common.ability.electromaster.skills.lv4.Railgun.Data(false, true, 40, false, false));
@@ -144,7 +146,8 @@ public final class SkillRepairClientSmoke {
             data.setAcademyMaxCp(1_000_000);
             data.getCpData().setMaxCP(1_000_000);
             data.getCpData().setAvailableCP(1_000_000);
-            subject = net.minecraft.world.entity.EntityTypes.COW.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            subject = EntityTypes.COW.create(player.level(), EntitySpawnReason.COMMAND);
+            if (subject == null) throw new IllegalStateException("Cannot create takeover subject");
             subject.snapTo(0, 81, 177, 123, -12);
             subject.setYHeadRot(123); subject.setYBodyRot(123);
             subject.setPersistenceRequired();
@@ -199,7 +202,7 @@ public final class SkillRepairClientSmoke {
     private static void verifyTakeover(String name) {
         if (!org.academy.internal.client.ability.mentalout.PlayerControlClientState.isController())
             throw new IllegalStateException("Takeover immediately cancelled: " + name);
-        server(player -> {
+        server(() -> {
             var input = org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager.mobDirectInput(subject);
             if (input.isEmpty()) throw new IllegalStateException("Missing active mob input: " + name);
             System.out.println("[skill-repair-smoke] takeover " + name + " yaw=" + subject.getYRot());
@@ -207,13 +210,12 @@ public final class SkillRepairClientSmoke {
         captureImage("takeover_" + name);
     }
 
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> failure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable error) { failure = error; }
-        });
+        SmokeClient.onServer(action, error -> failure = error);
     }
 
     private static void capture(String name) {

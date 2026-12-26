@@ -50,6 +50,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.DarkmatterCreationData;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
@@ -154,7 +155,7 @@ public final class DarkmatterCreation extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -192,12 +193,12 @@ public final class DarkmatterCreation extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -823,7 +824,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_CAST.get();
         }
     }
@@ -837,7 +838,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, EditorRequestPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, EditorRequestPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_EDITOR_REQUEST.get();
         }
     }
@@ -859,7 +860,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, SaveBlueprintPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, SaveBlueprintPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_SAVE.get();
         }
     }
@@ -887,7 +888,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, SummonPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, SummonPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_SUMMON.get();
         }
     }
@@ -910,7 +911,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, DismantlePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, DismantlePacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_DISMANTLE.get();
         }
     }
@@ -956,7 +957,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ClientPacketListener, EditorSnapshotPacket> getPacketType() {
+        public @NonNull PacketType<ClientPacketListener, EditorSnapshotPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_EDITOR_SNAPSHOT.get();
         }
     }
@@ -990,7 +991,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ClientPacketListener, RosterDeltaPacket> getPacketType() {
+        public @NonNull PacketType<ClientPacketListener, RosterDeltaPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_ROSTER_DELTA.get();
         }
     }
@@ -1013,7 +1014,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         @Override
-        public PacketType<ClientPacketListener, SummonResultPacket> getPacketType() {
+        public @NonNull PacketType<ClientPacketListener, SummonResultPacket> getPacketType() {
             return PacketTypes.DARKMATTER_CREATION_SUMMON_RESULT.get();
         }
     }

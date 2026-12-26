@@ -158,7 +158,7 @@ public final class ProfilerSampler {
             return;
         }
         var ids = enabledIds.stream().mapToLong(Long::longValue).toArray();
-        ThreadInfo[] infos;
+        @Nullable ThreadInfo[] infos;
         try {
             infos = threadBean.getThreadInfo(ids, MAX_DEPTH);
         } catch (Throwable t) {
@@ -180,7 +180,7 @@ public final class ProfilerSampler {
         }
     }
 
-    private static @Nullable ThreadInfo threadInfoAt(ThreadInfo[] infos, int index) {
+    private static @Nullable ThreadInfo threadInfoAt(@Nullable ThreadInfo[] infos, int index) {
         return infos[index];
     }
 

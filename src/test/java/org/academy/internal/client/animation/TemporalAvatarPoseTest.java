@@ -18,11 +18,17 @@ class TemporalAvatarPoseTest {
         var sample = first.interpolate(last, 0.25F);
         assertEquals(Phase.STOP_FLYING_SLOW, sample.flight().phase());
         assertEquals(0.25F, sample.flight().clipTimeSeconds(), 1.0E-6F);
-        assertEquals(0.25F, sample.cast().elapsedSeconds(), 1.0E-6F);
+        var cast = sample.cast();
+        assertNotNull(cast);
+        assertEquals(0.25F, cast.elapsedSeconds(), 1.0E-6F);
         assertEquals(0.5F, sample.cast().normalizedProgress(), 1.0E-6F);
         assertEquals(0.25F, sample.cast().chargeProgress(), 1.0E-6F);
-        assertEquals(3, sample.wings().sweep()[0]);
-        assertEquals(2, first.wings().sweep()[0]);
+        var sampleWings = sample.wings();
+        assertNotNull(sampleWings);
+        assertEquals(3, sampleWings.sweep()[0]);
+        var firstWings = first.wings();
+        assertNotNull(firstWings);
+        assertEquals(2, firstWings.sweep()[0]);
         assertSame(first, first.interpolate(last, 0));
     }
 

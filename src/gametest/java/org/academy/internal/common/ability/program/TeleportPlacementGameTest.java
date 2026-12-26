@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -70,8 +71,8 @@ public final class TeleportPlacementGameTest extends GameTestInstance {
                 Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-    @Override protected MutableComponent typeDescription() { return Component.literal("Teleport block placement"); }
+    @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+    @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Teleport block placement"); }
 
     @Override
     public void run(GameTestHelper helper) {

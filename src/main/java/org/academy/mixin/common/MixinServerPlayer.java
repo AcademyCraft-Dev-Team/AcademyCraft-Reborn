@@ -17,6 +17,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -44,7 +45,7 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
     )
     private void academy$guardPlayerTeleportTransition(
             TeleportTransition transition,
-            CallbackInfoReturnable<ServerPlayer> cir
+            CallbackInfoReturnable<@Nullable ServerPlayer> cir
     ) {
         if (EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) {
             cir.setReturnValue(null);

@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,7 +52,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     private final ProgramReach actionReach;
     private final DarkmatterBlocks.@Nullable Event blockEvent;
     @Override
-    public ProgramTargetResolver targetResolver() {
+    public @NonNull ProgramTargetResolver targetResolver() {
         return targets;
     }
 
@@ -73,12 +74,12 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     @Override
-    public Object caster() {
+    public @NonNull Object caster() {
         return targets.caster();
     }
 
     @Override
-    public Optional<Object> lookTarget() {
+    public @NonNull Optional<Object> lookTarget() {
         return targets.lookTarget();
     }
 
@@ -97,7 +98,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     @Override
-    public Optional<ProgramBlockPosition> lookBlockTarget() {
+    public @NonNull Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
     }
 
@@ -217,7 +218,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
                 target = checkedBlock(block, projection);
                 if (!DarkmatterDisassemble.Server.tryProgramDestroyBlock(
@@ -260,7 +261,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CUT.get());
                 normalizedDirection = requireHorizontalDirection(direction);
                 if (!DarkmatterCut.Server.tryProgramCast(
@@ -291,7 +292,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
                 target = requireDisassembleTarget(entity, projection);
                 if (!DarkmatterDisassemble.Server.tryProgramAttack(
@@ -332,7 +333,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
                 var result = DarkmatterCreation.Server.tryProgramCreateDetailed(
                         level, player, point, reachable);
@@ -344,33 +345,33 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
     @Override
-    public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+    public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
         return targets.entitiesAround(center, radius);
     }
 
     @Override
-    public Optional<ProgramBlockPosition> raycastBlock(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
-    public Optional<Object> raycastEntity(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<Object> raycastEntity(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastEntity(origin, direction, maximumDistance);

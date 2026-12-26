@@ -9,6 +9,7 @@ import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.resources.Identifier;
 import org.academy.internal.client.renderer.item.GeoBlockItemRenderer;
 import org.academy.internal.common.world.level.block.MultiBlock;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -44,7 +45,7 @@ public class GeoMultiBlockItem extends MultiBlockItem implements GeoItem {
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
         consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
+            private @Nullable GeoItemRenderer<?> renderer;
 
             @Override
             public GeoItemRenderer<?> getGeoItemRenderer() {

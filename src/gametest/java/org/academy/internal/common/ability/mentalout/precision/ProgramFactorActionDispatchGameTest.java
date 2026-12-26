@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -134,8 +135,8 @@ public final class ProgramFactorActionDispatchGameTest {
             }
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Factor action dispatch"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Factor action dispatch"); }
     }
 
     private static String dispatch(ServerPlayer player, AbilityProgramDefinition definition,
@@ -180,7 +181,7 @@ public final class ProgramFactorActionDispatchGameTest {
         var time = player.level().getGameTime();
         ProgramVmResult vm;
         if (definition.category().getPath().equals("mentalout")) {
-            var execution = PrecisionProgramExecutionBridge.prepareNative(result.program(),
+            var execution = PrecisionProgramExecutionBridge.prepareNative(Objects.requireNonNull(result.program()),
                     PrecisionProgramRuntimeView.server(player), new ServerProgramTargetResolver(player, 48, 32), transaction,
                     (context, kind, config, inputs) -> {
                         callbacks.add(kind.name());
@@ -189,7 +190,7 @@ public final class ProgramFactorActionDispatchGameTest {
             vm = execution.run(time);
         } else {
             var environment = environment(player, definition.category().getPath(), structure, callbacks);
-            var session = new ProgramVm.Session(result.program());
+            var session = new ProgramVm.Session(Objects.requireNonNull(result.program()));
             var frame = new ProgramExecutionFrame(transaction, environment, invocation, null);
             vm = session.run(time, 256, definition.executors(), frame);
             for (int i = 0; !flight && vm.status() == ProgramVmResult.Status.SUSPENDED && i < 8; i++) {

@@ -32,6 +32,7 @@ import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
 
 import java.nio.ByteBuffer;
@@ -113,7 +114,7 @@ public final class WingVfx implements Vfx {
     private static final Map<WingKind, SweepAnimationTimeline<SweepAnimation>> SWEEP_ANIMATIONS =
             new EnumMap<>(WingKind.class);
     private static final Map<Integer, Double> BLACK_TO_WHITE_TRANSITIONS = new HashMap<>();
-    private static ClientLevel animationLevel;
+    private static @Nullable ClientLevel animationLevel;
     private static final Identifier BLACK_GRAPH = Identifier.fromNamespaceAndPath("academy", "vfxgraph/black_wings");
     private static final Map<Integer, ActiveEffect> BLACK_GRAPHS = new HashMap<>();
     private static final Map<Integer, BlackPlayback> BLACK_ATTACKS = new HashMap<>();
@@ -177,7 +178,7 @@ public final class WingVfx implements Vfx {
     }
 
     private final Map<WingKind, ByteBuffer> instanceBuffers = new EnumMap<>(WingKind.class);
-    private ByteBuffer ascensionBuffer;
+    private @Nullable ByteBuffer ascensionBuffer;
 
     /** Mesh noise and sweep start times share the actor's visual clock, not its vanilla tick count. */
     public record MeshFrame(double tick, boolean storm, boolean platinum, boolean darkmatter,
@@ -267,12 +268,13 @@ public final class WingVfx implements Vfx {
     }
 
     public static void enqueueBlackToWhiteTransition(int entityId) {
-        var minecraft = Minecraft.getInstance();
-        var entity = minecraft.level.getEntity(entityId);
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        var entity = level.getEntity(entityId);
         if (entity == null) return;
-        if (animationLevel != minecraft.level) {
+        if (animationLevel != level) {
             clearSweeps();
-            animationLevel = minecraft.level;
+            animationLevel = level;
         }
         BLACK_ATTACKS.remove(entityId);
         BLACK_TO_WHITE_TRANSITIONS.put(entityId, TemporalPresentationClock.sampleEntityTicks(entity));
@@ -572,7 +574,7 @@ public final class WingVfx implements Vfx {
         BLACK_VISUALS.keySet().removeIf(id -> !retained.contains(id));
     }
 
-    private static double blackBoundsRadius(BlackAttack attack, Vec3 origin) {
+    private static double blackBoundsRadius(@Nullable BlackAttack attack, Vec3 origin) {
         if (attack == null) return 10;
         double radius = 18;
         for (var target : attack.targets) radius = Math.max(radius, target.distanceTo(origin) + 16);
@@ -592,7 +594,7 @@ public final class WingVfx implements Vfx {
         return count;
     }
 
-    private static WingTransitionAnimation.Projection transitionProjection(int entityId, double currentTick) {
+    private static WingTransitionAnimation.@Nullable Projection transitionProjection(int entityId, double currentTick) {
         var startTick = BLACK_TO_WHITE_TRANSITIONS.get(entityId);
         if (startTick == null) return null;
         var elapsedTicks = currentTick - startTick;

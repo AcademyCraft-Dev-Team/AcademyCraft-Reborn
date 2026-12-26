@@ -15,10 +15,11 @@ import org.spongepowered.asm.mixin.Mixin;
 abstract class MixinImaginaryDistrictBlockUpdates {
     @WrapMethod(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V")
     private void academy$send(Packet<?> packet, @Nullable ChannelFutureListener listener, Operation<Void> original) {
+        var visible = packet;
         if ((Object) this instanceof ServerGamePacketListenerImpl game) {
-            packet = ImaginaryDistrictVisibility.filter(game.player, packet);
-            if (packet != null) packet = DarkmatterBlockViews.forObserver(game.player, packet);
+            visible = ImaginaryDistrictVisibility.filter(game.player, packet);
+            if (visible != null) visible = DarkmatterBlockViews.forObserver(game.player, visible);
         }
-        if (packet != null) original.call(packet, listener);
+        if (visible != null) original.call(visible, listener);
     }
 }

@@ -35,6 +35,7 @@ import org.academy.internal.common.structure.physics.NativeStructurePhysics;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsAttachment;
 import org.academy.internal.common.structure.space.NativeStructureManifest;
 import org.joml.Quaterniond;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -44,6 +45,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Three real JVMs, one disposable world: checkpoint, unavailable engine, explicit recovery. */
@@ -381,12 +383,16 @@ public final class NativeStructurePhysicsPersistenceSmoke {
     }
 
     private void assertChest() {
-        require(storage(moving).getBlockEntity(CELL) instanceof ChestBlockEntity, "Real chest block entity was not restored");
-        var chest = (ChestBlockEntity) storage(moving).getBlockEntity(CELL);
+        if (!(storage(moving).getBlockEntity(CELL) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("Real chest block entity was not restored");
+        }
         require(chest.getItem(0).is(Items.DIAMOND) && chest.getItem(0).getCount() == 7, "Checkpoint lost or duplicated chest inventory");
         for (int slot = 1; slot < chest.getContainerSize(); slot++) require(chest.getItem(slot).isEmpty(), "Unexpected fixture chest contents");
-        if (oracle != null) require(moving.world().read(CELL).blockEntityData().equals(oracle.getCompoundOrEmpty("moving").getCompoundOrEmpty("chest")),
-                "Complete chest NBT changed across checkpoint/recovery");
+        if (oracle != null) {
+            var data = moving.world().read(CELL).blockEntityData();
+            require(data != null && data.equals(oracle.getCompoundOrEmpty("moving").getCompoundOrEmpty("chest")),
+                    "Complete chest NBT changed across checkpoint/recovery");
+        }
     }
 
     private NativeStructureManifest.Entry entry(StructureHandle handle) {
@@ -409,8 +415,12 @@ public final class NativeStructurePhysicsPersistenceSmoke {
         tag.putString("id", ref.id().toString()); tag.putString("dimension", ref.dimension().toString());
         tag.putString("backend", ref.backend().toString()); tag.putLong("generation", ref.generation());
         tag.putString("runtime", handle.runtimeId().toString()); tag.putInt("slot", entry.slot());
-        tag.put("pose", writePose(handle.pose())); tag.put("motion", writeMotion(entry.physicsAttachment().motion()));
-        if (handle == moving) tag.put("chest", handle.world().read(CELL).blockEntityData());
+        tag.put("pose", writePose(handle.pose()));
+        tag.put("motion", writeMotion(entry.requirePhysicsAttachment().motion()));
+        if (handle == moving) {
+            var chest = Objects.requireNonNull(handle.world().read(CELL).blockEntityData(), "Missing chest data at checkpoint");
+            tag.put("chest", chest);
+        }
         return tag;
     }
 
@@ -586,8 +596,8 @@ public final class NativeStructurePhysicsPersistenceSmoke {
         try { action.run(); } catch (IllegalStateException expected) { rejected = true; }
         require(rejected, message);
     }
-    private static CompoundTag writeMotion(NativeStructurePhysicsAttachment.Motion motion) {
-        require(motion != null, "Checkpoint has no coherent saved motion");
+    private static CompoundTag writeMotion(NativeStructurePhysicsAttachment.@Nullable Motion motion) {
+        if (motion == null) throw new IllegalStateException("Checkpoint has no coherent saved motion");
         var tag = new CompoundTag(); tag.put("linear", writeVector(motion.linearVelocity())); tag.put("angular", writeVector(motion.angularVelocity()));
         tag.put("com", writeVector(motion.localCenterOfMass())); tag.putBoolean("sleeping", motion.sleeping()); tag.putString("digest", motion.geometryDigest()); return tag;
     }

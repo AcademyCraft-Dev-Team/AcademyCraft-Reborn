@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -86,7 +87,7 @@ public final class CutVertexCapture implements VertexConsumer {
         face.clear();
     }
 
-    @Override public VertexConsumer addVertex(float x, float y, float z) {
+    @Override public @NonNull VertexConsumer addVertex(float x, float y, float z) {
         flushVertex();
         position = new Vec3(x, y, z);
         color = -1;
@@ -95,17 +96,17 @@ public final class CutVertexCapture implements VertexConsumer {
         light = overlay = 0;
         return this;
     }
-    @Override public VertexConsumer setColor(int r, int g, int b, int a) {
+    @Override public @NonNull VertexConsumer setColor(int r, int g, int b, int a) {
         return setColor(a << 24 | r << 16 | g << 8 | b);
     }
-    @Override public VertexConsumer setColor(int value) { color = value; return this; }
-    @Override public VertexConsumer setUv(float u, float v) {
+    @Override public @NonNull VertexConsumer setColor(int value) { color = value; return this; }
+    @Override public @NonNull VertexConsumer setUv(float u, float v) {
         this.u = sprite == null ? u : sprite.getU(u);
         this.v = sprite == null ? v : sprite.getV(v);
         return this;
     }
-    @Override public VertexConsumer setUv1(int u, int v) { overlay = u & 0xFFFF | v << 16; return this; }
-    @Override public VertexConsumer setUv2(int u, int v) { light = u & 0xFFFF | v << 16; return this; }
-    @Override public VertexConsumer setNormal(float x, float y, float z) { normal = new Vec3(x, y, z); return this; }
-    @Override public VertexConsumer setLineWidth(float width) { return this; }
+    @Override public @NonNull VertexConsumer setUv1(int u, int v) { overlay = u & 0xFFFF | v << 16; return this; }
+    @Override public @NonNull VertexConsumer setUv2(int u, int v) { light = u & 0xFFFF | v << 16; return this; }
+    @Override public @NonNull VertexConsumer setNormal(float x, float y, float z) { normal = new Vec3(x, y, z); return this; }
+    @Override public @NonNull VertexConsumer setLineWidth(float width) { return this; }
 }

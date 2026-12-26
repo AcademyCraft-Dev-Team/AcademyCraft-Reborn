@@ -3,7 +3,7 @@
 This is a standalone binding foundation, not Minecraft world physics. It owns no
 Minecraft objects, block inventories, terrain, players, rendering or persistence.
 The implementation is written for this repository against the official
-`rapier3d-f64 = 0.36.1` crate. It does not contain Sable code or its native library.
+`rapier3d-f64 = 0.36.1` crate.
 
 The pinned toolchain is stable Rust 1.99.0. Enabled Rapier features are only
 `dim3`, `f64` and `std`, with default features disabled. In particular, this crate
@@ -15,7 +15,7 @@ its dependency resolution is verified; it must not be synthesized by hand.
 
 ## Calling convention and ownership
 
-All exports use the platform C calling convention (`cdecl` on supported x64
+The `academy_physics_*` exports use the platform C calling convention (`cdecl` on supported x64
 targets). Types are exactly `int32_t`, `uint64_t`, and IEEE-754 `double`. There are
 no native-owned output pointers, callbacks, strings, Rust objects or C structs in
 the ABI. All functions return a status except `academy_physics_abi_version`, which
@@ -25,9 +25,12 @@ ABI 2 adds the required per-body simulation-pause export and its snapshot semant
 The Java bridge rejects ABI 1 before resolving newer exports; it never silently
 loads an older binary. Existing array layouts and manifest format remain unchanged.
 
-The Java 25 FFM caller owns aligned native memory, keeps it alive until the call
-returns, and ensures each pointer addresses its declared readable/writable
-length. Null and misaligned pointers are rejected. As with any C ABI, an arbitrary
+The 15 static native methods on `JniPhysicsAccess` use JNI's system calling
+convention. The Rust adapter checks array lengths and copies regions to bounded,
+aligned storage. Java allocates the one-element `long[]` handles and 26-element
+`double[]` snapshots. A handle is a bit-preserving `jlong`, never an address.
+The pause flag is a `jboolean`. No array is pinned or retained across calls.
+Null and misaligned C pointers are rejected. As with any C ABI, an arbitrary
 non-null dangling pointer cannot be made safe by inspecting its numeric value;
 the checked Java wrapper must never construct one. Inputs are copied before any
 output write, so aliasing input and output buffers does not create Rust aliases.
@@ -40,7 +43,7 @@ Exhaustion rejects allocation. Passing a body to another world is invalid.
 Closing a world invalidates all its bodies. Repeated remove/close returns
 `INVALID_HANDLE`; the Java owning wrapper may make its own close idempotent.
 
-Rust unwinding panics are caught before returning through FFM. A panic involving
+Rust unwinding panics are caught at the solver and JNI boundaries. A panic involving
 a world permanently marks that world failed, including a partially completed
 step or mutation. A failed world cannot be inspected, stepped or mutated; it
 can still be destroyed. Non-finite or out-of-domain simulation output similarly
@@ -200,8 +203,11 @@ the hard-CCD activation threshold. The unbiased contact stabilization pass uses
 eight iterations in worlds containing only inelastic materials to remove residual
 separating velocity on touchdown. Worlds with elastic materials keep the default
 iteration count to preserve restitution. Normal warm-starting and contact friction
-retain their defaults. Voxel face
-filtering preserves concave patch boundaries while removing fully covered seams.
+retain their defaults. Voxel face filtering preserves concave patch boundaries
+while removing fully covered seams. When an awake compound body contacts fixed
+terrain on opposing sides of a local axis, the solver adds up to 0.0001 units
+of clearance to contacts along that axis to prevent friction lock. Each contact
+is capped at 1% of the thinnest dimension of either collider.
 
 The default normalized maximum linear velocity is 400, and `length_unit` remains
 1, so the solver can limit linear speed to 400 units/second after a solver
@@ -240,29 +246,34 @@ Validation of native pointers and bounds does not sandbox arbitrary native calle
 
 ## Platform artifact metadata
 
-The NeoForge mod runs in a named module created after JVM startup. Native access
-cannot be granted to that later module using `--enable-native-access=academy`.
-The build compiles one fixed FFM bridge separately and packages its class bytes as
-`academy/native_physics/FfmPhysicsAccess.bin`. An explicit loader defines only
-that embedded class in an unnamed module, using the mod's public internal
-`PhysicsNativeAccess` interface. No arbitrary class path or external bridge is
-searched. All restricted FFM calls execute inside that bridge.
+For bundled libraries, `System.load` loads a verified private file once per defining class loader.
+Reopening requires the same canonical source path and digest. Closing a wrapper
+destroys its worlds; unloading native code belongs to the JVM. A launcher with a
+restrictive native access policy must permit JNI for the calling module.
 
-JDK 25 permits restricted FFM calls from an unnamed module with a warning, so the
-bundled solver loads without a launcher flag. A deployment that requires the
-strict contract can set `-Dacademy.nativePhysics.requireNativeAccess=true`; the
-bridge then checks its actual module's permission before creating a linker or
-loading the library. Explicit library close destroys owned worlds, closes the
-code arena, then removes the verified private copy. A cleanup failure retains the
-necessary ownership and allows close to be retried; it does not re-enable
-simulation.
+On 26.2, external deployments keep the C ABI v2 bridge for compatibility with
+existing libraries. The bridge opens a verified private copy and releases it
+when the library closes. Set `-Dacademy.nativePhysics.requireNativeAccess=true`
+to require `--enable-native-access=ALL-UNNAMED` for this bridge.
 
-The build target matrix is Windows, Linux and macOS on x86_64/aarch64, reported
-as `windows-*`, `linux-*` and `macos-*`; libraries are `academy_physics.dll`,
-`libacademy_physics.so` and `libacademy_physics.dylib`. Android uses the same
-`.so` naming but additionally requires an NDK-built artifact and a launcher JVM
-that supports FFM; it is not enabled by the first Windows release. The Java
-loader verifies its sidecar before loading the explicit local path:
+Both `x86_64` and `aarch64` are supported by the packaging contract:
+
+| Platform | Rust target | Library |
+| --- | --- | --- |
+| windows | `<arch>-pc-windows-msvc` | `academy_physics.dll` |
+| linux | `<arch>-unknown-linux-gnu` | `libacademy_physics.so` |
+| macos | `<arch>-apple-darwin` | `libacademy_physics.dylib` |
+| android | `<arch>-linux-android` | `libacademy_physics.so` |
+
+Run `:native:testNativePhysicsRust` to test on the host, `:native:buildNativePhysics`
+to build a release, and `:native:prepareNativePhysics` to regenerate its envelope
+and sidecar under `native/build/generated/native-resources/academy/native_physics/<platform>/`.
+Use `-PacademyNativePlatform=android-aarch64` (for example) to cross-build with
+the appropriate Rust target; the Gradle build locates the NDK and configures
+the Cargo linker automatically. Set `-PacademyCargo` to an absolute Cargo
+executable if it is not on PATH, and set `-PacademyCargoOffline=true` to use the
+locked offline cache. The root project depends on the `:native` Java API
+subproject and merges its classes and native resources into the final mod JAR.
 
 ```properties
 format=academy-native-physics-v1
@@ -276,10 +287,11 @@ target=x86_64-pc-windows-msvc
 sourceSha256=<actual-source-manifest-sha256>
 ```
 
-`rustVersion`, `target` and `sourceSha256` are provenance fields; Java requires the
-format, ABI, engine, platform, library filename and actual artifact hash. The
-repository root orchestrates Cargo builds, the generated lockfile, dependency
-license notices and JVM integration probes. No library is downloaded at game
+`sourceSha256` hashes the sorted relative paths (UTF-8 with forward slashes),
+each followed by a NUL byte and the file bytes for `ABI.md`, `Cargo.toml`,
+`Cargo.lock`, `rust-toolchain.toml` and `src/**/*.rs`. Java validates provenance
+fields when supplied in addition to the required format, ABI, engine, platform,
+library filename and actual artifact hash. No library is downloaded at game
 runtime and this foundation does not enable Minecraft physics automatically.
 
 ## Deployment resolution
@@ -296,12 +308,10 @@ this order and never probes class paths or downloads:
    `academy_physics.properties`.
 4. Fixed game-directory layout `academy/native_physics/` beside the installed
    game, holding the same two files with their exact platform names.
-5. The signed in-JAR fallback `academy/native_physics/<platform>/` (a base64
-   `.b64` envelope or the raw library plus the manifest). This is the project's
-   own build, never a Sable artifact.
+5. The in-JAR fallback `academy/native_physics/<platform>/` (a base64
+   `.b64` envelope or the raw library plus the manifest).
 
 A partially configured explicit pair, a broken explicit home, or a mismatched
 external artifact is an explicit failure; the loader never silently replaces an
-explicit selection with the bundled copy. The skill capture entry points also
-call the readiness probe before removing any block, so an unsupported platform or
-invalid artifact fails closed instead of leaving a static projection.
+explicit selection with the bundled copy. Local builds bundle the host platform.
+Use trusted deployment directories: a sidecar digest checks integrity, not origin.

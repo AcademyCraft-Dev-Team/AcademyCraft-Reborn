@@ -20,6 +20,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.StackWalker.StackFrame;
 import java.lang.ref.WeakReference;
@@ -35,9 +36,9 @@ public final class EntityMotionGuard {
             Set.of(StackWalker.Option.RETAIN_CLASS_REFERENCE)
     );
     private static final Map<UUID, Imprisonment> IMPRISONMENTS = new ConcurrentHashMap<>();
-    private static final ThreadLocal<IdentityHashMap<Entity, Integer>> INTERNAL_CORRECTIONS =
+    private static final ThreadLocal<@Nullable IdentityHashMap<Entity, Integer>> INTERNAL_CORRECTIONS =
             new ThreadLocal<>();
-    private static final ThreadLocal<ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
     public static boolean externalReset(Entity entity) {
         if (!protectReset(entity)) return false;
         try {
@@ -82,7 +83,7 @@ public final class EntityMotionGuard {
         return value == 0 && protectReset(entity) ? entity.hurtTime : value;
     }
 
-    private static final ThreadLocal<ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
     private static final Set<String> GUARDED_ENTRY_METHODS = Set.of(
             "move", "setDeltaMovement", "addDeltaMovement", "lerpMotion",
             "teleport", "teleportTo", "teleportRelative", "teleportSetPosition",
@@ -225,7 +226,7 @@ public final class EntityMotionGuard {
             String sourceId,
             long durationTicks,
             double forcedDisplacementThreshold,
-            Consumer<LivingEntity> forcedDisplacementReaction
+            @Nullable Consumer<LivingEntity> forcedDisplacementReaction
     ) {
         if (entity == null || entity.level().isClientSide()
                 || sourceId == null || sourceId.isBlank() || durationTicks <= 0L) {
@@ -357,7 +358,7 @@ public final class EntityMotionGuard {
         }
     }
 
-    public static void runWithMotionSource(Entity source, Runnable action) {
+    public static void runWithMotionSource(@Nullable Entity source, Runnable action) {
         if (source == null || action == null) {
             if (action != null) action.run();
             return;
@@ -460,7 +461,7 @@ public final class EntityMotionGuard {
                 || VectorDeviation.Server.isActive(player));
     }
 
-    public static Entity currentMotionSourceEntity() {
+    public static @Nullable Entity currentMotionSourceEntity() {
         var sources = MOTION_SOURCES.get();
         return sources == null ? null : sources.peek();
     }
@@ -514,7 +515,7 @@ public final class EntityMotionGuard {
         return depths != null && depths.getOrDefault(entity, 0) > 0;
     }
 
-    private static Imprisonment activeState(LivingEntity entity) {
+    private static @Nullable Imprisonment activeState(LivingEntity entity) {
         if (entity.level().isClientSide()) return null;
         var state = IMPRISONMENTS.get(entity.getUUID());
         if (state == null) return null;

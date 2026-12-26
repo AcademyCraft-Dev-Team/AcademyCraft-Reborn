@@ -6,6 +6,7 @@ import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.internal.common.time.ClientBlockEntityTicks;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(value = Level.class, priority = 1900)
 public abstract class MixinLevelTemporalScaling {
     @Unique
-    private static TemporalRuntime.BlockEntityTickHook academy$blockEntityTickHook;
+    private static TemporalRuntime.@Nullable BlockEntityTickHook academy$blockEntityTickHook;
 
     @Redirect(
             method = "tickBlockEntities",

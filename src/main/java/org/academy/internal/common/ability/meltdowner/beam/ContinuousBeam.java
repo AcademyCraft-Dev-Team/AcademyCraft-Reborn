@@ -6,6 +6,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.jspecify.annotations.Nullable;
 
 public final class ContinuousBeam {
     private static final float MAIN_HAND_VISUAL_OFFSET = 0.35f;
@@ -79,7 +80,7 @@ public final class ContinuousBeam {
         return true;
     }
 
-    public static void kill(HighSpeedElectronBeam beam) {
+    public static void kill(@Nullable HighSpeedElectronBeam beam) {
         if (beam != null && !beam.isRemoved()) beam.discard();
     }
 }

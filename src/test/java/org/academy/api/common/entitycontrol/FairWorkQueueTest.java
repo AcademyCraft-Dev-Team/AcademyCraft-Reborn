@@ -15,7 +15,9 @@ class FairWorkQueueTest {
             queue.rotateStart();
             var visitedGroups = new HashSet<Integer>();
             for (int turn = 0; turn < 256; turn++) {
-                int group = queue.next() / 4;
+                var next = queue.next();
+                assertNotNull(next);
+                int group = next / 4;
                 if (visitedGroups.add(group) && visitedGroups.size() <= 8) services[group]++;
             }
         }

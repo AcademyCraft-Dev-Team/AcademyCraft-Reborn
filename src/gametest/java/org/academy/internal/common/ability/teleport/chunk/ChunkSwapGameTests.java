@@ -49,12 +49,14 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLook
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.packet.S2CPacket;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -210,7 +212,7 @@ public final class ChunkSwapGameTests {
             var a = new ChunkPos(PASSENGER_CHUNK_X, CHUNK_A_Z);
             var b = new ChunkPos(PASSENGER_CHUNK_X + 1, CHUNK_A_Z);
             var distant = new ChunkPos(PASSENGER_CHUNK_X + 63, CHUNK_A_Z + 63);
-            var selection = ChunkLeapSelection.of(level.dimension(), List.of(a, b, distant));
+            var selection = Objects.requireNonNull(ChunkLeapSelection.of(level.dimension(), List.of(a, b, distant)));
             var owner = ChunkTicketLeaseManager.preloadOwner(UUID.randomUUID());
             var loading = ChunkTicketLeaseManager.loadSelection(level, owner, selection);
             helper.runAtTickTime(390, () -> ChunkTicketLeaseManager.release(owner));
@@ -234,7 +236,7 @@ public final class ChunkSwapGameTests {
             var from = ChunkLeapRegion.of(level.dimension(), chunkA.getPos(), chunkA.getPos());
             var to = ChunkLeapRegion.of(level.dimension(), chunkB.getPos(), chunkB.getPos());
             var start = Vec3.atBottomCenterOf(ChunkLeapSelection.centreBlock(chunkA.getPos(), level.getMaxY() - 10));
-            var cart = java.util.Objects.requireNonNull(EntityTypes.MINECART.create(level, EntitySpawnReason.COMMAND));
+            var cart = Objects.requireNonNull(EntityTypes.MINECART.create(level, EntitySpawnReason.COMMAND));
             try (var mock = CapturedProgramPlayer.create(level, UUID.randomUUID(), "leap-rider", start)) {
                 var rider = mock.player();
                 cart.setPos(start);
@@ -390,7 +392,7 @@ public final class ChunkSwapGameTests {
             var targetZ = 54;
             var mock = CapturedProgramPlayer.create(source, UUID.randomUUID(), "leap-map", position);
             var player = mock.player();
-            var cow = java.util.Objects.requireNonNull(EntityTypes.COW.create(source, EntitySpawnReason.COMMAND));
+            var cow = Objects.requireNonNull(EntityTypes.COW.create(source, EntitySpawnReason.COMMAND));
             var uuid = cow.getUUID();
             var noProof = UUID.randomUUID();
             var protectedOp = UUID.randomUUID();
@@ -443,8 +445,9 @@ public final class ChunkSwapGameTests {
                             assertEntityResult(helper, results.get(protectedOp), "chunk_leap.reason.blocked");
                             assertEntityResult(helper, results.get(crossDimension), "");
                             var arrived = target.getEntity(uuid);
-                            helper.assertTrue(arrived != null && arrived != cow && source.getEntity(uuid) == null,
-                                    "Only the destination instance should retain the entity UUID");
+                            if (arrived == null || arrived == cow || source.getEntity(uuid) != null) {
+                                throw helper.assertionException(Component.literal("Only the destination instance should retain the entity UUID"));
+                            }
                             helper.assertTrue(arrived.blockPosition().getX() == targetX && arrived.blockPosition().getZ() == targetZ,
                                     "The cow must land at the requested destination column");
                             target.setChunkForced(-1, 3, true);
@@ -459,7 +462,8 @@ public final class ChunkSwapGameTests {
                         })
                         .thenExecute(() -> {
                             assertEntityResult(helper, results.get(sameDimension), "");
-                            helper.assertTrue(target.getEntity(uuid).blockPosition().getX() == targetX - 1,
+                            var current = target.getEntity(uuid);
+                            helper.assertTrue(current != null && current.blockPosition().getX() == targetX - 1,
                                     "Same-dimension travel must move the cow to the new column");
                             ChunkMapViewService.onViewRelease(player, new ChunkLeapPackets.ViewReleasePacket(targetId));
                         })
@@ -477,7 +481,8 @@ public final class ChunkSwapGameTests {
                         .thenExecute(() -> {
                             try {
                                 assertEntityResult(helper, results.get(expired), "chunk_leap.reason.entity_missing");
-                                helper.assertTrue(target.getEntity(uuid).blockPosition().getX() == targetX - 1,
+                                var current = target.getEntity(uuid);
+                                helper.assertTrue(current != null && current.blockPosition().getX() == targetX - 1,
                                         "The expired request must not move the cow");
                             } finally {
                                 cleanup.run();
@@ -562,14 +567,14 @@ public final class ChunkSwapGameTests {
                 var desired = new Vec3(-1.5, 100, -70.5);
                 var safe = org.academy.internal.common.ability.teleport.targeting.TeleportSafety.findSafe(cow, target, desired);
                 helper.assertTrue(safe != null, "The preloaded End must offer a clear test position");
-                arrived = TeleportSync.teleportInstantlyAndResolve(cow, target, safe);
+                arrived = TeleportSync.teleportInstantlyAndResolve(cow, target, Objects.requireNonNull(safe));
                 helper.assertTrue(arrived != null && arrived != cow && arrived.level() == target
                                 && uuid.equals(arrived.getUUID()) && arrived.position().distanceToSqr(safe) < 1.0e-8,
                         "An ordinary entity must arrive in the new level with its original UUID");
                 helper.assertTrue(!TeleportEntityLookup.owns(source, uuid)
                                 && TeleportEntityLookup.near(target, uuid, safe) == arrived,
                         "Cross-dimension travel must leave exactly one live instance");
-                var again = TeleportSync.teleportInstantlyAndResolve(arrived, target, safe.add(0, 2, 0));
+                var again = TeleportSync.teleportInstantlyAndResolve(Objects.requireNonNull(arrived), target, safe.add(0, 2, 0));
                 helper.assertTrue(again == arrived, "Same-dimension travel must retain the admitted instance");
             } finally {
                 if (arrived != null && !arrived.isRemoved()) arrived.discard();
@@ -622,7 +627,7 @@ public final class ChunkSwapGameTests {
                 nether.setBlock(targetMarker, Blocks.GLOWSTONE.defaultBlockState(), 3);
                 var belowBand = sourceMarker.atY(band.minBlockY() - 1);
                 overworld.setBlock(belowBand, Blocks.CHEST.defaultBlockState(), 3);
-                var untouched = (ChestBlockEntity) overworld.getBlockEntity(belowBand);
+                var untouched = (ChestBlockEntity) Objects.requireNonNull(overworld.getBlockEntity(belowBand));
                 untouched.setItem(0, new ItemStack(Items.APPLE, 4));
 
                 var selectedSectionY = sectionY;
@@ -765,12 +770,12 @@ public final class ChunkSwapGameTests {
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Chunk leap swap: " + scenario.name().toLowerCase(Locale.ROOT));
         }
     }

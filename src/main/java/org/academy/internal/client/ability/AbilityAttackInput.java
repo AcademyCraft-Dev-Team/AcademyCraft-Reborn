@@ -10,15 +10,16 @@ import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PlayerLeftClickSwingPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.lang.ref.WeakReference;
 
 /** Logical attack input shared by maintained abilities, independent of melee animations. */
 public final class AbilityAttackInput {
-    private static WeakReference<LocalPlayer> inputPlayer = new WeakReference<>(null);
-    private static InputConstants.Key heldKey;
-    private static InputConstants.Key pendingKey;
+    private static WeakReference<@Nullable LocalPlayer> inputPlayer = new WeakReference<>(null);
+    private static InputConstants.@Nullable Key heldKey;
+    private static InputConstants.@Nullable Key pendingKey;
 
     private AbilityAttackInput() {}
 
@@ -33,6 +34,9 @@ public final class AbilityAttackInput {
     /** Captures the configured gesture before a foreign raw-input handler can consume it. */
     public static void observeInput(Minecraft minecraft, InputConstants.Key key, int action) {
         synchronizePlayer(minecraft);
+        if (action == InputConstants.PRESS || action == InputConstants.RELEASE) {
+            TerminalHud.Companion.releaseWorldAction(key);
+        }
         if (action == InputConstants.RELEASE) {
             if (key.equals(heldKey)) heldKey = null;
             return;
@@ -70,7 +74,8 @@ public final class AbilityAttackInput {
     private static boolean allowed(Minecraft minecraft) {
         var player = minecraft.player;
         if (player == null || minecraft.level == null || minecraft.gameMode == null
-                || minecraft.gui.screen() != null || TerminalHud.Companion.isActive() || minecraft.isPaused()
+                || minecraft.gui.screen() != null || TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
+                || minecraft.isPaused()
                 || !minecraft.mouseHandler.isMouseGrabbed() || !player.isAlive()
                 || player.isSpectator() || player.isUsingItem()
                 || !minecraft.options.keyAttack.isConflictContextAndModifierActive()

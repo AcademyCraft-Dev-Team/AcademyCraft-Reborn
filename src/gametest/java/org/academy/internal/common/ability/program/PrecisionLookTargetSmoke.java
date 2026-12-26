@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.teleport.program.ServerTeleportProgra
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.FACTOR;
 import static org.academy.api.common.ability.program.ProgramValueTypes.FLOAT;
@@ -138,7 +139,8 @@ public final class PrecisionLookTargetSmoke {
                 List.of(new ProgramValue<>(FACTOR, new ProgramFactor.Entity(player.getUUID())))));
         @SuppressWarnings("unchecked")
         var normalQuery = (ProgramNodeExecutor<CommonProgramNodeCatalog.BlockNormalConfiguration>)
-                executor.find(ProgramFactorCatalog.variant(CommonProgramNodeIds.BLOCK_NORMAL));
+                Objects.requireNonNull(executor.find(
+                        Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.BLOCK_NORMAL))));
         var configuration = new CommonProgramNodeCatalog.BlockNormalConfiguration(CommonProgramNodeCatalog.BlockNormalMode.VIEW);
         var normal = normalQuery.execute(context, configuration, inputs).outputs().get("normal");
         check(normal != null && normal.type().equals(VECTOR) && normal.value().equals(new ProgramVector(-1, 0, 0)),
@@ -148,7 +150,8 @@ public final class PrecisionLookTargetSmoke {
         player.setYHeadRot(-45);
         @SuppressWarnings("unchecked")
         var lookDirection = (ProgramNodeExecutor<Object>)
-                executor.find(ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION));
+                Objects.requireNonNull(executor.find(
+                        Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION))));
         var direction = lookDirection.execute(context, null, inputs).outputs().get("direction");
         check(direction != null && direction.type().equals(VECTOR)
                         && direction.value() instanceof ProgramVector value

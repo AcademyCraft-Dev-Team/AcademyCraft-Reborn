@@ -16,6 +16,7 @@ import org.academy.internal.common.structure.BlockStructureSettlementMotion;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -115,8 +116,9 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         for (var cell : cells.entrySet()) {
             var position = cell.getKey();
             var observed = cell.getValue();
-            var chunk = host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
-            if (chunk != observed.chunk || chunk.getBlockState(position) != observed.state
+            var chunk = observed.chunk;
+            if (host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) != chunk
+                    || chunk.getBlockState(position) != observed.state
                     || chunk.getBlockEntities().get(position) != observed.entity) return false;
         }
         for (var other : bodies) {
@@ -202,9 +204,9 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
     }
 
     private final class LoadedView implements BlockGetter {
-        @Override public BlockState getBlockState(BlockPos position) { return read(position).state; }
-        @Override public FluidState getFluidState(BlockPos position) { return read(position).state.getFluidState(); }
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos position) { return read(position).entity; }
+        @Override public @NonNull BlockState getBlockState(@NonNull BlockPos position) { return read(position).state; }
+        @Override public @NonNull FluidState getFluidState(@NonNull BlockPos position) { return read(position).state.getFluidState(); }
+        @Override public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos position) { return read(position).entity; }
         @Override public int getHeight() { return host.getHeight(); }
         @Override public int getMinY() { return host.getMinY(); }
     }

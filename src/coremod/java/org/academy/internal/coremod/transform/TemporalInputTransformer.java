@@ -19,6 +19,15 @@ final class TemporalInputTransformer {
 
     private TemporalInputTransformer() {}
 
+    static boolean cameraField(String owner, String name) {
+        if (!owner.equals(CAMERA)) return false;
+        return switch (name) {
+            case "position", "entity", "xRot", "yRot", "roll", "rotation", "eyeHeight", "eyeHeightOld",
+                    "blockPosition", "forwards", "up", "left", "cullFrustum" -> true;
+            default -> false;
+        };
+    }
+
     static boolean candidate(String name) {
         return !name.startsWith("java/") && !name.startsWith("javax/") && !name.startsWith("jdk/")
                 && !name.startsWith("sun/") && !name.startsWith("org/objectweb/")
@@ -52,6 +61,11 @@ final class TemporalInputTransformer {
                 count += cameraGuard(method);
             for (var instruction : method.instructions.toArray()) {
                 if (!(instruction instanceof FieldInsnNode field) || field.getOpcode() != Opcodes.PUTFIELD) continue;
+                if (cameraField(field.owner, field.name) && Type.getType(field.desc).getSize() == 1
+                        && (!owner.name.equals(CAMERA) || MixinInjectorMetadata.mergedSource(method).isPresent())) {
+                    count += guardCameraField(method, field, owner.name.equals(CAMERA));
+                    continue;
+                }
                 String helper = null, receiver = null;
                 boolean keys = field.name.equals("keyPresses") && field.desc.equals("Lnet/minecraft/world/entity/player/Input;");
                 boolean movement = field.name.equals("moveVector") && field.desc.equals("Lnet/minecraft/world/phys/Vec2;");
@@ -93,6 +107,25 @@ final class TemporalInputTransformer {
         return before != null && before.getOpcode() == Opcodes.POP && before.getPrevious() != null
                 && before.getPrevious().getPrevious() instanceof MethodInsnNode call
                 && call.owner.equals(RUNTIME) && call.name.equals(helper);
+    }
+
+    private static int guardCameraField(MethodNode method, FieldInsnNode field, boolean merged) {
+        if (field.getPrevious() instanceof LabelNode label && label.getPrevious() instanceof JumpInsnNode jump
+                && jump.getOpcode() == Opcodes.GOTO && jump.label == field.getNext()) return 0;
+        var write = new LabelNode();
+        var done = new LabelNode();
+        var code = new InsnList();
+        code.add(new InsnNode(Opcodes.DUP2));
+        code.add(new InsnNode(Opcodes.POP));
+        String guard = merged ? "shouldBlockCameraMutation" : "protectsCamera";
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RUNTIME, guard, "(L" + CAMERA + ";)Z", false));
+        code.add(new JumpInsnNode(Opcodes.IFEQ, write));
+        code.add(new InsnNode(Opcodes.POP2));
+        code.add(new JumpInsnNode(Opcodes.GOTO, done));
+        code.add(write);
+        method.instructions.insertBefore(field, code);
+        method.instructions.insert(field, done);
+        return 1;
     }
 
     private static int cameraGuard(MethodNode method) {

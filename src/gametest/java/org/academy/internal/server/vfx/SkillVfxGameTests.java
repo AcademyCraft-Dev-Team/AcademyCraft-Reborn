@@ -28,6 +28,7 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.KineticShockwave;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.jspecify.annotations.NonNull;
 
 /** Exercises actual entity joins, packet dispatch and retirement on a dedicated game-test server. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -116,7 +117,7 @@ public final class SkillVfxGameTests {
                 throw failure;
             }
         }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Skill VFX replication"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Skill VFX replication"); }
     }
 }

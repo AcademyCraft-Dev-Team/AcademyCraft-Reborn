@@ -11,25 +11,31 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbilityConfigTest {
+    private static AbilityConfig.SkillSettings requiredSkill(AbilityConfig config, String id) {
+        var skill = config.skillSettings(id);
+        assertNotNull(skill, id);
+        return skill;
+    }
+
     @Test
     void miningLevelsRoundTripIndependentlyAndOldSkillsKeepDefaults() {
         var adapter = AbilityConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
         var config = adapter.fromJsonTree(JsonParser.parseString("""
                 {"skills":{"aeromanip":{"laminar_cutter":{"advanced":{"blockDestruction":true}}}}}
                 """));
-        var cutter = config.skillSettings("laminar_cutter").advanced;
+        var cutter = requiredSkill(config, "laminar_cutter").advanced;
         assertEquals(0, cutter.halfChargeMiningLevel);
         assertEquals(3, cutter.miningLevel);
         cutter.halfChargeMiningLevel = 1;
         cutter.miningLevel = 2;
-        assertEquals(3, config.skillSettings("mining_beam").advanced.miningLevel);
-        config.skillSettings("mining_beam").advanced.miningLevel = 0;
-        config.skillSettings("single_high_speed_electron_beam").advanced.miningLevel = 1;
+        assertEquals(3, requiredSkill(config, "mining_beam").advanced.miningLevel);
+        requiredSkill(config, "mining_beam").advanced.miningLevel = 0;
+        requiredSkill(config, "single_high_speed_electron_beam").advanced.miningLevel = 1;
         var restored = adapter.fromJsonTree(adapter.toJsonTree(config));
-        assertEquals(1, restored.skillSettings("laminar_cutter").advanced.halfChargeMiningLevel);
-        assertEquals(2, restored.skillSettings("laminar_cutter").advanced.miningLevel);
-        assertEquals(0, restored.skillSettings("mining_beam").advanced.miningLevel);
-        assertEquals(1, restored.skillSettings("single_high_speed_electron_beam").advanced.miningLevel);
+        assertEquals(1, requiredSkill(restored, "laminar_cutter").advanced.halfChargeMiningLevel);
+        assertEquals(2, requiredSkill(restored, "laminar_cutter").advanced.miningLevel);
+        assertEquals(0, requiredSkill(restored, "mining_beam").advanced.miningLevel);
+        assertEquals(1, requiredSkill(restored, "single_high_speed_electron_beam").advanced.miningLevel);
     }
 
     @Test
@@ -78,7 +84,7 @@ class AbilityConfigTest {
     @Test
     void defaultsSingleBeamAttackDelayToReferenceTiming() {
         var config = AbilityConfig.Action.INSTANCE.getDefault();
-        var settings = config.skillSettings("single_high_speed_electron_beam");
+        var settings = requiredSkill(config, "single_high_speed_electron_beam");
 
         assertEquals(10.0f, settings.floatMap.get("attackDelayTicks"));
     }
@@ -97,9 +103,9 @@ class AbilityConfigTest {
     void aeromanipResourceDefaultsMatchEffectBasedConsumption() {
         var config = AbilityConfig.Action.INSTANCE.getDefault();
 
-        assertEquals(2.0f, config.skillSettings("pneumatic_grasp")
+        assertEquals(2.0f, requiredSkill(config, "pneumatic_grasp")
                 .floatMap.get("compressedAirPerInterval"));
-        assertEquals(8.0f, config.skillSettings("atmosphere_shield")
+        assertEquals(8.0f, requiredSkill(config, "atmosphere_shield")
                 .floatMap.get("compressedAirPerEffect"));
     }
 
@@ -251,9 +257,9 @@ class AbilityConfigTest {
         // Flat entries are regrouped by category and remain resolvable.
         assertNotNull(config.skillSettings("flight"));
         assertNotNull(config.skillSettings("railgun"));
-        assertEquals(2.0f, config.skillSettings("flight")
+        assertEquals(2.0f, requiredSkill(config, "flight")
                 .floatMap.get("compressedAirPerInterval"));
-        assertEquals(1.5f, config.skillSettings("railgun").damageMultiplier);
+        assertEquals(1.5f, requiredSkill(config, "railgun").damageMultiplier);
     }
 
     @Test
@@ -276,7 +282,7 @@ class AbilityConfigTest {
         var adapter = AbilityConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
         var config = adapter.fromJsonTree(JsonParser.parseString(json));
 
-        var settings = config.skillSettings("airflow_jet");
+        var settings = requiredSkill(config, "airflow_jet");
         assertEquals(1.75f, settings.damageMultiplier);
         assertEquals(0.5f, settings.rangeMultiplier);
         assertEquals(2.0f, settings.costMultiplier);

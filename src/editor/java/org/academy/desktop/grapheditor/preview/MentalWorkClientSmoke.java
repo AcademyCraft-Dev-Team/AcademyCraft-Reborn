@@ -70,20 +70,21 @@ public final class MentalWorkClientSmoke {
             }
             return;
         }
-        if (mc.player == null || mc.getSingleplayerServer() == null || configured) return;
+        var server = mc.getSingleplayerServer();
+        if (mc.player == null || server == null || configured) return;
         configured = true;
         mc.options.pauseOnLostFocus = false;
         mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.BLOCKS).set(0.0);
         var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { setup(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
+        server.execute(() -> {
+            try { setup(SmokeClient.requirePlayer(server, id)); }
             catch (Throwable problem) { failure = problem; }
         });
     }
 
     private static void setup(ServerPlayer player) {
         owner = player;
-        var level = player.level().getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD);
+        var level = player.level().getServer().overworld();
         GroupControlRuntime.clear();
         var data = WorkOrderData.get(level.getServer());
         if (Boolean.getBoolean("academy.mentalWorkRequireRecovery")) {
@@ -111,6 +112,7 @@ public final class MentalWorkClientSmoke {
             var workers = new ArrayList<LivingEntity>();
             for (int i = 0; i < 16; i++) {
                 var worker = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+                if (worker == null) throw new IllegalStateException("Cannot create worker " + i + " in group " + group);
                 worker.setPos(group * 16 + 1.5 + i % 4, 204, 1.5 + i / 4);
                 worker.setSilent(true); worker.setInvulnerable(true); worker.addTag("academy_work_smoke"); level.addFreshEntity(worker);
                 MentalControlMemory.remember(player, worker);
@@ -124,6 +126,7 @@ public final class MentalWorkClientSmoke {
         }
         for (int i = 0; i < 4160; i++) {
             var mob = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+            if (mob == null) throw new IllegalStateException("Cannot create background cow " + i);
             mob.setPos(-10 + i % 64 * 1.3, 205, 24 + i / 64 * 1.3);
             mob.setNoAi(true); mob.setNoGravity(true); mob.setSilent(true); mob.setInvulnerable(true);
             mob.addTag("academy_work_smoke"); level.addFreshEntity(mob);

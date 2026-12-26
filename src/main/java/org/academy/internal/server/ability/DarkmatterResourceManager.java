@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.darkmatter.Darkmatter;
 import org.academy.internal.common.ability.darkmatter.network.SyncDarkmatterStatePacket;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.server.world.level.storage.Player;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.Map;
@@ -370,7 +371,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     }
 
     private boolean replaceMatterOccupation(ServerPlayer player, float permanent,
-                                            Skill timedSkill, float timed, int iterationTicks) {
+                                            @Nullable Skill timedSkill, float timed, int iterationTicks) {
         return playerCPManager.replacePermanentOccupationsAndTryOccupation(
                 player.getUUID(), Map.of(Skills.DARKMATTER_GENERATION.get(), Math.max(0.0f, permanent)),
                 timedSkill, Math.max(0.0f, timed), Math.max(0, iterationTicks));
@@ -427,7 +428,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return Math.min(capacity, natural + NATURAL_RECOVERY_PER_SECOND);
     }
 
-    static ConsumptionPlan planConsumption(float naturalMatter, float createdMatter,
+    static @Nullable ConsumptionPlan planConsumption(float naturalMatter, float createdMatter,
                                            float createdCpDebt, float requestedUnits) {
         if (!Float.isFinite(naturalMatter) || !Float.isFinite(createdMatter)
                 || !Float.isFinite(createdCpDebt) || !Float.isFinite(requestedUnits)

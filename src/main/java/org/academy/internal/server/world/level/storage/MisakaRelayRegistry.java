@@ -178,7 +178,7 @@ public final class MisakaRelayRegistry {
         return poweredCountByNetDim.getOrDefault(netDimKey(networkId, dimension), 0) > 0;
     }
 
-    public @Nullable MisakaRelayEntry get(UUID satelliteId) {
+    public @Nullable MisakaRelayEntry get(@Nullable UUID satelliteId) {
         return satelliteId == null ? null : byId.get(satelliteId);
     }
 
@@ -293,7 +293,7 @@ public final class MisakaRelayRegistry {
         power.feed(satelliteId, recoverCrashDebt);
     }
 
-    public void endTick(MinecraftServer server) {
+    public void endTick(@Nullable MinecraftServer server) {
         power.endTick(server);
         if (server != null) {
             MisakaOrbitalStrikeSupport.tickAll(server);
@@ -304,12 +304,12 @@ public final class MisakaRelayRegistry {
      * Arm a forced crash countdown for an active satellite. Fails if already crashing or already armed.
      * Coverage power and laser feed continue until the countdown expires and crash begins.
      */
-    public boolean scheduleForceCrash(MinecraftServer server, UUID satelliteId, int ticks) {
+    public boolean scheduleForceCrash(@Nullable MinecraftServer server, UUID satelliteId, int ticks) {
         return scheduleForceCrash(server, satelliteId, ticks, null);
     }
 
     public boolean scheduleForceCrash(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID satelliteId,
             int ticks,
             @Nullable UUID initiator
@@ -320,7 +320,7 @@ public final class MisakaRelayRegistry {
     /**
      * Cancel a pending forced-crash countdown. Fails once {@link MisakaRelayEntry.Phase#CRASHING} has started.
      */
-    public boolean cancelForceCrash(MinecraftServer server, UUID satelliteId) {
+    public boolean cancelForceCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         return power.cancelForceCrash(server, satelliteId);
     }
 
@@ -337,7 +337,7 @@ public final class MisakaRelayRegistry {
         return lifecycle.launch(server, networkId, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension);
     }
 
-    public boolean retargetNetwork(MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
+    public boolean retargetNetwork(@Nullable MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
         return lifecycle.retargetNetwork(server, satelliteId, newNetworkId);
     }
 
@@ -346,7 +346,7 @@ public final class MisakaRelayRegistry {
      * Coverage network is unchanged; orbit anchor moves to the new tower.
      */
     public boolean rebindLaser(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID satelliteId,
             BlockPos newLaserPos,
             ResourceKey<Level> newLaserDimension
@@ -358,7 +358,7 @@ public final class MisakaRelayRegistry {
      * Launch ascent finished: satellite has reached its scheduled orbit slot.
      * Orbit phase is registry-only — discard any cosmetic launch entity.
      */
-    public void completeLaunch(MinecraftServer server, UUID satelliteId) {
+    public void completeLaunch(@Nullable MinecraftServer server, UUID satelliteId) {
         lifecycle.completeLaunch(server, satelliteId);
     }
 
@@ -366,15 +366,15 @@ public final class MisakaRelayRegistry {
      * Satellite's bound energy laser tower was destroyed: clear laser ownership and drop into the
      * normal unpowered countdown ({@code misakaRelayCrashTicks}). Stay in orbit until rebound or timeout crash.
      */
-    public void unbindLaser(MinecraftServer server, UUID satelliteId) {
+    public void unbindLaser(@Nullable MinecraftServer server, UUID satelliteId) {
         lifecycle.unbindLaser(server, satelliteId);
     }
 
-    public void beginCrash(MinecraftServer server, UUID satelliteId) {
+    public void beginCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         lifecycle.beginCrash(server, satelliteId);
     }
 
-    public void completeCrash(MinecraftServer server, UUID satelliteId) {
+    public void completeCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         MisakaOrbitalStrikeSupport.cancel(server, satelliteId);
         lifecycle.completeCrash(server, satelliteId);
     }
@@ -388,7 +388,7 @@ public final class MisakaRelayRegistry {
         return MisakaOrbitalStrikeSupport.begin(server, satelliteId, target, designator);
     }
 
-    public void onLaserRemoved(MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
+    public void onLaserRemoved(@Nullable MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
         lifecycle.onLaserRemoved(server, laserDim, laserPos);
     }
 

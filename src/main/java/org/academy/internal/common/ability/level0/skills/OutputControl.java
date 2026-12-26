@@ -40,6 +40,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.OutputControlData;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -225,7 +226,7 @@ public final class OutputControl extends Skill {
         return data == null ? Float.NaN : data.getAbilityOutput();
     }
 
-    private static DamageContext currentDamageContext(DamageSource source) {
+    private static @Nullable DamageContext currentDamageContext(DamageSource source) {
         var stack = DAMAGE_CONTEXT.get();
         if (stack.isEmpty()) {
             DAMAGE_CONTEXT.remove();
@@ -242,7 +243,7 @@ public final class OutputControl extends Skill {
         return scaleDamage(healthLoss, output);
     }
 
-    private static OutputControlData enabledData(ServerPlayer player) {
+    private static @Nullable OutputControlData enabledData(ServerPlayer player) {
         var raw = AbilitySystemServer.getSystem(player)
                 .getPlayerData(player.getUUID())
                 .getSkillDataMap()

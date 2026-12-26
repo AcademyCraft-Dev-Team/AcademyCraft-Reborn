@@ -1,10 +1,12 @@
 package org.academy.internal.common.ability.meltdowner.beam;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 public final class ContinuousReflectionSession {
-    private UUID reflectorId;
+    private @Nullable UUID reflectorId;
     private long nextChargeTick = Long.MIN_VALUE;
 
     private static long saturatingAdd(long value, int increment) {
@@ -50,7 +52,7 @@ public final class ContinuousReflectionSession {
         return candidateId != null && candidateId.equals(reflectorId);
     }
 
-    UUID reflectorId() {
+    @Nullable UUID reflectorId() {
         return reflectorId;
     }
 

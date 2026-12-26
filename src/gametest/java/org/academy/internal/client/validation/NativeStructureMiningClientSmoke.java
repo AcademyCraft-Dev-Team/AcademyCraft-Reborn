@@ -58,6 +58,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Actual input/network/render probe, explicitly confined to a fresh disposable world. */
@@ -510,8 +511,11 @@ public final class NativeStructureMiningClientSmoke {
     }
     private static NativeStructureProjectionEntity projection(Minecraft mc) {
         if (reference == null) return null;
-        for (var entity : mc.level.entitiesForRendering()) if (entity instanceof NativeStructureProjectionEntity view
-                && reference.equals(view.viewState().reference())) return view;
+        var level = Objects.requireNonNull(mc.level);
+        for (var entity : level.entitiesForRendering()) {
+            if (entity instanceof NativeStructureProjectionEntity view
+                    && reference.equals(view.viewState().reference())) return view;
+        }
         return null;
     }
     private static BlockPos emptyHostArea(ServerLevel level, BlockPos start) {

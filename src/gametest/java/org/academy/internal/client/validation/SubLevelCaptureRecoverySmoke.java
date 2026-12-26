@@ -35,7 +35,7 @@ final class SubLevelCaptureRecoverySmoke {
         try {
             var journal = journal(server);
             var target = new SubLevelCaptureTarget(server);
-            for (var host : List.of(server.overworld(), Objects.requireNonNull(server.getLevel(Level.NETHER)),
+            for (var host : List.of(Objects.requireNonNull(server.overworld()), Objects.requireNonNull(server.getLevel(Level.NETHER)),
                     Objects.requireNonNull(server.getLevel(Level.END)))) {
                 var runtime = SubLevelServer.runtime(host).orElseThrow();
                 for (boolean committed : new boolean[]{false, true}) {

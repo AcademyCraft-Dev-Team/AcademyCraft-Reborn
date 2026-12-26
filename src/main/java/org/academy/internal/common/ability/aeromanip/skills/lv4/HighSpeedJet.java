@@ -66,6 +66,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -195,7 +196,7 @@ public final class HighSpeedJet extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -308,12 +309,12 @@ public final class HighSpeedJet extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -800,7 +801,7 @@ public final class HighSpeedJet extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, PlacePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, PlacePacket> getPacketType() {
             return PacketTypes.HIGH_SPEED_JET_PLACE.get();
         }
     }
@@ -821,7 +822,7 @@ public final class HighSpeedJet extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
             return PacketTypes.HIGH_SPEED_JET_ACTIVATE.get();
         }
     }

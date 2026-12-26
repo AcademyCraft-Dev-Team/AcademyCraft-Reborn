@@ -8,6 +8,7 @@ import net.minecraft.world.level.Level;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Shapeless application of one configured coating onto exactly one target item.
@@ -28,7 +29,7 @@ public final class DarkmatterCoatingRecipe extends CustomRecipe {
         return result;
     }
 
-    private static Inputs findInputs(CraftingInput input) {
+    private static @Nullable Inputs findInputs(CraftingInput input) {
         var coating = ItemStack.EMPTY;
         var target = ItemStack.EMPTY;
         for (var slot = 0; slot < input.size(); slot++) {

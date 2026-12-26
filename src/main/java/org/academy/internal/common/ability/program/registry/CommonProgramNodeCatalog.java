@@ -23,6 +23,7 @@ import org.academy.internal.common.ability.program.ProgramFactorNodes;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.ProgramSharedVariables;
 import org.academy.internal.common.ability.program.ProgramSamplingNodes;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -72,7 +73,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 
@@ -2117,7 +2118,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
             }
         }
 
-        public boolean matches(String message, boolean ownMessage) {
+        public boolean matches(@Nullable String message, boolean ownMessage) {
             if (message == null || (sender.equals("self") && !ownMessage)
                     || (sender.equals("others") && ownMessage)) return false;
             if (mode.equals("any")) return true;

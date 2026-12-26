@@ -69,7 +69,8 @@ public final class WingFlightClientSmoke {
             }
             return;
         }
-        if (mc.player == null || mc.getSingleplayerServer() == null) return;
+        var server = mc.getSingleplayerServer();
+        if (mc.player == null || server == null) return;
         mc.options.pauseOnLostFocus = false;
         mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
         if (mc.gui.screen() != null) mc.gui.setScreen(null);
@@ -93,8 +94,8 @@ public final class WingFlightClientSmoke {
             WhiteWing.Client.CONFIG.setRemainingMomentum(0);
             PlatinumWing.Client.CONFIG.setRemainingMomentum(0);
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var player = mc.getSingleplayerServer().getPlayerList().getPlayer(id);
+            server.execute(() -> {
+                var player = SmokeClient.requirePlayer(server, id);
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
@@ -133,7 +134,7 @@ public final class WingFlightClientSmoke {
             key(GLFW_KEY_SPACE, true);
         }
         if (stage == 12) {
-            mc.getSingleplayerServer().execute(() -> {
+            server.execute(() -> {
                 stalled = true;
                 try { Thread.sleep(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 resumed = true;

@@ -72,9 +72,9 @@ public final class BlockStructureClientSmoke {
                     sourcePosition = source;
                     require(level.setBlock(source, Blocks.CHEST.defaultBlockState(), QUIET_FLAGS),
                             "Could not place the test chest");
-                    require(level.getBlockEntity(source) instanceof ChestBlockEntity,
-                            "Test chest has no block entity");
-                    var chest = (ChestBlockEntity) level.getBlockEntity(source);
+                    if (!(level.getBlockEntity(source) instanceof ChestBlockEntity chest)) {
+                        throw new IllegalStateException("Block-structure client smoke: Test chest has no block entity");
+                    }
                     chest.setItem(0, new ItemStack(Items.DIAMOND, 7));
                     chest.setChanged();
                     expectedBlockEntityData = chest.saveWithFullMetadata(level.registryAccess());
@@ -148,9 +148,9 @@ public final class BlockStructureClientSmoke {
                 try {
                     var level = server.getLevel(dimension);
                     require(level != null, "Integrated dimension disappeared");
-                    require(level.getEntity(structureId) instanceof BlockStructureEntity,
-                            "Retained server structure disappeared before restoration");
-                    var serverStructure = (BlockStructureEntity) level.getEntity(structureId);
+                    if (!(level.getEntity(structureId) instanceof BlockStructureEntity serverStructure)) {
+                        throw new IllegalStateException("Block-structure client smoke: Retained server structure disappeared before restoration");
+                    }
                     require(level.getBlockState(sourcePosition).is(Blocks.STONE),
                             "Settlement blocker changed unexpectedly");
                     require(level.setBlock(sourcePosition, Blocks.AIR.defaultBlockState(), QUIET_FLAGS),
@@ -159,9 +159,9 @@ public final class BlockStructureClientSmoke {
                     require(restored.succeeded() && restored.affectedBlocks() == 1
                                     && serverStructure.isRemoved(),
                             "Restoration did not complete: " + restored);
-                    require(level.getBlockEntity(sourcePosition) instanceof ChestBlockEntity,
-                            "Restoration did not recreate the chest block entity");
-                    var chest = (ChestBlockEntity) level.getBlockEntity(sourcePosition);
+                    if (!(level.getBlockEntity(sourcePosition) instanceof ChestBlockEntity chest)) {
+                        throw new IllegalStateException("Block-structure client smoke: Restoration did not recreate the chest block entity");
+                    }
                     require(chest.getItem(0).is(Items.DIAMOND) && chest.getItem(0).getCount() == 7,
                             "Restoration lost the seven diamonds");
                     for (var slot = 1; slot < chest.getContainerSize(); slot++) {

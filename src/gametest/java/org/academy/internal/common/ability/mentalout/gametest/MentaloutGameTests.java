@@ -53,11 +53,14 @@ import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargetin
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class MentaloutGameTests {
@@ -298,7 +301,7 @@ public final class MentaloutGameTests {
         if (farm) {
             helper.setBlock(5, 1, 1, Blocks.DIRT);
             helper.setBlock(1, 2, 3, Blocks.CHEST);
-            var chest = (Container) helper.getLevel().getBlockEntity(supply);
+            var chest = (Container) Objects.requireNonNull(helper.getLevel().getBlockEntity(supply));
             chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 16));
         } else {
             helper.setBlock(5, 2, 1, Blocks.STONE);
@@ -316,7 +319,7 @@ public final class MentaloutGameTests {
                     id + (farm ? " did not plant wheat: " : " did not mine stone: ") + block);
             GroupControlRuntime.cancelWork(helper.getLevel().getServer(), controller.getUUID(), Set.of(worker.getUUID()));
             if (farm) {
-                var chest = (Container) helper.getLevel().getBlockEntity(supply);
+                var chest = (Container) Objects.requireNonNull(helper.getLevel().getBlockEntity(supply));
                 helper.assertValueEqual(chest.countItem(Items.WHEAT_SEEDS)
                         + controller.getInventory().countItem(Items.WHEAT_SEEDS), 15, "Exactly one seed");
             } else {
@@ -557,7 +560,7 @@ public final class MentaloutGameTests {
                         helper.assertTrue(result.status() == GroupControlNavigation.Status.READY,
                                 "Reachable work position failed: " + result.status() + " worker=" + i
                                         + " pos=" + workers.get(i).position() + " grounded=" + workers.get(i).onGround());
-                        helper.assertTrue(GroupControlNavigation.takePreparedPath(workers.get(i), result.position()) == result.path(),
+                        helper.assertTrue(GroupControlNavigation.takePreparedPath(workers.get(i), Objects.requireNonNull(result.position())) == result.path(),
                                 "Standing-position path must be reused by its worker");
                         helper.assertTrue(GroupControlNavigation.takePreparedPath(workers.get(i), result.position()) == null,
                                 "Mutable path must be transferred exactly once");
@@ -653,7 +656,7 @@ public final class MentaloutGameTests {
                 var supplyPos = helper.absolutePos(new BlockPos(1, 2, 2));
                 helper.setBlock(3, 1, 1, Blocks.DIRT);
                 helper.setBlock(1, 2, 2, Blocks.CHEST);
-                var chest = (Container) helper.getLevel().getBlockEntity(supplyPos);
+                var chest = (Container) Objects.requireNonNull(helper.getLevel().getBlockEntity(supplyPos));
                 chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 16));
                 var settings = new WorkSettings(WorkSettings.Mode.FARMING, true, false, true, false,
                         List.of("minecraft:wheat"), Optional.of(supplyPos), Optional.empty());
@@ -813,8 +816,8 @@ public final class MentaloutGameTests {
                 var controller = createController(helper);
                 var worker = helper.spawn(EntityTypes.ZOMBIE, 2, 2, 1);
                 for (var slot : EquipmentSlot.values()) worker.setItemSlot(slot, ItemStack.EMPTY);
-                var armor = worker.getAttribute(Attributes.ARMOR);
-                var attack = worker.getAttribute(Attributes.ATTACK_DAMAGE);
+                var armor = requireAttribute(worker, Attributes.ARMOR);
+                var attack = requireAttribute(worker, Attributes.ATTACK_DAMAGE);
                 var armorBefore = armor.getValue();
                 var attackBefore = attack.getValue();
                 var cell = helper.absolutePos(new BlockPos(3, 2, 1));
@@ -830,7 +833,9 @@ public final class MentaloutGameTests {
                     worker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
                 });
                 helper.runAtTickTime(25, () -> {
-                    helper.assertValueEqual(armor.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_armor")).amount(),
+                    var armorModifier = armor.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_armor"));
+                    if (armorModifier == null) throw helper.assertionException(Component.literal("Missing virtual armor modifier"));
+                    helper.assertValueEqual(armorModifier.amount(),
                             9.0, "An occupied armor slot must not receive virtual armor");
                     helper.assertTrue(attack.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_weapon")) == null,
                             "Real equipment must replace the virtual weapon bonus");
@@ -1264,8 +1269,9 @@ public final class MentaloutGameTests {
                 helper.runAtTickTime(10L, () -> {
                     helper.assertTrue(zombie.getTarget() == null,
                             "Path control retained the vanilla villager target");
-                    var attackTarget = zombie.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-                    helper.assertTrue(attackTarget == null || attackTarget.isEmpty(),
+                    var attackTarget = Objects.requireNonNullElse(
+                            zombie.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET), Optional.empty());
+                    helper.assertTrue(attackTarget.isEmpty(),
                             "Path control retained a vanilla ATTACK_TARGET memory");
                 });
                 helper.runAtTickTime(150L, () -> {
@@ -1389,8 +1395,8 @@ public final class MentaloutGameTests {
                             + ", path=" + path + ", canReach="
                             + (path == null ? null : path.canReach()));
                     helper.assertValueEqual(
-                            handle.failureReason().orElse(null),
-                            ControlFailureReason.UNREACHABLE_DESTINATION,
+                            handle.failureReason(),
+                            Optional.of(ControlFailureReason.UNREACHABLE_DESTINATION),
                             "Unreachable path failure reason"
                     );
                     finish(helper, controller, handle);

@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceOwnership;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -57,7 +58,7 @@ public final class TransferDeviceOwnerPacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, TransferDeviceOwnerPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, TransferDeviceOwnerPacket> getPacketType() {
         return PacketTypes.TRANSFER_DEVICE_OWNER.get();
     }
 

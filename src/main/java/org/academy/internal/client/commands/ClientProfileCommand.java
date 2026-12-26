@@ -13,6 +13,7 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.api.common.profiler.ProfileDump;
 import org.academy.internal.client.render.vfx.SkillVfxClient;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -93,7 +94,7 @@ public final class ClientProfileCommand {
         return 1;
     }
 
-    private static int zones(CommandContext<CommandSourceStack> ctx, String thread, int depth) {
+    private static int zones(CommandContext<CommandSourceStack> ctx, @Nullable String thread, int depth) {
         send(ctx, ProfileDump.zonesText(AcademyProfiler.snapshot(), thread, depth));
         return 1;
     }

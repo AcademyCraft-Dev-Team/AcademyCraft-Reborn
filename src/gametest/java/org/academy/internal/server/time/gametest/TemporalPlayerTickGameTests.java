@@ -46,12 +46,15 @@ import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.time.TemporalRuntime;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** End-to-end pause, slowdown, acceleration and rollback coverage for players. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -140,7 +143,9 @@ public final class TemporalPlayerTickGameTests {
             if (outbound instanceof ClientboundPlayerPositionPacket packet) teleport = packet;
             io.netty.util.ReferenceCountUtil.release(outbound);
         }
-        helper.assertTrue(teleport != null, "Test player did not receive a teleport packet");
+        if (teleport == null) {
+            throw helper.assertionException(Component.literal("Test player did not receive a teleport packet"));
+        }
         player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleport.id()));
         player.setNoGravity(true);
         return player;
@@ -370,7 +375,7 @@ public final class TemporalPlayerTickGameTests {
         private void beginMindDestruction() {
             PvpSetting.trySetPvpEnabled(controlled, true);
             PvpSetting.trySetPvpEnabled(reference, true);
-            controlled.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            requireAttribute(controlled, Attributes.MAX_HEALTH).setBaseValue(1000);
             controlled.setHealth(1000);
             try {
                 var start = MindDestruction.class
@@ -458,17 +463,17 @@ public final class TemporalPlayerTickGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runPlayerTickTest(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Temporal player tick scaling"
                     .toLowerCase(Locale.ROOT));
         }

@@ -260,7 +260,7 @@ public final class StructureProgramOrientationSmoke {
         key = new ServerProgramScheduler.SessionKey(player.getUUID(), category, UUID.randomUUID(), 0);
         transaction = ProgramActionTransaction.sequential();
         var frame = new ProgramExecutionFrame(transaction, runtime, null, player.level()::getGameTime);
-        check(ServerProgramScheduler.start(server, key, compiled.program(),
+        check(ServerProgramScheduler.start(server, key, Objects.requireNonNull(compiled.program()),
                 id -> observe(id, definition.executors().find(id)), frame, 1_000, 800,
                 (_, result) -> {
                     termination = result;
@@ -607,7 +607,8 @@ public final class StructureProgramOrientationSmoke {
 
     private static Identifier action(String action) { return AcademyCraft.academy("program/" + category.getPath() + "/action/structure/" + action); }
     private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, JsonObject config) {
-        return new ProgramGraph.Node(id, type, definition.nodeLookup().find(type).schemaVersion(), config);
+        var nodeType = Objects.requireNonNull(definition.nodeLookup().find(type), "Missing graph node type");
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), config);
     }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));

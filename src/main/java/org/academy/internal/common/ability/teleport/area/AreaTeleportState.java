@@ -8,6 +8,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.UUID;
@@ -32,13 +33,13 @@ public final class AreaTeleportState {
         state.swap = false;
     }
 
-    public static Region complete(UUID player, ResourceKey<Level> dimension, BlockPos second) {
+    public static @Nullable Region complete(UUID player, ResourceKey<Level> dimension, BlockPos second) {
         return complete(player, dimension, second, MAX_REGION_SIZE);
     }
 
-    public static Region complete(UUID player, ResourceKey<Level> dimension, BlockPos second, int maxAxis) {
+    public static @Nullable Region complete(UUID player, ResourceKey<Level> dimension, BlockPos second, int maxAxis) {
         var state = STATES.get(player);
-        if (state == null || state.pending == null || !state.dimension.equals(dimension)) return null;
+        if (state == null || state.pending == null || state.dimension == null || !state.dimension.equals(dimension)) return null;
         state.selected = clamp(dimension, state.pending, second, Math.clamp(maxAxis, 1, MAX_REGION_SIZE));
         state.pending = null;
         return state.selected;
@@ -78,12 +79,12 @@ public final class AreaTeleportState {
         return new Snapshot(state.dimension, state.pending, state.selected, destinationRegion(state));
     }
 
-    public static Region selected(UUID player) {
+    public static @Nullable Region selected(UUID player) {
         var state = STATES.get(player);
         return state == null ? null : state.selected;
     }
 
-    public static Region destination(UUID player) {
+    public static @Nullable Region destination(UUID player) {
         var state = STATES.get(player);
         return state == null ? null : destinationRegion(state);
     }
@@ -97,7 +98,7 @@ public final class AreaTeleportState {
         STATES.remove(player);
     }
 
-    private static Region destinationRegion(State state) {
+    private static @Nullable Region destinationRegion(State state) {
         if (state.selected == null || state.destination == null || state.destinationDimension == null) return null;
         var source = state.selected;
         var swapAxes = state.transform == Transform.ROTATE_90 || state.transform == Transform.ROTATE_270;
@@ -154,7 +155,7 @@ public final class AreaTeleportState {
         }
     }
 
-    public record Snapshot(ResourceKey<Level> dimension, BlockPos pending, Region selected, Region destination) {
+    public record Snapshot(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pending, @Nullable Region selected, @Nullable Region destination) {
     }
 
     public enum Transform {
@@ -186,11 +187,11 @@ public final class AreaTeleportState {
     }
 
     private static final class State {
-        private ResourceKey<Level> dimension;
-        private BlockPos pending;
-        private Region selected;
-        private ResourceKey<Level> destinationDimension;
-        private BlockPos destination;
+        private @Nullable ResourceKey<Level> dimension;
+        private @Nullable BlockPos pending;
+        private @Nullable Region selected;
+        private @Nullable ResourceKey<Level> destinationDimension;
+        private @Nullable BlockPos destination;
         private Transform transform = Transform.IDENTITY;
         private boolean swap;
     }

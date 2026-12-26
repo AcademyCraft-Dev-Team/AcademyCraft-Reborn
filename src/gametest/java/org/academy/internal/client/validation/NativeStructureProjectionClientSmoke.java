@@ -57,6 +57,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -430,7 +431,7 @@ public final class NativeStructureProjectionClientSmoke {
 
     private static NativeStructureProjectionEntity findProjection(Minecraft minecraft) {
         NativeStructureProjectionEntity result = null;
-        for (var entity : minecraft.level.entitiesForRendering()) {
+        for (var entity : Objects.requireNonNull(minecraft.level).entitiesForRendering()) {
             if (entity instanceof NativeStructureProjectionEntity projection
                     && reference.equals(projection.viewState().reference())) {
                 require(result == null, "One structure must never have two client projection entities");

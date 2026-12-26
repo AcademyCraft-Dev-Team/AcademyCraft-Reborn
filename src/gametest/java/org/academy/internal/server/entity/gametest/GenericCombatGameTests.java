@@ -36,9 +36,11 @@ import org.academy.api.server.entity.AnalyzedShieldPools;
 import org.academy.api.server.entity.ShieldSuppressionLease;
 import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileCollisionPolicy;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Real transformed-data and collision-path checks shared by GameTest and the graphical client. */
@@ -79,8 +81,8 @@ public final class GenericCombatGameTests {
             hydra.setPos(Vec3.atBottomCenterOf(origin).add(-20, 8, 0));
             level.addFreshEntity(hydra);
             try {
-                verifyPair(level, origin, (Projectile) mortarType.create(level, EntitySpawnReason.COMMAND),
-                        (Projectile) mortarType.create(level, EntitySpawnReason.COMMAND), hydra);
+                verifyPair(level, origin, (Projectile) Objects.requireNonNull(mortarType.create(level, EntitySpawnReason.COMMAND)),
+                        (Projectile) Objects.requireNonNull(mortarType.create(level, EntitySpawnReason.COMMAND)), hydra);
                 AcademyCraft.LOGGER.info("GENERIC_COMBAT_HYDRA_PASSED owner={} mortar={}",
                         hydra.getClass().getName(), mortarType);
             } finally { hydra.discard(); }
@@ -186,24 +188,24 @@ public final class GenericCombatGameTests {
         void store(float value) { entityData.set(RESOURCE, value); }
         @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { builder.define(RESOURCE, 100f); }
         @Override public void tick() { if (remaining() <= 0) discard(); }
-        @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        @Override public boolean hurtServer(@NonNull ServerLevel level, @NonNull DamageSource source, float damage) {
             store(remaining() - damage);
             return true;
         }
-        @Override protected void readAdditionalSaveData(ValueInput input) {}
-        @Override protected void addAdditionalSaveData(ValueOutput output) {}
+        @Override protected void readAdditionalSaveData(@NonNull ValueInput input) {}
+        @Override protected void addAdditionalSaveData(@NonNull ValueOutput output) {}
     }
 
     private static final class UnsafeProjectile extends ThrowableProjectile {
         UnsafeProjectile(Level level) { super(EntityTypes.SNOWBALL, level); }
-        @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-        @Override protected void readAdditionalSaveData(ValueInput input) {}
-        @Override protected void addAdditionalSaveData(ValueOutput output) {}
+        @Override protected void defineSynchedData(SynchedEntityData.@NonNull Builder builder) {}
+        @Override protected void readAdditionalSaveData(@NonNull ValueInput input) {}
+        @Override protected void addAdditionalSaveData(@NonNull ValueOutput output) {}
         @Override public boolean isPickable() { return true; }
-        @Override protected boolean canHitEntity(Entity candidate) {
+        @Override protected boolean canHitEntity(@NonNull Entity candidate) {
             return candidate != getOwner() && candidate.isPickable();
         }
-        @Override protected void onHitEntity(EntityHitResult hit) {
+        @Override protected void onHitEntity(@NonNull EntityHitResult hit) {
             if (getOwner() != null && hit.getEntity() instanceof UnsafeProjectile peer) {
                 check(peer.getOwner().is(getOwner()), "Fixture deliberately reproduces the owner dereference");
             }
@@ -217,7 +219,7 @@ public final class GenericCombatGameTests {
             verify(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), Boolean.getBoolean("academy.requireHydraRegression"));
             helper.succeed();
         }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Generic shield and projectile regression"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Generic shield and projectile regression"); }
     }
 }

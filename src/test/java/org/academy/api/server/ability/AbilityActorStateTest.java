@@ -22,6 +22,7 @@ class AbilityActorStateTest {
     void timedOccupationExpiresAndMaintenanceCannotBeRecoveredAsFreeCp() {
         var account = new AbilityCpAccount(100);
         var maintenance = account.reserve(10, -1);
+        assertNotNull(maintenance);
         assertNotNull(account.reserve(80, 2));
         assertNull(account.reserve(11, 2));
         assertEquals(10, account.current());
@@ -81,6 +82,8 @@ class AbilityActorStateTest {
         var saved = MisakaSisterRecord.CODEC.encodeStart(JsonOps.INSTANCE, record).getOrThrow();
         var loaded = MisakaSisterRecord.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
         assertEquals(record.misakaUuid, loaded.misakaUuid);
-        assertEquals(70, loaded.ability.cp().current());
+        var ability = loaded.ability;
+        assertNotNull(ability);
+        assertEquals(70, ability.cp().current());
     }
 }

@@ -25,9 +25,11 @@ import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
+import org.jspecify.annotations.NonNull;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -168,16 +170,17 @@ public final class TemporalLifecycleGameTests {
             helper.assertTrue(reward.isRemoved() && level.getEntity(unrelated.getUUID()) == unrelated,
                     "Death rollback did not distinguish the original and unrelated XP awards");
             timeline.resume();
-            helper.assertTrue(TemporalApi.get(revived).effectiveScale(revived, TemporalChannel.ENTITY) == 1,
+            helper.assertTrue(TemporalApi.get(Objects.requireNonNull(revived)).effectiveScale(revived, TemporalChannel.ENTITY) == 1,
                     "Restored entity retained the timeline freeze");
             revived.setPos(start.add(0, 0, 1));
         }
 
         private void startRegion() {
             var revived = level.getEntity(victim.getUUID());
-            helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.PAUSED
-                    && revived != null && revived.position().distanceToSqr(start) < 1e-8,
-                    "The new numeric entity ID broke the recording branch");
+            if (timeline.mode() != TemporalTimeline.Mode.PAUSED
+                    || revived == null || !(revived.position().distanceToSqr(start) < 1e-8)) {
+                throw helper.assertionException(Component.literal("The new numeric entity ID broke the recording branch"));
+            }
             timeline.close();
             revived.discard();
             victim = spawn(1, 1, false);
@@ -224,8 +227,8 @@ public final class TemporalLifecycleGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).run(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal entity lifecycle"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).run(); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Temporal entity lifecycle"); }
     }
 }

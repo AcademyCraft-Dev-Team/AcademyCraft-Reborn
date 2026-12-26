@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.NonNull;
 
 import java.util.HashMap;
 import java.util.List;
@@ -122,7 +123,7 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public ProgramNodeType<?> find(@NonNull Identifier id) {
         return types.get(id);
     }
 
@@ -567,7 +568,7 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
             ProgramNodeScope scope
     ) implements ProgramNodeType<C> {
         @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
+        @Override public @NonNull ProgramNodeSchema schema(@NonNull C configuration) { return schemas.apply(configuration); }
     }
 
     private record FixedNodeType<C>(
@@ -583,7 +584,7 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schema;
         }
 

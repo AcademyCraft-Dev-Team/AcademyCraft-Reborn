@@ -6,13 +6,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerLevel;
+import org.jspecify.annotations.Nullable;
 
 public final class VectorProjectileRedirects {
     private static final String ORIGINAL_OWNER_PICKUP_TAG =
@@ -118,7 +118,7 @@ public final class VectorProjectileRedirects {
         return fingerprint(projectile, originalOwnerId, (LivingEntity) redirector);
     }
 
-    static long fingerprint(Projectile projectile, UUID originalOwnerId, LivingEntity redirector) {
+    static long fingerprint(Projectile projectile, @Nullable UUID originalOwnerId, LivingEntity redirector) {
         var value = projectile.level().getGameTime();
         value = 31L * value + projectile.getId();
         value = 31L * value + redirector.getUUID().hashCode();

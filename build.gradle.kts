@@ -26,6 +26,12 @@ val clientZgc = providers.gradleProperty("academyClientZgc").map { it.toBooleanS
     .getOrElse(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
 val modId = project.property("mod_id").toString()
 
+evaluationDependsOn(":native")
+val nativeMainOutput = project(":native").extensions.getByType<SourceSetContainer>().main.get().output
+tasks.named<Jar>("jar") {
+    from(nativeMainOutput)
+}
+
 val renderDocVersion = libs.versions.renderdoc.get()
 val renderNurseVersion = libs.versions.rendernurse.get()
 val renderNurseJar = layout.buildDirectory.file("renderdoc/render-nurse/render-nurse.jar")
@@ -214,7 +220,6 @@ repositories {
         content {
             includeGroup("org.academy")
             includeGroup("net.neoforged")
-            includeGroup("lovely.cane.jmsdfgen")
         }
     }
     maven {
@@ -460,6 +465,8 @@ fun DependencyHandler.dev(
 dependencies {
     jarJar(files(coremodJar))
     runtimeOnly(files(coremodJar))
+    implementation(project(":native"))
+    testImplementation(testFixtures(project(":native")))
     implementation(libs.kotlinforforge)
     implementation(libs.geckolib)
     interfaceInjectionData(libs.geckolib)
@@ -477,12 +484,9 @@ dependencies {
 
     apiAndJarJar(libs.misaka)
 
-    apiAndJarJar(libs.jmsdfgen.core)
-    apiAndJarJar(libs.jmsdfgen.ext)
-
-    testImplementation(platform("org.junit:junit-bom:5.10.2"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
     // BatchProcessor tests allocate native vertex buffers without launching Minecraft.
     val lwjglNativeOs = when {
         System.getProperty("os.name").lowercase().contains("win") -> "windows"
@@ -496,9 +500,9 @@ dependencies {
     }
     testRuntimeOnly("org.lwjgl:lwjgl::natives-$lwjglNativeOs$lwjglNativeArch")
 
-    "editorTestImplementation"(platform("org.junit:junit-bom:5.10.2"))
-    "editorTestImplementation"("org.junit.jupiter:junit-jupiter")
-    "editorTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    "editorTestImplementation"(platform(libs.junit.bom))
+    "editorTestImplementation"(libs.junit.jupiter)
+    "editorTestRuntimeOnly"(libs.junit.platform.launcher)
 
     implAndJarJar(libs.jflac)
     implAndJarJar(libs.jlayer)
@@ -592,8 +596,31 @@ tasks.check {
     dependsOn(editorTest)
 }
 
-// Build and package the native physics library for the target platform.
-apply(from = "gradle/native-physics.gradle")
+val nativePhysicsTests = sourceSets.create("nativePhysicsTest") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+
+dependencies {
+    "nativePhysicsTestImplementation"(project(":native"))
+    "nativePhysicsTestImplementation"(platform(libs.junit.bom))
+    "nativePhysicsTestImplementation"(libs.junit.jupiter)
+    "nativePhysicsTestRuntimeOnly"(libs.junit.platform.launcher)
+}
+
+tasks.register<Test>("nativePhysicsTest") {
+    group = "verification"
+    dependsOn(":native:check")
+    testClassesDirs = nativePhysicsTests.output.classesDirs
+    classpath = nativePhysicsTests.runtimeClasspath
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    providers.gradleProperty("academyNativePhysicsLibrary").orNull?.let {
+        systemProperty("academy.nativePhysics.library", it)
+    }
+    providers.gradleProperty("academyNativePhysicsManifest").orNull?.let {
+        systemProperty("academy.nativePhysics.manifest", it)
+    }
+}
 
 // Verify core AcademyCraft stays free of Sable reflection, mixins, and external dependencies.
 apply(from = "gradle/sable-compat.gradle")

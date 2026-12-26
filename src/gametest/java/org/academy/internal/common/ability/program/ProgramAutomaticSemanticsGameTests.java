@@ -22,6 +22,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 
@@ -51,9 +52,9 @@ public final class ProgramAutomaticSemanticsGameTests {
         private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 TestData.CODEC.forGetter(Instance::info)).apply(instance, Instance::new));
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Precision automatic semantics"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Precision automatic semantics"); }
     }
 
     private static final class Peer implements AutoCloseable {

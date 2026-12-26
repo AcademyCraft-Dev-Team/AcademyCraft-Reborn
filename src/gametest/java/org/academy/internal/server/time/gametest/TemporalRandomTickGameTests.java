@@ -28,11 +28,13 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /** End-to-end validation for spatial random-tick pause and resume. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -185,7 +187,7 @@ public final class TemporalRandomTickGameTests {
                 "Dimension scale did not affect its target dimension"
         );
         helper.assertValueEqual(
-                temporal.effectiveScale(nether, TemporalChannel.ENTITY),
+                temporal.effectiveScale(Objects.requireNonNull(nether), TemporalChannel.ENTITY),
                 1.0D,
                 "Dimension scale leaked into another dimension"
         );
@@ -377,17 +379,17 @@ public final class TemporalRandomTickGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runRandomTickPauseTest(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Temporal random tick sphere pause");
         }
     }

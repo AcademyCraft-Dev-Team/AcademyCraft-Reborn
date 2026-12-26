@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureHandle;
@@ -238,10 +237,16 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
 
     @Override
     public StructureWriteResult clearData(StructureRef target, BlockPos local, StructureBlockData expected) {
-        if (!readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isPresent()) return StructureWriteResult.CONFLICT;
         var runtime = runtime(target);
-        var body = runtime.get(new SubLevelId(target.id())).orElseThrow();
-        StructureCellPayload.write(runtime.storage().level(), runtime.storage().worldPosition(body.plot(), local),
+        var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
+        if (body == null || !inside(body, local)) return StructureWriteResult.CONFLICT;
+        var plot = body.plot();
+        var storage = runtime.storage();
+        var pos = storage.worldPosition(plot, local);
+        var current = StructureCellPayload.read(storage.level(), pos);
+        if (!current.equals(StructureCellPayload.normalize(expected)) || runtime(target) != runtime
+                || runtime.get(body.id()).orElse(null) != body || !body.plot().equals(plot)) return StructureWriteResult.CONFLICT;
+        StructureCellPayload.write(storage.level(), pos,
                 new StructureBlockData(Blocks.AIR.defaultBlockState()), SubLevelCaptureService.TRANSACTION_FLAGS);
         return StructureWriteResult.APPLIED;
     }
@@ -342,7 +347,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
 
     @Override public Identifier backendId() { return SubLevelStructureRefs.BACKEND; }
 
-    private SubLevelRuntime runtime(StructureRef target) {
+    private @Nullable SubLevelRuntime runtime(StructureRef target) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel capture requires the server thread");
         if (!SubLevelStructureRefs.isSubLevel(target)) return null;
         return SubLevelServer.runtime(server, new SubLevelId(target.id()))

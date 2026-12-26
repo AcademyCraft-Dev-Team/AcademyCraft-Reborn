@@ -39,9 +39,11 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.player;
 
@@ -95,7 +97,7 @@ public final class VectorHealthCoremodGameTests {
         data.setAcademyMaxCp(1000);
         data.getCpData().setMaxCP(1000);
         data.getCpData().setAvailableCP(1000);
-        player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        requireAttribute(player, Attributes.MAX_HEALTH).setBaseValue(40);
         player.setHealth(20);
         player.invulnerableTime = 5;
 
@@ -335,7 +337,7 @@ public final class VectorHealthCoremodGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             var subject = player(helper, 4);
             try {
                 VectorHealthCoremodGameTests.run(helper, subject);
@@ -348,12 +350,12 @@ public final class VectorHealthCoremodGameTests {
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("NeoForge coremod player health protection");
         }
     }

@@ -178,7 +178,7 @@ public final class ProgramProjectionIndex {
         return Entity.class;
     }
 
-    static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
+    public static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
                         Class<?> type, java.util.function.Predicate<Entity> acceptMore) {
         if (!ProgramSpacePolicy.canProject(actor)) return;
         var group = group(type);

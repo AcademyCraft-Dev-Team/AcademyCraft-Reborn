@@ -7,6 +7,7 @@ import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 
@@ -28,9 +29,9 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
         throw new UnsupportedOperationException("Directional darkmatter construction is unavailable");
     }
 
-    Object caster();
+    @NonNull Object caster();
 
-    Optional<Object> lookTarget();
+    @NonNull Optional<Object> lookTarget();
 
     PhaseState phaseState();
 

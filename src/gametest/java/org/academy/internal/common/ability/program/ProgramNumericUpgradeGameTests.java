@@ -37,6 +37,7 @@ import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDe
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -169,8 +170,8 @@ public final class ProgramNumericUpgradeGameTests {
     private static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { ProgramNumericUpgradeGameTests.start(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Numeric upgrade actual paid-action equivalence"); }
+        @Override public void run(@NonNull GameTestHelper helper) { ProgramNumericUpgradeGameTests.start(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Numeric upgrade actual paid-action equivalence"); }
     }
 }

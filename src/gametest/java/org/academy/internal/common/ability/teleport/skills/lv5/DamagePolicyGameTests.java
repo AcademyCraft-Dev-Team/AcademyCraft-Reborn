@@ -47,11 +47,14 @@ import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Runs with the live NeoForge event bus and applied damage mixins. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -105,7 +108,7 @@ public final class DamagePolicyGameTests {
                 for (var purePercentage : List.of(false, true)) {
                     var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
                     target.setNoAi(true);
-                    target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+                    requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(1000.0);
                     target.setHealth(1000.0f);
                     targetId = target.getUUID();
                     var source = SkillDamageSource.of(player, Skills.ELECTRICAL_CONTACT.get(), type);
@@ -128,7 +131,7 @@ public final class DamagePolicyGameTests {
             targetId = null;
             verifyChestItem(helper, player);
             verifyCategoryEffects(helper, player);
-            var resistance = player.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
+            var resistance = requireAttribute(player, PlayerAttributes.TRUE_RESISTANCE);
             resistance.setBaseValue(1.0);
             Flashing.Server.beginDashInvulnerability(player);
             helper.assertTrue(resistance.getValue() == 8.0, "Dash must immediately provide 8 true resistance");
@@ -154,7 +157,9 @@ public final class DamagePolicyGameTests {
             var handler = Class.forName("com.ytgld.chest_item.Handler");
             var inventory = (Container) handler
                     .getMethod("getItem", Player.class).invoke(null, player);
-            helper.assertTrue(inventory != null, "Chest Item must attach its actual player inventory");
+            if (inventory == null) {
+                throw helper.assertionException(Component.literal("Chest Item must attach its actual player inventory"));
+            }
             inventory.setItem(0, BuiltInRegistries.ITEM
                     .getValue(Identifier.parse("chest_item:stronger_stone")).getDefaultInstance());
             inventory.setItem(1, BuiltInRegistries.ITEM
@@ -167,7 +172,7 @@ public final class DamagePolicyGameTests {
                     DamageTypes.SPACE_DAMAGE, DamageTypes.MENTAL_DAMAGE, DamageTypes.VEC, DamageTypes.CTA)) {
                 var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
                 target.setNoAi(true);
-                target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+                requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(1000.0);
                 target.setHealth(1000.0f);
                 player.snapTo(target.getX() - 2, target.getY(), target.getZ(), 0, 0);
                 var source = SkillDamageSource.of(player, Skills.ELECTRICAL_CONTACT.get(), type);
@@ -192,7 +197,7 @@ public final class DamagePolicyGameTests {
         var level = helper.getLevel();
         var electric = helper.spawn(EntityTypes.COW, 3, 2, 5);
         electric.setNoAi(true);
-        electric.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        requireAttribute(electric, Attributes.MAX_HEALTH).setBaseValue(1000);
         electric.setHealth(1000);
         var arc = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
         for (var hit = 0; hit < 4; hit++) {
@@ -236,7 +241,7 @@ public final class DamagePolicyGameTests {
         electric.discard();
 
         var blocked = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        blocked.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(100);
+        requireAttribute(blocked, Attributes.MAX_ABSORPTION).setBaseValue(100);
         blocked.setAbsorptionAmount(100);
         blocked.hurtServer(level, arc, 5);
         helper.assertTrue(AbilityHitEffects.electricalCharge(blocked) == 0,
@@ -244,7 +249,7 @@ public final class DamagePolicyGameTests {
         blocked.discard();
 
         var irradiated = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        irradiated.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        requireAttribute(irradiated, Attributes.MAX_HEALTH).setBaseValue(1000);
         irradiated.setHealth(1000);
         irradiated.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
@@ -260,15 +265,16 @@ public final class DamagePolicyGameTests {
                 MobEffects.WEAKNESS)) {
             helper.assertTrue(irradiated.hasEffect(effect), "Successful melt hit must apply all radiation effects");
         }
-        helper.assertTrue(irradiated.getEffect(MobEffects.NAUSEA).getAmplifier() == 2,
+        var nausea = irradiated.getEffect(MobEffects.NAUSEA);
+        helper.assertTrue(nausea != null && nausea.getAmplifier() == 2,
                 "Radiation must preserve a stronger existing debuff");
         irradiated.discard();
 
         var lawTarget = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        lawTarget.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        requireAttribute(lawTarget, Attributes.MAX_HEALTH).setBaseValue(1000);
         lawTarget.setHealth(1000);
-        lawTarget.getAttribute(Attributes.ARMOR).setBaseValue(1000);
-        lawTarget.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(1000);
+        requireAttribute(lawTarget, Attributes.ARMOR).setBaseValue(1000);
+        requireAttribute(lawTarget, Attributes.MAX_ABSORPTION).setBaseValue(1000);
         lawTarget.setAbsorptionAmount(1000);
         lawTarget.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
@@ -277,12 +283,13 @@ public final class DamagePolicyGameTests {
         SkillDamageUtil.applyDirect(level, lawTarget, law, 10);
         helper.assertTrue(Math.abs(lawTarget.getHealth() - 990) < 0.01,
                 "Law detonation must subtract health through armor, resistance and absorption");
-        helper.assertTrue(lawTarget.getLastDamageSource().is(DamageTypes.DM_DAMAGE),
+        var lawSource = lawTarget.getLastDamageSource();
+        helper.assertTrue(lawSource != null && lawSource.is(DamageTypes.DM_DAMAGE),
                 "Law detonation must retain darkmatter category identity");
         lawTarget.discard();
 
         var armored = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        armored.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        requireAttribute(armored, Attributes.MAX_HEALTH).setBaseValue(1000);
         armored.setHealth(1000);
         var chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
         armored.setItemSlot(EquipmentSlot.CHEST, chest);
@@ -308,9 +315,9 @@ public final class DamagePolicyGameTests {
         try {
             PvpSetting.trySetPvpEnabled(player, true);
             PvpSetting.trySetPvpEnabled(defender, true);
-            defender.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            requireAttribute(defender, Attributes.MAX_HEALTH).setBaseValue(1000);
             defender.setHealth(1000);
-            defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(8);
+            requireAttribute(defender, PlayerAttributes.TRUE_RESISTANCE).setBaseValue(8);
             defender.addEffect(new MobEffectInstance(
                     MobEffects.RESISTANCE, 400, 4));
             SkillDamageUtil.apply(player, defender, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
@@ -355,17 +362,17 @@ public final class DamagePolicyGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             verify(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Isolated category damage and flash resistance");
         }
     }

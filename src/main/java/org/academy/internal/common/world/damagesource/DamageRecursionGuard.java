@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -8,7 +10,7 @@ import java.util.Set;
  * Prevents a synchronous damage callback from re-entering itself through another damage system.
  */
 public final class DamageRecursionGuard {
-    private static final ThreadLocal<Set<Object>> ACTIVE_KEYS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Set<Object>> ACTIVE_KEYS = new ThreadLocal<>();
 
     private DamageRecursionGuard() {
     }

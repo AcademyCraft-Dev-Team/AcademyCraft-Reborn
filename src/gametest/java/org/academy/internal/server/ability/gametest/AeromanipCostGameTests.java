@@ -36,6 +36,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv5.AdiabaticCompres
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.skilldata.OutputControlData;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -166,14 +167,18 @@ public final class AeromanipCostGameTests {
             resetResources(player, capacity);
             var center = player.getEyePosition();
             var first = AdiabaticCompression.Server.startAt(player, center, 20);
-            helper.assertTrue(first != null, "Paid point compression should start");
+            if (first == null) {
+                throw helper.assertionException(Component.literal("Paid point compression should start"));
+            }
             closeTo(helper, capacity - system.getAeromanipResourceManager().getCurrent(player), 8,
                     "Point compression pays standard output even when manual output is low");
             helper.assertTrue(AdiabaticCompression.Server.startAt(player, center, 20) == null,
                     "A second compression must share the same channel");
             first.run();
             var next = AdiabaticCompression.Server.startAt(player, center, 20);
-            helper.assertTrue(next != null, "Ending the first compression frees the channel");
+            if (next == null) {
+                throw helper.assertionException(Component.literal("Ending the first compression frees the channel"));
+            }
             first.run();
             helper.assertTrue(AdiabaticCompression.Server.startAt(player, center, 20) == null,
                     "An old cancellation cannot close the replacement channel");
@@ -205,17 +210,17 @@ public final class AeromanipCostGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             verify(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Compressed-air costs and output scaling");
         }
     }

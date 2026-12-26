@@ -63,6 +63,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -93,7 +94,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     private final ServerProgramTargetResolver targets;
     private final ProgramReach actionReach;
     @Override
-    public ProgramTargetResolver targetResolver() {
+    public @NonNull ProgramTargetResolver targetResolver() {
         return targets;
     }
 
@@ -109,17 +110,17 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     }
 
     @Override
-    public Object caster() {
+    public @NonNull Object caster() {
         return targets.caster();
     }
 
     @Override
-    public Optional<Object> lookTarget() {
+    public @NonNull Optional<Object> lookTarget() {
         return targets.lookTarget();
     }
 
     @Override
-    public Optional<ProgramBlockPosition> lookBlockTarget() {
+    public @NonNull Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
     }
 
@@ -190,7 +191,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() throws Exception {
+            public ProgramActionTransaction.@NonNull Undo apply() throws Exception {
                 if (action == null) {
                     throw new IllegalStateException("Entity Teleport was not validated");
                 }
@@ -338,7 +339,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         || target != player && !EntityMotionGuard.canApplyMotionFrom(player, target)) throw ProgramProjection.unavailable();
             }
 
-            @Override public ProgramActionTransaction.Undo apply() {
+            @Override public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var target = projectedSubject(reference);
                 var origin = (ServerLevel) target.level();
@@ -405,7 +406,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 }
             }
 
-            @Override public ProgramActionTransaction.Undo apply() {
+            @Override public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 charge(Skills.QUICK_LOCATION_TELEPORT.get(), entityCost(power, distance));
                 if (StructureTeleports.teleport(player.level(), player, request) != StructureTeleports.Result.TELEPORTED) {
@@ -495,7 +496,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var movedState = orient(state, direction);
                 var cost = entityCost(power, Math.sqrt(source.distSqr(destination))) * costMultiplier;
@@ -555,33 +556,33 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
     @Override
-    public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+    public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
         return targets.entitiesAround(center, radius);
     }
 
     @Override
-    public Optional<ProgramBlockPosition> raycastBlock(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
-    public Optional<Object> raycastEntity(
-            ProgramWorldPosition origin,
-            ProgramDirection direction,
+    public @NonNull Optional<Object> raycastEntity(
+            @NonNull ProgramWorldPosition origin,
+            @NonNull ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastEntity(origin, direction, maximumDistance);
@@ -636,7 +637,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 requireCasterReady(skill);
                 requireTeleportable(target, externallyMoved);
                 resolvedDestination = requireDestination(
@@ -795,7 +796,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var inventory = snapshotInventory();
                 var spawned = new ArrayList<ItemEntity>();
@@ -872,7 +873,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public ProgramActionTransaction.@NonNull Undo apply() {
                 validate();
                 var inventory = snapshotInventory();
                 var nearby = level.getEntitiesOfClass(

@@ -34,6 +34,7 @@ import org.academy.internal.common.erosion.LivingErosion.Frame;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -124,10 +125,10 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         private int omitted;
         private final List<java.util.function.BiConsumer<PoseStack,SubmitNodeCollector>> auxiliary = new ArrayList<>();
 
-        @Override public OrderedSubmitNodeCollector order(int order) { return this; }
+        @Override public @NonNull OrderedSubmitNodeCollector order(int order) { return this; }
 
         @Override
-        public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type,
+        public <S> void submitModel(@NonNull Model<? super S> model, @NonNull S state, @NonNull PoseStack pose, @NonNull RenderType type,
                                     int light, int overlay, int color, TextureAtlasSprite sprite, int outline,
                                     ModelFeatureRenderer.CrumblingOverlay crumbling) {
             captureBatch(type, sprite, vertices -> {
@@ -172,8 +173,8 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
             return isolated;
         }
 
-        @Override public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline,
-                                         int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) {
+        @Override public void submitItem(@NonNull PoseStack pose, @NonNull ItemDisplayContext context, int light, int overlay, int outline,
+                                         int @NonNull [] tints, List<BakedQuad> quads, ItemStackRenderState.@NonNull FoilType foil) {
             var instance = new QuadInstance();
             instance.setLightCoords(light);
             instance.setOverlayCoords(overlay);
@@ -184,12 +185,12 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                 captureBatch(material.itemRenderType(), null, vertices -> vertices.putBakedQuad(pose.last(),quad,instance));
             }
         }
-        @Override public void submitCustomGeometry(PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
+        @Override public void submitCustomGeometry(@NonNull PoseStack pose, @NonNull RenderType type, @NonNull CustomGeometryRenderer renderer) {
             captureBatch(type, null, vertices -> renderer.render(copyPose(pose).last(), vertices));
         }
-        @Override public void submitMovingBlock(PoseStack pose, MovingBlockRenderState state, int outline) { omitted++; }
-        @Override public void submitBlockModel(PoseStack pose, RenderType type, List<BlockStateModelPart> parts,
-                                               int[] tints, int light, int overlay, int outline) {
+        @Override public void submitMovingBlock(@NonNull PoseStack pose, @NonNull MovingBlockRenderState state, int outline) { omitted++; }
+        @Override public void submitBlockModel(@NonNull PoseStack pose, @NonNull RenderType type, @NonNull List<BlockStateModelPart> parts,
+                                               int @NonNull [] tints, int light, int overlay, int outline) {
             var instance = new QuadInstance();
             instance.setLightCoords(light);
             instance.setOverlayCoords(overlay);
@@ -205,9 +206,9 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                 }
             });
         }
-        @Override public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress) { omitted++; }
-        @Override public void submitShadow(PoseStack pose, float radius, List<EntityRenderState.ShadowPiece> pieces) {}
-        @Override public void submitNameTag(PoseStack pose, Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
+        @Override public void submitBreakingBlockModel(@NonNull PoseStack pose, @NonNull List<BlockStateModelPart> parts, int progress) { omitted++; }
+        @Override public void submitShadow(@NonNull PoseStack pose, float radius, @NonNull List<EntityRenderState.ShadowPiece> pieces) {}
+        @Override public void submitNameTag(PoseStack pose, Vec3 attachment, int offset, @NonNull Component name, boolean seeThrough, int light, @NonNull CameraRenderState camera) {
             var matrix = new org.joml.Matrix4f(pose.last().pose());
             auxiliary.add((root, out) -> {
                 root.pushPose();
@@ -217,10 +218,10 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                 } finally { root.popPose(); }
             });
         }
-        @Override public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text, boolean shadow,
-                                         Font.DisplayMode mode, int light, int color, int background, int outline) { omitted++; }
-        @Override public void submitFlame(PoseStack pose, EntityRenderState state, Quaternionf rotation) {}
-        @Override public void submitLeash(PoseStack pose, EntityRenderState.LeashState state) {
+        @Override public void submitText(@NonNull PoseStack pose, float x, float y, @NonNull FormattedCharSequence text, boolean shadow,
+                                         Font.@NonNull DisplayMode mode, int light, int color, int background, int outline) { omitted++; }
+        @Override public void submitFlame(@NonNull PoseStack pose, @NonNull EntityRenderState state, @NonNull Quaternionf rotation) {}
+        @Override public void submitLeash(PoseStack pose, EntityRenderState.@NonNull LeashState state) {
             var matrix = new org.joml.Matrix4f(pose.last().pose());
             auxiliary.add((root,out) -> {
                 root.pushPose();
@@ -228,8 +229,8 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                 finally { root.popPose(); }
             });
         }
-        @Override public void submitShapeOutline(PoseStack pose, VoxelShape shape, RenderType type, int color, float width, boolean afterTerrain) {}
-        @Override public void submitQuadParticleGroup(QuadParticleRenderState particles) { omitted++; }
-        @Override public void submitGizmoPrimitives(DrawableGizmoPrimitives.Group group, CameraRenderState camera, boolean onTop) {}
+        @Override public void submitShapeOutline(@NonNull PoseStack pose, @NonNull VoxelShape shape, @NonNull RenderType type, int color, float width, boolean afterTerrain) {}
+        @Override public void submitQuadParticleGroup(@NonNull QuadParticleRenderState particles) { omitted++; }
+        @Override public void submitGizmoPrimitives(DrawableGizmoPrimitives.@NonNull Group group, @NonNull CameraRenderState camera, boolean onTop) {}
     }
 }

@@ -29,8 +29,10 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Uses the real transfer method and normal NeoForge cancellation; no lifecycle bypass. */
@@ -137,13 +139,13 @@ public final class MisakaTransferGameTests {
             attempt(helper, sister, destination, false);
             attempt(helper, sister, destination, true);
             helper.runAfterDelay(3, () -> {
-                verify(helper, sister, destination);
+                verify(helper, sister, Objects.requireNonNull(destination));
                 helper.succeed();
             });
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka transfer rollback"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Misaka transfer rollback"); }
     }
 
     private static final class Failure {

@@ -1,5 +1,7 @@
 package org.academy.internal.server.misaka;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Locale;
 
 /**
@@ -41,7 +43,7 @@ public enum MisakaComputeSink {
     }
 
     /** Clamp each percent to 0..100 and truncate so the sum never exceeds 100 (last-written wins cut). */
-    public static int[] clampAllocations(int[] raw) {
+    public static int[] clampAllocations(int @Nullable [] raw) {
         var result = new int[COUNT];
         if (raw == null) {
             return result;

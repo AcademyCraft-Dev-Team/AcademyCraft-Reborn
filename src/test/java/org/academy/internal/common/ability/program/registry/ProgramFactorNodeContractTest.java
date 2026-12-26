@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorNodeContractTest {
@@ -98,19 +99,24 @@ class ProgramFactorNodeContractTest {
         var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("teleport")).editorCatalog();
         var id = CommonProgramNodeIds.RELATIVE_TELEPORT;
         var entry = catalog.entry(id);
+        assertNotNull(entry);
         var defaults = entry.defaultConfiguration().getAsJsonObject();
         assertEquals("target", defaults.get("mode").getAsString());
         assertEquals(List.of("target", "caster"), ProgramConfigurationOptions.options(entry, "mode", defaults.get("mode"))
                 .stream().map(option -> option.value().getAsString()).toList());
         var legacy = new JsonObject();
-        assertEquals("caster", catalog.normalizeConfiguration(id, legacy).getAsJsonObject().get("mode").getAsString());
+        var legacyConfig = catalog.normalizeConfiguration(id, legacy);
+        assertNotNull(legacyConfig);
+        assertEquals("caster", legacyConfig.getAsJsonObject().get("mode").getAsString());
         assertEquals(catalog.schema(id, legacy), catalog.schema(id, defaults));
         legacy.addProperty("group_mode", true);
-        var normalized = catalog.normalizeConfiguration(id, legacy).getAsJsonObject();
+        var groupConfig = catalog.normalizeConfiguration(id, legacy);
+        assertNotNull(groupConfig);
+        var normalized = groupConfig.getAsJsonObject();
         assertEquals("caster", normalized.get("mode").getAsString());
         assertTrue(normalized.get("group_mode").getAsBoolean());
         normalized.addProperty("mode", "target");
-        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, catalog.schema(id, normalized).input("target").orElseThrow().type());
+        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, assertSchema(catalog, id, normalized).input("target").orElseThrow().type());
         normalized.addProperty("mode", "unknown");
         assertNull(catalog.schema(id, normalized));
     }
@@ -122,18 +128,22 @@ class ProgramFactorNodeContractTest {
         var json = new JsonObject();
         json.addProperty("impact_damage", true);
         var position = catalog.schema(id, json);
+        assertNotNull(position);
         assertEquals(ProgramValueTypes.VECTOR, position.input("position").orElseThrow().type());
         assertTrue(position.input("distance").isEmpty());
-        assertEquals(2, ProgramConfigurationOptions.options(catalog.entry(id), "mode",
-                catalog.entry(id).defaultConfiguration().getAsJsonObject().get("mode")).size());
+        var entry = catalog.entry(id);
+        assertNotNull(entry);
+        assertEquals(2, ProgramConfigurationOptions.options(entry, "mode",
+                entry.defaultConfiguration().getAsJsonObject().get("mode")).size());
         json.addProperty("mode", "direction_distance");
         var ray = catalog.schema(id, json);
+        assertNotNull(ray);
         assertTrue(ray.input("position").isEmpty());
         assertEquals(ProgramValueTypes.VECTOR, ray.input("direction").orElseThrow().type());
         assertTrue(ray.input("distance").orElseThrow().required());
         assertEquals(ProgramValueTypes.FLOAT, ray.input("distance").orElseThrow().type());
         json.addProperty("group_mode", true);
-        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, catalog.schema(id, json).input("direction").orElseThrow().type());
+        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, assertSchema(catalog, id, json).input("direction").orElseThrow().type());
     }
 
     @Test
@@ -145,6 +155,7 @@ class ProgramFactorNodeContractTest {
                 "entities", java.util.List.of(ProgramValueTypes.ENTITY_SET, ProgramValueTypes.FACTOR_COLLECTION));
         for (var definition : AbilityProgramDefinitions.all()) {
             var entry = definition.editorCatalog().entry(bridge);
+            assertNotNull(entry);
             assertEquals(org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.PresentationStatus.RETIRED,
                     entry.presentationStatus());
             assertEquals("block", entry.defaultConfiguration().getAsJsonObject().get("kind").getAsString());
@@ -240,6 +251,7 @@ class ProgramFactorNodeContractTest {
                 var sourceId = sources.get(port.type());
                 assertNotNull(sourceId, "Legacy input type on " + port.name());
                 var source = catalog.entry(sourceId);
+                assertNotNull(source);
                 var output = source.defaultSchema().outputs().stream().filter(p -> p.type().equals(port.type()))
                         .findFirst().orElseThrow();
                 from = new ProgramGraph.Endpoint(nodes.size(), output.name());

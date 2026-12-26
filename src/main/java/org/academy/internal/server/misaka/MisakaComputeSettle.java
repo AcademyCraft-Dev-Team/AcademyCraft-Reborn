@@ -60,7 +60,7 @@ public final class MisakaComputeSettle {
             Map<String, Float> demandMskByName,
             Map<String, Boolean> onlineByName,
             @Nullable Map<String, Float> consumerWeights,
-            @Nullable int[] sinkPercents,
+            int @Nullable [] sinkPercents,
             @Nullable String reconstructionPrivilegeName,
             float cpPerMsk
     ) {
@@ -84,7 +84,7 @@ public final class MisakaComputeSettle {
             Map<String, Float> demandMskByName,
             Map<String, Boolean> onlineByName,
             @Nullable Map<String, Float> consumerWeights,
-            @Nullable int[] sinkPercents,
+            int @Nullable [] sinkPercents,
             @Nullable String reconstructionPrivilegeName,
             float cpPerMsk,
             @Nullable Set<String> sharedAccessNames

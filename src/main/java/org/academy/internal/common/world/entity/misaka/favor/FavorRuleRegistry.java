@@ -65,12 +65,14 @@ public final class FavorRuleRegistry {
         if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) {
             return;
         }
+        var server = sister.level().getServer();
+        if (server == null) return;
         var record = sister.rosterRecord().orElse(null);
         if (record == null) {
             return;
         }
         trigger(FavorContext.attacked(sister, record, attacker, event.getSource()));
-        MisakaSisterRoster.get(sister.level().getServer()).setDirty();
+        MisakaSisterRoster.get(server).setDirty();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

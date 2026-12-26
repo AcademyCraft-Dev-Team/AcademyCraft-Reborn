@@ -9,6 +9,7 @@ import org.objectweb.asm.tree.*;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -144,7 +145,7 @@ class VectorMixinSharedIntegrityTest {
 
     private static ClassNode sample() throws Exception {
         var result = new ClassNode();
-        try (var stream = Sample.class.getResourceAsStream("VectorMixinSharedIntegrityTest$Sample.class")) {
+        try (var stream = Objects.requireNonNull(Sample.class.getResourceAsStream("VectorMixinSharedIntegrityTest$Sample.class"))) {
             new ClassReader(stream).accept(result, 0);
         }
         result.nestHostClass = null;

@@ -313,7 +313,7 @@ public final class SpatialTransferRuntime {
                 finish(Status.FAILED, prepared.detail(), prepared.status() == BlockSpatialTransfers.Status.UNAVAILABLE);
                 return;
             }
-            blockPlan = prepared.preview();
+            blockPlan = BlockTransferRuntime.requireSelectionPreview(prepared);
             if (!withinSpan(blockPlan.sources(), authority.maximumBlockSpan())) {
                 finish(Status.CANCELLED, "selection_span", false);
                 return;
@@ -360,7 +360,7 @@ public final class SpatialTransferRuntime {
                     finish(Status.FAILED, refreshed.detail(), refreshed.status() == BlockSpatialTransfers.Status.UNAVAILABLE);
                     return false;
                 }
-                blockPlan = refreshed.preview();
+                blockPlan = BlockTransferRuntime.requireSelectionPreview(refreshed);
             }
             preview = new Preview(preview.source(), arrival(), preview.target(), preview.candidates(),
                     blockPlan == null ? List.of() : blockPlan.sources(), blockPlan == null ? List.of() : blockPlan.destinations(), preview.quote());

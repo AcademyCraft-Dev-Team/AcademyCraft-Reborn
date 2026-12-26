@@ -42,6 +42,7 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.DarkmatterCutSlash;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.slf4j.Logger;
 
@@ -75,9 +76,9 @@ public final class SkillVfxMultiplayerGameTests {
                 Codec.INT.fieldOf("observers").forGetter(test -> test.count)).apply(instance, Instance::new));
         private final int count;
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, int count) { super(info); this.count = count; }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper, count).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Multiplayer VFX dispatch"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper, count).start(); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Multiplayer VFX dispatch"); }
     }
 
     private static final class Observer {

@@ -61,6 +61,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -131,7 +132,7 @@ public final class CrossingTheAbyss extends Skill {
             @Override public int cooldownTicks() { return 0; }
             @Override public double range() { return SEPARATION_RANGE; }
             @Override
-            public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
+            public @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
                                                 Predicate<LivingEntity> permittedTarget) {
                 var target = request.target();
                 if (target == null || !permittedTarget.test(target)) return null;
@@ -213,22 +214,22 @@ public final class CrossingTheAbyss extends Skill {
             if (target != null) trySeparate(player, target, 1.0f);
         }
 
-        public static boolean isActive(ServerPlayer player) {
+        public static boolean isActive(@Nullable ServerPlayer player) {
             return player != null && player.isAlive() && !player.hasDisconnected()
                     && Skills.CROSSING_THE_ABYSS.get().isEnabled(player)
                     && player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get());
         }
 
         /** Player and precision-operation entry point. The common execution service owns no CP. */
-        public static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
+        public static @Nullable EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
             return trySeparate(player, target, costMultiplier, false);
         }
 
-        public static EntityExecutionHandle tryProgramSeparation(ServerPlayer player, LivingEntity target, float costMultiplier) {
+        public static @Nullable EntityExecutionHandle tryProgramSeparation(ServerPlayer player, LivingEntity target, float costMultiplier) {
             return trySeparate(player, target, costMultiplier, true);
         }
 
-        private static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
+        private static @Nullable EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
                 float costMultiplier, boolean precision) {
             var skill = Skills.CROSSING_THE_ABYSS.get();
             if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision)) return null;
@@ -286,7 +287,7 @@ public final class CrossingTheAbyss extends Skill {
                     target.getBoundingBox().getCenter());
         }
 
-        private static LivingEntity pickTarget(ServerPlayer player) {
+        private static @Nullable LivingEntity pickTarget(ServerPlayer player) {
             if (!isActive(player)) return null;
             var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
             var origin = player.getEyePosition();
@@ -373,7 +374,7 @@ public final class CrossingTheAbyss extends Skill {
             }
         }
 
-        private static ServerPlayer resolvePlayer(DamageSource source) {
+        private static @Nullable ServerPlayer resolvePlayer(DamageSource source) {
             return PvpSetting.resolveAttacker(source);
         }
 

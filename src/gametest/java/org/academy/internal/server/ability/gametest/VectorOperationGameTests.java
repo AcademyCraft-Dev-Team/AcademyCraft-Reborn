@@ -29,6 +29,7 @@ import org.academy.api.server.ability.vector.VectorOperationResult;
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -151,8 +152,8 @@ public final class VectorOperationGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { VectorOperationGameTests.run(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Public vector operation contracts"); }
+        @Override public void run(@NonNull GameTestHelper helper) { VectorOperationGameTests.run(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Public vector operation contracts"); }
     }
 }

@@ -30,6 +30,7 @@ import org.academy.internal.server.config.MusicConfig;
 import org.academy.internal.server.music.MusicRoomManager;
 import org.academy.internal.server.music.MusicRoomStore;
 import org.academy.internal.server.music.ServerJukeboxManager;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -92,9 +93,8 @@ public final class MusicServerGameTests {
                 MusicRoomManager.create(player, "TestRoom");
                 // 回归：修复前 queueAdd 只入队不开播，房间会一直静默喵.
                 MusicRoomManager.queueAdd(player, track("1001", 120));
-                var timeline = MusicRoomManager.timelineOf(player).orElse(null);
-                helper.assertTrue(timeline != null,
-                        "Adding a track to an idle room must start playback");
+                var timeline = MusicRoomManager.timelineOf(player)
+                        .orElseThrow(() -> helper.assertionException(Component.literal("Adding a track to an idle room must start playback")));
                 helper.assertTrue("1001".equals(timeline.entry().trackId()),
                         "The queued track must become the current track");
                 helper.assertTrue(MusicRoomManager.queueOf(player).entries().isEmpty(),
@@ -116,9 +116,8 @@ public final class MusicServerGameTests {
             });
             case "jukebox_request_starts_playback" -> withPlayer(helper, "music-c", player -> {
                 ServerJukeboxManager.request(player, track("3001", 120));
-                var timeline = ServerJukeboxManager.timeline().orElse(null);
-                helper.assertTrue(timeline != null,
-                        "A jukebox request must start playback for the server");
+                var timeline = ServerJukeboxManager.timeline()
+                        .orElseThrow(() -> helper.assertionException(Component.literal("A jukebox request must start playback for the server")));
                 helper.assertTrue("3001".equals(timeline.entry().trackId()),
                         "The requested track must be the current jukebox track");
             });
@@ -156,17 +155,17 @@ public final class MusicServerGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runScenario(helper, scenario);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Music server regression");
         }
     }

@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.*;
@@ -63,7 +64,7 @@ final class EmpowermentScenarios {
     }
 
     private static ProgramGraph.Node node(int index, Identifier id) {
-        var entry = AbilityProgramDefinitions.mentalout().editorCatalog().entry(id);
+        var entry = Objects.requireNonNull(AbilityProgramDefinitions.mentalout().editorCatalog().entry(id), id::toString);
         return new ProgramGraph.Node(index, id, entry.type().schemaVersion(), entry.defaultConfiguration());
     }
 
@@ -93,7 +94,7 @@ final class EmpowermentScenarios {
         }
         var compiled = AbilityProgramDefinitions.mentalout().compile(new ProgramGraph(nodes, edges), Set.of());
         check(helper, compiled.valid(), "Empowerment graph rejected: " + compiled.diagnostics());
-        return PrecisionOperationRuntime.execute(owner, 0, compiled.program(), false);
+        return PrecisionOperationRuntime.execute(owner, 0, Objects.requireNonNull(compiled.program()), false);
     }
 
     private static void graph(GameTestHelper helper, ServerPlayer owner, LivingEntity target) {

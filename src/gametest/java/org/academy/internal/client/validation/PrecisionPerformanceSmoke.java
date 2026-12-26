@@ -25,6 +25,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.InvocationTargetException;
@@ -306,8 +307,9 @@ public final class PrecisionPerformanceSmoke {
         var changed = new ProgramEditorDocument(expected, definition, session.capabilities).moveNode(
                 id, position.x() + 11, position.y() + 7);
         check(changed.successful(), "real document move failed");
-        call("setProgram", new Class<?>[]{AbilityProgram.class, boolean.class}, changed.document().program(), true);
-        check(program().equals(changed.document().program()), "UI did not install the edited document");
+        var edited = changed.orElseThrow().program();
+        call("setProgram", new Class<?>[]{AbilityProgram.class, boolean.class}, edited, true);
+        check(program().equals(edited), "UI did not install the edited document");
         var movedView = call("node", new Class<?>[]{int.class}, id);
         check(((Number) property(movedView, "x")).doubleValue() == position.x() + 11
                 && ((Number) property(movedView, "y")).doubleValue() == position.y() + 7,
@@ -318,7 +320,8 @@ public final class PrecisionPerformanceSmoke {
         check(((Number) property(restoredView, "x")).doubleValue() == position.x()
                 && ((Number) property(restoredView, "y")).doubleValue() == position.y(),
                 "NodeView position cache was stale after undo");
-        call("redo"); check(program().equals(changed.document().program()), "redo lost edit");
+        call("redo");
+        check(program().equals(edited), "redo lost edit");
         call("undo"); assertUnchanged();
         schemaAndValidationInvalidationChecks();
         var centerX = number("canvasX") + number("canvasW") / 2.0;
@@ -398,7 +401,7 @@ public final class PrecisionPerformanceSmoke {
 
     private static void validateReload(Minecraft client, String key) throws Exception {
         call("syncLayout");
-        var entry = definition.editorCatalog().entry(CommonProgramNodeIds.SCALAR_CONSTANT);
+        var entry = Objects.requireNonNull(definition.editorCatalog().entry(CommonProgramNodeIds.SCALAR_CONSTANT));
         var label = Component.translatable(entry.translationKey()).getString();
         check(!label.equals(entry.translationKey()), "unresolved localized value label after reload");
         var search = field("search");
@@ -516,16 +519,16 @@ public final class PrecisionPerformanceSmoke {
         var original = (Map<Identifier, ProgramNodeExtensionIndex.Snapshot>) field.get(null);
         check(original != null, "extension set was not frozen normally");
         var extension = new ProgramNodeExtension<Double>() {
-            @Override public Codec<Double> configurationCodec() { return Codec.DOUBLE.fieldOf("value").codec(); }
+            @Override public @NonNull Codec<Double> configurationCodec() { return Codec.DOUBLE.fieldOf("value").codec(); }
             @Override public int schemaVersion() { return 1; }
-            @Override public ProgramNodeRole role() { return ProgramNodeRole.VALUE; }
-            @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
-            @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(definition.category()); }
-            @Override public ProgramNodeSchema schema(Double value) { return new ProgramNodeSchema(List.of(),
+            @Override public @NonNull ProgramNodeRole role() { return ProgramNodeRole.VALUE; }
+            @Override public @NonNull ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
+            @Override public @NonNull ProgramNodeScope scope() { return ProgramNodeScope.category(definition.category()); }
+            @Override public @NonNull ProgramNodeSchema schema(@NonNull Double value) { return new ProgramNodeSchema(List.of(),
                     List.of(ProgramPortDefinition.output("value", ProgramValueTypes.FLOAT))); }
-            @Override public ProgramNodeExecution<Double> execution() { return (_, value, _) ->
+            @Override public @NonNull ProgramNodeExecution<Double> execution() { return (_, value, _) ->
                     ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.FLOAT, value))); }
-            @Override public ProgramNodeEditorMetadata editorMetadata() { return new ProgramNodeEditorMetadata(numberValue(1),
+            @Override public @NonNull ProgramNodeEditorMetadata editorMetadata() { return new ProgramNodeEditorMetadata(numberValue(1),
                     ProgramNodeEditorMetadata.Group.VALUE, "screen.academy.program.node.value.scalar", "screen.academy.program.port."); }
         };
         var candidates = new LinkedHashMap<Identifier, ProgramNodeType<?>>();
@@ -703,18 +706,18 @@ public final class PrecisionPerformanceSmoke {
         private final Set<Identifier> capabilities;
         private int saveAttempts;
         private MemorySession(AbilityProgram value, Set<Identifier> capabilities) { draft = value; this.capabilities = capabilities; }
-        @Override public Component title() { return Component.literal("Precision C " + STAGE + " / " + draft.graph().nodes().size()); }
+        @Override public @NonNull Component title() { return Component.literal("Precision C " + STAGE + " / " + draft.graph().nodes().size()); }
         @Override public int slotCount() { return 1; }
         @Override public int selectedSlot() { return 0; }
         @Override public long revision() { return 0; }
-        @Override public AbilityProgram editableProgram(int slot) { return draft; }
-        @Override public AbilityProgram emptyProgram(int slot) { return draft; }
+        @Override public @NonNull AbilityProgram editableProgram(int slot) { return draft; }
+        @Override public @NonNull AbilityProgram emptyProgram(int slot) { return draft; }
         @Override public AbilityProgram restoredProgram(int slot) { return null; }
-        @Override public Set<Identifier> capabilities() { return capabilities; }
-        @Override public void updateLocalProgram(int slot, AbilityProgram value) { draft = value; }
+        @Override public @NonNull Set<Identifier> capabilities() { return capabilities; }
+        @Override public void updateLocalProgram(int slot, @NonNull AbilityProgram value) { draft = value; }
         @Override public void selectSlot(int slot) { check(slot == 0, "unexpected slot selection"); }
         @Override public void saveProgram(int slot, AbilityProgram value, long revision) { saveAttempts++; throw new IllegalStateException("save forbidden in performance fixture"); }
-        @Override public void closed(ModularProgramScreen value) {}
+        @Override public void closed(@NonNull ModularProgramScreen value) {}
         @Override public boolean showStarter() { return false; }
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.api.common.ability.program;
 
+import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -47,6 +48,18 @@ public record ProgramBook(
                 0,
                 Collections.nCopies(slotCount, Slot.EMPTY)
         );
+    }
+
+    public boolean hasCompatiblePrograms(Identifier category) {
+        for (var item : packages.values()) {
+            if (!item.program().category().equals(category)) return false;
+        }
+        for (var slot : slots) {
+            var program = slot.program();
+            if (program != null && (program.schemaVersion() != AbilityProgram.CURRENT_SCHEMA_VERSION
+                    || !program.category().equals(category))) return false;
+        }
+        return true;
     }
 
     public Slot slot(int index) {

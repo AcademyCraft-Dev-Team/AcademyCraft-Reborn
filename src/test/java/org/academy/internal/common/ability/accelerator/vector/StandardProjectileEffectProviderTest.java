@@ -10,6 +10,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,7 +47,7 @@ class StandardProjectileEffectProviderTest {
     }
     private static final class ComputedMotionArrow extends InheritedArrow {
         ComputedMotionArrow(Level level) { super(level); }
-        @Override public Vec3 getDeltaMovement() { return Vec3.ZERO; }
+        @Override public @NonNull Vec3 getDeltaMovement() { return Vec3.ZERO; }
     }
     private static final class CustomOwnerArrow extends InheritedArrow {
         CustomOwnerArrow(Level level) { super(level); }

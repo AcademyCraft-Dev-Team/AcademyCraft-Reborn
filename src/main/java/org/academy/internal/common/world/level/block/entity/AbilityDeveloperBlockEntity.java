@@ -104,7 +104,6 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         }
     }
 
-    @Nullable
     @Override
     public boolean suppliesWirelessEnergy() {
         return false;
@@ -116,7 +115,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
     }
 
     @Override
-    public BlockPos getConnectedNodePosition() {
+    public @Nullable BlockPos getConnectedNodePosition() {
         if (!isMain() && level != null && mainPos != null) {
             var mainBE = getMain();
             if (mainBE instanceof AbilityDeveloperBlockEntity mainDevBE) {

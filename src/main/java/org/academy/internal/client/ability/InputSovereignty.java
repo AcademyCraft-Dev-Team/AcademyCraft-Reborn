@@ -12,10 +12,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class InputSovereignty {
@@ -72,7 +74,7 @@ public final class InputSovereignty {
     public static void update(MovementInputUpdateEvent event) {
         try {
             var mc = Minecraft.getInstance();
-            if (mc.player != event.getEntity() || !protectedInput(mc)) return;
+            if (mc.player != event.getEntity() || protectedPlayer(mc) == null) return;
             var options = mc.options;
             var input = event.getInput();
             var keys = new Input(down(options.keyUp), down(options.keyDown), down(options.keyLeft),
@@ -99,25 +101,28 @@ public final class InputSovereignty {
     }
 
     public static boolean held(KeyMapping key, boolean vanilla) {
-        if (vanilla) return true;
         try {
             var mc = Minecraft.getInstance();
-            return (key == mc.options.keyUse || key == mc.options.keyAttack) && protectedInput(mc) && down(key);
+            if (key != mc.options.keyUse && key != mc.options.keyAttack) return vanilla;
+            if (TerminalHud.Companion.blocksWorldAction(key)) return false;
+            return vanilla || protectedPlayer(mc) != null && down(key);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("held key", failure);
-            return false;
+            return vanilla;
         }
     }
 
-    private static boolean protectedInput(Minecraft mc) {
-        return mc.player != null && ControlSovereignty.inputGuard(mc.player) && mc.isWindowActive()
-                && mc.gui.screen() == null && mc.gui.overlay() == null && !TemporalClientRuntime.worldInputFrozen(mc);
+    private static @Nullable LocalPlayer protectedPlayer(Minecraft mc) {
+        var player = mc.player;
+        return player != null && ControlSovereignty.inputGuard(player) && mc.isWindowActive()
+                && mc.gui.screen() == null && mc.gui.overlay() == null && !TemporalClientRuntime.worldInputFrozen(mc) ? player : null;
     }
 
     private static boolean protect(Object receiver) {
         try {
             var mc = Minecraft.getInstance();
-            return mc != null && protectedInput(mc) && (receiver == mc.player.input || receiver instanceof KeyMapping);
+            var player = mc == null ? null : protectedPlayer(mc);
+            return player != null && (receiver == player.input || receiver instanceof KeyMapping);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("input write", failure);
             return false;

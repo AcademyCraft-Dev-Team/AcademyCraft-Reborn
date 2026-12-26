@@ -8,6 +8,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -193,7 +194,7 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaPanelDataPacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaPanelDataPacket> getPacketType() {
         return PacketTypes.MISAKA_PANEL_DATA.get();
     }
 

@@ -4,6 +4,7 @@ import org.academy.api.client.render.vfxgraph.shape.MeshAssets;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -47,6 +48,7 @@ class MeshDistanceTest {
     @Test
     void contactRangeCullsFarPoints() {
         var sphere = MeshAssets.resolve("builtin:sphere");
+        assertNotNull(sphere);
         var near = MeshDistance.nearestDistance(sphere, 0.52f, 0, 0.38f); // 靠近球面
         var far = MeshDistance.nearestDistance(sphere, 5f, 0, 5f);        // 远离球
         assertTrue(near < far, "near should be closer than far: " + near + " vs " + far);

@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -102,7 +103,8 @@ public final class MisakaProtectionClientSmoke {
                 require(sister.getSerial() == serial, "authenticated roster identity");
                 sister.discard();
                 sister.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                mc.getConnection().handleRemoveEntities(new ClientboundRemoveEntitiesPacket(sister.getId()));
+                Objects.requireNonNull(mc.getConnection(), "Client disconnected")
+                        .handleRemoveEntities(new ClientboundRemoveEntitiesPacket(sister.getId()));
                 sister.getEntityData().set(LivingHealthDataAccessor.academy$healthAccessor(), 1.0f);
                 sister.getEntityData().set(MisakaSisterEntity.serialDataAccessor(), serial + 1);
                 require(sister.getSerial() == serial, "forged client serial cannot replace the accepted identity");

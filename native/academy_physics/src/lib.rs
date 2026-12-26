@@ -1,6 +1,7 @@
 //! Bounded standalone Rapier binding. No Minecraft state or foreign-owned objects are retained.
 
 mod contact_surface;
+mod jni_bridge;
 #[cfg(test)]
 mod trace_replay;
 #[cfg(test)]
@@ -129,6 +130,7 @@ impl World {
         self.physics.integration_parameters.num_internal_stabilization_iterations =
             if self.elastic_bodies == 0 { 8 } else { 1 };
         for _ in 0..substeps {
+            self.surfaces.update_fixed_faces(&self.physics);
             self.physics.step_with_events(&self.surfaces, &());
             self.check_output()?;
         }
@@ -1506,9 +1508,33 @@ mod tests {
     fn eight_layer_stack_settles_and_contact_friction_still_stops_a_free_slider() {
         let mut registry = Registry::new();
         let world = registry.create_world(Vector::new(0.0, -9.81, 0.0)).unwrap();
+        check_stack_and_slider(&mut registry, world);
+    }
+
+    #[test]
+    fn tight_compound_socket_preserves_an_unrelated_stack_and_slider() {
+        let mut registry = Registry::new();
+        let world = registry.create_world(Vector::new(0.0, -9.81, 0.0)).unwrap();
+        insert(&mut registry, world, 0, [16.0, -0.5, 0.0], &box_data([0.0; 3], [2.0, 0.5, 2.0]));
+        let wall = box_data([0.0; 3], [0.5, 1.0, 1.0]);
+        insert(&mut registry, world, 0, [15.0, 1.0, 0.0], &wall);
+        let mut desc = body_description([16.0, 1.0, 0.0]);
+        desc[20] = 0.0; // Keep the opposing contacts active while the separate stack settles.
+        let boxes = [box_data([0.0, -0.5, 0.0], [0.5; 3]), box_data([0.0, 0.5, 0.0], [0.5; 3])].concat();
+        let body = registry.create_body(world, description(1, &desc).unwrap(),
+            cuboids(&boxes, 1.0, true).unwrap()).unwrap();
+        insert(&mut registry, world, 0, [17.0, 1.0, 0.0], &wall);
+
+        check_stack_and_slider(&mut registry, world);
+        let state = registry.world(world).unwrap().snapshot(body).unwrap();
+        near(state[0], 16.0, 0.001);
+        near(state[1], 1.0, 0.04);
+    }
+
+    fn check_stack_and_slider(registry: &mut Registry, world: u64) {
         step_socket_diagnostic_overrides(registry.world(world).unwrap());
-        insert(&mut registry, world, 0, [0.0, -0.5, 0.0], &box_data([0.0; 3], [6.0, 0.5, 6.0]));
-        let layers: Vec<_> = (0..8).map(|layer| insert(&mut registry, world, 1,
+        insert(registry, world, 0, [0.0, -0.5, 0.0], &box_data([0.0; 3], [6.0, 0.5, 6.0]));
+        let layers: Vec<_> = (0..8).map(|layer| insert(registry, world, 1,
             [0.0, 0.75 + layer as f64, 0.0], &box_data([0.0; 3], [0.5; 3]))).collect();
 
         // Zero air damping: this body can stop only through contact, not by a

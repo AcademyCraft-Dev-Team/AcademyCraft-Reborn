@@ -1404,7 +1404,7 @@ internal class AerospaceCabinOpsUi(
 
     fun detailNetworkText(): String {
         val name = host.blockEntity.selectedSatNetworkName
-        return if (name.isNullOrBlank()) {
+        return if (name.isBlank()) {
             Component.translatable("gui.academy.aerospace_signal_cabin.ops_network_unknown").string
         } else {
             Component.translatable("gui.academy.aerospace_signal_cabin.ops_network_current", name).string
@@ -1464,7 +1464,7 @@ internal class AerospaceCabinOpsUi(
 
     fun opsFeedbackText(): String {
         val key = host.blockEntity.opsFeedbackKey
-        return if (key.isNullOrEmpty()) {
+        return if (key.isEmpty()) {
             Component.translatable("gui.academy.aerospace_signal_cabin.ops_detail_idle").string
         } else {
             Component.translatable(key).string

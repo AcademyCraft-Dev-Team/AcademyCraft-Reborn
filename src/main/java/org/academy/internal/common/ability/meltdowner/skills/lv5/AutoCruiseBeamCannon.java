@@ -44,6 +44,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv2.ScatterBomb;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.server.vfx.SkillVfxRuntime;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -256,7 +257,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             private long lastFire = Long.MIN_VALUE / 2;
             private long lastPose = Long.MIN_VALUE / 2;
             private final List<UUID> detected = new ArrayList<>();
-            private UUID consecutiveTarget;
+            private @Nullable UUID consecutiveTarget;
             private int consecutiveShots;
 
             private void tick(ServerPlayer player, AutoCruiseBeamCannon skill) {
@@ -305,7 +306,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             return HostileTargets.isDetectable(player, target);
         }
 
-        private static LivingEntity pollTarget(
+        private static @Nullable LivingEntity pollTarget(
                 ServerLevel level,
                 ServerPlayer player,
                 List<UUID> detected,
@@ -335,7 +336,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             return null;
         }
 
-        private static LivingEntity findAlternate(ServerLevel level, ServerPlayer player,
+        private static @Nullable LivingEntity findAlternate(ServerLevel level, ServerPlayer player,
                                                   LivingEntity primary, double scanRadius) {
             return level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(scanRadius),
                             target -> target != primary && isDetectable(player, target)

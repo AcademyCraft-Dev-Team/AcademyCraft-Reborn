@@ -43,6 +43,7 @@ import org.academy.api.client.gui.text.debug.MsdfAtlasDebugger;
 import org.academy.api.client.gui.text.debug.BitmapAtlasDebugger;
 import org.academy.api.client.gui.text.debug.BitmapGlyphDebug;
 import org.academy.api.client.gui.text.font.FontRepository;
+import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
 import org.academy.api.client.gui.text.glyph.GlyphPrewarm;
 import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.hud.HudManager;
@@ -497,9 +498,9 @@ public final class AcademyCraftClient {
         TemporalClientRuntime.reset();
         MentaloutRosterClientState.clearLocal();
         ImGuiUtilApi.INSTANCE.close();
-        FontRepository.INSTANCE.close();
-
         AtlasManager.INSTANCE.closeAll();
+        BitmapFacePool.INSTANCE.clear();
+        FontRepository.INSTANCE.close();
         SpacialExcisionVfxClient.close();
         PostEffect.close();
         org.academy.internal.client.render.vfx.InterferenceFieldClient.close();

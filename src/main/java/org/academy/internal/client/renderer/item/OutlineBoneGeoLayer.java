@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class OutlineBoneGeoLayer<T extends GeoAnimatable, O, R extends Geo
     }
 
     @Override
-    public void preRender(RenderPassInfo<R> renderPassInfo, SubmitNodeCollector renderTasks) {
+    public void preRender(RenderPassInfo<R> renderPassInfo, @NonNull SubmitNodeCollector renderTasks) {
         if (!renderPassInfo.willRender()) {
             return;
         }
@@ -53,7 +54,7 @@ public final class OutlineBoneGeoLayer<T extends GeoAnimatable, O, R extends Geo
     @Override
     public void addPerBoneRender(
             RenderPassInfo<R> renderPassInfo,
-            BiConsumer<GeoBone, PerBoneRender<R>> consumer
+            @NonNull BiConsumer<GeoBone, PerBoneRender<R>> consumer
     ) {
         if (!renderPassInfo.willRender()) {
             return;

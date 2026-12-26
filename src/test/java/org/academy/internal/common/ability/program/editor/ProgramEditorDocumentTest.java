@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramEditorDocumentTest {
@@ -71,20 +73,20 @@ class ProgramEditorDocumentTest {
     @Test
     void structureDestinationLabelsMatchTheirPositionTypesAndAttitudeActionsPassControlOn() {
         for (var category : List.of("accelerator", "electromaster", "aeromanip")) {
-            var catalog = AbilityProgramDefinitions.require(net.minecraft.resources.Identifier.parse("academy:" + category)).editorCatalog();
+            var catalog = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category)).editorCatalog();
             var prefix = "academy:program/" + category + "/action/structure/";
-            assertEquals("screen.academy.program.port.target_position", catalog.entry(
-                    net.minecraft.resources.Identifier.parse(prefix + "move")).portTranslationKey("target"));
-            assertEquals("screen.academy.program.port.target_block_position", catalog.entry(
-                    net.minecraft.resources.Identifier.parse(prefix + "staticize")).portTranslationKey("target"));
+            assertEquals("screen.academy.program.port.target_position", assertEntry(catalog,
+                    Identifier.parse(prefix + "move")).portTranslationKey("target"));
+            assertEquals("screen.academy.program.port.target_block_position", assertEntry(catalog,
+                    Identifier.parse(prefix + "staticize")).portTranslationKey("target"));
             for (var action : List.of("rotate", "reset_orientation", "spin")) {
                 assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.STRUCTURE_CONTROL,
-                        catalog.entry(net.minecraft.resources.Identifier.parse(prefix + action))
+                        assertEntry(catalog, Identifier.parse(prefix + action))
                                 .defaultSchema().output("control").orElseThrow().type());
             }
             for (var action : List.of("move_group", "rotate_group", "reset_group", "spin_group")) {
                 assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.STRUCTURE_SET,
-                        catalog.entry(net.minecraft.resources.Identifier.parse(prefix + action))
+                        assertEntry(catalog, Identifier.parse(prefix + action))
                                 .defaultSchema().output("structures").orElseThrow().type());
             }
         }
@@ -171,6 +173,7 @@ class ProgramEditorDocumentTest {
 
         var mismatch = document.connect(endpoint(0, "value"), endpoint(3, "left"));
         assertFalse(mismatch.successful());
+        assertNotNull(mismatch.diagnostic());
         assertEquals(ProgramDiagnosticCode.TYPE_MISMATCH, mismatch.diagnostic().code());
         assertEquals(3, mismatch.diagnostic().nodeId());
         assertEquals("left", mismatch.diagnostic().port());
@@ -178,6 +181,7 @@ class ProgramEditorDocumentTest {
         document = document.connect(endpoint(0, "value"), endpoint(2, "value")).orElseThrow();
         var occupied = document.connect(endpoint(1, "value"), endpoint(2, "value"));
         assertFalse(occupied.successful());
+        assertNotNull(occupied.diagnostic());
         assertEquals(ProgramDiagnosticCode.TOO_MANY_CONNECTIONS, occupied.diagnostic().code());
         assertEquals(1, document.program().graph().edges().size());
     }
@@ -191,6 +195,7 @@ class ProgramEditorDocumentTest {
 
         var cycle = data.connect(endpoint(1, "result"), endpoint(0, "value"));
         assertFalse(cycle.successful());
+        assertNotNull(cycle.diagnostic());
         assertEquals(ProgramDiagnosticCode.DATA_CYCLE, cycle.diagnostic().code());
 
         var flow = emptyDocument();
@@ -244,6 +249,7 @@ class ProgramEditorDocumentTest {
         var overflow = document.addNode(CommonProgramNodeIds.BOOLEAN_CONSTANT, 0.0, 16.0);
 
         assertFalse(overflow.successful());
+        assertNotNull(overflow.diagnostic());
         assertEquals(ProgramDiagnosticCode.TOO_MANY_NODES, overflow.diagnostic().code());
     }
 

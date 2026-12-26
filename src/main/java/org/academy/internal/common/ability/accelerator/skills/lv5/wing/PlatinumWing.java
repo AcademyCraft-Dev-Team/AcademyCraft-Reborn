@@ -52,6 +52,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -276,7 +277,7 @@ public final class PlatinumWing extends Skill {
             }
         }
 
-        private static Entity pickTarget(ServerPlayer player) {
+        private static @Nullable Entity pickTarget(ServerPlayer player) {
             var reach = Skills.PLATINUM_WING.get().scaledRange(player, EXECUTION_REACH);
             var start = player.getEyePosition();
             var end = start.add(player.getLookAngle().scale(reach));

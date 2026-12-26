@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
 import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
@@ -177,7 +178,8 @@ final class ProgramCompilationCache {
             }
             AcademyProfiler.incrementCounter("program.compile.cache_miss");
             var result = compiler.get();
-            if (!result.valid() || result.program().nodes().values().stream()
+        var compiled = result.programIfValid();
+        if (compiled == null || compiled.nodes().values().stream()
                     .anyMatch(node -> !immutableConfiguration(node.configuration(), 0))) {
                 AcademyProfiler.incrementCounter("program.compile.cache_bypass");
                 AcademyProfiler.incrementCounter("program.compile.cache_result_not_admitted");
@@ -208,7 +210,7 @@ final class ProgramCompilationCache {
         return true;
     }
 
-    private GraphUse inspectGraph(ProgramGraph graph) {
+    private @Nullable GraphUse inspectGraph(ProgramGraph graph) {
         long result = 128L + graph.nodes().size() * 128L + graph.edges().size() * 128L;
         var nodes = new ArrayList<NodeKey>();
         for (var node : graph.nodes()) {

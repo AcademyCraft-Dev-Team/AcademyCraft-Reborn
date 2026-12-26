@@ -8,6 +8,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceQuotaSync;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -67,7 +68,7 @@ public final class SetMisakaDeviceAllocationPacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaDeviceAllocationPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaDeviceAllocationPacket> getPacketType() {
         return PacketTypes.SET_MISAKA_DEVICE_ALLOCATION.get();
     }
 

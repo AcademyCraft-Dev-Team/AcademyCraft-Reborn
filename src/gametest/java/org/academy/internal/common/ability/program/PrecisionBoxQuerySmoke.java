@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
@@ -78,9 +79,13 @@ public final class PrecisionBoxQuerySmoke {
         var before = new HashMap<BlockPos, BlockState>();
         BlockPos.betweenClosed(low, high).forEach(pos -> before.put(pos.immutable(), level.getBlockState(pos)));
         var executors = AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR).executors();
-        var box = (ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration>) executors.find(CommonProgramNodeIds.FACTOR_BOX_TARGETS);
-        var exact = (ProgramNodeExecutor<ExactFilterConfiguration>) executors.find(ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT));
-        var exists = (ProgramNodeExecutor<Boolean>) executors.find(AcademyCraft.academy("program/core/query/factor_block_exists"));
+        var box = (ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration>)
+                Objects.requireNonNull(executors.find(CommonProgramNodeIds.FACTOR_BOX_TARGETS));
+        var exact = (ProgramNodeExecutor<ExactFilterConfiguration>)
+                Objects.requireNonNull(executors.find(
+                        Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT))));
+        var exists = (ProgramNodeExecutor<Boolean>)
+                Objects.requireNonNull(executors.find(AcademyCraft.academy("program/core/query/factor_block_exists")));
         var corners = new ProgramInputView(Map.of("from", List.of(new ProgramValue<>(VECTOR, new ProgramVector(high.getX(), high.getY(), high.getZ()))),
                 "to", List.of(new ProgramValue<>(VECTOR, new ProgramVector(low.getX(), low.getY(), low.getZ())))));
         try {
@@ -135,7 +140,8 @@ public final class PrecisionBoxQuerySmoke {
     private static void verifyNearbyBlocks(ServerPlayer player, ProgramVmContext context, BlockPos low, Map<BlockPos, BlockState> fixture) {
         // The same 2048 blocks that require two box pages should fit in one nearby selection.
         var id = AcademyCraft.academy("program/core/query/factor_nearby");
-        var nearby = (ProgramNodeExecutor<String>) CommonProgramExecutors.INSTANCE.find(id);
+        var nearby = (ProgramNodeExecutor<String>)
+                Objects.requireNonNull(CommonProgramExecutors.INSTANCE.find(id));
         var center = new ProgramVector(low.getX() + 8, low.getY() + 4, low.getZ() + 8);
         var inputs = new ProgramInputView(Map.of("position", List.of(new ProgramValue<>(VECTOR, center)),
                 "radius", List.of(new ProgramValue<>(FLOAT, 12.0))));

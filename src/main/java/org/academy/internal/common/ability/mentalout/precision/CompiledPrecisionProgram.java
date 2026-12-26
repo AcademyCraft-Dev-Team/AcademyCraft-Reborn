@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.mentalout.precision;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -76,7 +78,7 @@ public record CompiledPrecisionProgram(
     }
 
     public record CompileResult(
-            CompiledPrecisionProgram program,
+            @Nullable CompiledPrecisionProgram program,
             PrecisionGraph.Diagnostic diagnostic,
             int nodeId,
             int port

@@ -1,6 +1,7 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -133,24 +134,24 @@ class StructureStaticizationTest {
         private final List<PlaceQuery> placeQueries = new ArrayList<>();
 
         @Override
-        public boolean isInWorldBounds(BlockPos position) {
+        public boolean isInWorldBounds(@NonNull BlockPos position) {
             return !outOfWorld.contains(position);
         }
 
         @Override
-        public boolean isLoaded(BlockPos position) {
+        public boolean isLoaded(@NonNull BlockPos position) {
             return !unloaded.contains(position);
         }
 
         @Override
-        public boolean isOccupied(BlockPos position) {
+        public boolean isOccupied(@NonNull BlockPos position) {
             return occupied.contains(position);
         }
 
         @Override
         public boolean canPlace(
-                BlockPos position,
-                StructureStaticization.LocalCell cell,
+                @NonNull BlockPos position,
+                StructureStaticization.@NonNull LocalCell cell,
                 int quarterTurns
         ) {
             placeQueries.add(new PlaceQuery(position, quarterTurns));

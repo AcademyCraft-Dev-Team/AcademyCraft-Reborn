@@ -18,6 +18,7 @@ import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -91,7 +92,7 @@ public final class ErodedBlocks {
 
     public static final AttachmentSyncHandler<ChunkData> SYNC = new AttachmentSyncHandler<>() {
         private final StreamCodec<RegistryFriendlyByteBuf, Cell> codec = ByteBufCodecs.fromCodecWithRegistries(Cell.CODEC);
-        @Override public void write(RegistryFriendlyByteBuf buf, ChunkData data, boolean initial) {
+        @Override public void write(RegistryFriendlyByteBuf buf, @NonNull ChunkData data, boolean initial) {
             buf.writeBoolean(initial);
             if (initial) {
                 buf.writeVarInt(data.cells.size());
@@ -111,7 +112,7 @@ public final class ErodedBlocks {
                 if (cell != null) codec.encode(buf, cell);
             }
         }
-        @Override public ChunkData read(IAttachmentHolder holder, RegistryFriendlyByteBuf buf, @Nullable ChunkData previous) {
+        @Override public ChunkData read(@NonNull IAttachmentHolder holder, RegistryFriendlyByteBuf buf, @Nullable ChunkData previous) {
             boolean initial = buf.readBoolean();
             var cells = initial || previous == null ? new HashMap<Long, Cell>() : new HashMap<>(previous.cells);
             int size = buf.readVarInt();

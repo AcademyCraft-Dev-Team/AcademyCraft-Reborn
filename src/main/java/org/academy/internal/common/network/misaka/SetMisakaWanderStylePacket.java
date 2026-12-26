@@ -10,6 +10,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -56,7 +57,7 @@ public final class SetMisakaWanderStylePacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaWanderStylePacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaWanderStylePacket> getPacketType() {
         return PacketTypes.SET_MISAKA_WANDER_STYLE.get();
     }
 

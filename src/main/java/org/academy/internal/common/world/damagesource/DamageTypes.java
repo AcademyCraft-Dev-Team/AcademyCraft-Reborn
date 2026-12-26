@@ -13,6 +13,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.damage.DamageSettlement;
 import org.academy.api.common.damage.AsphyxiationDamageSource;
 import org.academy.api.common.damage.LawDetonationDamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 
@@ -110,7 +111,7 @@ public final class DamageTypes {
         return player != null && isAcademyDamage(source) && (player.isCreative() || player.isSpectator());
     }
 
-    public static boolean isImmunePlayer(Player player) {
+    public static boolean isImmunePlayer(@Nullable Player player) {
         return player != null && (player.isCreative() || player.isSpectator());
     }
 

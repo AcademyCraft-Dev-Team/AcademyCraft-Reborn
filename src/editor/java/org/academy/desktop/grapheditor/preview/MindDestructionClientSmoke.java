@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -84,7 +83,7 @@ public final class MindDestructionClientSmoke {
                 cow.setPos(0, 81, 183);
                 cow.setNoAi(true);
                 cow.setNoGravity(true);
-                cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+                SmokeClient.setMaxHealth(cow, 100);
                 cow.setHealth(20);
                 player.level().addFreshEntity(cow);
                 target = cow;
@@ -106,11 +105,11 @@ public final class MindDestructionClientSmoke {
         if (!ready) return;
         ticks++;
         if (ticks == 30) MisakaNetworkClient.send(new MindDestruction.UsePacket(MentaloutRequestGuard.nextClientSequence()));
-        if (ticks == 56) server(_ -> {
+        if (ticks == 56) server(() -> {
             require(target.getHealth() < 20 && !MentalImmunity.isSuppressed(target), "First pulse damages without stripping");
             require(TemporalApi.get(target).effectiveScale(target, TemporalChannel.ENTITY) < 1, "First pulse starts slowdown");
         });
-        if (ticks == 95) server(_ -> {
+        if (ticks == 95) server(() -> {
             require(target.isAlive() && target.getHealth() == 1, "Lethal pulse leaves one health");
             require(MentalControlApi.isMentalProtectionSuppressed(target), "Lethal pulse strips immunity");
             require(TemporalApi.get(target).effectiveScale(target, TemporalChannel.ENTITY) == 1, "Cast ending restores reaction speed");
@@ -122,7 +121,7 @@ public final class MindDestructionClientSmoke {
             require(clientTarget instanceof LivingEntity living && living.getHealth() == 1,
                     "Client receives the protected health value");
         }
-        if (ticks == 245) server(_ -> {
+        if (ticks == 245) server(() -> {
             require(target.isAlive() && target.getHealth() == 1, "Terminated skill cannot deal later pulses");
             target.discard();
             require(!MentalImmunity.isSuppressed(target), "Leaving the world clears suppression");
@@ -135,14 +134,12 @@ public final class MindDestructionClientSmoke {
         }
     }
 
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> failure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance();
-        var server = mc.getSingleplayerServer();
-        var id = mc.player.getUUID();
-        server.execute(() -> {
-            try { action.accept(server.getPlayerList().getPlayer(id)); }
-            catch (Throwable error) { failure = error; }
-        });
+        SmokeClient.onServer(action, error -> failure = error);
     }
 
     private static void require(boolean condition, String message) {

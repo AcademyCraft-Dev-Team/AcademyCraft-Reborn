@@ -7,6 +7,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.misaka.MisakaOrbitalChargeHud;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -88,7 +89,7 @@ public final class MisakaOrbitalChargePacket extends Packet<ClientPacketListener
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaOrbitalChargePacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaOrbitalChargePacket> getPacketType() {
         return PacketTypes.MISAKA_ORBITAL_CHARGE.get();
     }
 

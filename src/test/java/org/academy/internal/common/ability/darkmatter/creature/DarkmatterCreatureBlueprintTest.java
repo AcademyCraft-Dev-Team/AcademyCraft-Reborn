@@ -1,14 +1,26 @@
 package org.academy.internal.common.ability.darkmatter.creature;
 
+import org.academy.api.common.ability.darkmatter.DarkmatterCreatureModuleType;
+import org.academy.api.common.ability.darkmatter.DarkmatterCreaturePartType;
 import org.academy.api.common.ability.darkmatter.DarkmatterCreatureRegistries;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DarkmatterCreatureBlueprintTest {
+    @Test
+    void missingExtensionHooksResolveToTheDefaultProcessors() {
+        var part = new DarkmatterCreaturePartType(DarkmatterCreatureRegistries.HEAD_JAW,
+                DarkmatterCreaturePartType.BodySlot.HEAD, 0, null);
+        var module = new DarkmatterCreatureModuleType(DarkmatterCreatureRegistries.MODULE_GUARD, 1, null);
+        assertSame(DarkmatterCreaturePartType.StatProcessor.NONE, part.statProcessor());
+        assertSame(DarkmatterCreatureModuleType.ModuleHandler.NONE, module.handler());
+    }
+
     @Test
     void defaultBlueprintIsValidAcrossLevelsAndKeepsIndependentPartPools() {
         for (var level = 1; level <= 5; level++) {

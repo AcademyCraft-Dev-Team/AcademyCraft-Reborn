@@ -4,6 +4,7 @@ import net.neoforged.fml.loading.FMLPaths;
 import org.academy.AcademyCraft;
 import org.academy.internal.client.app.music.decoder.AudioFormatDetector;
 import org.academy.internal.common.music.provider.MusicIoExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -84,7 +85,7 @@ public final class QqAudioCache {
         }
     }
 
-    private static byte[] loadFromDisk(String mid) {
+    private static byte @Nullable [] loadFromDisk(String mid) {
         for (var file : new Path[]{resolveFile(mid), resolveLegacyFile(mid)}) {
             try {
                 if (!Files.exists(file)) continue;

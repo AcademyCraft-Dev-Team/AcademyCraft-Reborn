@@ -75,6 +75,7 @@ import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -138,7 +139,7 @@ public final class LaminarCutter extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -180,12 +181,12 @@ public final class LaminarCutter extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -344,7 +345,7 @@ public final class LaminarCutter extends Skill {
             }
 
             @Override
-            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
                 var quote = quote(tier);
                 var selected = quote.castTier() < 0 ? tier : AeromanipChargeTier.values()[quote.castTier()];
                 if (tryCast(player, player.getEyePosition(), player.getLookAngle(),
@@ -352,7 +353,7 @@ public final class LaminarCutter extends Skill {
             }
 
             @Override
-            protected void onChargeUpdate(AeromanipChargeTier tier) {
+            protected void onChargeUpdate(@NonNull AeromanipChargeTier tier) {
                 var quote = quote(tier);
                 if (quote.equals(lastQuote)) return;
                 lastQuote = quote;
@@ -392,7 +393,7 @@ public final class LaminarCutter extends Skill {
             }
 
             @Override
-            protected void onTierReached(AeromanipChargeTier tier) {
+            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
                 player.level().playSound(null, player.blockPosition(),
                         SoundEvents.AIRFLOW_IMPACT.get(), SoundSource.PLAYERS,
                         0.45f, tier == AeromanipChargeTier.FULL ? 1.55f : 1.3f);
@@ -640,7 +641,7 @@ public final class LaminarCutter extends Skill {
                 double halfWidth
         ) implements ViewTargetScanner.Shape {
             @Override
-            public AABB searchBounds(Vec3 origin, Vec3 normalizedDirection, double range) {
+            public @NonNull AABB searchBounds(@NonNull Vec3 origin, @NonNull Vec3 normalizedDirection, double range) {
                 var padX = Math.abs(bladeRight.x) * halfWidth + Math.abs(bladeNormal.x) * ENTITY_BLADE_HALF_THICKNESS + 1.0;
                 var padY = Math.abs(bladeRight.y) * halfWidth + Math.abs(bladeNormal.y) * ENTITY_BLADE_HALF_THICKNESS + 1.0;
                 var padZ = Math.abs(bladeRight.z) * halfWidth + Math.abs(bladeNormal.z) * ENTITY_BLADE_HALF_THICKNESS + 1.0;
@@ -650,10 +651,10 @@ public final class LaminarCutter extends Skill {
 
             @Override
             public double matchDistance(
-                    Vec3 origin,
-                    Vec3 normalizedDirection,
+                    @NonNull Vec3 origin,
+                    @NonNull Vec3 normalizedDirection,
                     double range,
-                    AABB targetBounds
+                    @NonNull AABB targetBounds
             ) {
                 var relative = targetBounds.getCenter().subtract(origin);
                 var halfX = targetBounds.getXsize() * 0.5;
@@ -753,7 +754,7 @@ public final class LaminarCutter extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.LAMINAR_CUTTER_START.get();
         }
     }
@@ -767,7 +768,7 @@ public final class LaminarCutter extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.LAMINAR_CUTTER_STOP.get();
         }
     }

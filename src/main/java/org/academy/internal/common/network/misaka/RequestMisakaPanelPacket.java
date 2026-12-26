@@ -8,6 +8,7 @@ import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaInteractionFeedback;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -46,7 +47,7 @@ public final class RequestMisakaPanelPacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, RequestMisakaPanelPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, RequestMisakaPanelPacket> getPacketType() {
         return PacketTypes.REQUEST_MISAKA_PANEL.get();
     }
 

@@ -20,7 +20,8 @@ final class InputMutationIndex {
 
     static void inspect(byte[] bytes, String constants, Set<String> targets) {
         // Avoid visiting method bodies when the class cannot contain a relevant member name.
-        if (!constants.contains("keyPresses") && !constants.contains("moveVector") && !constants.contains("detached")
+        if (!constants.contains("net/minecraft/client/Camera") && !constants.contains("keyPresses")
+                && !constants.contains("moveVector") && !constants.contains("detached")
                 && !constants.contains("setKeyPresses") && !constants.contains("setMoveVector") && !constants.contains("setDetached")
                 && !constants.contains("clickCount") && !constants.contains("isDown") && !constants.contains("hurtTime")
                 && !constants.contains("setDeltaMovement") && !constants.contains("stopUsingItem")) return;
@@ -48,6 +49,7 @@ final class InputMutationIndex {
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
                         if (opcode != Opcodes.PUTFIELD) return;
+                        if (TemporalInputTransformer.cameraField(owner, name)) writes[0] = true;
                         if (name.equals("keyPresses") && descriptor.equals("Lnet/minecraft/world/entity/player/Input;")
                                 || name.equals("moveVector") && descriptor.equals("Lnet/minecraft/world/phys/Vec2;")
                                 || (name.equals("clickCount") || name.equals("hurtTime")) && descriptor.equals("I")

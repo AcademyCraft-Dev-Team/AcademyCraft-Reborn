@@ -101,7 +101,7 @@ public final class DarkmatterBeetle extends Monster {
     private static final EntityDataAccessor<Boolean> DEGRADED = SynchedEntityData.defineId(
             DarkmatterBeetle.class, EntityDataSerializers.BOOLEAN);
 
-    private UUID ownerUUID;
+    private @Nullable UUID ownerUUID;
     private int blueprintVersion = DarkmatterCreatureBlueprint.VERSION;
     private int blueprintSlot;
     private int investment = 5;
@@ -116,14 +116,14 @@ public final class DarkmatterBeetle extends Monster {
     private int limbsAlpha = 25;
     private int additionalAlpha = 25;
     private List<String> modules = List.of();
-    private Identifier headKey = DarkmatterCreatureRegistries.HEAD_JAW;
+    private @Nullable Identifier headKey = DarkmatterCreatureRegistries.HEAD_JAW;
     private int cachedHeadModel;
     private List<Identifier> moduleKeys = List.of();
     private float averageGammaPower;
     private int outOfRangeTicks;
     private int outOfCombatTicks;
     private final BeetleFiringPositions firingPositions = new BeetleFiringPositions();
-    private UUID recentHeadTarget;
+    private @Nullable UUID recentHeadTarget;
     private int recentHeadAttackTick = Integer.MIN_VALUE;
     private int nextHeadAttackTick;
     private int nextExcavationTick;
@@ -255,7 +255,7 @@ public final class DarkmatterBeetle extends Monster {
         return modelId(Identifier.tryParse(raw), slot);
     }
 
-    private static int modelId(Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
+    private static int modelId(@Nullable Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
         return id == null ? -1 : DarkmatterCreatureRegistries.part(id)
                 .filter(type -> type.slot() == slot).map(DarkmatterCreaturePartType::clientModelId).orElse(-1);
     }

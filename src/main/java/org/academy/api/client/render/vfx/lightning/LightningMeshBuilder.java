@@ -6,20 +6,24 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.Objects;
 
 public final class LightningMeshBuilder implements TubeMeshView {
     private static final int NOT_INITIALIZED = -1;
     private static final float DEG_TO_RAD = Mth.PI / 180.0f;
+    private static final float[] EMPTY_FLOATS = new float[0];
+    private static final int[] EMPTY_INDICES = new int[0];
 
     private int totalPointsCount = NOT_INITIALIZED;
     private int segmentResolution = NOT_INITIALIZED;
-    private float @Nullable [] positions;
-    private float @Nullable [] uvs;
-    private int @Nullable [] indices;
+    private float[] positions = EMPTY_FLOATS;
+    private float[] pendingPositions = EMPTY_FLOATS;
+    private float[] uvs = EMPTY_FLOATS;
+    private int[] indices = EMPTY_INDICES;
     private int vertexCount;
     private int indexCount;
-    private float @Nullable [] ringCos;
-    private float @Nullable [] ringSin;
+    private float[] ringCos = EMPTY_FLOATS;
+    private float[] ringSin = EMPTY_FLOATS;
     private long version;
 
     public void update(List<LightningBranch> lightningBranches, int segmentResolution, float segmentRadius) {
@@ -37,9 +41,10 @@ public final class LightningMeshBuilder implements TubeMeshView {
             newTotalPointsCount += lightningBranch.lightningPoints.size();
         }
 
-        if (needMeshReconstruction(newTotalPointsCount, segmentResolution)) {
-            reconstructMesh(lightningBranches, newTotalPointsCount, segmentResolution);
-        }
+        var rebuild = needMeshReconstruction(newTotalPointsCount, segmentResolution);
+        ensureRingTables(segmentResolution);
+        var coordinateCount = newTotalPointsCount * segmentResolution * 3;
+        if (rebuild || pendingPositions.length != coordinateCount) pendingPositions = new float[coordinateCount];
 
         var vertexIndex = 0;
         var pointIndex = 0;
@@ -54,22 +59,31 @@ public final class LightningMeshBuilder implements TubeMeshView {
                 pointIndex++;
             }
         }
+
+        if (rebuild) {
+            reconstructMesh(lightningBranches, newTotalPointsCount, segmentResolution);
+            positions = pendingPositions;
+            pendingPositions = EMPTY_FLOATS;
+        } else {
+            System.arraycopy(pendingPositions, 0, positions, 0, coordinateCount);
+        }
     }
 
     public void clear() {
         totalPointsCount = NOT_INITIALIZED;
         segmentResolution = NOT_INITIALIZED;
-        positions = null;
-        uvs = null;
-        indices = null;
-        ringCos = null;
-        ringSin = null;
+        positions = EMPTY_FLOATS;
+        pendingPositions = EMPTY_FLOATS;
+        uvs = EMPTY_FLOATS;
+        indices = EMPTY_INDICES;
+        ringCos = EMPTY_FLOATS;
+        ringSin = EMPTY_FLOATS;
         vertexCount = 0;
         indexCount = 0;
     }
 
     public boolean isEmpty() {
-        return positions == null || vertexCount == 0;
+        return vertexCount == 0;
     }
 
     public int vertexCount() {
@@ -112,27 +126,27 @@ public final class LightningMeshBuilder implements TubeMeshView {
     }
 
     private boolean needMeshReconstruction(int pointsCount, int segmentResolution) {
-        return positions == null
-                || totalPointsCount != pointsCount
-                || this.segmentResolution != segmentResolution;
+        return totalPointsCount != pointsCount || this.segmentResolution != segmentResolution;
     }
 
     private void updatePointVertices(LightningPoint lightningPoint, float segmentRadius, int vertexIndex) {
-        var right = lightningPoint.rightAxis;
-        var up = lightningPoint.upAxis;
-        for (var i = 0; i < segmentResolution; i++) {
+        if (ringCos.length == 0) return;
+        var position = Objects.requireNonNull(lightningPoint.position, "LightningPoint.position");
+        var right = Objects.requireNonNull(lightningPoint.rightAxis, "LightningPoint.rightAxis");
+        var up = Objects.requireNonNull(lightningPoint.upAxis, "LightningPoint.upAxis");
+        for (var i = 0; i < ringCos.length; i++) {
             var offsetX = segmentRadius * ringCos[i];
             var offsetY = segmentRadius * ringSin[i];
 
             var base = (vertexIndex + i) * 3;
-            positions[base] = lightningPoint.position.x + right.x * offsetX + up.x * offsetY;
-            positions[base + 1] = lightningPoint.position.y + right.y * offsetX + up.y * offsetY;
-            positions[base + 2] = lightningPoint.position.z + right.z * offsetX + up.z * offsetY;
+            pendingPositions[base] = position.x + right.x * offsetX + up.x * offsetY;
+            pendingPositions[base + 1] = position.y + right.y * offsetX + up.y * offsetY;
+            pendingPositions[base + 2] = position.z + right.z * offsetX + up.z * offsetY;
         }
     }
 
-    private void ensureRingTables() {
-        if (ringCos != null && ringCos.length == segmentResolution) {
+    private void ensureRingTables(int segmentResolution) {
+        if (ringCos.length == segmentResolution) {
             return;
         }
         ringCos = new float[segmentResolution];
@@ -148,7 +162,6 @@ public final class LightningMeshBuilder implements TubeMeshView {
     private void reconstructMesh(List<LightningBranch> lightningBranches, int pointsCount, int segmentResolution) {
         totalPointsCount = pointsCount;
         this.segmentResolution = segmentResolution;
-        ensureRingTables();
 
         var totalVerticesCount = 0;
         var totalTrianglesCount = 0;
@@ -160,7 +173,6 @@ public final class LightningMeshBuilder implements TubeMeshView {
 
         vertexCount = totalVerticesCount;
         indexCount = totalTrianglesCount * 3;
-        positions = new float[totalVerticesCount * 3];
         uvs = new float[totalVerticesCount * 2];
         indices = new int[indexCount];
 

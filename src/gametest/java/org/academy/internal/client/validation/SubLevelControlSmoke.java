@@ -18,7 +18,7 @@ import org.academy.internal.common.ability.accelerator.program.ServerAccelerator
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.sublevel.*;
 
 import java.util.ArrayList;

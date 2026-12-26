@@ -76,6 +76,9 @@ class VectorCompatProfileTest {
         assertEquals(List.of("thirdparty:beam"), profile.damageTypes());
         assertEquals(VectorExecutionPolicy.DEFAULT_MAXIMUM_RANGE, profile.range());
         assertEquals(8.0, profile.radius());
+        assertEquals(VectorCompatProfile.Shape.HITSCAN, profile.shape());
+        assertEquals(VectorCompatProfile.DirectionMode.AUTO, profile.direction());
+        assertEquals(VectorVisualStyle.ENERGY, profile.visual());
         assertEquals(VectorBlockPolicy.CLIP_NO_BREAK, profile.blockPolicy());
     }
 }

@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -259,7 +260,9 @@ final class ProgramFactorBoxQuery {
                                     }
                                     var handle = ProgramProjection.at(player, new org.academy.api.common.ability.program.ProgramWorldPosition(
                                             level.dimension().identifier(), point.x, point.y, point.z));
-                                    if (handle != null) output.add(ProgramProjection.handles(context).issue(handle));
+                                    if (handle != null) {
+                                        output.add(ProgramProjection.handles(Objects.requireNonNull(context)).issue(handle));
+                                    }
                                 } else output.add(new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z)));
                             }
                         }

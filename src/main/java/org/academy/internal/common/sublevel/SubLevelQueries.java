@@ -13,6 +13,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.api.common.structure.*;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -109,7 +110,7 @@ public final class SubLevelQueries {
     }
 
     private record HostBlocks(ServerLevel host) implements BlockGetter {
-        @Override public BlockState getBlockState(BlockPos pos) {
+        @Override public @NonNull BlockState getBlockState(BlockPos pos) {
             if (pos.getY() < getMinY() || pos.getY() >= getMinY() + getHeight()) return Blocks.AIR.defaultBlockState();
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? Blocks.BARRIER.defaultBlockState() : chunk.getBlockState(pos);
@@ -118,7 +119,7 @@ public final class SubLevelQueries {
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? null : chunk.getBlockEntities().get(pos);
         }
-        @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
+        @Override public @NonNull FluidState getFluidState(@NonNull BlockPos pos) { return getBlockState(pos).getFluidState(); }
         @Override public int getHeight() { return host.getHeight(); }
         @Override public int getMinY() { return host.getMinY(); }
     }

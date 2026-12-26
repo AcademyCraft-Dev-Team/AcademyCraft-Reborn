@@ -12,7 +12,7 @@ public final class TemporalControlProvenance {
             "setXRot", "setYRot", "setYHeadRot", "setYBodyRot", "setRot", "move", "push",
             "teleport", "teleportTo", "teleportRelative", "teleportSetPosition",
             "absSnapTo", "snapTo", "copyPosition", "lerpMotion", "lerpPositionAndRotationStep",
-            "setPosition", "setRotation", "setEntity"
+            "setPosition", "setRotation", "setEntity", "setCameraEntity"
     );
 
     private TemporalControlProvenance() {}
@@ -27,13 +27,8 @@ public final class TemporalControlProvenance {
         var name = frame.getClassName();
         var method = frame.getMethodName();
         if (caller.merged()) {
-            // Camera transforms can be forwarded by shoulder-view or coordinate-system mods.
-            // Follow a verified redirect to its initiator, including nested Camera.move calls.
-            if (name.equals("net.minecraft.client.Camera")
-                    && (CallerAuthority.isMergedRedirectTo(caller, "Lnet/minecraft/client/Camera;move(FFF)V")
-                    || CallerAuthority.isMergedRedirectTo(caller, "Lnet/minecraft/client/Camera;setRotation(FF)V")
-                    || CallerAuthority.isMergedRedirectTo(caller, "Lnet/minecraft/client/Camera;setRotation(FFF)V"))) return true;
-            return caller.isAcademy() && (method.startsWith("academy$guard")
+            return caller.isAcademy() && (method.equals("academy$setPosition") || method.equals("academy$setRotation")
+                    || method.equals("academy$setReplayRotation") || method.startsWith("academy$guard")
                     || method.contains("$academy$guard") || method.startsWith("academy$protectTemporal")
                     || method.contains("$academy$protectTemporal"));
         }

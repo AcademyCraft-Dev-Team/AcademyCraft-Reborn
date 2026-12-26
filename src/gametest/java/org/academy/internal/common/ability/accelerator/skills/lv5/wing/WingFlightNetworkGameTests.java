@@ -25,6 +25,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.WingControlIntent;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
+import org.jspecify.annotations.NonNull;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -95,8 +96,8 @@ public final class WingFlightNetworkGameTests {
         ).apply(instance, Instance::new));
         final String scenario;
         Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) { super(info); this.scenario = scenario; }
-        @Override public void run(GameTestHelper helper) { runMotion(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Wing input aggregation regression"); }
+        @Override public void run(@NonNull GameTestHelper helper) { runMotion(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Wing input aggregation regression"); }
     }
 }

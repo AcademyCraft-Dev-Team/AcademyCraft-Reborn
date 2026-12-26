@@ -23,6 +23,7 @@ import org.academy.api.common.entitycontrol.AttackDecision;
 import org.academy.api.common.entitycontrol.ControlBinding;
 import org.academy.api.common.entitycontrol.PlayerControlFrame;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Applies controller input to a Mob without trusting a client-provided attack target.
@@ -216,7 +217,7 @@ final class MobDirectControlBinding implements ControlBinding {
         mob.swing(InteractionHand.MAIN_HAND, true);
     }
 
-    private LivingEntity raycast(double range) {
+    private @Nullable LivingEntity raycast(double range) {
         var eye = mob.getEyePosition();
         var direction = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
         var end = eye.add(direction.scale(range));

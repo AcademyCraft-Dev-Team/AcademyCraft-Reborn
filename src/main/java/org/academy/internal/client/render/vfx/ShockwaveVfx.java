@@ -10,11 +10,12 @@ import org.academy.api.client.render.vfx.*;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.internal.client.renderer.entity.KineticShockwaveRenderer;
 import org.academy.internal.client.time.TemporalEffectHistory;
+import org.jspecify.annotations.Nullable;
 
 /** Short local playback survives the original server tick and entity lifetime. */
 public final class ShockwaveVfx implements Vfx {
     private final SkillVfxState.Burst burst;
-    private final ClientLevel level = Minecraft.getInstance().level;
+    private final @Nullable ClientLevel level = Minecraft.getInstance().level;
     private final long startedAt = System.nanoTime();
     private final long lifetime;
     public ShockwaveVfx(SkillVfxState.Burst burst) {

@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.util.WeakIdentityMap;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -209,12 +210,12 @@ public final class HealthLossGuards {
         private DeathProtection(float remainingHealth) { this.remainingHealth = remainingHealth; }
     }
 
-    private static Map<Identifier, Protection> protections(LivingEntity subject) {
+    private static @Nullable Map<Identifier, Protection> protections(LivingEntity subject) {
         return PROTECTIONS.get(subject);
     }
 
     private record Protection(AbilityResourceAccount account, LossPolicy policy, Consumer<Resolution> onAbsorbed,
                               BooleanSupplier active) {}
     private record Payment(Protection protection, Resolution resolution,
-                           AbilityResourceAccount.@org.jspecify.annotations.Nullable Debit debit) {}
+                           AbilityResourceAccount.@Nullable Debit debit) {}
 }

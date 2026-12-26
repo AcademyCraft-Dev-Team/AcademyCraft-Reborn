@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.program.editor;
 
 import net.minecraft.resources.Identifier;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Group;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -23,7 +24,7 @@ final class ProgramNodeWorksheetOrder {
         return placement == null ? Integer.MAX_VALUE : placement.index();
     }
 
-    private static Placement find(Identifier id) {
+    private static @Nullable Placement find(Identifier id) {
         var path = id.getPath();
         if (!id.getNamespace().equals("academy") || !path.startsWith("program/")) return null;
         return PLACEMENTS.get(path.endsWith("/entry/on_cast") ? "entry/on_cast" : path.substring("program/".length()));

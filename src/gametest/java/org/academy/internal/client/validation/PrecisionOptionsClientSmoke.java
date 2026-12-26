@@ -28,10 +28,12 @@ import org.academy.internal.client.ability.mentalout.ProgramUiGraphics;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -216,8 +218,8 @@ public final class PrecisionOptionsClientSmoke {
         x.setAccessible(true);
         width.setAccessible(true);
         y.setAccessible(true);
-        var entry = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
-                .entry(node);
+        var entry = Objects.requireNonNull(AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
+                .entry(node));
         int height = ProgramUiGraphics.wrappedHeight(Component.translatable(entry.descriptionTranslationKey()).getString(),
                 (int) width.invoke(screen) - 10, ProgramUiGraphics.BODY_FONT_SIZE, 9);
         click((int) x.invoke(screen) + 10, (int) y.invoke(screen, height) + 16 + row * 27);
@@ -310,7 +312,8 @@ public final class PrecisionOptionsClientSmoke {
         private static AbilityProgram legacyTeleport() {
             var definition = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT);
             var id = CommonProgramNodeIds.RELATIVE_TELEPORT;
-            var node = new ProgramGraph.Node(0, id, definition.editorCatalog().entry(id).type().schemaVersion(),
+            var entry = Objects.requireNonNull(definition.editorCatalog().entry(id));
+            var node = new ProgramGraph.Node(0, id, entry.type().schemaVersion(),
                     new com.google.gson.JsonObject());
             return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "Teleport",
                     definition.category(), new ProgramGraph(List.of(node), List.of()),
@@ -331,24 +334,24 @@ public final class PrecisionOptionsClientSmoke {
         }
 
         private static ProgramGraph.Node variable(int id, Identifier type) {
-            var entry = AbilityProgramDefinitions.mentalout().editorCatalog().entry(type);
+            var entry = Objects.requireNonNull(AbilityProgramDefinitions.mentalout().editorCatalog().entry(type));
             var config = entry.defaultConfiguration().getAsJsonObject().deepCopy();
             if (id == 0) config.addProperty("type", ORIGINAL);
             return new ProgramGraph.Node(id, type, entry.type().schemaVersion(), config);
         }
 
-        @Override public Component title() { return Component.translatable("screen.academy.program.editor.title", TELEPORT ? "Teleport" : "Mental Out"); }
+        @Override public @NonNull Component title() { return Component.translatable("screen.academy.program.editor.title", TELEPORT ? "Teleport" : "Mental Out"); }
         @Override public boolean precisionRules() { return true; }
         @Override public int slotCount() { return 10; }
         @Override public int selectedSlot() { return 0; }
         @Override public long revision() { return 0; }
-        @Override public AbilityProgram editableProgram(int slot) { return program; }
-        @Override public AbilityProgram emptyProgram(int slot) { return initial; }
+        @Override public @NonNull AbilityProgram editableProgram(int slot) { return program; }
+        @Override public @NonNull AbilityProgram emptyProgram(int slot) { return initial; }
         @Override public AbilityProgram restoredProgram(int slot) { return initial; }
-        @Override public Set<Identifier> capabilities() { return Set.of(); }
-        @Override public void updateLocalProgram(int slot, AbilityProgram updated) { program = updated; }
+        @Override public @NonNull Set<Identifier> capabilities() { return Set.of(); }
+        @Override public void updateLocalProgram(int slot, @NonNull AbilityProgram updated) { program = updated; }
         @Override public void selectSlot(int slot) {}
         @Override public void saveProgram(int slot, AbilityProgram updated, long expectedRevision) {}
-        @Override public void closed(ModularProgramScreen screen) {}
+        @Override public void closed(@NonNull ModularProgramScreen screen) {}
     }
 }

@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.common.util.LevelUtil;
 import org.academy.internal.common.network.BeamMeltPacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.List;
@@ -23,13 +24,13 @@ public final class BeamMeltEffects {
 
     public static double breakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
                                    int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
-                                   LevelUtil.BlockDropHandler loot) {
+                                   LevelUtil.@Nullable BlockDropHandler loot) {
         return tryBreakPath(level, breaker, start, end, radius, tier, drops, particles, canBlock, simulate, loot).orElse(0);
     }
 
     public static OptionalDouble tryBreakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
                                               int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
-                                              LevelUtil.BlockDropHandler loot) {
+                                              LevelUtil.@Nullable BlockDropHandler loot) {
         var policy = drops ? StructureDamage.DropPolicy.EXISTING_SKILL_RULES : StructureDamage.DropPolicy.NO_DROPS;
         StructurePathDamage.Result result;
         try {

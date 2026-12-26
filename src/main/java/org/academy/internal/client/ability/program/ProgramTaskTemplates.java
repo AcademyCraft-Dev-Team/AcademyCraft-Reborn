@@ -32,9 +32,9 @@ import java.util.function.Consumer;
 public final class ProgramTaskTemplates {
     private static final Identifier LOOK_FACTOR = AcademyCraft.academy("program/core/query/factor_look_target");
     private static final Identifier VECTOR_OPERATION = AcademyCraft.academy("program/core/spatial/factor_vector_operation");
-    private static final Identifier CASTER = ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER);
-    private static final Identifier ENTITY_POSITION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_POSITION);
-    private static final Identifier LOOK_DIRECTION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
+    private static final Identifier CASTER = requiredVariant(CommonProgramNodeIds.CASTER);
+    private static final Identifier ENTITY_POSITION = requiredVariant(CommonProgramNodeIds.ENTITY_POSITION);
+    private static final Identifier LOOK_DIRECTION = requiredVariant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
     private static final Identifier TEMPLATE_FACTOR = AcademyCraft.academy("program/core/compat/template_factor");
     private static final Identifier SINGLE_FACTOR = AcademyCraft.academy("program/core/collection/factor_single");
     private static final Identifier SAMPLE_FACTOR = AcademyCraft.academy("program/core/state/factor_sample");
@@ -42,6 +42,10 @@ public final class ProgramTaskTemplates {
     private static final Identifier COMPARE_SIZE = AcademyCraft.academy("program/core/collection/factor_size_compare");
 
     private ProgramTaskTemplates() {}
+
+    private static Identifier requiredVariant(Identifier id) {
+        return Objects.requireNonNull(ProgramFactorCatalog.variant(id), id::toString);
+    }
 
     public enum Kind {
         ACCELERATOR_GUIDE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_MOVE),
@@ -380,7 +384,7 @@ public final class ProgramTaskTemplates {
     private static void filteredBlockTask(Builder b, int entry, Kind kind) {
         int target = b.add(LOOK_FACTOR, 24, 250, config -> config.addProperty("kind", "block"));
         int singleton = b.add(SINGLE_FACTOR, 280, 250);
-        int filter = b.add(ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT), 540, 250,
+        int filter = b.add(requiredVariant(CommonProgramNodeIds.FILTER_BLOCK_EXACT), 540, 250,
                 config -> config.addProperty("selectors", "minecraft:stone"));
         int sample = b.add(SAMPLE_FACTOR, 800, 48);
         int empty = b.add(EMPTY_COLLECTION, 800, 440);
@@ -482,7 +486,7 @@ public final class ProgramTaskTemplates {
                     CommonProgramNodeIds.WORLD_POSITION_DISTANCE, CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
             case FILTERED_BLOCK -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR,
-                    ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT),
+                    requiredVariant(CommonProgramNodeIds.FILTER_BLOCK_EXACT),
                     SAMPLE_FACTOR, EMPTY_COLLECTION, COMPARE_SIZE, CommonProgramNodeIds.BRANCH);
             case ROSTER_GUARD -> List.of(kind.action, PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ROSTER),
                     PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ABILITY_SUPPORTED), CommonProgramNodeIds.FILTER_ENTITY_ALIVE,
@@ -521,9 +525,9 @@ public final class ProgramTaskTemplates {
             configure.accept(configuration);
             var before = document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
                     .collect(java.util.stream.Collectors.toSet());
-            var result = document.addNode(type, x, y, configuration);
-            if (!result.successful()) throw new IllegalStateException("Task template node could not be added: " + type);
-            document = result.document();
+            var updated = document.addNode(type, x, y, configuration).document();
+            if (updated == null) throw new IllegalStateException("Task template node could not be added: " + type);
+            document = updated;
             return document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
                     .filter(id -> !before.contains(id)).findFirst().orElseThrow();
         }

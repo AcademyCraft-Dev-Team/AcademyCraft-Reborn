@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.damagesource.DamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -39,17 +40,27 @@ public record VectorCompatProfile(
             Codec.INT.optionalFieldOf("priority", 0).forGetter(VectorCompatProfile::priority)
     ).apply(instance, VectorCompatProfile::new));
 
-    public VectorCompatProfile {
-        damageTypes = normalize(damageTypes);
-        directEntityTypes = normalize(directEntityTypes);
-        shape = shape == null ? Shape.HITSCAN : shape;
-        direction = direction == null ? DirectionMode.AUTO : direction;
-        visual = visual == null ? VectorVisualStyle.ENERGY : visual;
-        blockPolicy = blockPolicy == null ? VectorBlockPolicy.CLIP_NO_BREAK : blockPolicy;
+    public VectorCompatProfile(
+            boolean deny, List<String> damageTypes, List<String> directEntityTypes,
+            @Nullable Shape shape, @Nullable DirectionMode direction, double range, double radius,
+            boolean piercing, boolean continuous, boolean safeMotionRedirect,
+            @Nullable VectorVisualStyle visual, @Nullable VectorBlockPolicy blockPolicy, int priority
+    ) {
+        this.deny = deny;
+        this.damageTypes = normalize(damageTypes);
+        this.directEntityTypes = normalize(directEntityTypes);
+        this.shape = shape == null ? Shape.HITSCAN : shape;
+        this.direction = direction == null ? DirectionMode.AUTO : direction;
         if (!Double.isFinite(range) || range <= 0.0) range = VectorExecutionPolicy.DEFAULT_MAXIMUM_RANGE;
-        range = Math.min(range, VectorExecutionPolicy.HARD_MAXIMUM_RANGE);
+        this.range = Math.min(range, VectorExecutionPolicy.HARD_MAXIMUM_RANGE);
         if (!Double.isFinite(radius) || radius < 0.0) radius = 0.25;
-        radius = Math.min(radius, 8.0);
+        this.radius = Math.min(radius, 8.0);
+        this.piercing = piercing;
+        this.continuous = continuous;
+        this.safeMotionRedirect = safeMotionRedirect;
+        this.visual = visual == null ? VectorVisualStyle.ENERGY : visual;
+        this.blockPolicy = blockPolicy == null ? VectorBlockPolicy.CLIP_NO_BREAK : blockPolicy;
+        this.priority = priority;
     }
 
     public static String damageTypeId(DamageSource source) {

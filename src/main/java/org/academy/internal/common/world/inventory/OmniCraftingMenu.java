@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.BedBlock;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity;
+import org.jspecify.annotations.Nullable;
 
 public final class OmniCraftingMenu extends AbstractContainerMenu {
     public static final int SPECIAL_RECIPE_ENERGY = 4_000;
@@ -30,7 +31,7 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
     private final CraftingContainer craftSlots;
     private final ResultContainer resultSlots;
     private final Player owner;
-    private final OmniCraftingTableBlockEntity machine;
+    private final @Nullable OmniCraftingTableBlockEntity machine;
 
     public OmniCraftingMenu(
             int containerId,

@@ -8,7 +8,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
@@ -36,9 +38,11 @@ import org.academy.internal.common.world.entity.misaka.ai.MisakaForageFoodGoal;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -243,16 +247,16 @@ public final class MisakaSisterGameTests {
             }
 
             @Override
-            public void testStructureLoaded(GameTestInfo testInfo) {}
+            public void testStructureLoaded(@NonNull GameTestInfo testInfo) {}
 
             @Override
-            public void testPassed(GameTestInfo testInfo, GameTestRunner runner) { releaseChunks(); }
+            public void testPassed(@NonNull GameTestInfo testInfo, @NonNull GameTestRunner runner) { releaseChunks(); }
 
             @Override
-            public void testFailed(GameTestInfo testInfo, GameTestRunner runner) { releaseChunks(); }
+            public void testFailed(@NonNull GameTestInfo testInfo, @NonNull GameTestRunner runner) { releaseChunks(); }
 
             @Override
-            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { releaseChunks(); }
+            public void testAddedForRerun(@NonNull GameTestInfo original, @NonNull GameTestInfo copy, @NonNull GameTestRunner runner) { releaseChunks(); }
         });
         var minChunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
         var maxChunk = ChunkPos.containing(helper.absolutePos(maximum));
@@ -279,13 +283,13 @@ public final class MisakaSisterGameTests {
             sister.syncFoodLevel();
             sister.setNoAi(true);
             sister.setNoGravity(true);
-            sister.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+            Objects.requireNonNull(sister.getAttribute(Attributes.KNOCKBACK_RESISTANCE)).setBaseValue(1);
             var zombie = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 2, 1, 1);
             zombie.setPersistenceRequired();
             // Keep the registered production target selector. Combat/wandering and neighboring
             // fixtures must not turn this target-acquisition check into a survival test.
             zombie.goalSelector.removeAllGoals(goal -> true);
-            zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(4);
+            Objects.requireNonNull(zombie.getAttribute(Attributes.FOLLOW_RANGE)).setBaseValue(4);
             zombie.setNoGravity(true);
             zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
             // MisakaSisterTargetGoal intentionally samples a random interval in production.
@@ -294,9 +298,10 @@ public final class MisakaSisterGameTests {
         });
         helper.succeedWhen(() -> {
             var zombie = spawned[0];
-            helper.assertTrue(zombie != null && !zombie.isRemoved(), "Zombie must survive fixture: "
-                    + (zombie == null ? "absent" : zombie.getRemovalReason() + " at " + zombie.position()
-                    + " sister=" + sister.position() + " difficulty=" + helper.getLevel().getDifficulty()));
+            if (zombie == null) throw helper.assertionException(Component.literal("Zombie must survive fixture: absent"));
+            helper.assertTrue(!zombie.isRemoved(), "Zombie must survive fixture: "
+                    + zombie.getRemovalReason() + " at " + zombie.position()
+                    + " sister=" + sister.position() + " difficulty=" + helper.getLevel().getDifficulty());
             helper.assertTrue(sister.getHealth() == sister.getMaxHealth()
                             && !sister.isStarving() && !sister.isIncapacitated() && sister.canBeSeenAsEnemy(),
                     "Target fixture must remain healthy and attackable: hp=" + sister.getHealth()
@@ -447,8 +452,9 @@ public final class MisakaSisterGameTests {
         helper.runAtTickTime(1L, () -> {
             var chestPos = helper.absolutePos(new BlockPos(2, 1, 1));
             var be = helper.getLevel().getBlockEntity(chestPos);
-            helper.assertTrue(be instanceof net.minecraft.world.Container, "Copper chest must be a container");
-            var container = (net.minecraft.world.Container) be;
+            if (!(be instanceof Container container)) {
+                throw helper.assertionException(Component.literal("Copper chest must be a container"));
+            }
             container.setItem(0, new ItemStack(Items.COOKED_BEEF));
             var record = sister.rosterRecord().orElseThrow();
             record.awakened = true;
@@ -575,17 +581,17 @@ public final class MisakaSisterGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             runner.accept(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal(description);
         }
     }

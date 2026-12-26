@@ -140,7 +140,9 @@ class StructureTransactionJournalTest {
         assertEquals(new BlockPos(1, 2, 3), decoded.origin());
         assertEquals(2, decoded.cells().size());
         assertEquals("minecraft:stone", decoded.cells().getFirst().payload().getString("state").orElseThrow());
-        assertEquals("rollback_blocked", decoded.failureEvidence().getString("reason").orElseThrow());
+        var decodedEvidence = decoded.failureEvidence();
+        assertNotNull(decodedEvidence);
+        assertEquals("rollback_blocked", decodedEvidence.getString("reason").orElseThrow());
     }
 
     @Test

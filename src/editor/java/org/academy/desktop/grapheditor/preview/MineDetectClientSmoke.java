@@ -126,9 +126,10 @@ public final class MineDetectClientSmoke {
         }
         if (ticks == 100) {
             require(nearReadyTick > 0 && nearReadyTick <= 4, "Near ores must be discovered in the first four active ticks");
-            require(MineDetectClient.renderer() != null && MineDetectClient.renderer().frames() > 0, "GPU silhouette passes must run");
+            var renderer = MineDetectClient.renderer();
+            require(renderer != null && renderer.frames() > 0, "GPU silhouette passes must run");
             capture("silhouette");
-            captureMask("mask");
+            save("mask", renderer.mask());
         }
         if (ticks == 120) yaw = 25;
         if (ticks == 130) capture("oblique");
@@ -217,15 +218,9 @@ public final class MineDetectClientSmoke {
     private static Path output() { return Path.of(System.getProperty("academy.mineDetectOutput")); }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(action, error -> serverFailure = error);
     }
     private static void capture(String name) { save(name, Minecraft.getInstance().gameRenderer.mainRenderTarget()); }
-    private static void captureMask(String name) { save(name, MineDetectClient.renderer().mask()); }
     private static void save(String name, com.mojang.blaze3d.pipeline.RenderTarget target) {
         Screenshot.takeScreenshot(target, image -> {
             try (image) {

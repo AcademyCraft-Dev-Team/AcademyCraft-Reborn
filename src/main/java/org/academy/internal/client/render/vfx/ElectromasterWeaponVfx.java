@@ -16,6 +16,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -37,7 +38,7 @@ public final class ElectromasterWeaponVfx implements Vfx {
 
     static final SweepAnimationTimeline<SweepMarker> IRON_SAND_SWEEPS =
             new SweepAnimationTimeline<>();
-    private static ClientLevel animationLevel;
+    private static @Nullable ClientLevel animationLevel;
 
     public static void enqueueIronSandSweep(int entityId) {
         var minecraft = Minecraft.getInstance();

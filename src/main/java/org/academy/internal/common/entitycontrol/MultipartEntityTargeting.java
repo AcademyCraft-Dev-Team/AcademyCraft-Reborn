@@ -13,6 +13,10 @@ public final class MultipartEntityTargeting {
     }
 
     public static @Nullable Entity resolve(@Nullable Entity entity) {
+        return entity == null ? null : root(entity);
+    }
+
+    public static Entity root(Entity entity) {
         var resolved = entity;
         while (resolved instanceof PartEntity<?> part) {
             var parent = part.getParent();

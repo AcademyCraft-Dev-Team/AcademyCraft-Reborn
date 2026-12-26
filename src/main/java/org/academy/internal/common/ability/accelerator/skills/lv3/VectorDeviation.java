@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSourceInfo;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -225,7 +226,7 @@ public class VectorDeviation extends Skill {
         private static final float[] DAMAGE_REDUCTION_BY_MILESTONE = {0.5f, 0.7f, 0.9f};
         private static final ThreadLocal<Integer> HEALTH_WRITE_LIMIT_BYPASS =
                 ThreadLocal.withInitial(() -> 0);
-        private static final ThreadLocal<Deque<HealthReductionContext>> HEALTH_REDUCTION_CONTEXT =
+        private static final ThreadLocal<@Nullable Deque<HealthReductionContext>> HEALTH_REDUCTION_CONTEXT =
                 new ThreadLocal<>();
 
         @SubscribePacket
@@ -330,7 +331,7 @@ public class VectorDeviation extends Skill {
             if (contexts.isEmpty()) HEALTH_REDUCTION_CONTEXT.remove();
         }
 
-        private static DamageSource currentHealthReductionSource(ServerPlayer player) {
+        private static @Nullable DamageSource currentHealthReductionSource(ServerPlayer player) {
             if (player == null) return null;
             var contexts = HEALTH_REDUCTION_CONTEXT.get();
             if (contexts == null) return null;
@@ -340,7 +341,7 @@ public class VectorDeviation extends Skill {
             return null;
         }
 
-        private static void emitHealthReductionFeedback(ServerPlayer player, DamageSource source) {
+        private static void emitHealthReductionFeedback(ServerPlayer player, @Nullable DamageSource source) {
             var incoming = source == null
                     ? player.getLookAngle().scale(-1.0)
                     : VectorAttackAttributionResolver.resolve(player, source)

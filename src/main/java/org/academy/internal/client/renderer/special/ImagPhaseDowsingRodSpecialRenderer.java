@@ -20,6 +20,7 @@ import org.academy.internal.common.world.item.Items;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -37,7 +38,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     private static final float GRIP_Y = 17.8F / 16.0F;
     private static final float THIRD_PERSON_SCALE = 0.475F;
     private static final float FIRST_PERSON_SCALE = 0.7125F;
-    private static final ThreadLocal<ArrayDeque<RenderInvocation>> RENDER_QUEUE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<RenderInvocation>> RENDER_QUEUE = new ThreadLocal<>();
 
     private ImagPhaseDowsingRodSpecialRenderer() {
     }
@@ -80,13 +81,17 @@ public final class ImagPhaseDowsingRodSpecialRenderer
         var invocation = queue == null ? null : queue.pollFirst();
         if (queue == null || queue.isEmpty()) RENDER_QUEUE.remove();
         return invocation == null
-                ? new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI)
+                ? defaultRenderState()
                 : new ImagPhaseDowsingRodRenderState(invocation.showMap(), invocation.displayContext());
+    }
+
+    private static ImagPhaseDowsingRodRenderState defaultRenderState() {
+        return new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI);
     }
 
     @Override
     public void submit(
-            ImagPhaseDowsingRodRenderState renderState,
+            @Nullable ImagPhaseDowsingRodRenderState argument,
             PoseStack poseStack,
             SubmitNodeCollector collector,
             int packedLight,
@@ -94,6 +99,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
             boolean hasFoil,
             int outlineColor
     ) {
+        var renderState = argument == null ? defaultRenderState() : argument;
         poseStack.pushPose();
         applyModelTransform(renderState.displayContext(), poseStack);
         collector.submitModel(

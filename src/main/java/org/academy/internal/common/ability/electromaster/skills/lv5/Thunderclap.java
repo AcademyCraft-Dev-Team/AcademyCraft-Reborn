@@ -102,10 +102,7 @@ public class Thunderclap extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         Client.registerSettings();
-        if (!Client.CONFIG.containsKeyBinding(Client.KEY)
-                && Client.CONFIG.containsKeyBinding(Client.OLD_KEY)) {
-            Client.CONFIG.setKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.OLD_KEY));
-        }
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY, Client.OLD_KEY);
         InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBindingMigratingDefaults(Client.KEY,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
                                 InputConstants.RELEASE, 0),

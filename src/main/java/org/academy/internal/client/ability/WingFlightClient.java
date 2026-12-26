@@ -21,13 +21,14 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
+import org.jspecify.annotations.Nullable;
 
 import static org.lwjgl.glfw.GLFW.*;
 
 /** Wing flight predicts local collision movement. White-wing dashes follow authoritative teleports. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class WingFlightClient {
-    private static LocalPlayer previousPlayer;
+    private static @Nullable LocalPlayer previousPlayer;
     private static int previousButtons;
 
     private WingFlightClient() {

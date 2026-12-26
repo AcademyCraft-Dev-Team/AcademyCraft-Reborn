@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  * Resumable, fuel-metered interpreter. Exhausting a time slice never blocks the server tick.
  */
 public final class ProgramVm {
+    private static final Identifier FACTOR_SELECT = AcademyCraft.academy("program/core/logic/factor_select");
     private static final ProgramInputView NO_INPUTS = new ProgramInputView(Map.of());
     private static final ProgramValue<?> EMPTY_COLLECTION = new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION,
             new ProgramFactor.Collection(List.of()));
@@ -40,11 +41,13 @@ public final class ProgramVm {
     }
 
     public static final class Session {
+        private record PackageCall(Session child, ProgramVmContext.PackageFrame frame) {}
+
         private final CompiledProgram program;
         private final Map<CompiledProgram.OutputKey, ProgramValue<?>> latchedOutputs = new HashMap<>();
         private final Map<String, Object> executorState = new HashMap<>();
         private final ArrayDeque<ProgramGraph.Endpoint> returnNodes = new ArrayDeque<>();
-        private final Map<Integer, Session> packageCalls = new HashMap<>();
+        private final Map<Integer, PackageCall> packageCalls = new HashMap<>();
         private final List<String> packagePath;
         private final ProgramVmContext.@Nullable PackageFrame packageFrame;
         private final Map<String, ProgramValue<?>> variables;
@@ -66,7 +69,7 @@ public final class ProgramVm {
             this(program, new HashMap<>(), List.of(), null);
         }
 
-        Session(CompiledProgram program, ProgramInvocationContext invocation) {
+        Session(CompiledProgram program, @Nullable ProgramInvocationContext invocation) {
             this(program, new HashMap<>(), List.of(), invocation == null || invocation.blockEvent().isEmpty()
                     ? null : new ProgramVmContext.PackageFrame(invocation.eventArguments()));
         }
@@ -299,8 +302,8 @@ public final class ProgramVm {
         private ProgramNodeStep invokePackage(int nodeId, ProgramPackageNodes.Call call, ProgramInputView inputs,
                 boolean pure, ProgramInvocationContext.PackageLibrary library, long gameTime, Fuel budget,
                 ProgramExecutorLookup executors, @Nullable Object attachment) {
-            var child = packageCalls.get(nodeId);
-            if (child == null) {
+            var active = packageCalls.get(nodeId);
+            if (active == null) {
                 var name = inputs.first("package_name").map(value -> (String) value.value()).orElse(call.name());
                 var target = library.entries().get(name);
                 if (target == null || !target.program().category().equals(library.category())) {
@@ -313,9 +316,9 @@ public final class ProgramVm {
                     throw packageFailure("package_cycle_or_depth_limit", name);
                 }
                 var definition = AbilityProgramDefinitions.require(library.category());
-                var compiled = definition.compile(target.program(), library.capabilities());
-                if (!compiled.valid()) throw packageFailure("package_compile_failed", name);
-                if (pure && compiled.program().nodes().values().stream().anyMatch(node ->
+                var compiled = definition.compile(target.program(), library.capabilities()).programIfValid();
+                if (compiled == null) throw packageFailure("package_compile_failed", name);
+                if (pure && compiled.nodes().values().stream().anyMatch(node ->
                         node.role().requiresFlow() && !node.typeId().equals(ProgramPackageNodes.RETURN))) {
                     throw packageFailure("package_requires_flow", name);
                 }
@@ -327,16 +330,17 @@ public final class ProgramVm {
                 }
                 var path = new ArrayList<>(packagePath);
                 path.add(name);
-                child = new Session(compiled.program(), variables, List.copyOf(path),
-                        new ProgramVmContext.PackageFrame(bound, required, pure ? "flow" : currentFlowInput,
-                                exit -> pure || program.flowEndpoint(nodeId, exit) != null));
-                packageCalls.put(nodeId, child);
+                var frame = new ProgramVmContext.PackageFrame(bound, required, pure ? "flow" : currentFlowInput,
+                        exit -> pure || program.flowEndpoint(nodeId, exit) != null);
+                active = new PackageCall(new Session(compiled, variables, List.copyOf(path), frame), frame);
+                packageCalls.put(nodeId, active);
             }
+            var child = active.child;
             var result = child.resumeExportedBody();
             if (result == null) result = child.runSlice(gameTime, budget, executors, attachment);
             if (result == null) {
-                return ProgramNodeStep.call(Objects.requireNonNull(child.packageFrame.outlet),
-                        Objects.requireNonNull(child.packageFrame.outputs));
+                return ProgramNodeStep.call(Objects.requireNonNull(active.frame.outlet),
+                        Objects.requireNonNull(active.frame.outputs));
             }
             switch (result.status()) {
                 case FUEL_EXHAUSTED -> throw new FuelExhausted();
@@ -362,13 +366,13 @@ public final class ProgramVm {
                             && frame.invocation().map(ProgramInvocationContext::loopStopRequested).orElse(false)) {
                         return ProgramNodeStep.stop();
                     }
-                    var outputs = child.packageFrame.outputs;
+                    var outputs = active.frame.outputs;
                     if (outputs == null && pure) {
                         throw packageFailure("package_outputs_unavailable", child.packagePath.getLast());
                     }
                     var values = outputs == null ? Map.<String, ProgramValue<?>>of() : outputs;
                     if (pure) return ProgramNodeStep.data(values);
-                    if (child.packageFrame.outlet != null) return ProgramNodeStep.next(child.packageFrame.outlet, values);
+                    if (active.frame.outlet != null) return ProgramNodeStep.next(active.frame.outlet, values);
                     return call.signature().outputs().stream().anyMatch(port -> port.type().equals(ProgramValueTypes.FLOW))
                             ? ProgramNodeStep.stop() : ProgramNodeStep.next("flow", values);
                 }
@@ -398,9 +402,9 @@ public final class ProgramVm {
                 return complete();
             }
             var resume = returnNodes.pop();
-            var child = packageCalls.get(resume.nodeId());
-            if (child != null) {
-                child.pendingLoopControl = directive;
+            var active = packageCalls.get(resume.nodeId());
+            if (active != null) {
+                active.child.pendingLoopControl = directive;
                 enter(resume);
                 return null;
             }
@@ -478,8 +482,10 @@ public final class ProgramVm {
                 return NO_INPUTS;
             }
             var values = new HashMap<String, List<ProgramValue<?>>>();
+            String selectedBranch = null;
             for (var input : node.schema().inputs()) {
                 if (input.type().equals(ProgramValueTypes.FLOW)) continue;
+                if (selectedBranch != null && !input.name().equals(selectedBranch)) continue;
                 if (planningFilter && input.type().equals(ProgramValueTypes.FACTOR_COLLECTION)) {
                     values.put(input.name(), List.of(EMPTY_COLLECTION));
                     continue;
@@ -546,6 +552,9 @@ public final class ProgramVm {
                             ProgramVmDiagnostic.MISSING_INPUT_VALUE, node.id(), input.name(), null);
                 }
                 if (!resolved.isEmpty()) values.put(input.name(), resolved);
+                if (node.typeId().equals(FACTOR_SELECT) && input.name().equals("condition")) {
+                    selectedBranch = ProgramFactorNodes.selectedPort((Boolean) resolved.getFirst().value());
+                }
             }
             return new ProgramInputView(values);
         }

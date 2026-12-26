@@ -81,6 +81,7 @@ class CurveStripMeshTest {
     private static CurveStripBuffer buffer() {
         var buffer = new CurveStripBuffer();
         var strip = buffer.add(2, "blade", 1, 1, 1, 1);
+        assertNotNull(strip);
         strip.set(0, new Vector3f(), new Vector3f(1, 0, 0), new Vector3f(0, 0, 1), 1, 0);
         strip.set(1, new Vector3f(10, 0, 0), new Vector3f(1, 0, 0), new Vector3f(0, 0, 1), .1f, 1);
         strip.finish();

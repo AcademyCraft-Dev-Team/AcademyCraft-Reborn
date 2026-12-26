@@ -26,6 +26,7 @@ import org.academy.api.server.ability.program.AbilityProgramService;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.file.Files;
 import java.util.*;
@@ -117,7 +118,7 @@ public final class ProgramRunStatusGameTests {
             ProgramRunObservations.begin(player, current.category(), 0, current.id(), target.bookRevision(), invocation);
             var transaction = new ProgramActionTransaction(); var applied = new AtomicInteger();
             transaction.stage(4, () -> { applied.incrementAndGet(); throw new IllegalStateException("fixture commit rejection"); });
-            var result = ServerProgramExecution.execute(compiled.program(), player, current.category(), 1000, definition.executors(),
+            var result = ServerProgramExecution.execute(Objects.requireNonNull(compiled.program()), player, current.category(), 1000, definition.executors(),
                     new ProgramExecutionFrame(transaction, new ServerProgramTargetResolver(player, 64, 128), invocation, player.level()::getGameTime),
                     transaction, invocation);
             check(result.vmResult().status() == ProgramVmResult.Status.COMPLETED && !result.transactionResult().orElseThrow().successful(),
@@ -273,8 +274,8 @@ public final class ProgramRunStatusGameTests {
     private static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Saved program run status lifecycle"); }
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Saved program run status lifecycle"); }
     }
 }

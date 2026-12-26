@@ -6,6 +6,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -70,7 +71,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return out;
     }
 
-    public static Map<UUID, Integer> clampPlayerPercents(Map<UUID, Integer> raw) {
+    public static Map<UUID, Integer> clampPlayerPercents(@Nullable Map<UUID, Integer> raw) {
         var out = new LinkedHashMap<UUID, Integer>();
         if (raw == null || raw.isEmpty()) {
             return out;

@@ -171,11 +171,7 @@ public class KineticEnergyApplied extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         Client.registerSettings();
-        if (!Client.CONFIG.containsKeyBinding(Client.KEY_NAME_BLOCK_BREAK)
-                && Client.CONFIG.containsKeyBinding(Client.OLD_KEY_NAME_SHOCKWAVE_TOGGLE)) {
-            Client.CONFIG.setKeyBinding(Client.KEY_NAME_BLOCK_BREAK,
-                    Client.CONFIG.getKeyBinding(Client.OLD_KEY_NAME_SHOCKWAVE_TOGGLE));
-        }
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_BLOCK_BREAK, Client.OLD_KEY_NAME_SHOCKWAVE_TOGGLE);
 
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_K,
@@ -414,7 +410,7 @@ public class KineticEnergyApplied extends Skill {
         }
 
         private static boolean executeImpact(ServerLevel level, ServerPlayer player, Vec3 center,
-                                             Vec3 direction, int impactLevel, BlockPos priorityBlock) {
+                                             Vec3 direction, int impactLevel, @Nullable BlockPos priorityBlock) {
             var system = AbilitySystemServer.getSystem(player);
             if (!system.tryTimedAttackOccupation(
                     player.getUUID(),
@@ -432,7 +428,7 @@ public class KineticEnergyApplied extends Skill {
                 Vec3 center,
                 Vec3 direction,
                 int impactLevel,
-                BlockPos priorityBlock,
+                @Nullable BlockPos priorityBlock,
                 AbilitySystemServer system
         ) {
             var blockRadius = getImpactRadius(impactLevel);
@@ -758,12 +754,12 @@ public class KineticEnergyApplied extends Skill {
 
         private static void enqueueBreakTask(ServerLevel level, ServerPlayer player, Vec3 center,
                                              float radius, Vec3 direction, int impactLevel,
-                                             BlockPos priorityBlock) {
+                                             @Nullable BlockPos priorityBlock) {
             enqueueBreakTask(level, player, center, radius, direction, impactLevel, priorityBlock, null);
         }
 
         private static void enqueueBreakTask(ServerLevel level, ServerPlayer player, Vec3 center,
-                float radius, Vec3 direction, int impactLevel, BlockPos priorityBlock, @Nullable ProgramProjection projection) {
+                float radius, Vec3 direction, int impactLevel, @Nullable BlockPos priorityBlock, @Nullable ProgramProjection projection) {
             var tasks = BREAK_TASKS.computeIfAbsent(player.getUUID(), ignored -> new ArrayDeque<>());
             while (tasks.size() >= MAX_TASKS_PER_PLAYER) tasks.removeFirst().cancel();
             tasks.addLast(new BreakTask(
@@ -836,7 +832,7 @@ public class KineticEnergyApplied extends Skill {
             MIGRATED_PLAYERS.add(player);
         }
 
-        private static void mergeProgress(SkillData target, SkillData legacy) {
+        private static void mergeProgress(SkillData target, @Nullable SkillData legacy) {
             if (legacy == null) return;
             target.setProficiency(Math.max(target.getProficiency(), legacy.getProficiency()));
         }
@@ -851,7 +847,7 @@ public class KineticEnergyApplied extends Skill {
             syncModifier(player.getAttribute(Attributes.JUMP_STRENGTH), MOD_JUMP_STRENGTH, 0.58, enabled);
         }
 
-        private static void syncModifier(AttributeInstance attribute, Identifier id, double amount, boolean enabled) {
+        private static void syncModifier(@Nullable AttributeInstance attribute, Identifier id, double amount, boolean enabled) {
             if (attribute == null) return;
             var current = attribute.getModifier(id);
             if (!enabled) {
@@ -957,8 +953,8 @@ public class KineticEnergyApplied extends Skill {
         private final @Nullable ProgramProjection projection;
         private final ResourceKey<Level> dimension;
         private final StructureDamage.Request request;
-        private StructureDamage.ActiveActor authority;
-        private UUID operation;
+        private StructureDamage.@Nullable ActiveActor authority;
+        private @Nullable UUID operation;
 
         private BreakTask(ResourceKey<Level> dimension, Vec3 center, float radius, int impactLevel, boolean dropBlocks,
                           @Nullable ProgramProjection projection) {
@@ -1088,7 +1084,7 @@ public class KineticEnergyApplied extends Skill {
             LAST_IMPACT_TRIGGER_TICKS.remove(player.getUUID());
         }
 
-        private static LivingEntity augmentingActor(DamageSource source, LivingEntity target) {
+        private static @Nullable LivingEntity augmentingActor(DamageSource source, LivingEntity target) {
             if (ReflectedSkillDamageSource.isReflected(source)) return null;
             if (source instanceof SkillDamageSource skillSource
                     && skillSource.getSkill() == Skills.KINETIC_ENERGY_APPLIED.get()) return null;

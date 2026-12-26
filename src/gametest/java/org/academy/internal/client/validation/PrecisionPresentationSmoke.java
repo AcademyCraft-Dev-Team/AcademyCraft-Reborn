@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.jspecify.annotations.NonNull;
 
 import java.nio.file.Files;
 import java.util.*;
@@ -164,18 +165,18 @@ public final class PrecisionPresentationSmoke {
         var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(original));
         check(decoded.valid() && original.equals(decoded.program()), "codec changed example");
         screen = new ModularProgramScreen(new ModularProgramEditorSession() {
-            @Override public Component title() { return Component.literal("Precision A / " + scene.name()); }
+            @Override public @NonNull Component title() { return Component.literal("Precision A / " + scene.name()); }
             @Override public int slotCount() { return 1; }
             @Override public int selectedSlot() { return 0; }
             @Override public long revision() { return 0; }
-            @Override public AbilityProgram editableProgram(int slot) { return original; }
-            @Override public AbilityProgram emptyProgram(int slot) { return original; }
+            @Override public @NonNull AbilityProgram editableProgram(int slot) { return original; }
+            @Override public @NonNull AbilityProgram emptyProgram(int slot) { return original; }
             @Override public AbilityProgram restoredProgram(int slot) { return null; }
-            @Override public Set<Identifier> capabilities() { return Set.copyOf(capabilities); }
-            @Override public void updateLocalProgram(int slot, AbilityProgram value) { check(original.equals(value), "unexpected edit"); }
+            @Override public @NonNull Set<Identifier> capabilities() { return Set.copyOf(capabilities); }
+            @Override public void updateLocalProgram(int slot, @NonNull AbilityProgram value) { check(original.equals(value), "unexpected edit"); }
             @Override public void selectSlot(int slot) {}
             @Override public void saveProgram(int slot, AbilityProgram value, long revision) { throw new IllegalStateException("save forbidden in presentation fixture"); }
-            @Override public void closed(ModularProgramScreen value) {}
+            @Override public void closed(@NonNull ModularProgramScreen value) {}
             @Override public boolean showStarter() { return false; }
         });
         client.gui.setScreen(screen);
@@ -183,9 +184,10 @@ public final class PrecisionPresentationSmoke {
         var select = ModularProgramScreen.class.getDeclaredMethod("selectNode", int.class);
         select.setAccessible(true);
         select.invoke(screen, selectedId);
-        var description = ModularProgramScreen.class.getDeclaredMethod("nodeDescription", catalog.entry(ids.get(selectedId)).getClass());
+        var selectedEntry = Objects.requireNonNull(catalog.entry(ids.get(selectedId)));
+        var description = ModularProgramScreen.class.getDeclaredMethod("nodeDescription", selectedEntry.getClass());
         description.setAccessible(true);
-        var text = ((Component) description.invoke(screen, catalog.entry(ids.get(selectedId)))).getString();
+        var text = ((Component) description.invoke(screen, selectedEntry)).getString();
         check(!text.contains("screen.academy."), "unresolved description key");
         if (FACTOR_PORTS) return;
         var widthMethod = ModularProgramScreen.class.getDeclaredMethod("inspectorWidth");
@@ -196,10 +198,10 @@ public final class PrecisionPresentationSmoke {
         for (var line : lines) check(ProgramUiGraphics.fit(line, textWidth, ProgramUiGraphics.BODY_FONT_SIZE).equals(line),
                 "wrapped description would be truncated: " + line);
         if (scene.name().equals("legacy") || scene.name().equals("unreleased")) {
-            var status = catalog.entry(ids.get(selectedId)).presentationStatus();
+            var status = selectedEntry.presentationStatus();
             check(status.name().equals(scene.name().equals("legacy") ? "RETIRED" : "UNRELEASED"), "incorrect presentation state");
-            check(text.contains(Component.translatable(status.titleTranslationKey()).getString())
-                    && text.contains(Component.translatable(status.descriptionTranslationKey()).getString()), "missing presentation notice");
+            check(text.contains(Component.translatable(Objects.requireNonNull(status.titleTranslationKey())).getString())
+                    && text.contains(Component.translatable(Objects.requireNonNull(status.descriptionTranslationKey())).getString()), "missing presentation notice");
         }
         if (scene.name().equals("extraction") || scene.name().equals("charge")) {
             var field = scene.name().equals("extraction") ? "tier" : "charge_tier";

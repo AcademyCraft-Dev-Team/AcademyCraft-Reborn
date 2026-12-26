@@ -14,6 +14,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -33,8 +34,8 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     private static final int MAX_CELLS_PER_BOX = 64;
 
     @Override
-    public Sweep scan(ServerLevel host, StructureRef reference, StructurePose previousPose,
-                      StructurePose currentPose, List<AABB> localCollisionBoxes, Limits limits) {
+    public @NonNull Sweep scan(@NonNull ServerLevel host, @NonNull StructureRef reference, @NonNull StructurePose previousPose,
+                      @NonNull StructurePose currentPose, @NonNull List<AABB> localCollisionBoxes, @NonNull Limits limits) {
         requireHost(host);
         requireReference(host.dimension().identifier(), reference);
         var checked = requireLimits(limits);
@@ -98,7 +99,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     }
 
     @Override
-    public BreakPlan authorize(ServerLevel host, Entity actor, Sweep sweep, boolean dropItems, Limits limits) {
+    public @NonNull BreakPlan authorize(@NonNull ServerLevel host, @NonNull Entity actor, @NonNull Sweep sweep, boolean dropItems, @NonNull Limits limits) {
         requireHost(host);
         var checked = requireLimits(limits);
         var permitted = new ArrayList<Candidate>();
@@ -119,7 +120,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     }
 
     @Override
-    public BreakResult apply(ServerLevel host, Entity actor, BreakPlan plan, Limits limits) {
+    public @NonNull BreakResult apply(@NonNull ServerLevel host, @NonNull Entity actor, @NonNull BreakPlan plan, @NonNull Limits limits) {
         requireHost(host);
         var checked = requireLimits(limits);
         if (plan == null || actor == null || plan.sweep() == null

@@ -1,13 +1,14 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.internal.common.structure.physics.BodyType;
-import org.academy.internal.common.structure.physics.NativePhysicsBody;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsBodyState;
-import org.academy.internal.common.structure.physics.PhysicsPose;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.BodyType;
+import org.academy.nativebridge.physics.NativePhysicsBody;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsBodyState;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -58,7 +59,6 @@ public final class SubLevelPhysicsUniverse {
             }
             var entry = new Entry(id, List.copyOf(bodies));
             entries.put(id, entry);
-            entry.motion = readMotion(entry);
             revision = Math.incrementExact(revision);
         } catch (RuntimeException | Error failure) {
             for (var body : bodies) {
@@ -110,7 +110,7 @@ public final class SubLevelPhysicsUniverse {
      * is retained. The callback must never write a paused body or publish a guessed pose.
      */
     public boolean stepCovered(double duration, int substeps, boolean force, Set<SubLevelId> blocked,
-                               DoubleConsumer beforeSubstep) {
+                               @Nullable DoubleConsumer beforeSubstep) {
         Objects.requireNonNull(blocked, "blocked");
         if (!Double.isFinite(duration) || duration <= 0.0 || substeps < 1) {
             throw new IllegalArgumentException("Physics step requires a finite positive duration and substeps");
@@ -258,7 +258,7 @@ public final class SubLevelPhysicsUniverse {
         return world;
     }
 
-    private Motion readMotion(Entry entry) {
+    private static Motion readMotion(Entry entry) {
         var primary = entry.bodies.getFirst().state();
         if (entry.bodies.size() == 1) {
             var principal = primary.principalInertia();
@@ -360,6 +360,7 @@ public final class SubLevelPhysicsUniverse {
         private Entry(SubLevelId id, List<NativePhysicsBody> bodies) {
             this.id = id;
             this.bodies = bodies;
+            motion = readMotion(this);
         }
     }
 }

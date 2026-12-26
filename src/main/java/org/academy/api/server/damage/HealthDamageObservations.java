@@ -14,6 +14,7 @@ import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.server.entity.CommittedDeathNotifications;
 import org.academy.mixin.common.LivingHealthDataAccessor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.UUID;
@@ -22,7 +23,7 @@ import java.util.function.Supplier;
 
 /** Synchronous receipts for accepted health loss, including custom getter/setter adapters. */
 public final class HealthDamageObservations {
-    private static final ThreadLocal<ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
 
     private HealthDamageObservations() {}
 
@@ -319,7 +320,7 @@ public final class HealthDamageObservations {
         return true;
     }
 
-    private static Observation observation(LivingEntity subject, DamageSource source) {
+    private static @Nullable Observation observation(LivingEntity subject, DamageSource source) {
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
             if (observation.subject == subject) return observation.source == source ? observation : null;
@@ -347,7 +348,7 @@ public final class HealthDamageObservations {
     }
 
     /** Source of the innermost active damage settlement; null outside a real damage scope. */
-    public static DamageSource currentSource(LivingEntity subject) {
+    public static @Nullable DamageSource currentSource(LivingEntity subject) {
         if (TrueDamageCompatibility.isHurtNotification(subject)) return null;
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
@@ -414,9 +415,9 @@ public final class HealthDamageObservations {
         boolean bypassAbsorption, published, enforced, formulaFinal, deathCompleted;
         boolean lifecycleCompleted, feedbackCompleted, notifyTaken, finishing;
         boolean deferredDeath, deathDeclared, skillKillDeclared;
-        DamageContainer completion;
-        LivingDamageIntentEvent event;
-        LethalReceipt lethal;
+        @Nullable DamageContainer completion;
+        @Nullable LivingDamageIntentEvent event;
+        @Nullable LethalReceipt lethal;
         Intent(float health, float absorption, float damage, boolean bypassAbsorption, boolean vectorProtected) {
             this.beforeHealth = health;
             this.beforeAbsorption = Float.isFinite(absorption) ? Math.max(0, absorption) : 0;

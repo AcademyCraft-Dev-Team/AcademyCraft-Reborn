@@ -5,6 +5,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -61,7 +62,7 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
         private final PlayerControlSessionManager.PathSessionToken session;
         private boolean complete;
         private boolean closed;
-        private ControlFailureReason failure;
+        private @Nullable ControlFailureReason failure;
 
         private SelfViewBinding(ControlContext context, ServerPlayer subject, UUID targetId) {
             this.subject = subject;

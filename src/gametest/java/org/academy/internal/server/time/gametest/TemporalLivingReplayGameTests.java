@@ -26,6 +26,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 import org.academy.mixin.common.TemporalHiddenEffectAccess;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Set;
@@ -155,9 +156,10 @@ public final class TemporalLivingReplayGameTests {
             helper.assertTrue(target.getHealth() == 8 && target.getRemainingFireTicks() == 6
                     && target.getAirSupply() == 189 && target.getTicksFrozen() == 7, "Missing recorded vital state");
             var effect = target.getEffect(MobEffects.SPEED);
-            helper.assertTrue(effect != null && effect.getDuration() == 4 && effect.getAmplifier() == 1
-                    && !target.hasEffect(MobEffects.GLOWING) && target.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed,
-                    "Effect duration, amplifier or attribute was not restored");
+            if (effect == null || effect.getDuration() != 4 || effect.getAmplifier() != 1
+                    || target.hasEffect(MobEffects.GLOWING) || target.getAttributeValue(Attributes.MOVEMENT_SPEED) != speed) {
+                throw helper.assertionException(Component.literal("Effect duration, amplifier or attribute was not restored"));
+            }
             var hidden = ((TemporalHiddenEffectAccess) effect).academy$hiddenEffect();
             helper.assertTrue(hidden != null && hidden.getDuration() == 80, "Lost the previous effect layer");
             helper.assertTrue(target.getMainHandItem() == main && target.getOffhandItem() == off,
@@ -228,8 +230,8 @@ public final class TemporalLivingReplayGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Session(helper).start(); }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal state and inventory"); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override public void run(@NonNull GameTestHelper helper) { new Session(helper).start(); }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Temporal state and inventory"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
     }
 }

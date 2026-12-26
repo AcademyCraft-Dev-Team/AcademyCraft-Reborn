@@ -13,6 +13,29 @@ use std::collections::{HashMap, HashSet};
 const GEOMETRY_EPSILON: f64 = 1.0e-8;
 const FACE_INSET: f64 = 1.0e-4;
 const FACE_ANCHOR_TOLERANCE: f64 = 1.0e-3;
+const SOCKET_CLEARANCE: f64 = 1.0e-4;
+const FACE_ALIGNMENT: f64 = 0.99;
+
+// Orient both collider orders relative to the moving body. A compound can touch
+// opposite walls through different cuboids, including across terrain sections.
+fn fixed_face(bodies: &RigidBodySet, data: &ContactManifoldData, normal: Vector)
+              -> Option<(RigidBodyHandle, usize, usize)> {
+    let first = data.rigid_body1?;
+    let second = data.rigid_body2?;
+    let body1 = bodies.get(first)?;
+    let body2 = bodies.get(second)?;
+    let (handle, body, outward) = if body1.is_fixed() {
+        (second, body2, -normal)
+    } else if body2.is_fixed() {
+        (first, body1, normal)
+    } else {
+        return None;
+    };
+    if !body.is_dynamic() || body.is_sleeping() || body.colliders().len() < 2 { return None; }
+    let local = body.rotation().inverse() * outward;
+    let axis = (0..3).find(|&axis| local[axis].abs() >= FACE_ALIGNMENT)?;
+    Some((handle, axis, usize::from(local[axis] > 0.0)))
+}
 
 struct CoveredFace {
     neighbor: ColliderHandle,
@@ -64,11 +87,43 @@ pub(super) struct ContactSurfaces {
     fixed_index: Bvh,
     fixed_handles: HashMap<u32, ColliderHandle>,
     dynamic_links: HashMap<RigidBodyHandle, HashSet<RigidBodyHandle>>,
+    fixed_faces: HashMap<RigidBodyHandle, [[bool; 2]; 3]>,
     #[cfg(test)]
     diagnostic_contacts: std::sync::atomic::AtomicUsize,
 }
 
 impl ContactSurfaces {
+    // Rebuild from the preceding substep. Use live anchors so predictive contacts
+    // with a distant wall cannot turn a single support into a tight socket.
+    pub(super) fn update_fixed_faces(&mut self, physics: &PhysicsWorld) {
+        self.fixed_faces.clear();
+        for pair in physics.contact_pairs() {
+            for manifold in pair.solver_manifolds() {
+                let data = &manifold.data;
+                let Some((body, axis, side)) = fixed_face(&physics.bodies, data, data.normal) else { continue; };
+                if data.solver_contacts.iter().any(|point| {
+                    let (a, b) = data.solver_contact_world_points(point, &physics.bodies);
+                    (b - a).dot(data.normal) <= FACE_ANCHOR_TOLERANCE
+                }) {
+                    self.fixed_faces.entry(body).or_default()[axis][side] = true;
+                }
+            }
+        }
+    }
+
+    // Zero-gap opposing faces can accumulate normal impulses and friction even
+    // at rest. Limit the solver clearance to that body and the affected axis.
+    fn socket_clearance(&self, bodies: &RigidBodySet, data: &ContactManifoldData, normal: Vector,
+                        collider1: ColliderHandle, collider2: ColliderHandle) -> f64 {
+        let Some((body, axis, _)) = fixed_face(bodies, data, normal) else { return 0.0; };
+        let Some(faces) = self.fixed_faces.get(&body) else { return 0.0; };
+        if faces[axis] != [true, true] { return 0.0; }
+        let Some(first) = self.surfaces.get(&collider1) else { return 0.0; };
+        let Some(second) = self.surfaces.get(&collider2) else { return 0.0; };
+        let thickness = first.half.min(second.half).min_element() * 2.0;
+        SOCKET_CLEARANCE.min(thickness * 0.01)
+    }
+
     #[cfg(test)]
     pub(super) fn diagnose_next_contacts(&self, count: usize) {
         self.diagnostic_contacts.store(count, std::sync::atomic::Ordering::Relaxed);
@@ -308,6 +363,7 @@ impl PhysicsHooks for ContactSurfaces {
         let collider1 = context.collider1;
         let collider2 = context.collider2;
         let colliders = context.colliders;
+        let bodies = context.bodies;
         let Some(contact) = context.rigid_mut() else { return; };
         let original = *contact.normal;
         #[cfg(test)]
@@ -350,8 +406,9 @@ impl PhysicsHooks for ContactSurfaces {
         // contacts lie on different exposed portions of a partially covered face.
         if consistent && let Some(normal) = corrected {
             *contact.normal = normal;
+            let clearance = self.socket_clearance(bodies, &contact.manifold.data, normal, collider1, collider2);
             for point in contact.solver_contacts.iter_mut() {
-                point.dist = (point.anchor2 - point.anchor1).dot(normal);
+                point.dist = (point.anchor2 - point.anchor1).dot(normal) + clearance;
             }
         }
         #[cfg(test)]

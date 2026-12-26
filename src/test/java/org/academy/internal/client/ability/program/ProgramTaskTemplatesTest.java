@@ -27,6 +27,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTaskTemplatesTest {
@@ -48,7 +50,7 @@ class ProgramTaskTemplatesTest {
             assertTrue(definition.compile(result, capabilities).valid(), kind.name());
             assertEquals(result.graph().nodes().size(), result.editorLayout().nodePositions().size());
             assertEquals(1, result.graph().nodes().stream().filter(node ->
-                    definition.nodeLookup().find(node.type()).role() == ProgramNodeRole.ENTRY).count());
+                    assertNode(definition.nodeLookup(), node.type()).role() == ProgramNodeRole.ENTRY).count());
             for (var node : result.graph().nodes()) {
                 var metadata = definition.editorCatalog().entry(node.type());
                 assertNotNull(metadata, node.type().toString());
@@ -61,7 +63,7 @@ class ProgramTaskTemplatesTest {
             var moved = new ProgramEditorDocument(result, definition, capabilities)
                     .moveNode(result.graph().nodes().getFirst().id(), 64, 64);
             assertTrue(moved.successful());
-            assertTrue(moved.document().validation().valid());
+            assertTrue(moved.orElseThrow().validation().valid());
             var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(result));
             assertTrue(decoded.valid());
             assertEquals(result, decoded.program(), "Templates require no private persistence format");
@@ -83,7 +85,7 @@ class ProgramTaskTemplatesTest {
                     .filter(kind -> !kind.advanced() || kind == ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK)
                     .filter(kind -> ProgramTaskTemplates.create(
                             empty(definition), definition, allRequired, kind).graph().nodes().stream()
-                    .allMatch(node -> definition.editorCatalog().entry(node.type()).presentationStatus()
+                    .allMatch(node -> assertEntry(definition.editorCatalog(), node.type()).presentationStatus()
                             == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE)).toList();
             assertEquals(expected, offered);
             assertEquals(offered.stream().filter(kind -> ProgramTaskTemplates.requiredCapabilities(definition, kind).isEmpty()).toList(),
@@ -200,13 +202,13 @@ class ProgramTaskTemplatesTest {
             var program = ProgramTaskTemplates.create(empty(definition), definition,
                     ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
             var action = program.graph().nodes().stream().filter(node ->
-                    definition.nodeLookup().find(node.type()).role() == ProgramNodeRole.ACTION).findFirst().orElseThrow();
+                    assertNode(definition.nodeLookup(), node.type()).role() == ProgramNodeRole.ACTION).findFirst().orElseThrow();
             assertTrue(action.type().getPath().endsWith("/" + kind.category().getPath() + "_center_motion"));
             var inputs = program.graph().edges().stream().filter(edge -> edge.to().nodeId() == action.id())
                     .map(edge -> edge.to().port()).collect(Collectors.toSet());
             assertEquals(kind.name().endsWith("_GUIDE_STRUCTURE")
                     ? Set.of("flow", "structure", "velocity") : Set.of("flow", "structure", "axis", "angular_velocity"), inputs);
-            assertEquals(definition.editorCatalog().entry(action.type()).defaultConfiguration(), action.configuration());
+            assertEquals(assertEntry(definition.editorCatalog(), action.type()).defaultConfiguration(), action.configuration());
         }
     }
 
@@ -245,12 +247,12 @@ class ProgramTaskTemplatesTest {
         var edited = new ProgramEditorDocument(program, definition, capabilities)
                 .configureNode(distance.id(), editedConfiguration);
         assertTrue(edited.successful());
-        assertTrue(edited.document().validation().valid());
+        assertTrue(edited.orElseThrow().validation().valid());
         var independent = ProgramTaskTemplates.create(empty(definition), definition, capabilities, kind);
         assertEquals(3.0, independent.graph().nodes().stream().filter(node -> node.type().equals(
                 CommonProgramNodeIds.FLOAT_CONSTANT)).findFirst().orElseThrow().configuration()
                 .getAsJsonObject().get("value").getAsDouble(), 1E-9);
-        assertEquals("integer", definition.editorCatalog().entry(CommonProgramNodeIds.SCALAR_CONSTANT)
+        assertEquals("integer", assertEntry(definition.editorCatalog(), CommonProgramNodeIds.SCALAR_CONSTANT)
                 .defaultConfiguration().getAsJsonObject().get("type").getAsString());
     }
 

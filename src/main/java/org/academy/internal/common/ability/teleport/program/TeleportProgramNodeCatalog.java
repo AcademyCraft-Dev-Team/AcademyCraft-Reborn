@@ -10,6 +10,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.program.ProgramImmunityFilter;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.function.Function;
@@ -55,7 +56,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public ProgramNodeType<?> find(@NonNull Identifier id) {
         return types.get(id);
     }
 
@@ -222,7 +223,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                 .xmap(value -> value.orElse(CASTER), Optional::of).codec();
 
         @Override
-        public String getSerializedName() {
+        public @NonNull String getSerializedName() {
             return name().toLowerCase(Locale.ROOT);
         }
     }
@@ -302,7 +303,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schema;
         }
     }
@@ -320,12 +321,12 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         @Override
-        public ProgramNodeSchema schema(C configuration) {
+        public @NonNull ProgramNodeSchema schema(@NonNull C configuration) {
             return schemaFactory.apply(configuration);
         }
 
         @Override
-        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+        public @NonNull List<ProgramConfigurationPort> configurationPorts(@NonNull C configuration) {
             var ports = ProgramNodeType.super.configurationPorts(configuration);
             if (configuration instanceof BlockItemTeleportConfiguration placement
                     && (placement.mode() != BlockItemTeleportMode.PLACE || !placement.damage())) {

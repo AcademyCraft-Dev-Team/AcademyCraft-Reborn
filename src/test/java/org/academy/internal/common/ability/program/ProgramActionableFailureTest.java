@@ -13,6 +13,7 @@ import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -126,7 +127,7 @@ class ProgramActionableFailureTest {
         return executor.execute(null, configuration, inputs);
     }
 
-    private static void assertFailure(ProgramVmDiagnostic diagnostic, String port, Runnable action) {
+    private static void assertFailure(ProgramVmDiagnostic diagnostic, @Nullable String port, Runnable action) {
         var failure = assertThrows(ProgramActionFailure.class, action::run);
         assertEquals(diagnostic, failure.diagnostic());
         assertEquals(port, failure.port());

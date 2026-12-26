@@ -29,7 +29,7 @@ import java.util.UUID;
  * Shared dark-matter network membership, target selection, and damage admission rules.
  */
 public final class DarkmatterTargeting {
-    private static final ThreadLocal<PvpBypass> PVP_BYPASS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable PvpBypass> PVP_BYPASS = new ThreadLocal<>();
 
     private DarkmatterTargeting() {
     }
@@ -39,7 +39,7 @@ public final class DarkmatterTargeting {
     }
 
     /** Includes owner links that vanilla teams cannot represent for the custom beetle mob. */
-    public static boolean areAllied(Entity first, Entity second) {
+    public static boolean areAllied(@Nullable Entity first, @Nullable Entity second) {
         if (first == null || second == null) return false;
         if (first == second
                 || TeamRelations.areAllied(first, second)

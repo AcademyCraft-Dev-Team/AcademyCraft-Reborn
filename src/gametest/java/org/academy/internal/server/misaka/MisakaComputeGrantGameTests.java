@@ -22,6 +22,7 @@ import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.academy.api.common.misaka.MisakaComputeDevices;
 import org.academy.api.common.misaka.MisakaComputePresence;
 import org.academy.api.common.misaka.MisakaComputeSpendMode;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -142,7 +143,7 @@ public final class MisakaComputeGrantGameTests {
             helper.succeed();
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka ACTUAL final grants"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Misaka ACTUAL final grants"); }
     }
 }

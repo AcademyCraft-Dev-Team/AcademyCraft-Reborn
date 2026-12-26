@@ -19,17 +19,18 @@ import net.neoforged.neoforge.fluids.FluidType;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
+import org.jspecify.annotations.NonNull;
 
 public abstract class ImagPhaseFluid extends FlowingFluid {
     private static final double SURFACE_INSET = 0.025;
 
     @Override
-    public FluidType getFluidType() {
+    public @NonNull FluidType getFluidType() {
         return Fluids.IMAG_PHASE_TYPE.get();
     }
 
     @Override
-    protected void animateTick(Level level, BlockPos pos, FluidState state, RandomSource random) {
+    protected void animateTick(@NonNull Level level, @NonNull BlockPos pos, FluidState state, RandomSource random) {
         var height = Math.max(0.125, state.getOwnHeight());
         var volumeCount = random.nextInt(2, 5);
         for (var i = 0; i < volumeCount; i++) {
@@ -80,62 +81,62 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
     }
 
     @Override
-    public Fluid getFlowing() {
+    public @NonNull Fluid getFlowing() {
         return Fluids.FLOWING_IMAG_PHASE.get();
     }
 
     @Override
-    public Fluid getSource() {
+    public @NonNull Fluid getSource() {
         return Fluids.IMAG_PHASE.get();
     }
 
     @Override
-    public boolean isSame(Fluid fluid) {
+    public boolean isSame(@NonNull Fluid fluid) {
         return fluid == Fluids.IMAG_PHASE.get() || fluid == Fluids.FLOWING_IMAG_PHASE.get();
     }
 
     @Override
-    protected boolean canConvertToSource(ServerLevel level) {
+    protected boolean canConvertToSource(@NonNull ServerLevel level) {
         return false;
     }
 
     @Override
-    protected void beforeDestroyingBlock(LevelAccessor level, BlockPos pos, BlockState state) {
+    protected void beforeDestroyingBlock(@NonNull LevelAccessor level, @NonNull BlockPos pos, @NonNull BlockState state) {
     }
 
     @Override
-    protected int getSlopeFindDistance(LevelReader level) {
+    protected int getSlopeFindDistance(@NonNull LevelReader level) {
         return 4;
     }
 
     @Override
-    protected int getDropOff(LevelReader level) {
+    protected int getDropOff(@NonNull LevelReader level) {
         return 1;
     }
 
     @Override
-    public Item getBucket() {
+    public @NonNull Item getBucket() {
         return Items.IMAG_PHASE_UNIT.get();
     }
 
     @Override
-    protected int getSpreadDelay(Level level, BlockPos pos, FluidState currentState, FluidState newState) {
+    protected int getSpreadDelay(@NonNull Level level, @NonNull BlockPos pos, @NonNull FluidState currentState, @NonNull FluidState newState) {
         return 0;
     }
 
     @Override
     protected boolean canBeReplacedWith(
-            FluidState state,
-            BlockGetter level,
-            BlockPos pos,
-            Fluid incomingFluid,
-            Direction direction
+            @NonNull FluidState state,
+            @NonNull BlockGetter level,
+            @NonNull BlockPos pos,
+            @NonNull Fluid incomingFluid,
+            @NonNull Direction direction
     ) {
         return false;
     }
 
     @Override
-    public int getTickDelay(LevelReader level) {
+    public int getTickDelay(@NonNull LevelReader level) {
         return 2;
     }
 
@@ -145,19 +146,19 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
     }
 
     @Override
-    protected BlockState createLegacyBlock(FluidState state) {
+    protected @NonNull BlockState createLegacyBlock(@NonNull FluidState state) {
         return Blocks.IMAG_PHASE.get().defaultBlockState().setValue(LiquidBlock.LEVEL, getLegacyLevel(state));
     }
 
     public static final class Flowing extends ImagPhaseFluid {
         @Override
-        protected void createFluidStateDefinition(StateDefinition.Builder<Fluid, FluidState> builder) {
+        protected void createFluidStateDefinition(StateDefinition.@NonNull Builder<Fluid, FluidState> builder) {
             super.createFluidStateDefinition(builder);
             builder.add(LEVEL);
         }
 
         @Override
-        public boolean isSource(FluidState state) {
+        public boolean isSource(@NonNull FluidState state) {
             return false;
         }
 
@@ -169,12 +170,12 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
 
     public static final class Source extends ImagPhaseFluid {
         @Override
-        public boolean isSource(FluidState state) {
+        public boolean isSource(@NonNull FluidState state) {
             return true;
         }
 
         @Override
-        public int getAmount(FluidState state) {
+        public int getAmount(@NonNull FluidState state) {
             return 8;
         }
     }

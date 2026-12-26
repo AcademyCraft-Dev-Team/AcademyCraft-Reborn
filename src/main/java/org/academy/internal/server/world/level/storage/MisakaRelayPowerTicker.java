@@ -78,7 +78,7 @@ final class MisakaRelayPowerTicker {
         }
     }
 
-    void endTick(MinecraftServer server) {
+    void endTick(@Nullable MinecraftServer server) {
         int crashTicks = crashTimeout(server);
         var toCrash = new ArrayList<UUID>();
         var forceDue = new ArrayList<UUID>();
@@ -177,7 +177,7 @@ final class MisakaRelayPowerTicker {
      * Arm a forced crash countdown for an active satellite. Fails if already crashing or already armed.
      * Coverage power and laser feed continue until the countdown expires and crash begins.
      */
-    boolean scheduleForceCrash(MinecraftServer server, UUID satelliteId, int ticks, @Nullable UUID initiator) {
+    boolean scheduleForceCrash(@Nullable MinecraftServer server, UUID satelliteId, int ticks, @Nullable UUID initiator) {
         var entry = registry.get(satelliteId);
         if (entry == null || !entry.phase.isActive() || entry.forceCrashCountdownTicks > 0) {
             return false;
@@ -190,7 +190,7 @@ final class MisakaRelayPowerTicker {
     /**
      * Cancel a pending forced-crash countdown. Fails once {@link MisakaRelayEntry.Phase#CRASHING} has started.
      */
-    boolean cancelForceCrash(MinecraftServer server, UUID satelliteId) {
+    boolean cancelForceCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || entry.phase == MisakaRelayEntry.Phase.CRASHING || entry.forceCrashCountdownTicks <= 0) {
             return false;
@@ -200,7 +200,7 @@ final class MisakaRelayPowerTicker {
         return true;
     }
 
-    private static int crashTimeout(MinecraftServer server) {
+    private static int crashTimeout(@Nullable MinecraftServer server) {
         if (server == null) {
             return 6000;
         }

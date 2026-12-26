@@ -57,6 +57,7 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.ability.AeromanipResourceManager;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -102,7 +103,7 @@ public final class PneumaticGrasp extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -148,12 +149,12 @@ public final class PneumaticGrasp extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -580,7 +581,7 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.PNEUMATIC_GRASP_START.get();
         }
     }
@@ -594,7 +595,7 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.PNEUMATIC_GRASP_STOP.get();
         }
     }
@@ -614,7 +615,7 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, AdjustDistancePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, AdjustDistancePacket> getPacketType() {
             return PacketTypes.PNEUMATIC_GRASP_ADJUST_DISTANCE.get();
         }
     }

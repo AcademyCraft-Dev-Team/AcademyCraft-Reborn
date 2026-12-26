@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityTypes;
@@ -40,11 +41,14 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class DamageCompletionGameTests {
@@ -171,7 +175,7 @@ public final class DamageCompletionGameTests {
             event.setCanceled(true);
             cow.setHealth(40);
             org.academy.api.server.entity.EntityDeathService.completeLethalDamage(
-                    (net.minecraft.server.level.ServerLevel) cow.level(), cow, event.getSource());
+                    (ServerLevel) cow.level(), cow, event.getSource());
             throw new IllegalStateException("Expected death notification failure");
         };
 
@@ -185,7 +189,7 @@ public final class DamageCompletionGameTests {
             var cow = new CompletionCow(player.level(), refuseHurt);
             cow.setNoAi(true);
             cow.setNoGravity(true);
-            cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+            requireAttribute(cow, Attributes.MAX_HEALTH).setBaseValue(40);
             cow.setHealth(40);
             cow.setPos(player.position().add(offset));
             require(player.level().addFreshEntity(cow), "Completion fixture admission failed");
@@ -248,25 +252,25 @@ public final class DamageCompletionGameTests {
             this.refuseHurt = refuseHurt;
         }
 
-        @Override public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource source, float amount) {
+        @Override public boolean hurtServer(@NonNull ServerLevel level, @NonNull DamageSource source, float amount) {
             return !refuseHurt && super.hurtServer(level, source, amount);
         }
 
-        @Override public void onDamageTaken(DamageContainer completion) {
+        @Override public void onDamageTaken(@NonNull DamageContainer completion) {
             hurtNotifications++;
             if (rewriteCompletion) completion.setNewDamage(999);
             if (nestedDamage) {
                 nestedDamage = false;
                 invulnerableTime = 0;
                 var source = completion.getSource();
-                DamageComposition.hurt(this, (net.minecraft.server.level.ServerLevel) level(),
+                DamageComposition.hurt(this, (ServerLevel) level(),
                         new DamageSource(source.typeHolder(), source.getDirectEntity(), source.getEntity()), 7, 0);
             }
             if (throwDamageCallback) throw new AssertionError("Expected completion callback failure");
         }
 
-        @Override public void die(DamageSource source) { deathCalls++; super.die(source); }
-        @Override protected void dropAllDeathLoot(net.minecraft.server.level.ServerLevel level, DamageSource source) {
+        @Override public void die(@NonNull DamageSource source) { deathCalls++; super.die(source); }
+        @Override protected void dropAllDeathLoot(@NonNull ServerLevel level, @NonNull DamageSource source) {
             lootCalls++;
             super.dropAllDeathLoot(level, source);
         }
@@ -295,7 +299,7 @@ public final class DamageCompletionGameTests {
                 throw failure;
             }
         }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Committed damage and death receipts"); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Committed damage and death receipts"); }
     }
 }

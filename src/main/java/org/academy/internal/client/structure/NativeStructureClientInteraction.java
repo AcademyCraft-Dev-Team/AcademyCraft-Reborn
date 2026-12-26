@@ -23,8 +23,8 @@ public final class NativeStructureClientInteraction {
             || Boolean.getBoolean("academy.nativeStructurePlacementSmoke")
             || Boolean.getBoolean("academy.nativeStructureChestSmoke");
     private static long lastUseTick = Long.MIN_VALUE;
-    private static WeakReference<ClientLevel> lastLevel = new WeakReference<>(null);
-    private static WeakReference<Connection> connection = new WeakReference<>(null);
+    private static WeakReference<@Nullable ClientLevel> lastLevel = new WeakReference<>(null);
+    private static WeakReference<@Nullable Connection> connection = new WeakReference<>(null);
     private static NativeStructureRequestSequence requests = new NativeStructureRequestSequence();
     private static @Nullable NativeStructureUseResultPacket lastAcknowledgement;
 
@@ -32,29 +32,33 @@ public final class NativeStructureClientInteraction {
 
     public static boolean tryUse(Minecraft minecraft) {
         synchronizeConnection(minecraft);
-        var player = minecraft.player;
-        if (player == null || minecraft.level == null || minecraft.gameMode == null || minecraft.gui.screen() != null
+        var input = StructureInput.capture(minecraft);
+        if (input == null) return false;
+        var player = input.player();
+        if (minecraft.gui.screen() != null
                 || minecraft.getCameraEntity() != player || player.isSpectator() || !player.getAbilities().mayBuild
-                || player.isHandsBusy() || player.isUsingItem() || minecraft.gameMode.isDestroying()) return false;
+                || player.isHandsBusy() || player.isUsingItem() || input.gameMode().isDestroying()) return false;
         var picked = NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1.0F).orElse(null);
+        if (!input.current()) return true;
         if (picked == null) return false;
         // Vehicle control has a different vanilla movement path; do not lend it host useOn.
         if (player.isPassenger()) return true;
         var state = picked.projection().view().getBlockState(picked.structureHit().block().localPosition());
         var selection = NativeStructurePlacementPolicy.selectAction(player.getMainHandItem(),
                 player.getOffhandItem(), player.isSecondaryUseActive(), state);
-        long tick = minecraft.level.getGameTime();
-        if (lastLevel.get() == minecraft.level && tick >= lastUseTick && tick - lastUseTick < 4) return true;
-        lastLevel = new WeakReference<>(minecraft.level);
+        long tick = input.level().getGameTime();
+        if (lastLevel.get() == input.level() && tick >= lastUseTick && tick - lastUseTick < 4) return true;
+        lastLevel = new WeakReference<>(input.level());
         lastUseTick = tick;
         for (var hand : InteractionHand.values()) {
             var inputEvent = ClientHooks.onClickInput(1, minecraft.options.keyUse, hand);
+            if (!input.current()) return true;
             if (inputEvent.isCanceled()) {
                 if (inputEvent.shouldSwingHand()) player.swing(hand);
                 return true;
             }
             var held = player.getItemInHand(hand);
-            if (!held.isItemEnabled(minecraft.level.enabledFeatures())) return true;
+            if (!held.isItemEnabled(input.level().enabledFeatures())) return true;
             // A client hook can change hands or sneak state. Do not send a stale hand choice.
             var current = NativeStructurePlacementPolicy.selectAction(player.getMainHandItem(),
                     player.getOffhandItem(), player.isSecondaryUseActive(), state);
@@ -65,7 +69,7 @@ public final class NativeStructureClientInteraction {
                         && player.getCooldowns().isOnCooldown(held)) return true;
                 // Hooks may have turned the camera. Re-pick before taking this observation.
                 var latest = NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1.0F).orElse(null);
-                if (latest == null || !latest.structureHit().block().equals(picked.structureHit().block())
+                if (!input.current() || latest == null || !latest.structureHit().block().equals(picked.structureHit().block())
                         || latest.projection().view().getBlockState(latest.localPosition()) != state
                         || requests.highest() == Long.MAX_VALUE || !NativeStructureInputSync.send(minecraft)) return true;
                 MisakaNetworkClient.send(new NativeStructureUsePacket(requests.next(), latest.structureHit(), hand));
@@ -75,7 +79,7 @@ public final class NativeStructureClientInteraction {
             if (!held.isEmpty()) {
                 // Preserve food/bow/item use while the nearer structure occludes host useOn.
                 // gameMode owns cooldowns, prediction, hotbar synchronization and item-use hooks.
-                var result = minecraft.gameMode.useItem(player, hand);
+                var result = input.gameMode().useItem(player, hand);
                 if (result instanceof InteractionResult.Success success) {
                     if (success.swingSource() == InteractionResult.SwingSource.CLIENT && inputEvent.shouldSwingHand()) {
                         player.swing(hand);

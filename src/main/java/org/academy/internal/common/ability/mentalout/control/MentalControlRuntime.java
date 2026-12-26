@@ -341,8 +341,8 @@ public final class MentalControlRuntime {
         var explicitTarget = getForcedTarget(subject);
         if (explicitTarget == null) explicitTarget = getGuardTarget(subject);
         if (explicitTarget != null) return false;
-        var brainTarget = subject.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-        return brainTarget == null || brainTarget.isEmpty()
+        var brainTarget = brainTarget(subject, MemoryModuleType.ATTACK_TARGET);
+        return brainTarget.isEmpty()
                 || attackDecision(subject, brainTarget.get()) == AttackDecision.DENY;
     }
 
@@ -359,8 +359,8 @@ public final class MentalControlRuntime {
                 || !(relation.directive() instanceof ControlDirective.ImpressionAlliance)) return false;
         var target = getRawTarget(subject);
         if (target == null) {
-            var memory = subject.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-            if (memory != null && memory.isPresent()) target = memory.get();
+            var memory = brainTarget(subject, MemoryModuleType.ATTACK_TARGET);
+            target = memory.orElse(null);
         }
         return target == null || attackDecision(subject, target) == AttackDecision.DENY;
     }
@@ -423,7 +423,8 @@ public final class MentalControlRuntime {
         if (attacker.level() != target.level() || !target.isAlive() || target.isRemoved()) {
             return AttackDecision.PASS;
         }
-        var state = stateIfPresent(attacker.level().getServer());
+        var server = attacker.level().getServer();
+        var state = stateIfPresent(server);
         if (state == null) {
             return MentalPerceptionRuntime.decision(attacker, target)
                     == PerceptionDecision.HIDDEN
@@ -446,7 +447,7 @@ public final class MentalControlRuntime {
         )) {
             var controlled = state.leases.effective(attacker.getUUID(), capability, now);
             if (controlled == null) continue;
-            var controller = attacker.level().getServer().getPlayerList()
+            var controller = server.getPlayerList()
                     .getPlayer(controlled.controllerId());
             if (controller != null && PvpSetting.shouldPrevent(controller, target)) {
                 return AttackDecision.DENY;
@@ -458,7 +459,7 @@ public final class MentalControlRuntime {
             synchronized (state) {
                 selectedGuardTarget = state.guardTargets.get(attacker.getUUID());
             }
-            var controller = attacker.level().getServer().getPlayerList().getPlayer(guard.controllerId());
+            var controller = server.getPlayerList().getPlayer(guard.controllerId());
             var protectsDestination = guardDirective.destination() instanceof ControlDestination.Entity(var uuid)
                     && uuid.equals(target.getUUID());
             var protectsController = controller != null && (target == controller
@@ -782,9 +783,9 @@ public final class MentalControlRuntime {
         if (rawTarget != null && attackDecision(mob, rawTarget) == AttackDecision.DENY) {
             mob.setTarget(null);
         }
-        var brainTarget = mob.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
+        var brainTarget = brainTarget(mob, MemoryModuleType.ATTACK_TARGET);
         var clearedCombatTarget = false;
-        if (brainTarget != null && brainTarget.isPresent()
+        if (brainTarget.isPresent()
                 && attackDecision(mob, brainTarget.get()) == AttackDecision.DENY) {
             mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
             clearedCombatTarget = true;
@@ -805,12 +806,16 @@ public final class MentalControlRuntime {
         }
     }
 
+    private static <T extends LivingEntity> Optional<T> brainTarget(LivingEntity subject, MemoryModuleType<T> memoryType) {
+        return Objects.requireNonNullElse(subject.getBrain().getMemoryInternal(memoryType), Optional.empty());
+    }
+
     private static <T extends LivingEntity> boolean clearDeniedBrainTarget(
             Mob mob,
             MemoryModuleType<T> memoryType
     ) {
-        var memory = mob.getBrain().getMemoryInternal(memoryType);
-        if (memory == null || memory.isEmpty()
+        var memory = brainTarget(mob, memoryType);
+        if (memory.isEmpty()
                 || attackDecision(mob, memory.get()) != AttackDecision.DENY) return false;
         mob.getBrain().eraseMemory(memoryType);
         return true;
@@ -1558,8 +1563,8 @@ public final class MentalControlRuntime {
             if (removedTargets == null || removedTargets.isEmpty()) continue;
             var currentTarget = getRawTarget(mob);
             if (currentTarget != null && removedTargets.contains(currentTarget.getUUID())) mob.setTarget(null);
-            var brainTarget = mob.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-            if (brainTarget != null && brainTarget.isPresent()
+            var brainTarget = brainTarget(mob, MemoryModuleType.ATTACK_TARGET);
+            if (brainTarget.isPresent()
                     && removedTargets.contains(brainTarget.get().getUUID())) {
                 mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
             }
@@ -1778,8 +1783,8 @@ public final class MentalControlRuntime {
         private final UUID id;
         private final Set<ControlDomain> requestedDomains;
         private final AtomicBoolean closed = new AtomicBoolean();
-        private volatile ControlFailureReason failureReason;
-        private volatile ControlState terminalState;
+        private volatile @Nullable ControlFailureReason failureReason;
+        private volatile @Nullable ControlState terminalState;
 
         private RuntimeHandle(MinecraftServer server, UUID id, Set<ControlDomain> requestedDomains) {
             this.server = new WeakReference<>(server);

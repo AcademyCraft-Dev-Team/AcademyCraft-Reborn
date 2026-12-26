@@ -8,6 +8,7 @@ import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
@@ -109,6 +110,8 @@ public final class ProgramPortText {
     }
 
     private String dynamicKind(String port, ProgramValueType type, boolean input) {
+        if (input && entry.id().equals(AeromanipProgramNodeIds.LAMINAR_CUT)
+                && (port.equals("origin") || port.equals("direction"))) return "vector_or_collection";
         boolean collection = type.equals(FACTOR_COLLECTION);
         if (entry.id().equals(AcceleratorProgramNodeIds.DISPLACE_TARGET) && port.equals("target")) return "entity_or_vector";
         if (!input && (SELECTIONS.contains(coreNode) && (port.equals("value") || port.equals("result"))

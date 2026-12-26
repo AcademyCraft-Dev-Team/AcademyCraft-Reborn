@@ -9,6 +9,7 @@ import org.academy.api.server.wireless.SatelliteEnergyService;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaEquipmentCharging;
 import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
+import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -42,7 +43,7 @@ public final class RenameMisakaNetworkPacket extends Packet<ServerGamePacketList
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, RenameMisakaNetworkPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, RenameMisakaNetworkPacket> getPacketType() {
         return PacketTypes.RENAME_MISAKA_NETWORK.get();
     }
 

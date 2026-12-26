@@ -96,13 +96,6 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private final DarkmatterShapingScreen parent;
     private final DarkmatterBlockBehavior current;
     private final BiConsumer<DarkmatterBlockBehavior, Boolean> apply;
-    private TextInputWidget template;
-    private TextInputWidget packageName;
-    private TextInputWidget range;
-    private TextInputWidget delay;
-    private TextInputWidget passage;
-    private TextInputWidget visibility;
-    private TextWidget status;
     private int triggers;
     private DarkmatterBlockBehavior.Effect effect;
     private DarkmatterBlockBehavior.Funding funding;
@@ -188,16 +181,18 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         }
 
         label(panel, "template", pad, y + 3, labelW);
-        template = field(panel, "template_input", current.template().map(Identifier::toString).orElse(""), ctrlX, y, ctrlW, 96);
+        var template = field(panel, "template_input", current.template().map(Identifier::toString).orElse(""), ctrlX, y, ctrlW, 96);
         hint(template, "template", "minecraft:oak_fence");
         y += 20;
         label(panel, "package", pad, y + 3, labelW);
-        packageName = field(panel, "package_input", current.packageName().orElse(""), ctrlX, y, ctrlW, 64);
+        var packageName = field(panel, "package_input", current.packageName().orElse(""), ctrlX, y, ctrlW, 64);
         hint(packageName, "package", Component.translatable(KEY + "optional").getString());
         y += 22;
         separator(panel, y, scrollWidth, pad);
         y += 8;
 
+        TextInputWidget range;
+        TextInputWidget delay;
         if (lo.twoColumns()) {
             int numW = Math.min(42, Math.max(32, colW / 3));
             label(panel, "range", col1X, y + 3, Math.max(20, colW - numW - 4));
@@ -258,9 +253,9 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         panel.addChild("effect_label", effectLabel);
         y += 22;
 
-        passage = rule(panel, "passage", current.passage(), y, pad, labelW, ctrlX, lo.toggleRightX(), value -> passageDeny = value);
+        var passage = rule(panel, "passage", current.passage(), y, pad, labelW, ctrlX, lo.toggleRightX(), value -> passageDeny = value);
         y += 22;
-        visibility = rule(panel, "visibility", current.visibility(), y, pad, labelW, ctrlX, lo.toggleRightX(), value -> visibilityDeny = value);
+        var visibility = rule(panel, "visibility", current.visibility(), y, pad, labelW, ctrlX, lo.toggleRightX(), value -> visibilityDeny = value);
         y += 24;
 
         label(panel, "funding", pad, y + 3, labelW);
@@ -309,14 +304,15 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         }
 
         int doneW = Math.min(80, Math.max(52, frameWidth / 3));
-        status = new TextWidget("");
+        var status = new TextWidget("");
         status.setTextSize(SkillGuiTokens.FONT_MIN_READABLE);
         status.setLayoutParams(at(pad, formHeight + 13, Math.max(24, frameWidth - doneW - pad * 2 - 8), 16));
         frame.addChild("status", status);
         separator(frame, formHeight + 5, frameWidth, pad);
         var button = DarkmatterShapingScreen.textButton(Component.translatable("gui.done").getString(), doneW, 18, true);
         button.setLayoutParams(at(frameWidth - pad - doneW, formHeight + 11, doneW, 18));
-        button.setOnClickListener(_ -> save());
+        var form = new Form(template, packageName, range, delay, passage, visibility, status);
+        button.setOnClickListener(_ -> save(form));
         frame.addChild("done", button);
         updateBehaviorControls(panel);
     }
@@ -334,19 +330,22 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         Minecraft.getInstance().gui.setScreen(parent);
     }
 
-    private void save() {
+    private record Form(TextInputWidget template, TextInputWidget packageName, TextInputWidget range,
+                        TextInputWidget delay, TextInputWidget passage, TextInputWidget visibility, TextWidget status) {}
+
+    private void save(Form form) {
         try {
-            var rawTemplate = template.getText().strip();
+            var rawTemplate = form.template().getText().strip();
             var templateId = rawTemplate.isEmpty() ? null : Identifier.tryParse(rawTemplate);
             if (!rawTemplate.isEmpty() && (templateId == null || BuiltInRegistries.BLOCK.getOptional(templateId)
                     .filter(block -> !(block instanceof DarkmatterConfigurableBlock) && !block.defaultBlockState().isAir()).isEmpty())) {
-                status.setText(Component.translatable(KEY + "invalid_template").getString());
+                form.status().setText(Component.translatable(KEY + "invalid_template").getString());
                 return;
             }
-            var name = packageName.getText().strip();
+            var name = form.packageName().getText().strip();
             if (realShaping) {
                 if (templateId == null) {
-                    status.setText(Component.translatable(KEY + "invalid_template").getString());
+                    form.status().setText(Component.translatable(KEY + "invalid_template").getString());
                     return;
                 }
                 apply.accept(new DarkmatterBlockBehavior(Optional.of(templateId), 1, Optional.empty(), 0, 20,
@@ -356,14 +355,14 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
                 return;
             }
             apply.accept(new DarkmatterBlockBehavior(Optional.ofNullable(templateId),
-                    Integer.parseInt(range.getText().strip()), name.isEmpty() ? Optional.empty() : Optional.of(name),
-                    triggers, Integer.parseInt(delay.getText().strip()), effect,
-                    parseRule(passage.getText(), passageDeny), parseRule(visibility.getText(), visibilityDeny), funding,
+                    Integer.parseInt(form.range().getText().strip()), name.isEmpty() ? Optional.empty() : Optional.of(name),
+                    triggers, Integer.parseInt(form.delay().getText().strip()), effect,
+                    parseRule(form.passage().getText(), passageDeny), parseRule(form.visibility().getText(), visibilityDeny), funding,
                     glint, jadeDisguise),
                     gravity);
             onClose();
         } catch (IllegalArgumentException invalid) {
-            status.setText(Component.translatable(KEY + "invalid_settings").getString());
+            form.status().setText(Component.translatable(KEY + "invalid_settings").getString());
         }
     }
 

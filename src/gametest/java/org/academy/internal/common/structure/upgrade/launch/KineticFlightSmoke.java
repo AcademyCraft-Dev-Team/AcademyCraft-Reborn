@@ -60,7 +60,9 @@ public final class KineticFlightSmoke {
                     host.setBlock(cell, Blocks.IRON_BLOCK.defaultBlockState(), 3); cells.add(cell);
                 }
                 host.setBlock(seed.south(3), Blocks.CHEST.defaultBlockState(), 3);
-                ((ChestBlockEntity)host.getBlockEntity(seed.south(3))).setItem(0, new ItemStack(Items.DIAMOND, 3)); cells.add(seed.south(3));
+                var inventory = (ChestBlockEntity) Objects.requireNonNull(host.getBlockEntity(seed.south(3)));
+                inventory.setItem(0, new ItemStack(Items.DIAMOND, 3));
+                cells.add(seed.south(3));
             }
             if (scenario > 0 && scenario < 4) {
                 for (var pos : BlockPos.betweenClosed(seed.offset(wallOffset, -5, -2), seed.offset(wallOffset, 3, 3)))

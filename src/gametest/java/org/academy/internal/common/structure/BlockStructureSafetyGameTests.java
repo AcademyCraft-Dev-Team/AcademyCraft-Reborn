@@ -44,8 +44,10 @@ import org.academy.api.common.structure.BlockStructureSettlementMode;
 import org.academy.api.common.structure.BlockStructureSettlementResult;
 import org.academy.api.common.structure.BlockStructureSnapshot;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Runs transfers against real containers, entity admission events and the entity save format. */
@@ -147,8 +149,8 @@ public final class BlockStructureSafetyGameTests {
             helper.assertTrue(result.status() == BlockStructureCaptureResult.Status.ENTITY_SPAWN_FAILED
                             && result.structure().isEmpty(),
                     "Canceled admission must fail capture without returning an active structure");
-            assertChestInventory(helper, source, Items.DIAMOND, 7);
-            helper.assertTrue(level.getBlockEntity(source).saveWithFullMetadata(level.registryAccess())
+            var verifiedChest = assertChestInventory(helper, source, Items.DIAMOND, 7);
+            helper.assertTrue(verifiedChest.saveWithFullMetadata(level.registryAccess())
                             .equals(expectedData),
                     "Canceled admission must leave the complete source BE data unchanged");
             helper.assertTrue(level.getEntitiesOfClass(BlockStructureEntity.class,
@@ -169,7 +171,7 @@ public final class BlockStructureSafetyGameTests {
         Consumer<EntityJoinLevelEvent> changeSource = event -> {
             if (event.getLevel() == level && event.getEntity() instanceof BlockStructureEntity
                     && event.getEntity().blockPosition().equals(source)) {
-                var chest = (ChestBlockEntity) level.getBlockEntity(source);
+                var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(source));
                 chest.setItem(0, new ItemStack(Items.EMERALD, 11));
                 chest.setChanged();
                 mutations[0]++;
@@ -324,8 +326,8 @@ public final class BlockStructureSafetyGameTests {
             helper.assertTrue(level.getBlockState(sandPosition).isAir()
                             && level.getBlockState(gravelPosition).isAir(),
                     "Falling cells must not also remain as static world blocks");
-            assertChestInventory(helper, chestPosition, Items.DIAMOND, 7);
-            helper.assertTrue(level.getBlockEntity(chestPosition).saveWithFullMetadata(level.registryAccess())
+            var verifiedChest = assertChestInventory(helper, chestPosition, Items.DIAMOND, 7);
+            helper.assertTrue(verifiedChest.saveWithFullMetadata(level.registryAccess())
                             .equals(chestData),
                     "Mixed settlement must preserve the fixed chest's complete block-entity data");
             assertNoItemDrops(helper, "Successful mixed settlement must preserve all blocks and inventory without drops");
@@ -462,7 +464,7 @@ public final class BlockStructureSafetyGameTests {
             assertChestInventory(helper, attempted, Items.DIAMOND, 7);
             helper.assertTrue(transfer.matchesAfterImages(level),
                     "A completed real chest write must match its expected after-image");
-            var chest = (ChestBlockEntity) level.getBlockEntity(attempted);
+            var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(attempted));
             var expectedAfterData = chest.saveWithFullMetadata(level.registryAccess());
 
             // Model a synchronous external callback moving the inventory out of the written container.
@@ -555,8 +557,9 @@ public final class BlockStructureSafetyGameTests {
         helper.assertTrue(level.setBlock(position, Blocks.CHEST.defaultBlockState(), QUIET_UPDATE_FLAGS),
                 "Chest fixture must be placeable at " + position);
         var blockEntity = level.getBlockEntity(position);
-        helper.assertTrue(blockEntity instanceof ChestBlockEntity, "Chest fixture must create a real container");
-        var chest = (ChestBlockEntity) blockEntity;
+        if (!(blockEntity instanceof ChestBlockEntity chest)) {
+            throw helper.assertionException(Component.literal("Chest fixture must create a real container"));
+        }
         chest.setItem(0, contents.copy());
         chest.setChanged();
         return chest;
@@ -576,18 +579,19 @@ public final class BlockStructureSafetyGameTests {
         return result.orElseThrow();
     }
 
-    private static void assertChestInventory(
+    private static ChestBlockEntity assertChestInventory(
             GameTestHelper helper, BlockPos position, net.minecraft.world.item.Item item, int count
     ) {
         var blockEntity = helper.getLevel().getBlockEntity(position);
-        helper.assertTrue(blockEntity instanceof ChestBlockEntity,
-                "Expected a restored chest at " + position);
-        var chest = (ChestBlockEntity) blockEntity;
+        if (!(blockEntity instanceof ChestBlockEntity chest)) {
+            throw helper.assertionException(Component.literal("Expected a restored chest at " + position));
+        }
         helper.assertTrue(chest.getItem(0).is(item) && chest.getItem(0).getCount() == count,
                 "Restored chest must contain exactly " + count + " expected items in its original slot");
         for (var slot = 1; slot < chest.getContainerSize(); slot++) {
             helper.assertTrue(chest.getItem(slot).isEmpty(), "Restoration must not duplicate inventory into other slots");
         }
+        return chest;
     }
 
     private static void assertSnapshotData(
@@ -618,17 +622,17 @@ public final class BlockStructureSafetyGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             verify(helper);
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Block structure capture, settlement and inventory recovery safety");
         }
     }

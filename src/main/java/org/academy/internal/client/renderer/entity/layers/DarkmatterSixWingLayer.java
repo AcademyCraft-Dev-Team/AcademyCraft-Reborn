@@ -32,8 +32,8 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
     private static final Identifier ATLAS = AcademyCraft.academy("textures/entity/darkmatter_six_wings.png");
     private static final DataTicket<SixWingMotion.Frame> FRAME = DataTicket.create("academy:six_wing_frame", SixWingMotion.Frame.class);
     private static final Map<Avatar, SixWingMotion> MOTIONS = new WeakHashMap<>();
-    private BakedGeoModel baked;
-    private SixWingMesh mesh;
+    private @Nullable BakedGeoModel baked;
+    private @Nullable SixWingMesh mesh;
 
     public DarkmatterSixWingLayer(RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
         super(renderer);
@@ -87,7 +87,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
         var body = HumanoidSurfacePose.get(state.id);
         var model = GeckoLibResources.getBakedModels().cache().get(MODEL);
         if (body == null || model == null) return;
-        if (baked != model) {
+        if (baked != model || mesh == null) {
             mesh = new SixWingMesh(model);
             baked = model;
         }

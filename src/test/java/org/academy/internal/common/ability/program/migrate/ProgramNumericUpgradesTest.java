@@ -12,12 +12,14 @@ import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.*;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -116,6 +118,7 @@ class ProgramNumericUpgradesTest {
         for (var id : List.of(CommonProgramNodeIds.BOOLEAN_CONSTANT, CommonProgramNodeIds.INTEGER_CONSTANT,
                 CommonProgramNodeIds.BIG_INTEGER_CONSTANT, CommonProgramNodeIds.FLOAT_CONSTANT)) {
             var entry = DEFINITION.editorCatalog().entry(id);
+            assertNotNull(entry);
             var graph = new ProgramGraph(List.of(entry(), stop(), new ProgramGraph.Node(7, id, 1, entry.defaultConfiguration())),
                     List.of(edge(1, "flow", 2, "flow")));
             var constantProgram = program(graph);
@@ -296,7 +299,7 @@ class ProgramNumericUpgradesTest {
     }
 
     private static ProgramNodeType<?> typed(Identifier id) {
-        return CommonProgramNodeCatalog.INSTANCE.find(id);
+        return Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(id));
     }
 
     private static <C> ProgramNodeSchema resolved(ProgramNodeType<C> type, com.google.gson.JsonElement json) {
@@ -310,6 +313,7 @@ class ProgramNumericUpgradesTest {
     private static AbilityProgramDefinition customDefinition(Identifier override, AtomicInteger executions) {
         var extension = new UnrelatedExtension();
         var entryType = DEFINITION.nodeLookup().find(PrecisionProgramNodeIds.ON_CAST);
+        assertNotNull(entryType);
         var editor = ProgramEditorNodeCatalog.builder(DEFINITION.category()).includeCommonNodes()
                 .add(PrecisionProgramNodeIds.ON_CAST, entryType, new JsonObject(), ProgramEditorNodeCatalog.Group.FLOW,
                         "test.entry", "test.port.", null)
@@ -323,16 +327,16 @@ class ProgramNumericUpgradesTest {
     }
 
     private static final class UnrelatedExtension implements ProgramNodeExtension<Boolean> {
-        @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
+        @Override public @NonNull Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
         @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeRole role() { return ProgramNodeRole.VALUE; }
-        @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
-        @Override public ProgramNodeSchema schema(Boolean configuration) {
+        @Override public @NonNull ProgramNodeRole role() { return ProgramNodeRole.VALUE; }
+        @Override public @NonNull ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
+        @Override public @NonNull ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
+        @Override public @NonNull ProgramNodeSchema schema(@NonNull Boolean configuration) {
             return new ProgramNodeSchema(List.of(), List.of(ProgramPortDefinition.output("value", ProgramValueTypes.INTEGER)));
         }
-        @Override public ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
-        @Override public ProgramNodeEditorMetadata editorMetadata() {
+        @Override public @NonNull ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
+        @Override public @NonNull ProgramNodeEditorMetadata editorMetadata() {
             return new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.VALUE, "test.extension", "test.port.");
         }
     }

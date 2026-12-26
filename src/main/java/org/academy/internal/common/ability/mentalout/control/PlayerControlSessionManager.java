@@ -50,6 +50,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -432,7 +433,7 @@ public final class PlayerControlSessionManager {
         }
         var controlling = BY_CONTROLLER.get(player.getUUID());
         if (controlling != null && controlling.state != State.CLOSED) {
-            correct(player, controlling.controllerAnchor, packet.getYRot(player.getYRot()),
+            correct(player, Objects.requireNonNull(controlling.controllerAnchor), packet.getYRot(player.getYRot()),
                     packet.getXRot(player.getXRot()));
             return true;
         }
@@ -740,8 +741,9 @@ public final class PlayerControlSessionManager {
 
     private static PlayerControlFrame normalizeDirectFrame(ServerPlayer subject, PlayerControlFrame frame) {
         PlayerMovementMode mode;
-        if (subject.isPassenger()) {
-            var id = BuiltInRegistries.ENTITY_TYPE.getKey(subject.getVehicle().getType()).getPath();
+        var vehicle = subject.getVehicle();
+        if (vehicle != null) {
+            var id = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType()).getPath();
             if (id.equals("boat") || id.endsWith("_boat")) mode = PlayerMovementMode.BOAT;
             else if (id.contains("minecart")) mode = PlayerMovementMode.RAIL;
             else mode = PlayerMovementMode.MOUNT;
@@ -910,7 +912,7 @@ public final class PlayerControlSessionManager {
         if (subject.containerMenu != subject.inventoryMenu) subject.closeContainer();
     }
 
-    private static LivingEntity raycastEntity(
+    private static @Nullable LivingEntity raycastEntity(
             ServerPlayer subject,
             double range,
             float yaw,
@@ -1066,12 +1068,12 @@ public final class PlayerControlSessionManager {
         }
     }
 
-    private static Session findSession(ServerPlayer player) {
+    private static @Nullable Session findSession(ServerPlayer player) {
         var session = BY_CONTROLLER.get(player.getUUID());
         return session != null ? session : BY_SUBJECT.get(player.getUUID());
     }
 
-    private static Session pathSession(PathSessionToken token) {
+    private static @Nullable Session pathSession(PathSessionToken token) {
         if (token == null) return null;
         var session = BY_SUBJECT.get(token.subjectId);
         return session != null && session.kind == Kind.PATH
@@ -1088,11 +1090,11 @@ public final class PlayerControlSessionManager {
         return next;
     }
 
-    private static boolean matches(Session session, UUID id, long revision) {
+    private static boolean matches(@Nullable Session session, UUID id, long revision) {
         return session != null && session.id.equals(id) && session.revision == revision;
     }
 
-    private static boolean matches(MobSession session, UUID id, long revision) {
+    private static boolean matches(@Nullable MobSession session, UUID id, long revision) {
         return session != null && session.id.equals(id) && session.revision == revision;
     }
 
@@ -1847,7 +1849,7 @@ public final class PlayerControlSessionManager {
     private record AcknowledgedFrame(long sequence, PlayerControlFrame frame, long appliedTick) {
     }
 
-    private record SerializedItemStack(Tag tag) {
+    private record SerializedItemStack(@Nullable Tag tag) {
         private static final SerializedItemStack EMPTY = new SerializedItemStack(null);
     }
 
@@ -1987,9 +1989,9 @@ public final class PlayerControlSessionManager {
         private final Kind kind;
         private final ServerPlayer controller;
         private final ServerPlayer subject;
-        private final ControlHandle handle;
+        private final @Nullable ControlHandle handle;
         private final long readyDeadline;
-        private final Anchor controllerAnchor;
+        private final @Nullable Anchor controllerAnchor;
         private final ArrayDeque<AuthorizedFrame> authorizedFrames = new ArrayDeque<>();
         private final ArrayDeque<AcknowledgedFrame> acknowledgedFrames = new ArrayDeque<>();
         private State state = State.HANDSHAKE;
@@ -2022,10 +2024,10 @@ public final class PlayerControlSessionManager {
                 Kind kind,
                 ServerPlayer controller,
                 ServerPlayer subject,
-                ControlHandle handle,
+                @Nullable ControlHandle handle,
                 long readyDeadline,
                 long now,
-                Anchor controllerAnchor,
+                @Nullable Anchor controllerAnchor,
                 Vec3 lastGoodPosition
         ) {
             this.id = id;

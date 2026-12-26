@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.util.LightCoordsUtil;
 import org.academy.internal.client.renderer.entity.state.NativeStructureProjectionRenderState;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 
@@ -66,7 +67,7 @@ public final class ProjectionBatchVertexChecks {
         private Vertex current;
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public @NonNull VertexConsumer addVertex(float x, float y, float z) {
             current = new Vertex();
             current.x = x;
             current.y = y;
@@ -75,12 +76,12 @@ public final class ProjectionBatchVertexChecks {
             return this;
         }
 
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) { return this; }
-        @Override public VertexConsumer setColor(int color) { return this; }
-        @Override public VertexConsumer setUv(float u, float v) { current.u = u; current.v = v; return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { current.light = u | v << 16; return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
-        @Override public VertexConsumer setLineWidth(float width) { return this; }
+        @Override public @NonNull VertexConsumer setColor(int r, int g, int b, int a) { return this; }
+        @Override public @NonNull VertexConsumer setColor(int color) { return this; }
+        @Override public @NonNull VertexConsumer setUv(float u, float v) { current.u = u; current.v = v; return this; }
+        @Override public @NonNull VertexConsumer setUv1(int u, int v) { return this; }
+        @Override public @NonNull VertexConsumer setUv2(int u, int v) { current.light = u | v << 16; return this; }
+        @Override public @NonNull VertexConsumer setNormal(float x, float y, float z) { return this; }
+        @Override public @NonNull VertexConsumer setLineWidth(float width) { return this; }
     }
 }

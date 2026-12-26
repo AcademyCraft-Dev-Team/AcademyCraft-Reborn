@@ -5,6 +5,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.storage.SpatialStorageSavedData;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -13,7 +14,7 @@ import java.util.UUID;
 /** Optional bridge to BeyondDimensions' public 26.2 API, without a mandatory runtime dependency. */
 public final class BeyondDimensionsSpatialCompat {
     private static final String API = "com.wintercogs.beyonddimensions.api.";
-    private static Access access;
+    private static @Nullable Access access;
     private static boolean unavailable;
 
     private BeyondDimensionsSpatialCompat() {

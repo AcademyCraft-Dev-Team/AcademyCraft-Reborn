@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -49,6 +50,7 @@ class ProgramPackageVmTest {
     void eventEntityRemainsLatchedWhenTheFlowResumesAfterLaunch() {
         var launch = CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE;
         var wait = ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
+        assertNotNull(wait);
         var graph = program(List.of(node(1, launch), node(2, wait),
                         node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2.0),
                         node(4, WRITE, "name", "shot")),
@@ -69,6 +71,7 @@ class ProgramPackageVmTest {
     @Test
     void unifiedWaitFloorsDoubleTicksBeforeExecutingTheOriginalWaitBehavior() {
         var wait = org.academy.internal.common.ability.program.ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
+        assertNotNull(wait);
         var initial = program(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
                         node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2.9), node(3, wait),
                         node(4, core("flow/end_run"))),
@@ -95,8 +98,12 @@ class ProgramPackageVmTest {
         var decoded = ProgramBookCodec.decode(ProgramBookCodec.encode(original));
         assertTrue(decoded.valid());
         assertEquals(original, decoded.book());
-        var session = session(decoded.book().slot(0).program());
-        var frame = frame(packed.replacement(), decoded.book().packages());
+        var restored = decoded.book();
+        assertNotNull(restored);
+        var restoredProgram = restored.slot(0).program();
+        assertNotNull(restoredProgram);
+        var session = session(restoredProgram);
+        var frame = frame(packed.replacement(), restored.packages());
         var result = session.run(0, 100, definition.executors(), frame);
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result.toString());
         assertEquals(new ProgramFactor.Numeric(39), session.variables().get("result").value());
@@ -346,7 +353,7 @@ class ProgramPackageVmTest {
     private static ProgramVm.Session session(AbilityProgram program) {
         var compiled = AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        return new ProgramVm.Session(compiled.program());
+        return new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
     }
 
     private static ProgramExecutionFrame frame(AbilityProgram program, Map<String, ProgramPackage> packages) {

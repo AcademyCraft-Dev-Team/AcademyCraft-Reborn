@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -34,12 +35,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPaletteCatalogTest {
@@ -132,7 +135,7 @@ class ProgramPaletteCatalogTest {
         var catalog = AbilityProgramDefinitions.require(Identifier.parse("academy:electromaster")).editorCatalog();
         var retired = Identifier.parse("academy:program/electromaster/action/current_recharge");
         var current = Identifier.parse("academy:program/core/action/factor_current_recharge");
-        assertEquals(PresentationStatus.RETIRED, catalog.entry(retired).presentationStatus());
+        assertEquals(PresentationStatus.RETIRED, assertEntry(catalog, retired).presentationStatus());
         for (var layer : ProgramPaletteCatalog.Layer.values()) {
             var entries = catalog.entries();
             var nodes = members(cards(entries, allCapabilities(entries), layer, ""));
@@ -140,6 +143,7 @@ class ProgramPaletteCatalogTest {
             assertTrue(nodes.stream().noneMatch(entry -> entry.id().equals(retired)));
         }
         var entry = catalog.entry(current);
+        assertNotNull(entry);
         assertEquals(List.of("redstone", "energy", "entity"),
                 ProgramConfigurationOptions.options(entry, "mode", entry.defaultConfiguration().getAsJsonObject().get("mode"))
                         .stream().map(option -> option.value().getAsString()).toList());
@@ -304,7 +308,7 @@ class ProgramPaletteCatalogTest {
         var configuration = original.defaultConfiguration().getAsJsonObject();
         configuration.addProperty("operator", "scale");
         var preset = new Entry(original.id(), original.type(), configuration,
-                catalog.schema(original.id(), configuration), original.group(), original.displayName(),
+                Objects.requireNonNull(catalog.schema(original.id(), configuration)), original.group(), original.displayName(),
                 original.translationKey(), original.portTranslationPrefix(), original.visible(), original.metadata());
         var extension = new Entry(Identifier.parse("thirdparty:program/query/custom"), original.type(),
                 original.defaultConfiguration(), original.defaultSchema(), original.group(), "Plugin choice",
@@ -387,17 +391,17 @@ class ProgramPaletteCatalogTest {
 
     private record PaletteExtension(ProgramNodeEditorMetadata editorMetadata, ProgramNodeScope scope,
                                     Optional<String> paletteFamilyTranslationKey) implements ProgramNodeExtension<Boolean> {
-        @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
+        @Override public @NonNull Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
         @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(Boolean configuration) { return ProgramNodeSchema.EMPTY; }
-        @Override public ProgramNodeRole role() {
+        @Override public @NonNull ProgramNodeSchema schema(@NonNull Boolean configuration) { return ProgramNodeSchema.EMPTY; }
+        @Override public @NonNull ProgramNodeRole role() {
             return editorMetadata.group() == ProgramNodeEditorMetadata.Group.ACTION
                     ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY;
         }
-        @Override public ProgramNodePurity purity() {
+        @Override public @NonNull ProgramNodePurity purity() {
             return role() == ProgramNodeRole.ACTION ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY;
         }
-        @Override public ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
+        @Override public @NonNull ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
     }
 
     @Test
@@ -419,7 +423,7 @@ class ProgramPaletteCatalogTest {
             }
             assertEquals(1, members(cards(entries, capabilities, ProgramPaletteCatalog.Layer.ADVANCED, "union")).size());
             assertEquals(PresentationStatus.AVAILABLE,
-                    catalog.entry(ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER)).presentationStatus());
+                    assertEntry(catalog, Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER))).presentationStatus());
         }
     }
 

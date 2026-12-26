@@ -43,6 +43,7 @@ class ProgramPortTextTest {
     void selectionUsesTheConfiguredMemberKindAndRetainsBothCornerPurposes() throws IOException {
         var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.FACTOR_BOX_TARGETS);
+        assertNotNull(entry);
         var configuration = entry.defaultConfiguration().getAsJsonObject();
         var zh = language("zh_cn");
         for (var kind : Map.of("block", "向量集合", "entity", "实体集合", "structure", "结构集合").entrySet()) {
@@ -61,16 +62,20 @@ class ProgramPortTextTest {
         var en = language("en_us");
         for (var id : new Identifier[]{CommonProgramNodeIds.CHAT_TEXT, CommonProgramNodeIds.CHAT_TRIGGER_MESSAGE,
                 ProgramFactorCatalog.variant(CommonProgramNodeIds.CHAT_READ)}) {
+            assertNotNull(id);
             var entry = catalog.entry(id);
+            assertNotNull(entry);
             var labels = new ProgramPortText(entry, entry.defaultConfiguration());
             var label = labels.label("text", ProgramValueTypes.TEXT, id.equals(CommonProgramNodeIds.CHAT_TEXT));
             assertEquals("【消息内容】字符串", render(label, zh));
             assertEquals("[Message] String", render(label, en));
         }
         var constant = catalog.entry(CommonProgramNodeIds.TEXT_CONSTANT);
+        assertNotNull(constant);
         assertEquals("【值】字符串", render(new ProgramPortText(constant, constant.defaultConfiguration())
                 .label("value", ProgramValueTypes.TEXT, false), zh));
         var action = catalog.entry(CommonProgramNodeIds.CHAT_TEXT);
+        assertNotNull(action);
         assertEquals("流程", render(new ProgramPortText(action, action.defaultConfiguration())
                 .label("flow", ProgramValueTypes.FLOW, false), zh));
     }

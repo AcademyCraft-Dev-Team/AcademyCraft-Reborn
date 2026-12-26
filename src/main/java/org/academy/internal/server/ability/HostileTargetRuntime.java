@@ -22,6 +22,7 @@ import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSourceInfo;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -34,32 +35,34 @@ public final class HostileTargetRuntime {
     private HostileTargetRuntime() {}
 
     public static boolean mark(LivingEntity attacker, LivingEntity target) {
-        if (!canMark(attacker, target)) return false;
+        var level = markLevel(attacker, target);
+        if (level == null) return false;
         MARKS.computeIfAbsent(attacker, _ -> new WeakHashMap<>())
-                .put(target, now(attacker) + HostileTargets.MARK_DURATION_TICKS);
+                .put(target, now(level) + HostileTargets.MARK_DURATION_TICKS);
         return true;
     }
 
     public static boolean isMarked(LivingEntity attacker, LivingEntity target) {
-        if (!canMark(attacker, target)) return false;
+        var level = markLevel(attacker, target);
+        if (level == null) return false;
         var targets = MARKS.get(attacker);
         if (targets == null) return false;
         var expires = targets.get(target);
-        return expires != null && now(attacker) < expires;
+        return expires != null && now(level) < expires;
     }
 
-    private static boolean canMark(LivingEntity attacker, LivingEntity target) {
-        return attacker != null && target != null && attacker != target
-                && attacker.level() instanceof ServerLevel && attacker.level() == target.level()
-                && attacker.isAlive() && !attacker.isRemoved() && !attacker.isSpectator()
+    private static @Nullable ServerLevel markLevel(@Nullable LivingEntity attacker, @Nullable LivingEntity target) {
+        if (attacker == null || target == null || attacker == target
+                || !(attacker.level() instanceof ServerLevel level) || level != target.level()) return null;
+        return attacker.isAlive() && !attacker.isRemoved() && !attacker.isSpectator()
                 && target.isAlive() && !target.isRemoved() && !target.isSpectator()
                 && !(target instanceof Player player && player.isCreative())
                 && !TeamRelations.areAllied(attacker, target) && !TeamRelations.areAllied(target, attacker)
-                && !(attacker instanceof Player player && PvpSetting.shouldPrevent(player, target));
+                && !(attacker instanceof Player player && PvpSetting.shouldPrevent(player, target)) ? level : null;
     }
 
-    private static long now(LivingEntity attacker) {
-        return Integer.toUnsignedLong(attacker.level().getServer().getTickCount());
+    private static long now(ServerLevel level) {
+        return Integer.toUnsignedLong(level.getServer().getTickCount());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -103,8 +106,10 @@ public final class HostileTargetRuntime {
     public static void onTick(ServerTickEvent.Post event) {
         MARKS.entrySet().removeIf(entry -> {
             var attacker = entry.getKey();
-            entry.getValue().entrySet().removeIf(target ->
-                    !canMark(attacker, target.getKey()) || now(attacker) >= target.getValue());
+            entry.getValue().entrySet().removeIf(target -> {
+                var level = markLevel(attacker, target.getKey());
+                return level == null || now(level) >= target.getValue();
+            });
             return entry.getValue().isEmpty();
         });
     }

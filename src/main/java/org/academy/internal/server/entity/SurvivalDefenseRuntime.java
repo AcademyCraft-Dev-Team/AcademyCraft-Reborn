@@ -16,6 +16,7 @@ import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.mixin.common.EntityStateAccessor;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
@@ -399,12 +400,12 @@ public final class SurvivalDefenseRuntime {
         }
 
         @Override
-        public UUID entityId() {
+        public @NonNull UUID entityId() {
             return entityId;
         }
 
         @Override
-        public SurvivalDefenseProfile profile() {
+        public @NonNull SurvivalDefenseProfile profile() {
             return contribution.profile;
         }
 

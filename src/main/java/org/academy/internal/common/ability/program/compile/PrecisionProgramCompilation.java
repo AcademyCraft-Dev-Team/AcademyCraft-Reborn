@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.program.compile;
 
 import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 
 
 import org.academy.api.common.ability.program.AbilityProgram;
@@ -18,6 +19,13 @@ import java.util.Set;
  */
 public final class PrecisionProgramCompilation {
     private PrecisionProgramCompilation() {
+    }
+
+    public static boolean hasAction(AbilityProgram program) {
+        return program.graph().nodes().stream().anyMatch(node -> {
+            var kind = PrecisionProgramNodeIds.kind(node.type());
+            return kind != null && kind.isAction() && !kind.isConditionalBranch();
+        });
     }
 
     public static ProgramCompileResult compile(PrecisionGraph graph) {

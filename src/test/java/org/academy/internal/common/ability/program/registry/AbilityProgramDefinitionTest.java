@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityProgramDefinitionTest {
@@ -28,7 +29,7 @@ class AbilityProgramDefinitionTest {
                 definition.nodeLookup().find(PrecisionProgramNodeIds.ON_CAST)
         );
         assertSame(
-                CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.BOOLEAN_CONSTANT),
+                Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.BOOLEAN_CONSTANT)),
                 definition.nodeLookup().find(CommonProgramNodeIds.BOOLEAN_CONSTANT)
         );
         assertNotNull(definition.executors().find(CommonProgramNodeIds.BOOLEAN_CONSTANT));
@@ -148,7 +149,7 @@ class AbilityProgramDefinitionTest {
                 PrecisionGraph.NodeKind.POSITION_OFFSET
         )) {
             assertEquals(ProgramEditorNodeCatalog.Group.TARGET,
-                    catalog.entry(PrecisionProgramNodeIds.id(kind)).group(), kind.name());
+                    assertEntry(catalog, PrecisionProgramNodeIds.id(kind)).group(), kind.name());
         }
         for (var kind : List.of(
                 PrecisionGraph.NodeKind.ENTITY_TO_SET,
@@ -157,19 +158,21 @@ class AbilityProgramDefinitionTest {
                 PrecisionGraph.NodeKind.SUBTRACT_SET,
                 PrecisionGraph.NodeKind.ENTITY_POSITION
         )) {
-            assertFalse(catalog.entry(PrecisionProgramNodeIds.id(kind)).visible(), kind.name());
+            assertFalse(assertEntry(catalog, PrecisionProgramNodeIds.id(kind)).visible(), kind.name());
             assertNotNull(PrecisionProgramAliases.legacy(kind));
         }
-        assertFalse(catalog.entry(PrecisionProgramNodeIds.id(
+        assertFalse(assertEntry(catalog, PrecisionProgramNodeIds.id(
                 PrecisionGraph.NodeKind.CASTER)).visible());
-        assertTrue(catalog.entry(CommonProgramNodeIds.CASTER).visible());
-        assertTrue(catalog.entry(CommonProgramNodeIds.LOOK_TARGET).visible());
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.CASTER).visible());
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.LOOK_TARGET).visible());
         var controlledRoster = catalog.entry(PrecisionProgramNodeIds.id(
                 PrecisionGraph.NodeKind.ROSTER));
+                assertNotNull(controlledRoster);
         assertTrue(controlledRoster.categoryRestricted());
         assertEquals(PrecisionProgramNodeCatalog.MENTALOUT,
                 controlledRoster.exclusiveCategory().orElseThrow());
         var commonTargetQuery = catalog.entry(CommonProgramNodeIds.ENTITIES_AROUND);
+        assertNotNull(commonTargetQuery);
         assertFalse(commonTargetQuery.categoryRestricted());
         assertTrue(commonTargetQuery.exclusiveCategory().isEmpty());
     }

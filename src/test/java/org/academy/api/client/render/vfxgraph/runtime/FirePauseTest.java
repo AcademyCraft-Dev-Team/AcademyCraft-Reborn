@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,7 +32,7 @@ class FirePauseTest {
 
     @Test
     void fireSurvivesPauseFrames() {
-        var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/demo_fire.json");
+        var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/academy/vfxgraph/demo_fire.json"));
         var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         var assetId = Identifier.fromNamespaceAndPath("academy", "vfxgraph/demo_fire");
         VfxGraphManager.INSTANCE.registerAsset(assetId, json);

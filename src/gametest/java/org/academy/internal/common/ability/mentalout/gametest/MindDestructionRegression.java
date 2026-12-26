@@ -26,6 +26,8 @@ import org.academy.internal.common.skilldata.OutputControlData;
 import java.lang.reflect.Field;
 import java.util.Map;
 
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
+
 /** Exercises actual skill pulses and suppression in the isolated mental-defense test environment. */
 final class MindDestructionRegression {
     private static final net.minecraft.resources.Identifier SOURCE = AcademyCraft.academy("test_mind_destruction");
@@ -51,7 +53,7 @@ final class MindDestructionRegression {
     private static void verifyPulse(GameTestHelper helper, ServerPlayer controller, LivingEntity immune,
                                     LivingEntity resistant, LivingEntity plain) {
         var server = helper.getLevel().getServer();
-        immune.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(immune, Attributes.MAX_HEALTH).setBaseValue(100);
         immune.setHealth(100);
         var effect = start(controller, immune, true);
         pulse(server, effect);

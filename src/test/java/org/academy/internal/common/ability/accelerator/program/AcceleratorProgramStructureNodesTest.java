@@ -8,15 +8,18 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramVm;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -48,29 +51,31 @@ class AcceleratorProgramStructureNodesTest {
                 AcceleratorProgramNodeIds.STRUCTURE_RELEASE,
                 AcceleratorProgramNodeIds.STRUCTURE_STATICIZE
         )) {
-            assertNotNull(AcceleratorProgramNodeCatalog.INSTANCE.find(id), id.toString());
+            var node = AcceleratorProgramNodeCatalog.INSTANCE.find(id);
+            assertNotNull(node, id.toString());
             assertNotNull(definition.executors().find(id), id.toString());
             assertNotNull(catalog.entry(id), id.toString());
             assertEquals(Set.of(AcceleratorProgramCapabilities.STRUCTURE),
-                    AcceleratorProgramNodeCatalog.INSTANCE.find(id).scope().requiredCapabilities(),
+                    node.scope().requiredCapabilities(),
                     id.toString());
         }
-        var extract = catalog.entry(AcceleratorProgramNodeIds.STRUCTURE_EXTRACT)
+        var extract = assertEntry(catalog, AcceleratorProgramNodeIds.STRUCTURE_EXTRACT)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(1, extract.get("tier").getAsInt());
         assertEquals(0, extract.get("budget").getAsInt());
-        var move = catalog.entry(AcceleratorProgramNodeIds.STRUCTURE_MOVE)
+        var move = assertEntry(catalog, AcceleratorProgramNodeIds.STRUCTURE_MOVE)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(1.0f, move.get("duration_seconds").getAsFloat());
-        var launch = catalog.entry(AcceleratorProgramNodeIds.STRUCTURE_LAUNCH)
+        var launch = assertEntry(catalog, AcceleratorProgramNodeIds.STRUCTURE_LAUNCH)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(AcceleratorProgramStrength.STANDARD.wireId(), launch.get("strength").getAsInt());
         var invalidExtract = extract.deepCopy();
         invalidExtract.addProperty("tier", 3);
         assertNull(catalog.schema(AcceleratorProgramNodeIds.STRUCTURE_EXTRACT, invalidExtract));
         var rotate = catalog.entry(AcceleratorProgramNodeIds.STRUCTURE_ROTATE);
+        assertNotNull(rotate);
         assertTrue(rotate.visible());
-        assertTrue(catalog.entry(AcceleratorProgramNodeIds.STRUCTURE_STATICIZE).visible());
+        assertTrue(assertEntry(catalog, AcceleratorProgramNodeIds.STRUCTURE_STATICIZE).visible());
     }
 
     @Test
@@ -477,7 +482,7 @@ class AcceleratorProgramStructureNodesTest {
                 .compile(graph, Set.of(AcceleratorProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
 
-        var session = new org.academy.internal.common.ability.program.ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(
                 new ProgramActionTransaction(), runtime);
         var executors = DeclaredProgramDefinitionFixture.require(AcceleratorProgramNodeCatalog.ACCELERATOR).executors();
@@ -498,7 +503,7 @@ class AcceleratorProgramStructureNodesTest {
     private static ProgramVmResult executeToCompletion(
             org.academy.internal.common.ability.program.compile.CompiledProgram program, long start,
             AcceleratorProgramRuntime runtime, ProgramActionTransaction transaction) {
-        var session = new org.academy.internal.common.ability.program.ProgramVm.Session(program);
+        var session = new ProgramVm.Session(program);
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(transaction, runtime);
         var definition = DeclaredProgramDefinitionFixture.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
         for (long tick = start; tick <= start + 2400; tick++) {
@@ -535,12 +540,12 @@ class AcceleratorProgramStructureNodesTest {
         private double launchImpulse;
 
         @Override
-        public Object caster() {
+        public @NonNull Object caster() {
             return "caster";
         }
 
         @Override
-        public Optional<Object> lookTarget() {
+        public @NonNull Optional<Object> lookTarget() {
             return Optional.empty();
         }
 
@@ -636,7 +641,7 @@ class AcceleratorProgramStructureNodesTest {
         }
 
         @Override
-        public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl token) {
+        public @NonNull ProgramStructureOperationResult structureControlStatus(@NonNull ProgramStructureControl token) {
             requireControl(token);
             return ProgramStructureOperationResult.completed("control_active");
         }
@@ -736,24 +741,24 @@ class AcceleratorProgramStructureNodesTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+        public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
             return List.of();
         }
 
         @Override
-        public Optional<ProgramBlockPosition> raycastBlock(
-                ProgramWorldPosition origin,
-                ProgramDirection direction,
+        public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+                @NonNull ProgramWorldPosition origin,
+                @NonNull ProgramDirection direction,
                 double maximumDistance
         ) {
             return Optional.empty();

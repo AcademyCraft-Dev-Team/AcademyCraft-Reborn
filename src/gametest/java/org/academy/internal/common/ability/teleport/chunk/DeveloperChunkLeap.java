@@ -23,6 +23,7 @@ import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBloc
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 final class DeveloperChunkLeap {
@@ -35,10 +36,10 @@ final class DeveloperChunkLeap {
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
         level.setBlock(pos, state, 2);
         block.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
-        var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(pos);
+        var main = (AbilityDeveloperBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
         main.receiveEnergy(123, false);
         level.setBlock(pos.east(2), Blocks.CHEST.defaultBlockState(), 2);
-        var chest = (ChestBlockEntity) level.getBlockEntity(pos.east(2));
+        var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos.east(2)));
         chest.setItem(0, new ItemStack(Items.APPLE, 7));
     }
 

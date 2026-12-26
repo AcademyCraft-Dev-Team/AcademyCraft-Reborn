@@ -29,6 +29,7 @@ import org.academy.api.common.vfx.DirectionalArea;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -40,20 +41,20 @@ public final class WorldSurfaceMasks {
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
     private static final Map<RenderPipeline, RenderPipeline> MASK_PIPELINES = new IdentityHashMap<>();
     private static List<DirectionalArea> areas = List.of();
-    private static TextureTarget opaque, transparent, entities, selected;
-    private static FeatureRenderDispatcher dispatcher;
-    private static RenderBuffers buffers;
-    private static RenderTarget replayTarget;
+    private static @Nullable TextureTarget opaque, transparent, entities, selected;
+    private static @Nullable FeatureRenderDispatcher dispatcher;
+    private static @Nullable RenderBuffers buffers;
+    private static @Nullable RenderTarget replayTarget;
     private static boolean ready;
     private static final OutputTarget MASK_OUTPUT = new OutputTarget("academy_surface_mask", () -> replayTarget);
     private WorldSurfaceMasks() { }
 
     public static boolean active() { return !areas.isEmpty(); }
     public static boolean ready() { return ready; }
-    public static TextureTarget opaque() { return opaque; }
-    public static TextureTarget transparent() { return transparent; }
-    public static TextureTarget entities() { return entities; }
-    public static TextureTarget selected() { return selected; }
+    public static @Nullable TextureTarget opaque() { return opaque; }
+    public static @Nullable TextureTarget transparent() { return transparent; }
+    public static @Nullable TextureTarget entities() { return entities; }
+    public static @Nullable TextureTarget selected() { return selected; }
 
     public static void beginFrame(List<DirectionalArea> regions) {
         areas = regions; ENTITIES.clear(); ready = false;
@@ -80,9 +81,10 @@ public final class WorldSurfaceMasks {
         if (!active()) return;
         ensureTargets();
         var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        opaque.copyDepthFrom(main);
-        transparent.copyDepthFrom(main);
-        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(transparent.getColorTexture(), new Vector4f(0));
+        Objects.requireNonNull(opaque).copyDepthFrom(main);
+        var surface = Objects.requireNonNull(transparent);
+        surface.copyDepthFrom(main);
+        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(surface.getColorTexture(), new Vector4f(0));
         ready = true;
     }
 
@@ -107,9 +109,10 @@ public final class WorldSurfaceMasks {
         if (groups == null || chunks.maxIndicesRequired() == 0) return;
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var indexBuffer = indices.getBuffer(chunks.maxIndicesRequired());
+        var surface = Objects.requireNonNull(transparent);
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Directional field transparent surfaces", transparent.getColorTextureView(), Optional.empty(),
-                transparent.getDepthTextureView(), OptionalDouble.empty())) {
+                () -> "Directional field transparent surfaces", surface.getColorTextureView(), Optional.empty(),
+                surface.getDepthTextureView(), OptionalDouble.empty())) {
             pass.setPipeline(maskPipeline(ChunkSectionLayer.TRANSLUCENT.pipeline()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.bindTexture("Sampler0", chunks.textureView(), sampler);
@@ -143,13 +146,13 @@ public final class WorldSurfaceMasks {
             dispatcher = new FeatureRenderDispatcher(buffers, mc.getModelManager(), mc.getAtlasManager(), mc.font,
                     mc.gameRenderer.gameRenderState());
         }
-        replay(entities, false);
-        replay(selected, true);
-        buffers.endFrame();
+        replay(Objects.requireNonNull(entities), false);
+        replay(Objects.requireNonNull(selected), true);
+        Objects.requireNonNull(buffers).endFrame();
     }
 
     private static void replay(RenderTarget output, boolean onlySelected) {
-        output.copyDepthFrom(opaque);
+        output.copyDepthFrom(Objects.requireNonNull(opaque));
         RenderSystem.getDevice().createCommandEncoder().clearColorTexture(output.getColorTexture(), new Vector4f(0));
         if (ENTITIES.isEmpty()) return;
         if (onlySelected) {
@@ -177,13 +180,13 @@ public final class WorldSurfaceMasks {
                     state.outlineColor = outline; state.displayFireAnimation = fire;
                 }
             }
-            dispatcher.renderAllFeatures(storage);
+            Objects.requireNonNull(dispatcher).renderAllFeatures(storage);
         } finally { replayTarget = null; }
     }
 
     public static void reset() { areas = List.of(); ENTITIES.clear(); ready = false; releaseTargets(); }
     private static void releaseTargets() {
-        for (var target : new TextureTarget[]{opaque, transparent, entities, selected}) if (target != null) target.destroyBuffers();
+        for (var target : new @Nullable TextureTarget[]{opaque, transparent, entities, selected}) if (target != null) target.destroyBuffers();
         opaque = transparent = entities = selected = null;
     }
     public static void close() {

@@ -100,7 +100,11 @@ class ProgramAutomaticMetricsTest {
             var book = org.academy.api.common.ability.program.ProgramBook.empty(10).replaceSlot(0, graph);
             var decoded = ProgramBookCodec.decode(ProgramBookCodec.encode(book));
             assertTrue(decoded.valid());
-            assertEquals(graph.graph(), decoded.book().slot(0).program().graph());
+            var restored = decoded.book();
+            assertNotNull(restored);
+            var slot = restored.slot(0).program();
+            assertNotNull(slot);
+            assertEquals(graph.graph(), slot.graph());
         }
     }
 

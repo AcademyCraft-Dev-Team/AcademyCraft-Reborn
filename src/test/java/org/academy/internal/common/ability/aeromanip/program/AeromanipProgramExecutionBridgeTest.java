@@ -16,6 +16,7 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -23,6 +24,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertNode;
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AeromanipProgramExecutionBridgeTest {
@@ -43,36 +47,29 @@ class AeromanipProgramExecutionBridgeTest {
                     entry.exclusiveCategory().orElseThrow());
         }
         assertEquals(Set.of(AeromanipProgramCapabilities.AIRFLOW_PUSH),
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.AIRFLOW_PUSH)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.AIRFLOW_PUSH)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(AeromanipProgramCapabilities.LAMINAR_CUT),
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.LAMINAR_CUT)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.LAMINAR_CUT)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(AeromanipProgramCapabilities.HIGH_SPEED_JET),
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(AeromanipProgramCapabilities.HIGH_SPEED_JET),
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.FIRE_JETS)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.FIRE_JETS)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(AeromanipProgramCapabilities.HIGH_SPEED_JET),
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(AeromanipProgramCapabilities.HIGH_SPEED_JET),
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE)
                         .scope().requiredCapabilities());
 
         var laminar = (AeromanipProgramNodeCatalog.LaminarCutConfiguration)
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.LAMINAR_CUT)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.LAMINAR_CUT)
                         .configurationCodec()
                         .parse(JsonOps.INSTANCE,
-                                catalog.entry(AeromanipProgramNodeIds.LAMINAR_CUT)
+                                assertEntry(catalog, AeromanipProgramNodeIds.LAMINAR_CUT)
                                         .defaultConfiguration())
                         .result().orElseThrow();
         assertEquals(AeromanipProgramNodeCatalog.ChargeTier.INSTANT,
@@ -81,40 +78,38 @@ class AeromanipProgramExecutionBridgeTest {
                 laminar.chargeAcceleration());
         assertEquals(AeromanipProgramNodeCatalog.BladePlaneMode.DISABLED,
                 laminar.planeMode());
-        assertFalse(catalog.schema(AeromanipProgramNodeIds.LAMINAR_CUT,
-                catalog.entry(AeromanipProgramNodeIds.LAMINAR_CUT).defaultConfiguration())
+        assertFalse(assertSchema(catalog, AeromanipProgramNodeIds.LAMINAR_CUT,
+                assertEntry(catalog, AeromanipProgramNodeIds.LAMINAR_CUT).defaultConfiguration())
                 .input("origin").orElseThrow().required());
-        var directedPlane = catalog.entry(AeromanipProgramNodeIds.LAMINAR_CUT)
+        var directedPlane = assertEntry(catalog, AeromanipProgramNodeIds.LAMINAR_CUT)
                 .defaultConfiguration().getAsJsonObject().deepCopy();
         directedPlane.addProperty("plane_mode", "direction");
-        assertTrue(catalog.schema(AeromanipProgramNodeIds.LAMINAR_CUT, directedPlane)
+        assertTrue(assertSchema(catalog, AeromanipProgramNodeIds.LAMINAR_CUT, directedPlane)
                 .input("plane_direction").orElseThrow().required());
         directedPlane.addProperty("plane_mode", "random");
-        assertTrue(catalog.schema(AeromanipProgramNodeIds.LAMINAR_CUT, directedPlane)
+        assertTrue(assertSchema(catalog, AeromanipProgramNodeIds.LAMINAR_CUT, directedPlane)
                 .input("plane_direction").isEmpty());
         var fireJets = (AeromanipProgramNodeCatalog.JetActivationConfiguration)
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.FIRE_JETS)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.FIRE_JETS)
                         .configurationCodec()
                         .parse(JsonOps.INSTANCE,
-                                catalog.entry(AeromanipProgramNodeIds.FIRE_JETS)
+                                assertEntry(catalog, AeromanipProgramNodeIds.FIRE_JETS)
                                         .defaultConfiguration())
                         .result().orElseThrow();
         assertEquals(8, fireJets.duration());
         var launch = (AeromanipProgramNodeCatalog.BlockStructureLaunchConfiguration)
-                AeromanipProgramNodeCatalog.INSTANCE
-                        .find(AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE)
+                assertNode(AeromanipProgramNodeCatalog.INSTANCE, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE)
                         .configurationCodec()
                         .parse(JsonOps.INSTANCE,
-                                catalog.entry(AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE)
+                                assertEntry(catalog, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE)
                                         .defaultConfiguration())
                         .result().orElseThrow();
         assertEquals(1.0f, launch.power());
         assertEquals(2, launch.structureRadius());
         assertEquals(8, launch.duration());
         assertTrue(launch.restoreWhenSettled());
-        assertFalse(catalog.schema(AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT,
-                        catalog.entry(AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT)
+        assertFalse(assertSchema(catalog, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT,
+                        assertEntry(catalog, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT)
                                 .defaultConfiguration())
                 .input("direction").orElseThrow().required());
 
@@ -151,7 +146,9 @@ class AeromanipProgramExecutionBridgeTest {
                         AeromanipProgramNodeCatalog.AEROMANIP)
                 .compile(graph, Set.of(AeromanipProgramCapabilities.AIRFLOW_PUSH));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        assertEquals(3, compiled.program().entryNodeId());
+        var compiledProgram = compiled.program();
+        assertNotNull(compiledProgram);
+        assertEquals(3, compiledProgram.entryNodeId());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
@@ -422,12 +419,12 @@ class AeromanipProgramExecutionBridgeTest {
         private final List<String> applied = new ArrayList<>();
 
         @Override
-        public Object caster() {
+        public @NonNull Object caster() {
             return "caster";
         }
 
         @Override
-        public Optional<Object> lookTarget() {
+        public @NonNull Optional<Object> lookTarget() {
             return Optional.of("look_target");
         }
 
@@ -450,6 +447,7 @@ class AeromanipProgramExecutionBridgeTest {
                 ProgramDirection planeDirection,
                 AeromanipProgramNodeCatalog.BladePlaneMode planeMode
         ) {
+            assertNotNull(origin);
             return action("cut:" + origin.x() + "," + origin.y() + "," + origin.z()
                     + ":" + vector(direction) + ":" + power + ":" + chargeTier
                     + ":" + chargeCostMultiplier + ":" + planeMode + ":"
@@ -549,7 +547,7 @@ class AeromanipProgramExecutionBridgeTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
             return switch (String.valueOf(entityReference)) {
                 case "first" -> Optional.of(new ProgramWorldPosition(
                         Identifier.parse("minecraft:overworld"), 0.0, 64.0, 0.0));
@@ -560,19 +558,19 @@ class AeromanipProgramExecutionBridgeTest {
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+        public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
             return List.of("first", "second", "third");
         }
 
         @Override
-        public Optional<ProgramBlockPosition> raycastBlock(
-                ProgramWorldPosition origin,
-                ProgramDirection direction,
+        public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+                @NonNull ProgramWorldPosition origin,
+                @NonNull ProgramDirection direction,
                 double maximumDistance
         ) {
             return Optional.empty();

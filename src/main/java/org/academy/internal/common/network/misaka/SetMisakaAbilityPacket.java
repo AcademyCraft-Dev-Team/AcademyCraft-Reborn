@@ -10,6 +10,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -34,7 +35,7 @@ public final class SetMisakaAbilityPacket extends Packet<ServerGamePacketListene
         if (!initialized) { initialized = true; MisakaNetworkServer.NETWORK_MANAGER.register(Server.class); }
     }
     @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaAbilityPacket> getPacketType() { return PacketTypes.SET_MISAKA_ABILITY.get(); }
+    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaAbilityPacket> getPacketType() { return PacketTypes.SET_MISAKA_ABILITY.get(); }
     public static final class Server {
         @SubscribePacket
         public static void handle(SetMisakaAbilityPacket packet) {

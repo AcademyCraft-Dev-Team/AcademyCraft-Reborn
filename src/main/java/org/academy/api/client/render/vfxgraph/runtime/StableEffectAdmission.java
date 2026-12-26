@@ -46,27 +46,23 @@ public final class StableEffectAdmission<K> {
     public Set<K> reconcile(long tick) {
         order.clear(); order.addAll(candidates.values());
         order.sort(this::compare);
-        Candidate worst = null, worstMature = null;
-        boolean residentsDirty = true;
         for (var candidate : order) {
             if (selected.contains(candidate.key)) continue;
-            if (selected.size() < capacity) { selected.add(candidate.key); candidate.admitted = tick; residentsDirty = true; continue; }
+            if (selected.size() < capacity) { selected.add(candidate.key); candidate.admitted = tick; continue; }
             // A stationary over-budget scene scans its resident set once, rather than once per deferred candidate.
-            if (residentsDirty) {
-                worst = null; worstMature = null;
-                for (var key : selected) {
-                    var resident = candidates.get(key);
-                    if (worst == null || compare(resident, worst) > 0) worst = resident;
-                    if (tick - resident.admitted >= minimumHoldTicks && (worstMature == null || compare(resident, worstMature) > 0)) worstMature = resident;
-                }
-                residentsDirty = false;
+            var residents = selected.iterator();
+            var worst = candidates.get(residents.next());
+            var worstMature = tick - worst.admitted >= minimumHoldTicks ? worst : null;
+            while (residents.hasNext()) {
+                var resident = candidates.get(residents.next());
+                if (compare(resident, worst) > 0) worst = resident;
+                if (tick - resident.admitted >= minimumHoldTicks && (worstMature == null || compare(resident, worstMature) > 0)) worstMature = resident;
             }
             boolean higherPriority = candidate.priority > worst.priority;
             boolean substantiallyCloser = worstMature != null && candidate.priority == worstMature.priority
                     && candidate.distanceSquared < worstMature.distanceSquared * replacementSquared;
             if (higherPriority || substantiallyCloser) {
                 selected.remove((higherPriority ? worst : worstMature).key); selected.add(candidate.key); candidate.admitted = tick;
-                residentsDirty = true;
             } else break; // Remaining deferred candidates are no better in priority or distance.
         }
         return view;

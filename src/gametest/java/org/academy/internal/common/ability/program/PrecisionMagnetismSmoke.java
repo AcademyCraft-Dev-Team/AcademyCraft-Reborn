@@ -30,6 +30,7 @@ import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDe
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -91,7 +92,7 @@ public final class PrecisionMagnetismSmoke {
                 MagnetManipulation.Server.startTargetPull(player);
                 return false;
             }
-            var motion = StructureDynamics.motion(level, diagnostic.reference()).orElse(null);
+            var motion = StructureDynamics.motion(level, Objects.requireNonNull(diagnostic.reference())).orElse(null);
             if (motion == null || motion.pose().localToWorldPoint(motion.localCenterOfMass()).distanceTo(center) < 0.2) {
                 MagnetManipulation.Server.startTargetPull(player);
                 return false;

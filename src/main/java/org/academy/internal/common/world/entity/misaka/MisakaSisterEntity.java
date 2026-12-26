@@ -60,6 +60,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.util.GeckoLibUtil;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -177,7 +178,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
+    public @NonNull AnimatableInstanceCache getAnimatableInstanceCache() {
         return geoCache;
     }
 
@@ -190,7 +191,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(SynchedEntityData.@NonNull Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SERIAL, 0);
         builder.define(AWAKENED, false);
@@ -245,7 +246,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public void travel(Vec3 travelVector) {
+    public void travel(@NonNull Vec3 travelVector) {
         if (isSleeping()) {
             setDeltaMovement(Vec3.ZERO);
             return;
@@ -410,7 +411,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public void startSleeping(BlockPos bedPosition) {
+    public void startSleeping(@NonNull BlockPos bedPosition) {
         getNavigation().stop();
         setTarget(null);
         setJumping(false);
@@ -468,18 +469,18 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public void remove(RemovalReason reason) {
+    public void remove(@NonNull RemovalReason reason) {
         if (!MisakaLifecycleGuard.allowRemoval(this, reason)) return;
         super.remove(reason);
     }
 
     @Override
-    public final void kill(ServerLevel level) {
+    public final void kill(@NonNull ServerLevel level) {
         MisakaVitalState.maintain(this);
     }
 
     @Override
-    public final void die(DamageSource source) {
+    public final void die(@NonNull DamageSource source) {
         if (org.academy.api.server.entity.EntityExecutionService.isDeathCommit(this)) {
             super.die(source);
             return;
@@ -498,7 +499,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+    public @NonNull Vec3 getVehicleAttachmentPoint(@NonNull Entity vehicle) {
         if (!(vehicle instanceof Player player)) {
             return super.getVehicleAttachmentPoint(vehicle);
         }
@@ -520,7 +521,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public boolean canRide(Entity vehicle) {
+    public boolean canRide(@NonNull Entity vehicle) {
         return vehicle instanceof Player;
     }
 
@@ -531,7 +532,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurtServer(@NonNull ServerLevel level, @NonNull DamageSource source, float amount) {
         // Reject skill hits before incoming-damage events can lower favor or provoke retaliation.
         if ((source instanceof SkillDamageSource
                 || org.academy.internal.common.world.damagesource.DamageTypes.isAcademyDamage(source))
@@ -559,7 +560,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public Component getName() {
+    public @NonNull Component getName() {
         int serial = getSerial();
         if (serial <= 0) {
             return super.getName();
@@ -574,7 +575,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public Component getDisplayName() {
+    public @NonNull Component getDisplayName() {
         return getName();
     }
 
@@ -588,7 +589,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+    public void onSyncedDataUpdated(@NonNull EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (SERIAL.equals(key) && level().isClientSide()) {
             MisakaVitalState.clientSerialUpdated(this, entityData.get(SERIAL));
@@ -601,7 +602,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+    protected @NonNull InteractionResult mobInteract(@NonNull Player player, @NonNull InteractionHand hand) {
         if (level().isClientSide()) {
             // Relay tower/food/tablet/pet to server — client withoutItem alone never recovers.
             ItemStack held = player.getItemInHand(hand);
@@ -623,8 +624,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         }
         lastHandInteractGameTime = gameTime;
         MisakaSisterRosterSync.ensureRegistered(this);
+        var server = level().getServer();
         var record = rosterRecord().orElse(null);
-        if (record == null) {
+        if (server == null || record == null) {
             return InteractionResult.PASS;
         }
         String name = serverPlayer.getGameProfile().name();
@@ -646,7 +648,6 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 MisakaInteractionFeedback.refuse(this, serverPlayer);
                 return handledWithoutItem();
             }
-            var server = level().getServer();
             if (!MisakaVitalState.recover(this)) return handledWithoutItem();
             stack.shrink(1);
             MisakaSisterRosterSync.syncFromRecord(this, record);
@@ -678,12 +679,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 }
                 return handledWithoutItem();
             }
-            if (PerceptionService.tryBreakLimit(level().getServer(), record)) {
+            if (PerceptionService.tryBreakLimit(server, record)) {
                 stack.shrink(1);
                 MisakaSisterRosterSync.syncFromRecord(this, record);
-                MisakaSisterRoster.get(level().getServer()).setDirty();
+                MisakaSisterRoster.get(server).setDirty();
                 MisakaInteractionFeedback.promaxOk(this, serverPlayer);
-                InteractionGate.scheduleAfterInteract(level().getServer(), record, name);
+                InteractionGate.scheduleAfterInteract(server, record, name);
                 return InteractionResult.CONSUME;
             }
             MisakaInteractionFeedback.reconstructionBlocked(this, serverPlayer);
@@ -695,12 +696,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 MisakaInteractionFeedback.refuse(this, serverPlayer);
                 return handledWithoutItem();
             }
-            PerceptionService.awakenWithTower(record, name, level().getGameTime(), level().getServer());
+            PerceptionService.awakenWithTower(record, name, level().getGameTime(), server);
             stack.shrink(1);
             MisakaSisterRosterSync.syncFromRecord(this, record);
-            MisakaSisterRoster.get(level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             MisakaInteractionFeedback.awaken(this, serverPlayer);
-            InteractionGate.scheduleAfterInteract(level().getServer(), record, name);
+            InteractionGate.scheduleAfterInteract(server, record, name);
             return InteractionResult.CONSUME;
         }
 
@@ -717,9 +718,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             MisakaFoodTraits.applyTo(this, stack);
             foodData.onHandFed(this, serverPlayer, stack);
             stack.shrink(1);
-            MisakaSisterRoster.get(level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             MisakaInteractionFeedback.fed(this, serverPlayer, fed, MisakaFoodTraits.isFavorite(fed));
-            InteractionGate.scheduleAfterInteract(level().getServer(), record, name);
+            InteractionGate.scheduleAfterInteract(server, record, name);
             return InteractionResult.CONSUME;
         }
 
@@ -738,9 +739,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             MisakaFoodTraits.applyTo(this, stack);
             foodData.onHandFed(this, serverPlayer, stack);
             stack.shrink(1);
-            MisakaSisterRoster.get(level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             MisakaInteractionFeedback.fed(this, serverPlayer, fed, MisakaFoodTraits.isFavorite(fed));
-            InteractionGate.scheduleAfterInteract(level().getServer(), record, name);
+            InteractionGate.scheduleAfterInteract(server, record, name);
             return InteractionResult.CONSUME;
         }
 
@@ -751,7 +752,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 return handledWithoutItem();
             }
             MisakaPanelSupport.sendPanel(serverPlayer, this);
-            InteractionGate.scheduleAfterInteract(level().getServer(), record, name);
+            InteractionGate.scheduleAfterInteract(server, record, name);
             return handledWithoutItem();
         }
 
@@ -763,8 +764,8 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             boolean firstToday = !record.dailyPet;
             if (firstToday) {
                 record.dailyPet = true;
-                PerceptionService.gain(level().getServer(), record, 1);
-                MisakaSisterRoster.get(level().getServer()).setDirty();
+                PerceptionService.gain(server, record, 1);
+                MisakaSisterRoster.get(server).setDirty();
             }
             MisakaSisterRosterSync.syncFromRecord(this, record);
             if (firstToday) {
@@ -772,7 +773,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             } else {
                 MisakaInteractionFeedback.petAlready(this, serverPlayer);
             }
-            InteractionGate.scheduleAfterInteract(level().getServer(), record, name);
+            InteractionGate.scheduleAfterInteract(server, record, name);
             return handledWithoutItem();
         }
 
@@ -842,7 +843,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(@NonNull ValueInput input) {
         super.readAdditionalSaveData(input);
         input.getString("academy_misaka_uuid").ifPresent(value -> {
             try {
@@ -856,7 +857,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(@NonNull ValueOutput output) {
         MisakaVitalState.maintain(this);
         super.addAdditionalSaveData(output);
         if (misakaUuid != null) {
@@ -930,10 +931,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     public Optional<MisakaSisterRecord> rosterRecord() {
         UUID identity = getMisakaUuid();
-        if (identity == null || level().getServer() == null) {
+        if (identity == null) return Optional.empty();
+        var server = level().getServer();
+        if (server == null) {
             return Optional.empty();
         }
-        return MisakaSisterRoster.get(level().getServer()).get(identity);
+        return MisakaSisterRoster.get(server).get(identity);
     }
 
     public @Nullable MisakaFollowGoal followGoal() {

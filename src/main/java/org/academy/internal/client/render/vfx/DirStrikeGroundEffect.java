@@ -39,6 +39,7 @@ import org.academy.internal.client.time.TemporalSpatialPresentation;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
 
 import java.nio.ByteBuffer;
@@ -462,7 +463,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         }
     }
 
-    private static BlockPos findSurface(ClientLevel level, BlockPos origin,
+    private static @Nullable BlockPos findSurface(ClientLevel level, BlockPos origin,
                                         int xOffset, int zOffset) {
         for (var yOffset = MAX_Y_OFFSET; yOffset >= MIN_Y_OFFSET; yOffset--) {
             var pos = origin.offset(xOffset, yOffset, zOffset);

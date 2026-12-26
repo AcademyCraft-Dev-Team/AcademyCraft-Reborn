@@ -28,8 +28,12 @@ import org.academy.internal.common.entitycontrol.*;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+import java.util.Objects;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class TrueHealthOffsetGameTests {
@@ -58,7 +62,7 @@ public final class TrueHealthOffsetGameTests {
                 new DamageSource(types.getOrThrow(DamageTypes.DM_DAMAGE)), Skills.DARKMATTER_CUT.get()));
 
         var locked = new LockedCow(level);
-        locked.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(locked, Attributes.MAX_HEALTH).setBaseValue(100);
         locked.setHealth(100);
         locked.locked = true;
         locked.setNoAi(true);
@@ -77,7 +81,7 @@ public final class TrueHealthOffsetGameTests {
 
         var ordinary = helper.spawn(EntityTypes.COW, 5, 2, 3);
         ordinary.setNoAi(true);
-        ordinary.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(ordinary, Attributes.MAX_HEALTH).setBaseValue(100);
         ordinary.setHealth(100);
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(ordinary, cta, 30), "Normal CTA must commit");
         close(helper, 70, ordinary.getHealth(), "Successful write is not subtracted twice");
@@ -91,7 +95,7 @@ public final class TrueHealthOffsetGameTests {
 
         var saved = locked.getPersistentData().copy();
         var restored = new LockedCow(level);
-        restored.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(restored, Attributes.MAX_HEALTH).setBaseValue(100);
         restored.setHealth(100);
         restored.locked = true;
         restored.setNoAi(true);
@@ -134,9 +138,10 @@ public final class TrueHealthOffsetGameTests {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancelDeath);
         }
 
-        long previousHit = ((HealthOffsetAccess) (Object) locked).academy$getHealthOffset().lastHit;
+        var health = (HealthOffsetAccess) (Object) locked;
+        long previousHit = Objects.requireNonNull(health.academy$getHealthOffset()).lastHit;
         helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(locked, cta, 0), "Zero damage is rejected");
-        helper.assertTrue(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset().lastHit == previousHit,
+        helper.assertTrue(Objects.requireNonNull(health.academy$getHealthOffset()).lastHit == previousHit,
                 "Invalid damage cannot refresh the deadline");
 
 
@@ -154,7 +159,7 @@ public final class TrueHealthOffsetGameTests {
         var detached = new Cow(EntityTypes.COW, level) {
             @Override public float getHealth() { return getMaxHealth(); }
         };
-        detached.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(detached, Attributes.MAX_HEALTH).setBaseValue(100);
         detached.setHealth(100);
         detached.setNoAi(true);
         detached.setNoGravity(true);
@@ -197,7 +202,7 @@ public final class TrueHealthOffsetGameTests {
             @Override public float getHealth() { return Float.POSITIVE_INFINITY; }
             @Override public void setHealth(float value) {}
         };
-        infinite.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        requireAttribute(infinite, Attributes.MAX_HEALTH).setBaseValue(40);
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(infinite, cta, 10), "Infinite getter escaped CTA");
         close(helper, 30, CTAEntityActuallyHurt.readTrueHealth(infinite), "Use the finite maximum for infinite display");
         infinite.discard();
@@ -205,12 +210,12 @@ public final class TrueHealthOffsetGameTests {
             int deaths;
             @Override public float getHealth() { return 100; }
             @Override public void setHealth(float value) {}
-            @Override public void die(DamageSource source) {
+            @Override public void die(@NonNull DamageSource source) {
                 deaths++;
                 super.die(source);
             }
         };
-        opaque.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(opaque, Attributes.MAX_HEALTH).setBaseValue(100);
         opaque.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(8, 2, 5)));
         level.addFreshEntity(opaque);
         var vec = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
@@ -261,8 +266,8 @@ public final class TrueHealthOffsetGameTests {
     private static final class OffsetTest extends GameTestInstance {
         private static final MapCodec<OffsetTest> CODEC = TestData.CODEC.xmap(OffsetTest::new, OffsetTest::info);
         private OffsetTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("True health projection"); }
+        @Override public void run(@NonNull GameTestHelper helper) { verify(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("True health projection"); }
     }
 }

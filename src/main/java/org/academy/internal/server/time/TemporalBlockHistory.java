@@ -173,10 +173,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
         }
         if (overflow) throw new IllegalStateException("Block timeline exceeded its per-tick budget");
         if (tick > firstTick) {
-            for (var change : pending.values()) {
-                if (change.last == null) continue;
-                retain(tick, change);
-            }
+            for (var change : pending.values()) retain(tick, change);
         }
         pending.clear();
         pendingDrops = 0;
@@ -184,18 +181,21 @@ public final class TemporalBlockHistory implements AutoCloseable {
     }
 
     private void retain(long tick, Change change) {
-        if (change.abilityHarvest && change.dropState == null
-                || change.dropState != null && (change.before == null || change.dropState != change.before.state()
-                || !change.last.isAir())) {
+        var last = change.last;
+        if (last == null) return;
+        var before = change.before;
+        if (before == null || change.abilityHarvest && change.dropState == null
+                || change.dropState != null && (change.dropState != before.state() || !last.isAir())) {
             change.rejected = true;
-        }
-        if (!change.rejected) {
-            change.after = TemporalBlockImage.current(level, change.pos);
-            if (change.after == null || change.after.state() != change.last) change.rejected = true;
-            else if (change.before.equals(change.after) && change.drops.isEmpty()) return;
+        } else if (!change.rejected) {
+            var after = TemporalBlockImage.current(level, change.pos);
+            if (after == null || after.state() != last) change.rejected = true;
+            else if (before.equals(after) && change.drops.isEmpty()) return;
+            else change.replay = new Replay(before, after);
         }
         if (change.rejected) {
-            change.before = change.after = null;
+            change.before = null;
+            change.replay = null;
             change.drops = List.of();
         }
         var frame = frames.computeIfAbsent(tick, ignored -> new ArrayList<>());
@@ -260,9 +260,10 @@ public final class TemporalBlockHistory implements AutoCloseable {
     }
 
     private boolean restore(Change change) {
-        if (change.rejected || !level.getWorldBorder().isWithinBounds(change.pos)
-                || !change.after.matches(level, change.pos)) return false;
-        if (change.drops.isEmpty()) return change.before.restore(level, change.pos);
+        var replay = change.replay;
+        if (change.rejected || replay == null || !level.getWorldBorder().isWithinBounds(change.pos)
+                || !replay.after.matches(level, change.pos)) return false;
+        if (change.drops.isEmpty()) return replay.before.restore(level, change.pos);
         var items = new ArrayList<ItemEntity>(change.drops.size());
         for (var drop : change.drops) {
             var item = drop.find(level, scope);
@@ -271,7 +272,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
         }
         boolean committed = false;
         try {
-            if (!change.before.restore(level, change.pos)) return false;
+            if (!replay.before.restore(level, change.pos)) return false;
             // A synchronous block callback may have moved, consumed, or changed the original drops.
             for (int i = 0; i < items.size(); i++) {
                 if (change.drops.get(i).find(level, scope) != items.get(i)) return false;
@@ -283,7 +284,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
             committed = true;
             return true;
         } finally {
-            if (!committed && change.before.matches(level, change.pos) && !change.after.restore(level, change.pos)) {
+            if (!committed && replay.before.matches(level, change.pos) && !replay.after.restore(level, change.pos)) {
                 throw new IllegalStateException("Cannot retract rejected block replay at " + change.pos);
             }
         }
@@ -321,10 +322,12 @@ public final class TemporalBlockHistory implements AutoCloseable {
         blocked.clear();
     }
 
+    private record Replay(TemporalBlockImage before, TemporalBlockImage after) {}
+
     private static final class Change {
         final BlockPos pos;
         @Nullable TemporalBlockImage before;
-        @Nullable TemporalBlockImage after;
+        @Nullable Replay replay;
         @Nullable BlockState last;
         @Nullable BlockState dropState;
         List<Drop> drops = List.of();
@@ -334,7 +337,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
         Change(BlockPos pos) { this.pos = pos; }
 
         int bytes() {
-            return (before == null ? 0 : before.bytes()) + (after == null ? 0 : after.bytes());
+            return replay == null ? 0 : replay.before.bytes() + replay.after.bytes();
         }
     }
 

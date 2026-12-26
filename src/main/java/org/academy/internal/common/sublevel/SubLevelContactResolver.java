@@ -11,6 +11,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.StructureContactResolver;
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -59,7 +60,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     @Override
-    public List<Candidate> broadPhase(Level host, Entity entity, Vec3 requestedMovement, Limits limits) {
+    public @NonNull List<Candidate> broadPhase(@NonNull Level host, @NonNull Entity entity, @NonNull Vec3 requestedMovement, @NonNull Limits limits) {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(entity, "entity");
         Objects.requireNonNull(requestedMovement, "requestedMovement");
@@ -81,8 +82,8 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     @Override
-    public ContactFrame narrowPhase(Level host, Entity entity, Vec3 requestedMovement,
-                                    List<Candidate> candidates, Limits limits) {
+    public @NonNull ContactFrame narrowPhase(@NonNull Level host, @NonNull Entity entity, @NonNull Vec3 requestedMovement,
+                                    @NonNull List<Candidate> candidates, @NonNull Limits limits) {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(entity, "entity");
         Objects.requireNonNull(requestedMovement, "requestedMovement");
@@ -125,7 +126,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     @Override
-    public CarryResult applyCarry(ServerLevel host, Entity entity, ContactFrame frame, Limits limits) {
+    public @NonNull CarryResult applyCarry(@NonNull ServerLevel host, @NonNull Entity entity, @NonNull ContactFrame frame, @NonNull Limits limits) {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(entity, "entity");
         Objects.requireNonNull(frame, "frame");
@@ -143,7 +144,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     @Override
-    public void clear(Level host, UUID entityId) {
+    public void clear(@NonNull Level host, @NonNull UUID entityId) {
         // Carry decisions are recomputed from the live pose and support every tick; no history is retained.
     }
 

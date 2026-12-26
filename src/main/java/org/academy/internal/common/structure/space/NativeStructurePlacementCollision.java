@@ -21,6 +21,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
 import org.academy.internal.common.structure.BlockStructureOrientedBox;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -336,19 +337,19 @@ public final class NativeStructurePlacementCollision {
             if (!level.hasChunkAt(pos)) throw new Denied();
         }
 
-        @Override public BlockState getBlockState(BlockPos pos) {
+        @Override public @NonNull BlockState getBlockState(@NonNull BlockPos pos) {
             if (outside(pos)) return Blocks.AIR.defaultBlockState();
             check(pos);
             return pos.equals(proposedPosition) ? Objects.requireNonNull(proposedState) : budget.observeState(level, pos);
         }
 
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+        @Override public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos pos) {
             if (outside(pos)) return null;
             check(pos);
             return pos.equals(proposedPosition) ? null : budget.observeBlockEntity(level, pos);
         }
 
-        @Override public FluidState getFluidState(BlockPos pos) {
+        @Override public @NonNull FluidState getFluidState(@NonNull BlockPos pos) {
             if (outside(pos)) return Fluids.EMPTY.defaultFluidState();
             return getBlockState(pos).getFluidState();
         }

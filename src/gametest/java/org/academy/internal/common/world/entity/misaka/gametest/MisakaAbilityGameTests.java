@@ -23,6 +23,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.*;
 import org.academy.internal.server.ability.EntityAbilityRuntime;
+import org.jspecify.annotations.NonNull;
 import java.util.*;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -153,7 +154,7 @@ public final class MisakaAbilityGameTests {
         } }
     }
     public static MisakaSisterEntity sister(ServerLevel level, Vec3 position, MisakaPersonality personality) {
-        var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.COMMAND);
+        var sister = Objects.requireNonNull(EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.COMMAND));
         sister.snapTo(position.x, position.y, position.z, 0, 0);
         level.addFreshEntity(sister);
         var record = sister.rosterRecord().orElseThrow();
@@ -165,7 +166,7 @@ public final class MisakaAbilityGameTests {
         return sister;
     }
     private static IronGolem golem(ServerLevel level, Vec3 position) {
-        var golem = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
+        var golem = Objects.requireNonNull(net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND));
         golem.snapTo(position.x, position.y, position.z, 0, 0);
         golem.setNoAi(true);
         level.addFreshEntity(golem);
@@ -187,7 +188,7 @@ public final class MisakaAbilityGameTests {
             var scenarios = spawnRetaliation(helper.getLevel(), origin);
             helper.runAfterDelay(70, () -> { finishRetaliation(scenarios); helper.succeed(); });
         }
-        public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        protected MutableComponent typeDescription() { return Component.literal("Living actor abilities and sister retaliation"); }
+        public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        protected @NonNull MutableComponent typeDescription() { return Component.literal("Living actor abilities and sister retaliation"); }
     }
 }

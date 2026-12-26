@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -29,17 +30,17 @@ final class LoadedChunkView implements BlockGetter {
     }
 
     @Override
-    public BlockState getBlockState(BlockPos position) {
+    public @NonNull BlockState getBlockState(@NonNull BlockPos position) {
         return read(position).state();
     }
 
     @Override
-    public FluidState getFluidState(BlockPos position) {
+    public @NonNull FluidState getFluidState(@NonNull BlockPos position) {
         return getBlockState(position).getFluidState();
     }
 
     @Override
-    public @Nullable BlockEntity getBlockEntity(BlockPos position) {
+    public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos position) {
         return read(position).entity();
     }
 
@@ -72,8 +73,9 @@ final class LoadedChunkView implements BlockGetter {
         for (var entry : cells.entrySet()) {
             var position = entry.getKey();
             var observed = entry.getValue();
-            var chunk = host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
-            if (chunk != observed.chunk() || chunk.getBlockState(position) != observed.state()
+            var chunk = observed.chunk();
+            if (host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) != chunk
+                    || chunk.getBlockState(position) != observed.state()
                     || chunk.getBlockEntities().get(position) != observed.entity()) return false;
         }
         return true;

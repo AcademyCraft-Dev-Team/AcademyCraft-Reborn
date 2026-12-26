@@ -213,7 +213,8 @@ public final class PlasmaVfxClient {
     }
 
     private static Vector3f chargeOrigin(Plasma plasma) {
-        if (plasma.visualChargeOrigin() != null) return plasma.visualChargeOrigin().toVector3f();
+        var origin = plasma.visualChargeOrigin();
+        if (origin != null) return origin.toVector3f();
         var owner = owner(plasma);
         if (owner != null) {
             return worldPosition(owner);

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.*;
 import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.GpuQueryPool;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
@@ -19,6 +20,7 @@ import org.academy.AcademyCraft;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
@@ -37,12 +39,12 @@ public final class FlowSenseRenderer implements AutoCloseable {
                     .addAttribute("Color", GpuFormat.RGBA8_UNORM).addAttribute("MarkerSize", GpuFormat.R32_FLOAT).build())
             .withPrimitiveTopology(PrimitiveTopology.QUADS).withCull(false)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
-    private ByteBuffer bytes;
-    private GpuBuffer quad;
-    private MappableRingBuffer vertices, uniform;
+    private @Nullable ByteBuffer bytes;
+    private @Nullable GpuBuffer quad;
+    private @Nullable MappableRingBuffer vertices, uniform;
     private long lastNanos, prepareNanos, uploadNanos, frames;
     private int drawn;
-    private com.mojang.blaze3d.systems.GpuQueryPool profile;
+    private @Nullable GpuQueryPool profile;
     private int profileSlots;
     /** Explicit, bounded profiling hook; normal rendering allocates no timestamp queries. */
     public void beginGpuProfile() {
@@ -70,17 +72,26 @@ public final class FlowSenseRenderer implements AutoCloseable {
         long start = System.nanoTime();
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        if (bytes == null) {
+        try {
             int capacity = FlowObservationCache.MAX_MARKERS * 20;
-            bytes = MemoryUtil.memAlloc(capacity);
-            vertices = new MappableRingBuffer(() -> "Flow markers", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE, capacity);
-            uniform = new MappableRingBuffer(() -> "Flow view", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 80);
-            try (var stack = MemoryStack.stackPush()) {
-                var corners = stack.malloc(32);
-                corners.putFloat(-1).putFloat(-1).putFloat(1).putFloat(-1)
-                        .putFloat(1).putFloat(1).putFloat(-1).putFloat(1).flip();
-                quad = RenderSystem.getDevice().createBuffer(() -> "Flow quad", GpuBuffer.USAGE_VERTEX, corners);
+            if (bytes == null) bytes = MemoryUtil.memAlloc(capacity);
+            if (vertices == null) {
+                vertices = new MappableRingBuffer(() -> "Flow markers", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE, capacity);
             }
+            if (uniform == null) {
+                uniform = new MappableRingBuffer(() -> "Flow view", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 80);
+            }
+            if (quad == null) {
+                try (var stack = MemoryStack.stackPush()) {
+                    var corners = stack.malloc(32);
+                    corners.putFloat(-1).putFloat(-1).putFloat(1).putFloat(-1)
+                            .putFloat(1).putFloat(1).putFloat(-1).putFloat(1).flip();
+                    quad = RenderSystem.getDevice().createBuffer(() -> "Flow quad", GpuBuffer.USAGE_VERTEX, corners);
+                }
+            }
+        } catch (RuntimeException | Error failure) {
+            releaseBuffers();
+            throw failure;
         }
         bytes.clear(); drawn = 0;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -140,13 +151,20 @@ public final class FlowSenseRenderer implements AutoCloseable {
         vertices.rotate(); uniform.rotate();
         frames++; lastNanos = System.nanoTime() - start;
     }
-    @Override public void close() {
+
+    private void releaseBuffers() {
         if (bytes != null) MemoryUtil.memFree(bytes);
+        bytes = null;
         if (vertices != null) vertices.close();
         if (quad != null) quad.close();
         if (uniform != null) uniform.close();
+        vertices = uniform = null;
+        quad = null;
+    }
+
+    @Override public void close() {
+        releaseBuffers();
         if (profile != null) profile.close();
         profile = null; profileSlots = 0;
-        bytes = null; vertices = uniform = null; quad = null;
     }
 }

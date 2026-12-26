@@ -4,6 +4,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
 import net.neoforged.api.distmarker.Dist;
@@ -33,7 +34,7 @@ public final class ElectromasterReworkClientSmoke {
     private static volatile boolean ready;
     private static int total, ticks;
     private static volatile LivingEntity target;
-    private static volatile net.minecraft.world.entity.Entity magnetTarget;
+    private static volatile Entity magnetTarget;
     private static volatile float before;
     private static double holdDistanceBefore;
     private static double pushedDistance;
@@ -94,14 +95,15 @@ public final class ElectromasterReworkClientSmoke {
                 for (var old : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(64))) old.discard();
                 var pig = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, level);
                 pig.setPos(0, 83, 181); pig.setNoAi(true); pig.setNoGravity(true);
-                pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024);
+                SmokeClient.setMaxHealth(pig, 1024);
                 pig.setHealth(1024); level.addFreshEntity(pig); target = pig;
                 org.academy.api.server.ability.HostileTargets.mark(player, pig);
                 for (var kind : java.util.List.of(org.academy.api.common.ability.SyncTypes.CP_DATA,
                         org.academy.api.common.ability.SyncTypes.SKILL_DATA, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY)) system.schedulePlayerSync(id, kind);
-                var commands = mc.getSingleplayerServer().getCommands();
-                commands.performPrefixedCommand(mc.getSingleplayerServer().createCommandSourceStack(), "time set 1000");
-                commands.performPrefixedCommand(mc.getSingleplayerServer().createCommandSourceStack(), "weather clear");
+                var server = player.level().getServer();
+                var commands = server.getCommands();
+                commands.performPrefixedCommand(server.createCommandSourceStack(), "time set 1000");
+                commands.performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
                 ready = true;
             });
         }
@@ -118,7 +120,7 @@ public final class ElectromasterReworkClientSmoke {
             server(p -> require(MentalImmunity.isImmune(p), "Learned magnetic field grants immunity"));
             capture("levitation_defense");
         }
-        if (ticks == 50) { server(p -> before = target.getHealth()); MisakaNetworkClient.send(new IronSandArsenal.ActionPacket(1, 0)); }
+        if (ticks == 50) { server(() -> before = target.getHealth()); MisakaNetworkClient.send(new IronSandArsenal.ActionPacket(1, 0)); }
         if (Boolean.getBoolean("academy.ironSandVisualSmoke")) ironSandVisuals();
         if (ticks == 52) MisakaNetworkClient.send(new IronSandArsenal.ActionPacket(1, 1));
         if (ticks == 54) capture("whip");
@@ -132,7 +134,7 @@ public final class ElectromasterReworkClientSmoke {
         if (ticks == 100) {
             require(mc.player.getData(AttachmentTypes.IRON_SAND_DATA).cloudRadius() > 0, "Hold starts cloud");
             capture("cloud_third_person");
-            server(p -> require(target.getHealth() < before, "Paid cloud pulse damages target"));
+            server(() -> require(target.getHealth() < before, "Paid cloud pulse damages target"));
         }
         if (ticks == 108) mc.options.setCameraType(CameraType.FIRST_PERSON);
         if (ticks == 118) capture("cloud_first_person");
@@ -194,10 +196,11 @@ public final class ElectromasterReworkClientSmoke {
         }
     }
 
-    private static net.minecraft.world.entity.Entity clientTarget() {
-        var entity = Minecraft.getInstance().level == null || magnetTarget == null ? null
-                : Minecraft.getInstance().level.getEntity(magnetTarget.getId());
-        require(entity != null, "Controlled target is present on the client");
+    private static Entity clientTarget() {
+        var level = Minecraft.getInstance().level;
+        var target = magnetTarget;
+        var entity = level == null || target == null ? null : level.getEntity(target.getId());
+        if (entity == null) throw new IllegalStateException("Controlled target is present on the client");
         return entity;
     }
 
@@ -250,10 +253,12 @@ public final class ElectromasterReworkClientSmoke {
         require(org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager.INSTANCE.activeEffects().stream()
                 .anyMatch(e -> !e.isExpired() && e.assetKey().endsWith("iron_sand_" + name)), "Client received " + name + " graph");
     }
+    private static void server(Runnable task) {
+        SmokeClient.getServer().execute(task);
+    }
+
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)));
+        SmokeClient.onServer(task);
     }
     private static void capture(String name) {
         var output = Path.of(System.getProperty("academy.electromasterReworkOutput")).resolve(name + ".png");

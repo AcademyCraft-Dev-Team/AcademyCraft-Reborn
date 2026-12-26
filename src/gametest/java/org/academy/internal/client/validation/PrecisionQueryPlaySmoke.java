@@ -20,6 +20,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.api.client.gui.widget.FrameLayoutWidget;
+import org.academy.api.client.gui.widget.ScrollPanelWidget;
+import org.academy.api.client.gui.widget.TextInputWidget;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -64,6 +68,8 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+
+import static org.academy.internal.client.validation.PrecisionSmokeSupport.server;
 
 /** Disposable integrated-world, real client/server subscription and editable-preview acceptance. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -220,9 +226,10 @@ public final class PrecisionQueryPlaySmoke {
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.RequestPacket(CATEGORY)); phase = 2;
                 }
                 case 2 -> {
-                    if (saved(client) == null || saved(client).revision() != revision) return;
-                    check(saved(client).slot(0).program().equals(manual), "request lost the authored WAIT100 graph");
-                    check(saved(client).slot(1).empty(), "request left the slot with a removed node active");
+                    var book = saved(client);
+                    if (book == null || book.revision() != revision) return;
+                    check(manual.equals(book.slot(0).program()), "request lost the authored WAIT100 graph");
+                    check(book.slot(1).empty(), "request left the slot with a removed node active");
                     CHECKS.add("Real request synchronized the saved manual WAIT100 -> STOP program");
                     AbilityProgramEditorClient.openEditor(); next();
                 }
@@ -432,8 +439,10 @@ public final class PrecisionQueryPlaySmoke {
                             rect(bounds, "x") + rect(bounds, "width") / 2.0, rect(bounds, "y") + 25 + row * 19 + 8.0),
                             "real task picker did not install the selected template");
                     template = document().program();
-                    check(template.graph().nodes().stream().allMatch(node ->
-                            AbilityProgramDefinitions.require(CATEGORY).editorCatalog().entry(node.type()).visible()),
+                    check(template.graph().nodes().stream().allMatch(node -> {
+                        var entry = AbilityProgramDefinitions.require(CATEGORY).editorCatalog().entry(node.type());
+                        return entry != null && entry.visible();
+                    }),
                             "task template inserted a hidden node");
                     check(document().validation().valid(), "selected advanced task is not an editable valid graph");
                     CHECKS.add("The task picker excluded legacy recipes and expanded a learned template into an editable graph");
@@ -455,9 +464,10 @@ public final class PrecisionQueryPlaySmoke {
                 case 7 -> {
                     var status = status();
                     if (status == null || status.phase() != ProgramRunStatus.Phase.IDLE) return;
-                    if (saved(client) == null || !saved(client).packages().isEmpty()
-                            || status.target().bookRevision() != saved(client).revision()) return;
-                    revision = saved(client).revision();
+                    var book = saved(client);
+                    if (book == null || !book.packages().isEmpty()
+                            || status.target().bookRevision() != book.revision()) return;
+                    revision = book.revision();
                     check(status.target().programId().equals(manual.id()) && status.target().bookRevision() == revision,
                             "subscription addressed a draft or stale book");
                     OBSERVATIONS.put("idle", status); CHECKS.add("Run tab subscribed through real packets to the saved revision and received IDLE");
@@ -516,7 +526,8 @@ public final class PrecisionQueryPlaySmoke {
                     next();
                 }
                 case 31 -> {
-                    if (!saved(client).packages().containsKey("smoke_wait")) return;
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (!book.packages().containsKey("smoke_wait")) return;
                     pending = server(PrecisionQueryPlaySmoke::storedBook);
                     next();
                 }
@@ -524,7 +535,7 @@ public final class PrecisionQueryPlaySmoke {
                     if (!pending.isDone()) return;
                     var book = (ProgramBook) pending.join();
                     check(book.packages().containsKey("smoke_wait"), "Package save never reached server storage");
-                    check(book.slot(0).program().equals(manual) && book.slot(2).empty(),
+                    check(manual.equals(book.slot(0).program()) && book.slot(2).empty(),
                             "Saving the package also saved or changed a slot");
                     check(book.slot(1).empty(), "server storage restored the slot with a removed node");
                     CHECKS.add("The server cleared the obsolete slot once, kept the neighboring program, and persisted the repaired book.");
@@ -684,7 +695,7 @@ public final class PrecisionQueryPlaySmoke {
                 }
                 case 60 -> {
                     if (phaseTicks < 3 || !(client.gui.screen() instanceof DarkmatterShapingScreen shaping)) return;
-                    var panel = (org.academy.api.client.gui.widget.FrameLayoutWidget)
+                    var panel = (FrameLayoutWidget)
                             shaping.getRoot().getChildren().get("darkmatter_shaping");
                     var children = panel.getChildren();
                     clickWidget(shaping, children.get("block_form_lava"));
@@ -698,7 +709,7 @@ public final class PrecisionQueryPlaySmoke {
                 }
                 case 61 -> {
                     if (phaseTicks < 3 || !(client.gui.screen() instanceof DarkmatterShapingScreen shaping)) return;
-                    var panel = (org.academy.api.client.gui.widget.FrameLayoutWidget)
+                    var panel = (FrameLayoutWidget)
                             shaping.getRoot().getChildren().get("darkmatter_shaping");
                     var cost = panel.getChildren().get("cost");
                     var requirement = panel.getChildren().get("parameters");
@@ -743,11 +754,11 @@ public final class PrecisionQueryPlaySmoke {
             }
             case 2 -> {
                 if (!screenshotDone || !(client.gui.screen() instanceof DarkmatterShapingScreen shaping)) return;
-                var panel = (org.academy.api.client.gui.widget.FrameLayoutWidget)
+                var panel = (FrameLayoutWidget)
                         shaping.getRoot().getChildren().get("darkmatter_shaping");
                 var children = panel.getChildren();
-                ((org.academy.api.client.gui.widget.TextInputWidget) children.get("block_hardness_input")).setText("4.25");
-                ((org.academy.api.client.gui.widget.TextInputWidget) children.get("block_resistance_input")).setText("36.75");
+                ((TextInputWidget) children.get("block_hardness_input")).setText("4.25");
+                ((TextInputWidget) children.get("block_resistance_input")).setText("36.75");
                 clickWidget(shaping, children.get("block_behavior"));
                 check(client.gui.screen() != shaping, "Special properties did not open");
                 requestScreenshot("shaping-special-properties");
@@ -755,12 +766,17 @@ public final class PrecisionQueryPlaySmoke {
             }
             case 3 -> {
                 if (!screenshotDone) return;
-                var properties = (org.academy.api.client.gui.screen.UiScreen) client.gui.screen();
-                var frame = (org.academy.api.client.gui.widget.FrameLayoutWidget) properties.getRoot().getChildren().get("behavior");
-                var scroll = (org.academy.api.client.gui.widget.ScrollPanelWidget) frame.getChildren().get("scroll");
-                var form = ((org.academy.api.client.gui.widget.FrameLayoutWidget) scroll.getContent()).getChildren();
-                ((org.academy.api.client.gui.widget.TextInputWidget) form.get("template_input")).setText("minecraft:oak_fence");
-                ((org.academy.api.client.gui.widget.TextInputWidget) form.get("range_input")).setText("3");
+                if (!(client.gui.screen() instanceof UiScreen properties)) {
+                    throw new IllegalStateException("Missing properties screen");
+                }
+                var frame = (FrameLayoutWidget) properties.getRoot().getChildren().get("behavior");
+                var scroll = (ScrollPanelWidget) frame.getChildren().get("scroll");
+                if (!(scroll.getContent() instanceof FrameLayoutWidget content)) {
+                    throw new IllegalStateException("Missing properties form");
+                }
+                var form = content.getChildren();
+                ((TextInputWidget) form.get("template_input")).setText("minecraft:oak_fence");
+                ((TextInputWidget) form.get("range_input")).setText("3");
                 clickWidget(properties, form.get("gravity_toggle"));
                 clickWidget(properties, frame.getChildren().get("done"));
                 check(client.gui.screen() == shapingEditor, "Special properties did not save");
@@ -768,7 +784,7 @@ public final class PrecisionQueryPlaySmoke {
             }
             case 4 -> {
                 if (phaseTicks < 2) return;
-                var panel = (org.academy.api.client.gui.widget.FrameLayoutWidget)
+                var panel = (FrameLayoutWidget)
                         shapingEditor.getRoot().getChildren().get("darkmatter_shaping");
                 clickWidget(shapingEditor, panel.getChildren().get("create"));
                 next();
@@ -867,8 +883,9 @@ public final class PrecisionQueryPlaySmoke {
                 next();
             }
             case 2 -> {
-                if (!(client.gui.screen() instanceof ModularProgramScreen current) || saved(client) == null
-                        || saved(client).revision() != revision) return;
+                if (!(client.gui.screen() instanceof ModularProgramScreen current)) return;
+                var book = saved(client);
+                if (book == null || book.revision() != revision) return;
                 screen = current;
                 selectSlot(2);
                 openPackageLibrary(client);
@@ -876,7 +893,9 @@ public final class PrecisionQueryPlaySmoke {
                 clickPackageControl("insert");
                 var inserted = document().program().graph().nodes().stream()
                         .filter(node -> ProgramPackageNodes.isCall(node.type())).findFirst().orElseThrow();
-                check(ProgramPackageNodes.decodeCall(inserted).name().equals("smoke_wait"), "Other slot could not insert the package");
+                var decoded = ProgramPackageNodes.decodeCall(inserted);
+                check(decoded != null && decoded.name().equals("smoke_wait"),
+                        "Other slot could not insert the package");
                 var entry = BaseAbilityProgramDefinition.entryId(CATEGORY);
                 var selected = document().program();
                 var ticksValue = new JsonObject();
@@ -969,7 +988,7 @@ public final class PrecisionQueryPlaySmoke {
             case 2 -> {
                 var book = saved(client);
                 if (book == null || book.revision() != revision) return;
-                check(book.slot(3).program().equals(manual) && book.slot(4).program().equals(control),
+                check(manual.equals(book.slot(3).program()) && control.equals(book.slot(4).program()),
                         "saved arithmetic graphs were not synchronized");
                 AbilityProgramEditorClient.openEditor();
                 if (client.gui.screen() instanceof ModularProgramScreen current) {
@@ -1023,9 +1042,10 @@ public final class PrecisionQueryPlaySmoke {
                     AbilityProgramEditorClient.openEditor();
                 }
                 if (!(client.gui.screen() instanceof ModularProgramScreen current)) {
+                    var player = Objects.requireNonNull(client.player);
                     check(phaseTicks < 60, "editor unavailable: screen=" + client.gui.screen()
                             + ", client category=" + AbilitySystemClient.category + ", level=" + AbilitySystemClient.getLevel()
-                            + ", alive=" + client.player.isAlive() + ", spectator=" + client.player.isSpectator());
+                            + ", alive=" + player.isAlive() + ", spectator=" + player.isSpectator());
                     return;
                 }
                 if (phaseTicks < 12) return;
@@ -1094,7 +1114,8 @@ public final class PrecisionQueryPlaySmoke {
                                 && DIAGNOSTIC_CHAT.get(1).contains("除数为 0"),
                         "saved run should still emit one localized error to each HUD surface");
                 assertCleanDiagnosticDraft();
-                check(saved(client).slot(3).program().equals(manual), "the draft was accidentally saved");
+                var book = saved(client);
+                check(book != null && manual.equals(book.slot(3).program()), "the draft was accidentally saved");
                 requestScreenshot("unsaved-draft-after-saved-error");
                 next();
             }
@@ -1346,7 +1367,8 @@ public final class PrecisionQueryPlaySmoke {
         var cache = ProgramBook.empty(10).replaceSlot(8, valid).replaceSlot(9, removed);
         var clientConfig = field(null, AbilityProgramEditorClient.class, "config");
         var books = (Map<String, String>) field(clientConfig, clientConfig.getClass(), "programBooks");
-        books.put(client.player.getUUID() + "|" + TELEPORT, Base64.getEncoder().encodeToString(ProgramBookCodec.encode(cache)));
+        books.put(PrecisionSmokeSupport.playerId(client) + "|" + TELEPORT,
+                Base64.getEncoder().encodeToString(ProgramBookCodec.encode(cache)));
     }
 
     private static List<?> configuredFields() throws Exception {
@@ -1359,7 +1381,8 @@ public final class PrecisionQueryPlaySmoke {
 
     private static void checkInlineVectorAndStructureSelector() throws Exception {
         var graphBefore = graphBeforeVectorControls;
-        var constructor = AbilityProgramDefinitions.require(CATEGORY).editorCatalog().entry(CommonProgramNodeIds.VECTOR_CONSTRUCT);
+        var constructor = Objects.requireNonNull(
+                AbilityProgramDefinitions.require(CATEGORY).editorCatalog().entry(CommonProgramNodeIds.VECTOR_CONSTRUCT));
         check(configuredFields().equals(List.of("x", "y", "z")), "Vector constructor is missing inline fields");
         var base = constructor.defaultSchema().input("vector").orElseThrow();
         check(!base.required(), "Vector constructor requires a base vector");
@@ -1383,7 +1406,8 @@ public final class PrecisionQueryPlaySmoke {
                 rect(selector, "y") + rect(selector, "height") / 2.0, 0, -1), "Push selector did not consume mouse wheel");
         var config = document().program().graph().nodes().getLast().configuration().getAsJsonObject();
         var schema = AbilityProgramDefinitions.require(CATEGORY).editorCatalog().schema(push.id(), config);
-        check(config.get("kind").getAsString().equals("structure") && schema.input("structure").isPresent()
+        check(config.get("kind").getAsString().equals("structure")
+                && schema != null && schema.input("structure").isPresent()
                 && schema.input("entity").isEmpty(), "Push selector did not switch the target port to structures");
         screen.keyPressed(new KeyEvent(InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL));
         screen.keyPressed(new KeyEvent(InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL));
@@ -1450,7 +1474,9 @@ public final class PrecisionQueryPlaySmoke {
         check(client.gui.screen() == screen && screenField("packageDialog") == null, "Enter did not complete packaging");
         var call = document().program().graph().nodes().stream()
                 .filter(node -> node.type().equals(ProgramPackageNodes.CALL)).findFirst().orElseThrow();
-        check(ProgramPackageNodes.decodeCall(call).name().equals("smoke_wait"), "Typed package name was not stored");
+        var decoded = ProgramPackageNodes.decodeCall(call);
+        check(decoded != null && decoded.name().equals("smoke_wait"),
+                "Typed package name was not stored");
         var position = document().program().editorLayout().nodePositions().get(call.id());
         var click = mouseAt(position.x() + 50, position.y() + 6);
         screen.mouseClicked(click, false);
@@ -1493,14 +1519,15 @@ public final class PrecisionQueryPlaySmoke {
         return selection == null ? null : selection.current();
     }
     private static Object state(Minecraft client) throws Exception {
-        return ((Map<?, ?>) field(null, AbilityProgramEditorClient.class, "STATES")).get(client.player.getUUID() + "|" + CATEGORY);
+        var states = (Map<?, ?>) field(null, AbilityProgramEditorClient.class, "STATES");
+        return states.get(PrecisionSmokeSupport.playerId(client) + "|" + CATEGORY);
     }
     private static ProgramBook saved(Minecraft client) throws Exception {
         var state = state(client); return state == null ? null : (ProgramBook) field(state, state.getClass(), "saved");
     }
     private static ProgramBook saved(Minecraft client, Identifier category) throws Exception {
         var states = (Map<?, ?>) field(null, AbilityProgramEditorClient.class, "STATES");
-        var state = states.get(client.player.getUUID() + "|" + category);
+        var state = states.get(PrecisionSmokeSupport.playerId(client) + "|" + category);
         return state == null ? null : (ProgramBook) field(state, state.getClass(), "saved");
     }
     @SuppressWarnings("unchecked") private static Map<Integer, List<ProgramRunTrace.Step>> traces(Minecraft client) throws Exception {
@@ -1532,15 +1559,6 @@ public final class PrecisionQueryPlaySmoke {
         return ((List<Map<String, Object>>) metrics.get("operations")).stream()
                 .filter(row -> kind.equals(row.get("kind")) && phase.equals(row.get("phase")))
                 .mapToLong(row -> ((Number) row.get("calls")).longValue()).sum();
-    }
-    private static <T> CompletableFuture<T> server(Function<ServerPlayer, T> action) {
-        var client = Minecraft.getInstance(); var id = client.player.getUUID(); var server = client.getSingleplayerServer();
-        var result = new CompletableFuture<T>();
-        server.execute(() -> {
-            try { result.complete(action.apply(Objects.requireNonNull(server.getPlayerList().getPlayer(id)))); }
-            catch (Throwable failure) { result.completeExceptionally(failure); }
-        });
-        return result;
     }
     private static Path isolated(Minecraft client) {
         var directory = client.gameDirectory.toPath().toAbsolutePath().normalize();

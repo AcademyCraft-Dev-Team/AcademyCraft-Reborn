@@ -42,6 +42,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -96,7 +97,7 @@ public class Disarm extends Skill {
         public static final String KEY_NAME_START = SkillNames.DISARM + "_start";
         public static final String KEY_NAME_END = SkillNames.DISARM + "_end";
         public static Config CONFIG = new Config();
-        private static TargetContext currentContext;
+        private static @Nullable TargetContext currentContext;
 
         private static void start() {
             if (ClientUtil.hasScreen() || currentContext != null
@@ -175,7 +176,7 @@ public class Disarm extends Skill {
         }
     }
 
-    private static ItemEntity disarmTarget(LivingEntity target, boolean delayedPickup) {
+    private static @Nullable ItemEntity disarmTarget(LivingEntity target, boolean delayedPickup) {
         var level = target.level();
         var rng = new Random();
 

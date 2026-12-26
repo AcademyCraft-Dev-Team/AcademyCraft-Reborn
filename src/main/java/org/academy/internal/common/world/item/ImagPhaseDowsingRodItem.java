@@ -21,6 +21,7 @@ import net.minecraft.world.level.Level;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.level.material.Fluids;
 import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -128,7 +129,7 @@ public final class ImagPhaseDowsingRodItem extends Item {
         return new ScanResult(List.copyOf(targets), nearestFluid);
     }
 
-    private record ScanResult(List<BlockPos> sections, BlockPos nearestFluid) {
+    private record ScanResult(List<BlockPos> sections, @Nullable BlockPos nearestFluid) {
     }
 
     @PacketTarget(ThreadType.CLIENT)

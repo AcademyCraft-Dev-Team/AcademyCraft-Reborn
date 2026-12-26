@@ -25,6 +25,7 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.network.BeamMeltPacket;
 import org.academy.internal.common.network.BlockDebrisPacket;
 import org.academy.internal.client.render.erosion.BlockDebrisVisual;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -40,7 +41,7 @@ public final class BeamMeltClient {
     private static final LinkedHashMap<BlockPos, Hole> holes = new LinkedHashMap<>();
     private static final LinkedHashMap<Integer, Wound> wounds = new LinkedHashMap<>();
     private static final LinkedHashMap<BlockPos, Contact> contacts = new LinkedHashMap<>();
-    private static ClientLevel scene;
+    private static @Nullable ClientLevel scene;
     private static long dropTick;
     private static int dropsThisTick;
     private static int poseCursor;
@@ -99,7 +100,7 @@ public final class BeamMeltClient {
             var old = wounds.get(packet.entityId);
             if (old != null && now-old.born < 3) return;
             var entry = entity.position().add(packet.contact);
-            drop(entry);
+            drop(scene, entry);
             if (hasPhysicalWound(entity)) return;
             EntityVisualSnapshots.capture(entity, 1).ifPresent(snap -> {
                 var patch = BeamMeltPatch.select(snap, entry.subtract(snap.origin()), packet.direction);
@@ -116,7 +117,7 @@ public final class BeamMeltClient {
                 || living.hasData(org.academy.internal.common.attachment.AttachmentTypes.LIVING_EROSION);
     }
 
-    private static void drop(Vec3 position) {
+    private static void drop(ClientLevel scene, Vec3 position) {
         if (dropTick != scene.getGameTime()) { dropTick = scene.getGameTime(); dropsThisTick = 0; }
         if (dropsThisTick++ >= 5) return;
         var effect = VfxGraphManager.INSTANCE.spawn(DROPS, position.toVector3f());
@@ -134,7 +135,7 @@ public final class BeamMeltClient {
         for (var entry : holes.entrySet()) {
             var hole = entry.getValue();
             var cell = entry.getKey();
-            if (now-hole.born <= 3 && scene.getBlockState(cell).isAir()) rebuild(cell, hole);
+            if (now-hole.born <= 3 && scene.getBlockState(cell).isAir()) rebuild(scene, cell, hole);
         }
         wounds.values().removeIf(w -> now-w.born >= 32 || w.entity.isRemoved() || hasPhysicalWound(w.entity));
         if (!wounds.isEmpty()) {
@@ -149,7 +150,7 @@ public final class BeamMeltClient {
 
     private static Vec3 unit(Direction dir) { return new Vec3(dir.getStepX(), dir.getStepY(), dir.getStepZ()); }
 
-    private static void rebuild(BlockPos cell, Hole hole) {
+    private static void rebuild(ClientLevel scene, BlockPos cell, Hole hole) {
         hole.strips.clear();
         hole.ridges.clear();
         for (var inward : Direction.values()) {
@@ -177,7 +178,7 @@ public final class BeamMeltClient {
                             t, n, t.dot(hole.direction)>0, hole.ridges, shed);
                     if (shed) hole.peeled = true;
                     if (!hole.dripped && inward == Direction.UP && t.dot(hole.direction) < 0) {
-                        drop(edge.add(0,-.04,0));
+                        drop(scene, edge.add(0,-.04,0));
                         hole.dripped = true;
                     }
                 }

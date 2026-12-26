@@ -27,6 +27,7 @@ import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
@@ -193,9 +194,11 @@ public final class PrecisionDarkmatterSmoke {
         var id = AcademyCraft.academy("program/core/" + path);
         var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), new ProgramExecutionFrame(transaction, runtime));
         context.enterNode(1, id);
-        var type = AbilityProgramDefinitions.require(AcademyCraft.academy("darkmatter")).editorCatalog().entry(id).type();
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("darkmatter")).editorCatalog();
+        var type = Objects.requireNonNull(catalog.entry(id)).type();
         var config = type.configurationCodec().parse(JsonOps.INSTANCE, configuration).getOrThrow();
-        var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
+        var executor = (ProgramNodeExecutor<Object>)
+                Objects.requireNonNull(CommonProgramExecutors.INSTANCE.find(id));
         var step = executor.execute(context, config, inputs);
         check(transaction.commit().successful(), "Darkmatter node could not commit: " + path);
         transaction.release();

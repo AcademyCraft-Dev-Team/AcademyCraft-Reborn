@@ -98,9 +98,10 @@ public final class ElectromasterArcsClientSmoke {
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
                         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 32));
                 player.setMainArm(HumanoidArm.RIGHT);
-                var commands = mc.getSingleplayerServer().getCommands();
-                commands.performPrefixedCommand(mc.getSingleplayerServer().createCommandSourceStack(), "time set 1000");
-                commands.performPrefixedCommand(mc.getSingleplayerServer().createCommandSourceStack(), "weather clear");
+                var server = player.level().getServer();
+                var commands = server.getCommands();
+                commands.performPrefixedCommand(server.createCommandSourceStack(), "time set 1000");
+                commands.performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
                 ready = true;
             });
         }
@@ -226,7 +227,7 @@ public final class ElectromasterArcsClientSmoke {
     private static void verifyAttachment(String name) {
         var effect = require(name);
         int shells = 0, cores = 0;
-        var arcs = effect.effect().arcBuffer();
+        var arcs = SmokeClient.requireArcs(effect.effect());
         for (int i = 0; i < arcs.count(); i++) {
             var arc = arcs.arc(i);
             if (!arc.layer().equals("electrical_attachment")) continue;
@@ -241,9 +242,7 @@ public final class ElectromasterArcsClientSmoke {
     }
 
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)));
+        SmokeClient.onServer(task);
     }
 
     private static void capture(String name) {

@@ -11,6 +11,7 @@ import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -21,7 +22,7 @@ public final class IronSandVfxClient {
     private static final Map<Integer, ActiveEffect> RINGS = new HashMap<>();
     private static final Map<Integer, ActiveEffect> CLOUDS = new HashMap<>();
     private static final ArrayDeque<ActiveEffect> TRANSIENTS = new ArrayDeque<>();
-    private static ClientLevel level;
+    private static @Nullable ClientLevel level;
 
     private IronSandVfxClient() {}
 
@@ -29,8 +30,8 @@ public final class IronSandVfxClient {
         var current = Minecraft.getInstance().level;
         if (level != current) { clear(); level = current; }
         if (level == null) return;
-        prune(RINGS, false);
-        prune(CLOUDS, true);
+        prune(level, RINGS, false);
+        prune(level, CLOUDS, true);
         TRANSIENTS.removeIf(ActiveEffect::isExpired);
         for (var player : level.players()) {
             if (!player.isAlive() || player.isRemoved()) continue;
@@ -40,7 +41,7 @@ public final class IronSandVfxClient {
         }
     }
 
-    private static void prune(Map<Integer, ActiveEffect> effects, boolean cloud) {
+    private static void prune(ClientLevel level, Map<Integer, ActiveEffect> effects, boolean cloud) {
         effects.entrySet().removeIf(entry -> {
             var entity = level.getEntity(entry.getKey());
             var state = entity == null ? null : entity.getData(AttachmentTypes.IRON_SAND_DATA.get());

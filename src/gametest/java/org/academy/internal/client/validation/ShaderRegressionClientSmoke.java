@@ -245,8 +245,9 @@ public final class ShaderRegressionClientSmoke {
 
     private static void startClientEffects(Minecraft client) {
         if (scene == Scene.SPATIAL_CUT) {
-            long now = client.level.getGameTime();
-            SpacialExcisionVfxClient.addSegment(CUT, now, now, now + 400, client.level.dimension().identifier(),
+            var level = Objects.requireNonNull(client.level);
+            long now = level.getGameTime();
+            SpacialExcisionVfxClient.addSegment(CUT, now, now, now + 400, level.dimension().identifier(),
                     new Vec3(0, 103.4, 11.5), new Vec3(16, 103.4, 11.5), 0, 42L);
         } else if (scene == Scene.VFX_GRAPH) {
             SpacialExcisionVfxClient.endSession(CUT);
@@ -255,7 +256,7 @@ public final class ShaderRegressionClientSmoke {
         } else if (scene == Scene.WINGS_CLEAR) {
             VfxGraphManager.INSTANCE.stop(control);
             // An unregistered observer sees the real player without the third-person camera sliding past the wall.
-            var observer = new Husk(EntityTypes.HUSK, client.level);
+            var observer = new Husk(EntityTypes.HUSK, Objects.requireNonNull(client.level));
             observer.snapTo(8, 100, 1.5, 0, 0);
             // LivingEntity.getViewYRot interpolates the random head yaw, not the yaw set by snapTo.
             observer.setYHeadRot(0);
@@ -265,19 +266,21 @@ public final class ShaderRegressionClientSmoke {
     }
 
     private static boolean synchronizedScene(Minecraft client) {
+        var level = Objects.requireNonNull(client.level);
         for (int x = 0; x < 16; x++) {
             var expected = scene.wall.covers(x) ? Blocks.CONCRETE.pick(DyeColor.GRAY) : Blocks.AIR;
-            if (!client.level.getBlockState(new BlockPos(x, 101, 7)).is(expected)) return false;
+            if (!level.getBlockState(new BlockPos(x, 101, 7)).is(expected)) return false;
         }
         if (scene.wings()) {
-            return client.player.position().distanceToSqr(8, 100, 11.5) < .01
-                    && client.player.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get()) == (scene != Scene.WINGS_OFF_SOLID);
+            var player = Objects.requireNonNull(client.player);
+            return player.position().distanceToSqr(8, 100, 11.5) < .01
+                    && player.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get()) == (scene != Scene.WINGS_OFF_SOLID);
         }
         if (scene.stripes()) {
-            return client.level.getEntity(golemId) == null
-                    && client.level.getBlockState(new BlockPos(8, 103, 17)).is(Blocks.CONCRETE.pick(STRIPES[8]));
+            return level.getEntity(golemId) == null
+                    && level.getBlockState(new BlockPos(8, 103, 17)).is(Blocks.CONCRETE.pick(STRIPES[8]));
         }
-        return client.level.getEntity(golemId) instanceof LivingEntity target
+        return level.getEntity(golemId) instanceof LivingEntity target
                 && target.position().distanceToSqr(8, 100, 11.5) < .01
                 && AbilitySystemClient.getSkillData(Skills.CLOUDROOM.get()).isPresent()
                 && CloudroomLayer.shouldReveal(target) == scene.cloudOn();
@@ -295,11 +298,13 @@ public final class ShaderRegressionClientSmoke {
             var alignment = forward.dot(center.subtract(camera.position()).normalize());
             var synced = synchronizedScene(client);
             if (camera.position().distanceToSqr(8, 101.6, 1.5) > .25 || alignment < .999 || !synced) {
+                var player = Objects.requireNonNull(client.player, "Missing capture player");
                 throw new IllegalStateException("Camera or scene mismatch: position=" + camera.position()
                         + " forwardVector=" + forward + " alignment=" + alignment + " target=" + center
-                        + " player=" + client.player.position() + " synced=" + synced);
+                        + " player=" + player.position() + " synced=" + synced);
             }
-            if (scene == Scene.WINGS_CLEAR && HumanoidSurfacePose.get(client.player.getId()) == null) {
+            if (scene == Scene.WINGS_CLEAR
+                    && HumanoidSurfacePose.get(Objects.requireNonNull(client.player).getId()) == null) {
                 throw new IllegalStateException("Missing rendered player pose");
             }
             if (scene == Scene.VFX_GRAPH) {

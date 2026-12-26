@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -117,17 +118,17 @@ public final class NativeStructureView implements BlockGetter {
     }
 
     @Override
-    public @Nullable BlockEntity getBlockEntity(BlockPos position) {
+    public @Nullable BlockEntity getBlockEntity(@NonNull BlockPos position) {
         return null;
     }
 
     @Override
-    public BlockState getBlockState(BlockPos position) {
+    public @NonNull BlockState getBlockState(@NonNull BlockPos position) {
         return states.getOrDefault(position, Blocks.AIR.defaultBlockState());
     }
 
     @Override
-    public FluidState getFluidState(BlockPos position) {
+    public @NonNull FluidState getFluidState(@NonNull BlockPos position) {
         return Fluids.EMPTY.defaultFluidState();
     }
 

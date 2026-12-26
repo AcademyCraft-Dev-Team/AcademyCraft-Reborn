@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AirAccessResolver;
 import org.academy.internal.server.world.level.storage.Player;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -94,7 +95,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
             float actualCpCost,
             float compressedAirCost,
             int iterationTicks,
-            String stackGroup,
+            @Nullable String stackGroup,
             int stackLimit
     ) {
         if (skill == null || !supportsCompressedAir(player)

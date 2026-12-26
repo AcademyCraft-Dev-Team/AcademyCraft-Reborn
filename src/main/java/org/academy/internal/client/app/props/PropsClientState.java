@@ -9,6 +9,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.common.attribute.AbilityFactor;
 import org.academy.internal.common.attribute.PropsMath;
 import org.academy.internal.common.attribute.PropsPackets;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -18,7 +19,7 @@ public final class PropsClientState {
     private static final double[] VALUES = new double[AbilityFactor.values().length];
     private static int lockedMask;
     private static boolean started;
-    private static ClientPacketListener connection;
+    private static @Nullable ClientPacketListener connection;
     private static int connectedTicks;
     private static long lastRequestNanos;
 

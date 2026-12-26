@@ -113,6 +113,7 @@ class ProgramSamplingNodeContractTest {
         for (var definition : AbilityProgramDefinitions.all()) {
             var catalog = definition.editorCatalog();
             var entry = catalog.entry(CommonProgramNodeIds.SAMPLE_VALUE);
+            assertNotNull(entry);
             var options = ProgramConfigurationOptions.options(entry, "type", entry.defaultConfiguration().getAsJsonObject().get("type"));
             assertEquals(choices, options.stream().map(option -> option.value().getAsString()).toList());
             for (var typeId : choices) {

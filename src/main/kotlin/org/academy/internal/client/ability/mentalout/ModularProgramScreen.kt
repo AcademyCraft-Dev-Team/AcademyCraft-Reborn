@@ -50,6 +50,7 @@ import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph
 import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationManager
 import org.academy.internal.common.ability.program.*
 import org.academy.internal.common.ability.program.ProgramFactorCatalog
+import org.academy.internal.common.ability.program.compile.PrecisionProgramCompilation
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog
@@ -59,7 +60,6 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds
 import java.math.BigDecimal
 import java.io.IOException
 import java.util.*
@@ -3948,10 +3948,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     private fun packageText(key: String): Component =
         Component.translatable("screen.academy.program.packages.$key")
 
-    private fun hasPrecisionAction(): Boolean = document.program().graph().nodes().any { node ->
-        val kind = PrecisionProgramNodeIds.kind(node.type())
-        kind.isAction && !kind.isConditionalBranch
-    }
+    private fun hasPrecisionAction(): Boolean = PrecisionProgramCompilation.hasAction(document.program())
 
     private fun save() {
         packageEdit?.let {

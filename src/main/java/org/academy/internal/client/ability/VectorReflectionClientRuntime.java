@@ -16,6 +16,7 @@ import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
@@ -23,7 +24,7 @@ import java.util.*;
 public final class VectorReflectionClientRuntime {
     private static final Map<Integer, Long> PENDING_HURT_CLEARS = new HashMap<>();
     private static final Set<UUID> FORCED_DEACTIVATIONS = new HashSet<>();
-    private static WeakReference<LocalPlayer> currentPlayer = new WeakReference<>(null);
+    private static WeakReference<@Nullable LocalPlayer> currentPlayer = new WeakReference<>(null);
 
     private VectorReflectionClientRuntime() {
     }

@@ -2,9 +2,11 @@ package org.academy.internal.common.world.entity.misaka.protection;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntSortedSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -237,7 +239,7 @@ class MisakaGuardedCollectionsTest {
         class CountingMap extends Int2ObjectLinkedOpenHashMap<String> {
             int keyReads;
 
-            @Override public it.unimi.dsi.fastutil.ints.IntSortedSet keySet() {
+            @Override public @NonNull IntSortedSet keySet() {
                 keyReads++;
                 return super.keySet();
             }

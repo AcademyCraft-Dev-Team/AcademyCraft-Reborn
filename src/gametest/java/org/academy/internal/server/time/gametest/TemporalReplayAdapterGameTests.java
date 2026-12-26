@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
@@ -46,12 +47,12 @@ public final class TemporalReplayAdapterGameTests {
         final List<Byte> writes = new ArrayList<>();
         int reads;
 
-        @Override public byte @Nullable [] capture(Entity entity) {
+        @Override public byte @Nullable [] capture(@NonNull Entity entity) {
             reads++;
             return value[0] < 0 ? null : value;
         }
 
-        @Override public boolean restore(Entity entity, byte[] sample) {
+        @Override public boolean restore(@NonNull Entity entity, byte @NonNull [] sample) {
             value[0] = sample[0];
             writes.add(sample[0]);
             sample[0] = 100;
@@ -134,12 +135,12 @@ public final class TemporalReplayAdapterGameTests {
 
     private static void verifyIsolation(GameTestHelper helper, TemporalService service, TemporalScope single) {
         var broken = new Channel() {
-            @Override public byte[] capture(Entity entity) {
+            @Override public byte[] capture(@NonNull Entity entity) {
                 throw new IllegalStateException("Test adapter failure");
             }
         };
         var oversized = new Channel() {
-            @Override public byte[] capture(Entity entity) {
+            @Override public byte[] capture(@NonNull Entity entity) {
                 return new byte[MAX_SAMPLE_BYTES + 1];
             }
         };
@@ -156,8 +157,8 @@ public final class TemporalReplayAdapterGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal replay adapters"); }
+        @Override public void run(@NonNull GameTestHelper helper) { verify(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Temporal replay adapters"); }
     }
 }

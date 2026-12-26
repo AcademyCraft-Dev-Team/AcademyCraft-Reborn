@@ -213,16 +213,18 @@ public final class DarkmatterPerformanceClientSmoke {
     }
 
     private static List<LivingEntity> clientActors() {
-        var level = Minecraft.getInstance().level;
+        var level = SmokeClient.getLevel();
         return actorIds.stream().map(level::getEntity).filter(Cow.class::isInstance).map(LivingEntity.class::cast).toList();
     }
 
     private static void stopClientFixtures() {
         for (var effect : attachedWings) effect.stop();
         attachedWings.clear();
-        var level = Minecraft.getInstance().level;
-        for (var feather : fixtureFeathers.keySet()) level.removeEntity(feather.getId(), Entity.RemovalReason.DISCARDED);
-        fixtureFeathers.clear();
+        if (!fixtureFeathers.isEmpty()) {
+            var level = SmokeClient.getLevel();
+            for (var feather : fixtureFeathers.keySet()) level.removeEntity(feather.getId(), Entity.RemovalReason.DISCARDED);
+            fixtureFeathers.clear();
+        }
     }
 
     private static void nextStage() {
@@ -230,11 +232,11 @@ public final class DarkmatterPerformanceClientSmoke {
         stageReady = false; attached = false; stageTicks = 0;
         if (++stageIndex == STAGES.size()) {
             stage = null; exiting = true;
-            server(p -> { for (var actor : serverActors) { stopActor(actor); actor.discard(); } });
+            server(() -> { for (var actor : serverActors) { stopActor(actor); actor.discard(); } });
             return;
         }
         stage = STAGES.get(stageIndex);
-        server(p -> {
+        server(() -> {
             for (int i = 0; i < serverActors.size(); i++) {
                 var actor = serverActors.get(i);
                 stopActor(actor);
@@ -443,11 +445,11 @@ public final class DarkmatterPerformanceClientSmoke {
         var server = player.level().getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
     }
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> serverFailure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(task, error -> serverFailure = error);
     }
 }

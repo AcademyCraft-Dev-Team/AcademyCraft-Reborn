@@ -5,12 +5,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /** Compatibility bridge for verified true-damage notification and lethal settlement. */
 public final class TrueDamageCompatibility {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final ThreadLocal<HurtProbe> HURT_PROBE = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable HurtProbe> HURT_PROBE = new ThreadLocal<>();
     private static final ClassValue<Boolean> CUSTOM_HURT_SERVER = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {

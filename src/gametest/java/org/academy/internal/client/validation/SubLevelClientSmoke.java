@@ -68,6 +68,7 @@ import org.academy.internal.common.world.entity.structure.NativeStructureProject
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Objects;
 
 /** Real integrated-client visual probe for a captured SubLevel. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -754,7 +755,8 @@ public final class SubLevelClientSmoke {
         if (Boolean.getBoolean("academy.sublevel.defaultPathProbe")) {
             if (!visualFramingRequested) {
                 visualFramingRequested = true;
-                minecraft.getSingleplayerServer().execute(() -> prepareVisualFrame(minecraft.getSingleplayerServer()));
+                var server = Objects.requireNonNull(minecraft.getSingleplayerServer());
+                server.execute(() -> prepareVisualFrame(server));
                 return;
             }
             var center = visualCenter;
@@ -1238,11 +1240,12 @@ public final class SubLevelClientSmoke {
     private static void aimAtCell(Minecraft minecraft, NativeStructureProjectionEntity projection, BlockPos local) {
         var target = projection.renderPose(1.0F).localToWorldPoint(new Vec3(
                 local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5));
-        var eye = minecraft.player.getEyePosition();
+        var player = Objects.requireNonNull(minecraft.player);
+        var eye = player.getEyePosition();
         var delta = target.subtract(eye);
         var horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-        minecraft.player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
-        minecraft.player.setXRot((float) Math.toDegrees(-Math.atan2(delta.y, horizontal)));
+        player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+        player.setXRot((float) Math.toDegrees(-Math.atan2(delta.y, horizontal)));
     }
 
     private static void aimAt(Minecraft minecraft, NativeStructureProjectionEntity projection) {
@@ -1251,11 +1254,12 @@ public final class SubLevelClientSmoke {
         var cell = cells.get(cells.size() - 1);
         var target = projection.renderPose(1.0F).localToWorldPoint(new Vec3(
                 cell.position().getX() + 0.5, cell.position().getY() + 0.5, cell.position().getZ() + 0.5));
-        var eye = minecraft.player.getEyePosition();
+        var player = Objects.requireNonNull(minecraft.player);
+        var eye = player.getEyePosition();
         var delta = target.subtract(eye);
         var horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-        minecraft.player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
-        minecraft.player.setXRot((float) Math.toDegrees(-Math.atan2(delta.y, horizontal)));
+        player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+        player.setXRot((float) Math.toDegrees(-Math.atan2(delta.y, horizontal)));
     }
 
     private static void probeSkillPermission(MinecraftServer server) {
@@ -1391,7 +1395,7 @@ public final class SubLevelClientSmoke {
                     new ProgramStructurePose(new ProgramDirection(0.0, 1.0, 0.0), Math.toRadians(20.0)));
             var launch = runtime.launchStructure(control.control(), new ProgramDirection(0.0, 1.0, 0.0), 1.0f, 1.0);
             // This single-tick chain checks queue-and-cancel, not completed physical rotation.
-            if (runtime.orientationStatus(control.control(), rotate.operationId()).result().status()
+            if (runtime.orientationStatus(control.control(), Objects.requireNonNull(rotate.operationId())).result().status()
                     == ProgramStructureOperationResult.Status.PENDING) {
                 throw new IllegalStateException("launch retained its superseded rotation command");
             }
@@ -1464,7 +1468,7 @@ public final class SubLevelClientSmoke {
                     : kineticRuntime.launchStructure(kineticControl.control(),
                     new ProgramDirection(0.0, 1.0, 0.0), AcceleratorProgramStrength.STANDARD);
             if (kineticRotate != null && kineticRuntime.orientationStatus(kineticControl.control(),
-                    kineticRotate.operationId()).result().status() == ProgramStructureOperationResult.Status.PENDING) {
+                    Objects.requireNonNull(kineticRotate.operationId())).result().status() == ProgramStructureOperationResult.Status.PENDING) {
                 throw new IllegalStateException("kinetic launch retained its rotation command");
             }
             var kineticRelease = kineticControl == null || kineticControl.control() == null ? null
@@ -1522,7 +1526,7 @@ public final class SubLevelClientSmoke {
                     : magnetRuntime.launchStructure(magnetControl.control(),
                     new ProgramDirection(0.0, 1.0, 0.0), 1.0f);
             if (magnetRotate != null && magnetRuntime.orientationStatus(magnetControl.control(),
-                    magnetRotate.operationId()).result().status() == ProgramStructureOperationResult.Status.PENDING) {
+                    Objects.requireNonNull(magnetRotate.operationId())).result().status() == ProgramStructureOperationResult.Status.PENDING) {
                 throw new IllegalStateException("magnetic launch retained its rotation command");
             }
             var magnetRelease = magnetControl == null || magnetControl.control() == null ? null

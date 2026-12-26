@@ -23,7 +23,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.client.sublevel.SubLevelClientState;
-import org.academy.internal.common.structure.physics.*;
+import org.academy.nativebridge.physics.*;
 import org.academy.internal.common.structure.transaction.*;
 import org.academy.internal.common.structure.upgrade.lifecycle.*;
 import org.academy.internal.common.sublevel.*;
@@ -116,7 +116,10 @@ public final class SubLevelGrowthSmoke {
         var storage = runtime.storage();
         var lease = legacy ? storage.claim(new PlotPos(0,0)).orElseThrow() : storage.allocate().orElseThrow();
         storage.setBlock(lease.plot(), BlockPos.ZERO, Blocks.CHEST.defaultBlockState(), SubLevelCaptureService.TRANSACTION_FLAGS);
-        ((Container)storage.blockEntity(lease.plot(),BlockPos.ZERO)).setItem(0,new ItemStack(Items.DIAMOND,37));
+        if (!(storage.blockEntity(lease.plot(), BlockPos.ZERO) instanceof Container container)) {
+            throw new IllegalStateException("Missing fixture chest");
+        }
+        container.setItem(0, new ItemStack(Items.DIAMOND, 37));
         storage.setBlock(lease.plot(), new BlockPos(1,0,0), Blocks.IRON_BLOCK.defaultBlockState(), SubLevelCaptureService.TRANSACTION_FLAGS);
         var bounds = new AABB(0,0,0,2,1,1);
         var geometry = PlotGeometry.capture(storage,lease.plot(),bounds);

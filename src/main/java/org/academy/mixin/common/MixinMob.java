@@ -120,8 +120,8 @@ public abstract class MixinMob implements MentalControlMobAccess {
 
     @Inject(method = "asValidTarget", at = @At("HEAD"), cancellable = true)
     private void academy$acceptForcedMentalTarget(
-            LivingEntity target,
-            CallbackInfoReturnable<LivingEntity> cir
+            @Nullable LivingEntity target,
+            CallbackInfoReturnable<@Nullable LivingEntity> cir
     ) {
         if (target == null) return;
         var decision = MentalControlRuntime.attackDecision((Mob) (Object) this, target);

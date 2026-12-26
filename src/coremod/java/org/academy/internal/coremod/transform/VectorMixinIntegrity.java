@@ -30,7 +30,8 @@ final class VectorMixinIntegrity {
 
     private abstract class Processor implements ClassProcessor {
         @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && VectorIntegrityPolicy.protects(context.type().getInternalName());
+            return !context.empty() && (CameraIntegrity.targets(context.type().getInternalName())
+                    || VectorIntegrityPolicy.protects(context.type().getInternalName()));
         }
     }
 
@@ -55,6 +56,12 @@ final class VectorMixinIntegrity {
         @Override public ComputeFlags processClass(TransformationContext context) {
             var baseline = baselines.get(key(context));
             if (baseline == null) return ComputeFlags.NO_REWRITE;
+            if (CameraIntegrity.targets(baseline.name)) {
+                int restored = CameraIntegrity.install(baseline, context.node());
+                if (restored == 0) return ComputeFlags.NO_REWRITE;
+                context.audit("camera-integrity", Integer.toString(restored));
+                return ComputeFlags.COMPUTE_FRAMES;
+            }
             int changed = restore(baseline, context.node(), VectorMixinIntegrity.this::ownedMixin,
                     method -> metadata.find(context.node(), method));
             if (changed == 0) return ComputeFlags.NO_REWRITE;
@@ -295,7 +302,7 @@ final class VectorMixinIntegrity {
         return result;
     }
 
-    private static MethodNode copy(MethodNode source, String name) {
+    static MethodNode copy(MethodNode source, String name) {
         var result = new MethodNode(Opcodes.ASM9, source.access, name, source.desc, source.signature,
                 source.exceptions == null ? null : source.exceptions.toArray(String[]::new));
         source.accept(result);

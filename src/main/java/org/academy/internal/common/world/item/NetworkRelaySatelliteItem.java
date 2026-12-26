@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.renderer.item.RelaySatelliteItemRenderer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -42,7 +43,7 @@ public final class NetworkRelaySatelliteItem extends Item implements GeoItem {
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
         consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
+            private @Nullable GeoItemRenderer<?> renderer;
 
             @Override
             public GeoItemRenderer<?> getGeoItemRenderer() {

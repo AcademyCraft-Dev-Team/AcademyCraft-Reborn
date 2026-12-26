@@ -52,6 +52,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.server.ability.AeromanipResourceManager;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -151,7 +152,7 @@ public final class LaminarBuffer extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -183,12 +184,12 @@ public final class LaminarBuffer extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -234,7 +235,7 @@ public final class LaminarBuffer extends Skill {
             }
 
             @Override
-            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
                 var skill = Skills.LAMINAR_BUFFER.get();
                 switch (tier) {
                     case INSTANT -> toggleBuffer(player, skill);
@@ -261,7 +262,7 @@ public final class LaminarBuffer extends Skill {
             }
 
             @Override
-            protected void onTierReached(AeromanipChargeTier tier) {
+            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
                 player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                         SoundSource.PLAYERS, 0.35f,
                         tier == AeromanipChargeTier.FULL ? 1.65f : 1.4f);
@@ -483,7 +484,7 @@ public final class LaminarBuffer extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.LAMINAR_BUFFER_START.get();
         }
     }
@@ -497,7 +498,7 @@ public final class LaminarBuffer extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.LAMINAR_BUFFER_STOP.get();
         }
     }

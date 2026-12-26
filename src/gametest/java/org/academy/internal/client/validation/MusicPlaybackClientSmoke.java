@@ -327,8 +327,11 @@ public final class MusicPlaybackClientSmoke {
                             "QQ online playback failed: " + status);
                     check(System.nanoTime() - stageStartedNanos < 65_000_000_000L,
                             "QQ online playback timed out: " + status);
-                    if (!playing(backend, qqPlaybackEntry.getId()) || backend.getCurrentTime() < 1f) return;
-                    check(backend.getCurrentMusicInfo().getProvider().equals("qq"), "unexpected playback provider");
+                    if (!backend.isPlaying()) return;
+                    var current = backend.getCurrentMusicInfo();
+                    if (current == null || !qqPlaybackEntry.getId().equals(current.getExternalId())
+                            || backend.getCurrentTime() < 1f) return;
+                    check(current.getProvider().equals("qq"), "unexpected playback provider");
                     check(backend.getPlaybackController() == PlaybackController.LOCAL,
                             "QQ search result did not start local playback");
                     click("return");
@@ -405,8 +408,9 @@ public final class MusicPlaybackClientSmoke {
     }
 
     private static boolean playing(MusicPlayerBackend backend, String id) {
-        return backend.isPlaying() && backend.getCurrentMusicInfo() != null
-                && id.equals(backend.getCurrentMusicInfo().getExternalId());
+        if (!backend.isPlaying()) return false;
+        var current = backend.getCurrentMusicInfo();
+        return current != null && id.equals(current.getExternalId());
     }
 
     private static boolean roomPlaying(MusicPlayerBackend backend) {

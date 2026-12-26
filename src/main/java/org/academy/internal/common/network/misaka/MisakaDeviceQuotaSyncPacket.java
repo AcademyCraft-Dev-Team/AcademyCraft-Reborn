@@ -7,6 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.internal.client.misaka.MisakaDeviceQuotaClient;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -88,7 +89,7 @@ public final class MisakaDeviceQuotaSyncPacket
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaDeviceQuotaSyncPacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaDeviceQuotaSyncPacket> getPacketType() {
         return PacketTypes.MISAKA_DEVICE_QUOTA_SYNC.get();
     }
 

@@ -120,6 +120,7 @@ public final class OreScanCache {
     }
 
     public void scan(Source source, long tick, long deadline, LongSupplier clock) {
+        if (anchor == null) throw new IllegalStateException("Call moveTo before scanning for ores");
         int steps = 0;
         // Reserve part of every tick for the outer sweep, even while walking.
         while (nearCursor < NEAR.size() && steps < 2048 && clock.getAsLong() < deadline) {

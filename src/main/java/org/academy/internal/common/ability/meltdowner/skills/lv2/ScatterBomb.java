@@ -44,6 +44,7 @@ import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -129,7 +130,7 @@ public final class ScatterBomb extends Skill {
         public static Config CONFIG = new Config();
         private static boolean charging;
         private static int chargeTicks;
-        private static InputSystem.InputType heldInputType;
+        private static InputSystem.@Nullable InputType heldInputType;
         private static int heldInput = -1;
 
         private Client() {

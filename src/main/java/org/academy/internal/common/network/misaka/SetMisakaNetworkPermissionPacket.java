@@ -7,6 +7,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -95,7 +96,7 @@ public final class SetMisakaNetworkPermissionPacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkPermissionPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkPermissionPacket> getPacketType() {
         return PacketTypes.SET_MISAKA_NETWORK_PERMISSION.get();
     }
 

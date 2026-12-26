@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -45,18 +46,33 @@ class WingFlightAnimationsTest {
     @Test
     void loadsTheCompleteAuthoredRigAndEveryFlightPhase() {
         assertEquals(9, rig.boneLookup().get().size());
-        assertEquals("body", rig.getBone("rightArm").orElseThrow().parent().name());
-        assertEquals("torso", rig.getBone("body").orElseThrow().parent().name());
-        assertEquals("legs", rig.getBone("ringhtLeg").orElseThrow().parent().name());
+        var armParent = rig.getBone("rightArm").orElseThrow().parent();
+        assertNotNull(armParent);
+        assertEquals("body", armParent.name());
+        var bodyParent = rig.getBone("body").orElseThrow().parent();
+        assertNotNull(bodyParent);
+        assertEquals("torso", bodyParent.name());
+        var legParent = rig.getBone("ringhtLeg").orElseThrow().parent();
+        assertNotNull(legParent);
+        assertEquals("legs", legParent.name());
         assertEquals(5, clips.animations().size());
         for (var phase : WingFlightAnimationTimeline.Phase.values()) {
             var name = WingFlightAnimations.clipName(phase);
             if (phase == WingFlightAnimationTimeline.Phase.IDLE) assertNull(name);
-            else assertNotNull(clips.getAnimation(name), phase.name());
+            else {
+                assertNotNull(name, phase.name());
+                assertNotNull(clips.getAnimation(name), phase.name());
+            }
         }
-        assertEquals(0.5, clips.getAnimation("startFlyingSlow").length(), EPSILON);
-        assertEquals(1.0, clips.getAnimation("startFlyingFast").length(), EPSILON);
-        assertEquals(0.5, clips.getAnimation("quitFlingFast").length(), EPSILON);
+        var slow = clips.getAnimation("startFlyingSlow");
+        assertNotNull(slow);
+        assertEquals(0.5, slow.length(), EPSILON);
+        var fast = clips.getAnimation("startFlyingFast");
+        assertNotNull(fast);
+        assertEquals(1.0, fast.length(), EPSILON);
+        var quit = clips.getAnimation("quitFlingFast");
+        assertNotNull(quit);
+        assertEquals(0.5, quit.length(), EPSILON);
     }
 
     @Test
@@ -141,7 +157,7 @@ class WingFlightAnimationsTest {
     }
 
     private static Map<String, BoneSnapshot> sample(String name, double seconds) {
-        return WingFlightAnimations.sample(rig, clips.getAnimation(name), seconds, new GeoRenderState.Impl());
+        return WingFlightAnimations.sample(rig, Objects.requireNonNull(clips.getAnimation(name)), seconds, new GeoRenderState.Impl());
     }
 
     private static JsonObject resource(String path) throws IOException {

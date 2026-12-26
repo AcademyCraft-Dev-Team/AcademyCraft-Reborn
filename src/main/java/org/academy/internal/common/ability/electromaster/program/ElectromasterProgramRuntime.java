@@ -10,6 +10,7 @@ import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -24,9 +25,9 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
         org.academy.api.common.ability.program.ProgramStructureOrientationRuntime,
         org.academy.api.common.ability.program.ProgramStructureGroupRuntime,
         org.academy.api.common.ability.program.ProgramStructureControlRuntime {
-    Object caster();
+    @NonNull Object caster();
 
-    Optional<Object> lookTarget();
+    @NonNull Optional<Object> lookTarget();
 
     ProgramActionTransaction.ProgramAction arcDischarge(
             Object entity,
@@ -107,7 +108,7 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
 
     /** Retains synchronous third-party runtimes while the server implementation provides receipts. */
     @Override
-    default Operation rotateOrientation(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
+    default @NonNull Operation rotateOrientation(@NonNull ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
         return Operation.fromLegacy(rotateStructure(control, pose).result());
     }
 

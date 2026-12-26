@@ -40,6 +40,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.BioelectricSurgeData;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.server.world.level.storage.SkillDataSerializer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -278,7 +279,7 @@ public final class BioelectricOperation extends Skill {
             target.setProficiency(Math.max(target.getProficiency(), legacy.getProficiency()));
         }
 
-        private static void syncModifier(AttributeInstance attribute, double amount, boolean enabled) {
+        private static void syncModifier(@Nullable AttributeInstance attribute, double amount, boolean enabled) {
             if (attribute == null) return;
             var current = attribute.getModifier(MODIFIER_ID);
             if (!enabled) {

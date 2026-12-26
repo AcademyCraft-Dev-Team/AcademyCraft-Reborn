@@ -58,14 +58,15 @@ public final class ChunkLeapTransition {
     }
 
     public static void render() {
-        if (!active()) return;
+        var target = destination;
+        if (target == null) return;
         var client = Minecraft.getInstance();
         var now = Util.getMillis();
         if (client.level == null || client.player == null || !withinWindow(startedAt, now, MAX_HOLD_MS + EXIT_MS)) {
             clear();
             return;
         }
-        boolean ready = !awaitingRespawn && !awaitingTerrain && destination.equals(client.level.dimension().identifier())
+        boolean ready = !awaitingRespawn && !awaitingTerrain && target.equals(client.level.dimension().identifier())
                 && !(client.gui.screen() instanceof ChunkLeapLoadingScreen)
                 && client.level.hasChunkAt(client.player.blockPosition());
         if (revealAt == Long.MIN_VALUE && (ready || now - startedAt >= MAX_HOLD_MS)) {

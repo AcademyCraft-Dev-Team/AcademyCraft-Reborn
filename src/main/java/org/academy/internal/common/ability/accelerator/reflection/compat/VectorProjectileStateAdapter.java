@@ -9,6 +9,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingPr
 import net.minecraft.world.phys.Vec3;
 import org.academy.mixin.common.AbstractArrowVectorAccessor;
 import org.academy.mixin.common.ShulkerBulletVectorAccessor;
+import org.jspecify.annotations.Nullable;
 
 public final class VectorProjectileStateAdapter {
     private VectorProjectileStateAdapter() {
@@ -20,7 +21,7 @@ public final class VectorProjectileStateAdapter {
     }
 
     public static void applyRedirect(Projectile projectile, Vec3 redirectedVelocity,
-                                     Entity previousOwner) {
+                                     @Nullable Entity previousOwner) {
         if (!resumeFlight(projectile, redirectedVelocity)) return;
 
         if (projectile instanceof ShulkerBullet bullet) {

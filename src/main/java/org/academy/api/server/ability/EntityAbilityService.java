@@ -15,6 +15,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.server.config.AbilityConfig;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 /** Server-thread API for non-player abilities. Player entry points keep their existing cost/event contract. */
@@ -24,7 +25,7 @@ public final class EntityAbilityService {
     private static final Map<LivingEntity, Map<Identifier, Running>> RUNNING = new IdentityHashMap<>();
     private record Running(AbilityExecutionHandle handle, String reservation, AbilityActorState state, boolean permanent) {}
     private static final AbilityActorProvider ATTACHED = new AbilityActorProvider() {
-        public AbilityActorState state(LivingEntity actor) {
+        public @Nullable AbilityActorState state(LivingEntity actor) {
             return actor.hasData(AttachmentTypes.ABILITY_ACTOR)
                     ? actor.getData(AttachmentTypes.ABILITY_ACTOR).orElse(null) : null;
         }

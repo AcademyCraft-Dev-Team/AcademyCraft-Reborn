@@ -3,11 +3,14 @@ package org.academy.internal.common.structure.upgrade.launch;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructureLifecycle;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTeleportedEvent;
+import org.academy.api.common.structure.StructureWorldAccess;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructurePathDamage;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -19,13 +22,13 @@ class KineticStructureFlightTest {
         var reference = new StructureRef(UUID.randomUUID(),Identifier.parse("minecraft:overworld"),Identifier.parse("academy:sublevel"),1);
         class Handle implements org.academy.api.common.structure.StructureHandle {
             long revision = 7; UUID runtime = UUID.randomUUID(); StructurePose currentPose = StructurePose.identity(Vec3.ZERO);
-            public StructureRef reference() { return reference; }
-            public org.academy.api.common.structure.StructureLifecycle lifecycle() { return org.academy.api.common.structure.StructureLifecycle.ACTIVE; }
-            public UUID runtimeId() { return runtime; }
+            public @NonNull StructureRef reference() { return reference; }
+            public @NonNull StructureLifecycle lifecycle() { return StructureLifecycle.ACTIVE; }
+            public @NonNull UUID runtimeId() { return runtime; }
             public long geometryRevision() { return revision; }
-            public StructurePose pose() { return currentPose; }
-            public void setPose(StructurePose value) { currentPose=value; }
-            public org.academy.api.common.structure.StructureWorldAccess world() { throw new AssertionError("witness must not read body contents or rebuild shapes"); }
+            public @NonNull StructurePose pose() { return currentPose; }
+            public void setPose(@NonNull StructurePose value) { currentPose=value; }
+            public @NonNull StructureWorldAccess world() { throw new AssertionError("witness must not read body contents or rebuild shapes"); }
         }
         var handle = new Handle();
         var witness = new StructurePathDamage.SourceWitness(reference,handle.runtime,7,handle.currentPose);

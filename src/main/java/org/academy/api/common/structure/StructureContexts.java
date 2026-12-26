@@ -1,5 +1,7 @@
 package org.academy.api.common.structure;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
@@ -9,7 +11,7 @@ import java.util.function.Function;
 /** Bounded, thread-local coordinate scopes that never move or mutate a real player. */
 public final class StructureContexts {
     public static final int MAX_DEPTH = 16;
-    private static final ThreadLocal<ArrayDeque<SpaceContext>> CONTEXTS = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable ArrayDeque<SpaceContext>> CONTEXTS = new ThreadLocal<>();
 
     private StructureContexts() {
     }

@@ -67,7 +67,7 @@ public final class ImaginaryDistrictExplosionGameTests {
         var templates = AttachmentTypes.IMAGINARY_DISTRICT_TEMPLATE_BLOCKS.get();
         var fragments = AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get();
         var oldTemplates = chunk.getExistingDataOrNull(templates);
-        var oldFragment = chunk.getExistingDataOrNull(fragments);
+        var oldFragment = chunk.getExistingData(fragments);
         var explosion = new ServerExplosion(level, null, null, null, Vec3.atCenterOf(template), 4.0F, false,
                 Explosion.BlockInteraction.DESTROY);
         var protectedBlocks = List.of(template, visible, pool, iron, field);
@@ -110,8 +110,7 @@ public final class ImaginaryDistrictExplosionGameTests {
         } finally {
             if (oldTemplates == null) chunk.removeData(templates);
             else chunk.setData(templates, oldTemplates);
-            if (oldFragment == null) chunk.removeData(fragments);
-            else chunk.setData(fragments, oldFragment);
+            oldFragment.ifPresentOrElse(fragment -> chunk.setData(fragments, fragment), () -> chunk.removeData(fragments));
         }
         helper.runAfterDelay(1, () -> {
             helper.assertTrue(level.destroyBlock(iron, false), "Temporary explosion protection leaked into the next tick");

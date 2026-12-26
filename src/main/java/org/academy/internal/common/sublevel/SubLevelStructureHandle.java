@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructureBlockData;
+import org.academy.api.common.structure.StructureBlockSummary;
 import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureLifecycle;
 import org.academy.api.common.structure.StructurePose;
@@ -14,8 +15,11 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureWriteResult;
 import org.academy.api.common.structure.StructureWorldAccess;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /** StructureHandle adapter for one plot-backed SubLevel activation. */
@@ -39,12 +43,12 @@ public final class SubLevelStructureHandle implements StructureHandle {
     }
 
     @Override
-    public StructureRef reference() {
+    public @NonNull StructureRef reference() {
         return reference;
     }
 
     @Override
-    public StructureLifecycle lifecycle() {
+    public @NonNull StructureLifecycle lifecycle() {
         if (!SubLevelActivationRegistry.matches(subLevel.id(), runtimeId, reference.generation())) {
             return StructureLifecycle.UNLOADED;
         }
@@ -56,7 +60,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
     }
 
     @Override
-    public UUID runtimeId() {
+    public @NonNull UUID runtimeId() {
         return runtimeId;
     }
 
@@ -66,13 +70,13 @@ public final class SubLevelStructureHandle implements StructureHandle {
     }
 
     @Override
-    public StructurePose pose() {
+    public @NonNull StructurePose pose() {
         requireActive();
         return subLevel.pose();
     }
 
     @Override
-    public void setPose(StructurePose pose) {
+    public void setPose(@NonNull StructurePose pose) {
         Objects.requireNonNull(pose, "pose");
         if (!SubLevelActivationRegistry.matches(subLevel.id(), runtimeId, reference.generation())) {
             throw new IllegalStateException("SubLevel handle belongs to an expired activation");
@@ -87,7 +91,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
     }
 
     @Override
-    public StructureWorldAccess world() {
+    public @NonNull StructureWorldAccess world() {
         return new Access(reference, runtimeId, subLevel, storage);
     }
 
@@ -106,7 +110,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
         }
 
         @Override
-        public StructureBlockData read(BlockPos localPosition) {
+        public @NonNull StructureBlockData read(@NonNull BlockPos localPosition) {
             requireBounds(localPosition);
             requireReady();
             var state = storage.blockState(subLevel.plot(), localPosition);
@@ -114,23 +118,23 @@ public final class SubLevelStructureHandle implements StructureHandle {
         }
 
         @Override
-        public java.util.Optional<org.academy.api.common.structure.StructureBlockSummary> summarize(int maximumCells) {
+        public @NonNull Optional<StructureBlockSummary> summarize(int maximumCells) {
             requireReady();
             var bounds = subLevel.localBounds();
             return org.academy.internal.common.structure.space.StructureBlockSummaries.scan(
                     BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                     BlockPos.containing(Math.ceil(bounds.maxX) - 1, Math.ceil(bounds.maxY) - 1, Math.ceil(bounds.maxZ) - 1),
                     maximumCells, local -> {
-                        if (!storage.resident(subLevel.plot(), local)) return java.util.Optional.empty();
+                        if (!storage.resident(subLevel.plot(), local)) return Optional.empty();
                         var world = storage.worldPosition(subLevel.plot(), local);
                         var chunk = storage.level().getChunkSource().getChunkNow(world.getX() >> 4, world.getZ() >> 4);
-                        return chunk == null ? java.util.Optional.empty() : java.util.Optional.of(chunk.getBlockState(world));
+                        return chunk == null ? Optional.empty() : Optional.of(chunk.getBlockState(world));
                     });
         }
 
         @Override
-        public StructureWriteResult compareAndSet(BlockPos localPosition, StructureBlockData expected,
-                                                  StructureBlockData replacement) {
+        public @NonNull StructureWriteResult compareAndSet(@NonNull BlockPos localPosition, @NonNull StructureBlockData expected,
+                                                  @NonNull StructureBlockData replacement) {
             var current = read(localPosition);
             if (storage.resident(subLevel.plot(), localPosition)
                     && org.academy.internal.common.structure.transaction.PayloadIsolation.denied(storage.level(), storage.worldPosition(subLevel.plot(), localPosition))) return StructureWriteResult.NOT_READY;
@@ -145,10 +149,11 @@ public final class SubLevelStructureHandle implements StructureHandle {
                 return StructureWriteResult.REJECTED;
             }
             try {
-                if (replacement.blockEntityData() != null) {
+                var blockEntityData = replacement.blockEntityData();
+                if (blockEntityData != null) {
                     var world = storage.worldPosition(subLevel.plot(), localPosition);
                     var loaded = BlockEntity.loadStatic(world, replacement.state(),
-                            replacement.blockEntityData(), storage.level().registryAccess());
+                            blockEntityData, storage.level().registryAccess());
                     if (loaded == null) {
                         restoreExpected(localPosition, expected);
                         return StructureWriteResult.REJECTED;
@@ -185,7 +190,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
             }
         }
 
-        private CompoundTag saveBlockEntity(BlockPos local) {
+        private @Nullable CompoundTag saveBlockEntity(BlockPos local) {
             var entity = storage.blockEntity(subLevel.plot(), local);
             return entity == null ? null : entity.saveWithFullMetadata(storage.level().registryAccess());
         }
@@ -193,14 +198,15 @@ public final class SubLevelStructureHandle implements StructureHandle {
         private void restoreExpected(BlockPos localPosition, StructureBlockData expected) {
             storage.setBlock(subLevel.plot(), localPosition, expected.state(), SubLevelCaptureService.TRANSACTION_FLAGS);
             var world = storage.worldPosition(subLevel.plot(), localPosition);
-            if (expected.blockEntityData() == null) {
+            var blockEntityData = expected.blockEntityData();
+            if (blockEntityData == null) {
                 if (storage.blockEntity(subLevel.plot(), localPosition) != null) {
                     storage.level().getChunkAt(world).removeBlockEntity(world);
                 }
                 return;
             }
             try {
-                var loaded = BlockEntity.loadStatic(world, expected.state(), expected.blockEntityData(),
+                var loaded = BlockEntity.loadStatic(world, expected.state(), blockEntityData,
                         storage.level().registryAccess());
                 if (loaded != null) {
                     storage.level().setBlockEntity(loaded);

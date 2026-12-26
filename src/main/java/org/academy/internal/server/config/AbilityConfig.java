@@ -5,6 +5,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -112,13 +113,13 @@ public class AbilityConfig {
     }
 
     /** Resolves a skill's settings, following the legacy-id rename for older server files. */
-    public SkillSettings skillSettings(String skillId) {
+    public @Nullable SkillSettings skillSettings(String skillId) {
         if (skillId == null) return null;
         var settings = findSkill(skillId);
         return settings != null ? settings : findSkill(LEGACY_SKILL_IDS.get(skillId));
     }
 
-    private SkillSettings findSkill(String skillId) {
+    private @Nullable SkillSettings findSkill(@Nullable String skillId) {
         if (skillId == null) return null;
         for (var group : skills.values()) {
             var settings = group.get(skillId);
@@ -173,7 +174,7 @@ public class AbilityConfig {
                 : CORE_CATEGORY_FALLBACK.getOrDefault(skillPath, UNCATEGORIZED);
     }
 
-    private static String categoryFromRegistry(String skillPath) {
+    private static @Nullable String categoryFromRegistry(String skillPath) {
         try {
             for (var skill : Registries.SKILLS) {
                 if (skill.getKey().getPath().equals(skillPath)) {

@@ -34,10 +34,11 @@ final class ProgramStoredBookCache {
         misses++;
         ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_MISS);
         var decoded = loader.get();
-        if (!decoded.valid()) {
+        var book = decoded.bookIfValid();
+        if (book == null) {
             bypass(); return decoded;
         }
-        long candidateWeight = entryWeight(encoded, decoded.book(), maxWeight);
+        long candidateWeight = entryWeight(encoded, book, maxWeight);
         if (candidateWeight > maxWeight) { bypass(); return decoded; }
         while (!entries.isEmpty() && (entries.size() >= maxEntries || weight + candidateWeight > maxWeight)) {
             var iterator = entries.entrySet().iterator();

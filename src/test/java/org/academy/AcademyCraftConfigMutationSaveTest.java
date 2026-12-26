@@ -2,6 +2,7 @@ package org.academy;
 
 import com.google.gson.JsonParser;
 import org.academy.api.common.gson.TypeHandler;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -43,12 +44,12 @@ class AcademyCraftConfigMutationSaveTest {
             private static final Action INSTANCE = new Action();
 
             @Override
-            public MutableConfig getDefault() {
+            public @NonNull MutableConfig getDefault() {
                 return new MutableConfig();
             }
 
             @Override
-            public Class<MutableConfig> getTypeClass() {
+            public @NonNull Class<MutableConfig> getTypeClass() {
                 return MutableConfig.class;
             }
         }

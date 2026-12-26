@@ -6,6 +6,7 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 import com.mojang.serialization.JsonOps;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -157,7 +158,7 @@ public final class ProgramCompiler {
         );
     }
 
-    private static <C> CompiledProgram.CompiledNode compileNode(
+    private static <C> CompiledProgram.@Nullable CompiledNode compileNode(
             ProgramNodeType<C> type,
             ProgramGraph.Node node
     ) {

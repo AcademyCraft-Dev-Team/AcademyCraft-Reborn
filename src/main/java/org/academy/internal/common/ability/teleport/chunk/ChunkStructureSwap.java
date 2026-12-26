@@ -12,6 +12,7 @@ import org.academy.internal.common.structure.teleport.LiveStructureTeleport;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.api.common.structure.StructureRef;
 import net.minecraft.core.BlockPos;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +80,7 @@ final class ChunkStructureSwap {
         return java.util.Map.copyOf(result);
     }
 
-    static void move(ServerLevel host, ServerPlayer actor, List<StructureTeleports.Request> moves,
+    static void move(ServerLevel host, @Nullable ServerPlayer actor, List<StructureTeleports.Request> moves,
                      java.util.Map<StructureRef, LiveStructureTeleport.CarriedTerrain> terrain) {
         if (moves.isEmpty()) return;
         if (actor == null || actor.level() != host) throw new IllegalArgumentException("Physical structure chunk actor unavailable");

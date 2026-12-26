@@ -6,6 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.misaka.MisakaEquipmentClient;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
@@ -63,7 +64,7 @@ public final class MisakaEquipmentStatePacket extends Packet<ClientPacketListene
     }
 
     @Override
-    public PacketType<ClientPacketListener, MisakaEquipmentStatePacket> getPacketType() {
+    public @NonNull PacketType<ClientPacketListener, MisakaEquipmentStatePacket> getPacketType() {
         return PacketTypes.MISAKA_EQUIPMENT_STATE.get();
     }
 

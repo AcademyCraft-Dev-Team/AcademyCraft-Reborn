@@ -23,6 +23,7 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.FACTOR;
 import static org.academy.api.common.ability.program.ProgramValueTypes.VECTOR;
@@ -63,7 +64,8 @@ public final class PrecisionDisplacementSmoke {
         var type = AcceleratorProgramNodeIds.DISPLACE_TARGET;
         var definition = AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
         @SuppressWarnings("unchecked")
-        var executor = (ProgramNodeExecutor<AcceleratorProgramNodeCatalog.DisplacementConfiguration>) definition.executors().find(type);
+        var executor = (ProgramNodeExecutor<AcceleratorProgramNodeCatalog.DisplacementConfiguration>)
+                Objects.requireNonNull(definition.executors().find(type));
         var configuration = new AcceleratorProgramNodeCatalog.DisplacementConfiguration(0);
         context.enterNode(1, type);
         executor.execute(context, configuration, inputs(new ProgramFactor.Entity(entity.getUUID())));

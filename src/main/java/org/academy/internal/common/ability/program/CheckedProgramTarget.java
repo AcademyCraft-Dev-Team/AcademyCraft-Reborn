@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.program.PrecisionTarget;
@@ -66,10 +67,15 @@ public final class CheckedProgramTarget implements PrecisionTarget {
         return new CheckedProgramTarget(player, projection.origin(), projection.requireEntity(player), projection, false);
     }
 
-    public static @Nullable PrecisionTarget guardShot(PrecisionTarget guard, net.minecraft.world.entity.projectile.Projectile shot) {
-        if (!guard.valid() || guard.entity() == null || guard.level() != shot.level()) return null;
-        var projection = ProgramProjection.targetAny(guard.caster(), guard.level(), guard.entity().position(), shot);
-        return projection == null ? null : projected(guard.caster(), projection);
+    public static @Nullable PrecisionTarget guardShot(PrecisionTarget guard, Projectile shot) {
+        if (!guard.valid()) return null;
+        var entity = guard.entity();
+        if (entity == null) return null;
+        var level = guard.level();
+        if (level != shot.level()) return null;
+        var caster = guard.caster();
+        var projection = ProgramProjection.targetAny(caster, level, entity.position(), shot);
+        return projection == null ? null : projected(caster, projection);
     }
 
     private static boolean local(ServerPlayer player, Vec3 point, boolean query) {

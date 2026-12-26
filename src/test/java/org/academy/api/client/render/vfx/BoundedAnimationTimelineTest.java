@@ -13,8 +13,12 @@ class BoundedAnimationTimelineTest {
         assertTrue(timeline.offer(1, "accepted long ago on server", 5000, .8, 0));
         timeline.advance(5000.4);
         assertEquals(0, timeline.started());
-        assertEquals(0, timeline.sample(5000.4).progress());
-        assertEquals(.5f, timeline.sample(5000.8).progress(), 1e-5f);
+        var started = timeline.sample(5000.4);
+        assertNotNull(started);
+        assertEquals(0, started.progress());
+        var halfway = timeline.sample(5000.8);
+        assertNotNull(halfway);
+        assertEquals(.5f, halfway.progress(), 1e-5f);
         assertNull(timeline.sample(5001.2));
     }
     @Test void jitteredFivePatternSequenceDoesNotRestartOrClipCurrentStroke() {
@@ -45,9 +49,15 @@ class BoundedAnimationTimelineTest {
         assertFalse(timeline.offer(1, "duplicate", .1, .8, 0));
         timeline.offer(2, "old pending", .1, .8, 0);
         timeline.offer(3, "newest", .2, .8, 0);
-        assertEquals("running", timeline.sample(.4).value());
-        assertEquals("newest", timeline.sample(.8).value());
-        assertEquals(0, timeline.sample(.8).progress());
+        var running = timeline.sample(.4);
+        assertNotNull(running);
+        assertEquals("running", running.value());
+        var newest = timeline.sample(.8);
+        assertNotNull(newest);
+        assertEquals("newest", newest.value());
+        var sameTime = timeline.sample(.8);
+        assertNotNull(sameTime);
+        assertEquals(0, sameTime.progress());
         assertEquals(1, timeline.coalesced()); assertEquals(1, timeline.duplicates());
         timeline.offer(4, "unseen", .9, .8, 0);
         assertNull(timeline.sample(3)); assertFalse(timeline.hasEvents());
@@ -74,14 +84,20 @@ class BoundedAnimationTimelineTest {
         var timeline = new BoundedAnimationTimeline<String>(0);
         timeline.offer(1, "old", 0, .8, 0); timeline.sample(0);
         timeline.offer(2, "latest", .7, .8, 0);
-        assertEquals("latest", timeline.sample(1.2).value());
-        assertEquals(0, timeline.sample(1.2).progress());
+        var latest = timeline.sample(1.2);
+        assertNotNull(latest);
+        assertEquals("latest", latest.value());
+        var repeated = timeline.sample(1.2);
+        assertNotNull(repeated);
+        assertEquals(0, repeated.progress());
     }
     @Test void trackingSnapshotStartsMidStrokeAndSequenceFloorRejectsHistory() {
         var timeline = new BoundedAnimationTimeline<String>(40);
         assertFalse(timeline.offer(40, "history", 0, .8, 0));
         assertTrue(timeline.offer(41, "snapshot", 2, .8, .5f));
-        assertEquals(.5f, timeline.sample(2.1).progress(), 1e-6f);
+        var snapshot = timeline.sample(2.1);
+        assertNotNull(snapshot);
+        assertEquals(.5f, snapshot.progress(), 1e-6f);
         assertNull(timeline.sample(2.5));
     }
 }

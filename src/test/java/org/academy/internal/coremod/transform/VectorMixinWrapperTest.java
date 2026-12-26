@@ -9,6 +9,7 @@ import org.objectweb.asm.tree.*;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -122,7 +123,7 @@ class VectorMixinWrapperTest {
 
     private static ClassNode sample() throws Exception {
         var node = new ClassNode();
-        try (var stream = Sample.class.getResourceAsStream("VectorMixinWrapperTest$Sample.class")) {
+        try (var stream = Objects.requireNonNull(Sample.class.getResourceAsStream("VectorMixinWrapperTest$Sample.class"))) {
             new ClassReader(stream).accept(node, 0);
         }
         node.nestHostClass = null;

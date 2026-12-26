@@ -192,7 +192,7 @@ public final class SatelliteEnergyService {
     }
 
     private record TowerSource(EnergyLaserTowerBlockEntity tower) implements WirelessUser {
-        public BlockPos getConnectedNodePosition() { return tower.getConnectedNodePosition(); }
+        public @Nullable BlockPos getConnectedNodePosition() { return tower.getConnectedNodePosition(); }
         public void setConnectedNodePosition(@Nullable BlockPos pos) { throw new UnsupportedOperationException(); }
         public int extractEnergy(int amount, boolean simulate) { return tower.extractSatelliteEnergy(amount, simulate); }
         public int receiveEnergy(int amount, boolean simulate) { return tower.receiveEnergy(amount, simulate); }
@@ -210,7 +210,7 @@ public final class SatelliteEnergyService {
             this.limit = limit;
         }
 
-        public BlockPos getConnectedNodePosition() { return source.getConnectedNodePosition(); }
+        public @Nullable BlockPos getConnectedNodePosition() { return source.getConnectedNodePosition(); }
         public void setConnectedNodePosition(@Nullable BlockPos pos) { throw new UnsupportedOperationException(); }
         public int extractEnergy(int amount, boolean simulate) {
             int extracted = source.extractEnergy(Math.min(Math.max(0, amount), limit - used), simulate);

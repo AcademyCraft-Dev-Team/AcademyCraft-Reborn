@@ -206,7 +206,6 @@ public class BallLightning extends Skill {
             private Vec3 roamTarget;
             private int strafeDir = 1;
 
-            private boolean hasTarget = false;
             @Nullable
             private Entity targetEntity = null;
 
@@ -278,18 +277,16 @@ public class BallLightning extends Skill {
             private void updateTarget() {
                 if (targetEntity != null && (targetEntity.isRemoved() || !targetEntity.isAlive()
                         || (targetEntity instanceof LivingEntity living && !isValidTarget(player, living)))) {
-                    hasTarget = false;
                     targetEntity = null;
                 }
 
-                if (!hasTarget && currentState != BehaviorState.START) {
+                if (targetEntity == null && currentState != BehaviorState.START) {
                     var searchRadius = Skills.BALL_LIGHTNING.get().scaledRange(player,
                             proficiencyMilestone >= 2 ? MAX_RADIUS * 1.2f : MAX_RADIUS);
                     var entities = MathUtil.getEntitiesInSphereByHP(level(), position, searchRadius,
                             e -> isValidTarget(player, e));
                     if (!entities.isEmpty()) {
                         targetEntity = entities.getFirst();
-                        hasTarget = true;
                     }
                 }
             }
@@ -306,7 +303,7 @@ public class BallLightning extends Skill {
                         stateTimer = 0;
                     }
                     case ROAMING -> {
-                        if (hasTarget) {
+                        if (targetEntity != null) {
                             currentState = BehaviorState.TRACK;
                         } else {
                             var rx = position.x + (MathUtil.RANDOM.nextDouble() - 0.5) * 40;
@@ -317,7 +314,7 @@ public class BallLightning extends Skill {
                         }
                     }
                     case TRACK -> {
-                        if (!hasTarget) {
+                        if (targetEntity == null) {
                             currentState = BehaviorState.ROAMING;
                             return;
                         }
@@ -329,7 +326,7 @@ public class BallLightning extends Skill {
                         }
                     }
                     case STAY, SLIDE, DASH -> {
-                        if (!hasTarget) {
+                        if (targetEntity == null) {
                             currentState = BehaviorState.ROAMING;
                         } else {
                             currentState = BehaviorState.TRACK;
@@ -366,7 +363,7 @@ public class BallLightning extends Skill {
                     }
                 }
 
-                if (hasTarget) {
+                if (targetEntity != null) {
                     var toTarget = targetEntity.getBoundingBox().getCenter().subtract(position);
 
                     switch (currentState) {

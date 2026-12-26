@@ -68,6 +68,10 @@ public final class BlockTransferRuntime {
         return prepare(actor, request, permission, Preparation.SELECTION);
     }
 
+    static BlockSpatialTransfers.Preview requireSelectionPreview(BlockSpatialTransfers.Result prepared) {
+        return Objects.requireNonNull(prepared.preview(), "Ready block selection requires a registered preview");
+    }
+
     public static BlockSpatialTransfers.Result prepareTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
                                                                   BiPredicate<ServerLevel, BlockPos> permission) {
         return prepare(actor, translation(actor, source, offset), permission, Preparation.TRANSLATION);
@@ -232,7 +236,7 @@ public final class BlockTransferRuntime {
         var prepared = prepare(actor, new BlockSpatialTransfers.Request(request.source(), request.positions(),
                 request.destination(), anchor, request.rotation()), permission);
         if (prepared.status() != Status.READY) return prepared;
-        var replacement = PLANS.get(prepared.preview().id());
+        var replacement = PLANS.get(requireSelectionPreview(prepared).id());
         boolean sameSource = replacement.cells.size() == previous.cells.size() && replacement.vacancies.equals(previous.vacancies);
         if (sameSource) {
             for (int index = 0; index < previous.cells.size(); index++) {

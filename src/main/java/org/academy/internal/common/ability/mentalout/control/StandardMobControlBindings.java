@@ -25,6 +25,7 @@ import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.Objects;
@@ -73,7 +74,7 @@ final class StandardMobControlBindings {
         }
     }
 
-    private static ResolvedDestination resolve(Mob mob, ControlDestination destination) {
+    private static @Nullable ResolvedDestination resolve(Mob mob, ControlDestination destination) {
         return switch (destination) {
             case ControlDestination.Entity entity -> {
                 var target = MentalControlRuntime.findLivingEntity(mob.level().getServer(), entity.uuid());
@@ -105,8 +106,8 @@ final class StandardMobControlBindings {
         private final UUID targetId;
         private final DestinationNavigator navigator;
         private final CommandedCombat combat;
-        private LivingEntity target;
-        private ResolvedDestination destination;
+        private @Nullable LivingEntity target;
+        private @Nullable ResolvedDestination destination;
 
         private ForceTargetBinding(Mob mob, UUID targetId) {
             this.mob = mob;
@@ -208,7 +209,7 @@ final class StandardMobControlBindings {
             lastObservedAttackTimestamp = mob.getLastHurtMobTimestamp();
         }
 
-        private boolean inAttackPosition(LivingEntity target) {
+        private boolean inAttackPosition(@Nullable LivingEntity target) {
             if (target == null || !hasClearAttackLine(target)) return false;
             if (mob instanceof RangedAttackMob && !rangedFallbackDisabled) {
                 return mob.distanceToSqr(target)
@@ -274,7 +275,7 @@ final class StandardMobControlBindings {
                     : FALLBACK_GRACE_TICKS);
         }
 
-        private void lookAt(LivingEntity target) {
+        private void lookAt(@Nullable LivingEntity target) {
             if (target == null || !target.isAlive() || target.isRemoved()) return;
             mob.setAggressive(true);
             mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
@@ -318,9 +319,9 @@ final class StandardMobControlBindings {
         private final ControlDestination destination;
         private final double arrivalRadiusSqr;
         private final DestinationNavigator navigator;
-        private ResolvedDestination target;
+        private @Nullable ResolvedDestination target;
         private boolean complete;
-        private ControlFailureReason failureReason;
+        private @Nullable ControlFailureReason failureReason;
         private int invalidDestinationTicks;
 
         private PathBinding(Mob mob, ControlDestination destination, double arrivalRadius) {
@@ -417,14 +418,14 @@ final class StandardMobControlBindings {
         private final Vec3 stationOffset;
         private final DestinationNavigator navigator;
         private final CommandedCombat combat;
-        private LivingEntity threat;
-        private ResolvedDestination desired;
-        private Vec3 stationOrigin;
-        private Vec3 alternateStation;
-        private GroupControlNavigation.Search stationSearch;
+        private @Nullable LivingEntity threat;
+        private @Nullable ResolvedDestination desired;
+        private @Nullable Vec3 stationOrigin;
+        private @Nullable Vec3 alternateStation;
+        private GroupControlNavigation.@Nullable Search stationSearch;
         private boolean stationRetry;
         private boolean complete;
-        private ControlFailureReason failureReason;
+        private @Nullable ControlFailureReason failureReason;
         private int scanTicker = SCAN_INTERVAL_TICKS;
 
         private GuardBinding(
@@ -550,7 +551,7 @@ final class StandardMobControlBindings {
             }
         }
 
-        private LivingEntity findThreat(ResolvedDestination anchor) {
+        private @Nullable LivingEntity findThreat(ResolvedDestination anchor) {
             var point = anchor.position();
             var bounds = attackArea.map(ControlDirective.Guard.AttackArea::bounds)
                     .orElseGet(() -> new AABB(point, point).inflate(detectionRadius));
@@ -608,7 +609,7 @@ final class StandardMobControlBindings {
             return hostile;
         }
 
-        private boolean isProtected(LivingEntity entity, LivingEntity anchorEntity) {
+        private boolean isProtected(@Nullable LivingEntity entity, @Nullable LivingEntity anchorEntity) {
             return entity != null && (entity == anchorEntity || entity == controller || isControllerAlly(entity));
         }
 
@@ -676,7 +677,7 @@ final class StandardMobControlBindings {
         }
     }
 
-    private record ResolvedDestination(Vec3 position, LivingEntity entity) {
+    private record ResolvedDestination(Vec3 position, @Nullable LivingEntity entity) {
         private BlockPos blockPosition() {
             return BlockPos.containing(position);
         }
@@ -695,10 +696,10 @@ final class StandardMobControlBindings {
         private final Mob mob;
         private final int reachRange;
         private final double arrivalRadiusSqr;
-        private BlockPos requestedTarget;
-        private UUID requestedEntity;
-        private Path activePath;
-        private GroupControlNavigation.Search pathSearch;
+        private @Nullable BlockPos requestedTarget;
+        private @Nullable UUID requestedEntity;
+        private @Nullable Path activePath;
+        private GroupControlNavigation.@Nullable Search pathSearch;
         private long deferredAt = Long.MIN_VALUE;
         private int pathFailures;
         private long nextPathAttemptTime;
@@ -708,7 +709,7 @@ final class StandardMobControlBindings {
         private long lastProgressTime;
         private double bestDistanceSqr = Double.MAX_VALUE;
         private double lastDirectDistanceSqr = Double.NaN;
-        private Vec3 lastDirectPosition;
+        private @Nullable Vec3 lastDirectPosition;
         private boolean directApproach;
 
         private DestinationNavigator(Mob mob, double arrivalRadius) {

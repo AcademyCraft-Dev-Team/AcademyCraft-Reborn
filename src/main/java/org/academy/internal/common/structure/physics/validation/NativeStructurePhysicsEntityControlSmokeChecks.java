@@ -168,7 +168,9 @@ final class NativeStructurePhysicsEntityControlSmokeChecks implements AutoClosea
     private void verifyRejectedActorsAndUnboundLease() {
         var absent = EntityTypes.ARMOR_STAND.create(host, EntitySpawnReason.COMMAND);
         require(absent != null, "Cannot construct absent actor fixture");
-        var foreign = EntityTypes.ARMOR_STAND.create(server.getLevel(Level.NETHER), EntitySpawnReason.COMMAND);
+        var nether = server.getLevel(Level.NETHER);
+        if (nether == null) throw new IllegalStateException("Missing Nether for wrong-host fixture");
+        var foreign = EntityTypes.ARMOR_STAND.create(nether, EntitySpawnReason.COMMAND);
         require(foreign != null, "Cannot construct wrong-host fixture");
         var dead = npc(); dead.setHealth(0);
         rejectArgument(() -> region.acquireEntityControl(handle.reference(), absent, UUID.randomUUID(), zeroForce(), 8));

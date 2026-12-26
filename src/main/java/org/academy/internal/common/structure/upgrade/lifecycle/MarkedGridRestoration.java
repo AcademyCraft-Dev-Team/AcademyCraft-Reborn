@@ -34,6 +34,7 @@ import org.academy.internal.common.structure.upgrade.control.StructureRestSuppor
 import org.academy.internal.common.sublevel.SubLevelCaptureService;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.sublevel.TargetedChunkDurability;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
@@ -269,16 +270,29 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 .flatMap(record -> record.cells().getFirst().payload().getCompound("source_evidence").stream()).toList();
     }
 
-    @Override
-    public StructureOperation.Result<Progress> status(ServerLevel host, RestorationActor actor, UUID operationId) {
+    private record Receipt(Registry registry, StructureTransactionJournal.Record record) {}
+
+    private static @Nullable Receipt receipt(ServerLevel host, RestorationActor actor, UUID operationId) {
         requireThread(host);
         var registry = registry(host.getServer());
-        var record = registry == null ? null : registry.records.get(operationId);
+        if (registry == null) return null;
+        var record = registry.records.get(operationId);
         if (record == null || !actor.policyId().equals(POLICY_ID) || actor.ownerId().isEmpty()
                 || !record.hostDimension().equals(host.dimension().identifier())
                 || !actor.ownerId().get().toString().equals(record.cells().getFirst().payload().getString("owner").orElse(""))) {
-            return failure(StructureOperation.Status.DENIED, "restoration_receipt_unavailable");
+            return null;
         }
+        return new Receipt(registry, record);
+    }
+
+    @Override
+    public StructureOperation.Result<Progress> status(ServerLevel host, RestorationActor actor, UUID operationId) {
+        return status(receipt(host, actor, operationId));
+    }
+
+    private static StructureOperation.Result<Progress> status(@Nullable Receipt receipt) {
+        if (receipt == null) return failure(StructureOperation.Status.DENIED, "restoration_receipt_unavailable");
+        var record = receipt.record;
         return record.stage() == StructureTransactionJournal.Stage.PUBLISHED
                 ? progress(record, Phase.RESTORED, StructureOperation.Status.COMPLETED, "restored")
                 : progress(record, Phase.RECOVERY_REQUIRED, StructureOperation.Status.RUNNING, "restoration_recovery_required");
@@ -286,10 +300,12 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
 
     @Override
     public StructureOperation.Result<Progress> cancel(Access access, UUID operationId) {
-        var status = status(access.host(), access.actor(), operationId);
-        if (status.value().isEmpty() || !sameStructure(status.value().get().reference(), access.reference())) return status;
-        var registry = registry(access.host().getServer());
-        var record = registry.records.get(operationId);
+        var receipt = receipt(access.host(), access.actor(), operationId);
+        var status = status(receipt);
+        if (receipt == null || status.value().isEmpty()
+                || !sameStructure(status.value().get().reference(), access.reference())) return status;
+        var registry = receipt.registry;
+        var record = receipt.record;
         if (record.stage().compareTo(StructureTransactionJournal.Stage.COMMIT_DECIDED) >= 0) {
             return failure(StructureOperation.Status.CONFLICT, "restoration_commit_cannot_cancel");
         }
@@ -511,15 +527,17 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         return progress(published, Phase.RESTORED, StructureOperation.Status.COMPLETED, "restored");
     }
 
-    private static StructureTransactionJournal.Record record(Access access, StructureProvenance.@org.jspecify.annotations.Nullable Metadata metadata, Plan plan, CompoundTag sourceEvidence) {
+    private static StructureTransactionJournal.Record record(Access access, StructureProvenance.@Nullable Metadata metadata, Plan plan, CompoundTag sourceEvidence) {
         var cells = new ArrayList<StructureTransactionJournal.Cell>();
         for (var cell : plan.cells()) {
             var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, access.host().registryAccess());
             output.store("source_state", BlockState.CODEC, cell.sourceData().state());
             output.store("state", BlockState.CODEC, cell.placed());
             var payload = output.buildResult();
-            if (cell.sourceData().blockEntityData() != null) payload.put("source_block_entity", cell.sourceData().blockEntityData());
-            if (cell.placedData().blockEntityData() != null) payload.put("block_entity", cell.placedData().blockEntityData());
+            var sourceData = cell.sourceData().blockEntityData();
+            if (sourceData != null) payload.put("source_block_entity", sourceData);
+            var placedData = cell.placedData().blockEntityData();
+            if (placedData != null) payload.put("block_entity", placedData);
             payload.putInt("local_x", cell.local().getX()); payload.putInt("local_y", cell.local().getY()); payload.putInt("local_z", cell.local().getZ());
             access.actor().ownerId().ifPresent(owner -> payload.putString("owner", owner.toString()));
             if (metadata != null) payload.putString("creation_operation", metadata.creationOperationId().toString());

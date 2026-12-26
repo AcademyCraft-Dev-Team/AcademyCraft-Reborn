@@ -75,6 +75,7 @@ class MiningWorkPlanTest {
         plan.refresh(0, true, pos -> MiningWorkPlan.Eligibility.ELIGIBLE);
         var first = UUID.randomUUID();
         var pos = plan.claim(first, Vec3.ZERO, 0, ignored -> true);
+        assertNotNull(pos);
         plan.release(first);
         assertFalse(plan.owns(first, pos));
         var next = UUID.randomUUID();
@@ -90,7 +91,9 @@ class MiningWorkPlanTest {
         var plan = plan();
         plan.refresh(0, true, pos -> MiningWorkPlan.Eligibility.ELIGIBLE);
         var first = plan.claim(UUID.randomUUID(), Vec3.ZERO, 0, pos -> true);
+        assertNotNull(first);
         var second = plan.claim(UUID.randomUUID(), Vec3.ZERO, 0, pos -> true);
+        assertNotNull(second);
         assertEquals(2, first.getY());
         assertEquals(2, second.getY());
         assertNotEquals(first, second);
@@ -102,6 +105,7 @@ class MiningWorkPlanTest {
         plan.refresh(0, true, pos -> MiningWorkPlan.Eligibility.ELIGIBLE);
         var owner = UUID.randomUUID();
         var blocked = plan.claim(owner, Vec3.ZERO, 0, pos -> true);
+        assertNotNull(blocked);
         plan.block(blocked, "tool", 100);
         assertNotEquals(blocked, plan.claim(owner, Vec3.ZERO, 1, pos -> true));
         assertEquals(1, plan.progress().blocked());

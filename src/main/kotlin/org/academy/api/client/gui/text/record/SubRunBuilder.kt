@@ -14,11 +14,13 @@ object SubRunBuilder {
         contentScale: Float, deviceScale: Float, guiScale: Float,
         revealCodeUnits: Int = Int.MAX_VALUE,
         fadeViewportLeft: Float = 0f, fadeViewportWidth: Float = 0f,
-        fadeLength: Float = 0f, fadeLeftStrength: Float = 0f, fadeRightStrength: Float = 0f
+        fadeLength: Float = 0f, fadeLeftStrength: Float = 0f, fadeRightStrength: Float = 0f,
+        bitmapOriginX: Double = 0.0, bitmapOriginY: Double = 0.0
     ): MutableList<GlyphRunDrawCommand> {
         val deviceGlyphs = GlyphExpander.layout(
             blob, fontSize, contentScale, deviceScale, guiScale, revealCodeUnits,
-            fadeViewportLeft, fadeViewportWidth, fadeLength, fadeLeftStrength, fadeRightStrength
+            fadeViewportLeft, fadeViewportWidth, fadeLength, fadeLeftStrength, fadeRightStrength,
+            bitmapOriginX, bitmapOriginY
         )
 
         val groups = LinkedHashMap<RunKey, MutableList<GlyphQuad>>()

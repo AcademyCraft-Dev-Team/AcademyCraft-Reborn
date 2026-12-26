@@ -3,6 +3,7 @@ package org.academy.internal.common.structure.physics;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructureMotionState;
 import org.academy.api.common.structure.StructurePhysicsRegionInfo;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -22,6 +23,14 @@ class NativeStructurePhysicsRegionsTest {
     private static final AABB SECOND_BOUNDS = new AABB(25, 64, 0, 49, 88, 24);
 
     @Test
+    void parkedMemberNeedsAPublishedPoseToRebind() {
+        assertTrue(NativeStructurePhysics.rebindPose(null, null).isEmpty());
+        var pose = StructurePose.identity(new Vec3(8, 70, 8));
+        var published = new StructureMotionState(pose, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 1, false, 0, 0);
+        assertSame(pose, NativeStructurePhysics.rebindPose(published, null).orElseThrow());
+    }
+
+    @Test
     void groupsInterleavedMembersByStableIdentityIncludingInactiveFailedCheckpoints() {
         var active = entry(1, FIRST, FIRST_BOUNDS, true, true);
         var other = entry(2, SECOND, SECOND_BOUNDS, false, true);
@@ -34,8 +43,17 @@ class NativeStructurePhysicsRegionsTest {
         assertEquals(List.of(expectedSecond, expectedFirst),
                 NativeStructurePhysics.describeSaved(List.of(other, inactiveFailed, active)));
         assertThrows(UnsupportedOperationException.class, descriptions::clear);
-        assertTrue(active.physicsAttachment().resumeAllowed());
+        assertTrue(active.requirePhysicsAttachment().resumeAllowed());
         assertFalse(inactiveFailed.active());
+    }
+
+    @Test
+    void detachedEntriesRemainValidButCannotStandInForSavedMembers() {
+        var attached = entry(1, FIRST, FIRST_BOUNDS, true, true);
+        var detached = attached.withPhysicsAttachment(null);
+        assertNull(detached.physicsAttachment());
+        assertThrows(NullPointerException.class, () -> NativeStructurePhysics.describeSaved(List.of(attached, detached)));
+        assertSame(attached.physicsAttachment(), attached.requirePhysicsAttachment());
     }
 
     @Test

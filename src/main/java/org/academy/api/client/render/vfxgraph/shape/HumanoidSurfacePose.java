@@ -8,6 +8,7 @@ import org.academy.internal.client.animation.JointBendField;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,7 +25,7 @@ public final class HumanoidSurfacePose {
         POSES.clear();
     }
 
-    public static Matrix4f[] get(int entityId) {
+    public static Matrix4f @Nullable [] get(int entityId) {
         return POSES.get(entityId);
     }
 

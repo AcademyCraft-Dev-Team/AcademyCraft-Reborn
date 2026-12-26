@@ -22,7 +22,7 @@ class NativeStructurePhysicsAttachmentTest {
         assertEquals(BOUNDS, blocked.bounds());
         assertEquals(REGION_ID, blocked.regionId());
         assertSame(motion, blocked.motion());
-        assertTrue(blocked.motion().sleeping());
+        assertTrue(motion.sleeping());
         assertFalse(blocked.resumeAllowed());
         assertTrue(attachment.resumeAllowed());
         assertNull(new NativeStructurePhysicsAttachment(REGION_ID, BOUNDS, null, true).motion());

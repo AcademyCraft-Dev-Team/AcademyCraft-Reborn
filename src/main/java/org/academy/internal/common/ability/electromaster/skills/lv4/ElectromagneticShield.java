@@ -46,6 +46,7 @@ import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.ElectromagneticShieldData;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -307,7 +308,7 @@ public final class ElectromagneticShield extends Skill {
             Server.setStoredDamage(player, coolStoredDamage(data.getAbsorbedDamage(), cooling));
         }
 
-        private static void triggerOverloadPulse(ServerPlayer player, Entity attacker) {
+        private static void triggerOverloadPulse(ServerPlayer player, @Nullable Entity attacker) {
             var skill = Skills.ELECTROMAGNETIC_SHIELD.get();
             var now = player.level().getGameTime();
             if (TimedSkillEffectRuntime.get(player.getUUID(), player.getUUID(), skill,

@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayDeque;
@@ -93,8 +94,8 @@ public final class ChunkMapViewService {
     /** One player's current map view. */
     private static final class ViewSession {
         private final UUID player;
-        private ResourceKey<Level> dimension;
-        private ChunkLeapRegion region;
+        private @Nullable ResourceKey<Level> dimension;
+        private @Nullable ChunkLeapRegion region;
         private int epoch;
         private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
         /** Chunks not sampled yet. */
@@ -238,7 +239,7 @@ public final class ChunkMapViewService {
         }
     }
 
-    private static ChunkLeapRegion intersect(ChunkLeapRegion a, ChunkLeapRegion b) {
+    private static @Nullable ChunkLeapRegion intersect(ChunkLeapRegion a, ChunkLeapRegion b) {
         if (!a.dimension().equals(b.dimension())) return null;
         var minX = Math.max(a.minChunkX(), b.minChunkX());
         var minZ = Math.max(a.minChunkZ(), b.minChunkZ());
@@ -276,7 +277,7 @@ public final class ChunkMapViewService {
             var level = server.getLevel(session.dimension);
             if (level == null) continue;
             retryAwaiting(session, level, tick);
-            rasterise(player, session, level, tick);
+            rasterise(player, session, level, session.dimension, tick);
             maybeSendEntities(player, session, level, tick);
         }
     }
@@ -305,12 +306,13 @@ public final class ChunkMapViewService {
         }
     }
 
-    private static void rasterise(ServerPlayer player, ViewSession session, ServerLevel level, long tick) {
+    private static void rasterise(ServerPlayer player, ViewSession session, ServerLevel level,
+                                  ResourceKey<Level> dimension, long tick) {
         if (session.pending.isEmpty()) {
             // Report status only when the whole rectangle has been resolved (loaded or abandoned).
             if (session.awaiting.isEmpty() && tick - session.lastStatusTick >= 10) {
                 session.lastStatusTick = tick;
-                sendViewStatus(player, session, level);
+                sendViewStatus(player, session, level, dimension);
             }
             return;
         }
@@ -334,7 +336,7 @@ public final class ChunkMapViewService {
         }
         if (!tiles.isEmpty()) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.TilesPacket(
-                    session.dimension.identifier().toString(), session.epoch, tiles));
+                    dimension.identifier().toString(), session.epoch, tiles));
         }
     }
 
@@ -441,7 +443,8 @@ public final class ChunkMapViewService {
         return -1;
     }
 
-    private static void sendViewStatus(ServerPlayer player, ViewSession session, ServerLevel level) {
+    private static void sendViewStatus(ServerPlayer player, ViewSession session, ServerLevel level,
+                                       ResourceKey<Level> dimension) {
         var region = session.region;
         if (region == null) return;
         var total = 0;
@@ -453,7 +456,7 @@ public final class ChunkMapViewService {
             }
         }
         MisakaNetworkServer.send(player, new ChunkLeapPackets.ViewStatusPacket(
-                session.dimension.identifier().toString(), loaded, total));
+                dimension.identifier().toString(), loaded, total));
     }
 
     // ---------------------------------------------------------------- lifecycle

@@ -39,7 +39,8 @@ public final class ProgramSpacePolicy {
     private static void install(Identifier id, Predicate<ServerPlayer> canProject,
                                 Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch,
                                 @Nullable Predicate<ServerPlayer> hasCrossed) {
-        if (policy != null) throw new IllegalStateException("Program space authority already registered: " + policy.id);
+        var authority = policy;
+        if (authority != null) throw new IllegalStateException("Program space authority already registered: " + authority.id);
         policy = new Policy(Objects.requireNonNull(id), Objects.requireNonNull(canProject),
                 Objects.requireNonNull(deepDamage), Objects.requireNonNull(epoch), hasCrossed);
     }

@@ -67,7 +67,9 @@ class ProgramNodeExtensionIndexTest {
         assertEquals(64, left.fingerprint().length());
         assertEquals(FIRST, left.registrations().getFirst().id());
         assertNotNull(left.find(SECOND));
-        assertEquals("first", left.find(FIRST).editorMetadata()
+        var registration = left.find(FIRST);
+        assertNotNull(registration);
+        assertEquals("first", registration.editorMetadata()
                 .defaultConfiguration().getAsJsonObject().get("value").getAsString());
     }
 
@@ -90,22 +92,27 @@ class ProgramNodeExtensionIndexTest {
                 .add(FIRST, old, metadata.defaultConfiguration(), ProgramEditorNodeCatalog.Group.TARGET,
                         metadata.translationKey(), metadata.portTranslationPrefix(), metadata).build();
         var trigger = catalog.entry(CommonProgramNodeIds.TRIGGER_LOOP);
+        assertNotNull(trigger);
         var graph = new ProgramGraph(List.of(
                 new ProgramGraph.Node(1, trigger.id(), trigger.type().schemaVersion(), trigger.defaultConfiguration()),
                 new ProgramGraph.Node(7, FIRST, 1, metadata.defaultConfiguration())), List.of());
         var document = new ProgramEditorDocument(new AbilityProgram(1, UUID.randomUUID(), "legacy", CATEGORY,
                 graph, ProgramEditorLayout.EMPTY), catalog, Set.of());
         assertEquals(graph, document.program().graph());
-        assertFalse(catalog.entry(FIRST).visible());
-        assertEquals(ProgramEditorNodeCatalog.PresentationStatus.RETIRED, catalog.entry(FIRST).presentationStatus());
-        assertEquals(ProgramDiagnosticCode.MIGRATION_REQUIRED, document.addNode(FIRST, 0, 0).diagnostic().code());
+        var retired = catalog.entry(FIRST);
+        assertNotNull(retired);
+        assertFalse(retired.visible());
+        assertEquals(ProgramEditorNodeCatalog.PresentationStatus.RETIRED, retired.presentationStatus());
+        var diagnostic = document.addNode(FIRST, 0, 0).diagnostic();
+        assertNotNull(diagnostic);
+        assertEquals(ProgramDiagnosticCode.MIGRATION_REQUIRED, diagnostic.code());
         var compiled = ProgramCompiler.compile(graph,
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), catalog);
         assertNull(compiled.program());
         assertEquals(List.of(ProgramDiagnostic.node(ProgramDiagnosticCode.MIGRATION_REQUIRED, 7)),
                 compiled.diagnostics());
         assertEquals(compiled.diagnostics(), document.validation().diagnostics());
-        assertTrue(document.removeNode(7).document().validation().valid());
+        assertTrue(document.removeNode(7).orElseThrow().validation().valid());
         assertNotEquals(ProgramNodeExtensionIndex.build(CATEGORY, Map.of(FIRST, old)).fingerprint(),
                 ProgramNodeExtensionIndex.build(CATEGORY, Map.of(FIRST, new FixtureExtension("sample"))).fingerprint());
     }

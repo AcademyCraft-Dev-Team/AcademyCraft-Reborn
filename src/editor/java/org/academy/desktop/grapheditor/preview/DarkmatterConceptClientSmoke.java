@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -233,8 +232,9 @@ public final class DarkmatterConceptClientSmoke {
         }
         if (ticks == 340) server(p -> {
             resetTarget(p, new Vec3(0, 81, 189));
-            walkingId = summon(p, 0, 0, 0, 1, new Vec3(0, 81, 184));
-            walkingStart = p.level().getEntity(walkingId).position();
+            var walker = summon(p, 0, 0, 0, 1, new Vec3(0, 81, 184));
+            walkingId = walker.getUUID();
+            walkingStart = walker.position();
         });
         if (ticks == 344) captureGraph("darkmatter_creation_summon", "08_creation_walk_gather");
         if (ticks == 357) { requireCreature(walkingId, 0, 0); capture("08_creation_walk"); }
@@ -246,7 +246,7 @@ public final class DarkmatterConceptClientSmoke {
         if (ticks == 368) { requireCreature(walkingId, 0, 0); capture("08_creation_walk_close"); }
         if (ticks == 375) server(p -> DarkmatterCreation.Server.discardProgramCreated(p, walkingId));
         if (ticks == 378) capture("08_creation_walk_disassemble");
-        if (ticks == 385) server(p -> flyingId = summon(p, 1, 1, 1, 2, new Vec3(0, 82, 184)));
+        if (ticks == 385) server(p -> flyingId = summon(p, 1, 1, 1, 2, new Vec3(0, 82, 184)).getUUID());
         if (ticks == 389) captureGraph("darkmatter_creation_summon", "08_creation_fly_gather");
         if (ticks == 402) { requireCreature(flyingId, 1, 1); capture("08_creation_fly"); }
         if (ticks >= 406 && ticks <= 410 && ticks % 2 == 0) server(p -> focusBeetle(p, flyingId));
@@ -274,8 +274,8 @@ public final class DarkmatterConceptClientSmoke {
         if (ticks == 430) server(p -> {
             resetTarget(p, new Vec3(0, 82, 189));
             // Run the actual program summon, then arrange the successful entity in the water fixture.
-            swimmingId = summon(p, 2, 2, 2, 3, new Vec3(6, 81, 185));
-            var swimmer = (DarkmatterBeetle) p.level().getEntity(swimmingId);
+            var swimmer = summon(p, 2, 2, 2, 3, new Vec3(6, 81, 185));
+            swimmingId = swimmer.getUUID();
             System.out.println(PREFIX + "Successful swimming blueprint initially spawned at " + swimmer.position());
             swimmer.setPos(0, 82, 185);
             swimmer.setDeltaMovement(Vec3.ZERO);
@@ -352,7 +352,8 @@ public final class DarkmatterConceptClientSmoke {
         for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(80))) old.discard();
         var cow = new Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
         cow.setPos(0, 81, 178); cow.setNoAi(true); cow.setNoGravity(true);
-        cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000); cow.setHealth(1000);
+        SmokeClient.setMaxHealth(cow, 1000);
+        cow.setHealth(1000);
         p.level().addFreshEntity(cow); target = cow;
         command(p, "time set noon"); command(p, "weather clear");
         ready = true;
@@ -374,7 +375,7 @@ public final class DarkmatterConceptClientSmoke {
                 + " wantedY=" + creature.getMoveControl().getWantedY());
     }
 
-    private static UUID summon(ServerPlayer p, int head, int torso, int limbs, int additional, Vec3 at) {
+    private static DarkmatterBeetle summon(ServerPlayer p, int head, int torso, int limbs, int additional, Vec3 at) {
         refill(p, 100);
         var heads = List.of(DarkmatterCreatureRegistries.HEAD_JAW, DarkmatterCreatureRegistries.HEAD_CANNON, DarkmatterCreatureRegistries.HEAD_HOMING);
         var torsos = List.of(DarkmatterCreatureRegistries.TORSO_WALK, DarkmatterCreatureRegistries.TORSO_FLY, DarkmatterCreatureRegistries.TORSO_SWIM);
@@ -389,10 +390,11 @@ public final class DarkmatterConceptClientSmoke {
         });
         p.setLastHurtMob(target);
         var id = DarkmatterCreation.Server.tryProgramCreate(p, at, 16, 0).orElseThrow(() -> new IllegalStateException("Real summon rejected"));
-        require(p.level().getEntity(id) instanceof DarkmatterBeetle, "Real summon creates the registered beetle entity");
+        var creature = p.level().getEntity(id);
+        require(creature instanceof DarkmatterBeetle, "Real summon creates the registered beetle entity");
         // Remove only the fixture nameplate so a crosshair pick cannot obscure the model close view.
-        p.level().getEntity(id).setCustomName(null);
-        return id;
+        creature.setCustomName(null);
+        return (DarkmatterBeetle) creature;
     }
 
     private static void requireCreature(UUID id, int torso, int limbs) {
@@ -403,8 +405,9 @@ public final class DarkmatterConceptClientSmoke {
     }
 
     private static DarkmatterBeetle clientCreature(UUID id) {
-        var mc = Minecraft.getInstance();
-        for (var entity : mc.level.entitiesForRendering()) if (entity instanceof DarkmatterBeetle beetle && beetle.getUUID().equals(id)) return beetle;
+        for (var entity : SmokeClient.getLevel().entitiesForRendering()) {
+            if (entity instanceof DarkmatterBeetle beetle && beetle.getUUID().equals(id)) return beetle;
+        }
         throw new IllegalStateException("Tracked beetle is missing: " + id);
     }
 
@@ -462,11 +465,7 @@ public final class DarkmatterConceptClientSmoke {
     }
 
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(task, error -> serverFailure = error);
     }
 
     private static void captureGraph(String key, String name) {

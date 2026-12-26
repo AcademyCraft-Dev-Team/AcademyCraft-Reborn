@@ -20,6 +20,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +41,7 @@ public final class ImpressionRidingManager {
     private static final double MAX_PENDING_DISTANCE_SQUARED = 36.0;
     private static final Map<UUID, RideSession> BY_RIDER = new HashMap<>();
     private static final Map<UUID, RideSession> BY_MOUNT = new HashMap<>();
-    private static final ThreadLocal<MountAttempt> MOUNT_ATTEMPT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable MountAttempt> MOUNT_ATTEMPT = new ThreadLocal<>();
 
     private ImpressionRidingManager() {
     }
@@ -382,7 +383,7 @@ public final class ImpressionRidingManager {
         private final ServerPlayer rider;
         private final LivingEntity mount;
         private final long releaseShiftDeadline;
-        private ControlHandle handle;
+        private @Nullable ControlHandle handle;
         private Vec3 lastGoodPosition;
         private boolean active;
         private boolean closed;

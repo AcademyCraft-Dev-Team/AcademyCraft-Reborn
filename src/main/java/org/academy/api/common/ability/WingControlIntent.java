@@ -2,6 +2,7 @@ package org.academy.api.common.ability;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import org.jspecify.annotations.Nullable;
 
 /** Held flight input. Sequence/activation validation belongs to the owning server session. */
 public record WingControlIntent(int buttons, float yaw, float pitch, float remainingMomentum) {
@@ -36,7 +37,7 @@ public record WingControlIntent(int buttons, float yaw, float pitch, float remai
 
     /** Change-driven client sender with a real-time heartbeat (nanosecond timestamps) and wrap-safe heading comparison. */
     public static final class Sender {
-        private WingControlIntent previous;
+        private @Nullable WingControlIntent previous;
         private long lastNanos;
         public boolean shouldSend(WingControlIntent input, long nowNanos) {
             if (previous != null && nowNanos == lastNanos) return false;
@@ -55,7 +56,7 @@ public record WingControlIntent(int buttons, float yaw, float pitch, float remai
     /** The server consumes the newest intention once per game tick, never once per packet. */
     public static final class Mailbox {
         private long sequence = -1, receivedNanos;
-        private WingControlIntent held;
+        private @Nullable WingControlIntent held;
         public boolean accept(long incomingSequence, WingControlIntent input, long nowNanos) {
             if (incomingSequence <= sequence) return false;
             sequence = incomingSequence;

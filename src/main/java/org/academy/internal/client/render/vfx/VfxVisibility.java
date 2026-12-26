@@ -4,10 +4,11 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.vfx.VfxCamera;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 /** Render-thread scratch; computes a camera-relative frustum once per sampled frame. */
 public final class VfxVisibility {
-    private static VfxCamera previous;
+    private static @Nullable VfxCamera previous;
     private static final Matrix4f MATRIX = new Matrix4f();
     private static final FrustumIntersection FRUSTUM = new FrustumIntersection();
     private VfxVisibility() {}

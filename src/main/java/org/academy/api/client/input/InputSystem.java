@@ -43,7 +43,7 @@ public final class InputSystem {
     private static final Map<String, KeyCombination> DEFAULT_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, Skill> EXPLICIT_TOGGLE_BINDINGS = new HashMap<>();
     private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
-    private static final ThreadLocal<RawInputScope> RAW_INPUT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable RawInputScope> RAW_INPUT = new ThreadLocal<>();
     private static final Map<String, Consumer<Integer>> SCROLL_LISTENERS = new HashMap<>();
     private static final Map<String, BiConsumer<Double, Double>> MOUSE_MOVE_HANDLERS = new HashMap<>();
     private static final Map<Integer, Integer> KEYBOARD_STATE = new HashMap<>();

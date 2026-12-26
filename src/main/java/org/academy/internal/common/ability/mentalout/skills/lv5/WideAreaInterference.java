@@ -58,6 +58,7 @@ import org.academy.internal.common.ability.mentalout.skills.lv3.ImpressionManipu
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.world.level.storage.SkillDataSerializer;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -136,7 +137,7 @@ public final class WideAreaInterference extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.installHooks();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
@@ -204,12 +205,12 @@ public final class WideAreaInterference extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -712,7 +713,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, EnrollPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, EnrollPacket> getPacketType() {
             return PacketTypes.WIDE_AREA_INTERFERENCE_ENROLL.get();
         }
     }
@@ -780,7 +781,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, CommandPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, CommandPacket> getPacketType() {
             return PacketTypes.WIDE_AREA_INTERFERENCE_COMMAND.get();
         }
     }
@@ -818,7 +819,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         @Override
-        public PacketType<ClientPacketListener, FeedbackPacket> getPacketType() {
+        public @NonNull PacketType<ClientPacketListener, FeedbackPacket> getPacketType() {
             return PacketTypes.WIDE_AREA_INTERFERENCE_FEEDBACK.get();
         }
     }

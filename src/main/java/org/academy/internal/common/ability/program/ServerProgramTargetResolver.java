@@ -276,7 +276,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             var origin = projected ? requireLoadedSameDimensionPosition(center) : requireLocalPosition(center, area);
             var boundedRadius = projected ? requireNonNegativeFinite(radius) : requireRange(radius, area);
             var localRadius = projected ? Math.min(boundedRadius, Math.max(ProjectedQuery.SEARCH_LIMIT, area.maximumRadius())) : boundedRadius;
-            int[] counts = profile.enabled() ? new int[2] : null;
+            var counts = profile.enabled() ? new int[2] : null;
             var candidates = new java.util.ArrayList<Entity>(SpatialSelection.local(
                             player,
                             new AABB(origin, origin).inflate(localRadius),

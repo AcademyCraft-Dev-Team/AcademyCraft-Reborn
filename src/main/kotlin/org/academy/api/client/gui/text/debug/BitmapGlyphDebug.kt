@@ -1,7 +1,6 @@
 package org.academy.api.client.gui.text.debug
 
 import com.mojang.blaze3d.platform.NativeImage
-import lovely.cane.jmsdfgen.ImportFont
 import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.glyph.bitmap.GlyphRasterizer
 import java.nio.file.Files
@@ -10,7 +9,7 @@ import java.nio.file.Path
 object BitmapGlyphDebug {
     fun dump(font: FontFace, codepoint: Int, rasterPx: Float, outputDir: Path): String? {
         val quantized = GlyphRasterizer.quantize(rasterPx)
-        val glyphIndex = ImportFont.getGlyphIndex(font.fontHandle, codepoint.toLong()).index()
+        val glyphIndex = font.glyphIndex(codepoint)
         val raw = GlyphRasterizer.rasterRaw(font, glyphIndex, quantized, 0, 0) ?: return null
 
         return try {

@@ -5,11 +5,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 /** Propagates a program action's sound policy through synchronous server effects. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ProgramActionSound {
-    private static final ThreadLocal<Boolean> MUTED = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Boolean> MUTED = new ThreadLocal<>();
     private static final Scope NO_CHANGE = () -> {};
 
     private ProgramActionSound() {

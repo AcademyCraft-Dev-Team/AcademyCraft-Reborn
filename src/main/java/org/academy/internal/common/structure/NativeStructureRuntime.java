@@ -40,6 +40,7 @@ import org.academy.internal.common.structure.space.NativeStructurePoseHistory;
 import org.academy.internal.common.structure.physics.NativeStructurePhysics;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsAttachment;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -125,7 +126,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     @Override
-    public Identifier id() {
+    public @NonNull Identifier id() {
         return ID;
     }
 
@@ -144,7 +145,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     @Override
-    public Optional<StructureHandle> createEmpty(ServerLevel hostLevel, StructurePose pose) {
+    public @NonNull Optional<StructureHandle> createEmpty(@NonNull ServerLevel hostLevel, @NonNull StructurePose pose) {
         requireThread();
         if (!enabled) return Optional.empty();
         requireRunning();
@@ -180,7 +181,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     @Override
-    public Optional<StructureHandle> resolve(StructureRef reference) {
+    public @NonNull Optional<StructureHandle> resolve(@NonNull StructureRef reference) {
         requireThread();
         var entry = exactEntry(reference);
         if (entry.isEmpty()) return Optional.empty();
@@ -188,7 +189,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     @Override
-    public Optional<StructureHandle> load(StructureRef reference) {
+    public @NonNull Optional<StructureHandle> load(@NonNull StructureRef reference) {
         requireThread();
         if (!enabled) return Optional.empty();
         requireRunning();
@@ -239,7 +240,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     @Override
-    public boolean unload(StructureRef reference) {
+    public boolean unload(@NonNull StructureRef reference) {
         requireThread();
         if (stopping || physicsStepping) return false;
         if (exactEntry(reference).isEmpty()) return false;
@@ -407,7 +408,7 @@ public final class NativeStructureRuntime implements StructureBackend {
                 || expected.isEmpty() || expected.size() != replacements.size()) {
             throw new IllegalStateException("Saved physics cohort changed during recovery");
         }
-        if (expected.stream().allMatch(entry -> entry.physicsAttachment().resumeAllowed())) {
+        if (expected.stream().allMatch(entry -> entry.requirePhysicsAttachment().resumeAllowed())) {
             throw new IllegalStateException("Only failed physics checkpoints can be recovered");
         }
         var replacementById = new LinkedHashMap<UUID, Entry>();
@@ -425,7 +426,7 @@ public final class NativeStructureRuntime implements StructureBackend {
                     || !before.withPhysicsAttachment(replacement.physicsAttachment()).equals(replacement)) {
                 throw new IllegalStateException("Recovery must preserve the complete active cohort and its content identity");
             }
-            var attachment = Objects.requireNonNull(replacement.physicsAttachment());
+            var attachment = replacement.requirePhysicsAttachment();
             if (!attachment.regionId().equals(regionId) || !attachment.resumeAllowed()) {
                 throw new IllegalArgumentException("Recovery cannot transfer a region identity");
             }
@@ -475,7 +476,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     public List<Entry> savedPhysicsEntries(ServerLevel host, UUID regionId) {
         Objects.requireNonNull(regionId, "regionId");
         return savedPhysicsEntries(host).stream()
-                .filter(entry -> entry.physicsAttachment().regionId().equals(regionId)).toList();
+                .filter(entry -> entry.requirePhysicsAttachment().regionId().equals(regionId)).toList();
     }
 
     /** Internal control publication. Disk flushing retains the same pose/motion pair. */
@@ -509,7 +510,7 @@ public final class NativeStructureRuntime implements StructureBackend {
         var rebased = new ArrayList<Entry>(entries.size());
         for (var entry : entries) {
             requirePhysicsMetadataMutable(entry);
-            var attachment = Objects.requireNonNull(entry.physicsAttachment());
+            var attachment = entry.requirePhysicsAttachment();
             if (!attachment.bounds().equals(oldBounds)) {
                 throw new IllegalStateException("Region attachments diverged before a rebase");
             }
@@ -789,10 +790,10 @@ public final class NativeStructureRuntime implements StructureBackend {
             this.freshAllocation = freshAllocation;
         }
 
-        @Override public StructureRef reference() { requireThread(); return reference; }
-        @Override public StructureLifecycle lifecycle() { requireThread(); refresh(); return state; }
-        @Override public StructureWorldAccess world() { requireThread(); return this; }
-        @Override public UUID runtimeId() { requireThread(); return runtimeId; }
+        @Override public @NonNull StructureRef reference() { requireThread(); return reference; }
+        @Override public @NonNull StructureLifecycle lifecycle() { requireThread(); refresh(); return state; }
+        @Override public @NonNull StructureWorldAccess world() { requireThread(); return this; }
+        @Override public @NonNull UUID runtimeId() { requireThread(); return runtimeId; }
         @Override public long geometryRevision() {
             requireActive();
             long current = NativeStructureChanges.revision(level);
@@ -889,12 +890,12 @@ public final class NativeStructureRuntime implements StructureBackend {
             }
         }
 
-        @Override public StructurePose pose() {
+        @Override public @NonNull StructurePose pose() {
             requireActive();
             return manifest.get(reference.id()).orElseThrow().pose();
         }
 
-        @Override public void setPose(StructurePose pose) {
+        @Override public void setPose(@NonNull StructurePose pose) {
             requireRunning();
             requireActive();
             if (physicsStepping || physics.attached(reference)
@@ -913,7 +914,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             return NativeStructureDimensions.contains(position) && !level.isOutsideBuildHeight(position);
         }
 
-        @Override public StructureBlockData read(BlockPos position) {
+        @Override public @NonNull StructureBlockData read(@NonNull BlockPos position) {
             requireActive();
             Objects.requireNonNull(position, "position");
             if (!contains(position)) throw new IllegalArgumentException("Cell is outside the native container");
@@ -926,8 +927,8 @@ public final class NativeStructureRuntime implements StructureBackend {
                     : blockEntity.saveWithFullMetadata(level.registryAccess()));
         }
 
-        @Override public StructureWriteResult compareAndSet(BlockPos position, StructureBlockData expected,
-                                                           StructureBlockData replacement) {
+        @Override public @NonNull StructureWriteResult compareAndSet(@NonNull BlockPos position, @NonNull StructureBlockData expected,
+                                                           @NonNull StructureBlockData replacement) {
             requireThread();
             Objects.requireNonNull(position, "position");
             Objects.requireNonNull(expected, "expected");

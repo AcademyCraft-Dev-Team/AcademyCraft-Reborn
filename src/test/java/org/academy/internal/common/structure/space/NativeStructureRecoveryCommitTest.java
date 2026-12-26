@@ -123,8 +123,11 @@ class NativeStructureRecoveryCommitTest {
 
     private static NativeStructureManifest.Entry recovered(NativeStructureManifest.Entry entry) {
         var original = entry.physicsAttachment();
+        assertNotNull(original);
+        var previousMotion = original.motion();
+        assertNotNull(previousMotion);
         var motion = new NativeStructurePhysicsAttachment.Motion(Vec3.ZERO, Vec3.ZERO,
-                original.motion().localCenterOfMass(), false, "b".repeat(64));
+                previousMotion.localCenterOfMass(), false, "b".repeat(64));
         return entry.withPhysicsAttachment(new NativeStructurePhysicsAttachment(
                 original.regionId(), original.bounds(), motion, true));
     }

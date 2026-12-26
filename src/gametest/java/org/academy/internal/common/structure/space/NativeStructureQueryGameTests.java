@@ -48,6 +48,7 @@ import org.academy.api.common.structure.StructureSpaces;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.common.network.NativeStructureUsePacket;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -606,9 +607,9 @@ public final class NativeStructureQueryGameTests {
             super(info);
         }
 
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() {
+        @Override public void run(@NonNull GameTestHelper helper) { new Scenario(helper).start(); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Native structure host rays, real shapes, occlusion and stale-hit rejection");
         }
     }

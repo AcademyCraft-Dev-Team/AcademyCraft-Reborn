@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.KineticWeapon;
 import org.academy.internal.common.ability.Skills;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -87,14 +88,14 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
         if (frames.isEmpty()) FRAMES.remove();
     }
 
-    private static Frame currentFrame(Player player) {
+    private static @Nullable Frame currentFrame(Player player) {
         for (var frame : FRAMES.get()) {
             if (frame.player == player) return frame;
         }
         return null;
     }
 
-    private static Frame findDamageFrame(DamageSource source, LivingEntity target) {
+    private static @Nullable Frame findDamageFrame(DamageSource source, LivingEntity target) {
         for (var frame : FRAMES.get()) {
             if (frame.target != target) continue;
             if (frame.damageSource == source
@@ -108,7 +109,7 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
         private final LivingEntity target;
         private final float playerDamageMultiplier;
         private final SpearEffect spearEffect;
-        private DamageSource damageSource;
+        private @Nullable DamageSource damageSource;
         private boolean hurtReported;
         private boolean killReported;
 

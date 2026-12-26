@@ -1,11 +1,13 @@
 package org.academy.api.client.input;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Declares a synchronous GUI/HUD input operation. Registered exclusive HUD bindings enter this
  * scope automatically. Custom HUD integrations may use it when consuming input or changing bindings.
  */
 public final class UiInputContext {
-    private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
     private UiInputContext() {}

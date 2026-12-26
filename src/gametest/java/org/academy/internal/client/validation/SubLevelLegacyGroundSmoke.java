@@ -18,6 +18,7 @@ import org.misaka.MisakaNetworkServer;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Reproduces the real saved legacy target at its original pose and terrain. */
@@ -71,9 +72,10 @@ final class SubLevelLegacyGroundSmoke {
             if (!regionsReady && ticks < 80) return;
             for (var entry : runtime.savedPhysicsEntries(level)) {
                 var region = StructurePhysics.attachedRegion(level, entry.reference()).orElse(null);
+                var attachment = Objects.requireNonNull(entry.physicsAttachment());
                 AcademyCraft.LOGGER.info("CLIENT_LEGACY_GROUND_REGION target={} member={} region={} bounds={}"
-                                + " status={} diagnostic={}", reference, entry.reference(), entry.physicsAttachment().regionId(),
-                        entry.physicsAttachment().bounds(), region == null ? "absent" : region.status(),
+                                + " status={} diagnostic={}", reference, entry.reference(), attachment.regionId(),
+                        attachment.bounds(), region == null ? "absent" : region.status(),
                         region == null ? "absent" : region.diagnostic());
             }
             if (!regionsReady) {

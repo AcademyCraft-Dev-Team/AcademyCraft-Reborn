@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,7 +42,7 @@ public class TemporalBoundaryTransformerTest {
 
     @Test void externalCancellationCannotStopProtectedBodyButOwnCancellationAndUnprotectedTicksRemain() throws Throwable {
         var node = new ClassNode();
-        try (var input = Sample.class.getResourceAsStream("TemporalBoundaryTransformerTest$Sample.class")) {
+        try (var input = Objects.requireNonNull(Sample.class.getResourceAsStream("TemporalBoundaryTransformerTest$Sample.class"))) {
             new ClassReader(input).accept(node, 0);
         }
         for (var method : node.methods) {

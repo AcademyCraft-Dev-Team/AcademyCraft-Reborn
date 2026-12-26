@@ -20,6 +20,7 @@ import org.academy.api.server.entity.*;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.mixin.common.LivingAbsorptionAccessor;
 import org.academy.mixin.common.PlayerAbsorptionAccessor;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.function.DoubleConsumer;
@@ -45,11 +46,11 @@ public final class ShieldSuppressionRuntime {
     static {
         register(AnalyzedShieldPools.ADAPTER);
         register(new ShieldPoolAdapter() {
-            public Identifier id() { return ShieldSuppressionService.ABSORPTION; }
-            public boolean supports(Entity subject) { return subject instanceof LivingEntity; }
-            public float current(Entity subject) { return absorption((LivingEntity) subject); }
-            public void writeCurrent(Entity subject, float amount) { ((LivingEntity) subject).setAbsorptionAmount(amount); }
-            public void setCeiling(Entity subject, float ceiling) { /* Vanilla read/write hooks own this limit. */ }
+            public @NonNull Identifier id() { return ShieldSuppressionService.ABSORPTION; }
+            public boolean supports(@NonNull Entity subject) { return subject instanceof LivingEntity; }
+            public float current(@NonNull Entity subject) { return absorption((LivingEntity) subject); }
+            public void writeCurrent(@NonNull Entity subject, float amount) { ((LivingEntity) subject).setAbsorptionAmount(amount); }
+            public void setCeiling(@NonNull Entity subject, float ceiling) { /* Vanilla read/write hooks own this limit. */ }
         });
     }
     private ShieldSuppressionRuntime() {}

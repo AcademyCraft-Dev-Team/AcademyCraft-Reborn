@@ -51,7 +51,7 @@ public interface OwnedDevice {
                 .orElse(null));
     }
 
-    static void assignPlacer(Object blockEntity, @Nullable Player placer) {
+    static void assignPlacer(@Nullable Object blockEntity, @Nullable Player placer) {
         if (blockEntity instanceof OwnedDevice owned && placer != null) {
             owned.setOwnerUuid(placer.getUUID());
         }

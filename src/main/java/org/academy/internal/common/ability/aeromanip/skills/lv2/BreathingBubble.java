@@ -37,6 +37,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -73,7 +74,7 @@ public final class BreathingBubble extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -133,12 +134,12 @@ public final class BreathingBubble extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -291,7 +292,7 @@ public final class BreathingBubble extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
             return PacketTypes.BREATHING_BUBBLE_CAST.get();
         }
     }

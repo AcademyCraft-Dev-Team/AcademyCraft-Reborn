@@ -40,7 +40,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
 import org.academy.internal.common.ability.program.ProgramStructureExtraction;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.common.sublevel.SubLevelId;
@@ -434,7 +434,7 @@ final class SubLevelDirectSkillSmoke {
             KineticThrow.Server.handlePress(press);
             var diagnostic = VectorStructureService.diagnostic(player).orElseThrow(
                     () -> new IllegalStateException("legacy H packet rejected static structure"));
-            require(diagnostic.reference().equals(reference), "legacy H recaptured or replaced the content");
+            require(reference.equals(diagnostic.reference()), "legacy H recaptured or replaced the content");
             advance();
         } else if (phase == 10) {
             require(ticks <= 100, "legacy H did not finish physicalizing and launching");

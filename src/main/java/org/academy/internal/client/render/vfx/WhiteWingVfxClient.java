@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,7 +38,7 @@ public final class WhiteWingVfxClient {
     private static final String[] GRAPHS = {"white_wings", "white_wing_slash", "white_wing_dash",
             "white_wing_guard", "white_wing_transition"};
     private static final Map<Integer, Visual> VISUALS = new HashMap<>();
-    private static ClientLevel level;
+    private static @Nullable ClientLevel level;
     private static long originTick;
     private static float time;
     private WhiteWingVfxClient() {}
@@ -46,7 +47,7 @@ public final class WhiteWingVfxClient {
 
     private static final class Visual {
         WhiteWingStatePacket.State state;
-        final ActiveEffect[] effects = new ActiveEffect[GRAPHS.length];
+        final @Nullable ActiveEffect[] effects = new ActiveEffect[GRAPHS.length];
         final Matrix4f root = new Matrix4f();
         final Matrix4f inverse = new Matrix4f();
         final Quaternionf bodyRotation = new Quaternionf();
@@ -68,7 +69,7 @@ public final class WhiteWingVfxClient {
         void stop() { for (var effect : effects) if (effect != null) effect.stop(); }
     }
 
-    private static Visual current(int entityId) {
+    private static @Nullable Visual current(int entityId) {
         var world = Minecraft.getInstance().level;
         var visual = VISUALS.get(entityId);
         var entity = world == null ? null : world.getEntity(entityId);
@@ -229,7 +230,7 @@ public final class WhiteWingVfxClient {
             case 0 -> wings(visual, false);
             case 1 -> slash(visual);
             case 2 -> dash(visual);
-            case 3 -> shelter(visual);
+            case 3 -> level == null ? List.of() : shelter(level, visual);
             default -> wings(visual, true);
         });
         if (index == 3) {
@@ -277,7 +278,7 @@ public final class WhiteWingVfxClient {
         return paths;
     }
 
-    private static List<ArcPath> shelter(Visual visual) {
+    private static List<ArcPath> shelter(ClientLevel level, Visual visual) {
         var feathers = FeatheredWingGeometry.paths(new FeatheredWingGeometry.Pose(1, 0, 1, 0),
                 5, 3, 2, Math.min(12, visual.points));
         var paths = new ArrayList<ArcPath>();

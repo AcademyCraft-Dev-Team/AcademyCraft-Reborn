@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGenerati
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.Plasma;
 import org.academy.internal.server.time.TemporalRuntime;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -78,18 +79,18 @@ public final class TemporalPlasmaGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             var player = TemporalPlayerTickGameTests.createPlayer(helper, "time-plasma-");
             new Scenario(helper, player).start();
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Plasma charge and travel through stopped time");
         }
     }

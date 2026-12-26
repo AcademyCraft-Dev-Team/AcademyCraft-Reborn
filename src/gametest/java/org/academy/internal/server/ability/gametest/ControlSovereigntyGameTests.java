@@ -26,6 +26,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
 import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.internal.server.ability.SovereigntyRecheck;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -52,11 +53,11 @@ public final class ControlSovereigntyGameTests extends GameTestInstance {
                 Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-    @Override protected MutableComponent typeDescription() { return Component.literal("Control sovereignty"); }
+    @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+    @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Control sovereignty"); }
 
     @Override
-    public void run(GameTestHelper helper) {
+    public void run(@NonNull GameTestHelper helper) {
         try (var peer = CapturedProgramPlayer.create(helper.getLevel(), UUID.randomUUID(), "sovereignty",
                 helper.absoluteVec(new Vec3(3, 3, 3)))) {
             var player = peer.player();

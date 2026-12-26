@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.common.NeoForge;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.vanilla.MainLoopEvent;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
@@ -96,7 +97,8 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$blockMentalIntrusionAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (MentalIntrusionClientState.blocksWorldInteraction()
+        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyAttack)
+                || MentalIntrusionClientState.blocksWorldInteraction()
                 || PlayerControlClientState.blocksWorldInteraction(true)) {
             NativeStructureMiningClient.abort((Minecraft) (Object) this);
             cir.setReturnValue(false);
@@ -127,7 +129,8 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void startUseItem(CallbackInfo ci) {
-        if (NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
+        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyUse)
+                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
             ci.cancel();
             return;
         }

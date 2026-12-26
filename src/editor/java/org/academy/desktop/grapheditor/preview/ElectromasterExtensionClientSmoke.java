@@ -25,6 +25,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -107,9 +108,10 @@ public final class ElectromasterExtensionClientSmoke {
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
                         new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 32));
                 player.setMainArm(HumanoidArm.RIGHT);
-                var commands = mc.getSingleplayerServer().getCommands();
-                commands.performPrefixedCommand(mc.getSingleplayerServer().createCommandSourceStack(), "time set 1000");
-                commands.performPrefixedCommand(mc.getSingleplayerServer().createCommandSourceStack(), "weather clear");
+                var server = player.level().getServer();
+                var commands = server.getCommands();
+                commands.performPrefixedCommand(server.createCommandSourceStack(), "time set 1000");
+                commands.performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
                 ready = true;
             });
         }
@@ -181,7 +183,7 @@ public final class ElectromasterExtensionClientSmoke {
             // A marked passive target survives the isolated save's Peaceful difficulty.
             var target = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, p.level());
             target.setPos(3, 81.5, 179); target.setNoAi(true); target.setNoGravity(true);
-            target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024);
+            SmokeClient.setMaxHealth(target, 1024);
             target.setHealth(1024);
             p.level().addFreshEntity(target); weaponTarget = target;
             if (!org.academy.api.server.ability.HostileTargets.mark(p, target)) throw new IllegalStateException("Could not mark blade target");
@@ -218,51 +220,56 @@ public final class ElectromasterExtensionClientSmoke {
     }
 
     private static void observe() {
-        var mc = Minecraft.getInstance();
+        var player = SmokeClient.getPlayer();
         if (expectedRange > 0 && !arcObserved) {
             var arc = find("arc_generate");
-            if (arc != null && arc.effect().arcBuffer().count() > 0) {
-                var core = arc.effect().arcBuffer().arc(1);
-                var end = new float[3];
-                arc.worldTransform().apply(0, core.y(core.size() - 1), 0, end);
-                if (Math.abs(end[2] - mc.player.getZ() - expectedRange) > 0.1
-                        || Math.abs(end[0] - mc.player.getX()) > 0.1)
-                    throw new IllegalStateException("Arc endpoint mismatch: " + java.util.Arrays.toString(end));
-                arcObserved = true; capture("arc_range_" + expectedRange);
-                System.out.println("[electric-extension] verified arc endpoint " + expectedRange);
+            if (arc != null) {
+                var arcs = SmokeClient.requireArcs(arc.effect());
+                if (arcs.count() > 0) {
+                    var core = arcs.arc(1);
+                    var end = new float[3];
+                    arc.worldTransform().apply(0, core.y(core.size() - 1), 0, end);
+                    if (Math.abs(end[2] - player.getZ() - expectedRange) > 0.1
+                            || Math.abs(end[0] - player.getX()) > 0.1)
+                        throw new IllegalStateException("Arc endpoint mismatch: " + Arrays.toString(end));
+                    arcObserved = true; capture("arc_range_" + expectedRange);
+                    System.out.println("[electric-extension] verified arc endpoint " + expectedRange);
+                }
             }
         }
-        for (var entity : mc.level.entitiesForRendering()) {
+        for (var entity : SmokeClient.getLevel().entitiesForRendering()) {
             if (entity instanceof org.academy.internal.common.world.entity.skill.RailgunRay ray
                     && expectedAmmo >= 0 && ray.tickCount >= 3 && !rays.contains(ray.getUUID())) {
                 float length = 48 + expectedAmmo * 8;
                 if (Math.abs(ray.getBeamLength() - length) > 0.01 || ray.getBeamWidthMultiplier() != 1 + expectedAmmo * 0.5f)
                     throw new IllegalStateException("Ammo dimensions mismatch " + expectedAmmo + ": " + ray.getBeamLength());
                 var graph = require("railgun_shot");
-                var beam = graph.effect().arcBuffer().arc(0);
+                var beam = SmokeClient.requireArcs(graph.effect()).arc(0);
                 if (Math.abs(beam.z(beam.size() - 1) - length) > 0.01) throw new IllegalStateException("Beam endpoint mismatch");
                 rays.add(ray.getUUID()); capture("railgun_ammo_" + expectedAmmo);
                 System.out.println("[electric-extension] verified ammo " + expectedAmmo + " length=" + length);
             }
             if (entity instanceof org.academy.internal.common.world.entity.skill.MagneticWeaponBlade blade) {
                 var effect = find("magnetic_weapon");
-                if (effect == null || effect.effect().arcBuffer().count() == 0) continue;
+                if (effect == null) continue;
+                var arcs = SmokeClient.requireArcs(effect.effect());
+                if (arcs.count() == 0) continue;
                 int attack = blade.getAttackTick();
                 if (!bladeTrail && attack >= 8) { bladeTrail = true; capture("magnetic_trail"); }
-                if (!bladeImpact && attack >= 6 && effect.effect().arcBuffer().count() >= 8) { bladeImpact = true; capture("magnetic_impact"); }
+                if (!bladeImpact && attack >= 6 && arcs.count() >= 8) { bladeImpact = true; capture("magnetic_impact"); }
                 if (!bladeFirstPerson && ticks > 805 && ticks < 850 && attack >= 6 && attack <= 8) {
                     bladeFirstPerson = true; capture("magnetic_first_person");
                 }
-                if (effect.effect().arcBuffer().count() > 32) throw new IllegalStateException("Unbounded blade paths");
+                if (arcs.count() > 32) throw new IllegalStateException("Unbounded blade paths");
             }
         }
     }
 
     private static void verifyShield() {
         var shield = require("electromagnetic_shield");
-        if (shield.position().distance(Minecraft.getInstance().player.position().toVector3f()) > 0.25)
+        if (shield.position().distance(SmokeClient.getPlayer().position().toVector3f()) > 0.25)
             throw new IllegalStateException("Shield detached from player");
-        if (shield.effect().arcBuffer().count() != 12) throw new IllegalStateException("Shield missing blue-white layers");
+        if (SmokeClient.requireArcs(shield.effect()).count() != 12) throw new IllegalStateException("Shield missing blue-white layers");
     }
 
     private static void prepareAmmo(ServerPlayer p, int tier) {
@@ -305,7 +312,7 @@ public final class ElectromasterExtensionClientSmoke {
     private static void verifyAttachment(String name) {
         var effect = require(name);
         int shells = 0, cores = 0;
-        var arcs = effect.effect().arcBuffer();
+        var arcs = SmokeClient.requireArcs(effect.effect());
         for (int i = 0; i < arcs.count(); i++) {
             var arc = arcs.arc(i);
             if (!arc.layer().equals("electrical_attachment")) continue;
@@ -320,9 +327,7 @@ public final class ElectromasterExtensionClientSmoke {
     }
 
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)));
+        SmokeClient.onServer(task);
     }
 
     private static void capture(String name) {

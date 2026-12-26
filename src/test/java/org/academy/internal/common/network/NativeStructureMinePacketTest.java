@@ -32,13 +32,15 @@ class NativeStructureMinePacketTest {
                 if (action != NativeStructureMinePacket.Action.START) assertNull(copy.startHit());
                 if (packet.observation() == null) assertNull(copy.observation());
                 else {
-                    assertEquals(packet.observation().block(), copy.observation().block());
-                    assertEquals(packet.observation().runtimeId(), copy.observation().runtimeId());
-                    assertEquals(packet.observation().geometryRevision(), copy.observation().geometryRevision());
-                    assertEquals(packet.observation().localPoint(), copy.observation().localPoint());
-                    assertEquals(packet.observation().worldPoint(), copy.observation().worldPoint());
-                    assertTrue(copy.observation().pose().localToWorldPoint(copy.observation().localPoint())
-                            .distanceTo(copy.observation().worldPoint()) < 1.0e-10);
+                    var observation = copy.observation();
+                    assertNotNull(observation);
+                    assertEquals(packet.observation().block(), observation.block());
+                    assertEquals(packet.observation().runtimeId(), observation.runtimeId());
+                    assertEquals(packet.observation().geometryRevision(), observation.geometryRevision());
+                    assertEquals(packet.observation().localPoint(), observation.localPoint());
+                    assertEquals(packet.observation().worldPoint(), observation.worldPoint());
+                    assertTrue(observation.pose().localToWorldPoint(observation.localPoint())
+                            .distanceTo(observation.worldPoint()) < 1.0e-10);
                 }
                 assertEquals(0, buffer.readableBytes());
             } finally { buffer.release(); }

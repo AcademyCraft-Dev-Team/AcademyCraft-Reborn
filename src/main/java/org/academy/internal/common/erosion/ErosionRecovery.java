@@ -88,7 +88,7 @@ public final class ErosionRecovery {
         var queue = QUEUES.get(level);
         long now = level.getGameTime();
         for (int budget = 64; budget > 0 && queue != null && !queue.isEmpty() && queue.first().time <= now; budget--) {
-            var repair = queue.pollFirst();
+            var repair = queue.removeFirst();
             var pos = BlockPos.of(repair.pos);
             var cell = ErodedBlocks.at(level, pos);
             if (cell == null || cell.repairAt() > now) continue;

@@ -95,8 +95,9 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
             default -> throw new IllegalArgumentException(category);
         };
         var compiled = definition.compile(graph, Set.of(Identifier.fromNamespaceAndPath("academy", skill)));
-        require(compiled.valid(), "Graph compilation: " + compiled.diagnostics());
-        vm = new ProgramVm.Session(compiled.program());
+        var executable = compiled.programIfValid();
+        if (executable == null) throw new IllegalStateException("Graph compilation: " + compiled.diagnostics());
+        vm = new ProgramVm.Session(executable);
         executors = definition.executors();
         Object runtime = switch (category) {
             case "accelerator" -> new ServerAcceleratorProgramRuntime(player);
@@ -107,7 +108,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
         var available = ability.getPlayerAvailableCP(player.getUUID());
         ability.setPlayerAvailableCP(player.getUUID(), 0);
         var deniedFrame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), runtime);
-        var denied = new ProgramVm.Session(compiled.program()).run(host.getGameTime(), 1024, executors, deniedFrame);
+        var denied = new ProgramVm.Session(executable).run(host.getGameTime(), 1024, executors, deniedFrame);
         require(denied.status() == ProgramVmResult.Status.FAILED && denied.nodeId() == 2,
                 "Unpaid extraction reached downstream actions: " + denied);
         require(host.getBlockState(seed).is(Blocks.IRON_BLOCK), "Unpaid extraction mutated source blocks");
@@ -230,7 +231,9 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
 
     private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id,
                                           Identifier type, JsonObject config) {
-        return new ProgramGraph.Node(id, type, definition.nodeLookup().find(type).schemaVersion(), config);
+        var node = definition.nodeLookup().find(type);
+        if (node == null) throw new IllegalStateException("Unregistered structure program node: " + type);
+        return new ProgramGraph.Node(id, type, node.schemaVersion(), config);
     }
 
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {

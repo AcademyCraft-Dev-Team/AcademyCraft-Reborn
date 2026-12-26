@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.event.OwnedProjectileLaunchEvent;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
@@ -31,10 +32,13 @@ import java.util.function.Predicate;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class OwnedProjectileLaunches {
     private static final String LAUNCHED_AT = "academy_projectile_launched_at";
+    private static final String LAUNCH_ORDER = "academy_projectile_launch_order";
+    private static long launchOrder;
     private static final Map<Projectile, WeakReference<ServerPlayer>> PENDING = new WeakHashMap<>();
     private static final ScopedValue<OwnedProjectileLaunchEvent> NOTIFYING = ScopedValue.newInstance();
     private static final Comparator<Projectile> RECENCY = Comparator
             .comparingLong((Projectile shot) -> shot.getPersistentData().getLongOr(LAUNCHED_AT, Long.MIN_VALUE))
+            .thenComparingLong(shot -> shot.getPersistentData().getLongOr(LAUNCH_ORDER, 0))
             .thenComparingInt(Projectile::getId);
 
     private OwnedProjectileLaunches() {}
@@ -48,6 +52,7 @@ public final class OwnedProjectileLaunches {
                 || shot.getPersistentData().contains(LAUNCHED_AT)) return;
         VectorAttackAttributionResolver.captureProjectileOwner(shot);
         shot.getPersistentData().putLong(LAUNCHED_AT, level.getGameTime());
+        shot.getPersistentData().putLong(LAUNCH_ORDER, ++launchOrder);
         if (owner instanceof ServerPlayer player && !AbilityProgramTriggerRuntime.executing(player)
                 && !ProgramSkillCasting.isProgramCast(player)
                 && (!NOTIFYING.isBound() || NOTIFYING.get().player() != player)) {
@@ -79,6 +84,11 @@ public final class OwnedProjectileLaunches {
         return NOTIFYING.isBound() && NOTIFYING.get() == event;
     }
 
+    public static boolean launchedThisTick(Projectile shot) {
+        return shot.tickCount == 0 && shot.getPersistentData().getLongOr(LAUNCHED_AT, Long.MIN_VALUE)
+                == shot.level().getGameTime();
+    }
+
     public static Optional<Projectile> latest(LivingEntity owner) {
         return latest(owner, _ -> true);
     }
@@ -86,20 +96,15 @@ public final class OwnedProjectileLaunches {
     static Optional<Projectile> latest(LivingEntity owner, Predicate<Projectile> inScope) {
         if (owner == null || !(owner.level() instanceof ServerLevel level)
                 || !level.getServer().isSameThread() || !owner.isAlive()) return Optional.empty();
-        var candidates = new java.util.ArrayList<>(level.getEntitiesOfClass(Projectile.class, owner.getBoundingBox().inflate(24),
-                shot -> shot.getOwner() == owner && inScope.test(shot)
-                        && VectorSpaceEffects.ownedProjectile(owner, shot)));
-        if (owner instanceof ServerPlayer player
-                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
-            ProgramProjectionIndex.distant(player, level, owner.position(), 24.0, Double.MAX_VALUE, entity -> {
-                if (entity instanceof Projectile shot && shot.getOwner() == owner && inScope.test(shot)
-                        && VectorSpaceEffects.ownedProjectile(owner, shot)) {
-                    candidates.add(shot);
-                }
-                return true;
-            });
+        Predicate<Projectile> eligible = shot -> shot.getOwner() == owner && inScope.test(shot)
+                && VectorSpaceEffects.ownedProjectile(owner, shot);
+        var binding = PrecisionTarget.current(owner);
+        if (binding != null) {
+            return binding.level() == level && binding.entity() instanceof Projectile shot && eligible.test(shot)
+                    ? Optional.of(shot) : Optional.empty();
         }
-        return candidates.stream().max(RECENCY);
+        return level.getEntitiesOfClass(Projectile.class, owner.getBoundingBox().inflate(24), eligible)
+                .stream().max(RECENCY);
     }
 
     @SubscribeEvent
@@ -112,5 +117,6 @@ public final class OwnedProjectileLaunches {
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
         PENDING.clear();
+        launchOrder = 0;
     }
 }

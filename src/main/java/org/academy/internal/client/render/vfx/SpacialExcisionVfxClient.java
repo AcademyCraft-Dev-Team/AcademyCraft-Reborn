@@ -102,9 +102,9 @@ public final class SpacialExcisionVfxClient {
             new CutLineRenderer<>(LineKind.GLOW);
 
     private static boolean registered;
-    private static final RenderTarget[] sourceValidationDepthTargets =
+    private static final @Nullable RenderTarget[] sourceValidationDepthTargets =
             new RenderTarget[MAX_SOURCE_VALIDATION_CUTS];
-    private static final RenderTarget[] sourceValidationMaskTargets =
+    private static final @Nullable RenderTarget[] sourceValidationMaskTargets =
             new RenderTarget[MAX_SOURCE_VALIDATION_CUTS];
     private static final boolean[] sourceValidationReady =
             new boolean[MAX_SOURCE_VALIDATION_CUTS];
@@ -395,11 +395,13 @@ public final class SpacialExcisionVfxClient {
     }
 
     private static void destroySourceValidationSlot(int slot) {
-        if (sourceValidationDepthTargets[slot] != null) {
-            sourceValidationDepthTargets[slot].destroyBuffers();
+        var depthTarget = sourceValidationDepthTargets[slot];
+        if (depthTarget != null) {
+            depthTarget.destroyBuffers();
         }
-        if (sourceValidationMaskTargets[slot] != null) {
-            sourceValidationMaskTargets[slot].destroyBuffers();
+        var maskTarget = sourceValidationMaskTargets[slot];
+        if (maskTarget != null) {
+            maskTarget.destroyBuffers();
         }
         sourceValidationDepthTargets[slot] = null;
         sourceValidationMaskTargets[slot] = null;
@@ -483,7 +485,7 @@ public final class SpacialExcisionVfxClient {
             var mapping = affineCutMapping(
                     camera, projection, visible, visible.worldDisplacement(),
                     main.width, main.height);
-            if (depthTarget == null || maskTarget == null || plane == null || mapping == null
+            if (plane == null || mapping == null
                     || RENDERER.renderSelectedGeometry(
                             readySlot, camera, visible, maskTarget, depthTarget) < 0.0f) {
                 continue;
@@ -599,7 +601,7 @@ public final class SpacialExcisionVfxClient {
         return viewPlane.isFinite() && viewPlane.w <= 1.0e-4f ? viewPlane : null;
     }
 
-    private static @Nullable RenderTarget ensureSourceValidationDepthTarget(
+    private static RenderTarget ensureSourceValidationDepthTarget(
             int slot, int width, int height
     ) {
         var target = sourceValidationDepthTargets[slot];
@@ -612,7 +614,7 @@ public final class SpacialExcisionVfxClient {
         return target;
     }
 
-    private static @Nullable RenderTarget ensureSourceValidationMaskTarget(
+    private static RenderTarget ensureSourceValidationMaskTarget(
             int slot, int width, int height
     ) {
         var target = sourceValidationMaskTargets[slot];
@@ -634,10 +636,10 @@ public final class SpacialExcisionVfxClient {
         var scene = PostEffect.MAIN_SCENE.getColorTextureView();
         if (sourceValidationReady[0] && camera != null && postUniforms != null
                 && main != null && mainDepth != null && scene != null) {
-            var validationDepth0 = sourceValidationDepthTargets[0] == null
-                    ? null : sourceValidationDepthTargets[0].getDepthTextureView();
-            var validationMask0 = sourceValidationMaskTargets[0] == null
-                    ? null : sourceValidationMaskTargets[0].getColorTextureView();
+            var depthTarget0 = sourceValidationDepthTargets[0];
+            var validationDepth0 = depthTarget0 == null ? null : depthTarget0.getDepthTextureView();
+            var maskTarget0 = sourceValidationMaskTargets[0];
+            var validationMask0 = maskTarget0 == null ? null : maskTarget0.getColorTextureView();
             if (validationDepth0 != null && validationMask0 != null) {
                 var sceneSampler = RenderSystem.getSamplerCache()
                         .getClampToEdge(FilterMode.LINEAR);
@@ -651,13 +653,13 @@ public final class SpacialExcisionVfxClient {
                 textures.add(new TextureBinding("Sampler3", mainDepth, depthSampler));
                 var validBindings = true;
                 for (var slot = 0; slot < MAX_SOURCE_VALIDATION_CUTS; slot++) {
-                    var validationDepth = sourceValidationReady[slot]
-                            && sourceValidationDepthTargets[slot] != null
-                            ? sourceValidationDepthTargets[slot].getDepthTextureView()
+                    var depthTarget = sourceValidationDepthTargets[slot];
+                    var validationDepth = sourceValidationReady[slot] && depthTarget != null
+                            ? depthTarget.getDepthTextureView()
                             : validationDepth0;
-                    var validationMask = sourceValidationReady[slot]
-                            && sourceValidationMaskTargets[slot] != null
-                            ? sourceValidationMaskTargets[slot].getColorTextureView()
+                    var maskTarget = sourceValidationMaskTargets[slot];
+                    var validationMask = sourceValidationReady[slot] && maskTarget != null
+                            ? maskTarget.getColorTextureView()
                             : validationMask0;
                     if (validationDepth == null || validationMask == null) {
                         validBindings = false;
@@ -1739,7 +1741,7 @@ public final class SpacialExcisionVfxClient {
 
     private static final class CutRenderer {
         private @Nullable GpuBuffer vertexBuffer;
-        private final ByteBuffer[] selectedVertexData =
+        private final @Nullable ByteBuffer[] selectedVertexData =
                 new ByteBuffer[MAX_SOURCE_VALIDATION_CUTS];
         private int capacityVertices;
 

@@ -13,6 +13,7 @@ class MeshAssetsBuiltinTest {
     @Test
     void resolvePlaneReturnsTwoTriangles() {
         var tris = MeshAssets.resolve("builtin:plane");
+        assertNotNull(tris);
         assertEquals(2 * 9, tris.length);
         // 平面 y 全部为 0，x/z 在 [-1,1]
         for (var i = 0; i < tris.length; i += 3) {
@@ -25,6 +26,7 @@ class MeshAssetsBuiltinTest {
     @Test
     void resolveSphereNonEmpty() {
         var tris = MeshAssets.resolve("builtin:sphere");
+        assertNotNull(tris);
         assertTrue(tris.length > 0);
         assertEquals(0, tris.length % 9);
         // 所有点都在球面附近（半径 1）

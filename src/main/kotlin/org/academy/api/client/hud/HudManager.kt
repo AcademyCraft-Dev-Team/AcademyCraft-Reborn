@@ -18,7 +18,7 @@ import org.academy.api.client.gui.imgui.ImGuiUIDebugger
 import org.academy.api.client.gui.widget.WidgetContainer
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
-import org.academy.api.client.render.post.BlurEffect
+import org.academy.api.client.render.post.BackdropBlur
 import org.academy.api.client.thread.RenderThread
 import org.academy.api.client.vanilla.MainLoopEvent
 import org.academy.api.common.profiler.AcademyProfiler
@@ -119,11 +119,11 @@ object HudManager {
             AcademyProfiler.pop()
 
             if (drewStencil.get()) {
-                BlurEffect.apply(
-                    width, height,
+                BackdropBlur.applyGaussian(
                     mainColor,
                     blurColor,
                     uiDepth,
+                    width, height,
                     TerminalHud.getBlurRadius()
                 )
                 Render.runBlitPass(

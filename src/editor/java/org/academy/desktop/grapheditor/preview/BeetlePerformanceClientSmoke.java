@@ -13,7 +13,6 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -208,7 +207,8 @@ public final class BeetlePerformanceClientSmoke {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "weather clear");
         target = new Cow(net.minecraft.world.entity.EntityTypes.COW, level);
         target.setPos(80, 81, 187); target.setNoAi(true); target.setNoGravity(true);
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1_000_000); target.setHealth(target.getMaxHealth());
+        SmokeClient.setMaxHealth(target, 1_000_000);
+        target.setHealth(target.getMaxHealth());
         level.addFreshEntity(target);
         for (var i = 0; i < 8; i++) {
             var profile = new GameProfile(UUID.nameUUIDFromBytes(("academy-beetle-perf-" + i).getBytes(StandardCharsets.UTF_8)), "beetle-probe-" + i);
@@ -276,7 +276,9 @@ public final class BeetlePerformanceClientSmoke {
             var at = new Vec3(80 + (rank % 8 - 3.5) * 2, torso == 0 ? 81 : 82,
                     (torso == 0 ? 176 : torso == 1 ? 183 : 192) + rank / 8);
             var id = DarkmatterCreation.Server.tryProgramCreate(actor, at, 16, 0).orElseThrow(() -> new IllegalStateException("Real performance summon rejected at " + at));
-            actor.level().getEntity(id).setCustomName(null);
+            var creature = actor.level().getEntity(id);
+            if (creature == null) throw new IllegalStateException("Summoned performance entity is missing: " + id);
+            creature.setCustomName(null);
         }
         var actual = actors.stream().mapToInt(p -> DarkmatterCreation.Server.owned(p).size()).sum();
         require(actual == count, "Authoritative actual creations=" + actual);
@@ -319,14 +321,14 @@ public final class BeetlePerformanceClientSmoke {
 
     private static List<DarkmatterBeetle> trackedBeetles() {
         var result = new ArrayList<DarkmatterBeetle>();
-        for (var entity : Minecraft.getInstance().level.entitiesForRendering()) if (entity instanceof DarkmatterBeetle beetle
+        for (var entity : SmokeClient.getLevel().entitiesForRendering()) if (entity instanceof DarkmatterBeetle beetle
                 && beetle.position().distanceToSqr(CENTER) < 80 * 80) result.add(beetle);
         return result;
     }
 
     /** Mirrors vanilla ScreenEffectRenderer's eight eye-corner block-screen-effect test. */
     private static boolean cameraUnobstructed() {
-        var player = Minecraft.getInstance().player;
+        var player = SmokeClient.getPlayer();
         for (var i = 0; i < 8; i++) {
             var pos = BlockPos.containing(player.getX() + ((i >> 0) % 2 - .5f) * player.getBbWidth() * .8f,
                     player.getEyeY() + ((i >> 1) % 2 - .5f) * .1f * player.getScale(),
@@ -387,10 +389,14 @@ public final class BeetlePerformanceClientSmoke {
     private static Path output() { return Path.of(System.getProperty("academy.beetlePerformanceOutput", "docs/models/darkmatter_creature/performance")); }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); System.out.println(PREFIX + message); }
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID(); mc.getSingleplayerServer().execute(() -> {
-            var viewer = mc.getSingleplayerServer().getPlayerList().getPlayer(id);
-            try { task.accept(viewer); }
-            catch (Throwable e) {
+        var id = SmokeClient.getPlayer().getUUID();
+        var server = SmokeClient.getServer();
+        server.execute(() -> {
+            var viewer = server.getPlayerList().getPlayer(id);
+            try {
+                if (viewer == null) throw new IllegalStateException("Performance viewer disconnected: " + id);
+                task.accept(viewer);
+            } catch (Throwable e) {
                 try { if (viewer != null) restoreViewer(viewer); } catch (Throwable cleanupFailure) { e.addSuppressed(cleanupFailure); }
                 failure = e;
             }

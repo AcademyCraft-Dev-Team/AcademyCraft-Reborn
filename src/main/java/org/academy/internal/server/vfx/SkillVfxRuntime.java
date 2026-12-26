@@ -142,11 +142,13 @@ public final class SkillVfxRuntime {
             var entity = pair.getKey();
             var entry = pair.getValue();
             var level = (ServerLevel) entity.level();
-            var plasma = entity instanceof Plasma p ? p : null;
+            Plasma plasma;
             int phase;
             if (entity instanceof HighSpeedElectronBeam beam) {
+                plasma = null;
                 phase = (beam.hasFired() ? 1 : 0) | (beam.isContinuous() ? 2 : 0) | (beam.isHeldCharge() ? 4 : 0);
             } else {
+                plasma = (Plasma) entity;
                 phase = plasma.isLaunched() ? 1 : 0;
             }
             boolean transition = phase != entry.phase;

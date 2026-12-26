@@ -445,11 +445,11 @@ public final class MisakaClientLifecycleGuard {
         }
     }
 
-    private static boolean removalScope(Entity entity) {
-        Scope scope = SCOPE.get();
-        return Minecraft.getInstance().isSameThread() && scope != null && scope.removed != null
-                && scope.removed.entity == entity && scope.removed.world == entity.level()
-                && clientPath(scope.addition == null ? "handleRemoveEntities" : "handleAddEntity");
+    private static @Nullable Entry removalEntry(Scope scope, Entity entity) {
+        var removed = scope.removed;
+        return Minecraft.getInstance().isSameThread() && removed != null
+                && removed.entity == entity && removed.world == entity.level()
+                && clientPath(scope.addition == null ? "handleRemoveEntities" : "handleAddEntity") ? removed : null;
     }
 
     private static boolean clientPath(String method) {
@@ -471,21 +471,21 @@ public final class MisakaClientLifecycleGuard {
     private static final class Policy implements MisakaLifecycleGuard.ClientPolicy {
         @Override
         public boolean allowRemoval(Entity entity, Entity.RemovalReason reason) {
-            if (reason != Entity.RemovalReason.DISCARDED || !removalScope(entity)) {
-                Scope denied = SCOPE.get();
-                if (TRACE_ENABLED && denied != null && denied.removed != null) trace("remove sink denied id={} reason={} stack={}",
+            Scope scope = SCOPE.get();
+            var removed = reason == Entity.RemovalReason.DISCARDED && scope != null ? removalEntry(scope, entity) : null;
+            if (removed == null) {
+                if (TRACE_ENABLED && scope != null && scope.removed != null) trace("remove sink denied id={} reason={} stack={}",
                         entity.getId(), reason, WALKER.walk(frames -> frames.limit(28)
                                 .map(frame -> frame.getClassName() + "." + frame.getMethodName() + frame.getDescriptor()).toList()));
                 return false;
             }
-            Scope scope = SCOPE.get();
             if (WALKER.walk(frames -> frames.anyMatch(frame -> frame.getDeclaringClass() == Entity.class
                     && frame.getMethodName().equals("setRemoved")))) {
                 // The received permit retires the admitted instance even if raw fields were forged
                 // immediately before this packet, without sending cleanup to a foreign callback.
-                entity.setId(scope.removed.id);
-                entity.setUUID(scope.removed.uuid);
-                ((MisakaEntityLifecycleAccess) entity).academy$setLifecycleCallback(scope.removed.callback);
+                entity.setId(removed.id);
+                entity.setUUID(removed.uuid);
+                ((MisakaEntityLifecycleAccess) entity).academy$setLifecycleCallback(removed.callback);
                 ((EntityStateAccessor) entity).academy$setRemovalReason(null);
                 scope.removalCommitted = true;
             }
@@ -495,8 +495,8 @@ public final class MisakaClientLifecycleGuard {
         @Override
         public boolean allowIndexMutation(Entity entity, MisakaLifecycleGuard.IndexOperation operation) {
             if (!Minecraft.getInstance().isSameThread()) return false;
-            if (removalScope(entity)) return true;
             Scope scope = SCOPE.get();
+            if (scope != null && removalEntry(scope, entity) != null) return true;
             if (scope != null && scope.repair != null && scope.repair.entity == entity
                     && MisakaCallProvenance.clientRepairPath(MisakaCallProvenance.stack())) return true;
             if (operation == MisakaLifecycleGuard.IndexOperation.CALLBACK && mayAdd(entity)) return true;

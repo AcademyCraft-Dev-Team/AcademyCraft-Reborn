@@ -15,6 +15,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructurePose;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -41,11 +42,11 @@ public final class NativeStructurePlaceContext extends BlockPlaceContext {
                 Vec3.atLowerCornerOf(actor.getDirection().getUnitVec3i()));
     }
 
-    @Override public Direction getHorizontalDirection() { return directions.horizontal(); }
+    @Override public @NonNull Direction getHorizontalDirection() { return directions.horizontal(); }
     @Override public float getRotation() { return directions.rotation(); }
-    @Override public Direction getNearestLookingDirection() { return directions.nearest()[0]; }
-    @Override public Direction getNearestLookingVerticalDirection() { return directions.vertical(); }
-    @Override public Direction[] getNearestLookingDirections() {
+    @Override public @NonNull Direction getNearestLookingDirection() { return directions.nearest()[0]; }
+    @Override public @NonNull Direction getNearestLookingVerticalDirection() { return directions.vertical(); }
+    @Override public Direction @NonNull [] getNearestLookingDirections() {
         return directions.placementOrder(getClickedFace(), replacingClickedOnBlock());
     }
 

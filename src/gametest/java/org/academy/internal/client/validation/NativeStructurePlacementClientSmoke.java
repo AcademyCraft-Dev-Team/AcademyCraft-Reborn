@@ -64,6 +64,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Explicitly isolated actual-client placement probe. Never clears or replaces player inventory. */
@@ -579,7 +580,11 @@ public final class NativeStructurePlacementClientSmoke {
     private static void advance(Phase next) { phaseTick = serverTicks; phasePlacementEvents = 0; phase = next; AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_PLACEMENT_PHASE phase={} tick={}", next, serverTicks); }
     private static NativeStructureProjectionEntity projection(Minecraft mc) {
         if (reference == null) return null;
-        for (var entity : mc.level.entitiesForRendering()) if (entity instanceof NativeStructureProjectionEntity view && reference.equals(view.viewState().reference())) return view;
+        var level = Objects.requireNonNull(mc.level);
+        for (var entity : level.entitiesForRendering()) {
+            if (entity instanceof NativeStructureProjectionEntity view
+                    && reference.equals(view.viewState().reference())) return view;
+        }
         return null;
     }
     private static BlockPos emptyHostArea(ServerLevel level, BlockPos start) {

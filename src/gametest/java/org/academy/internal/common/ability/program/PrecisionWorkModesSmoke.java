@@ -31,6 +31,7 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
@@ -68,8 +69,8 @@ public final class PrecisionWorkModesSmoke {
         player.connection.teleport(base.getX() + .5, base.getY(), base.getZ() + .5, 0, 0);
         var block = base.east(2);
         level.setBlockAndUpdate(block, Blocks.DIRT.defaultBlockState());
-        var target = java.util.Objects.requireNonNull(EntityTypes.COW.create(level, EntitySpawnReason.COMMAND));
-        java.util.Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(200);
+        var target = Objects.requireNonNull(EntityTypes.COW.create(level, EntitySpawnReason.COMMAND));
+        Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(200);
         target.setHealth(target.getMaxHealth());
         target.snapTo(Vec3.atBottomCenterOf(base.south(2)));
         check(level.addFreshEntity(target), "Unable to spawn disassembly target");
@@ -79,7 +80,8 @@ public final class PrecisionWorkModesSmoke {
         var context = context(id, transaction, new ServerDarkmatterProgramRuntime(player));
         var targets = new ProgramFactor.Collection(List.of(coordinate(block), new ProgramFactor.Entity(target.getUUID())));
         @SuppressWarnings("unchecked")
-        var executor = (ProgramNodeExecutor<PowerConfiguration>) DarkmatterProgramExecutionBridge.categoryExecutors().find(id);
+        var executor = (ProgramNodeExecutor<PowerConfiguration>)
+                Objects.requireNonNull(DarkmatterProgramExecutionBridge.categoryExecutors().find(id));
         executor.execute(context, new PowerConfiguration(1), new ProgramInputView(Map.of(
                 "targets", List.of(new ProgramValue<>(FACTOR_COLLECTION, targets)))));
         check(transaction.commit().successful(), "Mixed disassembly transaction failed");
@@ -92,7 +94,7 @@ public final class PrecisionWorkModesSmoke {
 
         AbilitySystemServer.getSystem(player).setPlayerAbilityCategory(player.getUUID(), AbilityCategories.MENTALOUT.get());
         ready(player, Skills.WIDE_AREA_INTERFERENCE.get());
-        var worker = java.util.Objects.requireNonNull(EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND));
+        var worker = Objects.requireNonNull(EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND));
         worker.snapTo(Vec3.atBottomCenterOf(base.offset(2, 0, 3)));
         check(level.addFreshEntity(worker), "Unable to spawn worker");
         var first = base.offset(2, 0, 2);
@@ -155,7 +157,8 @@ public final class PrecisionWorkModesSmoke {
         var id = AcademyCraft.academy("program/core/action/" + node);
         var transaction = ProgramActionTransaction.sequential();
         var context = context(id, transaction, new ServerProgramTargetResolver(player, 32, 128));
-        var executor = (ProgramNodeExecutor<Boolean>) CommonProgramExecutors.INSTANCE.find(id);
+        var executor = (ProgramNodeExecutor<Boolean>)
+                Objects.requireNonNull(CommonProgramExecutors.INSTANCE.find(id));
         executor.execute(context, false, new ProgramInputView(Map.of(
                 "entities", List.of(new ProgramValue<>(FACTOR_COLLECTION,
                         new ProgramFactor.Collection(List.of(new ProgramFactor.Entity(worker.getUUID()))))),

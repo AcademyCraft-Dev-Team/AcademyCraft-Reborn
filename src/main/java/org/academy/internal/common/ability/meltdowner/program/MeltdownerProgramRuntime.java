@@ -5,6 +5,7 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -23,9 +24,9 @@ public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
         throw new UnsupportedOperationException("Spatial transfer is unavailable in this runtime");
     }
 
-    Object caster();
+    @NonNull Object caster();
 
-    Optional<Object> lookTarget();
+    @NonNull Optional<Object> lookTarget();
 
     default Optional<ProgramWorldPosition> spatialAddress(MeltdownerProgramNodeCatalog.AddressSource source, int index) {
         return Optional.empty();

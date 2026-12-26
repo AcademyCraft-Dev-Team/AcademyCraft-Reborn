@@ -91,7 +91,7 @@ public final class EntityExecutionClient {
         }
     }
 
-    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<Entity>> terminal) {}
+    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<@Nullable Entity>> terminal) {}
 
     private static Set<Entity> findSubjects(ClientLevel level, UUID targetId) {
         var subjects = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());

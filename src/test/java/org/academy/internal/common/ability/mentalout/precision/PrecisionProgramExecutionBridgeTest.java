@@ -29,7 +29,7 @@ class PrecisionProgramExecutionBridgeTest {
         view.health.put(caster, 25.0);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(3, true),
                 List.of(2, 3),
                 100L,
@@ -57,7 +57,7 @@ class PrecisionProgramExecutionBridgeTest {
         view.health.put(caster, 25.0);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(3, true),
                 List.of(3, 2),
                 100L,
@@ -82,7 +82,7 @@ class PrecisionProgramExecutionBridgeTest {
         view.health.put(caster, 25.0);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(3, true),
                 List.of(2, 3),
                 100L,
@@ -110,7 +110,7 @@ class PrecisionProgramExecutionBridgeTest {
         var subjects = new ArrayList<>();
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(4, true),
                 List.of(4),
                 100L,
@@ -151,7 +151,7 @@ class PrecisionProgramExecutionBridgeTest {
         view.types.put(selected, 6);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(8, true),
                 List.of(7, 8),
                 100L,
@@ -207,7 +207,7 @@ class PrecisionProgramExecutionBridgeTest {
         var resolver = new FakeTargetResolver(caster);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(8, true),
                 List.of(8),
                 100L,
@@ -251,7 +251,7 @@ class PrecisionProgramExecutionBridgeTest {
         var visited = new ArrayList<Integer>();
 
         var result = PrecisionProgramExecutionBridge.executeNative(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 100L,
                 new FakeView(caster),
                 new FakeTargetResolver(caster),
@@ -328,7 +328,7 @@ class PrecisionProgramExecutionBridgeTest {
         var compiled = PrecisionProgramCompilation.compile(graph);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         return PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                Objects.requireNonNull(compiled.program()),
                 Map.of(3, true),
                 List.of(2, 3),
                 100L,

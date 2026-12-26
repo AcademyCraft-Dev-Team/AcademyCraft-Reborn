@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.VectorC
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.server.vfx.SkillVfxRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -898,7 +899,7 @@ public final class AcademyCraftCommand {
             return 1;
         }
 
-        private static int zones(CommandContext<CommandSourceStack> ctx, String thread, int depth) {
+        private static int zones(CommandContext<CommandSourceStack> ctx, @Nullable String thread, int depth) {
             var text = ProfileDump.zonesText(AcademyProfiler.snapshot(), thread, depth);
             ctx.getSource().sendSuccess(() -> Component.literal(text), true);
             return 1;

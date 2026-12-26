@@ -23,6 +23,8 @@ import org.academy.api.server.damage.HealthLossGuards;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
+
 public final class ProgramDamageGameTests {
     private ProgramDamageGameTests() {}
 
@@ -48,7 +50,7 @@ public final class ProgramDamageGameTests {
         data.setAcademyMaxCp(1000);
         data.getCpData().setMaxCP(1000);
         data.getCpData().setAvailableCP(1000);
-        defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
+        requireAttribute(defender, PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
         reflection.toggle(defender);
         helper.assertTrue(VectorReflection.Server.usesFullInstanceProtection(defender), "Reflection not active");
         var cp = system.getPlayerAvailableCP(victim);

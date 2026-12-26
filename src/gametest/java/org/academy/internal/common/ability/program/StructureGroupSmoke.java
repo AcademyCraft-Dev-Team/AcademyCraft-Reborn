@@ -178,7 +178,9 @@ public final class StructureGroupSmoke {
         otherRuntime.closeStructureGroups();
         var replacement = UUID.randomUUID();
         check(StructureDirectControl.acquire(player.level(), last.reference(), player, replacement) == StructureDirectControl.Status.ACTIVE, "replacement fixture acquisition failed");
-        check(runtime.structureGroupStatus(started.operationId()).result().status() == ProgramStructureOperationResult.Status.REJECTED, "lost member kept group running");
+        check(runtime.structureGroupStatus(Objects.requireNonNull(started.operationId())).result().status()
+                        == ProgramStructureOperationResult.Status.REJECTED,
+                "lost member kept group running");
         check(StructureDirectControl.matches(last.reference(), player.getUUID(), replacement, last.runtimeId()), "old group released successor");
         StructureDirectControl.release(last.reference(), replacement); check(!occupied(), "lost lease cleanup leaked");
         started = runtime.spinStructures(TARGETS, spinRequest()); check(started.result().status() == ProgramStructureOperationResult.Status.PENDING, "cancel setup failed");
@@ -201,7 +203,9 @@ public final class StructureGroupSmoke {
         var last = TARGETS.get(1); var successor = UUID.randomUUID();
         check(StructureDirectControl.acquire(player.level(), last.reference(), player, successor) == StructureDirectControl.Status.ACTIVE, "movement successor setup failed");
         if (!NOZZLES.isEmpty()) NOZZLES.getLast().activate(77);
-        check(runtime.structureGroupStatus(pending.operationId()).result().status() == ProgramStructureOperationResult.Status.REJECTED, "lost movement lease ignored");
+        check(runtime.structureGroupStatus(Objects.requireNonNull(pending.operationId())).result().status()
+                        == ProgramStructureOperationResult.Status.REJECTED,
+                "lost movement lease ignored");
         check(StructureDirectControl.matches(last.reference(), player.getUUID(), successor, last.runtimeId()), "movement removed successor");
         if (!NOZZLES.isEmpty()) {
             check(NOZZLES.getFirst().activeTicks() == 0 && NOZZLES.getLast().activeTicks() == 77, "movement overwrote successor nozzle state");
@@ -258,7 +262,7 @@ public final class StructureGroupSmoke {
         editorProgram = new AbilityProgram(1, UUID.randomUUID(), (TRANSLATION ? "群组平移控制" : "群组姿态控制"), category, graph, new ProgramEditorLayout(layout));
         var transaction = ProgramActionTransaction.sequential(); frame = new ProgramExecutionFrame(transaction, runtime, null, player.level()::getGameTime);
         key = new ServerProgramScheduler.SessionKey(player.getUUID(), category, UUID.randomUUID(), 0);
-        check(ServerProgramScheduler.start(player.level().getServer(), key, compiled.program(),
+        check(ServerProgramScheduler.start(player.level().getServer(), key, Objects.requireNonNull(compiled.program()),
                 id -> observe(id, definition.executors().find(id)), frame, 1000, 600, (_, result) -> {
                     termination = result;
                     try { if (result.kind() == ProgramSessionScheduler.TerminationKind.COMPLETED) { check(transaction.commit().successful(), "group transaction failed"); transaction.release(); } else transaction.abort(); }
@@ -351,7 +355,9 @@ public final class StructureGroupSmoke {
         runtime = newRuntime(); var deletion = TRANSLATION ? runtime.moveStructures(TARGETS, moveRequest()) : runtime.spinStructures(TARGETS, spinRequest());
         check(deletion.result().status() == ProgramStructureOperationResult.Status.PENDING, "deletion setup rejected");
         check(StructureTransactions.discard(player.level().getServer(), TARGETS.get(1).reference()), "deletion fixture failed");
-        check(runtime.structureGroupStatus(deletion.operationId()).result().status() == ProgramStructureOperationResult.Status.REJECTED && !occupied(), "deleted member retained group");
+        check(runtime.structureGroupStatus(Objects.requireNonNull(deletion.operationId())).result().status()
+                        == ProgramStructureOperationResult.Status.REJECTED && !occupied(),
+                "deleted member retained group");
         var row = new LinkedHashMap<String,Object>(); row.put("category", category.toString()); row.put("backend", TARGETS.getFirst().reference().backend().toString());
         row.put("passed", true); row.put("members", BASIC ? 1 : 2); row.put("basic_two_node_graph_with_live_look_selection", BASIC); row.put("node_completion_order", List.copyOf(COMPLETED)); row.put(TRANSLATION ? "simultaneous_move_samples" : "simultaneous_spin_samples", spinSamples); row.put("graph_cp_paid", charged);
         row.put("preflight_cp_occupied_epoch_budget_checks", true); row.put("cancellation_successor_and_deletion_cleanup", true); RESULTS.add(row);

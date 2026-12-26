@@ -49,6 +49,7 @@ import org.academy.internal.common.ability.teleport.skills.lv2.PiercingTeleporta
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -116,7 +117,7 @@ public final class FleshRipping extends Skill {
         public static final String KEY_NAME_START = SkillNames.FLESH_RIPPING + "_start";
         public static final String KEY_NAME_END = SkillNames.FLESH_RIPPING + "_end";
         public static Config CONFIG = new Config();
-        private static RippingContext currentContext;
+        private static @Nullable RippingContext currentContext;
 
         private static void start() {
             if (ClientUtil.hasScreen() || currentContext != null
@@ -177,7 +178,7 @@ public final class FleshRipping extends Skill {
                 }
             }
 
-            private static LivingEntity findTarget(LocalPlayer player) {
+            private static @Nullable LivingEntity findTarget(LocalPlayer player) {
                 return TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
             }
 

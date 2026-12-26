@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -200,7 +201,7 @@ class ProgramSessionSchedulerTest {
                 types::get
         );
         assertTrue(result.valid(), () -> result.diagnostics().toString());
-        return result.program();
+        return Objects.requireNonNull(result.program());
     }
 
     private static Map<Identifier, ProgramNodeExecutor<?>> executors() {

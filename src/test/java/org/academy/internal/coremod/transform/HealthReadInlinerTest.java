@@ -8,6 +8,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
 import java.lang.invoke.MethodHandles;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -15,7 +16,7 @@ class HealthReadInlinerTest {
     @Test void inlinedClassVerifiesAndKeepsAllBranchesWithoutAHelperCall() throws Throwable {
         var name = Sample.class.getName().replace('.', '/') + ".class";
         var node = new ClassNode();
-        try (var input = Sample.class.getClassLoader().getResourceAsStream(name)) {
+        try (var input = Objects.requireNonNull(Sample.class.getClassLoader().getResourceAsStream(name))) {
             new ClassReader(input).accept(node, 0);
         }
         node.methods.stream().filter(m -> m.name.equals("academy$inlineOffsetRead")).findFirst().orElseThrow().tryCatchBlocks = null;

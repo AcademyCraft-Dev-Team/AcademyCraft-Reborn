@@ -142,8 +142,9 @@ public final class RealShapingOrigins {
         var bodyItem = event.getState().getBlock().asItem();
         for (var drop : drops) {
             var stack = drop.getItem();
-            if (stack.is(bodyItem) && stack.has(DataComponents.CONTAINER))
-                stack.get(DataComponents.CONTAINER).nonEmptyItemCopyStream().forEach(contents::add);
+            if (!stack.is(bodyItem)) continue;
+            var container = stack.get(DataComponents.CONTAINER);
+            if (container != null) container.nonEmptyItemCopyStream().forEach(contents::add);
         }
         // The native container removal already released its inventory. Only block loot is replaced here.
         drops.clear();

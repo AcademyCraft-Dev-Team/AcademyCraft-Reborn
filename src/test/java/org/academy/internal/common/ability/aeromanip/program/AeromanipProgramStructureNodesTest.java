@@ -8,16 +8,19 @@ import org.academy.api.common.ability.aeromanip.JetStructureControl;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramVm;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -52,21 +55,22 @@ class AeromanipProgramStructureNodesTest {
                 AeromanipProgramNodeIds.STRUCTURE_RELEASE,
                 AeromanipProgramNodeIds.STRUCTURE_STATICIZE
         )) {
-            assertNotNull(AeromanipProgramNodeCatalog.INSTANCE.find(id), id.toString());
+            var node = AeromanipProgramNodeCatalog.INSTANCE.find(id);
+            assertNotNull(node, id.toString());
             assertNotNull(definition.executors().find(id), id.toString());
             assertNotNull(catalog.entry(id), id.toString());
             assertEquals(Set.of(AeromanipProgramCapabilities.STRUCTURE),
-                    AeromanipProgramNodeCatalog.INSTANCE.find(id).scope().requiredCapabilities(),
+                    node.scope().requiredCapabilities(),
                     id.toString());
         }
-        var extract = catalog.entry(AeromanipProgramNodeIds.STRUCTURE_EXTRACT)
+        var extract = assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_EXTRACT)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(2, extract.get("radius").getAsInt());
         assertEquals(0, extract.get("budget").getAsInt());
-        var move = catalog.entry(AeromanipProgramNodeIds.STRUCTURE_MOVE)
+        var move = assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_MOVE)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(1.0f, move.get("duration_seconds").getAsFloat());
-        var launch = catalog.entry(AeromanipProgramNodeIds.STRUCTURE_LAUNCH)
+        var launch = assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_LAUNCH)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(1.0f, launch.get("power").getAsFloat());
         assertEquals(8.0f, launch.get("duration_seconds").getAsFloat());
@@ -77,8 +81,8 @@ class AeromanipProgramStructureNodesTest {
         invalidExtract.addProperty("radius", 2);
         invalidExtract.addProperty("budget", 300);
         assertNull(catalog.schema(AeromanipProgramNodeIds.STRUCTURE_EXTRACT, invalidExtract));
-        assertTrue(catalog.entry(AeromanipProgramNodeIds.STRUCTURE_ROTATE).visible());
-        assertTrue(catalog.entry(AeromanipProgramNodeIds.STRUCTURE_STATICIZE).visible());
+        assertTrue(assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_ROTATE).visible());
+        assertTrue(assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_STATICIZE).visible());
     }
 
     @Test
@@ -86,11 +90,13 @@ class AeromanipProgramStructureNodesTest {
         var definition = DeclaredProgramDefinitionFixture.require(
                 AeromanipProgramNodeCatalog.AEROMANIP);
         var legacy = AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
-        assertNotNull(definition.nodeLookup().find(legacy));
+        var legacyNode = definition.nodeLookup().find(legacy);
+        assertNotNull(legacyNode);
         assertNotNull(definition.executors().find(legacy));
-        assertEquals(1, definition.nodeLookup().find(legacy).schemaVersion(),
+        assertEquals(1, legacyNode.schemaVersion(),
                 "the legacy node must not be bumped to a new schema version");
         var schema = definition.editorCatalog().schema(legacy, new JsonObject());
+        assertNotNull(schema);
         assertTrue(schema.input("block").orElseThrow().required());
         assertTrue(schema.input("direction").orElseThrow().required());
         assertTrue(schema.input("flow").orElseThrow().required());
@@ -487,7 +493,7 @@ class AeromanipProgramStructureNodesTest {
                 .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
 
-        var session = new org.academy.internal.common.ability.program.ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(
                 new ProgramActionTransaction(), runtime);
         var executors = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP).executors();
@@ -519,7 +525,7 @@ class AeromanipProgramStructureNodesTest {
     private static ProgramVmResult executeToCompletion(
             org.academy.internal.common.ability.program.compile.CompiledProgram program, long start,
             AeromanipProgramRuntime runtime, ProgramActionTransaction transaction) {
-        var session = new org.academy.internal.common.ability.program.ProgramVm.Session(program);
+        var session = new ProgramVm.Session(program);
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(transaction, runtime);
         var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
         for (long tick = start; tick <= start + 2400; tick++) {
@@ -551,12 +557,12 @@ class AeromanipProgramStructureNodesTest {
         private double launchForce;
 
         @Override
-        public Object caster() {
+        public @NonNull Object caster() {
             return "caster";
         }
 
         @Override
-        public Optional<Object> lookTarget() {
+        public @NonNull Optional<Object> lookTarget() {
             return Optional.empty();
         }
 
@@ -641,7 +647,7 @@ class AeromanipProgramStructureNodesTest {
         }
 
         @Override
-        public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl token) {
+        public @NonNull ProgramStructureOperationResult structureControlStatus(@NonNull ProgramStructureControl token) {
             requireControl(token);
             return ProgramStructureOperationResult.completed("control_active");
         }
@@ -740,24 +746,24 @@ class AeromanipProgramStructureNodesTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+        public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
             return List.of();
         }
 
         @Override
-        public Optional<ProgramBlockPosition> raycastBlock(
-                ProgramWorldPosition origin,
-                ProgramDirection direction,
+        public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+                @NonNull ProgramWorldPosition origin,
+                @NonNull ProgramDirection direction,
                 double maximumDistance
         ) {
             return Optional.empty();

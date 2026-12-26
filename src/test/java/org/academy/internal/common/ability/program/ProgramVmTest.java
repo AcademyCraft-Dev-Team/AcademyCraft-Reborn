@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,7 +62,7 @@ class ProgramVmTest {
             reads.incrementAndGet();
             return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, selection)));
         });
-        var session = new ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         var result = session.run(0, 128, executors::get, null);
         assertEquals(ProgramVmResult.Status.FUEL_EXHAUSTED, result.status());
         for (int tick = 1; tick < 40 && result.status() == ProgramVmResult.Status.FUEL_EXHAUSTED; tick++) {
@@ -119,6 +120,47 @@ class ProgramVmTest {
     }
 
     @Test
+    void factorSelectResolvesOnlyTheChosenBranch() {
+        var select = AcademyCraft.academy("program/core/logic/factor_select");
+        var condition = AcademyCraft.academy("test/condition");
+        var source = AcademyCraft.academy("test/factor_source");
+        var types = nodeTypes();
+        ProgramFactorNodes.registerTypes(types);
+        types.put(condition, type(ProgramNodeRole.VALUE, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.BOOLEAN)))));
+        types.put(source, type(ProgramNodeRole.QUERY, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.FACTOR)))));
+        types.put(INCREMENT, type(ProgramNodeRole.ACTION, new ProgramNodeSchema(List.of(
+                ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                ProgramPortDefinition.requiredInput("value", ProgramValueTypes.FACTOR)), List.of(flowOutput("flow")))));
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, condition), node(3, source), node(4, source),
+                node(5, select), node(6, INCREMENT)), List.of(edge(1, "flow", 6, "flow"),
+                edge(4, "value", 5, "false_value"), edge(3, "value", 5, "true_value"),
+                edge(2, "value", 5, "condition"), edge(5, "value", 6, "value")));
+        var compiled = ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        for (var flag : List.of(true, false)) {
+            int chosen = flag ? 3 : 4;
+            var executors = executors();
+            ProgramFactorNodes.registerExecutors(executors);
+            executors.put(condition, (_, _, _) ->
+                    ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.BOOLEAN, flag))));
+            executors.put(source, (context, _, _) -> {
+                assertEquals(chosen, context.nodeId());
+                return ProgramNodeStep.data(Map.of("value",
+                        new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(context.nodeId()))));
+            });
+            executors.put(INCREMENT, (_, _, inputs) -> {
+                assertEquals(new ProgramFactor.Numeric(chosen), inputs.require("value", ProgramValueTypes.FACTOR).value());
+                return ProgramNodeStep.next("flow");
+            });
+            var result = new ProgramVm.Session(compiled.program()).run(0, 5, executors::get, null);
+            assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
+        }
+    }
+
+    @Test
     void retryUsesOriginalInputsEvenWhenAWorldQueryChanges() {
         var source = AcademyCraft.academy("test/disappearing_source");
         var types = nodeTypes();
@@ -143,7 +185,7 @@ class ProgramVmTest {
             assertEquals(true, inputs.require("target", ProgramValueTypes.BOOLEAN).value());
             return visits.getAndIncrement() == 0 ? ProgramNodeStep.retry(1) : ProgramNodeStep.next("flow");
         });
-        var session = new ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         assertEquals(ProgramVmResult.Status.SUSPENDED, session.run(40, 16, executors::get, null).status());
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(41, 16, executors::get, null).status());
         assertEquals(1, queries.get());
@@ -168,7 +210,7 @@ class ProgramVmTest {
         executors.put(sourceId, (context, configuration, inputs) -> {
             throw new ArithmeticException("Program float result is not finite");
         });
-        var result = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
         assertEquals(7, result.nodeId());
         assertEquals(ProgramVmDiagnostic.NON_FINITE_RESULT, result.diagnostic());
     }
@@ -191,7 +233,7 @@ class ProgramVmTest {
         var executors = executors();
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
                         ProgramVmDiagnostic.MISSING_EXECUTOR, "value", null),
-                new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null));
+                new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null));
 
         executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.next("wrong_flow"));
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
@@ -223,7 +265,7 @@ class ProgramVmTest {
         var executors = executors();
         executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactor.Empty.INSTANCE))));
-        var empty = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        var empty = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
                 ProgramVmDiagnostic.EMPTY_FACTOR_INPUT, "to", null), empty);
 
@@ -255,7 +297,7 @@ class ProgramVmTest {
         var executors = executors();
         executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.INTEGER, 10))));
-        var result = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
                 ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "strength", "10:0:2"), result);
     }
@@ -325,7 +367,7 @@ class ProgramVmTest {
         var compiled = ProgramCompiler.compile(graph,
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(compiled.program());
+        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         var transaction = new ProgramActionTransaction();
         var frame = new ProgramExecutionFrame(transaction, null);
         var sounds = new java.util.ArrayList<Boolean>();
@@ -369,7 +411,7 @@ class ProgramVmTest {
         executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.next("flow"));
         executors.put(consumerId, (context, configuration, inputs) -> ProgramNodeStep.next("flow"));
 
-        var result = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
 
         assertEquals(ProgramVmResult.Status.FAILED, result.status());
         assertEquals(3, result.nodeId());
@@ -585,7 +627,7 @@ class ProgramVmTest {
                 types::get
         );
         assertTrue(result.valid(), () -> result.diagnostics().toString());
-        return result.program();
+        return Objects.requireNonNull(result.program());
     }
 
     private static Map<Identifier, ProgramNodeType<?>> nodeTypes() {

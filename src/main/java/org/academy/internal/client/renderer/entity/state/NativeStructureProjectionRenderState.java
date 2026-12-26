@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +47,7 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
     public CardinalLighting batchLighting = CardinalLighting.DEFAULT;
 
     private NativeStructureView cachedView = NativeStructureView.EMPTY;
-    private Object cachedModels;
+    private @Nullable Object cachedModels;
     private boolean cachedAmbientOcclusion;
     private boolean cachedCutoutLeaves;
     private final BlockModelLighter batchLighter =

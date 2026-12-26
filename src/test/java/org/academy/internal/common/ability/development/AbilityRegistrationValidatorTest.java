@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -110,12 +111,12 @@ class AbilityRegistrationValidatorTest {
         }
 
         @Override
-        public Identifier getDeveloperIcon() {
+        public @NonNull Identifier getDeveloperIcon() {
             return AcademyCraft.academy("test/validator");
         }
 
         @Override
-        public String getDisplayName() {
+        public @NonNull String getDisplayName() {
             return "Validator test";
         }
     }

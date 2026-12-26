@@ -52,7 +52,8 @@ public final class RailgunClientSmoke {
             }
             return;
         }
-        if (mc.player == null || mc.getSingleplayerServer() == null) return;
+        var server = mc.getSingleplayerServer();
+        if (mc.player == null || server == null) return;
         mc.options.pauseOnLostFocus = false;
         boolean hideHud = ticks < 550;
         if (mc.gui.hud.isHidden() != hideHud) mc.gui.hud.toggle();
@@ -64,10 +65,9 @@ public final class RailgunClientSmoke {
             configured = true;
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var server = mc.getSingleplayerServer();
+            server.execute(() -> {
                 var level = server.overworld();
-                var player = server.getPlayerList().getPlayer(id);
+                var player = SmokeClient.requirePlayer(server, id);
                 player.setGameMode(GameType.SPECTATOR);
                 player.teleportTo(level, 35, 84, 195, Set.of(), yaw, pitch, false);
                 for (int x = -8; x <= 8; x++) {
@@ -124,14 +124,14 @@ public final class RailgunClientSmoke {
             yaw = 0;
             pitch = 0;
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var player = mc.getSingleplayerServer().getPlayerList().getPlayer(id);
+            server.execute(() -> {
+                var player = SmokeClient.requirePlayer(server, id);
                 player.teleportTo(player.level(), 0, 80.8, 174.5, Set.of(), yaw, pitch, false);
             });
         }
         if (ticks == 280) emit(50, 1, false, false, "ingame_first_person");
         if (ticks == 330) emit(50, 1, false, true, "ingame_before_removal");
-        if (ticks == 335) mc.getSingleplayerServer().execute(() -> earlyRemoved.discard());
+        if (ticks == 335) server.execute(() -> earlyRemoved.discard());
         if (ticks == 345) assertCleared("early entity removal");
         if (ticks == 370) emit(58, 1.5f, false, false, "ingame_iron_ingot");
         if (ticks == 420) emit(66, 2f, false, false, "ingame_iron_block");
@@ -139,8 +139,8 @@ public final class RailgunClientSmoke {
         if (ticks == 520) assertCleared("all ammo and extended range");
         if (ticks == 550) {
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var player = mc.getSingleplayerServer().getPlayerList().getPlayer(id);
+            server.execute(() -> {
+                var player = SmokeClient.requirePlayer(server, id);
                 var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
                 var skill = org.academy.internal.common.ability.Skills.RAILGUN.get();
                 system.setPlayerAbilityCategory(id, org.academy.internal.common.ability.AbilityCategories.ELECTROMASTER.get());
@@ -180,7 +180,7 @@ public final class RailgunClientSmoke {
     }
 
     private static void emit(float length, float width, boolean reflect, boolean removeEarly, String name) {
-        var server = Minecraft.getInstance().getSingleplayerServer();
+        var server = SmokeClient.getServer();
         server.execute(() -> {
             var ray = new RailgunRay(EntityTypes.RAILGUN_RAY.get(), server.overworld());
             // Match the skill's right-hand offset: 0.4 sideways, 1.2 up, 0.5 forward.

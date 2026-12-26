@@ -22,7 +22,7 @@ public final class SubLevelConnectedComponents {
         var queue = new ArrayDeque<BlockPos>();
         while (!remaining.isEmpty()) {
             if (components.size() == MAX_COMPONENTS) return List.of();
-            queue.add(remaining.pollFirst());
+            queue.add(remaining.removeFirst());
             var component = new ArrayList<BlockPos>();
             while (!queue.isEmpty()) {
                 var position = queue.removeFirst();

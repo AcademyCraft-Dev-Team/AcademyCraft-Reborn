@@ -21,6 +21,7 @@ import org.academy.internal.server.misaka.MisakaRelayOrbits;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.geckolib.animatable.GeoEntity;
@@ -74,7 +75,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(SynchedEntityData.@NonNull Builder builder) {
         builder.define(CRASHING, false);
         builder.define(LAUNCHING, false);
         builder.define(LAUNCH_AGE, 0);
@@ -348,7 +349,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(@NonNull ValueInput input) {
         input.getString("satellite_id").ifPresent(id -> {
             try {
                 satelliteId = UUID.fromString(id);
@@ -385,7 +386,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(@NonNull ValueOutput output) {
         if (satelliteId != null) {
             output.putString("satellite_id", satelliteId.toString());
         }
@@ -406,11 +407,11 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+    public void registerControllers(AnimatableManager.@NonNull ControllerRegistrar controllers) {
     }
 
     @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
+    public @NonNull AnimatableInstanceCache getAnimatableInstanceCache() {
         return geoCache;
     }
 }

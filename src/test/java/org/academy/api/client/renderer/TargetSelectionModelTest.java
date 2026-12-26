@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -35,6 +36,7 @@ class TargetSelectionModelTest {
     @Test
     void widthDepthAndPoseHeightUpdateIndependently() {
         var layout = TargetSelectionModel.layout(new AABB(-1, 0, -0.2, 1, 1.5, 0.2), false, 0);
+        assertNotNull(layout);
         assertEquals(4.08, layout.bounds().getXsize(), 1e-9);
         assertEquals(0.88, layout.bounds().getZsize(), 1e-9);
         assertEquals(1.66, layout.bounds().getYsize(), 1e-9);
@@ -53,7 +55,9 @@ class TargetSelectionModelTest {
     void supportedFeetKeepTheLowerRingAboveTheGroundWhileAirborneMarkersKeepTheirMargin() {
         var box = new AABB(-0.3, 81, -0.3, 0.3, 82.8, 0.3);
         var ground = TargetSelectionModel.layout(box, false, 0, true);
+        assertNotNull(ground);
         var air = TargetSelectionModel.layout(box, false, 0, false);
+        assertNotNull(air);
         assertEquals(81.02, ground.bounds().minY, 1e-9);
         assertEquals(80.92, air.bounds().minY, 1e-9);
         assertEquals(ground.bounds().maxY, air.bounds().maxY);
@@ -63,7 +67,9 @@ class TargetSelectionModelTest {
         assertEquals(box.getXsize(), probe.getXsize());
         assertEquals(box.getZsize(), probe.getZsize());
         assertTrue(probe.getYsize() < 0.1);
-        assertEquals(box, TargetSelectionModel.layout(box, true, 0, true).bounds());
+        var layout = TargetSelectionModel.layout(box, true, 0, true);
+        assertNotNull(layout);
+        assertEquals(box, layout.bounds());
     }
 
     @Test
@@ -86,6 +92,7 @@ class TargetSelectionModelTest {
         var region = new AABB(-3, 7, 20, 4, 10, 25);
         for (double time : new double[]{0, 0.35, 1}) {
             var layout = TargetSelectionModel.layout(region, true, time);
+            assertNotNull(layout);
             assertEquals(region, layout.bounds());
             for (var point : layout.footprint()) {
                 assertTrue(point.x == region.minX || point.x == region.maxX);
@@ -98,6 +105,7 @@ class TargetSelectionModelTest {
     void occludedRegionUsesOnlyTheMatchingCoreEdgesAndNeverShowsEntities() {
         var box = new AABB(-3, 7, 20, 4, 10, 25);
         var region = TargetSelectionModel.layout(box, true, 0);
+        assertNotNull(region);
         var hidden = new ArrayList<Surface>();
         TargetSelectionModel.SurfaceConsumer collect = (a, b, c, d, opacity) ->
                 hidden.add(new Surface(List.of(a, b, c, d), opacity));
@@ -105,13 +113,14 @@ class TargetSelectionModelTest {
         assertEquals(32, hidden.size());
         assertEquals(surfaces(region, 0).stream().filter(surface -> surface.opacity() == 1.0f).toList(), hidden);
         hidden.clear();
-        TargetSelectionModel.emitOccludedCorners(TargetSelectionModel.layout(box, false, 0), 0, collect);
+        TargetSelectionModel.emitOccludedCorners(Objects.requireNonNull(TargetSelectionModel.layout(box, false, 0)), 0, collect);
         assertTrue(hidden.isEmpty());
     }
 
     @Test
     void onlyFaintScanSurfacesCrossTheOpenMiddle() {
         var layout = TargetSelectionModel.layout(new AABB(0, 0, 0, 0.6, 1.8, 0.6), false, 0);
+        assertNotNull(layout);
         var surfaces = surfaces(layout, 0);
         assertEquals(66, surfaces.size());
         for (var surface : surfaces) {

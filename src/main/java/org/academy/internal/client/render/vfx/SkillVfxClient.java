@@ -27,7 +27,7 @@ public final class SkillVfxClient {
     private static final Map<Long, Replica> ACTIVE = new HashMap<>();
     private static final EffectSequence SEQUENCE =
             new EffectSequence(16384);
-    private static ClientLevel world;
+    private static @Nullable ClientLevel world;
     private static long received;
     private static long clientTick;
     private SkillVfxClient() {}
@@ -88,8 +88,8 @@ public final class SkillVfxClient {
             replica = new Replica(mirror, packet.state, now);
             ACTIVE.put(packet.id, replica);
             replica.apply(now);
-            if (mirror instanceof HighSpeedElectronBeam) VfxManager.INSTANCE.spawn(replica.beamVfx);
-            else PlasmaVfxClient.spawnCharge((Plasma) mirror);
+            if (replica.beamVfx != null) VfxManager.INSTANCE.spawn(replica.beamVfx);
+            else if (mirror instanceof Plasma plasma) PlasmaVfxClient.spawnCharge(plasma);
         } else {
             boolean firstFire = packet.state instanceof SkillVfxState.Beam b && b.fired()
                     && replica.state instanceof SkillVfxState.Beam old && !old.fired();
@@ -123,7 +123,7 @@ public final class SkillVfxClient {
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(null); }
 
-    private static void reset(ClientLevel level) {
+    private static void reset(@Nullable ClientLevel level) {
         ACTIVE.values().forEach(Replica::release);
         ACTIVE.clear(); SEQUENCE.clear();
         PlasmaVfxClient.clear();

@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.darkmatter.creature.DarkmatterCreatureBlueprint;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -87,7 +88,7 @@ public final class DarkmatterCreationData extends SkillData {
     }
 
     /** Read-only membership without allocating or exposing a mutable summon record. */
-    public boolean containsSummon(UUID uuid) {
+    public boolean containsSummon(@Nullable UUID uuid) {
         if (summons == null || uuid == null) return false;
         var key = uuid.toString();
         for (var record : summons) if (key.equals(record.uuid)) return true;

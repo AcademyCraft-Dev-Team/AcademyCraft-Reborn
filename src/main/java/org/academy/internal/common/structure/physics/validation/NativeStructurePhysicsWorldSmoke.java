@@ -327,7 +327,11 @@ public final class NativeStructurePhysicsWorldSmoke {
             case GRASP -> {
                 if (!graspChecks.advance()) return;
                 graspChecks.close(); graspChecks = null;
-                if (playerId != null) positionCamera(server.getPlayerList().getPlayer(playerId));
+                if (playerId != null) {
+                    var camera = server.getPlayerList().getPlayer(playerId);
+                    if (camera == null) throw new IllegalStateException("Camera player disconnected during grasp");
+                    positionCamera(camera);
+                }
                 next(Phase.GRASP_CLEANUP);
             }
             case GRASP_CLEANUP -> {

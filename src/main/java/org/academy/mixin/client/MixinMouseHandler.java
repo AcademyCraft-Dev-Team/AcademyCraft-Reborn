@@ -58,6 +58,7 @@ public abstract class MixinMouseHandler {
             if (!academy$recoverMouse(mc)) return;
             var options = mc.options;
             var event = ClientHooks.getTurnPlayerValues(options.sensitivity().get(), options.smoothCamera);
+            if (mc.player == null) return;
             double base = event.getMouseSensitivity() * .6F + .2F;
             double scale = base * base * base * 8;
             double x = accumulatedDX * scale;
@@ -104,7 +105,7 @@ public abstract class MixinMouseHandler {
             double y = (discrete ? Math.signum(dy) : dy) * scale;
             var wheel = scrollWheelHandler.onMouseScroll(x, y);
             if (wheel.x == 0 && wheel.y == 0 || ClientHooks.onMouseScroll(mc.mouseHandler, x, y, wheel)
-                    || mc.player.isSpectator()) return;
+                    || mc.player == null || mc.player.isSpectator()) return;
             var inventory = mc.player.getInventory();
             inventory.setSelectedSlot(ScrollWheelHandler.getNextScrollWheelSelection(
                     wheel.y == 0 ? -wheel.x : wheel.y, inventory.getSelectedSlot(), Inventory.getSelectionSize()));

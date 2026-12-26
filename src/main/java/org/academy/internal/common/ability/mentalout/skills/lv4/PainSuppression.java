@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.skills.lv2.SensoryDistortion;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -92,7 +93,7 @@ public final class PainSuppression extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -118,12 +119,12 @@ public final class PainSuppression extends Skill {
                 private Action() {}
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -239,7 +240,7 @@ public final class PainSuppression extends Skill {
         private TogglePacket() {}
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
             return PacketTypes.PAIN_SUPPRESSION_TOGGLE.get();
         }
     }

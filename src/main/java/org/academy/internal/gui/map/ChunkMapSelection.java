@@ -5,6 +5,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -50,7 +51,7 @@ public final class ChunkMapSelection {
     }
 
     public record Anchor(ResourceKey<Level> dimension, ChunkPos chunk) {
-        public ChunkLeapSelection place(ChunkLeapSelection shape) {
+        public @Nullable ChunkLeapSelection place(@Nullable ChunkLeapSelection shape) {
             return shape == null ? null : shape.anchoredAt(dimension, chunk);
         }
     }

@@ -53,7 +53,8 @@ public final class SkyStrikeClientSmoke {
             }
             return;
         }
-        if (mc.player == null || mc.getSingleplayerServer() == null) return;
+        var server = mc.getSingleplayerServer();
+        if (mc.player == null || server == null) return;
         mc.options.pauseOnLostFocus = false;
         if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
         mc.player.setYRot(180);
@@ -65,8 +66,7 @@ public final class SkyStrikeClientSmoke {
             configured = true;
             mc.getTutorial().setStep(TutorialSteps.NONE);
             var id = mc.player.getUUID();
-            mc.getSingleplayerServer().execute(() -> {
-                var server = mc.getSingleplayerServer();
+            server.execute(() -> {
                 var player = server.getPlayerList().getPlayer(id);
                 if (player == null) return;
                 var level = player.level();
@@ -84,7 +84,7 @@ public final class SkyStrikeClientSmoke {
         if (impact == null) return;
         ticks++;
         // Wait for the initial chunk/entity tracking setup before probing real query results.
-        if (ticks == 80) mc.getSingleplayerServer().execute(() -> verifyImpactTargets(mc.getSingleplayerServer().overworld(), impact));
+        if (ticks == 80) server.execute(() -> verifyImpactTargets(server.overworld(), impact));
         if (ticks == 100) emit(SkyStrikeProfile.THUNDERCLAP, impact);
         if (ticks == 107) capture("ingame_thunderclap");
         if (ticks == 122) capture("ingame_surface_attachment");
@@ -143,7 +143,7 @@ public final class SkyStrikeClientSmoke {
     }
 
     private static void emit(SkyStrikeProfile profile, Vec3 point) {
-        var server = Minecraft.getInstance().getSingleplayerServer();
+        var server = SmokeClient.getServer();
         server.execute(() -> ElectromasterArcEffects.spawnSkyStrike(server.overworld(), point, profile));
         System.out.println("[sky-strike-smoke] emit " + profile + " tick=" + ticks);
     }

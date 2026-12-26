@@ -55,7 +55,7 @@ public final class ProgramChatHistory {
         return null;
     }
 
-    public static String slice(String text, int start, int length) {
+    public static String slice(@Nullable String text, int start, int length) {
         if (text == null || start < 0 || length < 0) return "";
         var total = text.codePointCount(0, text.length());
         if (start >= total) return "";

@@ -23,15 +23,15 @@ public final class MentaloutTargeting {
     private MentaloutTargeting() {
     }
 
-    static LivingEntity findLookedAtLiving(ServerPlayer player) {
+    static @Nullable LivingEntity findLookedAtLiving(ServerPlayer player) {
         return findLookedAtLiving(player, MAX_RANGE);
     }
 
-    public static LivingEntity findLookedAtLiving(ServerPlayer player, double range) {
+    public static @Nullable LivingEntity findLookedAtLiving(ServerPlayer player, double range) {
         return findLookedAtLiving(player, range, MAX_RANGE, false);
     }
 
-    public static LivingEntity findPrecisionLookedAtLiving(ServerPlayer player) {
+    public static @Nullable LivingEntity findPrecisionLookedAtLiving(ServerPlayer player) {
         if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
             return findProjectedLookedAtLiving(player, 4095.0);
         }
@@ -39,7 +39,7 @@ public final class MentaloutTargeting {
         return findLookedAtLiving(player, range, range, true);
     }
 
-    private static LivingEntity findProjectedLookedAtLiving(ServerPlayer player, double range) {
+    private static @Nullable LivingEntity findProjectedLookedAtLiving(ServerPlayer player, double range) {
         var level = player.level();
         var eye = player.getEyePosition();
         var look = player.getLookAngle();
@@ -69,7 +69,7 @@ public final class MentaloutTargeting {
         return null;
     }
 
-    public static LivingEntity findLookedAtLivingExtended(ServerPlayer player, double range) {
+    public static @Nullable LivingEntity findLookedAtLivingExtended(ServerPlayer player, double range) {
         return findLookedAtLiving(player, range, PROFICIENCY_MAX_SIGHT_RANGE, false);
     }
 
@@ -82,7 +82,7 @@ public final class MentaloutTargeting {
         return isValidTarget(player, target, range, PROFICIENCY_MAX_SIGHT_RANGE);
     }
 
-    private static LivingEntity findLookedAtLiving(
+    private static @Nullable LivingEntity findLookedAtLiving(
             ServerPlayer player,
             double range,
             double maximumRange,

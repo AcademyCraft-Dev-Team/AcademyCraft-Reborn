@@ -3,6 +3,7 @@ package org.academy;
 import net.minecraft.server.MinecraftServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.config.GenericConfig;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,7 +64,7 @@ class AcademyCraftWorldgenConfigTest {
 
     private record BeforeServerStarted(AcademyCraftConfig config) implements MinecraftServerContext {
         @Override
-        public AcademyCraftConfig getAcademyCraftServerConfig() {
+        public @NonNull AcademyCraftConfig getAcademyCraftServerConfig() {
             return config;
         }
 
@@ -73,17 +74,17 @@ class AcademyCraftWorldgenConfigTest {
         }
 
         @Override
-        public AcademyCraftServer getAcademyCraftServer() {
+        public @NonNull AcademyCraftServer getAcademyCraftServer() {
             throw new IllegalStateException("AcademyCraftServer has not been initialized.");
         }
 
         @Override
-        public void setAcademyCraftServer(AcademyCraftServer server) {
+        public void setAcademyCraftServer(@NonNull AcademyCraftServer server) {
             fail("World generation must not construct the gameplay runtime");
         }
 
         @Override
-        public MinecraftServer getMinecraftServer() {
+        public @NonNull MinecraftServer getMinecraftServer() {
             throw new AssertionError("World generation must only read the loaded config");
         }
     }

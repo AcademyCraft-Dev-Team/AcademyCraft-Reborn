@@ -164,7 +164,7 @@ public final class MisakaRelayEntry {
     public transient @Nullable UUID strikeProxyUuid;
     public transient @Nullable UUID strikeDesignatorPlayer;
     public transient int strikeLavaReplacements;
-    public transient Vec3 strikeApproachFrom;
+    public transient @Nullable Vec3 strikeApproachFrom;
     /**
      * Runtime: player who armed cabin Ops force-crash (block-break attribution on impact).
      * Cleared on cancel; natural / power-timeout crashes leave this null.

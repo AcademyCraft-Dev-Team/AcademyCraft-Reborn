@@ -470,7 +470,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     @Inject(method = "getEffect", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionGetEffect(
             Holder<MobEffect> effect,
-            CallbackInfoReturnable<MobEffectInstance> cir
+            CallbackInfoReturnable<@Nullable MobEffectInstance> cir
     ) {
         var instance = cir.getReturnValue();
         if (instance != null && VectorDefenseProtection.blocksEffect((LivingEntity) (Object) this, instance)) {

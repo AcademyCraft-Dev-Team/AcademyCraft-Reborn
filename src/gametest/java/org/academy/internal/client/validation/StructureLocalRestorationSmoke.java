@@ -3,8 +3,11 @@ package org.academy.internal.client.validation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -80,8 +83,12 @@ public final class StructureLocalRestorationSmoke {
         host.setBlock(pos, chest ? Blocks.CHEST.defaultBlockState().setValue(
                 net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true)
                 : Blocks.IRON_BLOCK.defaultBlockState(), 3);
-        if (chest) ((net.minecraft.world.level.block.entity.ChestBlockEntity) host.getBlockEntity(pos))
-                .setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+        if (chest) {
+            if (!(host.getBlockEntity(pos) instanceof ChestBlockEntity container)) {
+                throw new IllegalStateException("Missing fixture chest");
+            }
+            container.setItem(0, new ItemStack(Items.DIAMOND, 3));
+        }
         var runtime = SubLevelServer.runtime(host).orElseThrow();
         var capture = SubLevelCaptureService.capture(host, runtime, List.of(pos));
         var body = runtime.get(capture.id()).orElseThrow();
@@ -142,8 +149,8 @@ public final class StructureLocalRestorationSmoke {
                     fixture.host().getChunkAt(placement.targetPosition());
                     check(fixture.host().getBlockState(placement.targetPosition()).is(fixture.chest() ? Blocks.CHEST : Blocks.IRON_BLOCK), "missing restored block");
                     if (fixture.chest()) {
-                        var entity = (net.minecraft.world.level.block.entity.ChestBlockEntity) fixture.host().getBlockEntity(placement.targetPosition());
-                        check(entity != null && entity.getItem(0).is(net.minecraft.world.item.Items.DIAMOND) && entity.getItem(0).getCount() == 3,
+                        var entity = (ChestBlockEntity) fixture.host().getBlockEntity(placement.targetPosition());
+                        check(entity != null && entity.getItem(0).is(Items.DIAMOND) && entity.getItem(0).getCount() == 3,
                                 "administrator restoration changed inventory");
                         check(entity.getBlockState().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED),
                                 "administrator restoration lost waterlogging");

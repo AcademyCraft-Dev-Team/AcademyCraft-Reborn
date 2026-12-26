@@ -19,8 +19,8 @@ final class ImaginaryDistrictFragments {
         var chunk = level.getChunkSource().getChunkNow(
                 SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
         if (chunk == null) return null;
-        var fragment = chunk.getExistingDataOrNull(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get());
-        return fragment == null ? null : fragment.orElse(null);
+        return chunk.getExistingData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get())
+                .flatMap(fragment -> fragment).orElse(null);
     }
 
     static @Nullable BlockPos findLoaded(ServerPlayer player, double radius) {

@@ -42,6 +42,7 @@ import org.academy.internal.common.network.TemporalImmunitySyncPacket;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.mixin.common.LevelTicksAccessor;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
@@ -162,8 +163,8 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public TemporalReplayAdapter.Registration registerReplayAdapter(
-            Identifier id, EntityType<?> type, TemporalReplayAdapter adapter
+    public TemporalReplayAdapter.@NonNull Registration registerReplayAdapter(
+            @NonNull Identifier id, @NonNull EntityType<?> type, @NonNull TemporalReplayAdapter adapter
     ) {
         requireServerThread();
         requireActive();
@@ -175,12 +176,12 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public TemporalTimeline record(TemporalScope scope, int historyTicks) {
+    public @NonNull TemporalTimeline record(@NonNull TemporalScope scope, int historyTicks) {
         return startTimeline(scope, historyTicks, TemporalTimeline.Profile.MOTION, leaseOwnerAfterAcquire("record"), false);
     }
 
     @Override
-    public TemporalTimeline record(TemporalScope scope, int historyTicks, TemporalTimeline.Profile profile) {
+    public @NonNull TemporalTimeline record(@NonNull TemporalScope scope, int historyTicks, TemporalTimeline.@NonNull Profile profile) {
         return startTimeline(scope, historyTicks, profile, leaseOwnerAfterAcquire("record"), false);
     }
 
@@ -268,7 +269,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public TemporalFieldLease acquireField(TemporalField field) {
+    public @NonNull TemporalFieldLease acquireField(@NonNull TemporalField field) {
         return installField(field, leaseOwnerAfterAcquire("acquireField"), true);
     }
 
@@ -296,7 +297,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public double effectiveScale(ServerLevel level, TemporalChannel channel) {
+    public double effectiveScale(@NonNull ServerLevel level, @NonNull TemporalChannel channel) {
         if (stopped || level == null || level.getServer() != server) return 1.0D;
         if (channel == TemporalChannel.SERVER_CLOCK) {
             return resolveSaveScale(channel);
@@ -305,7 +306,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public double effectiveScale(Entity entity, TemporalChannel channel) {
+    public double effectiveScale(@NonNull Entity entity, @NonNull TemporalChannel channel) {
         if (stopped || entity == null
                 || !(entity.level() instanceof ServerLevel level)
                 || level.getServer() != server) {
@@ -319,9 +320,9 @@ public final class TemporalRuntime implements TemporalService {
 
     @Override
     public double effectiveScale(
-            ServerLevel level,
-            BlockPos position,
-            TemporalChannel channel
+            @NonNull ServerLevel level,
+            @NonNull BlockPos position,
+            @NonNull TemporalChannel channel
     ) {
         if (stopped || level == null || position == null
                 || level.getServer() != server) {
@@ -551,16 +552,16 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public TemporalImmunityLease acquireImmunity(
-            Entity entity,
-            Set<TemporalPauseSource> sources
+    public @NonNull TemporalImmunityLease acquireImmunity(
+            @NonNull Entity entity,
+            @NonNull Set<TemporalPauseSource> sources
     ) {
         return acquireImmunity(entity, sources, TemporalImmunityPolicy.HARD_PAUSE);
     }
 
     @Override
-    public TemporalImmunityLease acquireImmunity(
-            Entity entity, Set<TemporalPauseSource> sources, TemporalImmunityPolicy policy
+    public @NonNull TemporalImmunityLease acquireImmunity(
+            @NonNull Entity entity, @NonNull Set<TemporalPauseSource> sources, @NonNull TemporalImmunityPolicy policy
     ) {
         requireServerThread();
         requireActive();
@@ -580,7 +581,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public boolean isRateImmune(Entity entity, TemporalPauseSource source) {
+    public boolean isRateImmune(@NonNull Entity entity, @NonNull TemporalPauseSource source) {
         return !stopped && entity != null && entity.level().getServer() == server
                 && (TemporalPlayerImmunity.isAutomatic(entity)
                     || hasTerminalImmunity(entity, source)
@@ -598,7 +599,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public boolean isImmune(Entity entity, TemporalPauseSource source) {
+    public boolean isImmune(@NonNull Entity entity, @NonNull TemporalPauseSource source) {
         if (stopped || entity.level().getServer() != server) return false;
         var entityId = entity.getUUID();
         return TemporalPlayerImmunity.isAutomatic(entity)
@@ -609,7 +610,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public boolean isTimeStopImmune(Entity entity) {
+    public boolean isTimeStopImmune(@NonNull Entity entity) {
         if (stopped || entity.level().getServer() != server) return false;
         var entityId = entity.getUUID();
         return TemporalPlayerImmunity.isAutomatic(entity)
@@ -1293,7 +1294,7 @@ public final class TemporalRuntime implements TemporalService {
         var active = new HashSet<UUID>();
         for (var entityId : protectedEntityIds()) {
             var entity = resolveEntity(entityId);
-            if (!shouldTrack(entity, null)) continue;
+            if (entity == null || !shouldTrack(entity, null)) continue;
             active.add(entityId);
 
             var state = wallClockDebtStates.computeIfAbsent(
@@ -1863,13 +1864,13 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     private void snapshotTrackedEntities(
-            ServerLevel expectedLevel,
+            @Nullable ServerLevel expectedLevel,
             Map<UUID, TickSnapshot> destination
     ) {
         destination.clear();
         for (var entityId : protectedEntityIds()) {
             var entity = resolveEntity(entityId);
-            if (!shouldTrack(entity, expectedLevel)) continue;
+            if (entity == null || !shouldTrack(entity, expectedLevel)) continue;
             destination.put(entityId, new TickSnapshot(
                     entity.tickCount,
                     entity.level().dimension(),
@@ -1879,7 +1880,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     private void runFallbacks(
-            ServerLevel expectedLevel,
+            @Nullable ServerLevel expectedLevel,
             Map<UUID, TickSnapshot> snapshots,
             ForcedTickReason reason,
             boolean onePerHeartbeat
@@ -1887,7 +1888,7 @@ public final class TemporalRuntime implements TemporalService {
         for (var entry : Map.copyOf(snapshots).entrySet()) {
             var entity = resolveEntity(entry.getKey());
             var snapshot = entry.getValue();
-            if (!shouldFallback(entity, expectedLevel, snapshot)) continue;
+            if (entity == null || !shouldFallback(entity, expectedLevel, snapshot)) continue;
             forceTick((ServerLevel) entity.level(), entity, reason, onePerHeartbeat);
         }
         snapshots.clear();
@@ -1895,7 +1896,7 @@ public final class TemporalRuntime implements TemporalService {
 
     private boolean shouldFallback(
             Entity entity,
-            ServerLevel expectedLevel,
+            @Nullable ServerLevel expectedLevel,
             TickSnapshot snapshot
     ) {
         if (snapshot.heartbeat != heartbeat || !shouldTrack(entity, expectedLevel)) {
@@ -1989,7 +1990,7 @@ public final class TemporalRuntime implements TemporalService {
         ));
     }
 
-    private Entity resolveEntity(UUID entityId) {
+    private @Nullable Entity resolveEntity(UUID entityId) {
         var player = server.getPlayerList().getPlayer(entityId);
         if (player != null) return player;
         for (var level : server.getAllLevels()) {
@@ -1999,8 +2000,8 @@ public final class TemporalRuntime implements TemporalService {
         return null;
     }
 
-    private boolean shouldTrack(Entity entity, ServerLevel expectedLevel) {
-        if (entity == null || entity.isRemoved() || entity.isPassenger()) return false;
+    private boolean shouldTrack(Entity entity, @Nullable ServerLevel expectedLevel) {
+        if (entity.isRemoved() || entity.isPassenger()) return false;
         if (!(entity.level() instanceof ServerLevel level) || level.getServer() != server) {
             return false;
         }
@@ -2160,12 +2161,12 @@ public final class TemporalRuntime implements TemporalService {
         }
 
         @Override
-        public UUID fieldId() {
+        public @NonNull UUID fieldId() {
             return fieldId;
         }
 
         @Override
-        public TemporalField field() {
+        public @NonNull TemporalField field() {
             return field;
         }
 
@@ -2213,17 +2214,17 @@ public final class TemporalRuntime implements TemporalService {
         }
 
         @Override
-        public UUID entityId() {
+        public @NonNull UUID entityId() {
             return entityId;
         }
 
         @Override
-        public Set<TemporalPauseSource> sources() {
+        public @NonNull Set<TemporalPauseSource> sources() {
             return sources;
         }
 
         @Override
-        public TemporalImmunityPolicy policy() {
+        public @NonNull TemporalImmunityPolicy policy() {
             return policy;
         }
 

@@ -3,6 +3,7 @@ package org.academy.internal.client.app.music.netease;
 import net.neoforged.fml.loading.FMLPaths;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.music.provider.MusicIoExecutor;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -81,7 +82,7 @@ public final class NeteaseAudioCache {
         }
     }
 
-    private static byte[] loadFromDisk(String songId) {
+    private static byte @Nullable [] loadFromDisk(String songId) {
         try {
             var file = resolveFile(songId);
             if (!Files.exists(file)) return null;

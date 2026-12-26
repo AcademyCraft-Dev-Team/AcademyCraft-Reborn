@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import org.academy.internal.client.renderer.item.MisakaTowerRenderer;
 import org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.function.Consumer;
@@ -74,7 +75,7 @@ public final class MisakaTowerItem extends Item implements GeoItem {
     @Override
     public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
         consumer.accept(new GeoRenderProvider() {
-            private GeoItemRenderer<?> renderer;
+            private @Nullable GeoItemRenderer<?> renderer;
 
             @Override
             public GeoItemRenderer<?> getGeoItemRenderer() {

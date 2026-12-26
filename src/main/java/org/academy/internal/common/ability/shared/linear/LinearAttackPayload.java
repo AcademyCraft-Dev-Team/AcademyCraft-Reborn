@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -23,7 +23,7 @@ public final class LinearAttackPayload {
     private final Predicate<Entity> outboundTargetFilter;
     private final Predicate<Entity> returnTargetFilter;
     private final HitEffect hitEffect;
-    private final SegmentHitEffect segmentHitEffect;
+    private final @Nullable SegmentHitEffect segmentHitEffect;
     private final boolean preferPassengers;
 
     private LinearAttackPayload(Builder builder) {
@@ -133,7 +133,7 @@ public final class LinearAttackPayload {
         private Predicate<Entity> returnTargetFilter = _ -> true;
         private HitEffect hitEffect = (_, _, _) -> {
         };
-        private SegmentHitEffect segmentHitEffect;
+        private @Nullable SegmentHitEffect segmentHitEffect;
         private boolean preferPassengers;
 
         public Builder preferPassengers(boolean preferPassengers) {

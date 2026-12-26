@@ -148,7 +148,7 @@ public class DevelopData {
         return (int) ((long) totalCost * Math.min(elapsedTicks, totalTicks) / totalTicks);
     }
 
-    static String targetIdOf(DevelopAction action) {
+    static String targetIdOf(@Nullable DevelopAction action) {
         if (action == null) return "";
         var targetId = action.getTargetId();
         return targetId == null ? "" : targetId;

@@ -21,6 +21,7 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -116,7 +117,7 @@ public final class PrecisionMentalSettlementSmoke {
         check(compiled.valid(), "Packaged chat graph did not compile: " + compiled.diagnostics());
         var invocation = new ProgramInvocationContext(original.id(), 0, null, null, 0, null, null, null);
         invocation.bindPackages(category, Map.of("chat", packed.item()), Set.of());
-        var result = PrecisionOperationRuntime.execute(player, 0, compiled.program(), false, 1.0f, invocation);
+        var result = PrecisionOperationRuntime.execute(player, 0, Objects.requireNonNull(compiled.program()), false, 1.0f, invocation);
         check(result.state() == PrecisionOperationRuntime.ExecutionState.COMPLETED
                         && "precision-same-tick-second".equals(ProgramChatHistory.read(player.getUUID(), 0))
                         && "precision-same-tick-first".equals(ProgramChatHistory.read(player.getUUID(), 1)),
@@ -135,7 +136,7 @@ public final class PrecisionMentalSettlementSmoke {
                 .compile(new ProgramGraph(nodes, edges), Set.of());
         check(compiled.valid(), "Mentalout regression graph did not compile: " + compiled.diagnostics());
         var invocation = new ProgramInvocationContext(UUID.randomUUID(), 0, null, null, 0, null, null, null);
-        return PrecisionOperationRuntime.execute(player, 0, compiled.program(), false, 1.0f, invocation);
+        return PrecisionOperationRuntime.execute(player, 0, Objects.requireNonNull(compiled.program()), false, 1.0f, invocation);
     }
 
     private static Identifier id(String path) {

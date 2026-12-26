@@ -38,6 +38,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -143,7 +144,7 @@ public final class MentalIntrusionManager {
         return StartResult.STARTED;
     }
 
-    public static UUID startPrecision(ServerPlayer player, LivingEntity target, long expiresAt) {
+    public static @Nullable UUID startPrecision(ServerPlayer player, LivingEntity target, long expiresAt) {
         if (player == null || target == null || SESSIONS.containsKey(player.getUUID())) return null;
         var intrusion = Skills.MENTAL_INTRUSION.get();
         if (!intrusion.isEnabled(player)) return null;
@@ -293,7 +294,7 @@ public final class MentalIntrusionManager {
         }
     }
 
-    public static LivingEntity target(ServerPlayer player) {
+    public static @Nullable LivingEntity target(ServerPlayer player) {
         var session = SESSIONS.get(player.getUUID());
         return session == null ? null : session.target;
     }
@@ -852,8 +853,8 @@ public final class MentalIntrusionManager {
         private final LivingEntity target;
         private final MentalPerceptionRuntime.Handle handle;
         private final UUID afterimageScope = UUID.randomUUID();
-        private ControlHandle afterimageMovement;
-        private Vec3 afterimagePosition;
+        private @Nullable ControlHandle afterimageMovement;
+        private @Nullable Vec3 afterimagePosition;
         private long afterimageUntil;
 
         private DistortionSession(

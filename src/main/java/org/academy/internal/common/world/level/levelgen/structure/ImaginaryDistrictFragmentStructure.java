@@ -18,6 +18,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -34,11 +35,11 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
     }
 
     @Override
-    public StructureStart generate(
-            Holder<Structure> selected, ResourceKey<Level> dimension, RegistryAccess registries,
-            ChunkGenerator generator, BiomeSource biomeSource, RandomState randomState,
-            StructureTemplateManager templates, long seed, ChunkPos start, int references,
-            LevelHeightAccessor height, Predicate<Holder<Biome>> validBiome
+    public @NonNull StructureStart generate(
+            @NonNull Holder<Structure> selected, ResourceKey<Level> dimension, @NonNull RegistryAccess registries,
+            @NonNull ChunkGenerator generator, @NonNull BiomeSource biomeSource, @NonNull RandomState randomState,
+            @NonNull StructureTemplateManager templates, long seed, @NonNull ChunkPos start, int references,
+            @NonNull LevelHeightAccessor height, @NonNull Predicate<Holder<Biome>> validBiome
     ) {
         if (!dimension.equals(Level.OVERWORLD)) return StructureStart.INVALID_START;
         return super.generate(selected, dimension, registries, generator, biomeSource, randomState,
@@ -46,7 +47,7 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
     }
 
     @Override
-    protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+    protected @NonNull Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         if (context.chunkGenerator() instanceof FlatLevelSource) return Optional.empty();
         var start = context.chunkPos();
         int x = start.getMinBlockX();
@@ -82,7 +83,7 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
     }
 
     @Override
-    public StructureType<?> type() {
+    public @NonNull StructureType<?> type() {
         return ImaginaryDistrictStructures.FRAGMENT.get();
     }
 }

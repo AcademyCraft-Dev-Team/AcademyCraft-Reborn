@@ -17,6 +17,7 @@ import org.academy.api.common.arc.modifier.JaggedModifier;
 import org.academy.api.common.arc.path.LinePath;
 import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.network.MagneticSupportPacket;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,7 +27,7 @@ import java.util.Map;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class MagneticLevitationVfxClient {
     private static final Map<Integer, SupportEffect> EFFECTS = new HashMap<>();
-    private static ClientLevel world;
+    private static @Nullable ClientLevel world;
 
     private MagneticLevitationVfxClient() {}
 

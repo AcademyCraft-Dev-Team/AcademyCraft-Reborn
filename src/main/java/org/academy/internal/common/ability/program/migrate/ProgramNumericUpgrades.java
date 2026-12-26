@@ -109,7 +109,7 @@ public final class ProgramNumericUpgrades {
                 continue;
             }
             var configuration = mapping.configuration();
-            var type = CommonProgramNodeCatalog.INSTANCE.find(mapping.target());
+            var type = Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(mapping.target()));
             nodes.add(new ProgramGraph.Node(node.id(), mapping.target(), type.schemaVersion(), configuration));
             changes.add(new Change(node.id(), node.type(), mapping.target(), configuration));
         }

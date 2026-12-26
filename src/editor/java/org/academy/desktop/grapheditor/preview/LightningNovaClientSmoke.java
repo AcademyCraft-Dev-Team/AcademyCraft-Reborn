@@ -84,8 +84,10 @@ public final class LightningNovaClientSmoke {
                         p.getBoundingBox().inflate(64))) old.discard();
                 target = new Pig(EntityTypes.PIG, p.level());
                 target.setPos(0, 81, 180); target.setNoAi(true); target.setNoGravity(true);
-                target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024);
-                target.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+                SmokeClient.setMaxHealth(target, 1024);
+                var resistance = target.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+                if (resistance == null) throw new IllegalStateException("Nova target lacks knockback resistance");
+                resistance.setBaseValue(1);
                 target.setHealth(1024);
                 p.level().addFreshEntity(target);
                 ready = true;
@@ -97,7 +99,7 @@ public final class LightningNovaClientSmoke {
         for (var effect : VfxGraphManager.INSTANCE.activeEffects()) {
             if (!effect.assetKey().endsWith("lightning_nova")) continue;
             effects++;
-            int arcs = effect.effect().arcBuffer().count();
+            int arcs = SmokeClient.requireArcs(effect.effect()).count();
             if (arcs > 8) throw new IllegalStateException("Unbounded ring geometry: " + arcs);
             if (arcs == 8) observed = true;
         }
@@ -110,16 +112,16 @@ public final class LightningNovaClientSmoke {
         if (ticks == 110) {
             if (!observed) throw new IllegalStateException("Missing nova VFX");
             capture("outward");
-            server(p -> {
+            server(() -> {
                 outwardHealth = target.getHealth();
                 if (outwardHealth >= 1024) throw new IllegalStateException("Main wave missed target");
             });
         }
-        if (ticks == 180) server(p -> {
+        if (ticks == 180) server(() -> {
             if (target.getHealth() != outwardHealth) throw new IllegalStateException("Main wave hit twice");
         });
         if (ticks == 320) capture("echo");
-        if (ticks == 490) server(p -> {
+        if (ticks == 490) server(() -> {
             float echoDamage = outwardHealth - target.getHealth();
             if (Math.abs(echoDamage - (1024 - outwardHealth) * 0.5f) > 0.01f)
                 throw new IllegalStateException("Echo damage mismatch: " + echoDamage);
@@ -140,13 +142,12 @@ public final class LightningNovaClientSmoke {
         if (!LightningNova.Server.tryActivate(player)) throw new IllegalStateException("Nova activation rejected");
     }
 
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> serverFailure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance();
-        var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(action, error -> serverFailure = error);
     }
 
     private static void capture(String name) {

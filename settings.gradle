@@ -25,3 +25,4 @@ plugins {
 }
 
 rootProject.name = "AcademyCraft-Reborn"
+include(":native")

@@ -24,7 +24,9 @@ class ProgramTextNodesTest {
                 CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.VARIABLE_SET);
         var nodes = new ArrayList<ProgramGraph.Node>();
         for (var id : ids) {
-            var configuration = definition.editorCatalog().entry(id).defaultConfiguration().getAsJsonObject();
+            var entry = definition.editorCatalog().entry(id);
+            assertNotNull(entry, id.toString());
+            var configuration = entry.defaultConfiguration().getAsJsonObject();
             if (id.equals(CommonProgramNodeIds.TEXT_SPLIT)) {
                 configuration.addProperty("mode", "delimiter");
                 configuration.addProperty("delimiter", "|");
@@ -35,7 +37,7 @@ class ProgramTextNodesTest {
                 configuration.addProperty("type", ProgramValueTypes.WORLD_POSITION.id().toString());
             }
             nodes.add(new ProgramGraph.Node(nodes.size(), id,
-                    definition.editorCatalog().entry(id).type().schemaVersion(), configuration));
+                    entry.type().schemaVersion(), configuration));
         }
         var graph = new ProgramGraph(nodes, List.of(edge(0, "flow", 4, "flow"),
                 edge(1, "text", 2, "text"), edge(2, "text", 3, "text"),
@@ -44,7 +46,7 @@ class ProgramTextNodesTest {
         var compiled = definition.compile(graph, Set.of());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         for (var message : List.of("前进|^ ^ ^5|确认", "前进|格式错误|确认")) {
-            var session = new ProgramVm.Session(compiled.program());
+            var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
             var invocation = new ProgramInvocationContext(UUID.randomUUID(), 0,
                     ProgramTriggers.Type.CHAT, null, 0, null, null, null, message);
             var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), resolver(), invocation, null);
@@ -119,8 +121,9 @@ class ProgramTextNodesTest {
                                                Map<String, ProgramValue<?>> values) {
         var inputs = new HashMap<String, List<ProgramValue<?>>>();
         values.forEach((key, value) -> inputs.put(key, List.of(value)));
-        return ((ProgramNodeExecutor<C>) CommonProgramExecutors.INSTANCE.find(id))
-                .execute(context, configuration, new ProgramInputView(inputs));
+        var executor = (ProgramNodeExecutor<C>) CommonProgramExecutors.INSTANCE.find(id);
+        assertNotNull(executor, id.toString());
+        return executor.execute(context, configuration, new ProgramInputView(inputs));
     }
 
     private static ProgramValue<?> text(String value) { return new ProgramValue<>(ProgramValueTypes.TEXT, value); }

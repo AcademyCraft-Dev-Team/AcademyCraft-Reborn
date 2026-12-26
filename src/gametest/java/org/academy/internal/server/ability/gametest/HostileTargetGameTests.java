@@ -9,6 +9,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.network.VarInt;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.Container;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
@@ -35,6 +36,7 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
+import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.academy.internal.common.network.PacketTypes;
 import net.minecraft.core.Holder;
@@ -92,7 +94,10 @@ import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+
+import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Exercises real attack events, direct skill damage declarations, target selectors and physical expiry. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -223,7 +228,7 @@ public final class HostileTargetGameTests {
         var leaves = pos.east();
         level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
         level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState());
-        var inventory = (net.minecraft.world.Container) level.getBlockEntity(pos);
+        var inventory = (Container) Objects.requireNonNull(level.getBlockEntity(pos));
         inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
         var pulse = new MeltdownerBeamActions.Pulse(Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                 1, 0, 1, 1, false, false, true, false, 0, null);
@@ -320,7 +325,7 @@ public final class HostileTargetGameTests {
             for (int i = 0; i < skills.length; i++) {
                 var pos = base.south(3 * i);
                 var leaves = pos.east(2);
-                check(helper, level.getBlockEntity(pos) instanceof net.minecraft.world.Container inventory
+                check(helper, level.getBlockEntity(pos) instanceof Container inventory
                                 && inventory.getItem(0).is(Items.NEEDLE.get()) && inventory.getItem(0).getCount() == 3
                                 && ErodedBlocks.at(level, pos) == null,
                         "Protected chest changed: " + skills[i].getKey());
@@ -339,7 +344,7 @@ public final class HostileTargetGameTests {
                 var pos = base.south(3 * i);
                 var leaves = pos.east(2);
                 level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
-                var inventory = (net.minecraft.world.Container) level.getBlockEntity(pos);
+                var inventory = (Container) Objects.requireNonNull(level.getBlockEntity(pos));
                 inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
                 level.setBlockAndUpdate(leaves.below(), Blocks.OAK_LOG.defaultBlockState());
                 level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
@@ -435,7 +440,7 @@ public final class HostileTargetGameTests {
         target.setNoAi(true);
         target.setNoGravity(true);
         target.setPersistenceRequired();
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(100);
         target.setHealth(100);
         if (armored) {
             target.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
@@ -517,7 +522,7 @@ public final class HostileTargetGameTests {
         var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
         enableMeltdowner(owner, skill);
         var rider = mountedTarget(helper);
-        var horse = (LivingEntity) rider.getVehicle();
+        var horse = (LivingEntity) Objects.requireNonNull(rider.getVehicle());
         var health = horse.getHealth();
         var center = rider.position().add(0, 0.05, 0);
         check(helper, horse.getBoundingBox().inflate(.125).contains(center), "Beam must overlap both hitboxes");
@@ -559,7 +564,7 @@ public final class HostileTargetGameTests {
 
     private static void erosionCruise(GameTestHelper helper, ServerPlayer owner, Runnable finish, String scenario) {
         var target = mountedTarget(helper);
-        var horse = (LivingEntity) target.getVehicle();
+        var horse = (LivingEntity) Objects.requireNonNull(target.getVehicle());
         var skill = Skills.AUTO_CRUISE_BEAM_CANNON.get();
         enableMeltdowner(owner, skill);
         var delay = Math.max(1, SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(owner));
@@ -667,7 +672,7 @@ public final class HostileTargetGameTests {
     }
 
     private static void endPrecision(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
-        var end = java.util.Objects.requireNonNull(owner.level().getServer().getLevel(Level.END));
+        var end = Objects.requireNonNull(owner.level().getServer().getLevel(Level.END));
         end.setChunkForced(2, 2, true);
         helper.startSequence().thenWaitUntil(() -> check(helper,
                 end.isPositionEntityTicking(new net.minecraft.core.BlockPos(40, 160, 40))
@@ -681,9 +686,9 @@ public final class HostileTargetGameTests {
                 enableTeleport(owner);
                 var origin = new ProgramBlockPosition(end.dimension().identifier(), 40, 160, 40);
                 var destination = new ProgramBlockPosition(end.dimension().identifier(), 39, 160, 43);
-                var fragment = org.academy.internal.common.world.entity.EntityTypes.EROSION_FRAGMENT.get()
-                        .create(end, EntitySpawnReason.COMMAND);
-                var orb = EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND);
+                var fragment = Objects.requireNonNull(org.academy.internal.common.world.entity.EntityTypes.EROSION_FRAGMENT.get()
+                        .create(end, EntitySpawnReason.COMMAND));
+                var orb = Objects.requireNonNull(EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND));
                 var drop = new ItemEntity(end, 40.5, 160, 40.5, new ItemStack(Items.NEEDLE.get(), 3));
                 for (var entity : List.of(fragment, orb, drop)) {
                     entity.setPos(40.5, 160, 40.5);
@@ -706,6 +711,7 @@ public final class HostileTargetGameTests {
                 for (int i = 0; i < 72; i++) {
                     var entity = i < 64 ? EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND)
                             : EntityTypes.ENDERMAN.create(end, EntitySpawnReason.COMMAND);
+                            if (entity == null) throw helper.assertionException(Component.literal("Query fixture entity creation failed"));
                     entity.setPos(40.5, 160, 40.5);
                     check(helper, end.addFreshEntity(entity), "Could not fill query");
                     spawned.add(entity);
@@ -868,7 +874,7 @@ public final class HostileTargetGameTests {
         }
 
         @Override
-        public void run(GameTestHelper helper) {
+        public void run(@NonNull GameTestHelper helper) {
             var attacker = player(helper, 2);
             var other = player(helper, 8);
             Runnable finish = () -> {
@@ -935,12 +941,12 @@ public final class HostileTargetGameTests {
         }
 
         @Override
-        public MapCodec<? extends GameTestInstance> codec() {
+        public @NonNull MapCodec<? extends GameTestInstance> codec() {
             return CODEC;
         }
 
         @Override
-        protected MutableComponent typeDescription() {
+        protected @NonNull MutableComponent typeDescription() {
             return Component.literal("Temporary hostile target regression");
         }
     }

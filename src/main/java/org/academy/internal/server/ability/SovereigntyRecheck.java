@@ -17,12 +17,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Supplier;
 
 public final class SovereigntyRecheck {
-    private static final ThreadLocal<SovereigntyRecheck> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable SovereigntyRecheck> CURRENT = new ThreadLocal<>();
     private boolean reached;
 
     private SovereigntyRecheck() {}

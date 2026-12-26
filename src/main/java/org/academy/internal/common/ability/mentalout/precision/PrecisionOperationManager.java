@@ -20,9 +20,9 @@ import org.academy.internal.common.ability.program.compile.PrecisionProgramCompi
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -115,13 +115,14 @@ public final class PrecisionOperationManager {
             return CompiledSlotResult.failure(PrecisionGraph.Diagnostic.MALFORMED, -1);
         }
         var generic = PrecisionProgramCompilation.compile(abilityProgram);
-        if (!generic.valid()) {
+        var executable = generic.programIfValid();
+        if (executable == null) {
             var diagnostic = generic.diagnostics().getFirst();
             return CompiledSlotResult.failure(
                     PrecisionGraph.Diagnostic.MALFORMED, diagnostic.nodeId());
         }
-        cache.programs[slot] = generic.program();
-        return CompiledSlotResult.success(generic.program());
+        cache.programs[slot] = executable;
+        return CompiledSlotResult.success(executable);
     }
 
     public static void executeTriggered(
@@ -142,9 +143,10 @@ public final class PrecisionOperationManager {
                     : ProgramTriggers.matches(abilityProgram, trigger, movement, gameTime);
             if (!matches) continue;
             var compiled = compiled(player, slot);
-            if (!compiled.valid()) continue;
+            var executable = compiled.programIfValid();
+            if (executable == null) continue;
             PrecisionOperationRuntime.execute(
-                    player, slot, compiled.program(), false,
+                    player, slot, executable, false,
                     ProgramTriggers.costMultiplier(abilityProgram));
         }
     }
@@ -266,13 +268,7 @@ public final class PrecisionOperationManager {
                         diagnostic.nodeId(), -1, 0);
                 return;
             }
-            var actionNode = abilityProgram.graph().nodes().stream()
-                    .filter(node -> {
-                        var kind = PrecisionProgramNodeIds.kind(node.type());
-                        return kind != null && kind.isAction() && !kind.isConditionalBranch();
-                    })
-                    .findFirst().orElse(null);
-            if (actionNode == null) {
+            if (!PrecisionProgramCompilation.hasAction(abilityProgram)) {
                 result(player, packet.slot, FeedbackType.ERROR, data.revision(),
                         PrecisionGraph.Diagnostic.EMPTY_PROGRAM, -1, -1, 0);
                 return;
@@ -305,7 +301,8 @@ public final class PrecisionOperationManager {
             if (!unlocked(player)) return;
             if (packet.slot < 0 || packet.slot >= SLOT_COUNT) return;
             var compiled = compiled(player, packet.slot);
-            if (!compiled.valid()) {
+            var executable = compiled.programIfValid();
+            if (executable == null) {
                 result(
                         player,
                         packet.slot,
@@ -318,11 +315,11 @@ public final class PrecisionOperationManager {
                 );
                 return;
             }
-            if (!ProgramTriggers.acceptsManualExecution(compiled.program())) return;
+            if (!ProgramTriggers.acceptsManualExecution(executable)) return;
             var execution = PrecisionOperationRuntime.execute(
                     player,
                     packet.slot,
-                    compiled.program()
+                    executable
             );
             result(
                     player,
@@ -570,12 +567,12 @@ public final class PrecisionOperationManager {
     }
 
     private static final class CachedPrograms {
-        private final CompiledProgram[] programs = new CompiledProgram[SLOT_COUNT];
+        private final @Nullable CompiledProgram[] programs = new @Nullable CompiledProgram[SLOT_COUNT];
         private long revision = Long.MIN_VALUE;
     }
 
     private record CompiledSlotResult(
-            CompiledProgram program,
+            @Nullable CompiledProgram program,
             PrecisionGraph.Diagnostic diagnostic,
             int nodeId,
             int port
@@ -592,8 +589,8 @@ public final class PrecisionOperationManager {
             return new CompiledSlotResult(null, diagnostic, nodeId, -1);
         }
 
-        private boolean valid() {
-            return program != null && diagnostic == PrecisionGraph.Diagnostic.OK;
+        private @Nullable CompiledProgram programIfValid() {
+            return diagnostic == PrecisionGraph.Diagnostic.OK ? program : null;
         }
     }
 }

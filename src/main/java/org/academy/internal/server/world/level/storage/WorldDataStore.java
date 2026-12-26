@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -29,7 +30,7 @@ public final class WorldDataStore {
     private final WorldData worldData;
     private final Path target;
     private final Executor executor;
-    private PendingSave pending;
+    private @Nullable PendingSave pending;
 
     public WorldDataStore(WorldData worldData, Path target) {
         this(worldData, target, task -> Thread.ofPlatform().daemon().name("Academy player data save").start(task));

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,7 +26,7 @@ class ActiveEffectTest {
         var metadata = new SimpleNodeRegistry();
         var blocks = new org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry();
         org.academy.api.client.render.vfxgraph.nodes.VfxBlocks.registerAll(metadata, blocks);
-        try (var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/magnetic_weapon.json")) {
+        try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/academy/vfxgraph/magnetic_weapon.json"))) {
             var system = new org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec(metadata).decode(
                     com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,
                             java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());
@@ -36,14 +37,20 @@ class ActiveEffectTest {
                     new Vector3f(), new Vector3f(0, 2, 0)), List.of(), 4, List.of());
             active.bindArcs("paths", _ -> visible[0] ? List.of(path) : List.of());
             active.tick(0.05f);
-            assertEquals(2, active.effect().arcBuffer().count());
+            assertArcCount(active, 2);
             active.reload(system);
             active.tick(0.05f);
-            assertEquals(2, active.effect().arcBuffer().count());
+            assertArcCount(active, 2);
             visible[0] = false;
             active.tick(0.05f);
-            assertEquals(0, active.effect().arcBuffer().count());
+            assertArcCount(active, 0);
         }
+    }
+
+    private static void assertArcCount(ActiveEffect active, int expected) {
+        var arcs = active.effect().arcBuffer();
+        assertNotNull(arcs);
+        assertEquals(expected, arcs.count());
     }
 
     @Test
@@ -51,7 +58,7 @@ class ActiveEffectTest {
         var metadata = new SimpleNodeRegistry();
         var blocks = new org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry();
         org.academy.api.client.render.vfxgraph.nodes.VfxBlocks.registerAll(metadata, blocks);
-        try (var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/darkmatter_repair.json")) {
+        try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/academy/vfxgraph/darkmatter_repair.json"))) {
             var system = new org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec(metadata).decode(
                     com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,
                             java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());

@@ -1,5 +1,6 @@
 package org.academy.desktop.grapheditor.preview;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -22,6 +23,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -113,8 +115,9 @@ public final class InterferenceFieldClientSmoke {
         if(ticks==55) {
             require(InterferenceFieldClient.activeCount()==1,"One authoritative field is maintained");
             require(DirectionalFieldRenderer.renderedFrames()>framesBefore,"Surface and air passes rendered");
-            capture("outside_side"); captureMask("entity_mask",WorldSurfaceMasks.entities());
-            captureMask("selected_mask",WorldSurfaceMasks.selected());captureMask("transparent_mask",WorldSurfaceMasks.transparent());
+            capture("outside_side"); captureMask("entity_mask", Objects.requireNonNull(WorldSurfaceMasks.entities()));
+            captureMask("selected_mask", Objects.requireNonNull(WorldSurfaceMasks.selected()));
+            captureMask("transparent_mask", Objects.requireNonNull(WorldSurfaceMasks.transparent()));
         }
         if(ticks==65) { yaw=0;pitch=8;server(p -> p.teleportTo(p.level(),0,81.4,178.5,Set.of(),yaw,pitch,false)); }
         if(ticks==80) capture("inside");
@@ -173,7 +176,7 @@ public final class InterferenceFieldClientSmoke {
             lifecycleActor=p.level().getEntitiesOfClass(net.minecraft.world.entity.animal.cow.Cow.class,p.getBoundingBox().inflate(100)).getFirst();
             DarkmatterGraphEffects.interference(lifecycleActor,AREA);
         });
-        if(ticks==445) server(p -> lifecycleActor.discard());
+        if(ticks==445) server(() -> lifecycleActor.discard());
         if(ticks==449) require(InterferenceFieldClient.activeCount()==0,"Removing a tracked caster clears its field");
         if(ticks==450) {
             require(InterferenceFieldClient.activeCount()==0,"Pitched range expires");
@@ -194,9 +197,10 @@ public final class InterferenceFieldClientSmoke {
     }
 
     private static void synthetic(int id, DirectionalArea area) {
-        lastSyntheticTick=Minecraft.getInstance().level.getGameTime();
+        var level = SmokeClient.getLevel();
+        lastSyntheticTick = level.getGameTime();
         InterferenceFieldClient.accept(new org.academy.internal.common.network.DarkmatterVisualPacket(
-                Minecraft.getInstance().level.dimension().identifier(),
+                level.dimension().identifier(),
                 org.academy.internal.common.network.DarkmatterVisualPacket.Kind.INTERFERENCE,
                 id,true,area.origin(),1,2,(float)area.radius(),0,false,1,area));
     }
@@ -240,7 +244,7 @@ public final class InterferenceFieldClientSmoke {
         catch (java.io.IOException e) { throw new RuntimeException(e); }
         queries.close(); queries = null;
     }
-    private static void captureMask(String name,com.mojang.blaze3d.pipeline.RenderTarget target) {
+    private static void captureMask(String name, RenderTarget target) {
         var output=Path.of(System.getProperty("academy.interferenceFieldOutput")).resolve(name+".png");
         Screenshot.takeScreenshot(target,image -> {try(image){Files.createDirectories(output.getParent());image.writeToFile(output);}catch(Exception e){throw new RuntimeException(e);}});
     }
@@ -270,12 +274,12 @@ public final class InterferenceFieldClientSmoke {
         if (!condition) throw new IllegalStateException(message);
         System.out.println("[interference-field-smoke] " + message);
     }
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> serverFailure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> task) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> {
-            try { task.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable failure) { serverFailure = failure; }
-        });
+        SmokeClient.onServer(task, error -> serverFailure = error);
     }
     private static void capture(String name) {
         var output = Path.of(System.getProperty("academy.interferenceFieldOutput")).resolve(name + ".png");

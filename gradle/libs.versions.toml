@@ -17,7 +17,9 @@ jade = "26.2.8+neoforge"
 jei = "30.11.0.66"
 curios = "16.0.0+26.2"
 misaka = "26.2.0.1"
-jmsdfgen = "0.0.2"
+lwjgl = "3.4.1"
+jspecify = "1.0.1"
+junit = "5.10.2"
 
 auto = "1.1.1"
 jflac = "1.5.2"
@@ -37,8 +39,11 @@ jei = { group = "mezz.jei", name = "jei-26.2-neoforge", version.ref = "jei" }
 jei-api = { group = "mezz.jei", name = "jei-26.2-neoforge-api", version.ref = "jei" }
 curios = { group = "top.theillusivec4.curios", name = "curios-neoforge", version.ref = "curios" }
 misaka = { group = "org.academy", name = "misaka-network", version.ref = "misaka" }
-jmsdfgen-core = { group = "lovely.cane.jmsdfgen", name = "jmsdfgen-core", version.ref = "jmsdfgen" }
-jmsdfgen-ext = { group = "lovely.cane.jmsdfgen", name = "jmsdfgen-ext", version.ref = "jmsdfgen" }
+jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
+lwjgl-freetype = { group = "org.lwjgl", name = "lwjgl-freetype", version.ref = "lwjgl" }
+junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit" }
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
 
 auto = { group = "com.google.auto.service", name = "auto-service", version.ref = "auto" }
 

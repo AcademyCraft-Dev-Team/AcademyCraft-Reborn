@@ -309,7 +309,9 @@ public final class StructureRestorationSmoke {
                 || !event.reference().id().equals(reference.id()) || !event.reference().backend().equals(reference.backend())) return;
         if (scenario == 4) {
             check(event.offlineOwner(), "offline maintenance fabricated an online actor");
-            check(event.metadata().ownerId().filter(attributedOwner::equals).isPresent(), "offline event changed attribution");
+            var metadata = event.metadata();
+            check(metadata != null && metadata.ownerId().filter(attributedOwner::equals).isPresent(),
+                    "offline event changed attribution");
             check(event.host().getServer().getPlayerList().getPlayer(attributedOwner) == null, "offline owner appeared online");
             offlineEvents++;
         }

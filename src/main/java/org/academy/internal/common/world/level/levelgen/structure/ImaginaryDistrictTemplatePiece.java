@@ -24,6 +24,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.block.HibernationPodBlock;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -72,20 +73,20 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
     }
 
     @Override
-    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+    protected void addAdditionalSaveData(@NonNull StructurePieceSerializationContext context, CompoundTag tag) {
         tag.store("origin", BlockPos.CODEC, origin);
         tag.putLong("layout_seed", seed);
     }
 
     @Override
-    public BlockPos getLocatorPosition() {
+    public @NonNull BlockPos getLocatorPosition() {
         return origin.offset(8, 1, 8);
     }
 
     @Override
     public void postProcess(
-            WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
-            BoundingBox chunkBounds, ChunkPos chunkPos, BlockPos reference
+            WorldGenLevel level, @NonNull StructureManager structures, @NonNull ChunkGenerator generator, @NonNull RandomSource random,
+            @NonNull BoundingBox chunkBounds, @NonNull ChunkPos chunkPos, @NonNull BlockPos reference
     ) {
         if (!level.getLevel().dimension().equals(Level.OVERWORLD)) return;
         var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
@@ -136,11 +137,13 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         var result = slices;
         if (result != null) return result;
         synchronized (this) {
-            if (slices == null) {
-                slices = prepare(level);
-                if (slices.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
+            result = slices;
+            if (result == null) {
+                result = prepare(level);
+                slices = result;
+                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
             }
-            return slices;
+            return result;
         }
     }
 

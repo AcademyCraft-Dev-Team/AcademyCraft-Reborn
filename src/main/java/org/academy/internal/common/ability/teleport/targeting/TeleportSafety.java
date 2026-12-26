@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class TeleportSafety {
     private static final int[] HORIZONTAL_X = {0, 1, -1, 0, 0, 2, -2, 1, -1};
@@ -17,15 +18,15 @@ public final class TeleportSafety {
     /**
      * Finds a nearby loaded, collision-free position without generating chunks.
      */
-    public static Vec3 findSafe(Entity entity, Vec3 desired) {
+    public static @Nullable Vec3 findSafe(Entity entity, Vec3 desired) {
         return findSafeInLevel(entity, entity.level(), desired);
     }
 
-    public static Vec3 findSafe(Entity entity, ServerLevel level, Vec3 desired) {
+    public static @Nullable Vec3 findSafe(Entity entity, ServerLevel level, Vec3 desired) {
         return findSafeInLevel(entity, level, desired);
     }
 
-    private static Vec3 findSafeInLevel(Entity entity, Level level, Vec3 desired) {
+    private static @Nullable Vec3 findSafeInLevel(Entity entity, Level level, Vec3 desired) {
         if (!isFinite(desired)) return null;
 
         var origin = entity.getBoundingBox();

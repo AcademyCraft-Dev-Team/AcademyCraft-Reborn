@@ -5,8 +5,10 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.Vec3;
@@ -24,7 +26,9 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.FlowSenseRuntime;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -86,7 +90,7 @@ public final class AeromanipAreaClientSmoke {
             server(p -> {
                 owner = p;
                 p.setGameMode(GameType.CREATIVE); p.getAbilities().flying = true; p.onUpdateAbilities();
-                p.teleportTo(p.level().getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD),
+                p.teleportTo(Objects.requireNonNull(p.level().getServer().getLevel(Level.OVERWORLD), "Missing fixture overworld"),
                         .5, 205, 160.5, Set.of(), 0, 4, false);
                 var system = AbilitySystemServer.getSystem(p);
                 system.interruptActiveSkills(p);
@@ -99,7 +103,7 @@ public final class AeromanipAreaClientSmoke {
                 var data = system.getPlayerData(p.getUUID());
                 data.setAcademyMaxCp(1000); data.getCpData().setMaxCP(1000); data.getCpData().setAvailableCP(1000);
                 data.getCpData().setCurrMP(128);
-                for (var entity : p.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                for (var entity : p.level().getEntitiesOfClass(LivingEntity.class,
                         p.getBoundingBox().inflate(80), entity -> entity.entityTags().contains("academy_area_smoke"))) entity.discard();
                 for (int x = -15; x <= 15; x++) for (int y = 203; y <= 210; y++)
                     p.level().setBlock(new BlockPos(x, y, 166), Blocks.STONE.defaultBlockState(), 2);
@@ -117,18 +121,24 @@ public final class AeromanipAreaClientSmoke {
             require(FlowSenseClient.markerCount() >= 96, "All 96 targets, including invisible targets, must be marked");
             require(FlowSenseClient.renderer().drawn() > 0, "Flow marker draw must run");
             capture("flow-through-wall");
-            server(p -> sentStart = FlowSenseRuntime.packetsSent());
+            server(() -> sentStart = FlowSenseRuntime.packetsSent());
         }
-        if (ticks == 120) server(p -> {
+        if (ticks == 120) server(() -> {
             sentEnd = FlowSenseRuntime.packetsSent();
             require(sentEnd - sentStart < 30, "Stationary 96-target packet rate must fall by over 90% from 768/sec");
             TARGETS.getFirst().setPos(70, 205, 170);
         });
         if (ticks == 140) {
             require(FlowSenseClient.markerCount() == 95, "Leaving range removes a marker");
-            server(p -> TARGETS.getFirst().setPos(0, 205, 172));
+            server(() -> TARGETS.getFirst().setPos(0, 205, 172));
         }
-        if (ticks == 170) reload = mc.reloadResourcePacks().thenRun(() -> server(p -> reloadHeartbeatAt = p.level().getGameTime() + 40));
+        if (ticks == 170) {
+            reload = mc.reloadResourcePacks()
+                    .thenRun(() -> server(p -> reloadHeartbeatAt = p.level().getGameTime() + 40))
+                    .whenComplete((_, error) -> {
+                        if (error != null) failure = error;
+                    });
+        }
         if (ticks == 220) {
             var field = FlowSenseClient.class.getDeclaredField("CACHE"); field.setAccessible(true);
             var cache = (org.academy.internal.client.ability.aeromanip.FlowObservationCache) field.get(null);
@@ -208,10 +218,10 @@ public final class AeromanipAreaClientSmoke {
                 Skills.FLOW_SENSE.get().toggle(p);
             });
         }
-        if (ticks == 940) server(p -> p.teleportTo(p.level().getServer().getLevel(net.minecraft.world.level.Level.NETHER),
+        if (ticks == 940) server(p -> p.teleportTo(Objects.requireNonNull(p.level().getServer().getLevel(Level.NETHER), "Missing fixture nether"),
                 .5, 205, 160.5, Set.of(), 0, 4, false));
         if (ticks == 980) {
-            require(mc.level.dimension().equals(net.minecraft.world.level.Level.NETHER) && FlowSenseClient.markerCount() == 0,
+            require(mc.level.dimension().equals(Level.NETHER) && FlowSenseClient.markerCount() == 0,
                     "Changing dimension clears old observations");
             require(matrixDone, "Query matrix must finish");
             REPORT.append("Actual skill checks: 96 markers, invisible + wall, movement removal, reload, disable, vacuum damage/lease/visual, bubble owner/pet/exit/stop: PASS\n");
@@ -233,7 +243,7 @@ public final class AeromanipAreaClientSmoke {
             mob.setPos((i % 24 - 12) * .7, 205 + (i / 24 % 16) * .5 - 4, 170 + i / 384);
             mob.setNoAi(true); mob.setNoGravity(true); mob.setInvulnerable(true); mob.setInvisible(i % 2 == 0);
             mob.setSilent(true); mob.addTag("academy_area_smoke");
-            mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            SmokeClient.setMaxHealth(mob, 1000);
             mob.setHealth(1000); p.level().addFreshEntity(mob); TARGETS.add(mob);
         }
     }
@@ -274,8 +284,8 @@ public final class AeromanipAreaClientSmoke {
             for (int i = 0; i < users; i++) {
                 var covered = new HashSet<Integer>(); seen.add(covered);
                 sessions.add(AreaQueryService.open(player.level(), player, AreaQueryService.Point.BOUNDS_CENTER, new AreaQueryService.Effect() {
-                    public boolean matches(net.minecraft.world.entity.LivingEntity target) { return ids.contains(target.getId()); }
-                    public void apply(net.minecraft.world.entity.LivingEntity target, long tick) { covered.add(target.getId()); }
+                    public boolean matches(@NonNull LivingEntity target) { return ids.contains(target.getId()); }
+                    public void apply(@NonNull LivingEntity target, long tick) { covered.add(target.getId()); }
                 }));
             }
         }
@@ -314,10 +324,12 @@ public final class AeromanipAreaClientSmoke {
                 .filter(effect -> effect.assetKey().contains("aeromanip_vacuum_sustained") && !effect.isStopped())
                 .findFirst().orElseThrow();
     }
+    private static void server(Runnable task) {
+        SmokeClient.onServer(task, error -> failure = error);
+    }
+
     private static void server(Consumer<ServerPlayer> action) {
-        var mc = Minecraft.getInstance(); var id = mc.player.getUUID();
-        mc.getSingleplayerServer().execute(() -> { try { action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(id)); }
-            catch (Throwable problem) { failure = problem; } });
+        SmokeClient.onServer(action, error -> failure = error);
     }
     private static void require(boolean value, String message) { if (!value) throw new IllegalStateException(message); }
     private static Path output() { return Path.of(System.getProperty("academy.aeromanipAreaOutput")); }

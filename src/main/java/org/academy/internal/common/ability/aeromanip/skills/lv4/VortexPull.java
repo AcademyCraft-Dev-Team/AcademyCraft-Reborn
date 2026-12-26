@@ -44,6 +44,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.RejectingWind;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -125,7 +126,7 @@ public final class VortexPull extends Skill {
     }
 
     @Override
-    public void initServer(MinecraftServerContext context) {
+    public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
         org.academy.api.server.ability.program.ProgramSkillCasting.register(this,
                 player -> Server.pullAt(player, Server.targetCenter(player), 1.0f));
@@ -159,12 +160,12 @@ public final class VortexPull extends Skill {
                 }
 
                 @Override
-                public Config getDefault() {
+                public @NonNull Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public Class<Config> getTypeClass() {
+                public @NonNull Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -199,7 +200,7 @@ public final class VortexPull extends Skill {
             }
 
             @Override
-            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
                 var skill = Skills.VORTEX_PULL.get();
                 var cp = switch (tier) {
                     case INSTANT -> 24.0f;
@@ -219,7 +220,7 @@ public final class VortexPull extends Skill {
             }
 
             @Override
-            protected void onTierReached(AeromanipChargeTier tier) {
+            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
                 player.level().playSound(null, player.blockPosition(),
                         SoundEvents.AIRFLOW_FIELD.get(), SoundSource.PLAYERS,
                         0.65f, tier == AeromanipChargeTier.FULL ? 0.6f : 0.8f);
@@ -425,7 +426,7 @@ public final class VortexPull extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
             return PacketTypes.VORTEX_PULL_START.get();
         }
     }
@@ -439,7 +440,7 @@ public final class VortexPull extends Skill {
         }
 
         @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
+        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.VORTEX_PULL_STOP.get();
         }
     }

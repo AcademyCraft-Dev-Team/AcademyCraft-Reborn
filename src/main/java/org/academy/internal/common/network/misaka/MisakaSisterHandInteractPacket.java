@@ -10,6 +10,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -65,7 +66,7 @@ public final class MisakaSisterHandInteractPacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, MisakaSisterHandInteractPacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, MisakaSisterHandInteractPacket> getPacketType() {
         return PacketTypes.MISAKA_SISTER_HAND_INTERACT.get();
     }
 

@@ -24,8 +24,11 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ZeroDimensionBlockGameTests {
@@ -45,7 +48,7 @@ public final class ZeroDimensionBlockGameTests {
     private static void exercise(GameTestHelper helper) {
         var source = helper.getLevel();
         var destination = source.getServer().getLevel(Level.NETHER);
-        helper.assertTrue(destination != null, "Missing remote dimension");
+        if (destination == null) throw helper.assertionException(Component.literal("Missing remote dimension"));
         var actor = helper.spawn(EntityTypes.COW, 2, 3, 2);
         actor.setNoAi(true);
         actor.setNoGravity(true);
@@ -59,9 +62,9 @@ public final class ZeroDimensionBlockGameTests {
         source.setBlockAndUpdate(from, Blocks.CHEST.defaultBlockState());
         source.setBlockAndUpdate(from.east(), Blocks.FURNACE.defaultBlockState());
         source.setBlockAndUpdate(from.east(2), Blocks.STONE.defaultBlockState());
-        var chest = (ChestBlockEntity) source.getBlockEntity(from);
+        var chest = (ChestBlockEntity) Objects.requireNonNull(source.getBlockEntity(from));
         chest.setItem(0, new ItemStack(Items.DIAMOND, 7));
-        var furnace = (FurnaceBlockEntity) source.getBlockEntity(from.east());
+        var furnace = (FurnaceBlockEntity) Objects.requireNonNull(source.getBlockEntity(from.east()));
         furnace.setItem(0, new ItemStack(Items.IRON_ORE, 3));
         var request = new BlockSpatialTransfers.Request(source.dimension(), List.of(from, from.east(), from.east(2)),
                 destination.dimension(), to, Rotation.CLOCKWISE_90);
@@ -71,24 +74,26 @@ public final class ZeroDimensionBlockGameTests {
         var stale = BlockSpatialTransfers.prepare(actor, request, (level, position) -> true);
         helper.assertTrue(stale.status() == BlockSpatialTransfers.Status.READY, "Cannot prepare block transfer " + stale);
         source.setBlockAndUpdate(from.east(2), Blocks.DIRT.defaultBlockState());
-        helper.assertTrue(BlockSpatialTransfers.commit(actor, stale.preview().id(), (level, position) -> true).status()
+        helper.assertTrue(BlockSpatialTransfers.commit(actor, requirePreview(stale).id(), (level, position) -> true).status()
                         == BlockSpatialTransfers.Status.STALE && source.getBlockState(from).is(Blocks.CHEST),
                 "Changed source was consumed");
         source.setBlockAndUpdate(from.east(2), Blocks.STONE.defaultBlockState());
         var ready = BlockSpatialTransfers.prepare(actor, request, (level, position) -> true);
-        helper.assertTrue(ready.status() == BlockSpatialTransfers.Status.READY && ready.preview().count() == 3,
-                "Block plan did not expose all cells " + ready);
+        var readyPreview = ready.preview();
+        if (ready.status() != BlockSpatialTransfers.Status.READY || readyPreview == null || readyPreview.count() != 3) {
+            throw helper.assertionException(Component.literal("Block plan did not expose all cells " + ready));
+        }
         furnace.setItem(0, new ItemStack(Items.IRON_ORE, 6));
-        var moved = BlockSpatialTransfers.commit(actor, ready.preview().id(), (level, position) -> true);
+        var moved = BlockSpatialTransfers.commit(actor, readyPreview.id(), (level, position) -> true);
         helper.assertTrue(moved.transferred(), "Cross-dimension block transfer failed " + moved);
         helper.assertTrue(source.getBlockState(from).isAir() && source.getBlockState(from.east()).isAir()
                         && source.getBlockState(from.east(2)).isAir(), "Source cells were not vacated");
-        helper.assertTrue(((ChestBlockEntity) destination.getBlockEntity(to)).getItem(0).getCount() == 7,
+        helper.assertTrue(destination.getBlockEntity(to) instanceof ChestBlockEntity movedChest && movedChest.getItem(0).getCount() == 7,
                 "Chest inventory was lost or duplicated");
-        helper.assertTrue(((FurnaceBlockEntity) destination.getBlockEntity(to.south())).getItem(0).getCount() == 6,
+        helper.assertTrue(destination.getBlockEntity(to.south()) instanceof FurnaceBlockEntity movedFurnace && movedFurnace.getItem(0).getCount() == 6,
                 "Live furnace inventory was replaced by its stale preview image");
         helper.assertTrue(destination.getBlockState(to.south(2)).is(Blocks.STONE), "Rotation did not preserve relative positions");
-        helper.assertTrue(BlockSpatialTransfers.commit(actor, ready.preview().id(), (level, position) -> true).status()
+        helper.assertTrue(BlockSpatialTransfers.commit(actor, readyPreview.id(), (level, position) -> true).status()
                         == BlockSpatialTransfers.Status.STALE, "A committed plan was replayed");
 
         var left = from.south(3);
@@ -96,53 +101,68 @@ public final class ZeroDimensionBlockGameTests {
         var right = left.relative(ChestBlock.getConnectedDirection(state));
         source.setBlock(left, state, 2);
         source.setBlock(right, state.setValue(ChestBlock.TYPE, ChestType.RIGHT), 2);
-        ((ChestBlockEntity) source.getBlockEntity(left)).setItem(0, new ItemStack(Items.GOLD_INGOT, 5));
-        ((ChestBlockEntity) source.getBlockEntity(right)).setItem(0, new ItemStack(Items.IRON_INGOT, 9));
+        ((ChestBlockEntity) Objects.requireNonNull(source.getBlockEntity(left))).setItem(0, new ItemStack(Items.GOLD_INGOT, 5));
+        ((ChestBlockEntity) Objects.requireNonNull(source.getBlockEntity(right))).setItem(0, new ItemStack(Items.IRON_INGOT, 9));
         var pair = BlockSpatialTransfers.prepare(actor, new BlockSpatialTransfers.Request(source.dimension(), List.of(left),
                 destination.dimension(), to.east(3), Rotation.NONE), (level, position) -> true);
-        helper.assertTrue(pair.status() == BlockSpatialTransfers.Status.READY && pair.preview().count() == 2,
-                "Associated double chest was not expanded before charging " + pair);
-        helper.assertTrue(BlockSpatialTransfers.commit(actor, pair.preview().id(), (level, position) -> true).transferred(),
+        var pairPreview = pair.preview();
+        if (pair.status() != BlockSpatialTransfers.Status.READY || pairPreview == null || pairPreview.count() != 2) {
+            throw helper.assertionException(Component.literal("Associated double chest was not expanded before charging " + pair));
+        }
+        helper.assertTrue(BlockSpatialTransfers.commit(actor, pairPreview.id(), (level, position) -> true).transferred(),
                 "Double chest transfer failed");
-        for (var position : ready.preview().destinations()) destination.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
-        for (var position : pair.preview().destinations()) destination.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
+        for (var position : readyPreview.destinations()) destination.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
+        for (var position : pairPreview.destinations()) destination.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
         source.setBlockAndUpdate(from, Blocks.STONE.defaultBlockState());
+        var direct = BlockTransferRuntime.directTranslation(actor, from, new BlockPos(1, 0, 0),
+                (level, position) -> true, false);
+        helper.assertTrue(direct.status() == BlockSpatialTransfers.Status.READY && direct.preview() == null
+                        && source.getBlockState(from).is(Blocks.STONE) && source.getBlockState(from.east()).isAir(),
+                "Direct preview must not expose a plan or move blocks " + direct);
         var withVacancy = new BlockSpatialTransfers.Request(source.dimension(), List.of(from, from.east()),
                 destination.dimension(), to, Rotation.NONE);
         var vacancy = BlockSpatialTransfers.prepare(actor, withVacancy, (level, position) -> true);
         source.setBlockAndUpdate(from.east(), Blocks.DIRT.defaultBlockState());
-        helper.assertTrue(BlockSpatialTransfers.commit(actor, vacancy.preview().id(), (level, position) -> true).status()
+        helper.assertTrue(BlockSpatialTransfers.commit(actor, requirePreview(vacancy).id(), (level, position) -> true).status()
                 == BlockSpatialTransfers.Status.STALE, "A newly filled source vacancy was silently ignored");
         source.setBlockAndUpdate(from.east(), Blocks.AIR.defaultBlockState());
         var initial = BlockSpatialTransfers.prepare(actor, withVacancy, (level, position) -> true);
-        var relocated = BlockSpatialTransfers.relocate(actor, initial.preview().id(), to.east(), (level, position) -> true);
-        helper.assertTrue(relocated.status() == BlockSpatialTransfers.Status.READY
-                && relocated.preview().destinations().equals(List.of(to.east())), "Relocation did not move the preview");
-        helper.assertTrue(BlockSpatialTransfers.commit(actor, initial.preview().id(), (level, position) -> true).status()
+        var initialPreview = requirePreview(initial);
+        var relocated = BlockSpatialTransfers.relocate(actor, initialPreview.id(), to.east(), (level, position) -> true);
+        var relocatedPreview = relocated.preview();
+        if (relocated.status() != BlockSpatialTransfers.Status.READY || relocatedPreview == null
+                || !relocatedPreview.destinations().equals(List.of(to.east()))) {
+            throw helper.assertionException(Component.literal("Relocation did not move the preview"));
+        }
+        helper.assertTrue(BlockSpatialTransfers.commit(actor, initialPreview.id(), (level, position) -> true).status()
                 == BlockSpatialTransfers.Status.STALE, "Relocation left a replayable old plan");
         source.setBlockAndUpdate(from, Blocks.DIRT.defaultBlockState());
-        helper.assertTrue(BlockSpatialTransfers.relocate(actor, relocated.preview().id(), to.east(2), (level, position) -> true).status()
+        helper.assertTrue(BlockSpatialTransfers.relocate(actor, relocatedPreview.id(), to.east(2), (level, position) -> true).status()
                 == BlockSpatialTransfers.Status.STALE, "Relocation selected a changed source");
-        BlockSpatialTransfers.cancel(actor, relocated.preview().id());
+        BlockSpatialTransfers.cancel(actor, relocatedPreview.id());
         source.setBlockAndUpdate(from, Blocks.CHEST.defaultBlockState());
-        ((ChestBlockEntity) source.getBlockEntity(from)).setItem(0, new ItemStack(Items.EMERALD, 11));
+        ((ChestBlockEntity) Objects.requireNonNull(source.getBlockEntity(from))).setItem(0, new ItemStack(Items.EMERALD, 11));
         injectRecovery(actor, from, destination, to, false);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
                         !org.academy.internal.common.structure.transaction.PayloadIsolation.locked(source, from), "Rollback recovery still holds source lock"))
                 .thenExecute(() -> {
                     helper.assertTrue(destination.getBlockState(to).isAir()
-                            && ((ChestBlockEntity) source.getBlockEntity(from)).getItem(0).getCount() == 11,
+                            && source.getBlockEntity(from) instanceof ChestBlockEntity restoredChest && restoredChest.getItem(0).getCount() == 11,
                             "Undecided recovery did not restore sole source ownership");
                     injectRecovery(actor, from, destination, to, true);
                 }).thenWaitUntil(() -> helper.assertTrue(
                         !org.academy.internal.common.structure.transaction.PayloadIsolation.locked(source, from), "Commit recovery still holds source lock"))
                 .thenExecute(() -> {
                     helper.assertTrue(source.getBlockState(from).isAir()
-                            && ((ChestBlockEntity) destination.getBlockEntity(to)).getItem(0).getCount() == 11,
+                            && destination.getBlockEntity(to) instanceof ChestBlockEntity recoveredChest && recoveredChest.getItem(0).getCount() == 11,
                             "Decided recovery did not retain sole destination ownership");
                     destination.setBlockAndUpdate(to, Blocks.AIR.defaultBlockState());
                     actor.discard();
                 }).thenSucceed();
+    }
+
+    private static BlockSpatialTransfers.Preview requirePreview(BlockSpatialTransfers.Result result) {
+        return Objects.requireNonNull(result.preview(), () -> "Missing block transfer plan: " + result);
     }
 
     /** Writes a crash image through the real journal without adding a production fault-injection switch. */
@@ -155,7 +175,8 @@ public final class ZeroDimensionBlockGameTests {
             if (ready.status() != BlockSpatialTransfers.Status.READY) throw new IllegalStateException("Cannot create recovery plan " + ready);
             var plansField = BlockTransferRuntime.class.getDeclaredField("PLANS");
             plansField.setAccessible(true);
-            var plan = (BlockTransferRuntime.Plan) ((java.util.Map<?, ?>) plansField.get(null)).get(ready.preview().id());
+            var planId = requirePreview(ready).id();
+            var plan = (BlockTransferRuntime.Plan) ((Map<?, ?>) plansField.get(null)).get(planId);
             var encode = BlockTransferTransactions.class.getDeclaredMethod("encode", BlockTransferRuntime.Plan.class);
             encode.setAccessible(true);
             var record = (org.academy.internal.common.structure.transaction.StructureTransactionJournal.Record) encode.invoke(null, plan);
@@ -173,15 +194,15 @@ public final class ZeroDimensionBlockGameTests {
             org.academy.internal.common.structure.transaction.StructureCellPayload.write(destination, to, payload, 2);
             org.academy.internal.common.structure.transaction.PayloadIsolation.lock(source, List.of(from), record.transactionId());
             org.academy.internal.common.structure.transaction.PayloadIsolation.lock(destination, List.of(to), record.transactionId());
-            BlockSpatialTransfers.cancel(actor, ready.preview().id());
+            BlockSpatialTransfers.cancel(actor, planId);
         } catch (ReflectiveOperationException | java.io.IOException failure) { throw new IllegalStateException(failure); }
     }
 
     private static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
         Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) { super(data); }
-        @Override public void run(GameTestHelper helper) { exercise(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("zero dimension blocks"); }
+        @Override public void run(@NonNull GameTestHelper helper) { exercise(helper); }
+        @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+        @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("zero dimension blocks"); }
     }
 }

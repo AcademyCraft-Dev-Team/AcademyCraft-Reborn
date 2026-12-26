@@ -10,6 +10,7 @@ import org.academy.internal.common.ability.program.registry.DeclaredProgramDefin
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TeleportProgramExecutionBridgeTest {
@@ -51,16 +53,13 @@ class TeleportProgramExecutionBridgeTest {
                     entry.exclusiveCategory().orElseThrow());
         }
         assertEquals(Set.of(TeleportProgramCapabilities.SELF_TELEPORT),
-                TeleportProgramNodeCatalog.INSTANCE
-                        .find(TeleportProgramNodeIds.SELF_TELEPORT)
+                assertNode(TeleportProgramNodeCatalog.INSTANCE, TeleportProgramNodeIds.SELF_TELEPORT)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(TeleportProgramCapabilities.ENTITY_TELEPORT),
-                TeleportProgramNodeCatalog.INSTANCE
-                        .find(TeleportProgramNodeIds.ENTITY_TELEPORT)
+                assertNode(TeleportProgramNodeCatalog.INSTANCE, TeleportProgramNodeIds.ENTITY_TELEPORT)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(TeleportProgramCapabilities.SELF_TELEPORT),
-                TeleportProgramNodeCatalog.INSTANCE
-                        .find(TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT)
+                assertNode(TeleportProgramNodeCatalog.INSTANCE, TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT)
                         .scope().requiredCapabilities());
 
         var blockTeleport = new JsonObject();
@@ -124,7 +123,9 @@ class TeleportProgramExecutionBridgeTest {
                         TeleportProgramNodeCatalog.TELEPORT)
                 .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        assertEquals(2, compiled.program().entryNodeId());
+        var compiledProgram = compiled.program();
+        assertNotNull(compiledProgram);
+        assertEquals(2, compiledProgram.entryNodeId());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
@@ -299,12 +300,12 @@ class TeleportProgramExecutionBridgeTest {
         private ProgramDirection placementDirection;
 
         @Override
-        public Object caster() {
+        public @NonNull Object caster() {
             return "caster";
         }
 
         @Override
-        public Optional<Object> lookTarget() {
+        public @NonNull Optional<Object> lookTarget() {
             return Optional.of("look_target");
         }
 
@@ -348,24 +349,24 @@ class TeleportProgramExecutionBridgeTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+        public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
             return List.of();
         }
 
         @Override
-        public Optional<ProgramBlockPosition> raycastBlock(
-                ProgramWorldPosition origin,
-                ProgramDirection direction,
+        public @NonNull Optional<ProgramBlockPosition> raycastBlock(
+                @NonNull ProgramWorldPosition origin,
+                @NonNull ProgramDirection direction,
                 double maximumDistance
         ) {
             return Optional.empty();

@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.program.registry;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Production lookup backed by the synchronized NeoForge program-node registry.
@@ -14,7 +15,7 @@ public final class RegistryProgramNodeLookup implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return Registries.PROGRAM_NODE_TYPES.get(id)
                 .map(reference -> reference.value())
                 .orElse(null);

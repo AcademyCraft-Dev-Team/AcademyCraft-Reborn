@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.*;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -27,7 +28,7 @@ final class PlayerForcedTargetBinding implements ControlBinding {
     private final PlayerControlSessionManager.PathSessionToken session;
     private boolean complete;
     private boolean closed;
-    private ControlFailureReason failure;
+    private @Nullable ControlFailureReason failure;
     private long lastAbilityAttempt = Long.MIN_VALUE;
     private long rangedUseStarted = Long.MIN_VALUE;
 

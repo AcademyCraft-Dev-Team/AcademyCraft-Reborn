@@ -6,6 +6,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NonNull;
 
 /** Vanilla slots and inventory protocol, bound to one live chest in a structure runtime. */
 public final class NativeStructureChestMenu extends ChestMenu {
@@ -21,12 +22,12 @@ public final class NativeStructureChestMenu extends ChestMenu {
     }
 
     @Override
-    public boolean stillValid(Player player) {
+    public boolean stillValid(@NonNull Player player) {
         return player == session.player && session.canRead();
     }
 
     @Override
-    public void clicked(int slot, int button, ContainerInput input, Player player) {
+    public void clicked(int slot, int button, @NonNull ContainerInput input, @NonNull Player player) {
         session.mutate(player, () -> {
             dispatchingQuickMove = input == ContainerInput.QUICK_MOVE;
             try {
@@ -39,7 +40,7 @@ public final class NativeStructureChestMenu extends ChestMenu {
     }
 
     @Override
-    public ItemStack quickMoveStack(Player player, int index) {
+    public @NonNull ItemStack quickMoveStack(@NonNull Player player, int index) {
         if (player != session.player || movingItems || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         // Vanilla dispatches quickMoveStack from clicked. Only this specific nested operation
         // shares its guard; arbitrary nested clicked/mutate calls remain refused.
@@ -104,7 +105,7 @@ public final class NativeStructureChestMenu extends ChestMenu {
     }
 
     @Override
-    public void removed(Player player) {
+    public void removed(@NonNull Player player) {
         if (removed || session.deferCloseIfMutating()) return;
         removed = true;
         session.beginRemoval();

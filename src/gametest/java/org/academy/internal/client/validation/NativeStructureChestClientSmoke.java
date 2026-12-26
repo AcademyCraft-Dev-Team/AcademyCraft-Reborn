@@ -72,6 +72,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -176,7 +177,8 @@ public final class NativeStructureChestClientSmoke {
                 require(menu.getSlot(1).getItem().is(Items.BUNDLE), "Client must receive the original fixture bundle");
                 menu.setSelectedBundleItemIndex(1, 1);
                 require(BundleItem.getSelectedItemIndex(menu.getSlot(1).getItem()) == 1, "Client bundle selection must be valid");
-                minecraft.getConnection().send(new ServerboundSelectBundleItemPacket(1, 1));
+                Objects.requireNonNull(minecraft.getConnection(), "Client disconnected")
+                        .send(new ServerboundSelectBundleItemPacket(1, 1));
                 inputSent = true;
             }
             if (projection != null && projection.openChests().isOpen(CHEST)
@@ -199,7 +201,8 @@ public final class NativeStructureChestClientSmoke {
                         "Rejected click probe must first make an actual client prediction");
                 menu.setSelectedBundleItemIndex(1, 0);
                 require(BundleItem.getSelectedItemIndex(menu.getSlot(1).getItem()) == 0, "Rejected bundle probe must make a valid local selection");
-                minecraft.getConnection().send(new ServerboundSelectBundleItemPacket(1, 0));
+                Objects.requireNonNull(minecraft.getConnection(), "Client disconnected")
+                        .send(new ServerboundSelectBundleItemPacket(1, 0));
                 inputSent = true;
             } else if (marked(menu.getSlot(0).getItem()) == 7 && menu.getCarried().isEmpty()) {
                 if (++stableTicks >= 5) rejectedClickCorrected = true;
@@ -471,11 +474,13 @@ public final class NativeStructureChestClientSmoke {
     }
 
     private static void selectEmptyHand(Minecraft minecraft) {
-        if (minecraft.player.getMainHandItem().isEmpty()) return;
+        var player = Objects.requireNonNull(minecraft.player);
+        if (player.getMainHandItem().isEmpty()) return;
         for (int slot = 0; slot < 9; slot++) {
-            if (!minecraft.player.getInventory().getItem(slot).isEmpty()) continue;
-            minecraft.player.getInventory().setSelectedSlot(slot);
-            minecraft.getConnection().send(new ServerboundSetCarriedItemPacket(slot));
+            if (!player.getInventory().getItem(slot).isEmpty()) continue;
+            player.getInventory().setSelectedSlot(slot);
+            Objects.requireNonNull(minecraft.getConnection(), "Client disconnected")
+                    .send(new ServerboundSetCarriedItemPacket(slot));
             return;
         }
         throw new IllegalStateException("Smoke needs an empty hotbar slot without changing inventory");
@@ -544,7 +549,7 @@ public final class NativeStructureChestClientSmoke {
     private static NativeStructureProjectionEntity findProjection(Minecraft minecraft) {
         if (reference == null) return null;
         NativeStructureProjectionEntity found = null;
-        for (var entity : minecraft.level.entitiesForRendering()) {
+        for (var entity : Objects.requireNonNull(minecraft.level).entitiesForRendering()) {
             if (entity instanceof NativeStructureProjectionEntity view && reference.equals(view.viewState().reference())) {
                 require(found == null, "Exactly one chest projection may be tracked");
                 found = view;

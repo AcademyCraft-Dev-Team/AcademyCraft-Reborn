@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,7 +62,9 @@ class CapturePlanRegistryTest {
         assertSame(bound, repeated.plan(), "A repeated retry must return the stored plan, not a new one");
         assertEquals(CapturePlanRegistry.Outcome.CONFLICT,
                 registry.bind(actor, bound, UUID.randomUUID(), NOW + 2).outcome());
-        assertTrue(registry.resolve(plan.planId(), actor, NOW).entry().bound());
+        var resolved = registry.resolve(plan.planId(), actor, NOW).entry();
+        assertNotNull(resolved);
+        assertTrue(resolved.bound());
     }
 
     @Test
@@ -86,7 +89,9 @@ class CapturePlanRegistryTest {
                 bound.request(), bound.worldPath(), bound.blockedCells());
         assertEquals(CapturePlanRegistry.Outcome.CONFLICT,
                 registry.bind(actor, contentChanged, capture, NOW + 1).outcome());
-        assertSame(bound, registry.resolve(preview.planId(), actor, NOW + 1).entry().boundPlan().orElseThrow());
+        var resolved = registry.resolve(preview.planId(), actor, NOW + 1).entry();
+        assertNotNull(resolved);
+        assertSame(bound, resolved.boundPlan().orElseThrow());
     }
 
     @Test
@@ -103,7 +108,9 @@ class CapturePlanRegistryTest {
         assertEquals(CapturePlanRegistry.Outcome.DENIED,
                 registry.bind(actor, boundPlan(plan.planId(), UUID.randomUUID(), NOW + 400), UUID.randomUUID(), NOW)
                         .outcome(), "A binding must keep the previewed control token");
-        assertFalse(registry.resolve(plan.planId(), actor, NOW).entry().bound());
+        var resolved = registry.resolve(plan.planId(), actor, NOW).entry();
+        assertNotNull(resolved);
+        assertFalse(resolved.bound());
     }
 
     @Test

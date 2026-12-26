@@ -48,6 +48,7 @@ import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.MagneticWeaponBlade;
 import org.academy.internal.common.world.entity.skill.MagneticWeaponBladeMotion;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -210,7 +211,7 @@ public class MagneticWeapon extends Skill {
         private int weaponSlot;
         private int attackCooldown;
         private int attackSequence;
-        private PendingAttack pendingAttack;
+        private @Nullable PendingAttack pendingAttack;
         private ItemStack magnetizedWeapon = ItemStack.EMPTY;
         private boolean temporaryMagnetized;
         private boolean ended;

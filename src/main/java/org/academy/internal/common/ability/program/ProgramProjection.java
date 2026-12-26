@@ -48,25 +48,35 @@ public final class ProgramProjection {
     private final Object generation;
     private final Block block;
     private final @Nullable WeakReference<BlockEntity> device;
-    private final @Nullable UUID entityId;
-    private final @Nullable Object entityGeneration;
-    private final @Nullable Object targetChunk;
-    private final @Nullable BlockPos targetStart;
+    private final @Nullable EntityAnchor anchor;
 
     private ProgramProjection(ServerPlayer owner, ServerLevel level, Vec3 origin, LevelChunk chunk,
-                              @Nullable Entity entity) {
+                              @Nullable EntityAnchor anchor) {
         this.owner = owner;
         this.level = level;
         this.origin = origin;
         pos = BlockPos.containing(origin);
         generation = generation(chunk);
         block = chunk.getBlockState(pos).getBlock();
-        var machine = entity == null ? chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK) : null;
+        var machine = anchor == null ? chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK) : null;
         device = machine == null ? null : new WeakReference<>(machine);
-        entityId = entity == null ? null : entity.getUUID();
-        entityGeneration = entity == null ? null : generation(entity);
-        targetStart = entity == null ? null : entity.blockPosition();
-        targetChunk = targetStart == null ? null : generation(loaded(level, targetStart));
+        this.anchor = anchor;
+    }
+
+    private record EntityAnchor(UUID id, Object generation, BlockPos start, Object chunkGeneration) {
+        boolean chunkValid(ServerLevel level) {
+            var chunk = loaded(level, start);
+            return chunk != null && GENERATIONS.get(chunk) == chunkGeneration;
+        }
+    }
+
+    private static @Nullable ProgramProjection projectEntity(ServerPlayer actor, ServerLevel level,
+                                                              Vec3 origin, LevelChunk chunk, Entity entity) {
+        var start = entity.blockPosition();
+        var targetChunk = loaded(level, start);
+        if (targetChunk == null) return null;
+        var anchor = new EntityAnchor(entity.getUUID(), generation(entity), start, generation(targetChunk));
+        return new ProgramProjection(actor, level, origin, chunk, anchor);
     }
 
     private static Object generation(Object subject) {
@@ -141,7 +151,7 @@ public final class ProgramProjection {
         if (chunk == null || !ProgramSpacePolicy.canProject(actor) || !level.mayInteract(actor, BlockPos.containing(origin))
                 || !(target instanceof LivingEntity living ? accepts(actor, level, living, true)
                 : target instanceof Projectile shot && acceptsShot(actor, level, shot))) return null;
-        return new ProgramProjection(actor, level, origin, chunk, target);
+        return projectEntity(actor, level, origin, chunk, target);
     }
 
     /** Non-hostile loaded-space entity projection (items, vehicles, projectiles, allies, mobs). */
@@ -150,7 +160,7 @@ public final class ProgramProjection {
         var chunk = loaded(level, originPos);
         if (chunk == null || !ProgramSpacePolicy.canProject(actor) || !level.mayInteract(actor, originPos)
                 || !acceptsEntity(actor, level, target, true)) return null;
-        return new ProgramProjection(actor, level, origin, chunk, target);
+        return projectEntity(actor, level, origin, chunk, target);
     }
 
     private static boolean acceptsShot(ServerPlayer actor, ServerLevel level, Projectile shot) {
@@ -190,21 +200,21 @@ public final class ProgramProjection {
     }
 
     public boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive) {
-        if (entityId == null || !entity.getUUID().equals(entityId) || !validOrigin(actor)
-                || GENERATIONS.get(entity) != entityGeneration || !accepts(actor, level, entity, requireAlive)) return false;
-        return targetStart != null && GENERATIONS.get(loaded(level, targetStart)) == targetChunk;
+        if (anchor == null || !entity.getUUID().equals(anchor.id()) || !validOrigin(actor)
+                || GENERATIONS.get(entity) != anchor.generation() || !accepts(actor, level, entity, requireAlive)) return false;
+        return anchor.chunkValid(level);
     }
 
     public boolean permitsEntity(ServerPlayer actor, Entity entity, boolean requireAlive) {
-        if (entityId == null || !entity.getUUID().equals(entityId) || !validOrigin(actor)
-                || GENERATIONS.get(entity) != entityGeneration || !acceptsEntity(actor, level, entity, requireAlive)) return false;
-        return targetStart != null && GENERATIONS.get(loaded(level, targetStart)) == targetChunk;
+        if (anchor == null || !entity.getUUID().equals(anchor.id()) || !validOrigin(actor)
+                || GENERATIONS.get(entity) != anchor.generation() || !acceptsEntity(actor, level, entity, requireAlive)) return false;
+        return anchor.chunkValid(level);
     }
 
     public boolean permitsShot(ServerPlayer actor, Projectile shot) {
-        if (entityId == null || !shot.getUUID().equals(entityId) || !validOrigin(actor)
-                || GENERATIONS.get(shot) != entityGeneration || !acceptsShot(actor, level, shot)) return false;
-        return targetStart != null && GENERATIONS.get(loaded(level, targetStart)) == targetChunk;
+        if (anchor == null || !shot.getUUID().equals(anchor.id()) || !validOrigin(actor)
+                || GENERATIONS.get(shot) != anchor.generation() || !acceptsShot(actor, level, shot)) return false;
+        return anchor.chunkValid(level);
     }
 
     public static ProgramProjection resolve(ProgramVmContext context, ProgramFactor factor) {
@@ -259,36 +269,36 @@ public final class ProgramProjection {
     }
 
     public boolean isEntityProjection() {
-        return entityId != null;
+        return anchor != null;
     }
 
     public Entity requireEntity(ServerPlayer player) {
-        if (entityId == null) throw unavailable();
-        var entity = level.getEntity(entityId);
+        if (anchor == null) throw unavailable();
+        var entity = level.getEntity(anchor.id());
         if (entity == null || !permitsEntity(player, entity, true)) throw unavailable();
         return entity;
     }
 
     public LivingEntity requireLiving(ServerPlayer player) {
-        if (entityId == null || !(level.getEntity(entityId) instanceof LivingEntity entity)
+        if (anchor == null || !(level.getEntity(anchor.id()) instanceof LivingEntity entity)
                 || !permitsEntity(player, entity, true)) throw unavailable();
         return entity;
     }
 
     public LivingEntity requireHostileLiving(ServerPlayer player) {
-        if (entityId == null || !(level.getEntity(entityId) instanceof LivingEntity entity)
+        if (anchor == null || !(level.getEntity(anchor.id()) instanceof LivingEntity entity)
                 || !permits(player, entity, true)) throw unavailable();
         return entity;
     }
 
     public Projectile requireHostileProjectile(ServerPlayer player) {
-        if (entityId == null || !(level.getEntity(entityId) instanceof Projectile shot)
+        if (anchor == null || !(level.getEntity(anchor.id()) instanceof Projectile shot)
                 || !permitsShot(player, shot)) throw unavailable();
         return shot;
     }
 
     public boolean blockAvailable(ServerPlayer player, boolean write) {
-        if (entityId != null || !validOrigin(player) || write && !player.mayBuild()) return false;
+        if (anchor != null || !validOrigin(player) || write && !player.mayBuild()) return false;
         var chunk = loaded(level, pos);
         if (chunk == null || !chunk.getBlockState(pos).is(block)) return false;
         var current = chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK);
@@ -301,8 +311,8 @@ public final class ProgramProjection {
     }
 
     boolean available(ServerPlayer actor, boolean write) {
-        if (entityId == null) return blockAvailable(actor, write);
-        var entity = level.getEntity(entityId);
+        if (anchor == null) return blockAvailable(actor, write);
+        var entity = level.getEntity(anchor.id());
         return entity != null && permitsEntity(actor, entity, true);
     }
 
@@ -320,7 +330,8 @@ public final class ProgramProjection {
         ProgramFactor.Projection issue(ProgramProjection target) {
             var point = target.origin;
             var address = new ProgramWorldPosition(target.level.dimension().identifier(), point.x, point.y, point.z);
-            var handle = new ProgramFactor.Projection(UUID.randomUUID(), address, Optional.ofNullable(target.entityId));
+            var handle = new ProgramFactor.Projection(UUID.randomUUID(), address,
+                    Optional.ofNullable(target.anchor).map(EntityAnchor::id));
             if (values.size() == 4 * ProgramProjectionIndex.RESULT_LIMIT) values.pollFirstEntry();
             values.put(handle, target);
             return handle;

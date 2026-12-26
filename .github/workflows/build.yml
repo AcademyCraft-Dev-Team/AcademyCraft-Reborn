@@ -8,13 +8,85 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_NET_RETRY: '5'
+
 jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows-x86_64
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15
+            platform: macos-aarch64
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            platform: macos-x86_64
+            target: x86_64-apple-darwin
+          - runner: ubuntu-latest
+            platform: linux-x86_64
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-latest
+            platform: android-aarch64
+            target: aarch64-linux-android
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+        id: checkout
+        continue-on-error: true
+      - &retry-checkout
+        name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Cache native bundle
+        id: bundle
+        uses: actions/cache@v6
+        with:
+          path: |
+            native/build/generated/native-resources/academy/native_physics/${{ matrix.platform }}
+            native/build/generated/native-resources/academy/msdfgen/${{ matrix.platform }}
+          key: native-v1-${{ matrix.platform }}-${{ hashFiles('native/academy_physics/**', 'native/msdfgen/**', 'thirdparty/msdfgen/**', 'native/build.gradle.kts', '.github/workflows/build.yml') }}
+      - uses: actions/setup-java@v5
+        if: steps.bundle.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.bundle.outputs.cache-hit != 'true'
+        with:
+          cache-read-only: false
+      - name: Prepare Rust target
+        if: steps.bundle.outputs.cache-hit != 'true'
+        shell: bash
+        working-directory: native/academy_physics
+        run: |
+          bash ../../.github/scripts/retry-network.sh rustup target add "${{ matrix.target }}"
+          cargo fetch --locked
+      - name: Package native libraries
+        if: steps.bundle.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash .github/scripts/retry-network.sh bash gradlew :native:prepareNativePhysics :native:prepareAcademyMsdfgen -PacademyNativePlatform=${{ matrix.platform }} -PacademyCargoOffline=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.platform }}
+          path: native/build/generated/native-resources/academy/**/*
+          if-no-files-found: error
+
   build:
+    needs: native
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out code
-        uses: actions/checkout@v7
+      - *checkout
+      - *retry-checkout
 
       - name: Check tracked files against project ignore rules
         run: |
@@ -44,6 +116,9 @@ jobs:
               print(f"jar=build/libs/academy-{minecraft}-{mod}-release.jar", file=output)
           PY
 
+      - name: Test network retry policy
+        run: bash .github/scripts/test-retry-network.sh
+
       - name: Cache JBR
         id: cache-jbr
         uses: actions/cache@v6
@@ -54,7 +129,7 @@ jobs:
       - name: Download JBR
         if: steps.cache-jbr.outputs.cache-hit != 'true'
         run: |
-          wget -O jbrsdk.tar.gz "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-25.0.4-linux-x64-b508.27.tar.gz"
+          curl -fL --retry 4 --retry-connrefused --connect-timeout 30 -o jbrsdk.tar.gz "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-25.0.4-linux-x64-b508.27.tar.gz"
 
       - name: Install JBR
         uses: actions/setup-java@v5
@@ -65,14 +140,89 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Cache Rust dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/academy_physics/Cargo.lock', 'native/academy_physics/rust-toolchain.toml') }}
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Fetch locked physics dependencies
+        working-directory: native/academy_physics
+        run: cargo fetch --locked
+
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: native-*
+          path: native-bundles
+
+      - name: Stage cross-platform native libraries
+        run: |
+          mkdir -p native-bundles/resources/academy
+          for dir in native-bundles/native-*; do
+            for kind in native_physics msdfgen; do
+              source="$(find "$dir" -type d -name "$kind" -print -quit)"
+              test -n "$source"
+              mkdir -p "native-bundles/resources/academy/$kind"
+              cp -R "$source"/. "native-bundles/resources/academy/$kind/"
+            done
+          done
+
+      - name: Verify downloaded native libraries
+        shell: bash
+        run: |
+          bundled="$PWD/native-bundles/resources/academy"
+          expected_platforms=$(printf '%s\n' android-aarch64 linux-x86_64 macos-aarch64 macos-x86_64 windows-x86_64)
+          for kind in native_physics msdfgen; do
+            actual_platforms=$(find "$bundled/$kind" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+            test "$actual_platforms" = "$expected_platforms"
+          done
+          for platform in $expected_platforms; do
+            physics="$bundled/native_physics/$platform"
+            expected=$(sed -n 's/^sha256=//p' "$physics/academy_physics.properties")
+            library=$(sed -n 's/^library=//p' "$physics/academy_physics.properties")
+            base64 -d "$physics/$library.b64" | sha256sum | grep -Fx "$expected  -"
+            msdf="$bundled/msdfgen/$platform"
+            expected=$(sed -n 's/^sha256=//p' "$msdf/academy_msdfgen.properties")
+            library=$(sed -n 's/^library=//p' "$msdf/academy_msdfgen.properties")
+            (cd "$msdf" && sha256sum "$library" | grep -Fx "$expected  $library")
+          done
+
+      - name: Verify native subproject
+        run: bash .github/scripts/retry-network.sh ./gradlew :native:check -PacademyNativeResources="$PWD/native-bundles/resources" -PacademyCargoOffline=true
+
       - name: Build Dev and Release
         run: |
-          ./gradlew build -DisDev=true
-          ./gradlew build -DisDev=false
+          native_resources="$PWD/native-bundles/resources"
+          bash .github/scripts/retry-network.sh ./gradlew :build -DisDev=true -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
+          bash .github/scripts/retry-network.sh ./gradlew :build -DisDev=false -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
+
+      - name: Verify packaged native resources
+        shell: bash
+        run: |
+          bundled="$PWD/native-bundles/resources/academy"
+          expected_platforms=$(printf '%s\n' android-aarch64 linux-x86_64 macos-aarch64 macos-x86_64 windows-x86_64)
+          for jar in build/libs/academy-*-{dev,release}.jar; do
+            for kind in native_physics msdfgen; do
+              packaged_platforms=$(unzip -Z1 "$jar" | sed -n "s#^academy/$kind/\([^/]*\)/.*#\1#p" | sort -u)
+              test "$packaged_platforms" = "$expected_platforms"
+              for platform in $expected_platforms; do
+                for file in "$bundled/$kind/$platform"/*; do
+                  test -f "$file"
+                  filename=$(basename "$file")
+                  unzip -p "$jar" "academy/$kind/$platform/$filename" | cmp - "$file"
+                done
+              done
+            done
+            unzip -p "$jar" thirdparty/licenses/LICENSE-msdfgen | cmp - thirdparty/msdfgen/LICENSE.txt
+          done
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7

@@ -14,6 +14,7 @@ import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -60,7 +61,7 @@ public final class SetMisakaNetworkNodePacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkNodePacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkNodePacket> getPacketType() {
         return PacketTypes.SET_MISAKA_NETWORK_NODE.get();
     }
 

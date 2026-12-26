@@ -8,7 +8,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -53,10 +53,7 @@ public final class MusicRoomPackets {
         QUEUE_REMOVE,
         REQUEST_LIST;
 
-        private static final RoomAction[] VALUES = values();
-
-        public static StreamCodec<ByteBuf, RoomAction> CODEC = ByteBufCodecs.idMapper(index ->
-                index >= 0 && index < VALUES.length ? VALUES[index] : null, RoomAction::ordinal);
+        public static StreamCodec<ByteBuf, RoomAction> CODEC = MusicActionCodecs.byOrdinal(values());
     }
 
     @PacketTarget(ThreadType.SERVER)
@@ -249,7 +246,7 @@ public final class MusicRoomPackets {
         private final String hostName;
         private final boolean isHost;
         private final List<String> members;
-        private final PlaybackTimeline timeline;
+        private final @Nullable PlaybackTimeline timeline;
         private final QueueSnapshot queue;
         private final long serverGameTime;
 
@@ -260,7 +257,7 @@ public final class MusicRoomPackets {
                 String hostName,
                 boolean isHost,
                 List<String> members,
-                PlaybackTimeline timeline,
+                @Nullable PlaybackTimeline timeline,
                 QueueSnapshot queue,
                 long serverGameTime
         ) {
@@ -303,7 +300,7 @@ public final class MusicRoomPackets {
             return members;
         }
 
-        public PlaybackTimeline timeline() {
+        public @Nullable PlaybackTimeline timeline() {
             return timeline;
         }
 

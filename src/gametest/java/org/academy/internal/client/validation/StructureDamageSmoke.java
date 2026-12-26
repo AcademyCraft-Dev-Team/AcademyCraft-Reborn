@@ -93,7 +93,12 @@ public final class StructureDamageSmoke {
                 var state = name().contains("chest") ? Blocks.CHEST.defaultBlockState()
                         : name().contains("slab_gap") ? Blocks.OAK_SLAB.defaultBlockState() : Blocks.IRON_BLOCK.defaultBlockState();
                 player.level().setBlock(seed, state, 2);
-                if (name().contains("chest")) ((Container) player.level().getBlockEntity(seed)).setItem(0, new ItemStack(Items.DIAMOND, 19));
+                if (name().contains("chest")) {
+                    if (!(player.level().getBlockEntity(seed) instanceof Container container)) {
+                        throw new IllegalStateException("Missing fixture chest");
+                    }
+                    container.setItem(0, new ItemStack(Items.DIAMOND, 19));
+                }
                 if (Set.of("iron_drop","iron_no_drop","hollow","bounded").contains(name())) {
                     positions.add(seed.east(2)); player.level().setBlock(seed.east(2), Blocks.IRON_BLOCK.defaultBlockState(),2);
                 }

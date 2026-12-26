@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -116,7 +117,7 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
      * <p>Used by the client when the player edits the selection by hand; the result is what gets
      * transmitted, so both sides iterate the same offsets in the same order.
      */
-    public static ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
+    public static @Nullable ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
         var unique = new java.util.LinkedHashSet<ChunkPos>();
         var minX = Integer.MAX_VALUE;
         var minZ = Integer.MAX_VALUE;

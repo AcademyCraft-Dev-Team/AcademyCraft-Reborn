@@ -56,6 +56,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -73,6 +74,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -133,8 +135,10 @@ public final class SpacialExcision extends Skill {
 
         @SubscribePacket
         public static void handleSegment(SegmentPacket packet) {
+            var dimension = packet.dimension();
+            if (dimension == null) return;
             SpacialExcisionVfxClient.addSegment(
-                    packet.sessionId(), packet.startTick(), packet.createdTick(), packet.endTick(), packet.dimension(),
+                    packet.sessionId(), packet.startTick(), packet.createdTick(), packet.endTick(), dimension,
                     packet.start(), packet.end(), packet.preTeleportYaw(), packet.seed()
             );
         }
@@ -724,7 +728,7 @@ public final class SpacialExcision extends Skill {
                     ByteBufCodecs.LONG.encode(buffer, packet.startTick);
                     ByteBufCodecs.LONG.encode(buffer, packet.createdTick);
                     ByteBufCodecs.LONG.encode(buffer, packet.endTick);
-                    ByteBufCodecs.STRING_UTF8.encode(buffer, packet.dimension.toString());
+                    ByteBufCodecs.STRING_UTF8.encode(buffer, Objects.requireNonNull(packet.dimension, "dimension").toString());
                     Vec3.STREAM_CODEC.encode(buffer, packet.start);
                     Vec3.STREAM_CODEC.encode(buffer, packet.end);
                     ByteBufCodecs.FLOAT.encode(buffer, packet.preTeleportYaw);
@@ -735,7 +739,7 @@ public final class SpacialExcision extends Skill {
                         ByteBufCodecs.LONG.decode(buffer),
                         ByteBufCodecs.LONG.decode(buffer),
                         ByteBufCodecs.LONG.decode(buffer),
-                        parseIdentifier(ByteBufCodecs.STRING_UTF8.decode(buffer)),
+                        Identifier.tryParse(ByteBufCodecs.STRING_UTF8.decode(buffer)),
                         Vec3.STREAM_CODEC.decode(buffer),
                         Vec3.STREAM_CODEC.decode(buffer),
                         ByteBufCodecs.FLOAT.decode(buffer),
@@ -747,14 +751,14 @@ public final class SpacialExcision extends Skill {
         private final long startTick;
         private final long createdTick;
         private final long endTick;
-        private final Identifier dimension;
+        private final @Nullable Identifier dimension;
         private final Vec3 start;
         private final Vec3 end;
         private final float preTeleportYaw;
         private final long seed;
 
-        public SegmentPacket(UUID sessionId, long startTick, long createdTick, long endTick, Identifier dimension,
-                             Vec3 start, Vec3 end, float preTeleportYaw, long seed) {
+        public SegmentPacket(UUID sessionId, long startTick, long createdTick, long endTick,
+                             @Nullable Identifier dimension, Vec3 start, Vec3 end, float preTeleportYaw, long seed) {
             this.sessionId = sessionId;
             this.startTick = startTick;
             this.createdTick = createdTick;
@@ -782,7 +786,7 @@ public final class SpacialExcision extends Skill {
             return endTick;
         }
 
-        public Identifier dimension() {
+        public @Nullable Identifier dimension() {
             return dimension;
         }
 
@@ -838,9 +842,5 @@ public final class SpacialExcision extends Skill {
 
     private static UUID readUuid(ByteBuf buffer) {
         return new UUID(buffer.readLong(), buffer.readLong());
-    }
-
-    private static Identifier parseIdentifier(String value) {
-        return Identifier.tryParse(value);
     }
 }

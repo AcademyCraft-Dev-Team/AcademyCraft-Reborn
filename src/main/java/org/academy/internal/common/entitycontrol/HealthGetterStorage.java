@@ -120,7 +120,8 @@ final class HealthGetterStorage {
 
         float read(LivingEntity entity) {
             try {
-                return Float.parseFloat(stored(entity));
+                var value = stored(entity);
+                return value == null ? Float.NaN : Float.parseFloat(value);
             } catch (IllegalAccessException | RuntimeException ignored) {
                 return Float.NaN;
             }

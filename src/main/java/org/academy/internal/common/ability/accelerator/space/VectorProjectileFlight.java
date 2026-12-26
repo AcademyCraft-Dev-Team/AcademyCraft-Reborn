@@ -14,6 +14,7 @@ import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.program.OwnedProjectileLaunches;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.mixin.common.AbstractArrowVectorAccessor;
@@ -57,8 +58,11 @@ final class VectorProjectileFlight {
                 || !moving(shot.getDeltaMovement()) || !supported(owner, shot)) return INVALID_TARGET;
         if (binding == null ? !(owner.distanceToSqr(shot) <= 24 * 24)
                 : binding.entity() != shot || !binding.valid()) return OUT_OF_RANGE;
-        if (!level.isPositionEntityTicking(shot.blockPosition())
-                || !ProgramProjection.loadedArea(level, shot.getBoundingBox())) return UNLOADED;
+        if (!ProgramProjection.loadedArea(level, shot.getBoundingBox())) return UNLOADED;
+        if (!level.isPositionEntityTicking(shot.blockPosition())) {
+            if (!OwnedProjectileLaunches.launchedThisTick(shot)
+                    || !level.areEntitiesLoaded(shot.chunkPosition().pack())) return UNLOADED;
+        }
         if (!VectorSpaceRuntime.permitted(level, owner, shot.position())) return PROTECTED;
         if (EntityMotionGuard.wouldBlockTeleportFrom(owner, shot)) return IMMUNE;
         return OK;

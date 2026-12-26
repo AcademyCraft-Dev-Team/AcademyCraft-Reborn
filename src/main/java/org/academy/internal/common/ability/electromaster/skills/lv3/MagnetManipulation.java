@@ -242,7 +242,7 @@ public class MagnetManipulation extends Skill {
         private static final String OLD_KEY_NAME_MOVE_START = SkillNames.MAGNET_MANIPULATION + "_move_start";
         private static final String OLD_KEY_NAME_MOVE_STOP = SkillNames.MAGNET_MANIPULATION + "_move_stop";
         public static Config CONFIG = new Config();
-        private static SoundInstance loopSound;
+        private static @Nullable SoundInstance loopSound;
         private static @Nullable PullMode activeMode;
         private static int activeTicks;
 

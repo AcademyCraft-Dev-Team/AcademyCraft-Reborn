@@ -32,7 +32,7 @@ public final class ProgramPaletteCatalog {
     private static final List<String> STRUCTURE_CATEGORIES =
             List.of("accelerator", "electromaster", "aeromanip");
     private static final List<Identifier> TARGETS = List.of(
-            ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
+            Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER)), core("query/factor_look_target"),
             core("query/factor_raycast"), core("query/factor_nearby"), core("query/latest_owned_projectile"),
             CommonProgramNodeIds.VECTOR_CONSTRUCT);
     private static final List<Identifier> VALUES = List.of(
@@ -40,7 +40,7 @@ public final class ProgramPaletteCatalog {
             CommonProgramNodeIds.TEXT_CONSTANT, core("value/pi"), core("value/e"));
     private static final List<Identifier> FLOW = List.of(
             core("flow/end_run"), core("collection/factor_foreach"),
-            CommonProgramNodeIds.BRANCH, ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT));
+            CommonProgramNodeIds.BRANCH, Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT)));
     private static final List<Identifier> COLLECTIONS = List.of(
             core("collection/factor_empty"), core("collection/factor_single"), core("collection/factor_union"),
             core("collection/factor_intersection"), core("collection/factor_difference"),

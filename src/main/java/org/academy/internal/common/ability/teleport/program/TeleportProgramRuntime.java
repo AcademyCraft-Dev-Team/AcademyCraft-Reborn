@@ -6,6 +6,7 @@ import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -14,9 +15,9 @@ import java.util.Optional;
  * Restricted server-owned environment exposed to Teleport programs.
  */
 public interface TeleportProgramRuntime extends ProgramTargetResolver {
-    Object caster();
+    @NonNull Object caster();
 
-    Optional<Object> lookTarget();
+    @NonNull Optional<Object> lookTarget();
 
     ProgramActionTransaction.ProgramAction teleportSelf(
             ProgramWorldPosition destination,

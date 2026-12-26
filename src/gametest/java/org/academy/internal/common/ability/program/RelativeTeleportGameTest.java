@@ -37,10 +37,12 @@ import org.academy.internal.common.ability.teleport.program.ServerTeleportProgra
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.NonNull;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
@@ -67,8 +69,8 @@ public final class RelativeTeleportGameTest extends GameTestInstance {
                 Identifier.withDefaultNamespace("empty"), 200, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-    @Override protected MutableComponent typeDescription() { return Component.literal("Relative teleport targets"); }
+    @Override public @NonNull MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+    @Override protected @NonNull MutableComponent typeDescription() { return Component.literal("Relative teleport targets"); }
 
     @Override
     public void run(GameTestHelper helper) {
@@ -93,8 +95,8 @@ public final class RelativeTeleportGameTest extends GameTestInstance {
             system.addPlayerSkill(caster, skill.getKeyString());
             if (!skill.isEnabled(caster)) system.toggleSkill(id, skill.getKeyString());
             caster.setYRot(90);
-            var defaults = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
-                    .entry(CommonProgramNodeIds.RELATIVE_TELEPORT).defaultConfiguration().getAsJsonObject();
+            var defaults = Objects.requireNonNull(AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
+                    .entry(CommonProgramNodeIds.RELATIVE_TELEPORT)).defaultConfiguration().getAsJsonObject();
             verifyLocal(helper, caster, target, defaults);
             verifyRemote(helper, caster, defaults);
             helper.assertTrue(caster.position().distanceToSqr(start) < 1e-6, "Caster moved instead of the target");
@@ -130,7 +132,7 @@ public final class RelativeTeleportGameTest extends GameTestInstance {
         var level = helper.getLevel();
         var server = level.getServer();
         var remote = server.getLevel(Level.NETHER);
-        helper.assertTrue(remote != null, "Missing Nether dimension");
+        if (remote == null) throw helper.assertionException(Component.literal("Missing Nether dimension"));
         var keys = server.levelKeys().stream().map(key -> key.identifier().toString()).sorted().toList();
         var dimensions = keys.indexOf(Level.NETHER.identifier().toString()) - keys.indexOf(level.dimension().identifier().toString());
         var mob = helper.spawn(EntityTypes.COW, 5, 4, 5);
@@ -152,8 +154,9 @@ public final class RelativeTeleportGameTest extends GameTestInstance {
                                                     ProgramVector offset, int dimensions) {
         var id = CommonProgramNodeIds.RELATIVE_TELEPORT;
         var definition = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT);
-        var decoded = definition.nodeLookup().find(id).configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
-        var executor = (ProgramNodeExecutor<Object>) definition.executors().find(id);
+        var decoded = Objects.requireNonNull(definition.nodeLookup().find(id)).configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
+        var executor = (ProgramNodeExecutor<Object>)
+                Objects.requireNonNull(definition.executors().find(id));
         var transaction = new ProgramActionTransaction();
         var context = new ProgramVmContext(caster.level().getGameTime(), new HashMap<>(), new HashMap<>(),
                 new ProgramExecutionFrame(transaction, new ServerTeleportProgramRuntime(caster)));

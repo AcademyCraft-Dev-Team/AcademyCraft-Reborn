@@ -244,7 +244,7 @@ public final class NativeStructureMiningSessions {
 
     private static boolean advance(Session session) {
         boolean pinnedHere = session.receipt == null;
-        if (pinnedHere && !session.pinTarget()) return false;
+        if (pinnedHere && session.pinTarget() == null) return false;
         try {
             return advancePinned(session);
         } finally {
@@ -281,12 +281,13 @@ public final class NativeStructureMiningSessions {
         session.client.dispatching = true;
         boolean completed = false;
         try {
-            if (!session.pinTarget()) return;
+            var receipt = session.pinTarget();
+            if (receipt == null) return;
             var hit = session.currentHit();
             if (hit != null) {
                 completed = NativeStructureMining.destroy(session.player, hit,
                         () -> NativeStructureInteraction.canUseMenu(session.player) ? session.currentHit() : null,
-                        session.receipt::revalidate);
+                        receipt::revalidate);
             }
         } finally {
             session.receipt = null;
@@ -488,11 +489,11 @@ public final class NativeStructureMiningSessions {
             }
         }
 
-        private boolean pinTarget() {
+        private NativeStructurePlayerTarget.@Nullable Observation pinTarget() {
             var proposed = observation == null ? NativeStructurePlayerTarget.current(player, null) : observation;
-            if (proposed == null) return false;
+            if (proposed == null) return null;
             receipt = NativeStructurePlayerTarget.capture(player, proposed);
-            return receipt != null;
+            return receipt;
         }
     }
 }

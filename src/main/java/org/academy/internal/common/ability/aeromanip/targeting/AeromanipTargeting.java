@@ -106,7 +106,7 @@ public final class AeromanipTargeting {
     }
 
     /** Selects the nearest living target intersected by a widened view-ray AABB. */
-    public static LivingEntity findLivingTargetAlongView(
+    public static @Nullable LivingEntity findLivingTargetAlongView(
             ServerPlayer owner,
             double range,
             double searchHalfWidth,

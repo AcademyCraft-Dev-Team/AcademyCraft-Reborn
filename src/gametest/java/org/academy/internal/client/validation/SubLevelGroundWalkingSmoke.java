@@ -28,6 +28,7 @@ import org.academy.mixin.common.MixinServerGamePacketListenerNativeStructureAcce
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Real client movement across ground-level host/structure seams and half-block steps. */
@@ -186,7 +187,8 @@ public final class SubLevelGroundWalkingSmoke {
     }
 
     private static void capture(int x0, int x1, int y, boolean slab) {
-        var host = server.getPlayerList().getPlayer(playerId).level();
+        var player = Objects.requireNonNull(server.getPlayerList().getPlayer(playerId), "Walking fixture player left");
+        var host = player.level();
         var source = new ArrayList<BlockPos>();
         for (int x = x0; x <= x1; x++) for (int z = -1; z <= 1; z++) {
             var p = origin.offset(x, y, z);

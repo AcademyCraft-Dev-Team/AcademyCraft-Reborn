@@ -13,13 +13,14 @@ import org.academy.internal.client.renderer.entity.ReflectedBeamVisualGeometry;
 import org.academy.internal.common.world.entity.skill.RailgunRay;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /** Maps the server's resolved beam segments to editor-authored visuals on one game clock. */
 final class RailgunShotVfx implements Vfx {
     private static final Identifier ASSET = Identifier.fromNamespaceAndPath("academy", "vfxgraph/railgun_shot");
     private final RailgunRay ray;
-    private ActiveEffect outgoing;
-    private ActiveEffect reflected;
+    private @Nullable ActiveEffect outgoing;
+    private @Nullable ActiveEffect reflected;
     private float ageSeconds;
     private float detail = 1;
     private boolean stopped;

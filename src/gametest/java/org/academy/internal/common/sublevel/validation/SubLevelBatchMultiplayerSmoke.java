@@ -14,7 +14,7 @@ import net.neoforged.neoforge.event.server.*;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.sublevel.*;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 import java.net.InetSocketAddress;
 import java.nio.file.*;
 import java.util.*;

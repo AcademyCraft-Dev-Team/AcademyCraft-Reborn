@@ -56,6 +56,7 @@ import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -129,7 +130,7 @@ public final class Flashing extends Skill {
         RIGHT
     }
 
-    static Vec3 findDashDestination(
+    static @Nullable Vec3 findDashDestination(
             LivingEntity player,
             Vec3 eyePosition,
             Vec3 direction
@@ -413,7 +414,7 @@ public final class Flashing extends Skill {
             }
         }
 
-        private static Vec3 findAutoEscapeDestination(ServerPlayer player, Vec3 sourcePosition) {
+        private static @Nullable Vec3 findAutoEscapeDestination(ServerPlayer player, Vec3 sourcePosition) {
             var origin = player.position();
             var fallbackAngle = player.getRandom().nextDouble() * Mth.TWO_PI;
             var away = autoEscapeDirection(origin, sourcePosition, fallbackAngle);
@@ -544,7 +545,7 @@ public final class Flashing extends Skill {
         }
 
         private static final class DashInvulnerabilityState {
-            private WeakReference<ServerPlayer> player;
+            private @Nullable WeakReference<ServerPlayer> player;
             private int pendingDashes;
             private long graceEndTick = Long.MIN_VALUE;
         }

@@ -3,6 +3,7 @@ package org.academy.api.common.structure;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -156,10 +157,10 @@ class StructureContextsTest {
                 Identifier.fromNamespaceAndPath("academy", "test"), 0);
         private final UUID runtimeId = UUID.randomUUID();
         private final StructureWorldAccess world = new StructureWorldAccess() {
-            @Override public StructureRef reference() { checkThread(); return reference; }
-            @Override public StructureBlockData read(BlockPos position) { throw new UnsupportedOperationException(); }
-            @Override public StructureWriteResult compareAndSet(BlockPos position,
-                    StructureBlockData expected, StructureBlockData replacement) {
+            @Override public @NonNull StructureRef reference() { checkThread(); return reference; }
+            @Override public @NonNull StructureBlockData read(@NonNull BlockPos position) { throw new UnsupportedOperationException(); }
+            @Override public @NonNull StructureWriteResult compareAndSet(@NonNull BlockPos position,
+                    @NonNull StructureBlockData expected, @NonNull StructureBlockData replacement) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -171,12 +172,12 @@ class StructureContextsTest {
             if (Thread.currentThread() != thread) throw new IllegalStateException("Wrong thread");
         }
 
-        @Override public StructureRef reference() { checkThread(); return reference; }
-        @Override public StructureLifecycle lifecycle() { checkThread(); return lifecycle; }
-        @Override public UUID runtimeId() { checkThread(); return runtimeId; }
+        @Override public @NonNull StructureRef reference() { checkThread(); return reference; }
+        @Override public @NonNull StructureLifecycle lifecycle() { checkThread(); return lifecycle; }
+        @Override public @NonNull UUID runtimeId() { checkThread(); return runtimeId; }
         @Override public long geometryRevision() { checkThread(); return revision; }
-        @Override public StructurePose pose() { checkThread(); return pose; }
-        @Override public void setPose(StructurePose pose) { checkThread(); this.pose = pose; revision++; }
-        @Override public StructureWorldAccess world() { checkThread(); return world; }
+        @Override public @NonNull StructurePose pose() { checkThread(); return pose; }
+        @Override public void setPose(@NonNull StructurePose pose) { checkThread(); this.pose = pose; revision++; }
+        @Override public @NonNull StructureWorldAccess world() { checkThread(); return world; }
     }
 }

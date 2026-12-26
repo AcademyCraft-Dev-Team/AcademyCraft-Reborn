@@ -14,9 +14,11 @@ import org.academy.api.common.ability.program.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTriggersTest {
@@ -30,6 +32,7 @@ class ProgramTriggersTest {
                 CommonProgramNodeIds.TRIGGER_MOVEMENT
         )) {
             var entry = catalog.entry(id);
+            assertNotNull(entry);
             assertEquals(ProgramNodeRole.ENTRY, entry.type().role());
             assertTrue(entry.defaultSchema().inputs().isEmpty());
             assertEquals(1, entry.defaultSchema().outputs().size());
@@ -44,11 +47,13 @@ class ProgramTriggersTest {
         for (var definition : AbilityProgramDefinitions.all()) {
             var catalog = definition.editorCatalog();
             var entry = catalog.entry(id);
+            assertNotNull(entry);
             assertEquals(ProgramNodeRole.ENTRY, entry.type().role());
             assertTrue(entry.defaultSchema().inputs().isEmpty());
             assertEquals(ProgramValueTypes.FLOW, entry.defaultSchema().output("flow").orElseThrow().type());
             assertEquals(ProgramValueTypes.FACTOR, entry.defaultSchema().output("projectile").orElseThrow().type());
             var query = catalog.entry(selector);
+            assertNotNull(query);
             assertEquals(ProgramNodeRole.QUERY, query.type().role());
             assertTrue(query.defaultSchema().inputs().isEmpty());
             assertEquals(ProgramValueTypes.FACTOR, query.defaultSchema().output("value").orElseThrow().type());
@@ -154,7 +159,7 @@ class ProgramTriggersTest {
     @Test
     void triggerConfigurationIsBoundedAndOnlyOneEntryIsAllowed() {
         var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
-        var loopDefaults = catalog.entry(CommonProgramNodeIds.TRIGGER_LOOP)
+        var loopDefaults = assertEntry(catalog, CommonProgramNodeIds.TRIGGER_LOOP)
                 .defaultConfiguration().getAsJsonObject();
         assertTrue(loopDefaults.get("enabled").getAsBoolean());
         assertEquals(40, loopDefaults.get("interval").getAsInt());
@@ -192,6 +197,7 @@ class ProgramTriggersTest {
                 .orElseThrow();
         var duplicate = document.addNode(CommonProgramNodeIds.TRIGGER_HURT, 80, 0);
         assertFalse(duplicate.successful());
+        assertNotNull(duplicate.diagnostic());
         assertEquals(ProgramDiagnosticCode.MULTIPLE_ENTRIES, duplicate.diagnostic().code());
     }
 
@@ -237,7 +243,7 @@ class ProgramTriggersTest {
         var result = AbilityProgramDefinitions.mentalout()
                 .compile(program(type, configuration), Set.of());
         if (!result.valid()) throw new AssertionError(result.diagnostics());
-        return result.program();
+        return Objects.requireNonNull(result.program());
     }
 
     private static AbilityProgram program(

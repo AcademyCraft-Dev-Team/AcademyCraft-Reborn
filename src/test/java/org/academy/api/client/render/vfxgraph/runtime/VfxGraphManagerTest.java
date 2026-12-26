@@ -36,7 +36,11 @@ class VfxGraphManagerTest {
             }
             manager.tick(0.49f);
             assertEquals(20, manager.effectCount());
-            for (var effect : casts) assertEquals(8, effect.effect().arcBuffer().count());
+        for (var effect : casts) {
+            var arcs = effect.effect().arcBuffer();
+            assertNotNull(arcs);
+            assertEquals(8, arcs.count());
+        }
         }
         manager.tick(2);
         assertEquals(0, manager.effectCount(), "A slow frame must not retain expired pulse graphs");

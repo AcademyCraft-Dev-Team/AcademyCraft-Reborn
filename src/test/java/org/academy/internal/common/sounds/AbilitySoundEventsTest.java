@@ -18,6 +18,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbilitySoundEventsTest {
@@ -30,6 +31,7 @@ class AbilitySoundEventsTest {
 
         // Plain JUnit has no FML loader. Verify the compiled registration wiring without initializing Minecraft.
         try (var bytes = SoundEvents.class.getResourceAsStream("SoundEvents.class")) {
+            assertNotNull(bytes);
             var registry = ClassFile.of().parse(bytes.readAllBytes());
             var owner = registry.thisClass().asInternalName();
             var registrationHelper = registry.methods().stream()

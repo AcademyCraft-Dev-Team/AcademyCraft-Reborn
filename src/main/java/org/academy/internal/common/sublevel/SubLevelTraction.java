@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
+import org.jspecify.annotations.NonNull;
 
 import java.util.HashMap;
 import java.util.List;
@@ -128,12 +129,12 @@ public final class SubLevelTraction {
             expiresAt = host.getGameTime() + settings.leaseTicks();
         }
 
-        @Override public StructureRef reference() { requireThread(host.getServer()); return reference; }
-        @Override public UUID runtimeId() { requireThread(host.getServer()); return runtimeId; }
-        @Override public Vec3 localPoint() { requireThread(host.getServer()); return localPoint; }
-        @Override public Vec3 targetPosition() { requireThread(host.getServer()); return target; }
+        @Override public @NonNull StructureRef reference() { requireThread(host.getServer()); return reference; }
+        @Override public @NonNull UUID runtimeId() { requireThread(host.getServer()); return runtimeId; }
+        @Override public @NonNull Vec3 localPoint() { requireThread(host.getServer()); return localPoint; }
+        @Override public @NonNull Vec3 targetPosition() { requireThread(host.getServer()); return target; }
 
-        @Override public Vec3 worldPoint() {
+        @Override public @NonNull Vec3 worldPoint() {
             requireThread(host.getServer());
             if (state == ACTIVE) {
                 SubLevelQueries.resolve(host.getServer(), reference).filter(handle -> handle.runtimeId().equals(runtimeId))
@@ -142,7 +143,7 @@ public final class SubLevelTraction {
             return observedPoint;
         }
 
-        @Override public StructureTraction.Status status() {
+        @Override public StructureTraction.@NonNull Status status() {
             requireThread(host.getServer());
             if (state != ACTIVE) return state;
             if (host.getGameTime() >= expiresAt || !actorId.equals(actor.getUUID()) || !liveActor(host, actor)
@@ -154,7 +155,7 @@ public final class SubLevelTraction {
             return ACTIVE;
         }
 
-        @Override public StructureTraction.Status update(Vec3 position, Vec3 velocity) {
+        @Override public StructureTraction.@NonNull Status update(@NonNull Vec3 position, @NonNull Vec3 velocity) {
             requireThread(host.getServer());
             if (updating) throw new IllegalStateException("Cannot reenter a traction update");
             if (status() != ACTIVE) return state;

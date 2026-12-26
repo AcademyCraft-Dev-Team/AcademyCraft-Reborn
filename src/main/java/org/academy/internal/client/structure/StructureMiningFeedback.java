@@ -21,6 +21,7 @@ public final class StructureMiningFeedback {
     public static boolean click(Minecraft minecraft, BlockState state, Vec3 point, boolean sound) {
         if (TerminalHud.Companion.isActive()) return false;
         var event = ClientHooks.onClickInput(0, minecraft.options.keyAttack, InteractionHand.MAIN_HAND);
+        if (minecraft.player == null || minecraft.level == null) return false;
         if (event.shouldSwingHand()) {
             minecraft.player.swing(InteractionHand.MAIN_HAND);
             // Minecraft's swing injection is skipped when the structure input consumes startAttack.

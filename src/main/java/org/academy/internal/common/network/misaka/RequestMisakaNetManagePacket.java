@@ -6,6 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
+import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -52,7 +53,7 @@ public final class RequestMisakaNetManagePacket
     }
 
     @Override
-    public PacketType<ServerGamePacketListenerImpl, RequestMisakaNetManagePacket> getPacketType() {
+    public @NonNull PacketType<ServerGamePacketListenerImpl, RequestMisakaNetManagePacket> getPacketType() {
         return PacketTypes.REQUEST_MISAKA_NET_MANAGE.get();
     }
 

@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
@@ -53,20 +54,20 @@ public final class TeleportPlacement extends BlockPlaceContext {
                 ? super.getRotation() : ServerTeleportProgramRuntime.rotationYaw(direction);
     }
 
-    @Override public Direction getHorizontalDirection() {
+    @Override public @NonNull Direction getHorizontalDirection() {
         return Direction.fromYRot(getRotation());
     }
 
-    @Override public Direction getNearestLookingVerticalDirection() {
+    @Override public @NonNull Direction getNearestLookingVerticalDirection() {
         if (direction == null) return super.getNearestLookingVerticalDirection();
         return direction.y() > 0 ? Direction.UP : Direction.DOWN;
     }
 
-    @Override public Direction getNearestLookingDirection() {
+    @Override public @NonNull Direction getNearestLookingDirection() {
         return getClickedFace().getOpposite();
     }
 
-    @Override public Direction[] getNearestLookingDirections() {
+    @Override public Direction @NonNull [] getNearestLookingDirections() {
         if (direction == null) return super.getNearestLookingDirections();
         var look = new Vec3(direction.x(), direction.y(), direction.z());
         var order = Direction.values();

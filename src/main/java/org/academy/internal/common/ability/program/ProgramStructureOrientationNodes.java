@@ -6,6 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -28,19 +29,19 @@ public final class ProgramStructureOrientationNodes {
     }
 
     public static ProgramNodeType<Boolean> groupRotateType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(com.mojang.serialization.MapCodec.unit(false).codec(), groupSchema("pose", ProgramValueTypes.STRUCTURE_POSE), scope);
+        return new OrientationNodeType<>(com.mojang.serialization.MapCodec.unit(false).codec(), groupSchema(ProgramPortDefinition.optionalInput("pose", ProgramValueTypes.STRUCTURE_POSE)), scope);
     }
     public static ProgramNodeType<ResetConfiguration> groupResetType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(ResetConfiguration.CODEC, groupSchema(null, null), scope);
+        return new OrientationNodeType<>(ResetConfiguration.CODEC, groupSchema(null), scope);
     }
     public static ProgramNodeType<SpinConfiguration> groupSpinType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(SpinConfiguration.CODEC, groupSchema("axis", ProgramValueTypes.DIRECTION), scope);
+        return new OrientationNodeType<>(SpinConfiguration.CODEC, groupSchema(ProgramPortDefinition.optionalInput("axis", ProgramValueTypes.DIRECTION)), scope);
     }
-    private static ProgramNodeSchema groupSchema(String parameter, ProgramValueType type) {
+    private static ProgramNodeSchema groupSchema(@Nullable ProgramPortDefinition parameter) {
         var inputs = new java.util.ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.optionalInput("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.optionalInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE)));
-        if (parameter != null) inputs.add(ProgramPortDefinition.optionalInput(parameter, type));
+        if (parameter != null) inputs.add(parameter);
         return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.output("result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
                 ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));

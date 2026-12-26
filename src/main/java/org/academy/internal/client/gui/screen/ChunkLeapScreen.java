@@ -28,12 +28,14 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.gui.map.ChunkMapRenderer;
 import org.academy.internal.gui.map.ChunkMapSelection;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -76,8 +78,8 @@ public final class ChunkLeapScreen extends UiScreen {
     private final ChunkMapViewClient viewClient = new ChunkMapViewClient();
     /** Remembered view centre per dimension, so switching pages and back loses nothing. */
     private final Map<String, double[]> centerByDimension = new HashMap<>();
-    private ChunkMapTexture mapTexture;
-    private ChunkMapRenderer renderer;
+    private @Nullable ChunkMapTexture mapTexture;
+    private @Nullable ChunkMapRenderer renderer;
     private List<ResourceKey<Level>> dimensions = new ArrayList<>();
     private int dimensionIndex;
     private ResourceKey<Level> dimension = ChunkMapViewClient.playerDimension();
@@ -89,27 +91,27 @@ public final class ChunkLeapScreen extends UiScreen {
     private double panChunkX;
     private double panChunkZ;
     private double zoom = 1.0;
-    private BlockGesture blockGesture;
+    private @Nullable BlockGesture blockGesture;
     private Component statusMessage = Component.empty();
     private int statusColor = MUTED;
-    private UUID pendingOpId;
-    private UUID pendingTeleportId;
-    private Confirmation confirmation;
+    private @Nullable UUID pendingOpId;
+    private @Nullable UUID pendingTeleportId;
+    private @Nullable Confirmation confirmation;
     private long confirmationUntil;
     private long teleportDeadline;
 
-    private record Confirmation(Page page, ChunkMapSelection.Source source, ChunkMapSelection.Anchor anchor,
-                                boolean movePlayers, ChunkMapSelection.EntityDraft entity, boolean alignDirection) {
+    private record Confirmation(Page page, ChunkMapSelection.@Nullable Source source, ChunkMapSelection.@Nullable Anchor anchor,
+                                boolean movePlayers, ChunkMapSelection.@Nullable EntityDraft entity, boolean alignDirection) {
     }
     private final OperationGuideOverlay operationGuide = new OperationGuideOverlay();
 
     private final Map<String, Rect> buttonRects = new HashMap<>();
-    private Rect executeRect;
+    private @Nullable Rect executeRect;
     private Workspace workspace;
 
     /** Independent block-coordinate entries; pressing Enter in either moves the map centre. */
-    private EditBox coordinateXBox;
-    private EditBox coordinateZBox;
+    private @Nullable EditBox coordinateXBox;
+    private @Nullable EditBox coordinateZBox;
     private boolean coordinateBoxesVisible;
     /** Remembered per dimension so the loading banner can show that page's own progress. */
     /** Last chunk we asked the server about, so hover does not spam inspect requests. */
@@ -170,6 +172,7 @@ public final class ChunkLeapScreen extends UiScreen {
         if (mapTexture != null) {
             mapTexture.close();
             mapTexture = null;
+            renderer = null;
         }
     }
 
@@ -196,7 +199,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 flash("chunk_leap.status.swapped", GOOD);
                 viewClient.invalidate();
                 // Swapped tiles were dropped from the cache; rebuild the visible window.
-                renderer.resyncAll(dimension);
+                if (renderer != null) renderer.resyncAll(dimension);
             } else {
                 flash(result.reasonKey(), DANGER);
             }
@@ -236,7 +239,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     /** Parses one axis; a missing value is the explicitly documented zero default. */
-    static int coordinateValue(String value) {
+    static int coordinateValue(@Nullable String value) {
         if (value == null || value.isBlank()) return 0;
         return Integer.parseInt(value.strip());
     }
@@ -299,7 +302,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private void syncAnchor() {
-        if (mapTexture == null) return;
+        if (mapTexture == null || renderer == null) return;
         var minX = (int) (panChunkX - ChunkMapTexture.WINDOW_CHUNKS / 2.0);
         var minZ = (int) (panChunkZ - ChunkMapTexture.WINDOW_CHUNKS / 2.0);
         mapTexture.reanchor(minX, minZ);
@@ -450,7 +453,7 @@ public final class ChunkLeapScreen extends UiScreen {
         if (dimension != null) {
             viewClient.tick(dimension, visibleRegion(), ChunkLeapClientConfig.active().isAutoLoadMap());
         }
-        if (mapTexture != null) {
+        if (mapTexture != null && renderer != null) {
             renderer.applyTilePatches(dimension);
             mapTexture.upload();
         }
@@ -463,7 +466,7 @@ public final class ChunkLeapScreen extends UiScreen {
             renderer.renderMap(graphics, g);
             graphics.fill(g.left(), g.top(), g.right(), g.bottom(), 0x26000000);
             renderer.renderGrid(graphics, g);
-            if (page == Page.BLOCKS) renderBlockSelection(graphics, g, mouseX, mouseY);
+            if (page == Page.BLOCKS) renderBlockSelection(renderer, graphics, g, mouseX, mouseY);
             if (ChunkLeapClientConfig.showEntities() || page == Page.ENTITIES) {
                 var hovered = hoveredEntityId(mouseX, mouseY);
                 renderer.renderMarkers(graphics, g, dimension, page == Page.ENTITIES ? selectedEntityId() : -1, hovered,
@@ -492,8 +495,8 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private int statusFrames;
 
-    private void renderBlockSelection(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g,
-                                      int mouseX, int mouseY) {
+    private void renderBlockSelection(ChunkMapRenderer renderer, GuiGraphicsExtractor graphics,
+                                      ChunkMapRenderer.Geometry g, int mouseX, int mouseY) {
         var candidate = blockGesture == null ? null : blockGesture.candidate;
         var draft = candidate == null ? selection.source() : candidate.replacement();
         var source = dimension.equals(draft.dimension()) ? draft.chunks() : Set.<ChunkPos>of();
@@ -513,8 +516,8 @@ public final class ChunkLeapScreen extends UiScreen {
         renderRegionLabel(graphics, g, targetChunks, true, sourceLabel);
     }
 
-    private Rect renderRegionLabel(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g,
-                                   Set<ChunkPos> chunks, boolean target, Rect avoid) {
+    private @Nullable Rect renderRegionLabel(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g,
+                                   Set<ChunkPos> chunks, boolean target, @Nullable Rect avoid) {
         var visible = chunks.stream().filter(chunk -> chunk.x() >= g.minVisibleChunkX()
                         && chunk.x() <= g.maxVisibleChunkX() && chunk.z() >= g.minVisibleChunkZ()
                         && chunk.z() <= g.maxVisibleChunkZ())
@@ -762,6 +765,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var cursor = rowB.bottom() + 5;
         if (cursor < rail.bottom()) graphics.fill(x, cursor, rail.right(), cursor + 1, BORDER_DIM);
         cursor += 6;
+        if (coordinateXBox == null || coordinateZBox == null) return;
         coordinateBoxesVisible = cursor + 29 <= rail.bottom();
         coordinateXBox.visible = coordinateBoxesVisible;
         coordinateZBox.visible = coordinateBoxesVisible;
@@ -808,7 +812,7 @@ public final class ChunkLeapScreen extends UiScreen {
         box.setWidth(rect.width() - 16);
     }
 
-    private void renderRegionRow(GuiGraphicsExtractor graphics, Rect row, ChunkLeapSelection shape,
+    private void renderRegionRow(GuiGraphicsExtractor graphics, Rect row, @Nullable ChunkLeapSelection shape,
                                  boolean target, int mouseX, int mouseY) {
         var label = Component.translatable(target ? "chunk_leap.region.b" : "chunk_leap.region.a");
         if (shape == null) {
@@ -824,7 +828,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private void renderSummaryRow(GuiGraphicsExtractor graphics, Rect row, Component label, Component value,
-                                  Component detail, boolean target, boolean hover) {
+                                  @Nullable Component detail, boolean target, boolean hover) {
         fill(graphics, row, hover ? 0x28FFFFFF : INSET);
         if (target) graphics.fill(row.x(), row.y(), row.x() + 1, row.bottom(), ACCENT);
         var x = row.x() + 5;
@@ -894,11 +898,11 @@ public final class ChunkLeapScreen extends UiScreen {
         return new Validation(true, Component.translatable("chunk_leap.validate.ok"));
     }
 
-    private ChunkLeapSelection sourceShape() {
+    private @Nullable ChunkLeapSelection sourceShape() {
         return ChunkMapSelection.wireShape(selection.source());
     }
 
-    private ChunkLeapSelection targetShape(ChunkLeapSelection source) {
+    private @Nullable ChunkLeapSelection targetShape(@Nullable ChunkLeapSelection source) {
         var anchor = selection.target();
         return anchor == null ? null : anchor.place(source);
     }
@@ -1035,7 +1039,7 @@ public final class ChunkLeapScreen extends UiScreen {
         buttonRects.remove("slot_target");
     }
 
-    private void focusRegion(ChunkLeapSelection shape) {
+    private void focusRegion(@Nullable ChunkLeapSelection shape) {
         if (shape == null) return;
         switchDimension(shape.dimension());
         var bounds = shape.bounds();
@@ -1064,7 +1068,7 @@ public final class ChunkLeapScreen extends UiScreen {
         panButton = -1;
     }
 
-    private void beginBlockGesture(double x, double y, ChunkMapSelection.SourceGesture mode) {
+    private void beginBlockGesture(double x, double y, ChunkMapSelection.@Nullable SourceGesture mode) {
         blockGesture = new BlockGesture(selection.source(), dimension, chunkAt(x, y), x, y, mode,
                 ChunkLeapClientConfig.maxRegionChunks());
         blockGesture.update(x, y, blockGesture.anchor);
@@ -1076,14 +1080,14 @@ public final class ChunkLeapScreen extends UiScreen {
         private final ChunkPos anchor;
         private final double startX;
         private final double startY;
-        private final ChunkMapSelection.SourceGesture sourceEdit;
+        private final ChunkMapSelection.@Nullable SourceGesture sourceEdit;
         private final int limit;
-        private ChunkMapSelection.Candidate candidate;
-        private ChunkPos endpoint;
+        private ChunkMapSelection.@Nullable Candidate candidate;
+        private @Nullable ChunkPos endpoint;
         private boolean dragged;
 
         private BlockGesture(ChunkMapSelection.Source original, ResourceKey<Level> dimension, ChunkPos anchor,
-                             double startX, double startY, ChunkMapSelection.SourceGesture sourceEdit, int limit) {
+                             double startX, double startY, ChunkMapSelection.@Nullable SourceGesture sourceEdit, int limit) {
             this.original = original;
             this.dimension = dimension;
             this.anchor = anchor;
@@ -1098,14 +1102,14 @@ public final class ChunkLeapScreen extends UiScreen {
             var dy = mouseY - startY;
             var wasDragged = dragged;
             dragged |= dx * dx + dy * dy >= DRAG_THRESHOLD_SQUARED || !anchor.equals(current);
-            if (sourceEdit != null && (candidate == null || wasDragged != dragged || !current.equals(endpoint))) {
+            if (sourceEdit != null && (candidate == null || wasDragged != dragged || !Objects.equals(current, endpoint))) {
                 candidate = sourceEdit.candidate(original, dimension, anchor, current, dragged, limit);
                 endpoint = current;
             }
         }
     }
 
-    private boolean focusCoordinateBox(MouseButtonEvent event, boolean doubleClick, EditBox box) {
+    private boolean focusCoordinateBox(MouseButtonEvent event, boolean doubleClick, @Nullable EditBox box) {
         if (!coordinateBoxesVisible || box == null || !box.isMouseOver(event.x(), event.y())) return false;
         setCoordinateFocus(box);
         box.mouseClicked(event, doubleClick);
@@ -1178,8 +1182,9 @@ public final class ChunkLeapScreen extends UiScreen {
             var gesture = blockGesture;
             updateBlockGesture(gesture, event);
             blockGesture = null;
-            if (gesture.candidate != null) {
-                applySourceGesture(gesture);
+            var candidate = gesture.candidate;
+            if (candidate != null) {
+                applySourceGesture(gesture, candidate);
             } else {
                 var g = geometry();
                 if (!gesture.dragged && inside(event.x(), event.y(), g.left(), g.top(), g.width(), g.height())
@@ -1192,8 +1197,7 @@ public final class ChunkLeapScreen extends UiScreen {
         return super.mouseReleased(event);
     }
 
-    private void applySourceGesture(BlockGesture gesture) {
-        var candidate = gesture.candidate;
+    private void applySourceGesture(BlockGesture gesture, ChunkMapSelection.Candidate candidate) {
         if (!candidate.valid()) {
             flash(rejectionMessage(candidate.rejection(), gesture.limit), DANGER);
             return;
@@ -1259,7 +1263,7 @@ public final class ChunkLeapScreen extends UiScreen {
     public boolean keyPressed(KeyEvent event) {
         // While typing, input belongs to the focused axis. Enter submits both values, Tab switches axes,
         // and Escape leaves coordinate entry without closing the screen.
-        if (coordinateInputFocused()) {
+        if (coordinateXBox != null && coordinateZBox != null && coordinateInputFocused()) {
             if (event.key() == InputConstants.KEY_ESCAPE) {
                 clearCoordinateFocus();
                 return true;
@@ -1419,8 +1423,9 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private void commit(Confirmation operation) {
         if (operation.page() == Page.ENTITIES) {
-            var source = operation.entity().source();
-            var target = operation.entity().target();
+            var entity = Objects.requireNonNull(operation.entity());
+            var source = entity.source();
+            var target = entity.target();
             pendingTeleportId = UUID.randomUUID();
             teleportDeadline = net.minecraft.util.Util.getMillis() + 30_000;
             var targetId = target.dimension().identifier().toString();
@@ -1433,8 +1438,8 @@ public final class ChunkLeapScreen extends UiScreen {
             flash("chunk_leap.status.entity_requested", MUTED);
             return;
         }
-        var source = ChunkMapSelection.wireShape(operation.source());
-        var target = operation.anchor().place(source);
+        var source = ChunkMapSelection.wireShape(Objects.requireNonNull(operation.source()));
+        var target = Objects.requireNonNull(operation.anchor()).place(source);
         if (source == null || target == null) return;
         pendingOpId = UUID.randomUUID();
         MisakaNetworkClient.send(new ChunkLeapPackets.SwapRequestPacket(pendingOpId, source,

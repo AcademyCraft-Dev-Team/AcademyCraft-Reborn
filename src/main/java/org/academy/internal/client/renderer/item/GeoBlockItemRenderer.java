@@ -7,12 +7,13 @@ import com.geckolib.renderer.GeoItemRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import org.academy.internal.client.renderer.RelayPlatformGeo;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Shared inventory / hand renderer for items that reuse {@code geckolib/.../block/<id>} assets
  * via {@link DefaultedBlockGeoModel}.
  */
-public final class GeoBlockItemRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<T> {
+public final class GeoBlockItemRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<@NonNull T> {
     public GeoBlockItemRenderer(Identifier modelId) {
         this(modelId, 1.0F, false);
     }
@@ -31,7 +32,7 @@ public final class GeoBlockItemRenderer<T extends Item & GeoAnimatable> extends 
         }
     }
 
-    public GeoBlockItemRenderer(GeoModel<T> model, float scale) {
+    public GeoBlockItemRenderer(GeoModel<@NonNull T> model, float scale) {
         super(model);
         useAlternateGuiLighting();
         if (scale != 1.0F) {

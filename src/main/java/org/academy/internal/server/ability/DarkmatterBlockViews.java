@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /** Supplies recipient-specific block entity data for both initial chunks and later updates. */
 public final class DarkmatterBlockViews {
-    private static final ThreadLocal<UUID> OBSERVER = new ThreadLocal<>();
+    private static final ThreadLocal<@Nullable UUID> OBSERVER = new ThreadLocal<>();
 
     private DarkmatterBlockViews() {
     }

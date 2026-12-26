@@ -8,6 +8,7 @@ import org.academy.internal.common.ability.program.registry.ProgramExecutorLooku
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -18,7 +19,7 @@ class ProgramVmObservationTest {
         var definition = AbilityProgramDefinitions.require(ProgramAutomaticBenchmarkGameTests.program(0, 4).category());
         var compiled = definition.compile(ProgramAutomaticBenchmarkGameTests.program(0, 4), Set.of());
         assertTrue(compiled.valid());
-        var vm = new ProgramVm.Session(compiled.program()); var lookups = new AtomicInteger();
+        var vm = new ProgramVm.Session(Objects.requireNonNull(compiled.program())); var lookups = new AtomicInteger();
         ProgramExecutorLookup executors = id -> { if (id.equals(CommonProgramNodeIds.WAIT)) lookups.incrementAndGet(); return definition.executors().find(id); };
         var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), null, null, () -> 100000);
         assertEquals(ProgramVmResult.Status.SUSPENDED, vm.run(500, 1000, executors, frame).status());
@@ -35,7 +36,9 @@ class ProgramVmObservationTest {
     @Test void retryKeepsTheSameNodeAndReadOnlyObservationCannotSubmitTheOperationAgain() {
         var program = ProgramAutomaticBenchmarkGameTests.program(0, 4);
         var definition = AbilityProgramDefinitions.require(program.category());
-        var vm = new ProgramVm.Session(definition.compile(program, Set.of()).program());
+        var compiled = definition.compile(program, Set.of());
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var vm = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         var attempts = new AtomicInteger();
         ProgramNodeExecutor<Object> retry = (_, _, _) -> { attempts.incrementAndGet(); return ProgramNodeStep.retry(3); };
         ProgramExecutorLookup executors = id -> id.equals(CommonProgramNodeIds.WAIT) ? retry : definition.executors().find(id);
@@ -50,7 +53,9 @@ class ProgramVmObservationTest {
     @Test void fuelWaitDoesNotInventASleepDeadline() {
         var program = ProgramAutomaticBenchmarkGameTests.program(0, 4);
         var definition = AbilityProgramDefinitions.require(program.category());
-        var vm = new ProgramVm.Session(definition.compile(program, Set.of()).program());
+        var compiled = definition.compile(program, Set.of());
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var vm = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
         assertEquals(ProgramVmResult.Status.FUEL_EXHAUSTED, vm.run(1, 1, definition.executors(), null).status());
         assertEquals(ProgramRunStatus.WaitKind.FUEL, vm.observationView().kind()); assertEquals(-1, vm.observationView().wakeAt());
     }

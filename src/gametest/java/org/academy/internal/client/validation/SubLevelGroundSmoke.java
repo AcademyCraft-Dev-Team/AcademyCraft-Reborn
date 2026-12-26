@@ -189,7 +189,7 @@ public final class SubLevelGroundSmoke {
                     packet.setPacketListener(player.connection);
                     KineticThrow.Server.handlePress(packet);
                     var diagnostic = VectorStructureService.diagnostic(player).orElseThrow();
-                    require(diagnostic.flying() && diagnostic.reference().equals(hovering),
+                    require(diagnostic.flying() && hovering.equals(diagnostic.reference()),
                             "back-facing H did not throw own hovering structure");
                     var launched = StructureDynamics.motion(player.level(), hovering).orElseThrow();
                     require(launched.linearVelocity().dot(hoverLaunchDirection) > 20,
@@ -398,7 +398,7 @@ public final class SubLevelGroundSmoke {
         packet.setPacketListener(player.connection);
         KineticThrow.Server.handlePress(packet);
         var diagnostic = VectorStructureService.diagnostic(player).orElseThrow();
-        require(diagnostic.flying() && diagnostic.reference().equals(target.reference()), "H did not launch target: " + diagnostic);
+        require(diagnostic.flying() && target.reference().equals(diagnostic.reference()), "H did not launch target: " + diagnostic);
         var motion = StructureDynamics.motion(player.level(), target.reference()).orElseThrow();
         require(motion.linearVelocity().length() > 20, "H launch speed lost legacy response");
         AcademyCraft.LOGGER.info("SUBLEVEL_GROUND_H cells={} velocity={} center={}", target.cells(), motion.linearVelocity(), center);
@@ -479,7 +479,7 @@ public final class SubLevelGroundSmoke {
 
     private static void verifyHover(ServerPlayer player) {
         var diagnostic = VectorStructureService.diagnostic(player).orElseThrow();
-        require(diagnostic.reference().equals(hovering) && diagnostic.controlActive() && !diagnostic.flying(),
+        require(hovering.equals(diagnostic.reference()) && diagnostic.controlActive() && !diagnostic.flying(),
                 "original-position hover lost control before its complete hover window: " + diagnostic);
         if (diagnostic.lifted() && hoverLiftedAt < 0) {
             hoverLiftedAt = age;

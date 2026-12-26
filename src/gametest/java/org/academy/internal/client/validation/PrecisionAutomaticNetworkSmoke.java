@@ -5,7 +5,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,7 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
+
+import static org.academy.internal.client.validation.PrecisionSmokeSupport.server;
 
 /** Real client/server packet handlers in an isolated copied world; not a TCP throughput benchmark. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -87,15 +87,17 @@ public final class PrecisionAutomaticNetworkSmoke {
                     next();
                 }
                 case 2 -> {
-                    if (saved(client) == null || saved(client).revision() != revision) return;
-                    check(saved(client).slot(0).program().id().equals(manual.id()), "request did not synchronize server graph");
+                    var book = saved(client);
+                    if (book == null || book.revision() != revision) return;
+                    check(sameManual(book), "request did not synchronize server graph");
                     CHECKS.add("request reached server and installed synchronized client book");
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.SavePacket(CATEGORY, 0, revision,
                             ProgramBookCodec.encodeProgram(manual)));
                     next();
                 }
                 case 3 -> {
-                    if (saved(client).revision() != revision + 1) return;
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (book.revision() != revision + 1) return;
                     revision++;
                     CHECKS.add("save acknowledged and synchronized revision + 1");
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.SavePacket(CATEGORY, 0, revision - 1,
@@ -104,7 +106,8 @@ public final class PrecisionAutomaticNetworkSmoke {
                 }
                 case 4 -> {
                     if (!failures(client).containsKey(0) || phaseTicks < 10) return;
-                    check(saved(client).revision() == revision && saved(client).slot(0).program().id().equals(manual.id()),
+                    var book = saved(client);
+                    check(book != null && book.revision() == revision && sameManual(book),
                             "stale save changed client graph/revision");
                     pending = server(AbilityProgramManager::bookForAddon);
                     next();
@@ -112,7 +115,7 @@ public final class PrecisionAutomaticNetworkSmoke {
                 case 5 -> {
                     if (!pending.isDone()) return;
                     var book = (ProgramBook) pending.join();
-                    check(book.revision() == revision && book.slot(0).program().id().equals(manual.id()),
+                    check(book.revision() == revision && sameManual(book),
                             "stale save changed authoritative graph");
                     CHECKS.add("stale-revision save rejected; original server graph and synchronized revision preserved");
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.ExecutePacket(CATEGORY, 0, 1));
@@ -143,15 +146,17 @@ public final class PrecisionAutomaticNetworkSmoke {
                     next();
                 }
                 case 9 -> {
-                    if (saved(client).revision() != revision + 1) return;
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (book.revision() != revision + 1) return;
                     revision++;
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.ExecutePacket(CATEGORY, 1, 2));
                     next();
                 }
                 case 10 -> {
-                    if (saved(client).revision() != revision + 1) return;
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (book.revision() != revision + 1) return;
                     revision++;
-                    check(loopEnabled(saved(client)), "loop enable result did not synchronize enabled graph");
+                    check(loopEnabled(book), "loop enable result did not synchronize enabled graph");
                     next();
                 }
                 case 11 -> {
@@ -162,9 +167,10 @@ public final class PrecisionAutomaticNetworkSmoke {
                     next();
                 }
                 case 12 -> {
-                    if (saved(client).revision() != revision + 1) return;
+                    var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
+                    if (book.revision() != revision + 1) return;
                     revision++;
-                    check(!loopEnabled(saved(client)), "loop disable result did not synchronize disabled graph");
+                    check(!loopEnabled(book), "loop disable result did not synchronize disabled graph");
                     next();
                 }
                 case 13 -> {
@@ -184,7 +190,8 @@ public final class PrecisionAutomaticNetworkSmoke {
                 case 15 -> {
                     if (phaseTicks < 40) return;
                     check(client.gui.screen() instanceof ModularProgramScreen, "real editor did not open");
-                    check(saved(client).revision() == revision, "editor request lost latest server revision");
+                    var book = saved(client);
+                    check(book != null && book.revision() == revision, "editor request lost latest server revision");
                     screenshotRequested = true;
                     next();
                 }
@@ -235,24 +242,18 @@ public final class PrecisionAutomaticNetworkSmoke {
     }
 
     private static boolean loopEnabled(ProgramBook book) {
-        return book.slot(1).program().graph().nodes().getFirst().configuration().getAsJsonObject().get("enabled").getAsBoolean();
+        var program = Objects.requireNonNull(book.slot(1).program(), "Missing loop program");
+        return program.graph().nodes().getFirst().configuration().getAsJsonObject().get("enabled").getAsBoolean();
     }
 
-    private static <T> CompletableFuture<T> server(Function<ServerPlayer, T> action) {
-        var client = Minecraft.getInstance();
-        var id = client.player.getUUID();
-        var server = client.getSingleplayerServer();
-        var result = new CompletableFuture<T>();
-        server.execute(() -> {
-            try { result.complete(action.apply(Objects.requireNonNull(server.getPlayerList().getPlayer(id)))); }
-            catch (Throwable failure) { result.completeExceptionally(failure); }
-        });
-        return result;
+    private static boolean sameManual(ProgramBook book) {
+        var program = book.slot(0).program();
+        return program != null && program.id().equals(manual.id());
     }
 
     private static Object state(Minecraft client) throws Exception {
         var field = AbilityProgramEditorClient.class.getDeclaredField("STATES"); field.setAccessible(true);
-        return ((Map<?, ?>) field.get(null)).get(client.player.getUUID() + "|" + CATEGORY);
+        return ((Map<?, ?>) field.get(null)).get(PrecisionSmokeSupport.playerId(client) + "|" + CATEGORY);
     }
 
     private static Object field(Object owner, String name) throws Exception {

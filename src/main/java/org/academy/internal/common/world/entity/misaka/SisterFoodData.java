@@ -86,28 +86,32 @@ public final class SisterFoodData {
 
     public void onSelfFed(MisakaSisterEntity sister, ItemStack stack) {
         nextTableMeal = sister.level().getGameTime() + 20L;
+        var server = sister.level().getServer();
+        if (server == null) return;
         sister.rosterRecord().ifPresent(record -> {
             if (MisakaFoodTraits.isFavorite(stack)) {
-                PerceptionService.gain(sister.level().getServer(), record, 2);
+                PerceptionService.gain(server, record, 2);
             }
-            MisakaSisterRoster.get(sister.level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             MisakaSisterRosterSync.syncFromRecord(sister, record);
         });
     }
 
     public void onHandFed(MisakaSisterEntity sister, ServerPlayer player, ItemStack stack) {
         nextTableMeal = sister.level().getGameTime() + 20L;
+        var server = sister.level().getServer();
+        if (server == null) return;
         sister.rosterRecord().ifPresent(record -> {
             int sourceGain = MisakaFoodTraits.isTower(stack) ? 5 : 2;
-            PerceptionService.gain(sister.level().getServer(), record, sourceGain);
+            PerceptionService.gain(server, record, sourceGain);
             if (MisakaFoodTraits.isFavorite(stack)) {
-                PerceptionService.gain(sister.level().getServer(), record, 2);
+                PerceptionService.gain(server, record, 2);
                 FavorRuleRegistry.trigger(FavorContext.feedFavorite(record, sister.getMisakaUuid(), player));
             }
             if (stack.is(net.minecraft.world.item.Items.CAKE)) {
                 FavorRuleRegistry.trigger(FavorContext.anniversaryCake(record, sister.getMisakaUuid(), player));
             }
-            MisakaSisterRoster.get(sister.level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             MisakaSisterRosterSync.syncFromRecord(sister, record);
             sister.syncFoodLevel();
         });
