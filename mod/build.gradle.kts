@@ -272,6 +272,7 @@ dependencies {
     compileOnly(libs.jei.api)
 
     compileOnly(libs.curios)
+    compileOnly(libs.beyonddimensions)
     compat(libs.sodium)
     compileOnly(libs.iris)
     if (isCompat) runtimeOnly(libs.vitrail)

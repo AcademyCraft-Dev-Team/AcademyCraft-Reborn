@@ -7,7 +7,9 @@ import net.minecraft.client.data.models.model.*;
 import net.minecraft.client.renderer.item.properties.conditional.CustomModelDataProperty;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Holder;
 import net.minecraft.data.PackOutput;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
@@ -17,12 +19,39 @@ import org.academy.internal.client.resources.model.cuboid.CoinModelGenerator;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 
+import java.util.Set;
+import java.util.stream.Stream;
+
 import static net.minecraft.client.data.models.model.TexturedModel.createDefault;
 import static org.academy.AcademyCraft.academy;
 
 public final class AcademyCraftModelProvider extends ModelProvider {
     public AcademyCraftModelProvider(PackOutput output) {
         super(output);
+    }
+
+    @Override
+    protected Stream<? extends Holder<Block>> getKnownBlocks() {
+        var manual = Set.of(
+                Blocks.HIBERNATION_POD, Blocks.PHASED_IRON, Blocks.INERT_AIM_DIFFUSION_FIELD,
+                Blocks.GEOTHERMAL_GEN, Blocks.AEROSPACE_SIGNAL_CABIN, Blocks.SATELLITE_LAUNCH_PAD,
+                Blocks.ENERGY_LASER_TOWER, Blocks.MISAKA_DINING_TABLE
+        );
+        return Blocks.BLOCKS.getEntries().stream().filter(block -> !manual.contains(block));
+    }
+
+    @Override
+    protected Stream<? extends Holder<Item>> getKnownItems() {
+        var manual = Set.of(
+                Items.HIBERNATION_POD, Items.PHASED_IRON, Items.INERT_AIM_DIFFUSION_FIELD,
+                Items.GEOTHERMAL_GEN, Items.AEROSPACE_SIGNAL_CABIN, Items.SATELLITE_LAUNCH_PAD,
+                Items.ENERGY_LASER_TOWER, Items.MISAKA_DINING_TABLE, Items.ACADEMY_CONTROL_TERMINAL,
+                Items.CALCULATION_ASSIST_ELECTRODE, Items.ELECTROMAGNETIC_LOCKING_GOGGLES,
+                Items.CLOCKWORK_BANDAGE, Items.MISAKA_TOWER, Items.MISAKA_TOWER_PROMAX,
+                Items.NETWORK_RELAY_SATELLITE, Items.HYPER_NETWORK_RELAY_SATELLITE,
+                Items.LASER_DESIGNATOR, Items.MISAKA_SISTER_SPAWN_EGG, Items.FAVOR_ADJUSTMENT_TOOL
+        );
+        return Items.ITEMS.getEntries().stream().filter(item -> !manual.contains(item));
     }
 
     @Override

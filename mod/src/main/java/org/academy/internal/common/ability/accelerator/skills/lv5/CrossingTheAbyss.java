@@ -95,7 +95,7 @@ public final class CrossingTheAbyss extends Skill {
                 .initiallyDisabled()
                 .maintenanceCost(RESERVED_CP)
                 .cpCost(SEPARATION_CP)
-                .iterationTicks(SEPARATION_ITERATION_POINTS)
+                .longIterationTicks(SEPARATION_ITERATION_POINTS)
                 .maxStacks(NO_STACK_LIMIT)
                 .dependsOn(Skills.WHITE_WING)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL5))
@@ -241,7 +241,7 @@ public final class CrossingTheAbyss extends Skill {
                         () -> binding == null ? permittedSeparation(player, target, precision)
                                 : binding.valid() && binding.within(() -> permittedSeparation(player, target, true)));
             };
-            if (precision) skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
+            if (precision) skill.executeLearnedProgramActive(player, context -> SEPARATION_CP * costMultiplier, action);
             else skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
             if (accepted[0] != null) playSeparationLock(player, target, accepted[0]);
             return accepted[0];

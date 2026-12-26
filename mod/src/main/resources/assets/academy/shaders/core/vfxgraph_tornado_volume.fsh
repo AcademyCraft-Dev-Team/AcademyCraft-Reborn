@@ -6,8 +6,8 @@ uniform sampler2D Sampler1;
 
 layout(location = 0) in vec2 texCoord;
 layout(location = 1) in vec4 vertexColor;
-layout(location = 35) in float windTime;
-layout(location = 34) in float windSeed;
+layout(location = 3) in float windTime;
+layout(location = 2) in float windSeed;
 
 layout(location = 0) out vec4 fragColor;
 

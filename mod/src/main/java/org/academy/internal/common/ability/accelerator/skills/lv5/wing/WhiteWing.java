@@ -208,14 +208,14 @@ public final class WhiteWing extends Skill {
             var enabling = !skill.isEnabled(player);
             var upgradingFromBlack = enabling
                     && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get());
-
-            skill.toggle(player);
-            if (enabling && skill.isEnabled(player)) {
+            if (enabling) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.BLACK_WING.get(), Skills.PLATINUM_WING.get()))) return;
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
-            }
+            } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_WHITE_WING.get(),
                     skill.isEnabled(player));
             if (skill.isEnabled(player)) WhiteWingActionsRuntime.activate(player);

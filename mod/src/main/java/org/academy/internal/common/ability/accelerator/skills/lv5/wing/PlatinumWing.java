@@ -332,16 +332,15 @@ public final class PlatinumWing extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.PLATINUM_WING.get();
-            var enabling = !skill.isEnabled(player);
-            if (enabling) {
+            if (!skill.isEnabled(player)) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.BLACK_WING.get(), Skills.WHITE_WING.get()))) return;
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
-            }
-            skill.toggle(player);
-            if (enabling && skill.isEnabled(player)) {
+                WingFlightSupport.playDeploySound(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
-            }
+            } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
                     skill.isEnabled(player));
         }

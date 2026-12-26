@@ -6,7 +6,7 @@
 uniform sampler2D Sampler0;
 
 layout(location = 0) in vec2 texCoord0;
-layout(location = 32) in float vertexAlpha;
+layout(location = 1) in float vertexAlpha;
 
 layout(location = 0) out vec4 fragColor;
 

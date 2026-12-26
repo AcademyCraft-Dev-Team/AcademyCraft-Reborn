@@ -72,8 +72,10 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
                 context.heightAccessor(), context.randomState());
         for (int offset = 0; offset <= maximum - minimum; offset++) {
             int floor = minimum + (initialY - minimum + offset) % (maximum - minimum + 1);
-            if (!centerColumn.getBlock(floor - 2).getFluidState().isEmpty()
-                    || !centerColumn.getBlock(floor + 3).getFluidState().isEmpty()) continue;
+            var below = centerColumn.getBlock(floor - 2);
+            var above = centerColumn.getBlock(floor + 3);
+            if ((below != null && !below.getFluidState().isEmpty())
+                    || (above != null && !above.getFluidState().isEmpty())) continue;
             var origin = new BlockPos(x, floor, z);
             var plan = ImaginaryDistrictLayout.complex(origin.offset(8, 0, 8), layoutSeed);
             return Optional.of(new GenerationStub(origin.offset(8, 1, 8),

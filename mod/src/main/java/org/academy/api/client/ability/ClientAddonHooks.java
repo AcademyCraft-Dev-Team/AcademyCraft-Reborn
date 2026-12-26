@@ -59,6 +59,10 @@ public final class ClientAddonHooks {
         COMBAT_STATUS.put(region, provider);
     }
 
+    public static boolean hasCombatStatus(String region) {
+        return COMBAT_STATUS.containsKey(region);
+    }
+
     public static List<String> combatStatus(String region) {
         var provider = COMBAT_STATUS.get(region);
         return provider == null ? List.of() : provider.get();

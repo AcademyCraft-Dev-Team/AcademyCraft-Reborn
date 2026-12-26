@@ -107,7 +107,7 @@ public abstract class Skill {
         displayOrder = builder.displayOrder;
         damageType = builder.damageType;
         damageProfile = builder.damageProfile;
-        iterationTicks = builder.cpCost > 0.0f || builder.maintenanceCost > 0.0f
+        iterationTicks = !builder.longIteration && (builder.cpCost > 0.0f || builder.maintenanceCost > 0.0f)
                 ? Math.min(builder.iterationTicks, MAX_CP_ITERATION_TICKS)
                 : builder.iterationTicks;
         maxStacks = builder.maxStacks;
@@ -134,7 +134,7 @@ public abstract class Skill {
         return new WeakHashMap<>();
     }
 
-    static boolean hasSufficientCpToEnable(float availableCp, float maintenanceCost,
+    public static boolean hasSufficientCpToEnable(float availableCp, float maintenanceCost,
                                            float calculationIntensity) {
         if (!Float.isFinite(availableCp) || !Float.isFinite(maintenanceCost)
                 || !Float.isFinite(calculationIntensity)
@@ -167,7 +167,7 @@ public abstract class Skill {
      */
     protected final boolean executeActive(ServerPlayer player, CostCalculator calculator, SkillAction action) {
         return executeActiveInternal(
-                player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT);
+                player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, CastMode.NORMAL);
     }
 
     protected final boolean executeActive(ServerPlayer player, SkillAction action) {
@@ -177,7 +177,7 @@ public abstract class Skill {
     protected final boolean executeActive(ServerPlayer player, String stackGroup, int stackLimit,
                                           SkillAction action) {
         return executeActiveInternal(
-                player, ctx -> cpCost, null, action, stackGroup, stackLimit);
+                player, ctx -> cpCost, null, action, stackGroup, stackLimit, CastMode.NORMAL);
     }
 
     /**
@@ -190,7 +190,7 @@ public abstract class Skill {
             SkillAction action
     ) {
         return executeActiveInternal(
-                player, cpCalculator, resourceCalculator, action, NO_STACK_GROUP, NO_STACK_LIMIT);
+                player, cpCalculator, resourceCalculator, action, NO_STACK_GROUP, NO_STACK_LIMIT, CastMode.NORMAL);
     }
 
     protected final boolean executeActiveWithResource(
@@ -202,8 +202,18 @@ public abstract class Skill {
             SkillAction action
     ) {
         return executeActiveInternal(
-                player, cpCalculator, resourceCalculator, action, stackGroup, stackLimit);
+                player, cpCalculator, resourceCalculator, action, stackGroup, stackLimit, CastMode.NORMAL);
     }
+
+    protected final boolean executeProgramActive(ServerPlayer player, CostCalculator calculator, SkillAction action) {
+        return executeActiveInternal(player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, CastMode.PROGRAM);
+    }
+
+    protected final boolean executeLearnedProgramActive(ServerPlayer player, CostCalculator calculator, SkillAction action) {
+        return executeActiveInternal(player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, CastMode.LEARNED_PROGRAM);
+    }
+
+    private enum CastMode { NORMAL, PROGRAM, LEARNED_PROGRAM }
 
     private boolean executeActiveInternal(
             ServerPlayer player,
@@ -211,9 +221,12 @@ public abstract class Skill {
             @Nullable CostCalculator resourceCalculator,
             SkillAction action,
             String stackGroup,
-            int stackLimit
+            int stackLimit,
+            CastMode mode
     ) {
-        if (!isEnabled(player)) return false;
+        if (mode == CastMode.LEARNED_PROGRAM) {
+            if (getRuntimeData(player).isEmpty() || !isAccessible(player) || !SkillTuning.isSkillEnabled(player, this)) return false;
+        } else if (!isEnabled(player)) return false;
 
         var preEvent = new SkillExecutionPreEvent(this, player, false);
         NeoForge.EVENT_BUS.post(preEvent);
@@ -258,7 +271,9 @@ public abstract class Skill {
                     player, this, eventCost, resourceCalculator, eventAction, stackGroup, stackLimit);
         }
         if (stackGroup.isBlank()) {
-            return system.castCpIfPossible(player, this, eventCost, eventAction);
+            return mode == CastMode.NORMAL
+                    ? system.castCpIfPossible(player, this, eventCost, eventAction)
+                    : system.castProgramCpIfPossible(player, this, eventCost, eventAction);
         }
         return system.castCpIfPossible(
                 player, this, eventCost, eventAction, stackGroup, stackLimit);
@@ -419,6 +434,14 @@ public abstract class Skill {
                 system.releaseMaintenanceOccupation(uuid, getKeyString());
             }
         }
+    }
+
+    public final boolean enableReplacingMaintenance(ServerPlayer player, Collection<Skill> replacedSkills) {
+        if (replacedSkills == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", getClass())) return false;
+        for (var replaced : replacedSkills) {
+            if (replaced == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", replaced.getClass())) return false;
+        }
+        return SkillSystems.of(player).enableSkillReplacingMaintenance(player, this, replacedSkills);
     }
 
     public boolean isAccessible(ServerPlayer player) {
@@ -805,6 +828,7 @@ public abstract class Skill {
         private int energyCostToLearn = 5000;
         private int maxSkillLevel = 3;
         private int iterationTicks = 0;
+        private boolean longIteration;
         private int maxStacks = 2;
         private float maintenanceCost = 0f;
         private boolean isPassive = false;
@@ -897,6 +921,13 @@ public abstract class Skill {
 
         public Builder iterationTicks(int iterationTicks) {
             this.iterationTicks = iterationTicks;
+            return this;
+        }
+
+        public Builder longIterationTicks(int points) {
+            if (points < 1 || points > 72000) throw new IllegalArgumentException("Invalid long iteration points");
+            iterationTicks = points;
+            longIteration = true;
             return this;
         }
 

@@ -69,7 +69,7 @@ public final class AbilityProgramEditorClient {
                 KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
         AcademyCraftClient.Config.INSTANCE.setConfig(CONFIG_KEY, config);
         AcademyCraftClient.Config.INSTANCE.save();
-        InputSystem.addKeyBinding(
+        InputSystem.addScreenKeyBinding(
                 KEY_NAME_OPEN,
                 openKey,
                 context -> {

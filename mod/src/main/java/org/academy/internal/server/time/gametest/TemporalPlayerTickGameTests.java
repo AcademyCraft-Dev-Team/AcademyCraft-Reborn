@@ -150,7 +150,7 @@ public final class TemporalPlayerTickGameTests {
         if (players.getPlayer(player.getUUID()) == player) players.remove(player);
     }
 
-    private static int playTime(ServerPlayer player) {
+    static int playTime(ServerPlayer player) {
         return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
     }
 

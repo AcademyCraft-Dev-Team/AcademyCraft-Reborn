@@ -1732,7 +1732,7 @@ public final class VectorStructureService {
         level.playSound(
                 null,
                 center.x, center.y, center.z,
-                net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                org.academy.internal.common.sounds.SoundEvents.KINETIC_THROW_LIFT.get(),
                 SoundSource.PLAYERS,
                 1.0f,
                 1.0f

@@ -20,6 +20,22 @@ class PropsPacketsTest {
     }
 
     @Test
+    void syncRequestPreservesTheClientSnapshot() {
+        var state = new PropsPackets.SyncPacket(new double[]{2, 4, 6, 8, 10}, 0b11010, true);
+        var buffer = Unpooled.buffer();
+        try {
+            PropsPackets.RequestSyncPacket.CODEC.encode(buffer, new PropsPackets.RequestSyncPacket(state));
+            var decoded = PropsPackets.RequestSyncPacket.CODEC.decode(buffer).clientState();
+            assertArrayEquals(state.values(), decoded.values());
+            assertEquals(state.lockedMask(), decoded.lockedMask());
+            assertEquals(state.started(), decoded.started());
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
     void lockPacketPreservesFactorAndState() {
         var packet = new PropsPackets.SetLockPacket(AbilityFactor.NEURAL_ACTIVITY, true);
         var buffer = Unpooled.buffer();

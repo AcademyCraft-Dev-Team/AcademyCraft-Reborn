@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
     Minecraft.getInstance(), AcademyGuiFont.get(), Component.translatable("hud.academy.layout.title")
 ) {
+    private val regions = HudLayout.availableRegions()
     private var grabbed: HudLayout.Region? = null
     private var grabStartX = 0.0
     private var grabStartY = 0.0
@@ -35,7 +36,7 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
         val mouseX = graphics.mouseX()
         val mouseY = graphics.mouseY()
         val hiddenLabel = Component.translatable("hud.academy.layout.hidden").string
-        for (region in HudLayout.Region.entries) {
+        for (region in regions) {
             val rect = region.rect()
             val x0 = rect.x.roundToInt()
             val y0 = rect.y.roundToInt()
@@ -101,7 +102,7 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
         graphics.text(font, shown, x + (BUTTON_WIDTH - font.width(shown)) / 2, buttonY + 6, TEXT, false)
     }
 
-    private fun regionAt(x: Double, y: Double) = HudLayout.Region.entries.lastOrNull { it.rect().contains(x, y) }
+    private fun regionAt(x: Double, y: Double) = regions.lastOrNull { it.rect().contains(x, y) }
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         val x = event.x()
