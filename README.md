@@ -21,9 +21,14 @@ We recommend IntelliJ IDEA. JetBrains Runtime 25 is required.
 
 ### How to build?
 
-Use JDK 25. Gradle uses MisakaNetwork 26.4.1.0 from `gradle/vendor` (MisakaNetwork commit `4c5b385`) unless you have published that version to Maven Local.
+Gradle uses MisakaNetwork 26.4.1.0 from `gradle/vendor` (MisakaNetwork commit `4c5b385`) unless you have published that version to Maven Local.
+
+The `:native` project builds and packages the physics and font libraries for the host platform. It requires JetBrains Runtime 25, Rust 1.99.0, CMake 3.15 or newer and a C++ compiler with JNI headers. LWJGL provides FreeType. CI packages Windows x86-64, macOS arm64 and x86-64, Android arm64 and Linux x86-64.
+
+Clone with `git clone --recurse-submodules` or initialize msdfgen in an existing checkout before building.
 
 ```bash
+git submodule update --init --recursive
 ./gradlew :mod:build
 ```
 

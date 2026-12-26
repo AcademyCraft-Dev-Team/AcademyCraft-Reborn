@@ -12,7 +12,7 @@ class MsdfGlyphCache private constructor(private val font: FontFace, executor: E
     val atlas: MsdfAtlas = AtlasManager.msdf(font.descriptor.identifier, executor)
 
     fun getGlyphByIndex(glyphIndex: Int, codePoint: Int): MsdfGlyph? =
-        atlas.getOrGenerate(font.face, font.faceLock, font.fontHandle, glyphIndex, codePoint)
+        atlas.getOrGenerate(glyphIndex, codePoint)
 
     fun isReady(glyphIndex: Int): Boolean = atlas.status(glyphIndex) == GlyphStatus.READY
 
@@ -28,6 +28,7 @@ class MsdfGlyphCache private constructor(private val font: FontFace, executor: E
             }
 
         fun clear() {
+            AtlasManager.closeMsdf()
             caches.clear()
         }
     }

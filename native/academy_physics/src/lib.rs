@@ -116,35 +116,6 @@ impl World {
         Ok(())
     }
 
-    fn opposing_fixed_contacts(&self) -> bool {
-        let mut faces = HashMap::<RigidBodyHandle, u8>::new();
-        for pair in self.physics.contact_pairs() {
-            let Some(first) = self.physics.colliders.get(pair.collider1).and_then(Collider::parent) else { continue };
-            let Some(second) = self.physics.colliders.get(pair.collider2).and_then(Collider::parent) else { continue };
-            let (handle, direction) = if self.physics.bodies[first].is_fixed() {
-                (second, 1.0)
-            } else if self.physics.bodies[second].is_fixed() {
-                (first, -1.0)
-            } else {
-                continue;
-            };
-            let body = &self.physics.bodies[handle];
-            if !body.is_dynamic() || body.is_sleeping() || body.colliders().len() < 2 { continue; }
-            for manifold in pair.solver_manifolds() {
-                if manifold.data.solver_contacts.is_empty() { continue; }
-                let local = body.rotation().inverse() * manifold.data.normal * direction;
-                let mask = faces.entry(handle).or_default();
-                for axis in 0..3 {
-                    if local[axis].abs() < 0.99 { continue; }
-                    let side = 2 * axis + usize::from(local[axis] > 0.0);
-                    if *mask & (1 << (side ^ 1)) != 0 { return true; }
-                    *mask |= 1 << side;
-                }
-            }
-        }
-        false
-    }
-
     fn step(&mut self, dt: f64, substeps: i32) -> Result<()> {
         if !dt.is_finite() || dt <= 0.0 || dt > 0.1 || !(1..=16).contains(&substeps)
             || dt / f64::from(substeps) < 0.000001
@@ -154,13 +125,9 @@ impl World {
         self.physics.integration_parameters.dt = dt / f64::from(substeps);
         self.physics.integration_parameters.num_internal_stabilization_iterations =
             if self.elastic_bodies == 0 { 8 } else { 1 };
-        let warmstart = self.physics.integration_parameters.warmstart_coefficient;
         for _ in 0..substeps {
-            if self.opposing_fixed_contacts() {
-                self.physics.integration_parameters.warmstart_coefficient = 0.0;
-            }
+            self.surfaces.update_fixed_faces(&self.physics);
             self.physics.step_with_events(&self.surfaces, &());
-            self.physics.integration_parameters.warmstart_coefficient = warmstart;
             self.check_output()?;
         }
         Ok(())
@@ -1537,9 +1504,33 @@ mod tests {
     fn eight_layer_stack_settles_and_contact_friction_still_stops_a_free_slider() {
         let mut registry = Registry::new();
         let world = registry.create_world(Vector::new(0.0, -9.81, 0.0)).unwrap();
+        check_stack_and_slider(&mut registry, world);
+    }
+
+    #[test]
+    fn tight_compound_socket_preserves_an_unrelated_stack_and_slider() {
+        let mut registry = Registry::new();
+        let world = registry.create_world(Vector::new(0.0, -9.81, 0.0)).unwrap();
+        insert(&mut registry, world, 0, [16.0, -0.5, 0.0], &box_data([0.0; 3], [2.0, 0.5, 2.0]));
+        let wall = box_data([0.0; 3], [0.5, 1.0, 1.0]);
+        insert(&mut registry, world, 0, [15.0, 1.0, 0.0], &wall);
+        let mut desc = body_description([16.0, 1.0, 0.0]);
+        desc[20] = 0.0;
+        let boxes = [box_data([0.0, -0.5, 0.0], [0.5; 3]), box_data([0.0, 0.5, 0.0], [0.5; 3])].concat();
+        let body = registry.create_body(world, description(1, &desc).unwrap(),
+            cuboids(&boxes, 1.0, true).unwrap()).unwrap();
+        insert(&mut registry, world, 0, [17.0, 1.0, 0.0], &wall);
+
+        check_stack_and_slider(&mut registry, world);
+        let state = registry.world(world).unwrap().snapshot(body).unwrap();
+        near(state[0], 16.0, 0.001);
+        near(state[1], 1.0, 0.04);
+    }
+
+    fn check_stack_and_slider(registry: &mut Registry, world: u64) {
         step_socket_diagnostic_overrides(registry.world(world).unwrap());
-        insert(&mut registry, world, 0, [0.0, -0.5, 0.0], &box_data([0.0; 3], [6.0, 0.5, 6.0]));
-        let layers: Vec<_> = (0..8).map(|layer| insert(&mut registry, world, 1,
+        insert(registry, world, 0, [0.0, -0.5, 0.0], &box_data([0.0; 3], [6.0, 0.5, 6.0]));
+        let layers: Vec<_> = (0..8).map(|layer| insert(registry, world, 1,
             [0.0, 0.75 + layer as f64, 0.0], &box_data([0.0; 3], [0.5; 3]))).collect();
 
         // Zero air damping: this body can stop only through contact, not by a

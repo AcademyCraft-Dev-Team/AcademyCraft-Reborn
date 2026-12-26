@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
-import org.academy.internal.common.structure.physics.NativePhysicsArtifact;
+import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -21,7 +21,7 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
         return switch (status.mode()) {
             case NATIVE -> {
                 try {
-                    NativePhysicsArtifact.configured();
+                    NativePhysicsRuntime.configuredArtifact();
                     yield Optional.empty();
                 } catch (IOException | RuntimeException unavailable) {
                     yield Optional.of("native_physics_unavailable:" + unavailable.getMessage());

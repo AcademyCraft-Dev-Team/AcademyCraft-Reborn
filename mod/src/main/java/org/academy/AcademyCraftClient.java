@@ -46,6 +46,7 @@ import org.academy.api.client.gui.imgui.ImGuiUtilApi;
 import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.gui.text.atlas.AtlasManager;
 import org.academy.api.client.gui.text.font.FontRepository;
+import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
 import org.academy.api.client.gui.text.glyph.GlyphPrewarm;
 import org.academy.api.client.hud.HudLayoutConfig;
 import org.academy.api.client.hud.terminal.TerminalHud;
@@ -500,9 +501,9 @@ public final class AcademyCraftClient {
         TemporalClientRuntime.reset();
         ClientAddonHooks.runDisconnectCleanups();
         ImGuiUtilApi.INSTANCE.close();
-        FontRepository.INSTANCE.close();
-
         AtlasManager.INSTANCE.closeAll();
+        BitmapFacePool.INSTANCE.clear();
+        FontRepository.INSTANCE.close();
         SpacialExcision.Client.Vfx.close();
         PostEffect.close();
         GlowEffect.getInstance().close();

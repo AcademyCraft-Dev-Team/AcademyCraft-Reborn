@@ -1,13 +1,13 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.internal.common.structure.physics.BodyType;
-import org.academy.internal.common.structure.physics.NativePhysicsBody;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsBodyState;
-import org.academy.internal.common.structure.physics.PhysicsPose;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.BodyType;
+import org.academy.nativebridge.physics.NativePhysicsBody;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsBodyState;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;

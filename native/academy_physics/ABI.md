@@ -202,13 +202,12 @@ collider's half-extent, so ordinary falling motion gets predictive contacts belo
 the hard-CCD activation threshold. The unbiased contact stabilization pass uses
 eight iterations in worlds containing only inelastic materials to remove residual
 separating velocity on touchdown. Worlds with elastic materials keep the default
-iteration count to preserve restitution. Friction retains its default. A substep
-starts without cached impulses if the preceding contacts constrain an awake
-compound body between opposite fixed faces along a local axis (absolute normal
-component at least 0.99). This prevents accumulated opposing impulses from
-locking a zero-clearance extraction socket. The warm-start setting is restored
-after that substep; it is a world-wide solver parameter. Voxel face
-filtering preserves concave patch boundaries while removing fully covered seams.
+iteration count to preserve restitution. Normal warm-starting and contact friction
+retain their defaults. Voxel face filtering preserves concave patch boundaries
+while removing fully covered seams. When an awake compound body contacts fixed
+terrain on opposing sides of a local axis, the solver adds up to 0.0001 units
+of clearance to contacts along that axis to prevent friction lock. Each contact
+is capped at 1% of the thinnest dimension of either collider.
 
 The default normalized maximum linear velocity is 400, and `length_unit` remains
 1, so the solver can limit linear speed to 400 units/second after a solver
@@ -261,13 +260,15 @@ Both `x86_64` and `aarch64` are supported by the packaging contract:
 | macos | `<arch>-apple-darwin` | `libacademy_physics.dylib` |
 | android | `<arch>-linux-android` | `libacademy_physics.so` |
 
-Run `:mod:testNativePhysicsRust` to test on the host, `:mod:buildNativePhysics`
-to build a release, and `:mod:prepareNativePhysics` to regenerate its envelope
-and sidecar under `mod/src/main/resources/academy/native_physics/<platform>/`.
+Run `:native:testNativePhysicsRust` to test on the host, `:native:buildNativePhysics`
+to build a release, and `:native:prepareNativePhysics` to regenerate its envelope
+and sidecar under `native/build/generated/native-resources/academy/native_physics/<platform>/`.
 Use `-PacademyNativePlatform=android-aarch64` (for example) to cross-build with
-the appropriate Rust target and NDK linker configured. Set `-PacademyCargo`
-to an absolute Cargo executable if it is not on PATH. Cargo uses the locked
-offline cache. Normal Java builds consume existing resources without Rust.
+the appropriate Rust target; the Gradle build locates the NDK and configures
+the Cargo linker automatically. Set `-PacademyCargo` to an absolute Cargo
+executable if it is not on PATH, and set `-PacademyCargoOffline=true` to use the
+locked offline cache. The `:mod` project depends on the `:native` Java API
+subproject and merges its classes and native resources into the final mod JAR.
 
 ```properties
 format=academy-native-physics-v1

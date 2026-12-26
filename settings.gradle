@@ -17,6 +17,7 @@ plugins {
 
 rootProject.name = "AcademyCraft-Reborn"
 
+include(":native")
 include(":mod")
 include(":editor")
 include(":hack")

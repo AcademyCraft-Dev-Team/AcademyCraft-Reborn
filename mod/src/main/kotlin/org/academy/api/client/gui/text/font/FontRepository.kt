@@ -23,6 +23,7 @@ object FontRepository {
 
     private val loadedFonts = ConcurrentHashMap<Identifier, FontFace>()
     private val library: Long
+    private val libraryLock = Any()
     private val fontSearchOrder = CopyOnWriteArrayList<Identifier>()
     private val charToFontCache = ConcurrentHashMap<Int, Identifier>()
     private val resolutionCount = AtomicLong()
@@ -62,9 +63,13 @@ object FontRepository {
         loadedFonts[identifier] ?: loadFont(identifier)
 
     fun loadFont(identifier: Identifier): FontFace {
-        val font = FontFace(identifier, newFace(identifier))
-        val previous = loadedFonts.put(identifier, font)
-        previous?.close()
+        val font: FontFace
+        val previous: FontFace?
+        synchronized(libraryLock) {
+            font = FontFace(identifier, newFace(identifier))
+            previous = loadedFonts.put(identifier, font)
+            previous?.close()
+        }
         if (charToFontCache.isNotEmpty()) {
             LOGGER.info(
                 "[FontRepository] font {} loaded, invalidating {} cached codepoint resolution(s) (replaced={})",
@@ -77,7 +82,8 @@ object FontRepository {
         return font
     }
 
-    fun newFace(identifier: Identifier): FT_Face {
+    fun newFace(identifier: Identifier): FT_Face = synchronized(libraryLock) {
+        check(!glyphExecutor.isShutdown) { "Font repository is closed" }
         val buffer: ByteBuffer = FontBytes.buffer(identifier)
             ?: throw RuntimeException("Font resource not found: $identifier")
         MemoryStack.stackPush().use { stack ->
@@ -85,7 +91,13 @@ object FontRepository {
             if (FreeType.FT_New_Memory_Face(library, buffer, 0, pp) != FreeType.FT_Err_Ok) {
                 throw RuntimeException("Failed to load font face: $identifier")
             }
-            return FT_Face.create(pp.get(0))
+            FT_Face.create(pp.get(0))
+        }
+    }
+
+    fun closeFace(face: FT_Face) {
+        synchronized(libraryLock) {
+            FreeType.FT_Done_Face(face)
         }
     }
 
@@ -160,12 +172,16 @@ object FontRepository {
 
     fun close() {
         LOGGER.info("[FontRepository] closing: {}", snapshot())
-        loadedFonts.values.forEach(FontFace::close)
-        loadedFonts.clear()
-        charToFontCache.clear()
-        fontSearchOrder.clear()
-        fontsReady = false
-        FontBytes.clear()
-        FreeType.FT_Done_FreeType(library)
+        synchronized(libraryLock) {
+            if (glyphExecutor.isShutdown) return
+            glyphExecutor.shutdownNow()
+            loadedFonts.values.forEach(FontFace::close)
+            loadedFonts.clear()
+            charToFontCache.clear()
+            fontSearchOrder.clear()
+            fontsReady = false
+            FontBytes.clear()
+            FreeType.FT_Done_FreeType(library)
+        }
     }
 }

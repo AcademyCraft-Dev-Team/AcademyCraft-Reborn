@@ -21,9 +21,14 @@
 
 ### 如何构建？
 
-使用 JDK 25。Gradle 优先使用本地 Maven 仓库中的御坂网络 26.4.1.0，缺失时使用 `gradle/vendor` 中随项目提供的版本（MisakaNetwork 提交 `4c5b385`）。
+Gradle 优先使用本地 Maven 仓库中的御坂网络 26.4.1.0，缺失时使用 `gradle/vendor` 中随项目提供的版本（MisakaNetwork 提交 `4c5b385`）。
+
+`:native` 子项目为当前系统和架构编译并打包物理与字体原生库。构建需要 JetBrains Runtime 25、Rust 1.99.0、CMake 3.15 或更高版本，以及带 JNI 头文件的 C++ 编译器。FreeType 由 LWJGL 提供。CI 打包 Windows x86-64、macOS arm64 和 x86-64、Android arm64 以及 Linux x86-64。
+
+克隆时使用 `git clone --recurse-submodules` 拉取 msdfgen。已有工作区在构建前执行以下命令。
 
 ```bash
+git submodule update --init --recursive
 ./gradlew :mod:build
 ```
 
