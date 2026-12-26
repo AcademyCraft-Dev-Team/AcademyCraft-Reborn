@@ -52,7 +52,7 @@ public final class ContinuousReflectionSession {
         return candidateId != null && candidateId.equals(reflectorId);
     }
 
-    UUID reflectorId() {
+    @Nullable UUID reflectorId() {
         return reflectorId;
     }
 

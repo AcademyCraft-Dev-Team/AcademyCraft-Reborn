@@ -3,6 +3,7 @@ package org.academy.api.common.ability.program;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.structure.StructureBlockSummary;
 import org.academy.api.common.structure.StructureDynamics;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,11 +35,11 @@ public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
     @Override default Optional<StructureDynamics.State> structureMotion(ProgramStructureReference reference) {
         return targetResolver().structureMotion(reference);
     }
-    @Override default Optional<ProgramWorldPosition> positionOf(Object entity) { return targetResolver().positionOf(entity); }
-    @Override default Optional<ProgramWorldPosition> positionOf(Object entity, ProgramEntityPositionAnchor anchor) {
+    @Override default Optional<ProgramWorldPosition> positionOf(@Nullable Object entity) { return targetResolver().positionOf(entity); }
+    @Override default Optional<ProgramWorldPosition> positionOf(@Nullable Object entity, ProgramEntityPositionAnchor anchor) {
         return targetResolver().positionOf(entity, anchor);
     }
-    @Override default Optional<ProgramDirection> lookDirectionOf(Object entity) { return targetResolver().lookDirectionOf(entity); }
+    @Override default Optional<ProgramDirection> lookDirectionOf(@Nullable Object entity) { return targetResolver().lookDirectionOf(entity); }
     @Override default Optional<ProgramVector> motionOf(Object entity) { return targetResolver().motionOf(entity); }
     @Override default Optional<ProgramDirection> movementDirectionOf(Object entity) { return targetResolver().movementDirectionOf(entity); }
     @Override default OptionalDouble heightOf(Object entity) { return targetResolver().heightOf(entity); }

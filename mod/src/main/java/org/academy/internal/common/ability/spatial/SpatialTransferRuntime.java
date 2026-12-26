@@ -34,7 +34,7 @@ public final class SpatialTransferRuntime {
     private static final Map<LivingEntity, Operation> ACTIVE = new IdentityHashMap<>();
     private SpatialTransferRuntime() {}
 
-    public static Handle prepare(LivingEntity caster, Request request, Authority authority) {
+    public static @Nullable Handle prepare(LivingEntity caster, Request request, Authority authority) {
         return prepare(caster, request, authority, false);
     }
 
@@ -63,7 +63,7 @@ public final class SpatialTransferRuntime {
         return operation;
     }
 
-    public static Handle current(LivingEntity caster) { return ACTIVE.get(caster); }
+    public static @Nullable Handle current(LivingEntity caster) { return ACTIVE.get(caster); }
 
     private static boolean validAddress(ServerLevel level, Vec3 position) {
         return Math.abs(position.x) <= 30_000_000 && Math.abs(position.z) <= 30_000_000
@@ -109,10 +109,10 @@ public final class SpatialTransferRuntime {
         private String detail = "loading";
         private CompletableFuture<Void> loaded;
         private List<BlockPos> destinationRegion;
-        private Preview preview;
-        private LivingEntity entity;
-        private Vec3 pinned;
-        private BlockSpatialTransfers.Preview blockPlan;
+        private @Nullable Preview preview;
+        private @Nullable LivingEntity entity;
+        private @Nullable Vec3 pinned;
+        private BlockSpatialTransfers.@Nullable Preview blockPlan;
         private long lockStarted;
         private long deadline;
         private boolean terminal;
@@ -145,7 +145,7 @@ public final class SpatialTransferRuntime {
         @Override public UUID id() { return id; }
         @Override public Status status() { return status; }
         @Override public String detail() { return detail; }
-        @Override public Preview preview() { return preview; }
+        @Override public @Nullable Preview preview() { return preview; }
         @Override public int remainingTicks() {
             return preview == null ? 0 : Math.max(0, preview.quote().preparationTicks() - (int) (server.overworld().getGameTime() - lockStarted));
         }

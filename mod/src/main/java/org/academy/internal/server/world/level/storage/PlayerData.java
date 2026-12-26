@@ -319,7 +319,7 @@ public final class PlayerData implements AbilityPlayerData {
         return retainedSkillProficiencies;
     }
 
-    public String getAbilityProgramBook(String category) {
+    public @Nullable String getAbilityProgramBook(String category) {
         return abilityProgramBooks().get(category);
     }
 

@@ -3,6 +3,7 @@ package org.academy.internal.server.ability;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.internal.common.ability.SkillNames;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
@@ -46,7 +47,7 @@ final class CommonSkillBonuses {
         );
     }
 
-    static int tier(SkillData data) {
+    static int tier(@Nullable SkillData data) {
         return data == null ? 0 : proficiencyTier(data.getProficiency());
     }
 

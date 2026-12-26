@@ -1,5 +1,7 @@
 package org.academy.addon.common.darkmatter;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.function.Function;
@@ -14,7 +16,7 @@ public final class TargetAssignmentSnapshot<T> {
 
     public static <E, T> TargetAssignmentSnapshot<T> capture(Iterable<E> sources,
                                                             Predicate<E> accepted,
-                                                            Function<E, T> target) {
+                                                            Function<E, @Nullable T> target) {
         var counts = new IdentityHashMap<T, Integer>();
         for (var source : sources) if (accepted.test(source)) {
             var assignment = target.apply(source);

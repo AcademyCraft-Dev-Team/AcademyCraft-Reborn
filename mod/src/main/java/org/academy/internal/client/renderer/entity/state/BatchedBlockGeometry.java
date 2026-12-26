@@ -26,7 +26,7 @@ final class BatchedBlockGeometry {
     private static final Map<NativeStructureView, Batch> CACHE = new WeakHashMap<>();
     private static final CardinalLighting UNSHADED = new CardinalLighting(1, 1, 1, 1, 1, 1);
     private static final BlockTintSource WHITE = state -> -1;
-    private static Object cachedModels;
+    private static @Nullable Object cachedModels;
     private static boolean cachedAmbientOcclusion;
     private static boolean cachedCutoutLeaves;
 
@@ -118,7 +118,7 @@ final class BatchedBlockGeometry {
         return new Batch(List.copyOf(cells), Set.copyOf(included));
     }
 
-    private static Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
+    private static @Nullable Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
                                                            boolean ambientOcclusion, boolean nonEmissive) {
         var result = new IdentityHashMap<BakedQuad, LightQuad>();
         boolean perPart = NeoForgeClientConfig.INSTANCE

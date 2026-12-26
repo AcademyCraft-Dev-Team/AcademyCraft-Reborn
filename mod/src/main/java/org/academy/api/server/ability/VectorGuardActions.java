@@ -103,7 +103,7 @@ public final class VectorGuardActions {
         boolean intercept(Projectile projectile, LivingEntity target);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorGuardActions already initialized");

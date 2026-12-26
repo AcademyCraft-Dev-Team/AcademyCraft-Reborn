@@ -10,6 +10,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
 import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -109,7 +110,7 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 

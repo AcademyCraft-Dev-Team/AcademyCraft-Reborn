@@ -193,7 +193,7 @@ public final class PneumaticGrasp extends Skill {
 
         public enum TargetKind { NONE, ENTITY, STRUCTURE }
 
-        public record Diagnostic(TargetKind targetKind, StructureRef nativeRef, Vec3 localAnchor,
+        public record Diagnostic(TargetKind targetKind, @Nullable StructureRef nativeRef, @Nullable Vec3 localAnchor,
                                  int controlActiveTicks, double holdDistance, boolean nativeControlActive) {}
 
         public static Optional<Diagnostic> diagnostic(ServerPlayer player) {

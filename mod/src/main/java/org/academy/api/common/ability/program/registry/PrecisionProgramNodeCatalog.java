@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -30,7 +31,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 

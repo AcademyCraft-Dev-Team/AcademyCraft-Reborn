@@ -36,7 +36,7 @@ import java.util.WeakHashMap;
 
 public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragment, ErosionFragmentRenderer.State> {
     private static final Identifier SKIN = Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
-    record Surface(ErosionFragment.Piece piece, TextureAtlasSprite sprite, TextureAtlasSprite charred, TextureAtlasSprite molten) {}
+    record Surface(ErosionFragment.Piece piece, @Nullable TextureAtlasSprite sprite, @Nullable TextureAtlasSprite charred, @Nullable TextureAtlasSprite molten) {}
     private static final class FrozenBody {
         final List<MaterialSurface.FrozenFace> faces;
         final EntityVisualSnapshot original;

@@ -11,7 +11,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 public final class VectorVitalityInstrumentation {
-    private static volatile VectorHealthFieldIndex index;
+    private static volatile @Nullable VectorHealthFieldIndex index;
 
     private VectorVitalityInstrumentation() {}
 

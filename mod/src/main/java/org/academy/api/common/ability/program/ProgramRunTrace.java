@@ -23,7 +23,7 @@ public final class ProgramRunTrace {
         }
     }
 
-    public void record(int nodeId, String flowOutput, String detail) {
+    public void record(int nodeId, @Nullable String flowOutput, String detail) {
         if (steps.size() == MAX_STEPS) {
             truncated = true;
             return;
@@ -31,7 +31,7 @@ public final class ProgramRunTrace {
         steps.add(new Step(nodeId, flowOutput, detail));
     }
 
-    public void record(CompiledProgram.CompiledNode node, String flowOutput, ProgramInputView inputs) {
+    public void record(CompiledProgram.CompiledNode node, @Nullable String flowOutput, ProgramInputView inputs) {
         var detail = new StringBuilder();
         for (var port : node.schema().inputs()) {
             if (port.type().equals(ProgramValueTypes.FLOW)) continue;
@@ -61,7 +61,7 @@ public final class ProgramRunTrace {
         return null;
     }
 
-    private static String bounded(String raw, int limit) {
+    private static String bounded(@Nullable String raw, int limit) {
         if (raw == null) return "";
         var normalized = raw.replace('\n', ' ').replace('\r', ' ');
         return normalized.length() <= limit ? normalized : normalized.substring(0, limit - 1) + "…";

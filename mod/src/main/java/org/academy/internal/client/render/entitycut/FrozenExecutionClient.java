@@ -122,7 +122,7 @@ public final class FrozenExecutionClient {
         final int entityId;
         final long started;
         final int duration;
-        FrozenEntityVisual visual;
+        @Nullable FrozenEntityVisual visual;
         Vec3 separation = Vec3.ZERO;
         ExecutionEffect(UUID targetId, int entityId, long started, int duration) {
             this.targetId = targetId;

@@ -401,7 +401,7 @@ final class LiveExtractionMotion {
         return entry != null && entry.context.host() == host ? entry : null;
     }
 
-    private static @Nullable Entry owned(Registry registry, StructureOperation.Context context, UUID control, UUID id) {
+    private static @Nullable Entry owned(@Nullable Registry registry, StructureOperation.Context context, UUID control, UUID id) {
         var entry = registry == null ? null : registry.receipts.get(id);
         return entry != null && entry.context.equals(context) && entry.control().equals(control) ? entry : null;
     }

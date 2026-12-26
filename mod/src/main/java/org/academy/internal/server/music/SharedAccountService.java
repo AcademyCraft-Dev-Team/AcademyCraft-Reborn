@@ -45,7 +45,7 @@ public final class SharedAccountService {
         return settings.enabled;
     }
 
-    public static ProviderCredential credentialFor(String provider) {
+    public static @Nullable ProviderCredential credentialFor(String provider) {
         return CREDENTIALS.get(normalize(provider));
     }
 
@@ -82,8 +82,9 @@ public final class SharedAccountService {
     public record CredentialStatus(boolean valid, long expiresAtEpochSeconds) {
     }
 
-    public static CredentialStatus status(String provider) {
+    public static @Nullable CredentialStatus status(String provider) {
         var credential = credentialFor(provider);
+        if (credential == null) return null;
         if ("qq".equals(normalize(provider))) {
             return new CredentialStatus(
                     credential.hasQqCredential() && !credential.isQqExpired(),
@@ -180,9 +181,9 @@ public final class SharedAccountService {
                 new MusicAccountPackets.AccountStatusPacket(
                         isEnabled(),
                         provider,
-                        true,
-                        status.valid(),
-                        status.expiresAtEpochSeconds(),
+                        status != null,
+                        status != null && status.valid(),
+                        status == null ? 0L : status.expiresAtEpochSeconds(),
                         ok,
                         messageKey
                 ));

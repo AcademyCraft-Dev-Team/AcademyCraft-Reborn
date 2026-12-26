@@ -94,7 +94,7 @@ public final class VectorProjectileRedirects {
         return redirected && originalOwnerId != null && originalOwnerId.equals(pickerId);
     }
 
-    static long fingerprint(Projectile projectile, UUID originalOwnerId, LivingEntity redirector) {
+    static long fingerprint(Projectile projectile, @Nullable UUID originalOwnerId, LivingEntity redirector) {
         var value = projectile.level().getGameTime();
         value = 31L * value + projectile.getId();
         value = 31L * value + redirector.getUUID().hashCode();

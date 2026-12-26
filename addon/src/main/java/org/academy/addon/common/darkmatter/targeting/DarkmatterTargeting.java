@@ -31,7 +31,7 @@ public final class DarkmatterTargeting {
         return entity instanceof DarkmatterBeetle;
     }
 
-    public static boolean areAllied(Entity first, Entity second) {
+    public static boolean areAllied(@Nullable Entity first, @Nullable Entity second) {
         if (first == null || second == null) return false;
         if (first == second
                 || COMBAT.areAllied(first, second)

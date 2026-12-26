@@ -1052,12 +1052,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
@@ -1102,7 +1102,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
     }
 
-    private Entity requireMovableEntity(Object value) {
+    private Entity requireMovableEntity(@Nullable Object value) {
         if (!(value instanceof Entity entity) || !sameUsableLevel(entity)) {
             throw new IllegalArgumentException("Entity target is invalid");
         }

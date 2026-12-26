@@ -269,14 +269,14 @@ public final class EntityDeathRuntime {
         private final DamageSource source;
         private final @Nullable LivingEntity credit;
         private final Component message;
-        private final Attempt previous;
+        private final @Nullable Attempt previous;
         private boolean accepted;
         private boolean simulating;
         private boolean lootStarted;
         private boolean skillKillSent;
         private boolean playerGameEvent;
 
-        private Attempt(LivingEntity target, DamageSource source, Attempt previous) {
+        private Attempt(LivingEntity target, DamageSource source, @Nullable Attempt previous) {
             this.target = target;
             this.source = source;
             this.credit = target.getKillCredit();

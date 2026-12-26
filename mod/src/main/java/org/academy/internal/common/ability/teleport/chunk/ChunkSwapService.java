@@ -527,7 +527,7 @@ public final class ChunkSwapService {
     }
 
     private static void commitStructureTeleport(ServerPlayer player, ChunkLeapPackets.EntityTeleportPacket packet,
-                                                ServerLevel level, BlockPos target, StructurePose structureRotation) {
+                                                ServerLevel level, BlockPos target, @Nullable StructurePose structureRotation) {
         if (player.isRemoved() || player.hasDisconnected()) return;
         if (packet.structure() != null) {
             var advertised = ChunkMapViewService.advertisedStructure(player, packet.structure());
@@ -553,7 +553,7 @@ public final class ChunkSwapService {
     }
 
     private static boolean teleportStructure(ServerPlayer player, ProgramStructureReference target,
-                                             Vec3 destinationCenter, StructurePose rotation) {
+                                             Vec3 destinationCenter, @Nullable StructurePose rotation) {
         if (!target.reference().dimension().equals(player.level().dimension().identifier())) return false;
         var request = new StructureTeleports.Request(target.reference(), target.runtimeId(), destinationCenter,
                 rotation);

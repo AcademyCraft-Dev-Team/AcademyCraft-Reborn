@@ -57,7 +57,7 @@ public final class VectorCombatEffects {
         @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume);
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorCombatEffects already initialized");

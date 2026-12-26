@@ -9,6 +9,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
@@ -51,7 +52,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
         return types.get(id);
     }
 

@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,7 @@ public final class LocationTeleportData extends SkillData {
     public static final Identifier ID = AcademyCraft.academy("location_teleport_data");
 
     @SerializedName("marks")
-    private List<Mark> marks = new ArrayList<>();
+    private @Nullable List<Mark> marks = new ArrayList<>();
     private transient long marksRevision;
 
     @SerializedName("selectedMarkIndex")

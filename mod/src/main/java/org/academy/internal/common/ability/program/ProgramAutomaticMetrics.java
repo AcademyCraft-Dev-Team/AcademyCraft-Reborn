@@ -149,12 +149,12 @@ final class ProgramAutomaticMetrics {
     }
 
     static final class Scope implements AutoCloseable {
-        private final Stage stage;
+        private final @Nullable Stage stage;
         private final boolean recording, profiling, restoreContext, previousContext;
         private final long wall, cpuStart, allocationStart;
         private boolean closed;
 
-        private Scope(Stage stage, boolean recording, boolean profiling, boolean restoreContext, boolean previousContext) {
+        private Scope(@Nullable Stage stage, boolean recording, boolean profiling, boolean restoreContext, boolean previousContext) {
             this.stage = stage; this.recording = recording; this.profiling = profiling;
             this.restoreContext = restoreContext; this.previousContext = previousContext;
             cpuStart = recording ? cpuNow() : -1;

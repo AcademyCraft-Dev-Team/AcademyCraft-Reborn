@@ -414,7 +414,7 @@ public final class RelaySatelliteTrailVfxClient {
         private final ActiveEffect coreFire;
         private final ActiveEffect plumeFire;
         private final ActiveEffect engineSmoke;
-        private final Vector3f padOrigin;
+        private final @Nullable Vector3f padOrigin;
         private final SmokeParams smokeParams = new SmokeParams();
         private int steamPulseTicks;
         private int ageTicks;

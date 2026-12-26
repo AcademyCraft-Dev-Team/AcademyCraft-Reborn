@@ -118,7 +118,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private DarkmatterShape selectedShape = DarkmatterShape.TOOL;
     private int alphaPercent = 50;
     private LinearLayoutWidget modifierContent;
-    private ScrollPanelWidget modifierScroll;
+    private @Nullable ScrollPanelWidget modifierScroll;
     private double lastModifierMouseX = Double.NaN;
     private double lastModifierMouseY = Double.NaN;
     private TextWidget alphaLabel;
@@ -128,13 +128,13 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private TextWidget costLabel;
     private TextWidget parametersLabel;
     private TextWidget selectionLabel;
-    private TextWidget statusLabel;
+    private @Nullable TextWidget statusLabel;
     private TextWidget blockTemplateLabel;
     private TextWidget blockEffectLabel;
     private TextInputWidget hardnessInput;
     private TextInputWidget resistanceInput;
-    private DarkmatterBatchSelector batchSelector;
-    private ButtonWidget createButton;
+    private @Nullable DarkmatterBatchSelector batchSelector;
+    private @Nullable ButtonWidget createButton;
     private float blockHardness = DarkmatterBlockProfile.DEFAULT.hardness();
     private float blockResistance = DarkmatterBlockProfile.DEFAULT.explosionResistance();
     private boolean blockGravity = DarkmatterBlockProfile.DEFAULT.gravity();

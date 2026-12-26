@@ -125,8 +125,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private int workQueryTicks;
     private Set<UUID> queriedSelection = Set.of();
     private Rect workPanel;
-    private TextInputWidget workFilter;
-    private final TextInputWidget[] workCoordinates = new TextInputWidget[6];
+    private @Nullable TextInputWidget workFilter;
+    private final @Nullable TextInputWidget[] workCoordinates = new TextInputWidget[6];
     private boolean editingVertices;
     private boolean fillingCoordinates;
     private WorkSettings.MiningReach workReach = WorkSettings.MiningReach.ADAPTIVE;
@@ -867,7 +867,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private static String check(boolean value) { return value ? "[x] " : "[ ] "; }
-    private static String positionText(BlockPos pos) { return pos == null ? " —" : " " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ(); }
+    private static String positionText(@Nullable BlockPos pos) { return pos == null ? " —" : " " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ(); }
 
     private void renderWorkPanel(ProgramUiGraphics graphics, int mouseX, int mouseY) {
         graphics.fill(workPanel.x, workPanel.y, workPanel.right(), workPanel.bottom(), PANEL);

@@ -572,7 +572,7 @@ public final class PrecisionOperationManager {
     }
 
     private static final class CachedPrograms {
-        private final CompiledProgram[] programs = new CompiledProgram[SLOT_COUNT];
+        private final @Nullable CompiledProgram[] programs = new CompiledProgram[SLOT_COUNT];
         private long revision = Long.MIN_VALUE;
     }
 

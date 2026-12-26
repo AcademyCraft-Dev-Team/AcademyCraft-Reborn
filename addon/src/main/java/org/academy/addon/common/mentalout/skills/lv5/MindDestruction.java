@@ -485,7 +485,7 @@ public final class MindDestruction extends Skill {
         private long nextVisualTick;
         private int pulsesRemaining;
         private final int stacks;
-        private final ControlHandle stupor;
+        private final @Nullable ControlHandle stupor;
         private @Nullable ReactionSlowdown reaction;
 
         private ActiveEffect(
@@ -494,7 +494,7 @@ public final class MindDestruction extends Skill {
                 long expiresAt,
                 long nextDamageTick,
                 int pulsesRemaining,
-                ControlHandle stupor,
+                @Nullable ControlHandle stupor,
                 int stacks
         ) {
             this.key = key;

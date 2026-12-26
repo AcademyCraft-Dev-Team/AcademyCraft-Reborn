@@ -23,7 +23,7 @@ public abstract class MixinServerGamePacketListenerTemporal {
     private int academy$lastTemporalCorrection = -20;
 
     @Unique
-    private static TemporalRuntime.PlayerSimulationHook academy$playerSimulationHook;
+    private static TemporalRuntime.@Nullable PlayerSimulationHook academy$playerSimulationHook;
 
     private static final String ENSURE_MAIN_THREAD =
             "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";

@@ -24,7 +24,7 @@ final class VectorHealthFieldIndex {
     private record MethodKey(String owner, String name, String descriptor) {}
     private record Candidate(String owner, MethodNode method) {}
     private record ClassMethods(List<Candidate> deathCandidates, List<Candidate> queries) {}
-    private record Analysis(DeathControlFlow flow, Frame<SourceValue>[] frames) {}
+    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {}
     private record OriginVisit(AbstractInsnNode instruction, int direction) {}
     private final Map<String, List<String>> parents = new HashMap<>();
     private final Map<MethodKey, Map<FieldKey, Integer>> readers = new HashMap<>();
@@ -233,7 +233,7 @@ final class VectorHealthFieldIndex {
         return parents.getOrDefault(type, List.of()).stream().anyMatch(parent -> entityType(parent, visited));
     }
 
-    private void collectOrigins(SourceValue value, int direction, MethodNode method, Frame<SourceValue>[] frames,
+    private void collectOrigins(SourceValue value, int direction, MethodNode method, @Nullable Frame<SourceValue>[] frames,
                                 Set<OriginVisit> visited, Map<FieldKey, Integer> result) {
         for (var source : value.insns) {
             if (!visited.add(new OriginVisit(source, direction))) continue;
@@ -305,7 +305,7 @@ final class VectorHealthFieldIndex {
         fields.merge(field, direction, (previous, next) -> previous.equals(next) ? previous : 0);
     }
 
-    private static @Nullable FieldKey parameter(VarInsnNode variable, MethodNode method, Frame<SourceValue>[] frames) {
+    private static @Nullable FieldKey parameter(VarInsnNode variable, MethodNode method, @Nullable Frame<SourceValue>[] frames) {
         if (variable.getOpcode() < Opcodes.ILOAD || variable.getOpcode() > Opcodes.ALOAD
                 || !frames[method.instructions.indexOf(variable)].getLocal(variable.var).insns.isEmpty()) return null;
         return argument(method, variable.var);
@@ -323,7 +323,7 @@ final class VectorHealthFieldIndex {
         return null;
     }
 
-    private void collectCondition(SourceValue value, int direction, MethodNode method, Frame<SourceValue>[] frames,
+    private void collectCondition(SourceValue value, int direction, MethodNode method, @Nullable Frame<SourceValue>[] frames,
                                   Map<FieldKey, Integer> policies) {
         for (var source : value.insns) {
             if (source.getOpcode() >= Opcodes.LCMP && source.getOpcode() <= Opcodes.DCMPG) {
@@ -334,7 +334,7 @@ final class VectorHealthFieldIndex {
         }
     }
 
-    private static List<SourceValue> inputs(AbstractInsnNode source, MethodNode method, Frame<SourceValue>[] frames) {
+    private static List<SourceValue> inputs(AbstractInsnNode source, MethodNode method, @Nullable Frame<SourceValue>[] frames) {
         var frame = frames[method.instructions.indexOf(source)];
         if (frame == null) return List.of();
         if (source instanceof IincInsnNode increment) return List.of(frame.getLocal(increment.var));

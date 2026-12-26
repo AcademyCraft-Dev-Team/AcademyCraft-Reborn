@@ -84,7 +84,7 @@ public final class VectorEnvironmentalFeedbackController {
 
     static Optional<EnvironmentalFeedbackOrigin> originFromSource(
             AABB defenderBounds,
-            Vec3 sourcePosition,
+            @Nullable Vec3 sourcePosition,
             boolean downwardFallback
     ) {
         if (defenderBounds == null || !isFinite(sourcePosition)) return Optional.empty();
@@ -230,7 +230,7 @@ public final class VectorEnvironmentalFeedbackController {
         return Double.isFinite(distance) ? center.add(direction.scale(distance)) : center;
     }
 
-    private static boolean isFinite(Vec3 value) {
+    private static boolean isFinite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

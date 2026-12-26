@@ -655,7 +655,7 @@ public final class AreaTeleportStart {
         }
     }
 
-    private record Cell(BlockState state, CompoundTag tag) {
+    private record Cell(BlockState state, @Nullable CompoundTag tag) {
     }
 
     private record ScheduledTickSnapshot<T>(

@@ -982,7 +982,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     private static boolean isHostileTo(
             LivingEntity entity,
             LivingEntity target,
-            Object damageAttacker
+            @Nullable Object damageAttacker
     ) {
         return entity != target
                 && !ServerAddonHooks.areAllied(entity, target)

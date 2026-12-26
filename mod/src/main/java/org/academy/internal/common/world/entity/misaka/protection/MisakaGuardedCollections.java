@@ -107,7 +107,7 @@ public final class MisakaGuardedCollections {
             this.protectValue = protectValue;
         }
 
-        @Override public V get(Object key) { return source.get(key); }
+        @Override public @Nullable V get(Object key) { return source.get(key); }
         @Override public boolean containsKey(Object key) { return source.containsKey(key); }
         @Override public int size() { return source.size(); }
 
@@ -116,7 +116,7 @@ public final class MisakaGuardedCollections {
             return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, protectValue.apply(value));
         }
 
-        @Override public V computeIfAbsent(K key, Function<? super K, ? extends V> factory) {
+        @Override public @Nullable V computeIfAbsent(K key, Function<? super K, ? extends V> factory) {
             Objects.requireNonNull(factory);
             V value = get(key);
             if (value == null) {
@@ -159,7 +159,7 @@ public final class MisakaGuardedCollections {
                             removable = true;
                             K key = current;
                             return new SimpleEntry<>(key, source.get(key)) {
-                                @Override public V setValue(V value) {
+                                @Override public @Nullable V setValue(V value) {
                                     V old = GuardedMap.this.put(key, value);
                                     super.setValue(source.get(key));
                                     return old;
@@ -190,11 +190,11 @@ public final class MisakaGuardedCollections {
             defaultReturnValue(source.defaultReturnValue());
         }
 
-        @Override public V get(int key) { return source.get(key); }
+        @Override public @Nullable V get(int key) { return source.get(key); }
         @Override public boolean containsKey(int key) { return source.containsKey(key); }
         @Override public int size() { return source.size(); }
 
-        @Override public V put(int key, V value) {
+        @Override public @Nullable V put(int key, V value) {
             V old = source.get(key);
             if (old != null && old != value && !mayRemove.test(old)) return old;
             int size = source.size();
@@ -203,7 +203,7 @@ public final class MisakaGuardedCollections {
             return previous;
         }
 
-        @Override public V remove(int key) {
+        @Override public @Nullable V remove(int key) {
             V old = source.get(key);
             if (old != null && !mayRemove.test(old)) return defaultReturnValue();
             int size = source.size();
@@ -242,7 +242,7 @@ public final class MisakaGuardedCollections {
                             removable = true;
                             int key = current;
                             return new BasicEntry<>(key, source.get(key)) {
-                                @Override public V setValue(V replacement) {
+                                @Override public @Nullable V setValue(V replacement) {
                                     V old = GuardedInts.this.put(key, replacement);
                                     this.value = source.get(key);
                                     return old;
@@ -341,14 +341,14 @@ public final class MisakaGuardedCollections {
             this.mayRemove = mayRemove;
             defaultReturnValue(source.defaultReturnValue());
         }
-        @Override public V get(long key) { return source.get(key); }
+        @Override public @Nullable V get(long key) { return source.get(key); }
         @Override public boolean containsKey(long key) { return source.containsKey(key); }
         @Override public int size() { return source.size(); }
-        @Override public V put(long key, V value) {
+        @Override public @Nullable V put(long key, V value) {
             V old = source.get(key);
             return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, value);
         }
-        @Override public V remove(long key) {
+        @Override public @Nullable V remove(long key) {
             V old = source.get(key);
             return old != null && !mayRemove.test(old) ? defaultReturnValue() : source.remove(key);
         }
@@ -373,7 +373,7 @@ public final class MisakaGuardedCollections {
                             removable = true;
                             long key = current;
                             return new BasicEntry<>(key, source.get(key)) {
-                                @Override public V setValue(V replacement) {
+                                @Override public @Nullable V setValue(V replacement) {
                                     V old = GuardedLongs.this.put(key, replacement);
                                     this.value = source.get(key);
                                     return old;

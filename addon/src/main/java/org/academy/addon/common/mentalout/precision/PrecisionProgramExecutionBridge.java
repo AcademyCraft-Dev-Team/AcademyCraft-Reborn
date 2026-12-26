@@ -58,8 +58,8 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            Invocation invocation,
-            LongSupplier worldGameTime
+            @Nullable Invocation invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         var execution = prepareNative(
                 program,
@@ -79,8 +79,8 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            Invocation invocation,
-            LongSupplier worldGameTime
+            @Nullable Invocation invocation,
+            @Nullable LongSupplier worldGameTime
     ) {
         var environment = new NativeEnvironment(runtimeView, targetResolver, nodeHandler);
         return new NativeExecution(
@@ -561,12 +561,12 @@ final class PrecisionProgramExecutionBridge {
             }
 
             @Override
-            public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
                 return targetResolver.positionOf(entityReference);
             }
 
             @Override
-            public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
                 return targetResolver.lookDirectionOf(entityReference);
             }
 
@@ -636,12 +636,12 @@ final class PrecisionProgramExecutionBridge {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return targetResolver.positionOf(entityReference);
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return targetResolver.lookDirectionOf(entityReference);
         }
 
@@ -695,12 +695,12 @@ final class PrecisionProgramExecutionBridge {
         INSTANCE;
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 

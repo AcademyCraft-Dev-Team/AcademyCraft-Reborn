@@ -388,7 +388,7 @@ public final class HealthDamageObservations {
         boolean bypassAbsorption, published, enforced, formulaFinal, deathCompleted;
         boolean lifecycleCompleted, feedbackCompleted, notifyTaken, finishing;
         boolean deferredDeath, deathDeclared, skillKillDeclared;
-        DamageContainer completion;
+        @Nullable DamageContainer completion;
         @Nullable LivingDamageIntentEvent event;
         @Nullable LethalReceipt lethal;
         Intent(float health, float absorption, float damage, boolean bypassAbsorption, boolean vectorProtected) {
@@ -472,7 +472,7 @@ public final class HealthDamageObservations {
         boolean admitsIntent();
     }
 
-    private static volatile Provider provider;
+    private static volatile @Nullable Provider provider;
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("Damage observations already initialized");

@@ -172,12 +172,12 @@ public final class ZeroDimensionTransferServer {
         }
     }
 
-    public static SpatialTransferOperations.Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
+    public static SpatialTransferOperations.@Nullable Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
                                                                      BooleanSupplier active, float costMultiplier) {
         return prepareAuthorized(player, request, active, costMultiplier, true);
     }
 
-    public static SpatialTransferOperations.Handle prepareProgram(ServerPlayer player, SpatialTransferOperations.Request request,
+    public static SpatialTransferOperations.@Nullable Handle prepareProgram(ServerPlayer player, SpatialTransferOperations.Request request,
                                                                   BooleanSupplier active, float costMultiplier) {
         return prepareAuthorized(player, request, active, costMultiplier, false);
     }

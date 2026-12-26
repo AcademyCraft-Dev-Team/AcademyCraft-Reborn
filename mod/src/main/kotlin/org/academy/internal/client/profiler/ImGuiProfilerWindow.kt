@@ -250,9 +250,10 @@ object ImGuiProfilerWindow {
             ImGui.endTable()
         }
 
+        val slice = zones.sliceAt(zonePath) ?: return
         ImGui.text(
             "Thread total: %.2f ms   Path total: %.2f ms".format(
-                zones.rootTotalNs / 1e6, zones.sliceAt(zonePath).totalNs() / 1e6
+                zones.rootTotalNs / 1e6, slice.totalNs() / 1e6
             )
         )
     }

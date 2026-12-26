@@ -103,7 +103,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
 
     @Override public boolean permits(Vec3 point) { return valid() && allowed(point); }
 
-    @Override public <T> T within(Supplier<T> operation) {
+    @Override public <T extends @Nullable Object> T within(Supplier<T> operation) {
         if (!valid()) throw ProgramProjection.unavailable();
         return ScopedValue.where(ACTIVE, this).call(operation::get);
     }

@@ -229,7 +229,7 @@ public final class AreaTeleportSelect extends Skill {
             MisakaNetworkServer.send(player, new SyncPacket(previews));
         }
 
-        private static void addRegion(List<Preview> previews, AreaTeleportState.Region region, int color) {
+        private static void addRegion(List<Preview> previews, AreaTeleportState.@Nullable Region region, int color) {
             if (region != null) previews.add(new Preview(region.dimension().identifier().toString(),
                     region.min(), region.max(), color));
         }

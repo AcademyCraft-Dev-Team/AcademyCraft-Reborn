@@ -1686,7 +1686,7 @@ public final class VectorStructureService {
         return null;
     }
 
-    private static AABB union(List<AABB> boxes) {
+    private static @Nullable AABB union(List<AABB> boxes) {
         AABB result = null;
         for (var box : boxes) result = result == null ? box : result.minmax(box);
         return result;
@@ -1822,7 +1822,7 @@ public final class VectorStructureService {
         return ordered.stream().filter(retained::contains).toList();
     }
 
-    static AABB regionBounds(List<BlockPos> positions, int lift, double minimumY, double maximumY, AABB limits) {
+    static @Nullable AABB regionBounds(List<BlockPos> positions, int lift, double minimumY, double maximumY, AABB limits) {
         return regionBounds(positions, lift, 0.0, minimumY, maximumY, limits);
     }
 

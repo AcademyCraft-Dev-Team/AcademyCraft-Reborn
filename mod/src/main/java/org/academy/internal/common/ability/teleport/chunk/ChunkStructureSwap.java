@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportStructures
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.teleport.LiveStructureTeleport;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -77,7 +78,7 @@ final class ChunkStructureSwap {
         return Map.copyOf(result);
     }
 
-    static void move(ServerLevel host, ServerPlayer actor, List<StructureTeleports.Request> moves,
+    static void move(ServerLevel host, @Nullable ServerPlayer actor, List<StructureTeleports.Request> moves,
                      Map<StructureRef, LiveStructureTeleport.CarriedTerrain> terrain) {
         if (moves.isEmpty()) return;
         if (actor == null || actor.level() != host) throw new IllegalArgumentException("Physical structure chunk actor unavailable");

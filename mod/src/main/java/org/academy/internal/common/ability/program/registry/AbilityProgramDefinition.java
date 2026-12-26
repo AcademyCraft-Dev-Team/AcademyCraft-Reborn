@@ -13,6 +13,7 @@ import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -123,7 +124,7 @@ public final class AbilityProgramDefinition {
         executors = ProgramExecutorLookup.firstOf(Map.copyOf(factorExecutors)::get, originalExecutors);
     }
 
-    private static boolean hasEditorType(ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
+    private static boolean hasEditorType(@Nullable ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
         if (editor instanceof ProgramGroupAction<?> group) return hasEditorType(group.original(), declared);
         return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
     }

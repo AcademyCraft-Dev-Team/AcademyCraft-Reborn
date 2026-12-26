@@ -45,7 +45,7 @@ final class TemporalLifecycle {
         return binding != null && binding.actual == entity.getId() ? binding.recorded : entity.getId();
     }
 
-    boolean pending(UUID id) {
+    boolean pending(@Nullable UUID id) {
         var death = deaths.get(id);
         return death != null && !immune(death.actor);
     }

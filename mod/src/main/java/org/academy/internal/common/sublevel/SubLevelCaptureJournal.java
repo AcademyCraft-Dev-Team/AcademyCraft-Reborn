@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
@@ -25,7 +26,7 @@ public final class SubLevelCaptureJournal {
     private SubLevelCaptureJournal() {
     }
 
-    public record Source(BlockPos position, BlockState state, CompoundTag tag) {
+    public record Source(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
     }
 
     public static StructureTransactionJournal.Record begin(StructureTransactionJournal journal,

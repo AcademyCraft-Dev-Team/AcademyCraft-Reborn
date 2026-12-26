@@ -123,7 +123,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     @Override
-    public SpatialTransferOperations.Handle prepareTransfer(boolean blocks, ProgramWorldPosition source,
+    public SpatialTransferOperations.@Nullable Handle prepareTransfer(boolean blocks, ProgramWorldPosition source,
             ProgramWorldPosition destination, @Nullable Object entityReference,
             @Nullable ProgramWorldPosition secondCorner,
             MeltdownerProgramNodeCatalog.TransferConfiguration configuration, BooleanSupplier active) {
@@ -345,12 +345,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 

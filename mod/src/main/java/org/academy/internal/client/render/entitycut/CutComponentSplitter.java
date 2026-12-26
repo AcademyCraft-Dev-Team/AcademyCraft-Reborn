@@ -126,7 +126,7 @@ final class CutComponentSplitter {
         }
     }
 
-    private static boolean isOpposingCoplanarSheet(Group group, long reverseEdge, Vec3 incomingNormal) {
+    private static boolean isOpposingCoplanarSheet(Group group, long reverseEdge, @Nullable Vec3 incomingNormal) {
         if (incomingNormal == null) return false;
         var existingNormal = group.openEdgeNormals.get(reverseEdge);
         return existingNormal != null && existingNormal.dot(incomingNormal) < -0.999;
@@ -220,7 +220,7 @@ final class CutComponentSplitter {
     }
 
     private static void applyEdge(Group group, long directed, long reverse, long undirected,
-                                  Vec3 normal, Map<Long, Deque<Group>> index) {
+                                  @Nullable Vec3 normal, Map<Long, Deque<Group>> index) {
         if (group.openHalfEdges.remove(reverse)) {
             group.openEdgeNormals.remove(reverse);
             removeOpenEdge(index, reverse, group);

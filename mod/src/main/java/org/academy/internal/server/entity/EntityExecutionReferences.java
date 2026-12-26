@@ -135,6 +135,6 @@ final class EntityExecutionReferences {
                 || type == Boolean.class || type == Character.class;
     }
 
-    private record Node(Object value, int depth) {
+    private record Node(@Nullable Object value, int depth) {
     }
 }

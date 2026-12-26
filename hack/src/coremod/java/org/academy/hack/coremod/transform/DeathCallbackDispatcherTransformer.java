@@ -146,7 +146,7 @@ final class DeathCallbackDispatcherTransformer {
         return call.getOpcode() == INVOKEVIRTUAL || call.getOpcode() == INVOKEINTERFACE;
     }
 
-    private static @Nullable AbstractInsnNode nextCode(AbstractInsnNode node) {
+    private static @Nullable AbstractInsnNode nextCode(@Nullable AbstractInsnNode node) {
         return node == null ? null : codeAtOrAfter(node.getNext());
     }
 
@@ -155,18 +155,18 @@ final class DeathCallbackDispatcherTransformer {
         return node;
     }
 
-    private static @Nullable AbstractInsnNode previousCode(AbstractInsnNode node) {
+    private static @Nullable AbstractInsnNode previousCode(@Nullable AbstractInsnNode node) {
         if (node == null) return null;
         var previous = node.getPrevious();
         while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
         return previous;
     }
 
-    private static boolean loads(AbstractInsnNode node, int slot) {
+    private static boolean loads(@Nullable AbstractInsnNode node, int slot) {
         return node instanceof VarInsnNode load && load.getOpcode() == ALOAD && load.var == slot;
     }
 
-    private static int opcode(AbstractInsnNode node) {
+    private static int opcode(@Nullable AbstractInsnNode node) {
         return node == null ? -1 : node.getOpcode();
     }
 

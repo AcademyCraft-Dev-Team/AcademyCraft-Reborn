@@ -995,7 +995,7 @@ public final class ChunkLeapScreen extends UiScreen {
         private final ChunkMapSelection.@Nullable SourceGesture sourceEdit;
         private final int limit;
         private ChunkMapSelection.@Nullable Candidate candidate;
-        private ChunkPos endpoint;
+        private @Nullable ChunkPos endpoint;
         private boolean dragged;
 
         private BlockGesture(ChunkMapSelection.Source original, ResourceKey<Level> dimension, ChunkPos anchor,

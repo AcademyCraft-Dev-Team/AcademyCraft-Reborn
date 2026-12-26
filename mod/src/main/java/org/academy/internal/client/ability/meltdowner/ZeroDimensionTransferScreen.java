@@ -420,7 +420,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private static String number(double value) { return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value); }
     private static Component text(String key, Object... args) { return Component.translatable("screen.academy.zero_transfer." + key, args); }
     private static Component name(String key, Enum<?> value) { return text(key + "." + value.name().toLowerCase(Locale.ROOT)); }
-    private static String coordinate(Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
+    private static String coordinate(@Nullable Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
 
     private int cell(int columns) { return Math.max(12, (contentWidth - 16) / columns); }
     private int x(int column, int columns) { return contentLeft + column * cell(columns); }

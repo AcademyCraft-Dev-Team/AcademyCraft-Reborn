@@ -14,6 +14,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ProgramEffect;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.PrecisionTarget;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +28,7 @@ public final class ExtensionProgramEffects {
     }
 
     static ProgramActionTransaction.Undo track(ServerPlayer player, List<LivingEntity> targets, ProgramEffect effect,
-                                                ServerProgramScheduler.SessionKey key,
+                                                ServerProgramScheduler.@Nullable SessionKey key,
                                                 Identifier category, Skill skill, List<PrecisionTarget> bindings) {
         var lease = new Lease(player, targets, effect, player.level().dimension().identifier(),
                 player.level().getGameTime() + effect.lifetimeTicks(), key, category, skill, bindings);
@@ -79,11 +80,11 @@ public final class ExtensionProgramEffects {
         private final Skill skill;
         private final Identifier dimension;
         private final long until;
-        private final ServerProgramScheduler.SessionKey key;
+        private final ServerProgramScheduler.@Nullable SessionKey key;
         private boolean closed;
 
         private Lease(ServerPlayer player, List<LivingEntity> targets, ProgramEffect effect,
-                      Identifier dimension, long until, ServerProgramScheduler.SessionKey key,
+                      Identifier dimension, long until, ServerProgramScheduler.@Nullable SessionKey key,
                       Identifier category, Skill skill, List<PrecisionTarget> bindings) {
             this.bindings = bindings;
             this.player = player;

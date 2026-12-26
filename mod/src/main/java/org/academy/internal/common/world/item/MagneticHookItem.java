@@ -21,6 +21,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import org.academy.internal.common.world.entity.projectile.MagneticHook;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -155,7 +156,7 @@ public final class MagneticHookItem extends Item {
                 .filter(hook -> hook.isAttachedTo(target)).findFirst().orElse(null));
     }
 
-    private static boolean recall(ServerPlayer player, MagneticHook hook) {
+    private static boolean recall(ServerPlayer player, @Nullable MagneticHook hook) {
         if (hook == null || hook.isRemoved()) return false;
         hook.discard();
         SoundEvents.CHAIN.placeSound().ifPresent(event -> player.level().playSound(null, player.blockPosition(), event.value(),

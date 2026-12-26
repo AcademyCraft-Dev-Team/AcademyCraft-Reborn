@@ -20,6 +20,7 @@ import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.physics.FragmentBody;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -100,7 +101,7 @@ final class BeamFracture {
         return spawned < 8;
     }
 
-    private static boolean supported(RenderType material) {
+    private static boolean supported(@Nullable RenderType material) {
         if (material == null || material.primitiveTopology() != PrimitiveTopology.QUADS
                 && material.primitiveTopology() != PrimitiveTopology.TRIANGLES) return false;
         return material.format().getElements().stream().allMatch(e -> {

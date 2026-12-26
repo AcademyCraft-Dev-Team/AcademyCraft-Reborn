@@ -122,7 +122,7 @@ public final class TemporalClientRuntime {
                 & (1 << TemporalPauseSource.ACADEMY_PAUSE.ordinal())) != 0;
     }
 
-    public static boolean isExternallyImmune(Entity entity) {
+    public static boolean isExternallyImmune(@Nullable Entity entity) {
         return TemporalPlayerImmunity.isAutomatic(entity)
                 || entity != null && (immunityMasks.getOrDefault(entity.getUUID(), 0)
                         & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;

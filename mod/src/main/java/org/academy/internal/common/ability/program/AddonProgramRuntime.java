@@ -239,7 +239,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
 
     @Override
     public Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
-                      Handlers executors, Frame frame, ProgramActionTransaction transaction, Invocation invocation) {
+                      Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation) {
         return ServerProgramExecution.execute(program, player, category, fuelPerTick, lookup(executors),
                 (ProgramExecutionFrame) frame, transaction, (ProgramInvocationContext) invocation);
     }

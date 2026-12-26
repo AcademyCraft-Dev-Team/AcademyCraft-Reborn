@@ -1039,7 +1039,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     member.geometry.sourceRevision(), geometryEpoch);
         }
 
-        private NativeStructurePhysicsAttachment attachment(Member member, StructureMotionState motion) {
+        private NativeStructurePhysicsAttachment attachment(Member member, @Nullable StructureMotionState motion) {
             var saved = motion == null ? null : new NativeStructurePhysicsAttachment.Motion(
                     motion.linearVelocity(), motion.angularVelocity(), motion.localCenterOfMass(), motion.sleeping(),
                     NativeStructurePhysicsGeometryDigest.of(member.geometry.boxes()));
@@ -1148,7 +1148,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
     private static final class Member {
         private final StructureRef reference;
         private @Nullable StructureHandle handle;
-        private NativeStructurePhysicsGeometry.Snapshot geometry;
+        private NativeStructurePhysicsGeometry.@Nullable Snapshot geometry;
 
         private final List<NativePhysicsBody> bodies = new ArrayList<>();
         private @Nullable StructureMotionState published;
@@ -1158,7 +1158,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         private boolean restoring;
         private NativeStructurePhysicsAttachment.@Nullable Motion restoreMotion;
         private Member(StructureHandle handle) { reference = handle.reference(); this.handle = handle; }
-        private Member(StructureRef reference, StructureHandle handle, NativeStructurePhysicsAttachment.Motion motion) {
+        private Member(StructureRef reference, @Nullable StructureHandle handle, NativeStructurePhysicsAttachment.@Nullable Motion motion) {
             this.reference = reference;
             this.handle = handle;
             restoreMotion = motion;

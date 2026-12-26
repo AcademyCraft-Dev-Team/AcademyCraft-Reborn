@@ -518,7 +518,7 @@ public final class ProgramFactorSpatialNodes {
                 || EnergyChargeHelper.hasBlockEnergyStorage(level, target.pos());
     }
 
-    private static ProgramFactor entityMetric(ProgramVmContext context, Entity entity, String kind) {
+    private static ProgramFactor entityMetric(ProgramVmContext context, @Nullable Entity entity, String kind) {
         if (entity == null || resolver(context).positionOf(entity).isEmpty()) return ProgramFactor.Empty.INSTANCE;
         if (kind.equals("registry_name")) return new ProgramFactor.Text(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         if (entity instanceof LivingEntity living) {
@@ -723,7 +723,7 @@ public final class ProgramFactorSpatialNodes {
         throw new IllegalStateException("Spatial factor query requires a server player");
     }
 
-    private static Entity entity(ProgramVmContext context, ProgramInputView inputs, String port) {
+    private static @Nullable Entity entity(ProgramVmContext context, ProgramInputView inputs, String port) {
         return entity(context, (ProgramFactor) inputs.requireCompatible(port, FACTOR).value());
     }
 

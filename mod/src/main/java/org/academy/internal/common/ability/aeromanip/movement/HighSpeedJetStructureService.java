@@ -1608,7 +1608,7 @@ public final class HighSpeedJetStructureService {
         return null;
     }
 
-    private static AABB union(List<AABB> boxes) {
+    private static @Nullable AABB union(List<AABB> boxes) {
         AABB result = null;
         for (var box : boxes) result = result == null ? box : result.minmax(box);
         return result;
@@ -1977,7 +1977,7 @@ public final class HighSpeedJetStructureService {
         private final @Nullable LaunchRequest request;
         private final Map<HighSpeedJetNozzle, Integer> previousNozzleTicks;
         private final List<NozzleMount> mounts;
-        private final HighSpeedJetNozzle targetNozzle;
+        private final @Nullable HighSpeedJetNozzle targetNozzle;
         private final int blockCount;
         private final UUID controllerId = UUID.randomUUID();
         private final ProgramOrientationHandoff angularHandoff = new ProgramOrientationHandoff(controllerId);
@@ -2008,7 +2008,7 @@ public final class HighSpeedJetStructureService {
                 @Nullable LaunchRequest request,
                 Map<HighSpeedJetNozzle, Integer> previousNozzleTicks,
                 List<NozzleMount> mounts,
-                HighSpeedJetNozzle targetNozzle,
+                @Nullable HighSpeedJetNozzle targetNozzle,
                 Vec3 launchDirection,
                 int blockCount,
                 @Nullable StructurePhysicsRegion region,

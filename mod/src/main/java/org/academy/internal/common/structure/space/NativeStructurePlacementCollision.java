@@ -269,7 +269,7 @@ public final class NativeStructurePlacementCollision {
 
     private static final class Budget {
         private final Map<ServerLevel, Map<BlockPos, BlockState>> observations = new IdentityHashMap<>();
-        private final Map<ServerLevel, Map<BlockPos, BlockEntity>> blockEntities = new IdentityHashMap<>();
+        private final Map<ServerLevel, Map<BlockPos, @Nullable BlockEntity>> blockEntities = new IdentityHashMap<>();
         private final Map<Entity, AABB> entityBounds = new IdentityHashMap<>();
         private @Nullable ServerLevel entityHost;
         private @Nullable AABB entityQueryBounds;

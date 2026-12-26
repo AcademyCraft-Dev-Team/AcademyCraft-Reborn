@@ -28,5 +28,5 @@ public interface MisakaRelayAccess {
         TESTING_OVERRIDE.set(access);
     }
 
-    boolean grantsAccess(ServerLevel level, BlockPos samplePos, UUID networkId);
+    boolean grantsAccess(@Nullable ServerLevel level, BlockPos samplePos, UUID networkId);
 }

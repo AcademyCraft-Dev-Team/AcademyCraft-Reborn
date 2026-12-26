@@ -186,8 +186,8 @@ public final class LiveStructureTeleport {
         return Result.READY;
     }
 
-    private record Plan(Result result, OrientationBackendAccess access, OrientationBackendAccess.Body body,
-                        StructurePose destination) {
+    private record Plan(Result result, @Nullable OrientationBackendAccess access, OrientationBackendAccess.@Nullable Body body,
+                        @Nullable StructurePose destination) {
         static Plan failure(Result result) { return new Plan(result, null, null, null); }
     }
 

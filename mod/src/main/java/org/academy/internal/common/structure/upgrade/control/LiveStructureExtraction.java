@@ -359,7 +359,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
                                                       int hoverTicks, ExtractionPlanBuilder.Geometry geometry,
                                                       List<BlockPos> excluded, List<AABB> localBoxes,
                                                       StructurePose pose, double retreat,
-                                                      StructureRef controlled) {
+                                                      @Nullable StructureRef controlled) {
         var offset = pose.worldOrigin();
         AABB envelope = null;
         for (var box : localBoxes) {

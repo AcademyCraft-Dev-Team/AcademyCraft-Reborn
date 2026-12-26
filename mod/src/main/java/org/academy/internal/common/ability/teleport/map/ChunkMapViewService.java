@@ -66,7 +66,7 @@ public final class ChunkMapViewService {
 
     private static final class ViewSession {
         private final UUID player;
-        private ResourceKey<Level> dimension;
+        private @Nullable ResourceKey<Level> dimension;
         private @Nullable ChunkLeapRegion region;
         private int epoch;
         private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;

@@ -77,8 +77,8 @@ public interface ProgramRuntime {
         Object caster();
         Optional<Object> lookTarget();
         Optional<ProgramBlockPosition> lookBlockTarget();
-        Optional<ProgramWorldPosition> positionOf(Object entityReference);
-        Optional<ProgramDirection> lookDirectionOf(Object entityReference);
+        Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference);
+        Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);
         List<?> entitiesAround(ProgramWorldPosition center, double radius);
         Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
         Optional<Object> raycastEntity(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
@@ -241,7 +241,7 @@ public interface ProgramRuntime {
                    BiConsumer<SessionKey, Termination> listener);
 
     Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
-                      Handlers executors, Frame frame, ProgramActionTransaction transaction, Invocation invocation);
+                      Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation);
 
     boolean hurt(LivingEntity target, SkillDamageSource original, float amount, float percentage, @Nullable Projection projection, BooleanSupplier ordinary);
 

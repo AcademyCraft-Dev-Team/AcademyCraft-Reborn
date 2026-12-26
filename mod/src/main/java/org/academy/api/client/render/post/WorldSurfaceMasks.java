@@ -60,15 +60,15 @@ public final class WorldSurfaceMasks {
         return Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView();
     }
 
-    public static TextureTarget transparent() {
+    public static @Nullable TextureTarget transparent() {
         return transparent;
     }
 
-    public static TextureTarget entities() {
+    public static @Nullable TextureTarget entities() {
         return entities;
     }
 
-    public static TextureTarget selected() {
+    public static @Nullable TextureTarget selected() {
         return selected;
     }
 
@@ -207,7 +207,7 @@ public final class WorldSurfaceMasks {
     }
 
     private static void releaseTargets() {
-        for (var target : new TextureTarget[]{transparent, entities, selected})
+        for (var target : new @Nullable TextureTarget[]{transparent, entities, selected})
             if (target != null) target.destroyBuffers();
         transparent = entities = selected = null;
     }

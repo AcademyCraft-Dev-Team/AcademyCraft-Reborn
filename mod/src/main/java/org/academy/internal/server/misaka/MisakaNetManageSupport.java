@@ -21,7 +21,7 @@ public final class MisakaNetManageSupport {
     private MisakaNetManageSupport() {
     }
 
-    public static boolean canManage(ServerPlayer player, MisakaSisterRecord record) {
+    public static boolean canManage(ServerPlayer player, @Nullable MisakaSisterRecord record) {
         if (record == null || player == null || record.networkNodePos == null) {
             return false;
         }

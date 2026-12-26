@@ -96,14 +96,14 @@ public final class PrecisionOperation {
         @SerializedName("revision")
         private long revision;
         @SerializedName("slots")
-        private List<PrecisionGraph> slots = new ArrayList<>(List.of(
+        private @Nullable List<PrecisionGraph> slots = new ArrayList<>(List.of(
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY
         ));
         @SerializedName("programBook")
-        private String encodedBook = "";
+        private @Nullable String encodedBook = "";
         private transient @Nullable ProgramBook cachedBook;
 
         public long revision() {

@@ -159,7 +159,7 @@ public final class PvpSetting {
         return ProtectionReason.NONE;
     }
 
-    public static boolean shouldPrevent(Player attacker, LivingEntity target) {
+    public static boolean shouldPrevent(@Nullable Player attacker, LivingEntity target) {
         var reason = protectionReason(attacker, target);
         if (reason == ProtectionReason.NONE) return false;
         if (attacker instanceof ServerPlayer serverPlayer) notifyBlocked(serverPlayer, reason);

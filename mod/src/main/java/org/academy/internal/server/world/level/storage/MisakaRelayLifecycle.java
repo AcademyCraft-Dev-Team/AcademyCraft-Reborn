@@ -116,7 +116,7 @@ final class MisakaRelayLifecycle {
         return true;
     }
 
-    void completeLaunch(MinecraftServer server, UUID satelliteId) {
+    void completeLaunch(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || entry.phase != MisakaRelayEntry.Phase.LAUNCHING) {
             return;
@@ -154,7 +154,7 @@ final class MisakaRelayLifecycle {
         registry.recoveryFedThisTick.remove(entry.satelliteId);
     }
 
-    void beginCrash(MinecraftServer server, UUID satelliteId) {
+    void beginCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || entry.phase == MisakaRelayEntry.Phase.CRASHING) {
             return;
@@ -185,7 +185,7 @@ final class MisakaRelayLifecycle {
         }
     }
 
-    void completeCrash(MinecraftServer server, UUID satelliteId) {
+    void completeCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null) {
             return;
@@ -305,7 +305,7 @@ final class MisakaRelayLifecycle {
         registry.markPersistentDirty();
     }
 
-    @Nullable RelaySatelliteEntity spawnCrashEntity(MinecraftServer server, MisakaRelayEntry entry) {
+    @Nullable RelaySatelliteEntity spawnCrashEntity(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
         if (server == null) {
             return null;
         }
@@ -355,7 +355,7 @@ final class MisakaRelayLifecycle {
         return new Vec3(entry.laserPos.getX() + 0.5, startY, entry.laserPos.getZ() + 0.5);
     }
 
-    static @Nullable RelaySatelliteEntity findEntity(MinecraftServer server, MisakaRelayEntry entry) {
+    static @Nullable RelaySatelliteEntity findEntity(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
         if (server == null || entry.entityUuid == null) {
             return null;
         }

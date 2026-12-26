@@ -48,7 +48,7 @@ final class VectorMixinNeutralizer {
         neutralize(method, MixinInjectorMetadata.direct(method), null);
     }
 
-    static void neutralize(MethodNode method, AnnotationNode injector, @Nullable AbstractInsnNode redirectedOperation) {
+    static void neutralize(MethodNode method, @Nullable AnnotationNode injector, @Nullable AbstractInsnNode redirectedOperation) {
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) return;
         Type result = Type.getReturnType(method.desc);
         Type[] arguments = Type.getArgumentTypes(method.desc);
@@ -108,7 +108,7 @@ final class VectorMixinNeutralizer {
         method.maxStack = 2;
     }
 
-    static @Nullable AbstractInsnNode redirectOperation(ClassNode baseline, MethodNode handler, AnnotationNode injector) {
+    static @Nullable AbstractInsnNode redirectOperation(ClassNode baseline, MethodNode handler, @Nullable AnnotationNode injector) {
         if (injector == null || !injector.desc.equals(MixinInjectorMetadata.REDIRECT)) return null;
         Object value = MixinInjectorMetadata.value(injector, "at");
         if (value instanceof List<?> values && values.size() == 1) value = values.getFirst();

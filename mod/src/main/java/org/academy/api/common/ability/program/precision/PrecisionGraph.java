@@ -3,6 +3,7 @@ package org.academy.api.common.ability.program.precision;
 import org.academy.api.common.entitycontrol.ControlCapability;
 import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -506,7 +507,7 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
             this.outputs = this.outputDefinitions.stream().map(PortDefinition::type).toList();
         }
 
-        public static NodeKind byWireId(int wireId) {
+        public static @Nullable NodeKind byWireId(int wireId) {
             return BY_WIRE_ID.get(wireId);
         }
 

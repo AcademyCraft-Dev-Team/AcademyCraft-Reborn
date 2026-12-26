@@ -216,6 +216,6 @@ public final class SubLevelRestoreService {
         }
     }
 
-    private record Planned(BlockPos position, BlockState state, CompoundTag tag) {
+    private record Planned(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
     }
 }

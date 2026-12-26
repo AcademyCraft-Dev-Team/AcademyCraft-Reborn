@@ -241,7 +241,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             private String targetKey;
             private Vec3 targetPosition;
             private boolean wasControlled;
-            private ControlDestination previousControl;
+            private @Nullable ControlDestination previousControl;
             private @Nullable ProgramProjection activeProjection;
 
             @Override
@@ -915,8 +915,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             ElectromasterProgramNodeCatalog.EnergyTargetType targetType
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private LivingEntity entity;
-            private BlockPos block;
+            private @Nullable LivingEntity entity;
+            private @Nullable BlockPos block;
             private @Nullable ProgramProjection projection;
 
             @Override
@@ -991,12 +991,12 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     }
 
     @Override
-    public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
@@ -1328,7 +1328,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     private static void restoreControlDestination(
             UUID playerId,
-            ControlDestination previous
+            @Nullable ControlDestination previous
     ) {
         if (previous == null) CONTROL_DESTINATIONS.remove(playerId);
         else CONTROL_DESTINATIONS.put(playerId, previous);

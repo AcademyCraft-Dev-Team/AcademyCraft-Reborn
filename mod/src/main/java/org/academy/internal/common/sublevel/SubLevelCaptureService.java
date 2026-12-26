@@ -16,6 +16,7 @@ import org.academy.internal.common.structure.physics.PhysicsQuaternion;
 import org.academy.internal.common.structure.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -191,6 +192,6 @@ public final class SubLevelCaptureService {
         }
     }
 
-    private record Copied(BlockPos position, BlockState state, CompoundTag tag) {
+    private record Copied(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
     }
 }

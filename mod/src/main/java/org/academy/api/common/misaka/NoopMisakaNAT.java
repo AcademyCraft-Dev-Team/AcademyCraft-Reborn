@@ -26,7 +26,7 @@ public final class NoopMisakaNAT implements MisakaNAT {
     }
 
     @Override
-    public UUID resolveNetworkId(ServerLevel level, BlockPos nodePos) {
+    public UUID resolveNetworkId(ServerLevel level, @Nullable BlockPos nodePos) {
 
         return new UUID(0L, nodePos == null ? 0L : nodePos.asLong());
     }

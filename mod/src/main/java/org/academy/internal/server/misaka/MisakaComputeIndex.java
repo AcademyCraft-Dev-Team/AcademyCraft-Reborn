@@ -113,7 +113,7 @@ public final class MisakaComputeIndex extends SavedData {
         topologyDirty = false;
     }
 
-    public UUID resolveNetworkIdCached(ServerLevel level, BlockPos nodePos) {
+    public UUID resolveNetworkIdCached(ServerLevel level, @Nullable BlockPos nodePos) {
         if (nodePos == null) {
             return new UUID(0L, 0L);
         }

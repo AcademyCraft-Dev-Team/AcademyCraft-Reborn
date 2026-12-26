@@ -48,7 +48,7 @@ import java.util.function.Consumer;
 public final class MarkedGridRestoration implements StructureGridRestoration {
     public static final MarkedGridRestoration INSTANCE = new MarkedGridRestoration();
     public static final Identifier POLICY_ID = Identifier.fromNamespaceAndPath("academy", "marked_rest");
-    private static final Map<MinecraftServer, Registry> SERVERS = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, @Nullable Registry> SERVERS = new IdentityHashMap<>();
     private static final Map<MinecraftServer, Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
     private static final int PREVIEW_TICKS = 20;
     private static final int MAX_RECEIPTS = 256;
@@ -344,7 +344,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 && StructureDirectControl.validate(context.host(), context.reference(), context.actor(), controlId) == StructureDirectControl.Status.ACTIVE;
     }
 
-    private static boolean owns(Held held, StructureOperation.Context context) {
+    private static boolean owns(@Nullable Held held, StructureOperation.Context context) {
         return held != null && held.context().host() == context.host() && held.context().reference().equals(context.reference())
                 && held.context().runtimeId().equals(context.runtimeId()) && held.context().actor() == context.actor();
     }

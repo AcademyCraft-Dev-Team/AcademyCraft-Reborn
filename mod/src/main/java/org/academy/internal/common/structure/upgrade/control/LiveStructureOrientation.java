@@ -256,7 +256,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         return body;
     }
 
-    private static @Nullable Entry owned(Registry registry, StructureOperation.Context context, UUID control, UUID operation) {
+    private static @Nullable Entry owned(@Nullable Registry registry, StructureOperation.Context context, UUID control, UUID operation) {
         var entry = registry == null ? null : registry.receipts.get(operation);
         return entry != null && entry.context.equals(context) && entry.binding.controlId().equals(control) ? entry : null;
     }

@@ -282,7 +282,7 @@ public final class SurvivalDefenseRuntime {
         return entity == null ? null : entity.removalReason;
     }
 
-    private static boolean isLifecycleRemoval(Entity.RemovalReason reason) {
+    private static boolean isLifecycleRemoval(Entity.@Nullable RemovalReason reason) {
         return reason == Entity.RemovalReason.CHANGED_DIMENSION
                 || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER
                 || reason == Entity.RemovalReason.UNLOADED_TO_CHUNK;
