@@ -30,6 +30,9 @@ public final class AbilityAttackInput {
 
     public static void observeInput(Minecraft minecraft, InputConstants.Key key, int action) {
         synchronizePlayer(minecraft);
+        if (action == InputConstants.PRESS || action == InputConstants.RELEASE) {
+            TerminalHud.Companion.releaseWorldAction(key);
+        }
         if (action == InputConstants.RELEASE) {
             if (key.equals(heldKey)) heldKey = null;
             return;
@@ -64,7 +67,8 @@ public final class AbilityAttackInput {
     private static boolean allowed(Minecraft minecraft) {
         var player = minecraft.player;
         if (player == null || minecraft.level == null || minecraft.gameMode == null
-                || minecraft.gui.screen() != null || TerminalHud.Companion.isActive() || minecraft.isPaused()
+                || minecraft.gui.screen() != null || TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
+                || minecraft.isPaused()
                 || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || !minecraft.mouseHandler.isMouseGrabbed() || !player.isAlive()
                 || player.isSpectator() || player.isUsingItem()

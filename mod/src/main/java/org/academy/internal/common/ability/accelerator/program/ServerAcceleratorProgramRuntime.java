@@ -246,7 +246,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                                     || ProgramProjection.loaded(level, projectile.blockPosition()) != null
                                             && level.mayInteract(player, projectile.blockPosition()))));
             if (effectiveRadius > localRadius) {
-                ProgramProjectionIndex.distant(player, level, center, localRadius, effectiveRadius, entity -> {
+                ProgramProjectionIndex.distant(player, level, center, localRadius, effectiveRadius, Projectile.class, entity -> {
                     if (entity instanceof Projectile projectile && isIncomingProjectile(player, center, projectile)
                             && ProgramProjection.loaded(level, projectile.blockPosition()) != null
                             && level.mayInteract(player, projectile.blockPosition())) {

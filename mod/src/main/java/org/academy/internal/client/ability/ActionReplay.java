@@ -12,6 +12,7 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.common.CommonHooks;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
@@ -38,8 +39,10 @@ public final class ActionReplay {
                 held = false;
                 return;
             }
-            attack = InputSystem.isPhysicalDown(mc.options.keyAttack) && mc.options.keyAttack.isConflictContextAndModifierActive();
-            use = InputSystem.isPhysicalDown(mc.options.keyUse) && mc.options.keyUse.isConflictContextAndModifierActive();
+            attack = !TerminalHud.Companion.blocksWorldAction(mc.options.keyAttack)
+                    && InputSystem.isPhysicalDown(mc.options.keyAttack) && mc.options.keyAttack.isConflictContextAndModifierActive();
+            use = !TerminalHud.Companion.blocksWorldAction(mc.options.keyUse)
+                    && InputSystem.isPhysicalDown(mc.options.keyUse) && mc.options.keyUse.isConflictContextAndModifierActive();
             pressed = attack && !held;
             held = attack;
             using = mc.player.isUsingItem();
@@ -53,7 +56,8 @@ public final class ActionReplay {
 
     private static boolean allowed(Minecraft mc) {
         return mc.player != null && mc.level != null && mc.gameMode != null && mc.gui.screen() == null
-                && mc.gui.overlay() == null && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed()
+                && mc.gui.overlay() == null && !TerminalHud.Companion.isActive()
+                && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed()
                 && !mc.isPaused() && !mc.player.isHandsBusy() && !mc.player.isSpectator()
                 && !TemporalClientRuntime.worldInputFrozen(mc) && !ClientAddonHooks.blocksWorldInteraction(true)
                 && !NativeStructureMiningClient.isActive() && !SubLevelClientInteraction.isMining();

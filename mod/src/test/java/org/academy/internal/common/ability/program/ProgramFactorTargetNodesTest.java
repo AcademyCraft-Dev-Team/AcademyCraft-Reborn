@@ -8,18 +8,21 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramInputView;
+import org.academy.api.common.ability.program.ProgramNodeStep;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramTextOperations;
 import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +34,55 @@ import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorTargetNodesTest {
+    @Test
+    @SuppressWarnings("unchecked")
+    void groupedOriginsPairInOrderAndBroadcastAcrossTimeSlices() {
+        var id = AeromanipProgramNodeIds.LAMINAR_CUT;
+        var catalog = AbilityProgramDefinitions.require(Identifier.parse("academy:aeromanip")).editorCatalog();
+        var entry = catalog.entry(id);
+        assertNotNull(entry);
+        assertEquals(VECTOR, entry.defaultSchema().input("origin").orElseThrow().type());
+        var config = entry.defaultConfiguration().getAsJsonObject();
+        config.addProperty(ProgramGroupAction.MODE, true);
+        var group = (ProgramGroupAction<Object>) entry.type();
+        var settings = group.configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
+        var schema = group.resolvedSchema(settings);
+        for (var name : List.of("origin", "direction")) {
+            var port = schema.input(name).orElseThrow();
+            assertTrue(canConnect(FACTOR_COLLECTION, port.type()));
+            assertTrue(canConnect(VECTOR, port.type()));
+        }
+        var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), null);
+        context.enterNode(1, id);
+        var origins = new ArrayList<ProgramVector>();
+        var directions = new ArrayList<ProgramVector>();
+        var action = group.wrap((_, _, inputs) -> {
+            origins.add((ProgramVector) inputs.require("origin", VECTOR).value());
+            directions.add((ProgramVector) inputs.require("direction", VECTOR).value());
+            return ProgramNodeStep.next("flow");
+        });
+        var positions = new ArrayList<ProgramFactor>();
+        for (int index = 0; index < 9; index++) {
+            positions.add(new ProgramFactor.Vector(new ProgramVector(index, 5, 0)));
+        }
+        var forward = new ProgramVector(0, 0, 1);
+        var start = new ProgramValue<>(FACTOR, new ProgramFactor.Collection(positions));
+        var shared = new ProgramInputView(Map.of("origin", List.of(start),
+                "direction", List.of(new ProgramValue<>(FACTOR, new ProgramFactor.Vector(forward)))));
+        assertEquals(ProgramNodeStep.Directive.RETRY, action.execute(context, settings, shared).directive());
+        assertEquals(ProgramNodeStep.Directive.CONTINUE, action.execute(context, settings, shared).directive());
+        assertEquals(positions, origins.stream().map(ProgramFactor.Vector::new).toList());
+        assertEquals(java.util.Collections.nCopies(9, forward), directions);
+        var pair = new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(positions.subList(0, 2)));
+        var mismatch = new ProgramInputView(Map.of("origin", List.of(start), "direction", List.of(pair)));
+        assertEquals("origin", assertThrows(ProgramActionFailure.class,
+                () -> action.execute(context, settings, mismatch)).port());
+        assertEquals(9, origins.size());
+        var paired = new ProgramInputView(Map.of("origin", List.of(pair), "direction", List.of(pair)));
+        action.execute(context, settings, paired);
+        assertEquals(origins.subList(9, 11), directions.subList(9, 11));
+    }
+
     @Test
     void spatialSelectionsKeepLegacyDefaultsAndDecodeTheEntityPicker() {
         var types = new HashMap<Identifier, org.academy.api.common.ability.program.ProgramNodeType<?>>();

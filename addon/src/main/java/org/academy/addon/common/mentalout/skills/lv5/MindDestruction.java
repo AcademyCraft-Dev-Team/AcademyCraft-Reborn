@@ -298,13 +298,13 @@ public final class MindDestruction extends Skill {
         }
 
         private static void toggleAreaMode() {
-            if (ClientUtil.hasScreen()) return;
-            areaMode = !areaMode;
+            if (ClientUtil.hasScreen()
+                    || !AbilitySystemClient.canToggleSkill(AddonSkills.MIND_DESTRUCTION.get())) return;
             var player = Minecraft.getInstance().player;
-            if (player != null) {
-                player.sendOverlayMessage(Component.literal(
-                        areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"));
-            }
+            if (player == null) return;
+            areaMode = !areaMode;
+            player.sendOverlayMessage(Component.literal(
+                    areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"));
         }
 
         private static void use() {

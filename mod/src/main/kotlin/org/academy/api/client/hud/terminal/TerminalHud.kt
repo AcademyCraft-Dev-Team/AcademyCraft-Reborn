@@ -11,6 +11,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
+import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.PreeditEvent
@@ -177,8 +178,15 @@ class TerminalHud private constructor() {
 
         val mc = Minecraft.getInstance()
         val w = mc.window
+        heldOnClose.clear()
+        for (mapping in listOf(mc.options.keyAttack, mc.options.keyUse, mc.options.keyPickItem)) {
+            if (!isActive && InputSystem.isPhysicalDown(mapping)) heldOnClose.add(mapping.key)
+            mapping.setDown(false)
+            mapping.clickCount = 0
+        }
         context.reset()
         if (isActive) {
+            mc.gameMode?.stopDestroyBlock()
             ClientUtil.playDownSound()
             val m = mc.mouseHandler
             val width = w.guiScaledWidth
@@ -807,6 +815,14 @@ class TerminalHud private constructor() {
         @Volatile
         var isActive: Boolean = false
             private set
+
+        private val heldOnClose = mutableSetOf<InputConstants.Key>()
+
+        fun blocksWorldAction(mapping: KeyMapping): Boolean = isActive || mapping.key in heldOnClose
+
+        fun releaseWorldAction(key: InputConstants.Key) {
+            heldOnClose.remove(key)
+        }
 
         lateinit var INSTANCE: TerminalHud
 

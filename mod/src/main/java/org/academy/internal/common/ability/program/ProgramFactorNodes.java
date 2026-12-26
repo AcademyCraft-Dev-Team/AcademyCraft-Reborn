@@ -104,7 +104,7 @@ public final class ProgramFactorNodes {
                             requiredInput("true_value", FACTOR), requiredInput("false_value", FACTOR)),
                             output("value", FACTOR)),
                     (context, config, inputs) -> data(factor(inputs,
-                            (Boolean) inputs.require("condition", BOOLEAN).value() ? "true_value" : "false_value"))),
+                            selectedPort((Boolean) inputs.require("condition", BOOLEAN).value())))),
             variable("query/factor_variable", false, false, false),
             variable("query/factor_shared_variable", true, false, false),
             variable("action/factor_variable_set", false, true, false),
@@ -268,6 +268,10 @@ public final class ProgramFactorNodes {
 
     private static ProgramPortDefinition flowOutput(String port) {
         return new ProgramPortDefinition(port, FLOW, false, 1);
+    }
+
+    static String selectedPort(boolean condition) {
+        return condition ? "true_value" : "false_value";
     }
 
     private static ProgramFactor factor(ProgramInputView inputs, String port) {
