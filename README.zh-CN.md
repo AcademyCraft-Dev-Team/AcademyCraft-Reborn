@@ -21,7 +21,7 @@
 
 ### 如何构建？
 
-使用 JDK 25。在御坂网络的 26.4.1 工作区执行 `./gradlew :core:build :core:publishToMavenLocal`，将网络库安装到本地 Maven 仓库。随后回到本项目执行构建。
+使用 JDK 25。Gradle 优先使用本地 Maven 仓库中的御坂网络 26.4.1.0，缺失时使用 `gradle/vendor` 中随项目提供的版本（MisakaNetwork 提交 `4c5b385`）。
 
 ```bash
 ./gradlew :mod:build

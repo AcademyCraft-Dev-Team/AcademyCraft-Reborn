@@ -16,6 +16,12 @@ subprojects {
             }
         }
         maven {
+            url = rootProject.uri("gradle/vendor")
+            content {
+                includeModule("org.academy", "misaka-network")
+            }
+        }
+        maven {
             name = "AC Dev Team's maven"
             setUrl("https://raw.githubusercontent.com/AcademyCraft-Dev-Team/maven-repo/master/")
             content {

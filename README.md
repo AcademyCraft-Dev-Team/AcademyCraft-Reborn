@@ -21,7 +21,7 @@ We recommend IntelliJ IDEA. JetBrains Runtime 25 is required.
 
 ### How to build?
 
-Use JDK 25. In the MisakaNetwork 26.4.1 checkout, run `./gradlew :core:build :core:publishToMavenLocal` to install the network library. Then build AcademyCraft in this checkout.
+Use JDK 25. Gradle uses MisakaNetwork 26.4.1.0 from `gradle/vendor` (MisakaNetwork commit `4c5b385`) unless you have published that version to Maven Local.
 
 ```bash
 ./gradlew :mod:build
