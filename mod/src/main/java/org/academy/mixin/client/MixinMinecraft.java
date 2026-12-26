@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.vanilla.MainLoopEvent;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
@@ -142,7 +143,8 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
+        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyAttack)
+                || TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
                 || ClientAddonHooks.blocksWorldInteraction(true)) {
             NativeStructureMiningClient.abort((Minecraft) (Object) this);
             cir.setReturnValue(false);
@@ -173,7 +175,8 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void startUseItem(CallbackInfo ci) {
-        if (NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
+        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyUse)
+                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
             ci.cancel();
             return;
         }
