@@ -202,13 +202,12 @@ collider's half-extent, so ordinary falling motion gets predictive contacts belo
 the hard-CCD activation threshold. The unbiased contact stabilization pass uses
 eight iterations in worlds containing only inelastic materials to remove residual
 separating velocity on touchdown. Worlds with elastic materials keep the default
-iteration count to preserve restitution. Friction retains its default. A substep
-starts without cached impulses if the preceding contacts constrain an awake
-compound body between opposite fixed faces along a local axis (absolute normal
-component at least 0.99). This prevents accumulated opposing impulses from
-locking a zero-clearance extraction socket. The warm-start setting is restored
-after that substep; it is a world-wide solver parameter. Voxel face
-filtering preserves concave patch boundaries while removing fully covered seams.
+iteration count to preserve restitution. Normal warm-starting and contact friction
+retain their defaults. Voxel face filtering preserves concave patch boundaries
+while removing fully covered seams. When an awake compound body contacts fixed
+terrain on opposing sides of a local axis, the solver adds up to 0.0001 units
+of clearance to contacts along that axis to prevent friction lock. Each contact
+is capped at 1% of the thinnest dimension of either collider.
 
 The default normalized maximum linear velocity is 400, and `length_unit` remains
 1, so the solver can limit linear speed to 400 units/second after a solver
