@@ -19,6 +19,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.joml.Quaternionf;
@@ -39,7 +40,7 @@ public final class ErosionFragment extends Entity {
         public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Vec3.CODEC.fieldOf("offset").forGetter(Piece::offset), Vec3.CODEC.fieldOf("size").forGetter(Piece::size),
                 net.minecraft.util.ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(Piece::rotation),
-                BlockState.CODEC.fieldOf("material").forGetter(Piece::material),
+                SavedBlockState.CODEC.fieldOf("material").forGetter(Piece::material),
                 Codec.INT.fieldOf("part").forGetter(Piece::bodyPart), MaterialGrid.CODEC.fieldOf("grid").forGetter(Piece::grid),
                 Source.CODEC.optionalFieldOf("source").forGetter(Piece::source)
         ).apply(i, Piece::new));

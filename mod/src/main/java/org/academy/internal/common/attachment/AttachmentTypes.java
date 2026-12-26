@@ -3,6 +3,7 @@ package org.academy.internal.common.attachment;
 import net.minecraft.nbt.NbtAccounter;
 import org.academy.api.common.ability.WingPose;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
@@ -61,6 +62,9 @@ public final class AttachmentTypes {
             "true_health_ceiling", () -> AttachmentType.builder(() -> -1.0f).sync(ByteBufCodecs.FLOAT).build());
     public static final Supplier<Boolean> DEFAULT_FALSE = () -> false;
     public static final Supplier<Boolean> DEFAULT_TRUE = () -> true;
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<CompoundTag>>> LEGACY_IMAGINARY_DISTRICT_ANCHOR =
+            REGISTER.register("imaginary_district_anchor", () -> AttachmentType.<Optional<CompoundTag>>builder(Optional::empty)
+                    .serialize(CompoundTag.CODEC.optionalFieldOf("anchor")).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<ImaginaryDistrictFragmentChunk>>> IMAGINARY_DISTRICT_FRAGMENT =
             REGISTER.register("imaginary_district_fragment", () -> AttachmentType.<Optional<ImaginaryDistrictFragmentChunk>>builder(Optional::empty)
                     .serialize(ImaginaryDistrictFragmentChunk.CODEC.optionalFieldOf("fragment")).build());

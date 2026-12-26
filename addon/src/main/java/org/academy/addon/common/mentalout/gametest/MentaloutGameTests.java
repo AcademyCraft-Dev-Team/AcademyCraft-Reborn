@@ -331,17 +331,21 @@ public final class MentaloutGameTests {
                 var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), cropPos.below(), cropPos);
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
                         new GroupControlCommand.Work(region, settings), 1000));
-                helper.runAtTickTime(60, () -> {
+                var subjects = Set.of(worker.getUUID());
+                helper.startSequence().thenExecuteAfter(60, () -> {
                     helper.assertTrue(helper.getLevel().getBlockState(cropPos).is(Blocks.WHEAT), "Worker did not plant supplied seed");
-                    GroupControlRuntime.cancelWork(
-                            helper.getLevel().getServer(), controller.getUUID(), Set.of(worker.getUUID()));
+                    GroupControlRuntime.cancelWork(helper.getLevel().getServer(), controller.getUUID(), subjects);
+                }).thenWaitUntil(() -> {
+                    var orders = WorkOrderData.get(helper.getLevel().getServer());
+                    helper.assertTrue(orders.selected(controller.getUUID(), subjects).isEmpty(),
+                            "Cancelled planting order still holds cargo");
+                }).thenExecute(() -> {
                     var remaining = chest.countItem(Items.WHEAT_SEEDS)
                             + controller.getInventory().countItem(Items.WHEAT_SEEDS);
                     helper.assertValueEqual(remaining, 15, "Planting must consume exactly one seed");
                     helper.assertTrue(worker.getMainHandItem().isEmpty(), "Virtual tools must not occupy equipment slots");
                     helper.getLevel().getServer().getPlayerList().remove(controller);
-                    helper.succeed();
-                });
+                }).thenSucceed();
             }
         },
         WORK_MINING("work_mining", 100) {

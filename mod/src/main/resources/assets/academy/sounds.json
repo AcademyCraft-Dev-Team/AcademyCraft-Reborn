@@ -1,28 +1,28 @@
 {
-    "airflow_domain":  {
-                           "subtitle":  "academy.airflow_domain_sound",
-                           "sounds":  [
-
-                                      ]
-                       },
-    "airflow_field":  {
-                          "subtitle":  "academy.airflow_field_sound",
-                          "sounds":  [
-
-                                     ]
-                      },
-    "airflow_impact":  {
-                           "subtitle":  "academy.airflow_impact_sound",
-                           "sounds":  [
-
-                                      ]
-                       },
-    "airflow_jet":  {
-                        "subtitle":  "academy.airflow_jet_sound",
-                        "sounds":  [
-
-                                   ]
-                    },
+    "airflow_domain": {
+        "subtitle": "academy.airflow_domain_sound",
+        "sounds": [
+            { "name": "minecraft:entity.breeze.charge", "type": "event" }
+        ]
+    },
+    "airflow_field": {
+        "subtitle": "academy.airflow_field_sound",
+        "sounds": [
+            { "name": "minecraft:entity.breeze.whirl", "type": "event" }
+        ]
+    },
+    "airflow_impact": {
+        "subtitle": "academy.airflow_impact_sound",
+        "sounds": [
+            { "name": "minecraft:entity.wind_charge.wind_burst", "type": "event" }
+        ]
+    },
+    "airflow_jet": {
+        "subtitle": "academy.airflow_jet_sound",
+        "sounds": [
+            { "name": "minecraft:entity.breeze.shoot", "type": "event" }
+        ]
+    },
     "arc_weak":  {
                      "subtitle":  "academy.arc_weak",
                      "sounds":  [

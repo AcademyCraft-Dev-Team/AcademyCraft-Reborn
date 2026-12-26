@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
+import org.academy.api.common.structure.SavedBlockState;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.CaptureTarget;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
@@ -522,7 +523,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             var payload = entry.payload();
             var input = TagValueInput.create(ProblemReporter.DISCARDING, host.registryAccess(), payload);
             return new Cell(new BlockPos(payload.getInt("local_x").orElseThrow(), payload.getInt("local_y").orElseThrow(), payload.getInt("local_z").orElseThrow()),
-                    entry.position(), StructureCellPayload.normalize(new StructureBlockData(input.read("source_state", BlockState.CODEC).orElseThrow(),
+                    entry.position(), StructureCellPayload.normalize(new StructureBlockData(input.read("source_state", SavedBlockState.CODEC).orElseThrow(),
                             payload.getCompound("source_block_entity").orElse(null))), StructureCellPayload.decode(host, payload));
         }).toList();
     }

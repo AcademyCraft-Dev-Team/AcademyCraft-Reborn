@@ -5,17 +5,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.HitResult;
+import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.server.ability.SkillAvailability;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
-import org.academy.internal.client.render.vfxgraph.arc.ArcCurveBuilder;
+import org.academy.internal.client.render.vfxgraph.arc.ArcCurve;
+import org.academy.internal.client.render.vfxgraph.arc.BlueWhiteArcStyle;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
 import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.MagneticSupportPacket;
-import java.util.HashMap;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -89,10 +91,13 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 
 public class MagnetManipulation extends Skill {
     static final double MOVE_RANGE = 48.0;
@@ -285,49 +290,79 @@ public class MagnetManipulation extends Skill {
                 if (effect != null) VfxGraphManager.INSTANCE.stop(effect.effect);
             }
 
+            static void emitSupport(CurveEmission out, Vec3 end, float yaw, float width, long seed) {
+                var radians = Math.toRadians(yaw);
+                var right = new Vec3(Math.cos(radians), 0, Math.sin(radians)).scale(width * 0.24);
+                for (var side = -1; side <= 1; side += 2) {
+                    var start = right.scale(side).add(0, 0.18, 0);
+                    var distance = start.distanceTo(end);
+                    if (distance < 1.0E-6) continue;
+                    var segments = Math.max(1, (int) (distance * 1.5));
+                    var points = new ArrayList<Vec3>(segments * 8 + 1);
+                    points.add(start);
+                    var random = new Random(seed + side);
+                    for (var segment = 1; segment <= segments; segment++) {
+                        var next = start.lerp(end, (double) segment / segments);
+                        subdivide(points, points.getLast(), next, 3, 0.42, random);
+                    }
+                    var count = Math.min(points.size(), out.maxPoints());
+                    for (var shell = 0; shell < 2; shell++) {
+                        if (!(out.add() instanceof ArcCurve arc)) return;
+                        BlueWhiteArcStyle.configure(arc, seed + side, 1, shell);
+                        var radius = 0.024f * BlueWhiteArcStyle.widthScale(shell);
+                        for (var i = 0; i < count; i++) {
+                            var point = points.get(Math.round(i * (points.size() - 1f) / (count - 1)));
+                            arc.addPoint((float) point.x, (float) point.y, (float) point.z, radius, 0);
+                        }
+                    }
+                }
+            }
+
+            private static void subdivide(List<Vec3> points, Vec3 start, Vec3 end, int depth,
+                                          double jaggedness, Random random) {
+                if (depth == 0) {
+                    points.add(end);
+                    return;
+                }
+                var delta = end.subtract(start);
+                var direction = new Vec3(random.nextFloat() - 0.5, random.nextFloat() - 0.5,
+                        random.nextFloat() - 0.5).normalize();
+                var sideways = delta.cross(direction);
+                if (sideways.lengthSqr() < 1.0E-6) sideways = new Vec3(1, 0, 0);
+                var offset = delta.length() * jaggedness * (random.nextFloat() - 0.5);
+                var middle = start.lerp(end, 0.5).add(sideways.normalize().scale(offset));
+                subdivide(points, start, middle, depth - 1, jaggedness * 0.5, random);
+                subdivide(points, middle, end, depth - 1, jaggedness * 0.5, random);
+            }
+
             private static final class SupportEffect {
                 final LivingEntity subject;
                 final ActiveEffect effect;
                 Vec3 point;
-                @Nullable Vec3 origin;
                 @Nullable Vec3 end;
-                float smoothedYaw;
+                float yaw;
                 long updated;
 
                 SupportEffect(LivingEntity subject) {
                     this.subject = subject;
                     point = subject.position();
-                    smoothedYaw = subject.getYRot();
                     updated = subject.level().getGameTime();
                     effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/magnetic_levitation_support"),
                             subject.position().toVector3f());
                     effect.setRenderDistance(96);
+                    effect.bindReplaySubject(subject);
                     effect.bindGameTime("time");
-                    effect.bindArcs("paths", (out, _) -> {
-                        if (origin == null || end == null) return;
-                        double yaw = Math.toRadians(smoothedYaw);
-                        var right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)).scale(subject.getBbWidth() * 0.24);
-                        for (int side : new int[]{-1, 1}) {
-                            var start = right.scale(side).add(0, 0.18, 0);
-                            long seed = subject.getId() * 31L + side;
-                            var arc = ArcCurveBuilder.line(out,
-                                    (float) start.x, (float) start.y, (float) start.z,
-                                    (float) end.x, (float) end.y, (float) end.z,
-                                    0.024f * 0.7f, 12, 0.78f, 0.94f, 1f, 0.92f, 1f, seed + 1,
-                                    0, 0, 1.2f, 0.35f, 0.4f);
-                            if (arc != null) {
-                                arc.setNoiseStrength(0.5f);
-                                arc.setDriftSpeed(1.0f);
-                            }
-                        }
+                    effect.bindArcs("paths", (out, time) -> {
+                        if (end == null) return;
+                        var seed = subject.getId() * 31L + (subject.tickCount / 2) * 101L + (int) (time * 18);
+                        emitSupport(out, end, yaw, subject.getBbWidth(), seed);
                     });
                     effect.bindFrame((active, camera, partialTick) -> {
                         if (invalid()) return false;
-                        origin = subject.getPosition(partialTick);
-                        smoothedYaw = Mth.lerp(partialTick, subject.yRotO, subject.getYRot());
-                        var targetEnd = point.subtract(origin);
-                        if (end == null) end = targetEnd;
-                        else end = end.lerp(targetEnd, 0.35);
+                        var phase = TemporalEntityPresentation.samplePhase(subject, partialTick);
+                        var origin = TemporalEntityPresentation.samplePosition(subject, partialTick, phase);
+                        yaw = Mth.rotLerp(phase, subject.yRotO, subject.getYRot());
+                        end = point.subtract(origin);
                         if (end.lengthSqr() > 64 * 64) return false;
                         active.setPosition(origin.toVector3f());
                         active.setCullingSphere(origin.add(point).scale(0.5).toVector3f(), (float) end.length() * 0.5f + 1f);
