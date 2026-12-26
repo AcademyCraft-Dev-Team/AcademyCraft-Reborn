@@ -76,11 +76,15 @@ public final class MisakaEquipmentGameTests {
             player.getInventory().setItem(20, electrode.copy());
             helper.assertTrue(MisakaDevicePresence.presentDevices(player).size() == 2,
                     "Vanilla armor contributes one presence per kind, inventory duplicates do not");
-            access.setPlayerBudget(player.getUUID(), 1000);
             access.setDeviceAllocations(player, Map.of(MisakaEquipmentItem.Kind.ELECTRODE.id, 50,
                     MisakaEquipmentItem.Kind.BANDAGE.id, 50));
-            helper.runAfterDelay(1, () -> {
+            Runnable settleFundedTick = () -> {
+                access.setPlayerBudget(player.getUUID(), 1000);
+                access.reopenWindow(player);
                 access.tickPlayer(player);
+            };
+            helper.runAfterDelay(1, () -> {
+                settleFundedTick.run();
                 helper.assertTrue(Items.CALCULATION_ASSIST_ELECTRODE.get().getEnergyStored(electrode) == 1000,
                         "Disabled equipment does not spend electricity");
                 MisakaEquipmentItem.setEnabled(electrode, true);
@@ -88,7 +92,7 @@ public final class MisakaEquipmentGameTests {
                 helper.runAfterDelay(1, () -> {
                     float baseline = ability.getPlayerMaxCP(player.getUUID());
                     double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
-                    access.tickPlayer(player);
+                    settleFundedTick.run();
                     helper.assertTrue(ability.getPlayerMaxCP(player.getUUID()) > baseline + 100,
                             "Final grants expand CP capacity from both devices");
                     helper.assertTrue(player.getAttributeValue(PlayerAttributes.MUSCLE_STRENGTH) > 0
@@ -103,7 +107,7 @@ public final class MisakaEquipmentGameTests {
                     Items.CALCULATION_ASSIST_ELECTRODE.get().extractEnergy(electrode, 120_000, false);
                     player.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
                     helper.runAfterDelay(1, () -> {
-                        access.tickPlayer(player);
+                        settleFundedTick.run();
                         helper.assertTrue(ability.getPlayerMaxCP(player.getUUID()) == baseline,
                                 "Empty battery and unequipping remove only equipment CP capacity");
                         helper.assertTrue(player.getAttributeValue(PlayerAttributes.MUSCLE_STRENGTH) == 0

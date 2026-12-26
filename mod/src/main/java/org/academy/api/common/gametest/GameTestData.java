@@ -2,6 +2,9 @@ package org.academy.api.common.gametest;
 
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 
@@ -11,6 +14,14 @@ import net.minecraft.world.level.block.Rotation;
  */
 public final class GameTestData {
     private GameTestData() {
+    }
+
+    public static boolean forceTickingChunk(ServerLevel level, ChunkPos chunk) {
+        boolean added = !level.getForceLoadedChunks().contains(chunk.pack());
+        var loading = level.getChunkSource().addTicketAndLoadWithRadius(TicketType.FORCED, chunk, 2);
+        level.getServer().managedBlock(loading::isDone);
+        loading.join();
+        return added;
     }
 
     public static <E> TestData<E> of(

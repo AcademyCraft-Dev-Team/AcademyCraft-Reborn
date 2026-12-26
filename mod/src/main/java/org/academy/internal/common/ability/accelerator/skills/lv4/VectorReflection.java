@@ -103,6 +103,10 @@ public class VectorReflection extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT)
         ), ctx -> Client.onToggle());
+        InputSystem.markTimeIndependentKeyBinding(Client.KEY_NAME_TOGGLE,
+                () -> AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())
+                        || AbilitySystemClient.getSkillData(Skills.VECTOR_REFLECTION.get())
+                        .map(data -> data.isEnabled()).orElse(false));
     }
 
     @Override

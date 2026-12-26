@@ -10,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.internal.common.compatibility.BeyondDimensionsSpatialCompat;
 import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.SpatialStorageUnitItem;
@@ -77,6 +78,9 @@ public final class SpatialStorageService {
     static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
         var destination = ServerAddonHooks.spatialDestination(player);
+        if (destination == null && ModList.get().isLoaded("beyonddimensions")) {
+            destination = BeyondDimensionsSpatialCompat.destination(player);
+        }
         if (destination == null) return;
         var visited = new HashSet<UUID>();
         var data = SpatialStorageSavedData.get(player.level().getServer());

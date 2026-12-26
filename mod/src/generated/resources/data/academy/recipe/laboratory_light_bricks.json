@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": "minecraft:stone_bricks",
+    "D": "minecraft:white_dye"
+  },
+  "pattern": [
+    " B ",
+    "BDB",
+    " B "
+  ],
+  "result": {
+    "count": 4,
+    "id": "academy:laboratory_light_bricks"
+  }
+}

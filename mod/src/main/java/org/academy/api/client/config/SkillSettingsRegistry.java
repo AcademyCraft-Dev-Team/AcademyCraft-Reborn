@@ -61,8 +61,11 @@ public final class SkillSettingsRegistry {
         String labelKey();
     }
 
-    public record Toggle(String id, String labelKey, BooleanSupplier getter,
-                         Consumer<Boolean> setter) implements Entry {
+    public record Toggle(String id, String labelKey, BooleanSupplier getter, Consumer<Boolean> setter,
+                         @Nullable BooleanSupplier available, @Nullable Supplier<String> status) implements Entry {
+        public Toggle(String id, String labelKey, BooleanSupplier getter, Consumer<Boolean> setter) {
+            this(id, labelKey, getter, setter, null, null);
+        }
     }
 
     public record IntegerRange(String id, String labelKey, int min, int max, int step, IntSupplier getter,

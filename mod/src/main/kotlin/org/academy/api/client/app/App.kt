@@ -10,6 +10,10 @@ interface App {
 
     fun icon(): Identifier
 
+    interface Conditional : App {
+        fun isAvailable(): Boolean
+    }
+
     interface Targeted : App {
         fun createContext(target: Identifier): WidgetContext
     }

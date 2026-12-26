@@ -75,7 +75,7 @@ open class ToggleButtonWidget : AbstractWidget() {
     }
 
     override fun onMousePressed(event: MouseEvent) {
-        if (event.button == InputConstants.MOUSE_BUTTON_LEFT && (isHovered || isMouseOver(event.x, event.y))) {
+        if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x, event.y)) {
             event.consume()
             ClientUtil.playDownSound()
             isChecked = !isChecked

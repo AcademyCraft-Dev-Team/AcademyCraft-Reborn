@@ -1,5 +1,6 @@
 package org.academy.api.common.ability;
 
+import java.util.Collection;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.program.ProgramSharedVariables;
@@ -50,6 +51,11 @@ public interface SkillSystem {
     AbilityData.Status getPlayerStatus(UUID uuid);
 
     void toggleSkill(UUID uuid, String skillId);
+
+    boolean enableSkillReplacingMaintenance(ServerPlayer player, Skill target, Collection<Skill> replacedSkills);
+
+    boolean castProgramCpIfPossible(ServerPlayer player, Skill skill,
+                                    Skill.CostCalculator calculator, Skill.SkillAction action);
 
     AbilityCategory getPlayerAbilityCategory(UUID uuid);
 

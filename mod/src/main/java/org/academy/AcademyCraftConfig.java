@@ -52,7 +52,7 @@ public final class AcademyCraftConfig {
         } else {
             rootJsonConfig = new JsonObject();
         }
-        dirty = false;
+        dirty = configFile.getName().equals("academy-client.json") && ClientConfigMigration.migrate(rootJsonConfig);
     }
 
     public void save() {

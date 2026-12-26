@@ -144,6 +144,7 @@ class RuntimeGraphContractTest {
         while (declarations.find()) {
             assertNotNull(declarations.group(1), path + " " + declarations.group());
             int location = Integer.parseInt(declarations.group(1));
+            assertTrue(location < 32, path + " " + declarations.group());
             var map = declarations.group(2).equals("in") ? stage.inputs : stage.outputs;
             assertNull(map.put(location, declarations.group(3)), path + " " + declarations.group());
         }

@@ -301,17 +301,24 @@ public final class TemporalClientRuntime {
         }
 
         public void abort() {
-            close();
+            var active = detach();
+            if (active != null) active.abort();
         }
 
         @Override
         public void close() {
-            if (raw == null) return;
-            raw.close();
+            var active = detach();
+            if (active != null) active.close();
+        }
+
+        private InputSystem.@Nullable TemporalDispatchScope detach() {
+            var active = raw;
+            if (active == null) return null;
             raw = null;
             int depth = DEPTH.get();
             if (depth == 1) DEPTH.remove();
             else DEPTH.set(depth - 1);
+            return active;
         }
     }
 

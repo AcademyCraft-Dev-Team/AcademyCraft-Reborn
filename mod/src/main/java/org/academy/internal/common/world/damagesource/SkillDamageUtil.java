@@ -62,7 +62,8 @@ public final class SkillDamageUtil {
         var baseSource = SkillDamageSource.of(attacker, skill, type);
         AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, skill);
         var source = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, baseSource);
-        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, skill, amount);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(
+                attacker, target, skill, amount, maximumHealthPart);
         return DamageComposition.withMaximumHealthPart(
                 target, source, maximumHealthPart,
                 () -> DamageTypes.usesVerifiedTrueHealth(source)
@@ -133,7 +134,8 @@ public final class SkillDamageUtil {
         }
         AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, source.getSkill());
         var effectiveSource = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, source);
-        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, source.getSkill(), amount);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(
+                attacker, target, source.getSkill(), amount, DamageComposition.maximumHealthPart(target, source));
         if (DamageTypes.usesVerifiedTrueHealth(effectiveSource)) {
             var handler = new CTAEntityActuallyHurt(target);
             return notifyCustomHurt

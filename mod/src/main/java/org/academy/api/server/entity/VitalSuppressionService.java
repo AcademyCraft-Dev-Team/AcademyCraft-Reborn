@@ -21,6 +21,7 @@ public final class VitalSuppressionService {
 
     public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
             Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
+        if (event.wasProjectedBy(source)) return null;
         if (!(HealthDamageObservations.admittedDamage(event.getEntity(), event.source(), event.damage())
                 >= event.damage())) return null;
         float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());

@@ -27,6 +27,10 @@ public class SoundEvents {
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("magnet_move_loop")));
     public static final DeferredHolder<SoundEvent, SoundEvent> VECTOR_REFLECTION = SOUND_EVENTS.register("vector_reflection",
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("vector_reflection")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> VECTOR_DEVIATION = SOUND_EVENTS.register("vector_deviation",
+            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("vector_deviation")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> KINETIC_THROW_LIFT = SOUND_EVENTS.register("kinetic_throw_lift",
+            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("kinetic_throw_lift")));
     public static final DeferredHolder<SoundEvent, SoundEvent> KINETIC_SHOCKWAVE = SOUND_EVENTS.register("kinetic_shockwave",
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("kinetic_shockwave")));
     public static final DeferredHolder<SoundEvent, SoundEvent> DIR_STRIKE = SOUND_EVENTS.register("dir_strike",

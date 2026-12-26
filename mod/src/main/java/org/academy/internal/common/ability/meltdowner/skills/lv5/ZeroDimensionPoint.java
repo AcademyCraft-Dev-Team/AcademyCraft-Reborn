@@ -60,7 +60,7 @@ public final class ZeroDimensionPoint extends Skill {
 
     public ZeroDimensionPoint() {
         super(Builder.of(AbilityCategories.MELTDOWNER.get()).damage().level(AbilityLevel.LEVEL5)
-                .energyCost(150_000).cpCost(CP_COST).iterationTicks(ITERATION_POINTS).maxStacks(NO_STACK_LIMIT)
+                .energyCost(150_000).cpCost(CP_COST).longIterationTicks(ITERATION_POINTS).maxStacks(NO_STACK_LIMIT)
                 .damageType(DamageTypes.ZERO_DIMENSION_POINT)
                 .icon(AcademyCraft.academy("textures/ability/meltdowner/skill/zero_dimension_point/icon.png"))
                 .dependsOn(Skills.DISINTEGRATE));

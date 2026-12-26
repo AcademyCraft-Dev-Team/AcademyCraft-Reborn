@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": "minecraft:black_dye",
+    "I": "minecraft:iron_nugget",
+    "S": "minecraft:smooth_stone"
+  },
+  "pattern": [
+    "ISI",
+    "SDS",
+    "ISI"
+  ],
+  "result": {
+    "count": 4,
+    "id": "academy:laboratory_dark_wall_panel"
+  }
+}

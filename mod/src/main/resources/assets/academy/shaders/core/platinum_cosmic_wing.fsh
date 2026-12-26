@@ -11,7 +11,7 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 
 layout(location = 0) in vec2 texCoord0;
-layout(location = 33) in vec3 viewPosition;
+layout(location = 2) in vec3 viewPosition;
 layout(location = 1) in vec4 vertexColor;
 
 layout(location = 0) out vec4 fragColor;

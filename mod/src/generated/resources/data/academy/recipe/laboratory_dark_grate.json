@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": "minecraft:black_dye",
+    "I": "minecraft:iron_nugget"
+  },
+  "pattern": [
+    "III",
+    " D ",
+    "III"
+  ],
+  "result": {
+    "count": 4,
+    "id": "academy:laboratory_dark_grate"
+  }
+}

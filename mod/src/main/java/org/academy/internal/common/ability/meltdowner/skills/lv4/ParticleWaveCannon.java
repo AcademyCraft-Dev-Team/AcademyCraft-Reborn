@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.SkillTuning;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -159,6 +160,8 @@ public final class ParticleWaveCannon extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                    ParticleWaveCannon.class, 0f);
         }
 
         @SubscribePacket
@@ -214,6 +217,8 @@ public final class ParticleWaveCannon extends Skill {
                 }
                 lastPaidTick = ticks;
             }
+            AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                    ParticleWaveCannon.class, Math.min(1f, ticks / (float) CHARGE_TICKS));
             if (!beaming) return;
 
             if (!ContinuousBeam.followFromMainHand(player, visual, maximumLength, 0.2f)) {
@@ -315,6 +320,7 @@ public final class ParticleWaveCannon extends Skill {
         }
 
         private void updateVisual(ResolvedLinearAttack attack) {
+            visual.setBeamLength((float) attack.outbound().length());
             if (attack.isRedirected()) {
                 var returnSegment = attack.returnSegment().orElseThrow();
                 visual.setReflection(
@@ -340,6 +346,7 @@ public final class ParticleWaveCannon extends Skill {
         protected void onUnregistered() {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ParticleWaveCannon.class);
             ContinuousBeam.kill(visual);
         }
     }

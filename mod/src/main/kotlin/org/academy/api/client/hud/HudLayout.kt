@@ -1,6 +1,7 @@
 package org.academy.api.client.hud
 
 import net.minecraft.client.Minecraft
+import org.academy.api.client.ability.ClientAddonHooks
 import net.minecraft.util.Mth
 
 object HudLayout {
@@ -62,7 +63,7 @@ object HudLayout {
         ),
         INFO(
             "info",
-            "hud.academy.layout.region.info",
+            "hud.academy.layout.region.cp",
             240f,
             27f,
             Anchor.TOP_RIGHT,
@@ -166,8 +167,16 @@ object HudLayout {
         }
     }
 
+    fun availableRegions(): List<Region> = Region.entries.filter { region ->
+        when (region) {
+            Region.DARKMATTER_COMBAT -> ClientAddonHooks.hasCombatStatus(region.configKey)
+            Region.MENTAL_CONTROL -> ClientAddonHooks.hudOverlays().any { it.id() == region.configKey }
+            else -> true
+        }
+    }
+
     fun resetAll() {
-        Region.entries.forEach { it.reset() }
+        availableRegions().forEach { it.reset() }
     }
 
     fun registerLiveSize(configKey: String, provider: (() -> Rect)?) {

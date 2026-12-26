@@ -275,7 +275,7 @@ public final class DarkmatterDisassemble extends Skill {
             var level = projection == null ? player.level() : projection.level();
             var destroyed = new boolean[1];
             var skill = AddonSkills.DARKMATTER_DISASSEMBLE.get();
-            var executed = skill.executeActive(player, _ -> baseCost, (context, _) -> {
+            var executed = skill.executeProgramActive(player, _ -> baseCost, (context, _) -> {
                 var phase = DarkmatterPhase.weights(player);
 
                 if (projection != null && !projection.blockAvailable(player, true)
@@ -381,7 +381,7 @@ public final class DarkmatterDisassemble extends Skill {
             }
             var attacked = new boolean[1];
             var skill = AddonSkills.DARKMATTER_DISASSEMBLE.get();
-            return skill.executeActive(player, _ -> baseCost, (context, actualCost) -> {
+            return skill.executeProgramActive(player, _ -> baseCost, (context, actualCost) -> {
                 if (!canProgramAttack(player, target, reachable, projection)) return;
                 attacked[0] = true;
                 var system = ABILITIES.system(player);

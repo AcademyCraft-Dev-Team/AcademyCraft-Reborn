@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "academy:laboratory_gray_wall_panel"
+  },
+  "pattern": [
+    "PP",
+    "II"
+  ],
+  "result": {
+    "count": 2,
+    "id": "academy:laboratory_metal_trapdoor"
+  }
+}

@@ -12,7 +12,7 @@ layout(location = 4) in float InstanceAlpha;
 layout(location = 5) in vec4 InstanceUVRect;
 
 layout(location = 0) out vec2 texCoord0;
-layout(location = 32) out float vertexAlpha;
+layout(location = 1) out float vertexAlpha;
 
 void main() {
     vec4 viewPos = ModelViewMat * vec4(InstancePos, 1.0);

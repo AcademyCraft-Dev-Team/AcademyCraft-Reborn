@@ -85,6 +85,34 @@ public final class InputSystem {
         bindingRevision++;
     }
 
+    public static void addScreenKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
+        addKeyBinding(keyName, combo, context -> {
+            var binding = KEY_BINDINGS.get(keyName);
+            afterSharedInput(() -> {
+                if (KEY_BINDINGS.get(keyName) == binding && isKeyBindingEnabled(keyName)) handler.accept(context);
+            });
+        });
+    }
+
+    public static void afterSharedInput(Runnable action) {
+        var raw = RAW_INPUT.get();
+        if (raw == null) {
+            action.run();
+        } else {
+            var client = Minecraft.getInstance();
+            var screen = client.gui.screen();
+            var overlay = client.gui.overlay();
+            var player = client.player;
+            var level = client.level;
+            raw.afterInput.add(() -> {
+                if (client.isWindowActive() && client.gui.screen() == screen && client.gui.overlay() == overlay
+                        && client.player == player && client.level == level) {
+                    action.run();
+                }
+            });
+        }
+    }
+
     public static void addMaintainedKeyBinding(
             String keyName,
             KeyCombination combo,
@@ -1043,6 +1071,7 @@ public final class InputSystem {
         private final boolean screenBlocksBindings;
         private final boolean independentOnly;
         private final Set<String> dispatched = new HashSet<>();
+        private final List<Runnable> afterInput = new ArrayList<>();
         private boolean closed;
 
         private RawInputScope(BindingContext context, @Nullable RawInputScope previous, boolean screenBlocksBindings,
@@ -1060,6 +1089,7 @@ public final class InputSystem {
         @Override public void close() {
             if (closed) return;
             abort();
+            afterInput.forEach(Runnable::run);
         }
 
         @Override public void abort() {
