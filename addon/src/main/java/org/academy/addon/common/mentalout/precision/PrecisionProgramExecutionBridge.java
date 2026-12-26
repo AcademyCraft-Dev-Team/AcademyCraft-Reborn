@@ -1,7 +1,9 @@
 package org.academy.addon.common.mentalout.precision;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
@@ -165,7 +167,7 @@ final class PrecisionProgramExecutionBridge {
         result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, _, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
             var env = frame.environment(NativeEnvironment.class).orElse(null);
-            if (env == null || !(env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player)) {
+            if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
                 return ProgramNodeStep.next("flow");
             }
             var targetObj = inputs.requireCompatible("target", ProgramValueTypes.ENTITY_REFERENCE).value();
@@ -173,9 +175,9 @@ final class PrecisionProgramExecutionBridge {
                 frame.stage(context, new ProgramActionTransaction.ProgramAction() {
                     @Override public void validate() {}
                     @Override public ProgramActionTransaction.Undo apply() {
-                        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        MentaloutEmpowermentRuntime
                                 .startCoordinated(player, living);
-                        return () -> org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        return () -> MentaloutEmpowermentRuntime
                                 .stop(player);
                     }
                 });
@@ -185,7 +187,7 @@ final class PrecisionProgramExecutionBridge {
         result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, _, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
             var env = frame.environment(NativeEnvironment.class).orElse(null);
-            if (env == null || !(env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player)) {
+            if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
                 return ProgramNodeStep.next("flow");
             }
             var rawValue = inputs.requireCompatible("subjects", ProgramValueTypes.ENTITY_SET).value();
@@ -198,9 +200,9 @@ final class PrecisionProgramExecutionBridge {
                 frame.stage(context, new ProgramActionTransaction.ProgramAction() {
                     @Override public void validate() {}
                     @Override public ProgramActionTransaction.Undo apply() {
-                        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        MentaloutEmpowermentRuntime
                                 .startWideArea(player, targets);
-                        return () -> org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        return () -> MentaloutEmpowermentRuntime
                                 .stop(player);
                     }
                 });

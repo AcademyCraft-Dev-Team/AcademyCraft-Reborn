@@ -41,42 +41,46 @@ import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.config.SkillSettingsRegistry;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
-import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.hud.terminal.TerminalHud;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.internal.client.ability.SkillVfxStates;
-import org.academy.internal.client.renderer.entity.KineticShockwaveRenderer;
-import org.academy.internal.common.network.SkillVfxState;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.*;
+import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.common.structure.upgrade.StructureOperation;
-import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.StructureMiningEvent;
 import org.academy.api.common.structure.upgrade.StructureDamage;
-import org.academy.internal.server.ability.AbilityEffectPolicy;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.server.ability.SkillVfxService;
+import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.api.server.ability.ServerAbilities;
+import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.SkillVfxStates;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
+import org.academy.internal.client.renderer.entity.KineticShockwaveRenderer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorAccel;
-import org.academy.api.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramDamage;
-import org.jspecify.annotations.Nullable;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.api.common.ability.data.SkillData;
+import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
 import org.academy.internal.common.world.damagesource.*;
+import org.academy.internal.server.ability.AbilityEffectPolicy;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.ability.SkillVfxService;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -86,6 +90,7 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 public class KineticEnergyApplied extends Skill {
     public static final int MIN_IMPACT_LEVEL = 1;
@@ -512,10 +517,10 @@ public class KineticEnergyApplied extends Skill {
                 List<Float> costs
         ) {
             if (!canCreateProgramShockwave(player) || costs == null || costs.isEmpty()) return false;
-            var charges = new ArrayList<org.academy.api.server.ability.ServerAbilities.TimedOccupationCharge>(costs.size());
+            var charges = new ArrayList<ServerAbilities.TimedOccupationCharge>(costs.size());
             for (var cost : costs) {
                 if (cost == null || !Float.isFinite(cost) || cost < 0.0f) return false;
-                charges.add(new org.academy.api.server.ability.ServerAbilities.TimedOccupationCharge(cost, 5));
+                charges.add(new ServerAbilities.TimedOccupationCharge(cost, 5));
             }
             return AbilitySystemServer.getSystem(player).tryTimedOccupations(
                     player.getUUID(), Skills.KINETIC_ENERGY_APPLIED.get(), charges);
@@ -698,13 +703,13 @@ public class KineticEnergyApplied extends Skill {
 
         public static void applyImpactDamage(ServerLevel level, LivingEntity player, LivingEntity target,
                                              SkillDamageSource source, float damage, boolean reverberation,
-                                             java.util.function.Predicate<LivingEntity> permitted) {
+                                             Predicate<LivingEntity> permitted) {
             applyImpactDamage(level, player, target, source, damage, reverberation, permitted, null);
         }
 
         private static void applyImpactDamage(ServerLevel level, LivingEntity player, LivingEntity target,
                 SkillDamageSource source, float damage, boolean reverberation,
-                java.util.function.Predicate<LivingEntity> permitted, @Nullable ProgramProjection projection) {
+                Predicate<LivingEntity> permitted, @Nullable ProgramProjection projection) {
             var origin = ProgramDamage.capture();
             if (projection == null && origin == null) CTADamageUtil.applyCompositeDamage(target, player, source, damage);
             else ProgramDamage.hurt(origin, target, source, damage, 0, projection, () -> {
@@ -1005,7 +1010,7 @@ public class KineticEnergyApplied extends Skill {
                 authority = new StructureDamage.ActiveActor(
                         new StructureOperation.ActorContext(level, player));
                 var query = projection == null ? service.query(authority, request)
-                        : org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage
+                        : LiveStructureDamage
                         .projectedQuery(service, authority, request, projection);
                 operation = query.operationId().orElse(null);
                 if (operation == null) return true;
@@ -1073,9 +1078,9 @@ public class KineticEnergyApplied extends Skill {
             if (!Server.canCreateShockwave(player)) return;
             if (!Server.claimImpactTrigger(player)) return;
 
-            var aim = org.academy.api.server.ability.WorldBlockTargets.clip(player, player.getEyePosition(),
+            var aim = WorldBlockTargets.clip(player, player.getEyePosition(),
                     player.getEyePosition().add(player.getLookAngle().scale(player.blockInteractionRange())), ClipContext.Block.OUTLINE);
-            var structure = aim.source() == org.academy.api.server.ability.WorldBlockTargets.Source.STRUCTURE;
+            var structure = aim.source() == WorldBlockTargets.Source.STRUCTURE;
             var center = structure ? aim.position() : Vec3.atCenterOf(event.getPos());
 
             if (center.distanceToSqr(player.getEyePosition()) > 4096) return;
@@ -1085,8 +1090,8 @@ public class KineticEnergyApplied extends Skill {
         }
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
-        public static void onStructureMining(org.academy.api.common.structure.StructureMiningEvent event) {
-            if (event.isCanceled() || event.phase() != org.academy.api.common.structure.StructureMiningEvent.Phase.START) return;
+        public static void onStructureMining(StructureMiningEvent event) {
+            if (event.isCanceled() || event.phase() != StructureMiningEvent.Phase.START) return;
             var player = event.actor();
             if (!Server.canCreateShockwave(player) || !Server.claimImpactTrigger(player)) return;
             var center = event.hit().worldPoint();

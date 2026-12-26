@@ -67,7 +67,7 @@ public final class VectorDefenseFeedbackTickets {
         return ticket;
     }
 
-    private static int entityId(Entity entity) {
+    private static int entityId(@Nullable Entity entity) {
         return entity == null ? 0 : entity.getId();
     }
 

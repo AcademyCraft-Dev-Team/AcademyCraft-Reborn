@@ -2,9 +2,13 @@ package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
+import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
@@ -12,13 +16,13 @@ import org.academy.api.common.structure.upgrade.StructureCaptureClearance.Select
 import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.SubLevelTerrainBreakPolicy;
 import org.academy.internal.common.sublevel.SubLevelTerrainBreaker;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 
 public final class CaptureSoftClearance {
 
@@ -38,13 +42,13 @@ public final class CaptureSoftClearance {
             ServerLevel host, Entity actor, StructureCaptureRequest capture) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()
-                || actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected()) {
+                || actor instanceof ServerPlayer player && player.hasDisconnected()) {
             return rejected("capture_actor_unavailable");
         }
-        if (actor instanceof net.minecraft.server.level.ServerPlayer player
+        if (actor instanceof ServerPlayer player
                 && (player.isSpectator() || !player.getAbilities().mayBuild)) return rejected("capture_actor_cannot_build");
         if (!capture.physical() || host.getServer().getLevel(host.dimension()) != host
-                || org.academy.internal.common.structure.space.NativeStructureDimensions.isStorageLevel(host.dimension())) {
+                || NativeStructureDimensions.isStorageLevel(host.dimension())) {
             return rejected("capture_host_or_mode_unavailable");
         }
         var backend = StructureBackendRouter.captureTarget(host, capture.physical()).orElse(null);
@@ -54,7 +58,7 @@ public final class CaptureSoftClearance {
         var origin = LevelCaptureSource.origin(capture.positions());
         var retained = new ArrayList<BlockPos>();
         var soft = new ArrayList<StructureTerrainBreakPolicy.Candidate>();
-        var images = new java.util.LinkedHashMap<BlockPos, org.academy.api.common.structure.StructureBlockData>();
+        var images = new LinkedHashMap<BlockPos, StructureBlockData>();
         boolean solid = false;
         boolean pendingTick = false;
         for (var position : capture.positions()) {
@@ -86,9 +90,9 @@ public final class CaptureSoftClearance {
                 retained.add(position);
                 solid |= !state.getCollisionShape(host, position).isEmpty() && backend.canSeed(host, position, state);
             }
-            if (!clearable) images.put(position, org.academy.internal.common.structure.transaction.StructureCellPayload.read(host, position));
+            if (!clearable) images.put(position, StructureCellPayload.read(host, position));
         }
-        if (!org.academy.internal.common.structure.transaction.StructureCellPayload.completePairs(host, retained)) return rejected("incomplete_double_chest");
+        if (!StructureCellPayload.completePairs(host, retained)) return rejected("incomplete_double_chest");
         if (!solid) return rejected("capture_no_seedable_content");
         if (pendingTick) return new StructureOperation.Result<>(StructureOperation.Status.TERRAIN_PENDING,
                 "capture_source_scheduled_tick_pending", Optional.empty(), Optional.empty());
@@ -101,7 +105,7 @@ public final class CaptureSoftClearance {
     public static boolean current(ServerLevel host, Selection selection) {
         return selection.images().entrySet().stream().allMatch(entry -> host.getChunkSource()
                 .getChunkNow(entry.getKey().getX() >> 4, entry.getKey().getZ() >> 4) != null
-                && org.academy.internal.common.structure.transaction.StructureCellPayload.read(host, entry.getKey()).equals(entry.getValue()));
+                && StructureCellPayload.read(host, entry.getKey()).equals(entry.getValue()));
     }
 
     public static StructureOperation.Result<Void> inspectPath(ServerLevel host, Selection selection,
@@ -114,7 +118,7 @@ public final class CaptureSoftClearance {
         if (source == null) return new StructureOperation.Result<>(StructureOperation.Status.TERRAIN_PENDING,
                 "capture_source_chunk_unloaded", Optional.empty(), Optional.empty());
         if (!source.hasCollisionGeometry()) return rejected("capture_source_has_no_collision_geometry");
-        var baseline = StructurePose.identity(net.minecraft.world.phys.Vec3.atLowerCornerOf(source.source().origin()));
+        var baseline = StructurePose.identity(Vec3.atLowerCornerOf(source.source().origin()));
         var geometry = new ExtractionPlanBuilder.Geometry(baseline, baseline, source.localCenterOfMass(), source.localBoxes(), 0, 0);
         var excluded = new ArrayList<>(request.capture().positions());
         selection.soft().forEach(cell -> excluded.add(cell.position()));
@@ -128,7 +132,7 @@ public final class CaptureSoftClearance {
     }
 
     public static int clearSelectionObstacles(ServerLevel host, Entity actor, Selection selection, double height,
-                                               java.util.function.BooleanSupplier active) {
+                                               BooleanSupplier active) {
         return clear(host, actor, selection.request(), height, selection.soft().stream().map(StructureTerrainBreakPolicy.Candidate::position).toList(), active);
     }
 
@@ -138,11 +142,11 @@ public final class CaptureSoftClearance {
     }
 
     public static StructureOperation.Result<StructureCaptureRequest> applySelection(
-            ServerLevel host, Entity actor, Selection selection, java.util.function.BooleanSupplier active) {
+            ServerLevel host, Entity actor, Selection selection, BooleanSupplier active) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (!active.getAsBoolean()) return rejected("extraction_preparation_cancelled");
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()
-                || actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected()) return rejected("capture_actor_unavailable");
+                || actor instanceof ServerPlayer player && player.hasDisconnected()) return rejected("capture_actor_unavailable");
         if (!current(host, selection)) return rejected("capture_source_changed_during_soft_clearance");
         if (!selection.soft().isEmpty()) {
             SubLevelTerrainBreakPolicy.applyCandidates(host, actor, selection.soft(),
@@ -180,14 +184,14 @@ public final class CaptureSoftClearance {
         var limits = new StructureTerrainBreakPolicy.Limits(4096, 65_536, 48);
         var sweep = policy.scan(host, body.reference(), body.motion().pose(), nextPose,
                 softContactBoxes(body.localBoxes()), limits);
-        if (traceEnabled()) org.academy.AcademyCraft.LOGGER.info(
+        if (traceEnabled()) AcademyCraft.LOGGER.info(
                 "EXTRACTION_SOFT_SCAN tick={} gameTick={} body={} previous={} next={} exhausted={} candidates={}",
                 host.getServer().getTickCount(), host.getGameTime(), body.reference(), body.motion().pose(), nextPose,
                 sweep.budgetExhausted(), sweep.candidates());
         var plan = policy.authorize(host, actor, sweep,
                 !(actor instanceof Player player) || !player.hasInfiniteMaterials(), limits);
         var result = policy.apply(host, actor, plan, limits);
-        if (traceEnabled()) org.academy.AcademyCraft.LOGGER.info(
+        if (traceEnabled()) AcademyCraft.LOGGER.info(
                 "EXTRACTION_SOFT_APPLY tick={} gameTick={} body={} permitted={} destroyed={} rejected={} exhausted={}",
                 host.getServer().getTickCount(), host.getGameTime(), body.reference(), plan.permitted(),
                 result.destroyed(), result.rejected(), result.budgetExhausted());
@@ -199,7 +203,7 @@ public final class CaptureSoftClearance {
     }
 
     private static int clear(ServerLevel host, Entity actor, StructureCaptureRequest capture, double height,
-                             List<BlockPos> additionalExcluded, java.util.function.BooleanSupplier active) {
+                             List<BlockPos> additionalExcluded, BooleanSupplier active) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (!active.getAsBoolean()) return 0;
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()

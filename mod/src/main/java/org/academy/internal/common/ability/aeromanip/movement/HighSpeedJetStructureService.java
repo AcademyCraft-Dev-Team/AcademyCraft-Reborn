@@ -14,53 +14,33 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.aeromanip.JetStructureControl;
+import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.common.structure.BlockStructureApi;
-import org.academy.api.common.structure.BlockStructureCaptureOptions;
-import org.academy.api.common.structure.BlockStructureKinetics;
-import org.academy.api.common.structure.LegacyMotionUnits;
-import org.academy.api.common.structure.StructureCaptureRequest;
-import org.academy.api.common.structure.StructureDirectControl;
-import org.academy.api.common.structure.StructureDynamics;
-import org.academy.api.common.structure.StructureMotionState;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructureImpactSweep;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructurePhysics;
-import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.api.common.structure.StructurePhysicsLease;
-import org.academy.api.common.structure.StructurePhysicsRegion;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureTransactions;
+import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
-import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
-import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
+import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.ProgramStructureExtraction;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
+import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
-import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
-import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 public final class HighSpeedJetStructureService {
@@ -109,7 +89,7 @@ public final class HighSpeedJetStructureService {
     }
 
     public static int countOwnedNozzles(ServerPlayer player, Vec3 center, double radius, @Nullable Vec3 desiredDirection,
-                                        org.academy.internal.common.ability.program.ProgramReach.Area area) {
+                                        ProgramReach.Area area) {
         return candidateNozzles(player.level().getEntitiesOfClass(HighSpeedJetNozzle.class,
                         new AABB(center, center).inflate(radius),
                         nozzle -> nozzle.isOwnedBy(player) && area.contains(nozzle.position())),
@@ -248,12 +228,12 @@ public final class HighSpeedJetStructureService {
                 positions, effectiveBudget, StructureCaptureRequest.MAXIMUM_SPAN,
                 capturePermission(player), true)
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("high_speed_jet"));
-        var result = org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled()
-                ? org.academy.api.common.structure.upgrade.StructureCaptureExtractions.capture(level, player, captureRequest, 1.0,
-                        org.academy.api.common.structure.upgrade.StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+        var result = StructureCaptureExtractions.enabled()
+                ? StructureCaptureExtractions.capture(level, player, captureRequest, 1.0,
+                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, captureRequest);
         if (result.structure().isPresent()) {
-            positions = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+            positions = StructureCaptureExtractions
                     .sourcePositions(player, result.structure().orElseThrow()).orElse(positions);
             rebaseMounts(nozzles, origin, minimumCorner(positions));
         }
@@ -406,7 +386,7 @@ public final class HighSpeedJetStructureService {
         if (target != null) {
             if (!finite(target)) return ProgramResult.rejected("invalid_target");
             var hostLevel = (ServerLevel) player.level();
-            var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+            var canProject = ProgramSpacePolicy.canProject(player);
             if (canProject) {
                 var targetBlock = BlockPos.containing(target);
                 if (!hostLevel.hasChunkAt(targetBlock) || !hostLevel.mayInteract(player, targetBlock)) {
@@ -633,17 +613,17 @@ public final class HighSpeedJetStructureService {
         var captureRequest = new StructureCaptureRequest(
                 positions, budget, StructureCaptureRequest.MAXIMUM_SPAN, capturePermission(player), true)
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("high_speed_jet"));
-        var result = org.academy.api.common.structure.upgrade.StructureCaptureExtractions.enabled()
-                ? org.academy.api.common.structure.upgrade.StructureCaptureExtractions.capture(level, player, captureRequest, 1.0,
-                        org.academy.api.common.structure.upgrade.StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+        var result = StructureCaptureExtractions.enabled()
+                ? StructureCaptureExtractions.capture(level, player, captureRequest, 1.0,
+                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, captureRequest);
         if (result.structure().isPresent()) {
-            positions = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+            positions = StructureCaptureExtractions
                     .sourcePositions(player, result.structure().orElseThrow()).orElse(positions);
             rebaseMounts(nozzles, origin, minimumCorner(positions));
         }
         if (result.pending() || result.succeeded() && result.structure()
-                .map(org.academy.api.common.structure.upgrade.StructureCaptureExtractions::tracked).orElse(false)) {
+                .map(StructureCaptureExtractions::tracked).orElse(false)) {
             var reference = result.structure().orElse(null);
             CAPTURES.put(playerId, new CaptureState(reference, result.transactionId(), level, player,
                     level.getGameTime(), request, List.copyOf(nozzles), plan.targetNozzle,
@@ -1104,7 +1084,7 @@ public final class HighSpeedJetStructureService {
             releaseCapture(capture);
             return;
         }
-        var result = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+        var result = StructureCaptureExtractions
                 .poll(capture.host, capture.actor, capture.transactionId);
         if (result.isEmpty()) {
             CAPTURES.remove(playerId);
@@ -1138,10 +1118,10 @@ public final class HighSpeedJetStructureService {
             reject(player, "committed_without_reference");
             return;
         }
-        if (!capture.program && org.academy.api.common.structure.upgrade.StructureCaptureExtractions.tracked(reference)) {
-            var extraction = org.academy.internal.common.ability.program.ProgramStructureExtraction.poll(player, reference);
-            if (extraction.status() == org.academy.api.common.ability.program.ProgramStructureOperationResult.Status.PENDING) return;
-            if (extraction.status() != org.academy.api.common.ability.program.ProgramStructureOperationResult.Status.COMPLETED) {
+        if (!capture.program && StructureCaptureExtractions.tracked(reference)) {
+            var extraction = ProgramStructureExtraction.poll(player, reference);
+            if (extraction.status() == ProgramStructureOperationResult.Status.PENDING) return;
+            if (extraction.status() != ProgramStructureOperationResult.Status.COMPLETED) {
                 CAPTURES.remove(playerId);
                 reject(player, extraction.detail());
                 return;
@@ -1781,7 +1761,7 @@ public final class HighSpeedJetStructureService {
         return (level, position, state, blockEntity) ->
                 level.mayInteract(player, position)
                         && (blockEntity == null && !state.hasBlockEntity()
-                        || org.academy.internal.common.structure.transaction.StructureCellPayload.container(state))
+                        || StructureCellPayload.container(state))
                         && BlockStructureCaptureOptions.CapturePolicy.MOVABLE.canCapture(
                         level, position, state, blockEntity);
     }
@@ -1868,10 +1848,10 @@ public final class HighSpeedJetStructureService {
     }
 
     private static void releaseCapture(CaptureState capture) {
-        org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+        StructureCaptureExtractions
                 .cancel(capture.host, capture.actor, capture.transactionId);
         if (capture.extractionHandle != null) {
-            org.academy.api.common.structure.upgrade.StructureCaptureExtractions.release(capture.extractionHandle);
+            StructureCaptureExtractions.release(capture.extractionHandle);
         }
     }
 
@@ -1880,7 +1860,7 @@ public final class HighSpeedJetStructureService {
         private final UUID transactionId;
         private final ServerLevel host;
         private final ServerPlayer actor;
-        private org.academy.api.common.structure.upgrade.StructureCaptureExtractions.@Nullable Handle extractionHandle;
+        private StructureCaptureExtractions.@Nullable Handle extractionHandle;
         private final long startedAt;
         private final LaunchRequest request;
         private final List<NozzleMount> nozzles;
@@ -1924,13 +1904,13 @@ public final class HighSpeedJetStructureService {
                 throw new IllegalStateException("High-Speed Jet preparation changed its structure identity");
             }
             reference = observed;
-            var prepared = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+            var prepared = StructureCaptureExtractions
                     .sourcePositions(player, observed).orElse(positions);
             if (!prepared.equals(positions)) {
                 rebaseMounts(nozzles, minimumCorner(positions), minimumCorner(prepared));
                 positions = List.copyOf(prepared);
             }
-            if (extractionHandle == null) extractionHandle = org.academy.api.common.structure.upgrade.StructureCaptureExtractions
+            if (extractionHandle == null) extractionHandle = StructureCaptureExtractions
                     .owned(player, observed).orElse(null);
         }
     }

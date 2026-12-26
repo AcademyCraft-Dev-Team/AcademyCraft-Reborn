@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
@@ -57,7 +58,7 @@ public final class ImaginaryDistrictPerception {
 
     private static boolean touchesPool(ServerPlayer player, AABB bounds) {
         var level = player.level();
-        if (!level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) return false;
+        if (!level.dimension().equals(Level.OVERWORLD)) return false;
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                 BlockPos.containing(bounds.maxX, Math.min(bounds.minY + 0.75, bounds.maxY), bounds.maxZ))) {
             var fragment = ImaginaryDistrictFragments.at(level, pos);

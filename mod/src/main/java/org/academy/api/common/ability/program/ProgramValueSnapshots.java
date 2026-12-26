@@ -131,7 +131,7 @@ public final class ProgramValueSnapshots {
     }
 
     private static List<?> copyList(Object raw, Class<?> memberType) {
-        var values = cast(raw, List.class);
+        List<?> values = cast(raw, List.class);
         for (var value : values) cast(value, memberType);
         return List.copyOf(values);
     }

@@ -16,18 +16,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
+import org.academy.AcademyCraft;
 import org.academy.AcademyVectorDelivery;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructurePathDamage;
+import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class VectorBlockThrow implements AutoCloseable {
     public interface Body {
@@ -99,12 +98,12 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     public static double precisionRange(ServerPlayer player) {
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (ProgramSpacePolicy.canProject(player)) {
             return Double.POSITIVE_INFINITY;
         }
-        return org.academy.api.server.ability.program.PrecisionOperationAreas.playerRadius(player,
-                org.academy.AcademyCraft.academy("accelerator"),
-                org.academy.api.server.ability.program.PrecisionOperationAreas.Use.ACTION);
+        return PrecisionOperationAreas.playerRadius(player,
+                AcademyCraft.academy("accelerator"),
+                PrecisionOperationAreas.Use.ACTION);
     }
 
     public static VectorBlockThrow launchPrecision(ServerPlayer player, Vec3 target, boolean directional, boolean damage, boolean breakBlocks) {

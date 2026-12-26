@@ -6,8 +6,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.network.chat.Component;
-import org.academy.internal.common.sublevel.SubLevelServer;
+import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.structure.upgrade.lifecycle.LocalStructureRestorationBatch;
+import org.academy.internal.common.sublevel.SubLevelServer;
 
 final class SubLevelDebugCommands {
     private SubLevelDebugCommands() {}
@@ -84,7 +85,7 @@ final class SubLevelDebugCommands {
 
     private static int launch(CommandContext<CommandSourceStack> context) {
         var result = SubLevelServer.launchFirst(context.getSource().getServer(),
-                new net.minecraft.world.phys.Vec3(DoubleArgument.getDouble(context, "dx"),
+                new Vec3(DoubleArgument.getDouble(context, "dx"),
                         DoubleArgument.getDouble(context, "dy"),
                         DoubleArgument.getDouble(context, "dz")),
                 DoubleArgument.getDouble(context, "speed"));

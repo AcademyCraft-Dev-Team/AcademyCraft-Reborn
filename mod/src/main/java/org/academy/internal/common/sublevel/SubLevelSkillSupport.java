@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
@@ -10,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 public final class SubLevelSkillSupport {
     private SubLevelSkillSupport() {
@@ -20,7 +23,7 @@ public final class SubLevelSkillSupport {
     }
 
     public static Optional<SubLevelId> capture(ServerLevel host, List<BlockPos> positions,
-                                               java.util.function.BiPredicate<ServerLevel, BlockPos> permission) {
+                                               BiPredicate<ServerLevel, BlockPos> permission) {
         var runtime = host.getServer() == null ? null : SubLevelServer.runtime(host).orElse(null);
         if (runtime == null) return Optional.empty();
         try {
@@ -40,13 +43,13 @@ public final class SubLevelSkillSupport {
     }
 
     public static SubLevelRestoreService.Result staticize(MinecraftServer server, SubLevelId id,
-                                                           net.minecraft.core.@Nullable BlockPos target) {
+                                                           @Nullable BlockPos target) {
         return staticize(server, id, target, null, 0.0);
     }
 
     public static SubLevelRestoreService.Result staticize(MinecraftServer server, SubLevelId id,
-                                                           net.minecraft.core.@Nullable BlockPos target,
-                                                           net.minecraft.server.level.@Nullable ServerPlayer actor,
+                                                           @Nullable BlockPos target,
+                                                           @Nullable ServerPlayer actor,
                                                            double maximumDistance) {
         var runtime = SubLevelServer.runtime(server, id).orElse(null);
         if (runtime == null) return new SubLevelRestoreService.Result(0, "unavailable");
@@ -54,9 +57,9 @@ public final class SubLevelSkillSupport {
     }
 
     public static SubLevelRestoreService.Result staticize(MinecraftServer server, SubLevelId id,
-                                                          net.minecraft.core.@Nullable BlockPos target,
-                                                          net.minecraft.server.level.ServerPlayer actor,
-                                                          java.util.function.Predicate<Vec3> reachable) {
+                                                          @Nullable BlockPos target,
+                                                          ServerPlayer actor,
+                                                          Predicate<Vec3> reachable) {
         var runtime = SubLevelServer.runtime(server, id).orElse(null);
         if (runtime == null) return new SubLevelRestoreService.Result(0, "unavailable");
         return SubLevelRestoreService.staticize(runtime.host(), runtime, id, target, actor, reachable);

@@ -17,7 +17,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -82,6 +81,7 @@ public final class EnergyLaserTowerBlock extends MultiBlock {
                 return InteractionResult.FAIL;
             }
             var menuProvider = getMenuProvider(state, level, main.getBlockPos());
+            if (menuProvider == null) return InteractionResult.FAIL;
             ServerPlayerUtil.openMenuScreen(serverPlayer, menuProvider, SCREEN,
                     buf -> buf.writeBlockPos(main.getBlockPos()));
         }

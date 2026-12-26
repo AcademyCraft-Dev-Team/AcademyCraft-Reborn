@@ -14,11 +14,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -181,7 +179,7 @@ public final class DarkmatterGeneration extends Skill {
                 new AbilitySystemClient.SkillInfo(
                         AddonSkills.DARKMATTER_GENERATION.get(),
                         List.of(),
-                        org.academy.AcademyCraft.academy("textures/ability/darkmatter/skill/darkmatter_generation/icon.png"),
+                        AcademyCraft.academy("textures/ability/darkmatter/skill/darkmatter_generation/icon.png"),
                         20,
                         72
                 )
@@ -293,7 +291,7 @@ public final class DarkmatterGeneration extends Skill {
             var elapsedTicks = now - state.lastProcessedAt;
             if (elapsedTicks <= 0) return;
             state.lastProcessedAt = now;
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resource = Darkmatter.resourceService();
             var snapshot = resource.getPhaseSnapshot(player);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var phasePower = state.mode == Mode.CREATE
@@ -313,7 +311,7 @@ public final class DarkmatterGeneration extends Skill {
                     skill.reportTrigger(player);
                     state.triggered = true;
                     AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_generation", 16,
-                            org.academy.addon.registry.AddonSoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS,
+                            AddonSoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS,
                             1.0f, state.mode == Mode.ERASE ? 0.78f : 1.0f);
                 }
                 skill.reportActivity(player, true);

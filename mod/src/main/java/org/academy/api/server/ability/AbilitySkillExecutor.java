@@ -1,7 +1,10 @@
 package org.academy.api.server.ability;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
+import org.jspecify.annotations.Nullable;
+
 import java.util.function.Predicate;
 
 public interface AbilitySkillExecutor {
@@ -12,11 +15,11 @@ public interface AbilitySkillExecutor {
     default boolean requiresTarget() { return true; }
     default boolean permanent() { return false; }
 
-    default AbilityCastResult tryAction(AbilityActorContext actor, net.minecraft.resources.Identifier action,
+    default AbilityCastResult tryAction(AbilityActorContext actor, Identifier action,
                                         AbilityCastRequest request, Predicate<LivingEntity> permittedTarget) {
         return AbilityCastResult.UNSUPPORTED;
     }
 
-    @org.jspecify.annotations.Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
+    @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
                                  Predicate<LivingEntity> permittedTarget);
 }

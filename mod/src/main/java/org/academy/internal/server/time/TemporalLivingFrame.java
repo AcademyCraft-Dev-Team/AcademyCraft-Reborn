@@ -3,8 +3,10 @@ package org.academy.internal.server.time;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.server.damage.HealthLossGuards;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.jspecify.annotations.Nullable;
 
 record TemporalLivingFrame(float health, float absorption, int air, int fire, int frozen, int hurtTime,
@@ -24,9 +26,9 @@ record TemporalLivingFrame(float health, float absorption, int air, int fire, in
     }
 
     boolean restore(LivingEntity entity) {
-        if (!entity.isAlive() || org.academy.api.server.entity.EntityExecutionService.isTerminal(entity)
-                || org.academy.internal.server.entity.EntityDeathRuntime.isLethal(entity)
-                || org.academy.api.server.entity.EntityExecutionService.isDeathCommit(entity) || entity.isDeadOrDying() || entity.dead
+        if (!entity.isAlive() || EntityExecutionService.isTerminal(entity)
+                || EntityDeathRuntime.isLethal(entity)
+                || EntityExecutionService.isDeathCommit(entity) || entity.isDeadOrDying() || entity.dead
                 || !Float.isFinite(health) || health <= 0) return false;
         boolean restoredEffects = effects != null && effects.restore(entity);
         boolean restoredEquipment = equipment != null && equipment.restore(entity);

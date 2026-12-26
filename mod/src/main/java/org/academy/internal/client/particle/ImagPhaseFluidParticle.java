@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.GlowEffect;
 import org.joml.Quaternionf;

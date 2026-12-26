@@ -1,7 +1,9 @@
 package org.academy.internal.client.ability.meltdowner;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -9,28 +11,23 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.chrome.SkillChromeDraw;
 import org.academy.api.client.gui.chrome.SkillGuiTokens;
 import org.academy.api.client.gui.chrome.SkillPanelScaffold;
 import org.academy.api.client.gui.chrome.SkillTypography;
-import org.academy.internal.common.gui.AcademyTextStyle;
+import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.academy.internal.common.gui.AcademyTextStyle;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.*;
-import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.*;
+import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Action;
+import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Command;
 
 public final class ZeroDimensionTransferScreen extends UiScreen {
     private enum Page { HOME, DIMENSIONS, MARKS, SELECTION, CONSENT, REVIEW }
@@ -500,7 +497,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             control.active = control.isVisible() && control.available && pending == null;
             if (control.symbol != null) control.active &= control.symbol.equals("▴") ? scroll > 0 : scroll < maxScroll();
         }
-        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.isVisible()) setFocused(null);
+        if (getFocused() instanceof AbstractWidget widget && !widget.isVisible()) setFocused(null);
     }
 
     private boolean visible(int row) { return row >= scroll && row < scroll + visibleRows(); }
@@ -634,7 +631,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             super(x, 0, width, 17, title, ignored -> run.run(), DEFAULT_NARRATION);
             this.style = style;
             this.row = row;
-            if (net.minecraft.client.Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
+            if (Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
         }
         @Override protected void extractContents(GuiGraphicsExtractor g) {
             boolean focus = isHighlighted();
@@ -644,7 +641,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
                     active, selected, focus, primary, SkillGuiTokens.ACCENT_MELTDOWNER);
             int color = !active ? SkillGuiTokens.TEXT_DISABLED
                     : selected || focus || primary ? SkillGuiTokens.TEXT_PRIMARY : SkillGuiTokens.TEXT_SECONDARY;
-            var font = net.minecraft.client.Minecraft.getInstance().font;
+            var font = Minecraft.getInstance().font;
             String value = symbol == null ? getMessage().getString() : symbol;
             int limit = Math.max(0, getWidth() - 8);
             String shown = SkillTypography.ellipsize(font, value, limit);

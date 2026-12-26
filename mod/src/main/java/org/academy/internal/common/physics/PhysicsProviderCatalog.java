@@ -3,13 +3,7 @@ package org.academy.internal.common.physics;
 import org.academy.api.common.physics.PhysicsProvider;
 import org.academy.api.common.physics.PhysicsResult;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 public final class PhysicsProviderCatalog {
     public static final String ACADEMY_RAPIER = "academy:rapier_existing";
@@ -33,7 +27,7 @@ public final class PhysicsProviderCatalog {
 
     public List<PhysicsProvider.Descriptor> descriptors() {
         return providers.values().stream().map(PhysicsProvider::descriptor)
-                .sorted(java.util.Comparator.comparing(value -> value.identity().id())).toList();
+                .sorted(Comparator.comparing(value -> value.identity().id())).toList();
     }
 
     public Optional<PhysicsProvider> find(String id) {

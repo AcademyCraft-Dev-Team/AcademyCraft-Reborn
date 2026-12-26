@@ -4,16 +4,21 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import org.academy.api.common.structure.StructureCaptureRequest;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.api.common.structure.StructureServices;
 import org.academy.api.common.structure.upgrade.*;
-
-import java.util.Optional;
-import java.util.UUID;
-import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.upgrade.control.CaptureSoftClearance;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
+import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
 import org.academy.internal.common.structure.upgrade.launch.LiveStructureLaunches;
 import org.academy.internal.server.ability.MagneticStructureData;
+
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 public final class RuntimeStructureUpgrades implements StructureServices.Upgrades {
     @Override
@@ -70,7 +75,7 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
 
     @Override
     public StructureDamage damage() {
-        return org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage.INSTANCE;
+        return LiveStructureDamage.INSTANCE;
     }
 
     @Override
@@ -84,10 +89,10 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
     }
 
     @Override
-    public java.util.OptionalDouble estimateMass(ServerLevel host, StructureCaptureRequest capture) {
+    public OptionalDouble estimateMass(ServerLevel host, StructureCaptureRequest capture) {
         var backend = StructureBackendRouter.captureTarget(host, capture.physical());
-        if (backend.isEmpty()) return java.util.OptionalDouble.empty();
-        return java.util.OptionalDouble.of(backend.get().estimateMass(host, capture.positions()));
+        if (backend.isEmpty()) return OptionalDouble.empty();
+        return OptionalDouble.of(backend.get().estimateMass(host, capture.positions()));
     }
 
     @Override
@@ -109,13 +114,13 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
 
     @Override
     public int clearSelectionObstacles(ServerLevel host, Entity actor, StructureCaptureClearance.Selection selection,
-                                double height, java.util.function.BooleanSupplier active) {
+                                double height, BooleanSupplier active) {
         return CaptureSoftClearance.clearSelectionObstacles(host, actor, selection, height, active);
     }
 
     @Override
     public StructureOperation.Result<StructureCaptureRequest> applySelection(ServerLevel host, Entity actor,
-            StructureCaptureClearance.Selection selection, java.util.function.BooleanSupplier active) {
+            StructureCaptureClearance.Selection selection, BooleanSupplier active) {
         return CaptureSoftClearance.applySelection(host, actor, selection, active);
     }
 }

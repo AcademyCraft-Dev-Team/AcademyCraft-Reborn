@@ -1,16 +1,19 @@
 package org.academy.api.server.damage;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public final class LivingDamageIntentEvent extends LivingEvent {
     private final DamageSource source;
     private final float beforeHealth, beforeAbsorption, damage;
     private final boolean bypassAbsorption;
     private boolean projectionApplied;
-    private final java.util.Set<Identifier> projectionSources = new java.util.HashSet<>();
+    private final Set<Identifier> projectionSources = new HashSet<>();
 
     public LivingDamageIntentEvent(LivingEntity subject, DamageSource source, float beforeHealth,
                                    float beforeAbsorption, float damage, boolean bypassAbsorption) {

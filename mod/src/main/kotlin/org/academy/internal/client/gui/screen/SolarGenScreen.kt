@@ -26,27 +26,27 @@ class SolarGenScreen private constructor(
     private var stateConsumer: (SolarGenBlockEntity.State) -> Unit = {}
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
 
-        invPage.image(R.textures.gui.element.ui_gen, "ui") {
+        pageInv.image(R.textures.gui.element.ui_gen, "ui") {
             matchParent()
         }
 
         if (blockEntity.isGeothermal) {
-            invPage.addChild("geothermal_icon", ItemStackWidget(blockEntity.blockState.block.asItem().defaultInstance).apply {
+            pageInv.addChild("geothermal_icon", ItemStackWidget(blockEntity.blockState.block.asItem().defaultInstance).apply {
                 layoutParams = FrameLayoutWidget.LayoutParams().apply {
                     size(26f, 26f)
                     gravity(Gravity.CENTER_TOP)
                     marginTop = 25f
                 }
             })
-            val output = invPage.text("${blockEntity.geothermalOutput()} E/t", "geothermal_output") {
+            val output = pageInv.text("${blockEntity.geothermalOutput()} E/t", "geothermal_output") {
                 lp {
                     size(48f, 12f)
                     gravity(Gravity.CENTER_TOP)
@@ -57,18 +57,18 @@ class SolarGenScreen private constructor(
             }
             stateConsumer = { output.text = "${blockEntity.geothermalOutput()} E/t" }
         } else {
-            addSolarEffect(invPage)
+            addSolarEffect(pageInv)
         }
 
-        setupWirelessPage(pageButtons, invButton, content, invPage, mainPos, createButtonPage(R.textures.gui.icon.icon_wireless))
+        setupWirelessPage(buttonGroupPage, buttonInv, content, pageInv, mainPos, createButtonPage(R.textures.gui.icon.icon_wireless))
 
-        pageButtons.startAnimation(
-            ObjectAnimator.ofFloat({ pageButtons.alpha = it }, 0f, 1f).setDuration(childDuration)
+        buttonGroupPage.startAnimation(
+            ObjectAnimator.ofFloat({ buttonGroupPage.alpha = it }, 0f, 1f).setDuration(childDuration)
         )
-        pageButtons.startAnimation(
+        buttonGroupPage.startAnimation(
             ObjectAnimator.ofFloat
                 (
-                { pageButtons.translationY = it }, 20f, 0f
+                { buttonGroupPage.translationY = it }, 20f, 0f
             ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
         )
     }

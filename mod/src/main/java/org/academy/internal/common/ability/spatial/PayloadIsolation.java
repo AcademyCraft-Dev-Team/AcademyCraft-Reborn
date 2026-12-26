@@ -5,9 +5,16 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import org.academy.AcademyCraft;
+
 import java.util.*;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid = org.academy.AcademyCraft.MOD_ID)
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class PayloadIsolation {
     private record Cell(ServerLevel level, BlockPos pos) {}
     private static final Map<Cell, Set<UUID>> LOCKS = new HashMap<>();
@@ -36,12 +43,12 @@ public final class PayloadIsolation {
         try { action.run(); } finally { if (added) WRITES.get().remove(cell); }
     }
 
-    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-    public static void breakBlock(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void breakBlock(BreakBlockEvent event) {
         if (event.getLevel() instanceof ServerLevel level && locked(level, event.getPos())) event.setCanceled(true);
     }
-    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-    public static void drops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void drops(BlockDropsEvent event) {
         if (locked(event.getLevel(), event.getPos())) event.setCanceled(true);
     }
 }

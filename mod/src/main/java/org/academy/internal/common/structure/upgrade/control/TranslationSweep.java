@@ -4,6 +4,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -62,10 +64,10 @@ public final class TranslationSweep {
         double minimumProjection(Vec3 axis) { return center.dot(axis) - radius(axis); }
         double maximumProjection(Vec3 axis) { return center.dot(axis) + radius(axis); }
 
-        java.util.List<Vec3> separatingAxes(Box other) {
-            var result = new java.util.ArrayList<Vec3>(15);
-            result.addAll(java.util.List.of(axes));
-            result.addAll(java.util.List.of(other.axes));
+        List<Vec3> separatingAxes(Box other) {
+            var result = new ArrayList<Vec3>(15);
+            result.addAll(List.of(axes));
+            result.addAll(List.of(other.axes));
             for (var first : axes) for (var second : other.axes) {
                 var cross = first.cross(second);
                 double length = cross.length();

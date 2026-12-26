@@ -17,11 +17,10 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
+import org.academy.addon.client.darkmatter.DarkmatterClientState;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -182,7 +181,7 @@ public final class DarkmatterPhaseTuning extends Skill {
 
         private static void savePreset() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_PHASE_TUNING.get())) return;
-            var percent = Math.round(org.academy.addon.client.darkmatter.DarkmatterClientState.alpha() * 100);
+            var percent = Math.round(DarkmatterClientState.alpha() * 100);
             CONFIG.presets()[Math.floorMod(CONFIG.selectedPreset, 3)] = percent;
             AcademyCraftClient.Config.INSTANCE.save();
             var player = Minecraft.getInstance().player;
@@ -192,8 +191,8 @@ public final class DarkmatterPhaseTuning extends Skill {
 
         public static int activePresetTarget() {
             if (targetLevel.get() != Minecraft.getInstance().level) targetPercent = -1;
-            if (targetPercent >= 0 && org.academy.addon.client.darkmatter.DarkmatterClientState.alphaPoints() == Math.round(
-                    org.academy.addon.client.darkmatter.DarkmatterClientState.totalPoints() * targetPercent / 100.0f)) targetPercent = -1;
+            if (targetPercent >= 0 && DarkmatterClientState.alphaPoints() == Math.round(
+                    DarkmatterClientState.totalPoints() * targetPercent / 100.0f)) targetPercent = -1;
             return targetPercent;
         }
 
@@ -277,7 +276,7 @@ public final class DarkmatterPhaseTuning extends Skill {
 
         private static void playTuningSound(ServerPlayer player) {
             AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_phase_tuning", 20,
-                    org.academy.addon.registry.AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                    AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
         }
 
         public static void tick(ServerPlayer player) {
@@ -297,7 +296,7 @@ public final class DarkmatterPhaseTuning extends Skill {
             var elapsedTicks = now - state.lastProcessedAt;
             if (elapsedTicks <= 0) return;
             state.lastProcessedAt = now;
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resource = Darkmatter.resourceService();
             var phase = resource.getPhaseSnapshot(player);
             var delta = phasePointDelta(
                     phase.totalPoints(),

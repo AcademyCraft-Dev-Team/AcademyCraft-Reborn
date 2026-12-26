@@ -5,19 +5,19 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyVisualServices;
+import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
+import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
 import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.common.network.TemporalEntityState.Anchor;
 import org.academy.internal.common.network.TemporalReplayState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 public final class TemporalReplayClient {
@@ -150,10 +150,10 @@ public final class TemporalReplayClient {
         }
     }
 
-    public static final class Track implements org.academy.AcademyVisualServices.Replay {
+    public static final class Track implements AcademyVisualServices.Replay {
         @Override
-        public void capture(org.academy.api.client.render.vfxgraph.runtime.ActiveEffect effect,
-                            org.academy.api.client.render.vfxgraph.runtime.EffectBudget budget) {
+        public void capture(ActiveEffect effect,
+                            EffectBudget budget) {
             TemporalEffectHistory.captureGraph(this, effect.replaySubject(), effect, budget);
         }
 
@@ -199,7 +199,7 @@ public final class TemporalReplayClient {
         var previous = track == null ? null : track.previous.get(entity);
         if (previous == null) return null;
         var position = previous.position().lerp(entity.position(), frame);
-        float body = entity instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : entity.getYRot();
+        float body = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
         return new Anchor(position, Mth.rotLerp(frame, previous.yaw(), entity.getYRot()),
                 Mth.lerp(frame, previous.pitch(), entity.getXRot()), Mth.rotLerp(frame, previous.bodyYaw(), body),
                 Mth.rotLerp(frame, previous.headYaw(), entity.getYHeadRot()));

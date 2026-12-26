@@ -3,7 +3,10 @@ package org.academy.internal.common.erosion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -13,13 +16,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
-import java.util.ArrayDeque;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.NavigableSet;
-import java.util.TreeSet;
-import java.util.WeakHashMap;
+import java.util.*;
 
 @EventBusSubscriber
 public final class ErosionRecovery {
@@ -92,11 +89,11 @@ public final class ErosionRecovery {
             var cell = ErodedBlocks.at(level, pos);
             if (cell == null || cell.repairAt() > now) continue;
             var restored = BeamErosion.original(cell.state()).shape().move(pos);
-            boolean occupied = level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
+            boolean occupied = level.getEntitiesOfClass(Player.class,
                     restored.bounds(), player -> !player.isSpectator() && player.isAlive()).stream().anyMatch(player ->
-                    net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(restored,
-                            net.minecraft.world.phys.shapes.Shapes.create(player.getBoundingBox().deflate(1e-7)),
-                            net.minecraft.world.phys.shapes.BooleanOp.AND));
+                    Shapes.joinIsNotEmpty(restored,
+                            Shapes.create(player.getBoundingBox().deflate(1e-7)),
+                            BooleanOp.AND));
             if (occupied) queue.add(new Repair(now + 20, repair.pos));
             else ErodedBlocks.put(level, pos, null);
         }

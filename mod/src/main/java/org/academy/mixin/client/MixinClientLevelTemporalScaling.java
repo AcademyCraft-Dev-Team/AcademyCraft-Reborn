@@ -8,13 +8,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.TickingBlockEntity;
-import org.academy.internal.client.time.TemporalBlockEntityPresentation;
-import org.academy.internal.client.time.TemporalClientClocks;
-import org.academy.internal.client.time.TemporalClientRuntime;
-import org.academy.internal.client.time.TemporalEntityPresentation;
-import org.academy.internal.client.time.TemporalParticleHistory;
-import org.academy.internal.client.time.TemporalReplayClient;
-import org.academy.internal.client.time.TemporalWeatherPresentation;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
+import org.academy.internal.client.time.*;
 import org.academy.internal.common.time.ClientBlockEntityTicks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -24,10 +19,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ClientLevel.class, priority = 1900)
 public abstract class MixinClientLevelTemporalScaling implements ClientBlockEntityTicks {
-    @org.spongepowered.asm.mixin.injection.Inject(method = "removeEntity", at = @At("HEAD"))
-    private void academy$retainCutSource(int id, Entity.RemovalReason reason, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+    @Inject(method = "removeEntity", at = @At("HEAD"))
+    private void academy$retainCutSource(int id, Entity.RemovalReason reason, CallbackInfo ci) {
         var target = ((ClientLevel) (Object) this).getEntity(id);
-        if (target != null) org.academy.internal.client.render.entitycut.EntityCutClient.retainBeforeRemoval(target);
+        if (target != null) EntityCutClient.retainBeforeRemoval(target);
     }
 
     @Unique private long academy$weatherEffectTick;

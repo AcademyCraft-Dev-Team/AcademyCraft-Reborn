@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -48,9 +46,11 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -369,7 +369,7 @@ public final class Flashing extends Skill {
                     && ProficiencySkillSettings.isEnabled(player, ProficiencySkillSettings.FLASHING_AUTO_ESCAPE);
             boolean sharedFromCoordinated = false;
             if (!ownEnabled) {
-                var linked = org.academy.api.server.ability.CoordinatedEmpowermentQuery.coordinatedTargetOf(player);
+                var linked = CoordinatedEmpowermentQuery.coordinatedTargetOf(player);
                 if (linked instanceof ServerPlayer teleportPlayer && skill.isEnabled(teleportPlayer)
                         && ProficiencySkillSettings.isEnabled(teleportPlayer, ProficiencySkillSettings.FLASHING_AUTO_ESCAPE)) {
                     sharedFromCoordinated = true;
@@ -379,7 +379,7 @@ public final class Flashing extends Skill {
 
             var playerId = player.getUUID();
             var now = player.level().getGameTime();
-            long cooldown = (sharedFromCoordinated || org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player))
+            long cooldown = (sharedFromCoordinated || CoordinatedEmpowermentQuery.isCoordinated(player))
                     ? COORDINATED_AUTO_ESCAPE_COOLDOWN_TICKS
                     : AUTO_ESCAPE_COOLDOWN_TICKS;
             if (!isAutoEscapeReady(playerId, now, cooldown)) return false;

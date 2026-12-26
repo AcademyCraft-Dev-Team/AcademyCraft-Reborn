@@ -1,12 +1,9 @@
 package org.academy.internal.common.ability.accelerator.flight;
 
-import org.academy.api.common.ability.WingPose;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.WingPose;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 

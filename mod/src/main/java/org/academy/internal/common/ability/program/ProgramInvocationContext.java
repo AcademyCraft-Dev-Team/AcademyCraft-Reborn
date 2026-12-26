@@ -1,23 +1,15 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBlockEvent;
-import org.academy.api.common.ability.program.ProgramCategoryHooks;
-import org.academy.api.common.ability.program.ProgramRunTrace;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.jspecify.annotations.Nullable;
-import net.minecraft.resources.Identifier;
 
-import java.util.Objects;
-import java.util.Map;
-import java.util.Set;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
-public final class ProgramInvocationContext implements org.academy.api.common.ability.program.ProgramRuntime.Invocation {
+public final class ProgramInvocationContext implements ProgramRuntime.Invocation {
     private final UUID programId;
     private final int slot;
     private final ProgramTriggers.@Nullable Type trigger;
@@ -38,7 +30,7 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
     private @Nullable PackageLibrary packages;
     private @Nullable ProgramBlockEvent blockEvent;
     private @Nullable UUID launchedProjectile;
-    private Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments = Map.of();
+    private Map<String, ProgramValue<?>> eventArguments = Map.of();
     private boolean attentionCaptured;
     private boolean loopStopRequested;
     private @Nullable UUID attentionTarget;
@@ -49,18 +41,18 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
     long observationBookRevision = -1;
     ProgramRunObservations.@Nullable Binding observation;
 
-    record CasterSight(org.academy.api.common.ability.program.ProgramWorldPosition eye,
-                       org.academy.api.common.ability.program.ProgramDirection direction) {
-        static CasterSight capture(net.minecraft.server.level.ServerPlayer player) {
+    record CasterSight(ProgramWorldPosition eye,
+                       ProgramDirection direction) {
+        static CasterSight capture(ServerPlayer player) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
-            return new CasterSight(new org.academy.api.common.ability.program.ProgramWorldPosition(
+            return new CasterSight(new ProgramWorldPosition(
                     player.level().dimension().identifier(), eye.x, eye.y, eye.z),
-                    new org.academy.api.common.ability.program.ProgramDirection(look.x, look.y, look.z));
+                    new ProgramDirection(look.x, look.y, look.z));
         }
     }
 
-    void captureCasterSight(net.minecraft.server.level.ServerPlayer player) {
+    void captureCasterSight(ServerPlayer player) {
         if (casterSight == null) casterSight = CasterSight.capture(player);
     }
 
@@ -169,7 +161,7 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
         return errorsSilenced;
     }
 
-    void bindPackages(Identifier category, Map<String, org.academy.api.common.ability.program.ProgramPackage> library,
+    void bindPackages(Identifier category, Map<String, ProgramPackage> library,
                       Set<Identifier> capabilities) {
         if (!library.isEmpty()) packages = new PackageLibrary(category, library, capabilities);
     }
@@ -177,7 +169,7 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
     @Nullable PackageLibrary packages() { return packages; }
 
     void bindBlockEvent(ProgramBlockEvent event,
-                        Map<String, org.academy.api.common.ability.program.ProgramValue<?>> arguments) {
+                        Map<String, ProgramValue<?>> arguments) {
         blockEvent = event;
         eventArguments = Map.copyOf(arguments);
     }
@@ -186,11 +178,11 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
         return Optional.ofNullable(blockEvent);
     }
 
-    Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments() {
+    Map<String, ProgramValue<?>> eventArguments() {
         return eventArguments;
     }
 
-    void captureAttention(net.minecraft.server.level.ServerPlayer player) {
+    void captureAttention(ServerPlayer player) {
         if (attentionCaptured || blockEvent != null) return;
         attentionCaptured = true;
         attentionTarget = ProgramCategoryHooks.attention(player);
@@ -210,7 +202,7 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
         return loopStopRequested;
     }
 
-    record PackageLibrary(Identifier category, Map<String, org.academy.api.common.ability.program.ProgramPackage> entries,
+    record PackageLibrary(Identifier category, Map<String, ProgramPackage> entries,
                           Set<Identifier> capabilities) {
         PackageLibrary {
             entries = Map.copyOf(entries);
@@ -224,7 +216,7 @@ public final class ProgramInvocationContext implements org.academy.api.common.ab
         settlementListener = Objects.requireNonNull(listener);
     }
 
-    void reportSettlement(org.academy.api.common.ability.program.ProgramRunStatus.Phase phase,
+    void reportSettlement(ProgramRunStatus.Phase phase,
                           int nodeId, ProgramVmDiagnostic diagnostic, @Nullable String port, @Nullable String detail) {
         if (settlementListener == null) return;
         var listener = settlementListener;

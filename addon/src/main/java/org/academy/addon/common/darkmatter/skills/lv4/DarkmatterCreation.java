@@ -25,16 +25,13 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.gui.screen.DarkmatterCreationScreen;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.skilldata.DarkmatterCreationData;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonEntityTypes;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -44,6 +41,7 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
@@ -62,6 +60,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static org.academy.AcademyServices.ABILITIES;
 
@@ -73,7 +72,7 @@ public final class DarkmatterCreation extends Skill {
     public static final float MATTER_COST_PER_BEETLE = MIN_INVESTMENT;
 
     public static final float RESERVED_CP_PER_BEETLE = 40.0f;
-    private static final double MAX_PROGRAM_RANGE = org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges.forCategory(org.academy.AcademyCraft.academy("darkmatter")).actionRange();
+    private static final double MAX_PROGRAM_RANGE = AbilityProgramSpatialRanges.forCategory(AcademyCraft.academy("darkmatter")).actionRange();
     private static final long SLOW_CLEANUP_WARNING_NANOS = 50_000_000L;
 
     public static double followSpeed(int milestone) {
@@ -264,7 +263,7 @@ public final class DarkmatterCreation extends Skill {
             boolean dismissed = packet.all ? discardAll(player)
                     : packet.uuid != null && discardOne(player, packet.uuid);
             if (dismissed) {
-                AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.DARKMATTER_DISASSEMBLE.get(),
+                AbilitySoundFeedback.play(player, AddonSoundEvents.DARKMATTER_DISASSEMBLE.get(),
                         SoundSource.PLAYERS, 0.7f, 1.1f);
             }
             sendSnapshot(player);
@@ -280,7 +279,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         private static int abilityLevel(ServerPlayer player) {
-            return org.academy.addon.common.darkmatter.Darkmatter.resourceService()
+            return Darkmatter.resourceService()
                     .getPhaseSnapshot(player).abilityLevel();
         }
 
@@ -317,7 +316,7 @@ public final class DarkmatterCreation extends Skill {
             var blueprint = data.getBlueprint(normalizedSlot, abilityLevel);
             if (!blueprint.validate(abilityLevel).isEmpty()) return SummonResult.INVALID_BLUEPRINT;
             var system = ABILITIES.system(player);
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resource = Darkmatter.resourceService();
             var investment = blueprint.investment();
             var view = resource.getView(player);
             if (data.getSummons().size() >= MAX_CREATURES
@@ -352,7 +351,7 @@ public final class DarkmatterCreation extends Skill {
             creature.markVisualEstablished();
             DarkmatterGraphEffects.summon(creature);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
-            AbilitySoundFeedback.play(creature, org.academy.addon.registry.AddonSoundEvents.DARKMATTER_GENERATE.get(),
+            AbilitySoundFeedback.play(creature, AddonSoundEvents.DARKMATTER_GENERATE.get(),
                     SoundSource.PLAYERS, 1.0f, 0.9f);
             return SummonResult.SUMMONED;
         }
@@ -416,18 +415,18 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position,
-                                                                   java.util.function.Predicate<Vec3> reachable) {
+                                                                   Predicate<Vec3> reachable) {
             return programCreationFailure(player, position, reachable, true);
         }
 
         private static @Nullable SummonResult programCreationFailure(
-                ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable, boolean checkCasterMatter
+                ServerPlayer player, Vec3 position, Predicate<Vec3> reachable, boolean checkCasterMatter
         ) {
             return programCreationFailure(player.level(), player, position, reachable, checkCasterMatter);
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerLevel level, ServerPlayer player,
-                Vec3 position, java.util.function.Predicate<Vec3> reachable, boolean checkCasterMatter) {
+                Vec3 position, Predicate<Vec3> reachable, boolean checkCasterMatter) {
             if (!isUsable(player)) return SummonResult.UNAVAILABLE;
             if (!validProgramPosition(level, position, reachable)) return SummonResult.NO_SPAWN_SPACE;
             var creation = data(player).orElse(null);
@@ -439,7 +438,7 @@ public final class DarkmatterCreation extends Skill {
             if (creature == null) return SummonResult.SPAWN_FAILED;
             if (!level.noCollision(creature)) return SummonResult.NO_SPAWN_SPACE;
             var system = ABILITIES.system(player);
-            if (checkCasterMatter && org.academy.addon.common.darkmatter.Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-4f
+            if (checkCasterMatter && Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-4f
                     < blueprint.investment()) return SummonResult.INSUFFICIENT_MP;
             if (system.getPlayerAvailableCP(player.getUUID()) + 1.0e-4f < RESERVED_CP_PER_BEETLE) {
                 return SummonResult.INSUFFICIENT_CP;
@@ -457,28 +456,28 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static ProgramCreationResult tryProgramCreateDetailed(ServerPlayer player, Vec3 position,
-                                                                     java.util.function.Predicate<Vec3> reachable) {
+                                                                     Predicate<Vec3> reachable) {
             return tryProgramCreateDetailed(player.level(), player, position, reachable);
         }
 
         public static ProgramCreationResult tryProgramCreateDetailed(ServerLevel level, ServerPlayer player, Vec3 position,
-                                                                     java.util.function.Predicate<Vec3> reachable) {
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+                                                                     Predicate<Vec3> reachable) {
+            var resource = Darkmatter.resourceService();
             var skill = AddonSkills.DARKMATTER_CREATION.get();
             return createProgramCreature(level, player, position, reachable, true,
                     matter -> resource.consume(player, matter, skill, skill.getIterationTicks(player)));
         }
 
         public static Optional<UUID> tryProgramCreate(ServerPlayer player, Vec3 position,
-                                                      double maximumRange, java.util.function.Predicate<Float> payment) {
+                                                      double maximumRange, Predicate<Float> payment) {
             return Optional.ofNullable(createProgramCreature(player.level(), player, position, legacyReach(player, maximumRange), false, payment).entity());
         }
 
         public record ProgramCreationResult(SummonResult outcome, @Nullable UUID entity) {
         }
 
-        private static ProgramCreationResult createProgramCreature(ServerLevel level, ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable,
-                boolean checkCasterMatter, java.util.function.Predicate<Float> payment) {
+        private static ProgramCreationResult createProgramCreature(ServerLevel level, ServerPlayer player, Vec3 position, Predicate<Vec3> reachable,
+                boolean checkCasterMatter, Predicate<Float> payment) {
             var failure = programCreationFailure(level, player, position, reachable, checkCasterMatter);
             if (failure != null) return new ProgramCreationResult(failure, null);
             var creationData = data(player).orElseThrow();
@@ -504,7 +503,7 @@ public final class DarkmatterCreation extends Skill {
             creature.markVisualEstablished();
             DarkmatterGraphEffects.summon(creature);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
-            AbilitySoundFeedback.play(creature, org.academy.addon.registry.AddonSoundEvents.DARKMATTER_GENERATE.get(),
+            AbilitySoundFeedback.play(creature, AddonSoundEvents.DARKMATTER_GENERATE.get(),
                     SoundSource.PLAYERS, 1.0f, 0.9f);
             return new ProgramCreationResult(SummonResult.SUMMONED, creature.getUUID());
         }
@@ -651,7 +650,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         private static void migrateReservedMatter(ServerPlayer player) {
-            var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var resource = Darkmatter.resourceService();
             var reserved = resource.getView(player).reservedMatter();
             if (reserved <= 1.0e-4f) return;
             resource.releaseReservation(player, reserved);
@@ -660,13 +659,13 @@ public final class DarkmatterCreation extends Skill {
                     reserved, player.getGameProfile().name());
         }
 
-        private static java.util.function.Predicate<Vec3> legacyReach(ServerPlayer player, double maximumRange) {
+        private static Predicate<Vec3> legacyReach(ServerPlayer player, double maximumRange) {
             return point -> Double.isFinite(maximumRange) && maximumRange > 0.0 && maximumRange <= MAX_PROGRAM_RANGE
                     && player.position().distanceToSqr(point) <= maximumRange * maximumRange;
         }
 
         private static boolean validProgramPosition(ServerLevel level, Vec3 position,
-                                                    java.util.function.Predicate<Vec3> reachable) {
+                                                    Predicate<Vec3> reachable) {
             if (position == null
                     || !Double.isFinite(position.x) || !Double.isFinite(position.y)
                     || !Double.isFinite(position.z) || !reachable.test(position)) {

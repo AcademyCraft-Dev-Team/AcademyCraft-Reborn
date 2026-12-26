@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 public final class ProgramSkillCasting {
     private static final ConcurrentHashMap<Identifier, Entry> ENTRIES = new ConcurrentHashMap<>();
@@ -34,7 +35,7 @@ public final class ProgramSkillCasting {
     }
 
     public static List<Identifier> skills() {
-        return java.util.stream.Stream.concat(BUILT_INS.stream(), ENTRIES.keySet().stream()).distinct().sorted().toList();
+        return Stream.concat(BUILT_INS.stream(), ENTRIES.keySet().stream()).distinct().sorted().toList();
     }
 
     public static boolean tryCast(ServerPlayer player, Identifier id) {

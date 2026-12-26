@@ -14,6 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
@@ -53,11 +54,11 @@ public final class FriendlyFireSetting {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    public static boolean shouldPrevent(Player attacker, LivingEntity target) {
+    public static boolean shouldPrevent(@Nullable Player attacker, LivingEntity target) {
         if (attacker == null || target == null) return false;
         if (PvpSetting.shouldPrevent(attacker, target)) return true;
         if (isFriendlyFireEnabled(attacker)) return false;
-        if (target instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity) return true;
+        if (target instanceof MisakaSisterEntity) return true;
         if (target instanceof Player victim && victim != attacker
                 && TeamRelations.areTeammates(attacker, victim)) return true;
         var owner = getOwnerEntity(target);

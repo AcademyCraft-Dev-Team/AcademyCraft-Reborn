@@ -2,9 +2,11 @@ package org.academy.addon.client.gui.screen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.academy.addon.client.AddonResources;
+import org.academy.addon.client.darkmatter.DarkmatterClientState;
 import org.academy.addon.common.darkmatter.*;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.addon.registry.AddonSkills;
@@ -20,6 +22,7 @@ import org.academy.api.client.gui.widget.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 import static org.academy.AcademyServices.ABILITIES;
 
@@ -335,7 +338,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private TextInputWidget blockNumber(FrameLayoutWidget panel, String key, int y, float minimum, float maximum,
-                                        float initial, int step, java.util.function.Consumer<Float> apply) {
+                                        float initial, int step, Consumer<Float> apply) {
         int midColX = layout.midColX();
         int midColW = layout.midColW();
         var prefix = "screen.academy.darkmatter_shaping.block." + key;
@@ -720,7 +723,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         return null;
     }
 
-    private @Nullable FrameLayoutWidget rowFor(DarkmatterModifierType type) {
+    private @Nullable FrameLayoutWidget rowFor(@Nullable DarkmatterModifierType type) {
         if (type == null) return null;
         for (var entry : modifierRows.entrySet()) {
             if (entry.getValue() == type) return entry.getKey();
@@ -798,7 +801,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 "screen.academy.darkmatter_shaping.cost", formatCost(cost)).getString() : "");
         var key = "screen.academy.darkmatter_shaping.block_behavior.";
         var template = blockBehavior.template()
-                .flatMap(net.minecraft.core.registries.BuiltInRegistries.BLOCK::getOptional)
+                .flatMap(BuiltInRegistries.BLOCK::getOptional)
                 .map(block -> block.getName().getString())
                 .orElseGet(() -> Component.translatable(key + "default_template").getString());
         updateBlockSummary(blockTemplateLabel, Component.translatable(key + "template_summary", template));
@@ -841,7 +844,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private DarkmatterShapingProfile previewProfile() {
-        var level = Math.clamp(org.academy.addon.client.darkmatter.DarkmatterClientState.level(), 1, 5);
+        var level = Math.clamp(DarkmatterClientState.level(), 1, 5);
         var total = level * 50;
         var alpha = Math.round(total * alphaPercent / 100.0f);
         return new DarkmatterShapingProfile(level, alpha, total - alpha, modifiers);
@@ -946,7 +949,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private static int currentAbilityLevel() {
-        return Math.clamp(org.academy.addon.client.darkmatter.DarkmatterClientState.level(), 1, 5);
+        return Math.clamp(DarkmatterClientState.level(), 1, 5);
     }
 
     public void acceptServerResult(DarkmatterShaping.Result result) {

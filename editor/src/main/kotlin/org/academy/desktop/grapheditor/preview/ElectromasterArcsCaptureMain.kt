@@ -62,14 +62,14 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
     override fun quitRequested() = index >= shots.size && !waiting
 
-    override fun renderBackground(windowTarget: RenderTarget) {
+    override fun renderBackground(target: RenderTarget) {
         if (++warmup < 5 || waiting || quitRequested()) return
-        if (target == null) target =
+        if (this.target == null) this.target =
             TextureTarget("Electric arcs capture", 1280, 720, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
         if (renderer == null) {
             renderer = VfxGraphRenderer(); glow = EditorGlow(renderer!!)
         }
-        val outputTarget = target!!
+        val outputTarget = this.target!!
         val shot = shots[index]
         val path = root.resolve("src/main/resources/assets/academy/vfxgraph/${shot.asset}.json")
         val system = JsonVfxGraphCodec(metadata).decode(JsonParser.parseString(Files.readString(path)).asJsonObject)

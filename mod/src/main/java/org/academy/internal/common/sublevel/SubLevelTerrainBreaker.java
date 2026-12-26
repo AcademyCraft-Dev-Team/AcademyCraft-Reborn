@@ -1,21 +1,22 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.function.Predicate;
 
 public final class SubLevelTerrainBreaker {
@@ -60,7 +61,7 @@ public final class SubLevelTerrainBreaker {
 
     static boolean actorAllowed(ServerLevel host, Entity actor) {
         if (actor == null || actor.isRemoved() || actor.level() != host || !actor.isAlive()) return false;
-        if (actor instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (actor instanceof ServerPlayer player) {
             return player.connection != null && DestroyBlocksSetting.canDestroyBlocks(player);
         }
         return actor instanceof Player player && DestroyBlocksSetting.isDestroyBlocksEnabled(player)
@@ -99,7 +100,7 @@ public final class SubLevelTerrainBreaker {
         var rotation = pose.rotation();
         double angularSpeed = angularVelocity.length();
         if (angularSpeed > 1.0E-12) {
-            rotation = new org.joml.Quaterniond().rotationAxis(angularSpeed * duration,
+            rotation = new Quaterniond().rotationAxis(angularSpeed * duration,
                     angularVelocity.x / angularSpeed, angularVelocity.y / angularSpeed,
                     angularVelocity.z / angularSpeed).mul(rotation);
         }
@@ -130,12 +131,12 @@ public final class SubLevelTerrainBreaker {
                     previous, current, localBoxes, limits);
             if (sweep.candidates().isEmpty()) return;
             var plan = SubLevelEnhancementBootstrap.TERRAIN_BREAKING.authorize(host, actor, sweep,
-                    !(actor instanceof net.minecraft.world.entity.player.Player player) || !player.hasInfiniteMaterials(),
+                    !(actor instanceof Player player) || !player.hasInfiniteMaterials(),
                     limits);
             if (plan.permitted().isEmpty()) return;
             SubLevelEnhancementBootstrap.TERRAIN_BREAKING.apply(host, actor, plan, limits);
         } catch (RuntimeException failure) {
-            org.academy.AcademyCraft.LOGGER.error("SubLevel terrain sweep failed for {}", subLevel.id(), failure);
+            AcademyCraft.LOGGER.error("SubLevel terrain sweep failed for {}", subLevel.id(), failure);
         }
     }
 
@@ -151,7 +152,7 @@ public final class SubLevelTerrainBreaker {
         return host.getEntity(grant.actor());
     }
 
-    private record Grant(UUID actor, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
+    private record Grant(UUID actor, ResourceKey<Level> dimension,
                          long expiresAt) {
     }
 }

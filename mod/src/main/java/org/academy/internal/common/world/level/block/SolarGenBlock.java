@@ -42,6 +42,7 @@ public class SolarGenBlock extends BaseEntityBlock {
         if (player instanceof ServerPlayer serverPlayer) {
             if (!serverPlayer.isShiftKeyDown() && level.getBlockEntity(pos) instanceof SolarGenBlockEntity blockEntity) {
                 var menuProvider = getMenuProvider(state, level, pos);
+                if (menuProvider == null) return InteractionResult.FAIL;
                 ServerPlayerUtil.openMenuScreen(serverPlayer, menuProvider, SOLAR_GEN_SCREEN,
                         buf -> buf.writeBlockPos(blockEntity.getBlockPos()));
             }

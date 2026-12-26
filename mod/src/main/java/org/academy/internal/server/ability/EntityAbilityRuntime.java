@@ -3,27 +3,32 @@ package org.academy.internal.server.ability;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import org.academy.api.common.ability.*;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.academy.api.common.ability.AbilityActorProfile;
+import org.academy.api.common.ability.AbilityActorState;
+import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.*;
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.common.world.entity.misaka.*;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.MobRelation;
+import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
+
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 @EventBusSubscriber
@@ -97,7 +102,7 @@ public final class EntityAbilityRuntime {
     }
 
     private static void maintained(Skill skill, int level,
-                                    java.util.function.Function<AbilityActorContext, AbilityExecutionHandle> start) {
+                                    Function<AbilityActorContext, AbilityExecutionHandle> start) {
         EntityAbilityService.register(new AbilitySkillExecutor() {
             public Skill skill() { return skill; }
             public int minimumLevel() { return level; }

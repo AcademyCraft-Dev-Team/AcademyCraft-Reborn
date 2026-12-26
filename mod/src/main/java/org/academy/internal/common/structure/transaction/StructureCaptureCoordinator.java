@@ -9,6 +9,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,43 +22,31 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.SavedBlockState;
-import org.academy.api.common.structure.StructureBackendStatus;
-import org.academy.api.common.structure.StructureCaptureRequest;
-import org.academy.api.common.structure.StructureCaptureResult;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructurePipeline;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureWriteResult;
+import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.StructureHostBlockUpdates;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.structure.upgrade.lifecycle.StructureProvenanceLedger;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.server.ability.MagneticStructureData;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.TreeSet;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 
 @EventBusSubscriber
 public final class StructureCaptureCoordinator {
     public enum CheckpointPhase { COPIED_SAVED, COMMIT_SAVED }
     public record Checkpoint(ServerLevel host, StructureRef target, UUID operation, CheckpointPhase phase) {}
-    private static final Map<MinecraftServer, java.util.function.Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
 
-    public static void observeCheckpoints(MinecraftServer server, java.util.function.Consumer<Checkpoint> observer) {
+    public static void observeCheckpoints(MinecraftServer server, Consumer<Checkpoint> observer) {
         if (!server.isSameThread()) throw new IllegalStateException("Capture observation requires the server thread");
         OBSERVERS.put(server, Objects.requireNonNull(observer));
     }
@@ -77,7 +67,7 @@ public final class StructureCaptureCoordinator {
     private final MinecraftServer server;
     private final StructureCaptureClaims claims = new StructureCaptureClaims();
     private final Map<UUID, PendingCapture> pending = new LinkedHashMap<>();
-    private final java.util.Set<StructureRef> retainedTargets = new HashSet<>();
+    private final Set<StructureRef> retainedTargets = new HashSet<>();
     private final Map<UUID, StructureCaptureResult> finished = new LinkedHashMap<>();
     private final Map<UUID, StructureCaptureEvidence> finishedEvidence = new LinkedHashMap<>();
     private final Map<StructureCaptureRequest, PreviewInterest> extractionPreviews = new IdentityHashMap<>();
@@ -196,7 +186,7 @@ public final class StructureCaptureCoordinator {
             if (content.isPresent() && content.get().stream().anyMatch(cell -> cell.data().blockEntityData() != null
                     || !cell.state().getFluidState().isEmpty())) return false;
             if (!backend.releaseEmpty(reference)) return false;
-            org.academy.internal.server.ability.MagneticStructureData.get(server).remove(reference);
+            MagneticStructureData.get(server).remove(reference);
             return true;
         } catch (RuntimeException | LinkageError failure) {
             AcademyCraft.LOGGER.error("Cannot discard the uncommitted structure {}", reference, failure);
@@ -245,7 +235,7 @@ public final class StructureCaptureCoordinator {
             }
         }
         var states = new ArrayList<BlockState>(ordered.size());
-        var data = new ArrayList<org.academy.api.common.structure.StructureBlockData>(ordered.size());
+        var data = new ArrayList<StructureBlockData>(ordered.size());
         long validateStarted = CaptureTimings.begin();
         for (var position : ordered) {
             if (!host.isInWorldBounds(position)) {
@@ -361,7 +351,7 @@ public final class StructureCaptureCoordinator {
             return currentResult(transactionId).orElseGet(() -> StructureCaptureResult.failure(transactionId,
                     StructureCaptureResult.Status.RECOVERY_REQUIRED, "transaction_vanished"));
         } catch (RuntimeException | AssertionError | LinkageError failure) {
-            if (org.academy.internal.common.sublevel.SubLevelStructureRefs.BACKEND.equals(backend.backendId())) {
+            if (SubLevelStructureRefs.BACKEND.equals(backend.backendId())) {
                 var reservation = new StructureRef(transactionId, host.dimension().identifier(), backend.backendId(), 0);
                 try {
                     var handle = backend.resolve(reservation, true).orElse(null);
@@ -426,12 +416,12 @@ public final class StructureCaptureCoordinator {
     }
 
     private static void loadRecoverySourceChunks(PendingCapture capture) {
-        var chunks = new java.util.LinkedHashSet<net.minecraft.world.level.ChunkPos>();
+        var chunks = new LinkedHashSet<ChunkPos>();
         for (var position : capture.positions) {
             if (!capture.host.isInWorldBounds(position)) {
                 throw new IllegalStateException("Recovery source is outside world bounds at " + position);
             }
-            chunks.add(new net.minecraft.world.level.ChunkPos(position.getX() >> 4, position.getZ() >> 4));
+            chunks.add(new ChunkPos(position.getX() >> 4, position.getZ() >> 4));
         }
 
         for (var chunk : chunks) capture.host.getChunk(chunk.x(), chunk.z());
@@ -664,7 +654,7 @@ public final class StructureCaptureCoordinator {
                     return;
                 }
             }
-            if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(capture.target)
+            if (SubLevelStructureRefs.isSubLevel(capture.target)
                     && !finalizeTarget(capture)) {
                 retain(capture, "recovery_target_physics_unavailable", null);
                 return;
@@ -692,12 +682,12 @@ public final class StructureCaptureCoordinator {
             if (!transfer.matchesAfterImages(capture.host)) {
                 throw new IllegalStateException("Source batch changed during removal");
             }
-            org.academy.internal.common.structure.StructureHostBlockUpdates.publish(
+            StructureHostBlockUpdates.publish(
                     capture.host, capture.positions);
         } catch (RuntimeException failure) {
             boolean restored = transfer.rollback(capture.host, HOST_UPDATE_FLAGS);
 
-            org.academy.internal.common.structure.StructureHostBlockUpdates.publish(
+            StructureHostBlockUpdates.publish(
                     capture.host, capture.positions);
             if (restored) {
                 abort(capture, StructureCaptureResult.Status.SOURCE_CHANGED, "source_change_rolled_back");
@@ -768,7 +758,7 @@ public final class StructureCaptureCoordinator {
 
     private void stepSaveTarget(PendingCapture capture) {
         if (!capture.backend.save(capture.target, capture.positions)) {
-            if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(capture.target)) {
+            if (SubLevelStructureRefs.isSubLevel(capture.target)) {
 
                 retain(capture, "sublevel_save_failed", null);
                 return;
@@ -871,7 +861,7 @@ public final class StructureCaptureCoordinator {
 
     private void retain(PendingCapture capture, String detail, @Nullable Throwable cause) {
         retainedTargets.add(StructureProvenanceLedger.stable(capture.target));
-        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(capture.target)) {
+        if (SubLevelStructureRefs.isSubLevel(capture.target)) {
             releasePhysics(capture);
         }
         var evidence = new CompoundTag();
@@ -1109,7 +1099,7 @@ public final class StructureCaptureCoordinator {
         }
         if (record.stage() == StructureTransactionJournal.Stage.PREPARED) {
 
-            if (org.academy.internal.common.sublevel.SubLevelStructureRefs.BACKEND.equals(record.backend())) {
+            if (SubLevelStructureRefs.BACKEND.equals(record.backend())) {
                 var reserved = new StructureRef(record.transactionId(), record.hostDimension(), record.backend(), 0);
                 var handle = backend.resolve(reserved, true).orElse(null);
                 if (handle != null && !backend.releaseEmpty(handle.reference())) {
@@ -1122,7 +1112,7 @@ public final class StructureCaptureCoordinator {
             return;
         }
         var target = new StructureRef(record.targetStructure(), record.hostDimension(), record.backend(), 0);
-        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.BACKEND.equals(record.backend())) {
+        if (SubLevelStructureRefs.BACKEND.equals(record.backend())) {
             target = backend.resolve(target, true).map(StructureHandle::reference).orElse(target);
         }
         backend.lockPayload(target, positions.stream().map(pos -> pos.subtract(record.origin())).toList(), record.transactionId());
@@ -1153,8 +1143,8 @@ public final class StructureCaptureCoordinator {
 
     private static @Nullable CaptureTarget targetFor(MinecraftServer server, Identifier backendId) {
         if (NativeCaptureTarget.ID.equals(backendId)) return new NativeCaptureTarget(server);
-        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.BACKEND.equals(backendId)) {
-            return org.academy.internal.common.sublevel.SubLevelServer.runtime(server).isPresent()
+        if (SubLevelStructureRefs.BACKEND.equals(backendId)) {
+            return SubLevelServer.runtime(server).isPresent()
                     ? new SubLevelCaptureTarget(server) : null;
         }
         return null;
@@ -1268,7 +1258,7 @@ public final class StructureCaptureCoordinator {
         }
     }
 
-    private record PreviewInterest(ResourceKey<net.minecraft.world.level.Level> dimension, long expiresAt) {}
+    private record PreviewInterest(ResourceKey<Level> dimension, long expiresAt) {}
 
     private static final class PendingCapture {
         private final UUID transactionId;
@@ -1279,7 +1269,7 @@ public final class StructureCaptureCoordinator {
         private final List<BlockPos> positions;
         private final List<StructureTransactionJournal.Cell> cells;
         private final List<BlockState> states;
-        private final List<org.academy.api.common.structure.StructureBlockData> data;
+        private final List<StructureBlockData> data;
         private final @Nullable BiPredicate<ServerLevel, BlockPos> permission;
         private final boolean recovery;
         private final boolean reportResults;

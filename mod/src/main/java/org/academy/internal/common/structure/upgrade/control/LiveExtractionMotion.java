@@ -15,12 +15,7 @@ import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.jspecify.annotations.Nullable;
 
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 final class LiveExtractionMotion {
     private static final int MAX_PLANS = 64;
@@ -294,7 +289,7 @@ final class LiveExtractionMotion {
                 return;
             }
             finish(registry, entry, clearance == OrientationSweep.Status.STALE ? StructureOperation.Status.STALE
-                    : StructureOperation.Status.BLOCKED, StructureExtraction.Phase.BLOCKED, "extraction_" + clearance.name().toLowerCase(java.util.Locale.ROOT));
+                    : StructureOperation.Status.BLOCKED, StructureExtraction.Phase.BLOCKED, "extraction_" + clearance.name().toLowerCase(Locale.ROOT));
             return;
         }
         if (!world.current() || authorized(entry.context, entry.control()).filter(current ->

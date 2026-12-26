@@ -1,8 +1,5 @@
 package org.academy.addon.common.world.item;
 
-import org.academy.addon.registry.AddonItemDataComponents;
-import org.academy.addon.registry.AddonItems;
-
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,31 +14,33 @@ import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.DarkmatterShapingProfile;
 import org.academy.addon.common.darkmatter.equipment.DarkmatterEnchantments;
 import org.academy.addon.common.darkmatter.resource.DarkmatterIntegrityCurve;
+import org.academy.addon.registry.AddonItemDataComponents;
+import org.academy.addon.registry.AddonItems;
 
 import java.util.Set;
 
 public final class DarkmatterItemUtil {
     private static final Set<Item> VANILLA_DUPLICABLE_MATERIALS = Set.of(
-            net.minecraft.world.item.Items.IRON_INGOT,
-            net.minecraft.world.item.Items.GOLD_INGOT,
-            net.minecraft.world.item.Items.COPPER_INGOT,
-            net.minecraft.world.item.Items.NETHERITE_INGOT,
-            net.minecraft.world.item.Items.IRON_NUGGET,
-            net.minecraft.world.item.Items.GOLD_NUGGET,
-            net.minecraft.world.item.Items.DIAMOND,
-            net.minecraft.world.item.Items.EMERALD,
-            net.minecraft.world.item.Items.QUARTZ,
-            net.minecraft.world.item.Items.AMETHYST_SHARD,
-            net.minecraft.world.item.Items.PRISMARINE_SHARD,
-            net.minecraft.world.item.Items.PRISMARINE_CRYSTALS,
-            net.minecraft.world.item.Items.LAPIS_LAZULI,
-            net.minecraft.world.item.Items.REDSTONE,
-            net.minecraft.world.item.Items.COAL,
-            net.minecraft.world.item.Items.CHARCOAL,
-            net.minecraft.world.item.Items.NETHERITE_SCRAP,
-            net.minecraft.world.item.Items.RAW_IRON,
-            net.minecraft.world.item.Items.RAW_GOLD,
-            net.minecraft.world.item.Items.RAW_COPPER
+            Items.IRON_INGOT,
+            Items.GOLD_INGOT,
+            Items.COPPER_INGOT,
+            Items.NETHERITE_INGOT,
+            Items.IRON_NUGGET,
+            Items.GOLD_NUGGET,
+            Items.DIAMOND,
+            Items.EMERALD,
+            Items.QUARTZ,
+            Items.AMETHYST_SHARD,
+            Items.PRISMARINE_SHARD,
+            Items.PRISMARINE_CRYSTALS,
+            Items.LAPIS_LAZULI,
+            Items.REDSTONE,
+            Items.COAL,
+            Items.CHARCOAL,
+            Items.NETHERITE_SCRAP,
+            Items.RAW_IRON,
+            Items.RAW_GOLD,
+            Items.RAW_COPPER
     );
 
     private DarkmatterItemUtil() {

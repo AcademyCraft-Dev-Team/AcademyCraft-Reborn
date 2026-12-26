@@ -1,16 +1,22 @@
 package org.academy;
 
-import org.academy.api.common.structure.StructureServices;
-import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
-import org.academy.internal.common.structure.RuntimeStructureBlocks;
-import org.academy.internal.common.structure.RuntimeStructureControls;
-import org.academy.internal.common.structure.RuntimeStructureRegions;
-import org.academy.internal.common.structure.RuntimeStructureUpgrades;
-import org.academy.internal.common.structure.RuntimeStructureWorld;
-
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import org.academy.api.common.structure.StructureServices;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
+import org.academy.api.server.ability.PortableAbilityResources;
+import org.academy.api.server.ability.VectorGuardActions;
+import org.academy.api.server.ability.VectorWingActions;
+import org.academy.api.server.ability.accelerator.VectorCombatEffects;
+import org.academy.api.server.ability.vector.VectorOperationService;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.entity.*;
+import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
+import org.academy.internal.common.structure.*;
+import org.academy.internal.server.ability.*;
+import org.academy.internal.server.damage.DamageObservationBinding;
+import org.academy.internal.server.entity.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,18 +41,18 @@ public final class AcademyCraft {
     public static boolean DEBUG_UI = false;
 
     public AcademyCraft(IEventBus modEventBus) {
-        org.academy.api.server.entity.EntityDeathService.install(new org.academy.internal.server.entity.EntityDeathServiceBinding());
-        org.academy.api.server.entity.EntityExecutionService.install(new org.academy.internal.server.entity.EntityExecutionServiceBinding());
-        org.academy.api.server.entity.EntityVitalTransfers.install(new org.academy.internal.server.entity.EntityVitalTransfersBinding());
-        org.academy.api.server.entity.ShieldSuppressionService.install(new org.academy.internal.server.entity.ShieldSuppressionServiceBinding());
-        org.academy.api.server.entity.VitalSuppressionService.install(new org.academy.internal.server.entity.VitalSuppressionServiceBinding());
-        org.academy.api.server.ability.vector.VectorOperationService.install(new org.academy.internal.server.ability.VectorOperationServiceBinding());
-        org.academy.api.server.ability.PortableAbilityResources.install(new org.academy.internal.server.ability.PortableAbilityResourcesBinding());
-        org.academy.api.server.ability.VectorGuardActions.install(new org.academy.internal.server.ability.VectorGuardActionsBinding());
-        org.academy.api.server.ability.VectorWingActions.install(new org.academy.internal.server.ability.VectorWingActionsBinding());
-        org.academy.api.server.ability.accelerator.VectorCombatEffects.install(new org.academy.internal.server.ability.VectorCombatEffectsBinding());
-        org.academy.api.server.ability.AcceleratorVisualEffects.install(new org.academy.internal.server.ability.AcceleratorVisualEffectsBinding());
-        org.academy.api.server.damage.HealthDamageObservations.install(new org.academy.internal.server.damage.DamageObservationBinding());
+        EntityDeathService.install(new EntityDeathServiceBinding());
+        EntityExecutionService.install(new EntityExecutionServiceBinding());
+        EntityVitalTransfers.install(new EntityVitalTransfersBinding());
+        ShieldSuppressionService.install(new ShieldSuppressionServiceBinding());
+        VitalSuppressionService.install(new VitalSuppressionServiceBinding());
+        VectorOperationService.install(new VectorOperationServiceBinding());
+        PortableAbilityResources.install(new PortableAbilityResourcesBinding());
+        VectorGuardActions.install(new VectorGuardActionsBinding());
+        VectorWingActions.install(new VectorWingActionsBinding());
+        VectorCombatEffects.install(new VectorCombatEffectsBinding());
+        AcceleratorVisualEffects.install(new AcceleratorVisualEffectsBinding());
+        HealthDamageObservations.install(new DamageObservationBinding());
         CrossingTheAbyss.installProgramPolicy();
         AcademyCraftRegister.register(modEventBus);
     }

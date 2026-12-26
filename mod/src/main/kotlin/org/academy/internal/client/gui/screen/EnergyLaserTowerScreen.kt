@@ -30,15 +30,15 @@ class EnergyLaserTowerScreen private constructor(
     private var assetPage: DeviceAssetPage? = null
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
 
-        invPage.addChild("hint", TextWidget(Component.translatable("gui.academy.energy_laser_tower.hint").string).apply {
+        pageInv.addChild("hint", TextWidget(Component.translatable("gui.academy.energy_laser_tower.hint").string).apply {
             gravity = Gravity.TOP
             textSize = 8f * (0.75f)
             alpha = 0.78f
@@ -56,11 +56,11 @@ class EnergyLaserTowerScreen private constructor(
 
         val wirelessButton = createButtonPage(R.textures.gui.icon.icon_wireless)
         MisakaMachineUi.sizeRailButton(wirelessButton)
-        pageButtons.addChild("wireless", wirelessButton)
+        buttonGroupPage.addChild("wireless", wirelessButton)
 
         val asset = DeviceAssetPage.attach(
-            pageButtons = pageButtons,
-            invButton = invButton,
+            pageButtons = buttonGroupPage,
+            invButton = buttonInv,
             content = content,
             devicePos = mainPos,
             isOwner = { viewerOwnsTower() },
@@ -68,24 +68,24 @@ class EnergyLaserTowerScreen private constructor(
         )
         assetPage = asset
 
-        pageButtons.onSelectionChanged = {
+        buttonGroupPage.onSelectionChanged = {
             when (it.name) {
                 "inv" -> {
                     AnimationUtil.hide(wirelessPage)
                     asset.hide()
-                    AnimationUtil.show(invPage)
+                    AnimationUtil.show(pageInv)
                     isHandleContainer = true
                     isRenderInventory = true
                 }
                 "wireless" -> {
-                    AnimationUtil.hide(invPage)
+                    AnimationUtil.hide(pageInv)
                     asset.hide()
                     AnimationUtil.show(wirelessPage)
                     isHandleContainer = false
                     isRenderInventory = false
                 }
                 "asset" -> {
-                    AnimationUtil.hide(invPage)
+                    AnimationUtil.hide(pageInv)
                     AnimationUtil.hide(wirelessPage)
                     asset.show()
                     isHandleContainer = false
@@ -93,8 +93,8 @@ class EnergyLaserTowerScreen private constructor(
                 }
             }
         }
-        pageButtons.selectButton(invButton)
-        MisakaMachineUi.playOpenReveal(pageButtons, 1f, duration, childDuration)
+        buttonGroupPage.selectButton(buttonInv)
+        MisakaMachineUi.playOpenReveal(buttonGroupPage, 1f, duration, childDuration)
 
         val info = root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat())
         run {

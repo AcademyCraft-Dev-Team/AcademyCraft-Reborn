@@ -1,10 +1,6 @@
 package org.academy.internal.common.sublevel;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -15,15 +11,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.*;
 import java.util.zip.GZIPOutputStream;
 
 public final class SubLevelManifest {
@@ -40,7 +32,7 @@ public final class SubLevelManifest {
         Files.createDirectories(root);
         this.file = root.resolve("metadata.dat");
         if (!Files.exists(file)) return;
-        var attributes = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class);
+        var attributes = Files.readAttributes(file, BasicFileAttributes.class);
         if (!attributes.isRegularFile() || attributes.size() > MAX_PAYLOAD_BYTES) {
             throw new IOException("SubLevel manifest is not a bounded regular file");
         }
@@ -92,7 +84,7 @@ public final class SubLevelManifest {
         if (host.equals(Identifier.fromNamespaceAndPath("minecraft", "overworld"))) return root;
 
         return root.resolve("hosts").resolve(HexFormat.of().formatHex(
-                host.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                host.toString().getBytes(StandardCharsets.UTF_8)));
     }
 
     public static Map<Identifier, SubLevelManifest> loadHosts(Path root, Collection<Identifier> liveHosts) throws IOException {
@@ -109,7 +101,7 @@ public final class SubLevelManifest {
                     Identifier host;
                     try {
                         host = Identifier.parse(new String(HexFormat.of().parseHex(child.getFileName().toString()),
-                                java.nio.charset.StandardCharsets.UTF_8));
+                                StandardCharsets.UTF_8));
                     } catch (IllegalArgumentException invalid) {
                         throw new IOException("Invalid SubLevel host identifier: " + child, invalid);
                     }
@@ -128,8 +120,8 @@ public final class SubLevelManifest {
     }
 
     static void validateOwnership(Collection<SubLevelManifest> manifests) throws IOException {
-        var plots = new java.util.HashSet<PlotPos>();
-        var identities = new java.util.HashSet<SubLevelId>();
+        var plots = new HashSet<PlotPos>();
+        var identities = new HashSet<SubLevelId>();
         for (var manifest : manifests) for (var entry : manifest.entries()) {
             if (entry.state() == SubLevelState.REMOVED) continue;
             if (!plots.add(entry.plot())) throw new IOException("SubLevel plot is owned by multiple manifests: " + entry.plot());
@@ -178,16 +170,16 @@ public final class SubLevelManifest {
         var decoded = new LinkedHashMap<SubLevelId, Entry>();
         for (var value : list) {
             if (!(value instanceof CompoundTag tag)) throw new IOException("Expected a SubLevel entry");
-            for (var key : java.util.List.of("min_x", "min_y", "min_z", "max_x", "max_y", "max_z",
+            for (var key : List.of("min_x", "min_y", "min_z", "max_x", "max_y", "max_z",
                     "x", "y", "z", "rotation_x", "rotation_y", "rotation_z", "rotation_w")) {
                 requireType(tag, key, Tag.TAG_DOUBLE);
             }
-            for (var key : java.util.List.of("plot_x", "plot_z")) requireType(tag, key, Tag.TAG_INT);
+            for (var key : List.of("plot_x", "plot_z")) requireType(tag, key, Tag.TAG_INT);
             requireType(tag, "id", Tag.TAG_STRING);
             requireType(tag, "state", Tag.TAG_STRING);
             requireType(tag, "revision", Tag.TAG_LONG);
             SubLevelId id;
-            try { id = new SubLevelId(java.util.UUID.fromString(tag.getString("id").orElseThrow())); }
+            try { id = new SubLevelId(UUID.fromString(tag.getString("id").orElseThrow())); }
             catch (IllegalArgumentException invalid) { throw new IOException("Invalid SubLevel UUID", invalid); }
             var plot = new PlotPos(tag.getInt("plot_x").orElseThrow(), tag.getInt("plot_z").orElseThrow());
             var bounds = new AABB(tag.getDouble("min_x").orElseThrow(), tag.getDouble("min_y").orElseThrow(),

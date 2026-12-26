@@ -5,7 +5,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Continuation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,14 +17,20 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.structure.*;
-import org.academy.api.common.structure.upgrade.*;
+import org.academy.api.common.structure.upgrade.StructureDamage;
+import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.common.structure.upgrade.StructurePathDamage;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.academy.internal.common.structure.PreparedStructureImpactSweep;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
+import org.academy.internal.common.structure.upgrade.damage.DamageContactWitness;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.team.TeamRelations;
+import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -150,7 +158,7 @@ public final class KineticStructureFlight {
         budget.refresh(host.getServer().getTickCount());
         if (flight.obstacle != null) {
             var area = StructureImpactSweep.sweptBounds(body.localBoxes(), pose, pose, localCenter);
-            var obstacle = org.academy.internal.common.structure.upgrade.damage.DamageContactWitness
+            var obstacle = DamageContactWitness
                     .resolve(host, actor, flight.obstacle, area).orElse(null);
             if (obstacle == null) { flight.finished = true; return; }
             boolean slowed = flight.obstacleVelocity.lengthSqr() > 1E-8
@@ -169,7 +177,7 @@ public final class KineticStructureFlight {
         var entityBounds = StructureImpactSweep.sweptBounds(body.localBoxes(), flight.previousPose, testedPose, localCenter);
         var candidates = livingCandidates(host, entityBounds);
         if (candidates.size() > MAX_ENTITY_CANDIDATES) { flight.finished = true; return; }
-        var entitySweep = new org.academy.internal.common.structure.PreparedStructureImpactSweep(
+        var entitySweep = new PreparedStructureImpactSweep(
                 body.localBoxes(), flight.previousPose, testedPose);
         for (var entity : candidates) {
             var living = entity;
@@ -301,10 +309,10 @@ public final class KineticStructureFlight {
     private static List<LivingEntity> livingCandidates(ServerLevel host, AABB bounds) {
         var candidates = new ArrayList<LivingEntity>();
         host.entityManager.getEntityGetter()
-                .get(net.minecraft.world.level.entity.EntityTypeTest.forClass(LivingEntity.class), bounds, entity -> {
+                .get(EntityTypeTest.forClass(LivingEntity.class), bounds, entity -> {
                     candidates.add(entity);
-                    return candidates.size() > MAX_ENTITY_CANDIDATES ? net.minecraft.util.Continuation.ABORT
-                            : net.minecraft.util.Continuation.CONTINUE;
+                    return candidates.size() > MAX_ENTITY_CANDIDATES ? Continuation.ABORT
+                            : Continuation.CONTINUE;
                 });
         return candidates;
     }
@@ -384,7 +392,7 @@ public final class KineticStructureFlight {
         var angular = body.motion().angularVelocity();
         var rotation = pose.rotation();
         double speed = angular.length();
-        if (speed > 1E-10) rotation = new org.joml.Quaterniond().rotationAxis(speed * 0.05,
+        if (speed > 1E-10) rotation = new Quaterniond().rotationAxis(speed * 0.05,
                 angular.x / speed, angular.y / speed, angular.z / speed).mul(rotation);
         var rotated = new StructurePose(Vec3.ZERO, rotation);
         var center = pose.localToWorldPoint(body.motion().localCenterOfMass()).add(movement);

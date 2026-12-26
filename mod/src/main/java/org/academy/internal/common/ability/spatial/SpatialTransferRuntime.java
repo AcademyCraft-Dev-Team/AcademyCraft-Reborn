@@ -1,11 +1,13 @@
 package org.academy.internal.common.ability.spatial;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -18,17 +20,11 @@ import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
-import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 import static org.academy.api.server.ability.spatial.SpatialTransferOperations.*;
@@ -271,9 +267,9 @@ public final class SpatialTransferRuntime {
             else {
                 preview = new Preview(request.source(), arrival(), null, candidates.stream()
                         .map(candidate -> new Candidate(candidate.getUUID(), candidate.getDisplayName().getString(64) + " · "
-                                + String.format(java.util.Locale.ROOT, "%.1f, %.1f, %.1f", candidate.getX(), candidate.getY(), candidate.getZ())
+                                + String.format(Locale.ROOT, "%.1f, %.1f, %.1f", candidate.getX(), candidate.getY(), candidate.getZ())
                                 + " · " + candidate.getUUID().toString().substring(0, 8))).toList(),
-                        List.of(), List.of(), SpatialTransferOperations.quote(Kind.ENTITY, 1, source != destination, false, request.fetch()));
+                        List.of(), List.of(), quote(Kind.ENTITY, 1, source != destination, false, request.fetch()));
                 status = Status.SELECTING;
                 deadline = server.overworld().getGameTime() + 300;
                 detail = "select_target";
@@ -297,12 +293,12 @@ public final class SpatialTransferRuntime {
             entity = selected;
             pinned = selected.position();
             cooperativeTarget = authority.cooperative().test(entity);
-            var quote = SpatialTransferOperations.quote(Kind.ENTITY, 1, source != destination,
+            var quote = quote(Kind.ENTITY, 1, source != destination,
                     entity instanceof Player && !cooperativeTarget, request.fetch());
             preview = new Preview(new EntitySpatialTransfers.Address(source.dimension(), pinned), arrival(), entity.getUUID(),
                     List.of(), List.of(), List.of(), quote);
             if (entity instanceof ServerPlayer player && player != caster) {
-                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.academy.zero_transfer.targeted"));
+                player.sendOverlayMessage(Component.translatable("message.academy.zero_transfer.targeted"));
             }
             beginCharge();
         }
@@ -319,7 +315,7 @@ public final class SpatialTransferRuntime {
                 finish(Status.CANCELLED, "selection_span", false);
                 return;
             }
-            var quote = SpatialTransferOperations.quote(Kind.BLOCKS, blockPlan.count(), source != destination, false, request.fetch());
+            var quote = quote(Kind.BLOCKS, blockPlan.count(), source != destination, false, request.fetch());
             preview = new Preview(request.source(), arrival(), null, List.of(), blockPlan.sources(), blockPlan.destinations(), quote);
             beginCharge();
         }
@@ -380,7 +376,7 @@ public final class SpatialTransferRuntime {
                     success = result.transferred();
                     refund = result.status() == EntitySpatialTransfers.Status.REJECTED || result.status() == EntitySpatialTransfers.Status.RECOVERY_REQUIRED;
                     recovery = result.status() == EntitySpatialTransfers.Status.RECOVERY_REQUIRED;
-                    resultDetail = success ? "transferred" : result.status().name().toLowerCase(java.util.Locale.ROOT);
+                    resultDetail = success ? "transferred" : result.status().name().toLowerCase(Locale.ROOT);
                 } else {
                     var result = BlockSpatialTransfers.commit(caster, blockPlan.id(), authority.blocks());
                     success = result.transferred();
@@ -461,7 +457,7 @@ public final class SpatialTransferRuntime {
             var maximum = region.getLast();
             for (int x = minimum.getX() >> 4; x <= maximum.getX() >> 4; x++) {
                 for (int z = minimum.getZ() >> 4; z <= maximum.getZ() >> 4; z++) {
-                    if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(x, z))) return false;
+                    if (!level.areEntitiesLoaded(ChunkPos.pack(x, z))) return false;
                 }
             }
             return true;

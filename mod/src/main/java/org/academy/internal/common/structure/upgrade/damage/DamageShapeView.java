@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 
@@ -14,7 +15,7 @@ final class DamageShapeView implements BlockGetter {
     private int reads;
     DamageShapeView(DamageDomain domain) { this(domain.storage(), domain); }
     DamageShapeView(ServerLevel level, @Nullable DamageDomain domain) { this.level = level; this.domain = domain; }
-    private net.minecraft.world.level.chunk.LevelChunk chunk(BlockPos position) {
+    private LevelChunk chunk(BlockPos position) {
         if (++reads > 128 || level.isOutsideBuildHeight(position)) throw new IllegalStateException("damage_shape_budget");
         var chunk = domain == null ? level.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) : domain.chunk(position);
         if (chunk == null) throw new IllegalStateException("damage_shape_unloaded");

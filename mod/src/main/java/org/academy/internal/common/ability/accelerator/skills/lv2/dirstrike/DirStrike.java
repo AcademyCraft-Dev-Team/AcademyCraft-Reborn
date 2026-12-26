@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike;
 
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.common.ability.SkillCastPoseId;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
@@ -21,6 +19,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -55,8 +54,11 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
@@ -66,7 +68,6 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.TemporalVisualFields;
@@ -90,6 +91,7 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 public class DirStrike extends Skill {
     public static final int EFFECT_RADIUS = 12;
@@ -823,8 +825,8 @@ public class DirStrike extends Skill {
     }
 
     public static final class Server {
-        public static void strike(LivingEntity player, net.minecraft.server.level.ServerLevel level, boolean airborne,
-                                  int milestone, float rangeScale, float damage, java.util.function.Predicate<LivingEntity> permitted) {
+        public static void strike(LivingEntity player, ServerLevel level, boolean airborne,
+                                  int milestone, float rangeScale, float damage, Predicate<LivingEntity> permitted) {
                 var skill = Skills.DIR_STRIKE.get();
                 var playerPos = player.blockPosition();
                 var baseRadius = milestone >= 2 ? 14 : ATTACK_RADIUS;

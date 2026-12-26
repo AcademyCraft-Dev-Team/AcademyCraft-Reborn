@@ -2,10 +2,13 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructureHandle;
+import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.api.common.structure.StructureLifecycle;
 import org.academy.internal.common.structure.upgrade.damage.DamageDomain;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +52,7 @@ public final class SubLevelDamageAccess {
                     && handle.lifecycle() == StructureLifecycle.ACTIVE && !transactionPending();
         }
         public long contentRevision() { return body.geometryRevision(); }
-        public net.minecraft.world.level.chunk.@org.jspecify.annotations.Nullable LevelChunk chunk(BlockPos position) {
+        public @Nullable LevelChunk chunk(BlockPos position) {
             if (!current() || !runtime.storage().resident(plot, position.subtract(origin()))) return null;
             return DamageDomain.super.chunk(position);
         }
@@ -59,7 +62,7 @@ public final class SubLevelDamageAccess {
             dirty = false;
 
             SubLevelEnhancementBootstrap.INTERACTIONS.cancelStructure(runtime.host().getServer(), handle.reference(),
-                    handle.runtimeId(), org.academy.api.common.structure.StructureInteractionController.CancelReason.STRUCTURE_UNAVAILABLE,
+                    handle.runtimeId(), StructureInteractionController.CancelReason.STRUCTURE_UNAVAILABLE,
                     SubLevelServer.MINING_FEEDBACK);
             runtime.refreshGeometry(body.id());
         }

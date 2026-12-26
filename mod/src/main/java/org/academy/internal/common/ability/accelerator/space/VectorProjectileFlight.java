@@ -11,6 +11,7 @@ import org.academy.api.common.ability.vector.EffectOperation;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.ProjectileMove;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
@@ -48,7 +49,7 @@ final class VectorProjectileFlight {
 
     static TranslationReason admit(LivingEntity owner, Projectile shot) {
         if (owner == null || shot == null || !(owner.level() instanceof ServerLevel home)) return INVALID_TARGET;
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(owner);
+        var binding = PrecisionTarget.current(owner);
         var level = binding == null ? home : binding.level();
         if (!level.getServer().isSameThread() || !VectorSpaceRuntime.live(owner, home)
                 || shot.level() != level || !shot.isAlive() || level.getEntity(shot.getUUID()) != shot
@@ -84,7 +85,7 @@ final class VectorProjectileFlight {
         var owner = actor.subject();
         var reason = admit(owner, shot);
         if (reason != OK) return failure(reason);
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(owner);
+        var binding = PrecisionTarget.current(owner);
         var level = binding == null ? actor.level() : binding.level();
         if (VectorFlightGate.crossed(level, shot)) return failure(BLOCKED);
         var result = path(shot.position(), shot.getDeltaMovement(), exit, direction);

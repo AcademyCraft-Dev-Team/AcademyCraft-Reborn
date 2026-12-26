@@ -10,21 +10,23 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.ability.program.ModularProgramEditorSession;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.client.ability.program.ModularProgramEditorSession;
-import org.academy.internal.client.ability.program.ModularProgramScreen;
-import org.academy.api.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.gson.TypeHandler;
+import org.academy.internal.common.ability.program.AbilityProgramManager;
+import org.academy.internal.common.ability.program.ProgramKeyState;
+import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
@@ -35,6 +37,7 @@ import org.misaka.MisakaNetworkClient;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 @EventBusSubscriber(value = Dist.CLIENT)
@@ -145,7 +148,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void tickProgramKeys(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    public static void tickProgramKeys(ClientTickEvent.Post event) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
@@ -850,7 +853,7 @@ public final class AbilityProgramEditorClient {
         public boolean supportsPackages() { return true; }
 
         @Override
-        public java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages() {
+        public Map<String, ProgramPackage> packages() {
             return state.packages();
         }
 
@@ -883,7 +886,7 @@ public final class AbilityProgramEditorClient {
 
         @Override
         public void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision,
-                java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages) {
+                Map<String, ProgramPackage> packages) {
             if (!state.extensionCompatible) {
                 AbilityProgramEditorClient.notify(
                         "message.academy.program.editor.extension_mismatch", ChatFormatting.RED);
@@ -1013,7 +1016,7 @@ public final class AbilityProgramEditorClient {
             this.storageKey = storageKey;
             this.draftKey = draftKey;
             this.saved = saved;
-            java.util.Arrays.fill(graphSinceRevision, saved.revision());
+            Arrays.fill(graphSinceRevision, saved.revision());
             for (var slot = 0; slot < Math.min(SLOT_COUNT, encoded.size()); slot++) {
                 var value = encoded.get(slot);
                 if (value != null) drafts[slot] = decodeDraft(category, value);
@@ -1083,7 +1086,7 @@ public final class AbilityProgramEditorClient {
             updateRunGraphMatch(slot, recorded);
         }
 
-        List<String> encodeDrafts(List<String> previous, java.util.function.IntConsumer onFailure) {
+        List<String> encodeDrafts(List<String> previous, IntConsumer onFailure) {
             var encoded = new ArrayList<String>(SLOT_COUNT);
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
                 var draft = drafts[slot];

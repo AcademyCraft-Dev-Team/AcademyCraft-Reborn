@@ -1,6 +1,5 @@
 package org.academy.internal.common.world.damagesource;
 
-import org.academy.api.common.ability.AbilityExtensions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -11,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import org.academy.api.common.ability.AbilityExtensions;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -25,6 +25,7 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Set;
 
 public final class DestroyBlocksSetting {
@@ -46,7 +47,7 @@ public final class DestroyBlocksSetting {
     private static boolean serverInitialized;
 
     public static Set<String> destructiveSkillIds() {
-        var ids = new java.util.HashSet<>(BLOCK_DESTRUCTIVE_SKILLS);
+        var ids = new HashSet<>(BLOCK_DESTRUCTIVE_SKILLS);
         ids.addAll(AbilityExtensions.destructiveSkills());
         return Set.copyOf(ids);
     }

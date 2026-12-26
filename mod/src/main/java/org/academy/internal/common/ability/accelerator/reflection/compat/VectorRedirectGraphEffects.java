@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
-import net.minecraft.server.level.ServerLevel;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
 

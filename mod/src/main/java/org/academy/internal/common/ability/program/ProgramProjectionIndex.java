@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
@@ -18,10 +19,12 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
+import java.util.function.Predicate;
 
 import static net.minecraft.util.Continuation.ABORT;
 import static net.minecraft.util.Continuation.CONTINUE;
@@ -37,7 +40,7 @@ public final class ProgramProjectionIndex {
     private static final Map<Class<?>, NavigableMap<UUID, WeakReference<Entity>>> BY_CLASS = Map.of(
             LivingEntity.class, new TreeMap<>(), Projectile.class, new TreeMap<>(),
             ItemEntity.class, new TreeMap<>(), ExperienceOrb.class, new TreeMap<>());
-    private static final Map<ServerLevel, Set<org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle>> NOZZLES =
+    private static final Map<ServerLevel, Set<HighSpeedJetNozzle>> NOZZLES =
             new WeakHashMap<>();
     private static final Map<ServerPlayer, Map<Class<?>, UUID>> DISTANT_START = new WeakHashMap<>();
     private static final Budget BUDGET = new Budget();
@@ -48,7 +51,7 @@ public final class ProgramProjectionIndex {
     public static void join(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         var entity = event.getEntity();
-        if (entity instanceof org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle) {
+        if (entity instanceof HighSpeedJetNozzle nozzle) {
             NOZZLES.computeIfAbsent(level, ignored -> Collections.newSetFromMap(new WeakHashMap<>())).add(nozzle);
         }
         if (ProgramSpacePolicy.installed() && !entity.isSpectator()) {
@@ -63,7 +66,7 @@ public final class ProgramProjectionIndex {
     public static void leave(EntityLeaveLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         var entity = event.getEntity();
-        if (entity instanceof org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle) {
+        if (entity instanceof HighSpeedJetNozzle nozzle) {
             var set = NOZZLES.get(level);
             if (set != null) set.remove(nozzle);
         }
@@ -83,13 +86,13 @@ public final class ProgramProjectionIndex {
         BUDGET.reset(-1);
     }
 
-    public static List<org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle> ownedNozzles(
+    public static List<HighSpeedJetNozzle> ownedNozzles(
             ServerLevel level, ServerPlayer player
     ) {
         var set = NOZZLES.get(level);
         if (set == null || set.isEmpty()) return List.of();
         set.removeIf(nozzle -> nozzle.isRemoved() || nozzle.level() != level);
-        var result = new ArrayList<org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle>();
+        var result = new ArrayList<HighSpeedJetNozzle>();
         for (var nozzle : set) {
             if (nozzle.isOwnedBy(player) && ProgramProjection.loaded(level, nozzle.blockPosition()) != null) {
                 result.add(nozzle);
@@ -104,7 +107,7 @@ public final class ProgramProjectionIndex {
         var results = new ArrayList<ProgramFactor>();
         var level = point.level();
         var origin = point.origin();
-        if (selection.entityClass() == net.minecraft.world.entity.player.Player.class) {
+        if (selection.entityClass() == Player.class) {
             for (var candidate : level.players()) {
                 if (!take(player)) break;
                 var offset = candidate.position().subtract(origin);
@@ -165,7 +168,7 @@ public final class ProgramProjectionIndex {
     }
 
     public static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
-                        java.util.function.Predicate<Entity> acceptMore) {
+                        Predicate<Entity> acceptMore) {
         distant(actor, level, center, inner, outer, Entity.class, acceptMore);
     }
 
@@ -175,7 +178,7 @@ public final class ProgramProjectionIndex {
     }
 
     static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
-                        Class<?> type, java.util.function.Predicate<Entity> acceptMore) {
+                        Class<?> type, Predicate<Entity> acceptMore) {
         if (!ProgramSpacePolicy.canProject(actor)) return;
         var group = group(type);
         var index = BY_CLASS.getOrDefault(group, LOADED);

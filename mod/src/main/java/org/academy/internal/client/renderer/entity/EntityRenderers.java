@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import org.academy.AcademyCraft;
+import org.academy.internal.client.render.erosion.ErosionFragmentRenderer;
 import org.academy.internal.common.world.entity.EntityTypes;
 
 public final class EntityRenderers {
@@ -16,7 +17,7 @@ public final class EntityRenderers {
         renderers.registerRenderer(EntityTypes.MISAKA_SISTER, MisakaSisterRenderer::new);
         renderers.registerRenderer(EntityTypes.RELAY_SATELLITE, RelaySatelliteRenderer::new);
         renderers.registerRenderer(EntityTypes.ORBITAL_STRIKE_PROXY, OrbitalStrikeProxyRenderer::new);
-        renderers.registerRenderer(EntityTypes.EROSION_FRAGMENT, org.academy.internal.client.render.erosion.ErosionFragmentRenderer::new);
+        renderers.registerRenderer(EntityTypes.EROSION_FRAGMENT, ErosionFragmentRenderer::new);
         renderers.registerRenderer(EntityTypes.THROWN_COIN, ThrownCoinRenderer::new);
         renderers.registerRenderer(EntityTypes.PAPER_AIRPLANE,
                 context -> new ThrownItemRenderer<>(context, 0.75f, true));

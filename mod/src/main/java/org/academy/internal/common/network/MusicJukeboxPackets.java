@@ -1,6 +1,7 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -39,8 +40,10 @@ public final class MusicJukeboxPackets {
 
         private static final JukeboxAction[] VALUES = values();
 
-        public static final StreamCodec<ByteBuf, JukeboxAction> CODEC = ByteBufCodecs.idMapper(index ->
-                index >= 0 && index < VALUES.length ? VALUES[index] : null, JukeboxAction::ordinal);
+        public static final StreamCodec<ByteBuf, JukeboxAction> CODEC = ByteBufCodecs.idMapper(index -> {
+            if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid jukebox action: " + index);
+            return VALUES[index];
+        }, JukeboxAction::ordinal);
     }
 
     @PacketTarget(ThreadType.SERVER)

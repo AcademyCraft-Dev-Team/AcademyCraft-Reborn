@@ -10,7 +10,6 @@ import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.screen.ContainerUiScreen
-import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
@@ -36,19 +35,19 @@ class WirelessNodeScreen(
     private var rangeValueSetter = { _: String -> }
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
 
-        invPage.image(R.textures.gui.node.ui_node, "ui") {
+        pageInv.image(R.textures.gui.node.ui_node, "ui") {
             matchParent()
         }
 
-        invPage.spriteSheet(
+        pageInv.spriteSheet(
             R.textures.gui.node.state_node,
             Orientation.VERTICAL,
             186, 750,
@@ -77,7 +76,7 @@ class WirelessNodeScreen(
             }
         }
 
-        setupWirelessPage(pageButtons, invButton, content, invPage, mainPos, createButtonPage(R.textures.gui.icon.icon_wireless))
+        setupWirelessPage(buttonGroupPage, buttonInv, content, pageInv, mainPos, createButtonPage(R.textures.gui.icon.icon_wireless))
 
         root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
             val energyValueLabel = infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF")
@@ -119,14 +118,14 @@ class WirelessNodeScreen(
             }
         }
 
-        pageButtons.startAnimation(
+        buttonGroupPage.startAnimation(
             ObjectAnimator.ofFloat(
-                { pageButtons.alpha = it }, 0f, 1f
+                { buttonGroupPage.alpha = it }, 0f, 1f
             ).setDuration(childDuration)
         )
-        pageButtons.startAnimation(
+        buttonGroupPage.startAnimation(
             ObjectAnimator.ofFloat(
-                { pageButtons.translationY = it }, 20f, 0f
+                { buttonGroupPage.translationY = it }, 20f, 0f
             ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
         )
 

@@ -25,11 +25,8 @@ import org.academy.internal.server.time.TemporalControlProvenance;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class TemporalClientRuntime {
@@ -282,7 +279,7 @@ public final class TemporalClientRuntime {
             this.raw = raw;
         }
 
-        InputBoundaryScope route(java.util.function.Consumer<CallbackInfo> dispatch) {
+        InputBoundaryScope route(Consumer<CallbackInfo> dispatch) {
             var callback = new CallbackInfo("academyInput", true);
             var depth = DEPTH.get();
             DEPTH.set(depth == null ? 1 : depth + 1);

@@ -26,11 +26,11 @@ public final class EnergyChargeHelper {
     private EnergyChargeHelper() {
     }
 
-    public static int charge(EnergyHandler handler) {
+    public static int charge(@Nullable EnergyHandler handler) {
         return charge(handler, Integer.MAX_VALUE);
     }
 
-    private static int charge(EnergyHandler handler, int output) {
+    private static int charge(@Nullable EnergyHandler handler, int output) {
         if (handler == null) return 0;
         try (var transaction = Transaction.openRoot()) {
             var inserted = handler.insert(output, transaction);
@@ -100,7 +100,7 @@ public final class EnergyChargeHelper {
 
     private static int transferToEnergyHandler(
             WirelessUser source,
-            EnergyHandler handler,
+            @Nullable EnergyHandler handler,
             int maxTransfer
     ) {
         if (handler == null) return 0;

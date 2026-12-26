@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -48,9 +45,14 @@ import org.academy.api.client.sync.ClientSyncManager;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.damage.TrueHealthDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.sync.DataSyncManager;
 import org.academy.api.server.sync.ServerSyncManager;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -154,7 +156,7 @@ public final class Railgun extends Skill {
 
     @Override
     public void initClient() {
-        Railgun.Client.RailgunVfxClient.register();
+        Client.RailgunVfxClient.register();
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CLIENT_CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
@@ -251,7 +253,7 @@ public final class Railgun extends Skill {
             }
 
             public static void register() {
-                Railgun.Client.RailgunChargeVfxClient.register();
+                RailgunChargeVfxClient.register();
             }
 
             @SubscribeEvent
@@ -526,7 +528,7 @@ public final class Railgun extends Skill {
                 }
 
                 @Override
-                public Railgun.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -747,7 +749,7 @@ public final class Railgun extends Skill {
                 var profile = ammo.kind();
                 var damageRadius = profile.damageRadius();
                 var destructionRadius = profile.destructionRadius();
-                var coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+                var coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
                 var railgunRay = new RailgunRay(EntityTypes.RAILGUN_RAY.get(), player.level());
                 var beamLength = coordinated
                         ? 128.0f
@@ -766,7 +768,7 @@ public final class Railgun extends Skill {
                 );
                 var baseDamageSource = SkillDamageSource.from(originalSource, skill);
                 var damageSource = coordinated
-                        ? org.academy.api.common.damage.TrueHealthDamageSource.of(baseDamageSource)
+                        ? TrueHealthDamageSource.of(baseDamageSource)
                         : baseDamageSource;
                 var system = AbilitySystemServer.getSystem(player);
                 var damage = calculateDamage(
@@ -859,7 +861,7 @@ public final class Railgun extends Skill {
                 for (var target : owner.level().getEntities(owner, new AABB(center, center).inflate(4.0),
                         entity -> entity.isAlive() && entity != primary && !TeamRelations.areAllied(owner, entity)
                                 && !PvpSetting.shouldPrevent(owner, entity))) {
-                    org.academy.api.server.entity.ShieldSuppressionService.observeDamage(target, source,
+                    ShieldSuppressionService.observeDamage(target, source,
                             () -> target.hurtServer(owner.level(), source, damage));
                     var away = target.position().subtract(center);
                     if (away.lengthSqr() > 1.0e-8) {

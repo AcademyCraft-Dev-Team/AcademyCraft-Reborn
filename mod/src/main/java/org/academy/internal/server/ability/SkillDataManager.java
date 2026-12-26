@@ -1,6 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
@@ -10,10 +9,12 @@ import org.academy.api.common.ability.data.UnknownSkillData;
 import org.academy.api.common.ability.packet.SyncSkillDataPacket;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -138,7 +139,7 @@ public class SkillDataManager implements AbilitySubsystem {
     public void processSync(ServerPlayer player) {
         var playerData = playerDataManager.getData(player.getUUID());
         if (playerData == null) return;
-        var visible = new java.util.HashMap<String, SkillData>();
+        var visible = new HashMap<String, SkillData>();
         if (!playerDataManager.hasMissingCategory(player.getUUID())) {
             playerData.getSkillDataMap().forEach((key, data) -> {
                 if (!(data instanceof UnknownSkillData) && resolveSkillScope(key) != null) visible.put(key, data);

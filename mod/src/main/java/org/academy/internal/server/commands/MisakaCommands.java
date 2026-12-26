@@ -1,6 +1,5 @@
 package org.academy.internal.server.commands;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -12,21 +11,17 @@ import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.misaka.MisakaNAT;
-import net.minecraft.world.entity.EntitySpawnReason;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaDayTime;
-import org.academy.internal.server.misaka.MisakaActiveNetworkData;
-import org.academy.internal.server.misaka.MisakaComputeContribution;
-import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
-import org.academy.internal.server.misaka.MisakaNetworkCoverage;
-import org.academy.internal.server.misaka.MisakaPlayers;
-import org.academy.internal.server.misaka.MisakaRosterWorldReconcile;
-import org.academy.internal.server.misaka.MisakaSisterMaterializer;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.server.misaka.*;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
@@ -216,15 +211,15 @@ public final class MisakaCommands {
             ctx.getSource().sendFailure(Component.literal("No Misaka sister with serial " + serial));
             return 0;
         }
-        var loaded = org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync
+        var loaded = MisakaSisterRosterSync
                 .findLoadedSister(server, record.misakaUuid);
         if (loaded.isPresent()) {
             var sister = loaded.get();
-            if (!org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.recover(sister)) {
+            if (!MisakaVitalState.recover(sister)) {
                 ctx.getSource().sendFailure(Component.literal("Could not commit recovery for #" + serial));
                 return 0;
             }
-            org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync.syncFromRecord(sister, record);
+            MisakaSisterRosterSync.syncFromRecord(sister, record);
             sister.clearIncapacitatedHold();
         } else {
             roster.modify(record.misakaUuid, sister -> sister.incapacitated = false);
@@ -298,7 +293,7 @@ public final class MisakaCommands {
         var loaded = MisakaNetworkCoverage.findLoadedSister(server, record.misakaUuid, serial);
         if (loaded != null) {
 
-            org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync
+            MisakaSisterRosterSync
                     .ensureRegistered(loaded);
             loaded = MisakaNetworkCoverage.findLoadedSister(server, record.misakaUuid, serial);
             if (loaded == null) {
@@ -308,7 +303,7 @@ public final class MisakaCommands {
                 return 0;
             }
             if (!record.misakaUuid.equals(loaded.getMisakaUuid()) || loaded.getSerial() != serial) {
-                org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync
+                MisakaSisterRosterSync
                         .bindToRecord(loaded, record);
             }
             var level = (ServerLevel) loaded.level();
@@ -350,7 +345,7 @@ public final class MisakaCommands {
         loaded = MisakaNetworkCoverage.findLoadedSister(server, record.misakaUuid, serial);
         if (loaded != null) {
             if (!record.misakaUuid.equals(loaded.getMisakaUuid())) {
-                org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync
+                MisakaSisterRosterSync
                         .bindToRecord(loaded, record);
             }
             var destLevel = (ServerLevel) loaded.level();

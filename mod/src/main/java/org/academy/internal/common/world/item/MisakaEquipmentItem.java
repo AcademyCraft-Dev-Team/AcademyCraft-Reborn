@@ -15,13 +15,14 @@ import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.Level;
 import org.academy.AcademyCraft;
 import org.academy.api.common.energy.AcademyEnergyItem;
+import org.academy.api.common.misaka.MisakaEquipmentSlots;
 
 import java.util.function.Consumer;
 
 public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem {
     public static final int ENERGY_CAPACITY = 120_000;
 
-    public enum Kind implements org.academy.api.common.misaka.MisakaEquipmentSlots.Kind {
+    public enum Kind implements MisakaEquipmentSlots.Kind {
         ELECTRODE("calculation_assist_electrode", EquipmentSlot.HEAD, "necklace", 20, 1_000),
         GOGGLES("electromagnetic_locking_goggles", EquipmentSlot.HEAD, "head", 15, 50),
         BANDAGE("clockwork_bandage", EquipmentSlot.LEGS, "body", 30, 1_000);

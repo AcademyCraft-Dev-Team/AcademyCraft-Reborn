@@ -7,13 +7,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HashMap;
-import java.util.HexFormat;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 public record NativePhysicsArtifact(Path library, Path manifest, String sha256, String platform) {
@@ -86,7 +83,7 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
                 if (bytes.length > BASE64_LIMIT) throw new IOException("Bundled native physics envelope is too large");
                 var base64 = new String(bytes, StandardCharsets.US_ASCII).replace("\r", "").replace("\n", "");
                 try {
-                    libraryBytes = java.util.Base64.getDecoder().decode(base64);
+                    libraryBytes = Base64.getDecoder().decode(base64);
                 } catch (IllegalArgumentException invalid) {
                     throw new IOException("Bundled native physics library is not valid base64", invalid);
                 }
@@ -111,8 +108,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
         directory.toFile().deleteOnExit();
         library.toFile().deleteOnExit();
         manifest.toFile().deleteOnExit();
-        Files.write(library, libraryBytes, java.nio.file.StandardOpenOption.CREATE_NEW);
-        Files.write(manifest, manifestBytes, java.nio.file.StandardOpenOption.CREATE_NEW);
+        Files.write(library, libraryBytes, StandardOpenOption.CREATE_NEW);
+        Files.write(manifest, manifestBytes, StandardOpenOption.CREATE_NEW);
         var verified = verify(library, manifest, platform);
         bundledArtifact = verified;
         return verified;
@@ -289,8 +286,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
     static void copyBounded(Path source, Path destination) throws IOException {
         long bytes = 0;
         try (var input = Files.newInputStream(source);
-             var output = Files.newOutputStream(destination, java.nio.file.StandardOpenOption.CREATE_NEW,
-                     java.nio.file.StandardOpenOption.WRITE)) {
+             var output = Files.newOutputStream(destination, StandardOpenOption.CREATE_NEW,
+                     StandardOpenOption.WRITE)) {
             var buffer = new byte[16_384];
             int read;
             while ((read = input.read(buffer)) != -1) {

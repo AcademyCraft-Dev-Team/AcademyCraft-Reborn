@@ -5,10 +5,8 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
-import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.AnalyzerException;
 import org.objectweb.asm.tree.analysis.Frame;
-import org.objectweb.asm.tree.analysis.SourceInterpreter;
 import org.objectweb.asm.tree.analysis.SourceValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -260,7 +258,7 @@ final class VectorHealthFieldIndex {
             }
             if (source instanceof MethodInsnNode call) {
                 var summary = reader(call);
-                if (summary != null) {
+                if (!summary.isEmpty()) {
                     var frame = frames[method.instructions.indexOf(source)];
                     int arguments = Type.getArgumentTypes(call.desc).length;
                     summary.forEach((field, sign) -> {
@@ -286,11 +284,11 @@ final class VectorHealthFieldIndex {
         if (call.getOpcode() == Opcodes.INVOKEVIRTUAL || call.getOpcode() == Opcodes.INVOKEINTERFACE) {
             var candidates = virtualReaders.get(method);
             if (candidates != null) {
-                if (candidates.size() != 1) return null;
+                if (candidates.size() != 1) return Map.of();
                 method = candidates.iterator().next();
             }
         }
-        return readers.get(method);
+        return readers.getOrDefault(method, Map.of());
     }
 
     private static int inputDirection(AbstractInsnNode source, int input) {

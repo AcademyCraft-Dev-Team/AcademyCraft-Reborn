@@ -9,42 +9,29 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketBundlePacker;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundBundlePacket;
-import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
+import net.minecraft.network.protocol.game.*;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.EntityInLevelCallback;
-import org.academy.internal.common.network.misaka.MisakaTrackingPacket;
+import net.minecraft.world.level.entity.TransientEntitySectionManager;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.network.misaka.MisakaTrackingPacket;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaTrackingLedger;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaClientVitalAccess;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaSectionCallbackState;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaCallProvenance;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.common.world.entity.misaka.protection.*;
 import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.lang.invoke.MethodType;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
-import java.lang.invoke.MethodType;
-import java.util.HashMap;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MisakaClientLifecycleGuard {
@@ -94,7 +81,7 @@ public final class MisakaClientLifecycleGuard {
         List<Packet<?>> batch = new ArrayList<>();
         flatten(packet, batch);
         if (TRACE_ENABLED && batch.stream().anyMatch(child -> child instanceof ClientboundAddEntityPacket add
-                && add.getType() == org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get())) {
+                && add.getType() == EntityTypes.MISAKA_SISTER.get())) {
             trace("ingress accepted={} batch={} stack={}", accepted, batch.stream().map(child -> child.getClass().getSimpleName()).toList(),
                     WALKER.walk(frames -> frames.limit(16).map(frame -> frame.getClassName() + "." + frame.getMethodName()).toList()));
         }
@@ -165,7 +152,7 @@ public final class MisakaClientLifecycleGuard {
 
     private static @Nullable Float healthValue(Packet<?> packet) {
         if (!(packet instanceof ClientboundSetEntityDataPacket data)) return null;
-        int healthId = net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID.id();
+        int healthId = LivingEntity.DATA_HEALTH_ID.id();
         for (var value : data.packedItems()) {
             if (value.id() == healthId && value.value() instanceof Float health) return health;
         }
@@ -222,12 +209,12 @@ public final class MisakaClientLifecycleGuard {
         ensureContext();
         Receipt receipt = take(packet);
         MisakaTrackingPacket statement = ADDITIONS.remove(packet);
-        if (packet.getType() == org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get()) {
+        if (packet.getType() == EntityTypes.MISAKA_SISTER.get()) {
             trace("add id={} statement={} receipt={}", packet.getId(), statement != null, valid(receipt));
         }
         if (statement == null || !valid(receipt) || listener != Minecraft.getInstance().getConnection()) {
 
-            if (packet.getType() != org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get()) action.run();
+            if (packet.getType() != EntityTypes.MISAKA_SISTER.get()) action.run();
             return;
         }
         Scope previous = SCOPE.get();
@@ -421,9 +408,9 @@ public final class MisakaClientLifecycleGuard {
             entry.callback.onMove();
             var section = manager.sectionStorage.getOrCreateSection(key);
             if (section.getEntities().noneMatch(candidate -> candidate == entity)) section.add(entity);
-            if (entry.callback instanceof net.minecraft.world.level.entity.TransientEntitySectionManager<?>.Callback) {
+            if (entry.callback instanceof TransientEntitySectionManager<?>.Callback) {
                 @SuppressWarnings("unchecked")
-                var callback = (net.minecraft.world.level.entity.TransientEntitySectionManager<net.minecraft.world.entity.Entity>.Callback) entry.callback;
+                var callback = (TransientEntitySectionManager<Entity>.Callback) entry.callback;
                 callback.currentSectionKey = key;
                 callback.currentSection = section;
             }
@@ -522,7 +509,7 @@ public final class MisakaClientLifecycleGuard {
         }
     }
 
-    private record Receipt(Connection connection, net.minecraft.network.PacketListener listener, List<Packet<?>> batch,
+    private record Receipt(Connection connection, PacketListener listener, List<Packet<?>> batch,
                            int index, @Nullable Float health, @Nullable Integer serial,
                            List<ClientboundUpdateAttributesPacket.AttributeSnapshot> attributes) {
     }

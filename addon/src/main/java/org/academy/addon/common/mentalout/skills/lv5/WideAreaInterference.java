@@ -27,24 +27,18 @@ import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.mentalout.WideAreaInterferenceScreen;
 import org.academy.addon.client.mentalout.WorkOrderClientState;
-import org.academy.addon.common.mentalout.control.GroupControlRuntime;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.addon.common.mentalout.control.WorkOrderData;
+import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.skills.lv1.TargetMisidentification;
 import org.academy.addon.common.mentalout.skills.lv2.MentalStupor;
 import org.academy.addon.common.mentalout.skills.lv3.CommandPositioning;
 import org.academy.addon.common.mentalout.skills.lv3.ImpressionManipulation;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
@@ -136,7 +130,7 @@ public final class WideAreaInterference extends Skill {
 
     @Override
     public void initServer(MinecraftServerContext context) {
-        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.installHooks();
+        MentaloutEmpowermentRuntime.installHooks();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -160,7 +154,7 @@ public final class WideAreaInterference extends Skill {
         public static Config CONFIG = new Config();
 
         private static void toggleCoordinatedEmpower() {
-            if (org.academy.api.client.util.ClientUtil.hasScreen()
+            if (ClientUtil.hasScreen()
                     || !AbilitySystemClient.canUseSkill(AddonSkills.WIDE_AREA_INTERFERENCE.get())) return;
             MisakaNetworkClient.send(new CommandPacket(
                     MentaloutRequestGuard.nextClientSequence(),
@@ -173,7 +167,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         private static void toggleWideAreaEmpower() {
-            if (org.academy.api.client.util.ClientUtil.hasScreen()
+            if (ClientUtil.hasScreen()
                     || !AbilitySystemClient.canUseSkill(AddonSkills.WIDE_AREA_INTERFERENCE.get())) return;
             MisakaNetworkClient.send(new CommandPacket(
                     MentaloutRequestGuard.nextClientSequence(),
@@ -272,12 +266,12 @@ public final class WideAreaInterference extends Skill {
                     feedback(controller, FeedbackCode.INVALID_TARGET, 0, 0, 0);
                     return;
                 }
-                var current = org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                var current = MentaloutEmpowermentRuntime
                         .coordinatedTargetOf(controller);
                 if (target.getUUID().equals(current)) {
-                    org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                    MentaloutEmpowermentRuntime.stop(controller);
                     feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
-                } else if (org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                } else if (MentaloutEmpowermentRuntime
                         .startCoordinated(controller, target)) {
                     feedback(controller, FeedbackCode.COMMAND, 1, 0, 0);
                 } else {
@@ -286,11 +280,11 @@ public final class WideAreaInterference extends Skill {
                 return;
             }
             if (packet.action == Action.WIDE_AREA_EMPOWER) {
-                if (org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
-                        .modeOf(controller) == org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.Mode.WIDE_AREA) {
-                    org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                if (MentaloutEmpowermentRuntime
+                        .modeOf(controller) == MentaloutEmpowermentRuntime.Mode.WIDE_AREA) {
+                    MentaloutEmpowermentRuntime.stop(controller);
                     feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
-                } else if (org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                } else if (MentaloutEmpowermentRuntime
                         .startWideArea(controller, null)) {
                     feedback(controller, FeedbackCode.COMMAND, MentaloutControlContext.subjects(controller).size(), 0, 0);
                 } else {
@@ -299,7 +293,7 @@ public final class WideAreaInterference extends Skill {
                 return;
             }
             if (packet.action == Action.CLEAR_EMPOWER) {
-                org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                MentaloutEmpowermentRuntime.stop(controller);
                 feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
                 return;
             }
@@ -311,7 +305,7 @@ public final class WideAreaInterference extends Skill {
                 default -> null;
             };
             if (assignment != null) {
-                var roster = org.academy.addon.common.mentalout.control.MentaloutControlContext.get(controller);
+                var roster = MentaloutControlContext.get(controller);
                 var count = roster == null ? 0 : roster.assignRole(Set.copyOf(packet.targets), assignment);
                 feedback(controller, FeedbackCode.COMMAND, count, 0, packet.targets.size() - count);
                 return;
@@ -321,7 +315,7 @@ public final class WideAreaInterference extends Skill {
                 var states = new JsonObject();
                 var selectedOrders = WorkOrderData.get(controller.level().getServer()).selected(controller.getUUID(), packet.targets);
                 var activeSubjects = selectedOrders.stream().filter(entry -> !entry.returning())
-                        .map(WorkOrderData.Entry::subject).collect(java.util.stream.Collectors.toSet());
+                        .map(WorkOrderData.Entry::subject).collect(Collectors.toSet());
                 for (var entry : selectedOrders) {
                     if (entry.returning() && activeSubjects.contains(entry.subject())) continue;
                     if (!entry.controller().equals(controller.getUUID().toString())
@@ -583,7 +577,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         private static void playCommandSound(ServerPlayer player) {
-            AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
             MentaloutVisualEffects.remotePulse(player);
         }

@@ -1,10 +1,5 @@
 package org.academy;
 
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -13,14 +8,17 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.event.OwnedProjectileLaunchEvent;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects;
 import org.academy.api.server.ability.accelerator.VectorTimeEffects;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
+import org.academy.internal.common.ability.program.CheckedProgramTarget;
 import org.academy.internal.common.ability.program.OwnedProjectileLaunches;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.ability.spatial.BlockTransferRuntime;
@@ -28,6 +26,12 @@ import org.academy.internal.common.ability.spatial.SingleEntityTransfer;
 import org.academy.internal.common.ability.spatial.SpatialTransferRuntime;
 import org.academy.internal.server.time.VectorTimeRuntime;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public final class AcademySpatialServices {
     private AcademySpatialServices() {}
@@ -162,12 +166,12 @@ public final class AcademySpatialServices {
         return ProgramDamage.suppressedTargets(player);
     }
 
-    public static boolean isCurrent(org.academy.api.common.ability.event.OwnedProjectileLaunchEvent event) {
+    public static boolean isCurrent(OwnedProjectileLaunchEvent event) {
         return OwnedProjectileLaunches.isCurrent(event);
     }
 
-    public static org.academy.api.server.ability.program.@Nullable PrecisionTarget target(Entity actor) {
-        return org.academy.internal.common.ability.program.CheckedProgramTarget.current(actor);
+    public static @Nullable PrecisionTarget target(Entity actor) {
+        return CheckedProgramTarget.current(actor);
     }
 
     public static void release(ServerPlayer player) {

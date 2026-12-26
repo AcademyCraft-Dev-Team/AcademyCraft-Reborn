@@ -123,7 +123,7 @@ tasks.register("gameTestServer") {
     dependsOn("runGameTestServer")
 }
 
-val verifyPublicApi by tasks.registering {
+val verifyPublicApi = tasks.register("verifyPublicApi") {
     val sources = fileTree("src") { include("**/*.java", "**/*.kt") }
     val classes = files(sourceSets.main.get().output.classesDirs, sourceSets.test.get().output.classesDirs)
         .asFileTree.matching { include("**/*.class") }

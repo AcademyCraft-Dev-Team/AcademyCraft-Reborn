@@ -1,12 +1,13 @@
 package org.academy.mixin.common;
 
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import org.academy.api.server.ability.VectorGuardActions;
 import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,7 +24,7 @@ public abstract class MixinProjectile {
     private void academy$reflectNearProtectedPlayer(CallbackInfo ci) {
         var projectile = (Projectile) (Object) this;
         if (projectile.level().isClientSide()) return;
-        if (org.academy.api.server.ability.VectorGuardActions.intercept(projectile)) return;
+        if (VectorGuardActions.intercept(projectile)) return;
         VectorAttackAttributionResolver.captureProjectileOwner(projectile);
         if (VectorProjectileRedirects.isRedirected(projectile)) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);
@@ -50,8 +51,8 @@ public abstract class MixinProjectile {
     private void academy$reflectProtectedPlayerHit(HitResult result, CallbackInfo ci) {
         var projectile = (Projectile) (Object) this;
         if (projectile.level().isClientSide() || !(result instanceof EntityHitResult entityHit)) return;
-        if (entityHit.getEntity() instanceof net.minecraft.world.entity.LivingEntity target
-                && org.academy.api.server.ability.VectorGuardActions.intercept(projectile, target)) {
+        if (entityHit.getEntity() instanceof LivingEntity target
+                && VectorGuardActions.intercept(projectile, target)) {
             ci.cancel();
             return;
         }

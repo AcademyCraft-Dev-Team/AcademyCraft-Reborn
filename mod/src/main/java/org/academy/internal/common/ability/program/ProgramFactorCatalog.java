@@ -1,26 +1,24 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.entitycontrol.ControlDestination;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
-import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
@@ -185,7 +183,7 @@ public final class ProgramFactorCatalog {
                     || source.equals(AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/guard_mode"));
         }
 
-        private static net.minecraft.world.entity.Entity mentalControlDestination(
+        private static Entity mentalControlDestination(
                 ProgramVmContext context, String port, ProgramFactor factor
         ) {
             var actor = ProgramFactorNodes.player(context);
@@ -197,7 +195,7 @@ public final class ProgramFactorCatalog {
             var level = BridgeKind.level(context);
             var target = level.getEntity(entity.id());
             if (target != null && target.isAlive() && !target.isRemoved()) return target;
-            var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor);
+            var canProject = ProgramSpacePolicy.canProject(actor);
             for (var other : level.getServer().getAllLevels()) {
                 if (other == level) continue;
                 var moved = other.getEntity(entity.id());
@@ -286,11 +284,11 @@ public final class ProgramFactorCatalog {
                             .flatMap(frame -> frame.environment(ProgramTargetResolver.class))
                             .map(ProgramTargetResolver::caster).orElse(null);
                     values.add(new ProgramValue<>(FLOAT,
-                            caster instanceof net.minecraft.server.level.ServerPlayer player
-                                    ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                            caster instanceof ServerPlayer player
+                                    ? (ProgramSpacePolicy.canProject(player)
                                             ? Double.MAX_VALUE
                                             : ProgramFactorSpatialNodes.queryLimit(player))
-                                    : org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
+                                    : ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
                 }
                 converted.put(port.name(), values);
             }
@@ -330,7 +328,7 @@ public final class ProgramFactorCatalog {
                             var point = position.value();
                             if (!position.dimension().equals(BridgeKind.level(context).dimension().identifier())) {
                                 var actor = ProgramFactorNodes.player(context);
-                                if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)) {
+                                if (!ProgramSpacePolicy.canProject(actor)) {
                                     throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
                                             port.name(), null);
                                 }

@@ -1,17 +1,13 @@
 package org.academy.api.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
-import org.academy.api.common.ability.program.ProgramImmunityFilter;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
     public static final Identifier CONTROL = AcademyCraft.academy(ProgramBindings.CONTROL);
@@ -150,7 +146,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         private static List<ProgramPortDefinition> inputs(PrecisionGraph.NodeKind kind) {
-            var ports = new java.util.ArrayList<>(kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
+            var ports = new ArrayList<>(kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
                     definition.key(), valueType(definition.type()), definition.required(), definition.maxConnections())).toList());
             if (kind == PrecisionGraph.NodeKind.GUARD_MODE) {
                 ports.add(ProgramPortDefinition.optionalInput("guard_detection", ProgramValueTypes.FLOAT));
@@ -198,8 +194,8 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         @Override
         public ProgramNodeScope scope() {
             if (kind == PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION) {
-                return new ProgramNodeScope(java.util.Set.of(CONTROL),
-                        java.util.Set.of(AcademyCraft.academy("target_misidentification")));
+                return new ProgramNodeScope(Set.of(CONTROL),
+                        Set.of(AcademyCraft.academy("target_misidentification")));
             }
             return ProgramNodeScope.category(CONTROL);
         }

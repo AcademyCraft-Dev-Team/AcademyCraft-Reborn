@@ -1,5 +1,6 @@
 package org.academy.internal.common.network;
 
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -13,8 +14,11 @@ import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.server.terminal.ControlTerminal;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 @EventBusSubscriber
 public final class ControlTerminalPackets {
@@ -164,15 +168,15 @@ public final class ControlTerminalPackets {
     }
 
     private static <T> void writeList(FriendlyByteBuf buffer, List<T> values,
-                                      java.util.function.BiConsumer<FriendlyByteBuf, T> writer) {
+                                      BiConsumer<FriendlyByteBuf, T> writer) {
         buffer.writeVarInt(values.size());
         for (var value : values) writer.accept(buffer, value);
     }
 
-    private static <T> List<T> readList(FriendlyByteBuf buffer, java.util.function.Function<FriendlyByteBuf, T> reader) {
+    private static <T> List<T> readList(FriendlyByteBuf buffer, Function<FriendlyByteBuf, T> reader) {
         int size = buffer.readVarInt();
-        if (size < 0 || size > 65536 || size > buffer.readableBytes()) throw new io.netty.handler.codec.DecoderException("Invalid terminal list length");
-        var result = new java.util.ArrayList<T>(size);
+        if (size < 0 || size > 65536 || size > buffer.readableBytes()) throw new DecoderException("Invalid terminal list length");
+        var result = new ArrayList<T>(size);
         for (int i = 0; i < size; i++) result.add(reader.apply(buffer));
         return List.copyOf(result);
     }

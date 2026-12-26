@@ -4,7 +4,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 public final class EntityExecutionService {
@@ -21,7 +25,7 @@ public final class EntityExecutionService {
         return provider.authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
-    public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, net.minecraft.world.entity.Mob target,
+    public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
             DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
         return provider.finishStalledDeath(actor, target, source, reason, stillStalled);
     }
@@ -31,7 +35,7 @@ public final class EntityExecutionService {
     }
 
     public static @Nullable EntityExecutionHandle completeLethalDamage(
-            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt) {
+            HealthDamageObservations.LethalReceipt receipt) {
         return provider.completeLethalDamage(receipt);
     }
 
@@ -72,11 +76,11 @@ public final class EntityExecutionService {
             DamageSource source, Identifier reason, int delayTicks);
         @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
             DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid);
-        @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, net.minecraft.world.entity.Mob target,
+        @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
             DamageSource source, Identifier reason, BooleanSupplier stillStalled);
         AutoCloseable registerProvider(EntityExecutionProvider provider);
         @Nullable EntityExecutionHandle completeLethalDamage(
-            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt);
+            HealthDamageObservations.LethalReceipt receipt);
         boolean isPreparing(Entity entity);
         boolean isTerminal(Entity entity);
         boolean isDeathCommit(LivingEntity entity);
@@ -89,6 +93,6 @@ public final class EntityExecutionService {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityExecutionService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

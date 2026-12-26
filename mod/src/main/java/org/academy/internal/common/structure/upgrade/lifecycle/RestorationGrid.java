@@ -1,6 +1,7 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.BlockStructureGridAlignment;
 import org.academy.api.common.structure.StructurePose;
@@ -41,7 +42,7 @@ public final class RestorationGrid {
             var center = pose.localToWorldPoint(Vec3.atCenterOf(cell));
             return BlockPos.containing(center);
         }
-        public net.minecraft.world.level.block.Rotation rotation() {
+        public Rotation rotation() {
             return BlockStructureGridAlignment.rotation(quarterTurns);
         }
     }

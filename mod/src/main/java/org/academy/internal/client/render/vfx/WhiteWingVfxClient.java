@@ -5,27 +5,23 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
-import org.academy.internal.client.render.effect.FrameContext;
-import org.academy.internal.common.ability.accelerator.Accelerator;
-import org.jspecify.annotations.Nullable;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.shape.FeatheredWingGeometry;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.api.common.vfx.EffectScalarTransition;
+import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class WhiteWingVfxClient {
     private static final String[] GRAPHS = {"white_wings", "white_wing_slash", "white_wing_dash",
@@ -219,7 +215,7 @@ public final class WhiteWingVfxClient {
     }
 
     private static ActiveEffect create(Visual visual, int index) {
-        var effect = VfxGraphManager.INSTANCE.spawn(org.academy.AcademyCraft.academy("vfxgraph/" + GRAPHS[index]), new Vector3f());
+        var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/" + GRAPHS[index]), new Vector3f());
         effect.setRenderDistance(160);
         effect.bindArcs("paths", (out, ignored) -> {
             switch (index) {

@@ -61,9 +61,12 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.common.ability.event.SkillExecutionStartEvent;
+import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.FrameProjectionContext;
@@ -2765,9 +2768,9 @@ public final class SpacialExcision extends Skill {
         private final long startTick;
         private final long endTick;
         private final ArrayList<RecordedSegment> segments = new ArrayList<>();
-        private final Map<Skill.ActiveExecutionContext, List<TeleportCompletedEvent>> pending =
+        private final Map<ActiveExecutionContext, List<TeleportCompletedEvent>> pending =
                 new IdentityHashMap<>();
-        private final Deque<Skill.ActiveExecutionContext> teleportExecutions = new ArrayDeque<>();
+        private final Deque<ActiveExecutionContext> teleportExecutions = new ArrayDeque<>();
         private final Set<ServerPlayer> observers =
                 Collections.newSetFromMap(new IdentityHashMap<>());
         private final ArrayList<LivingEntity> queryCandidates = new ArrayList<>();
@@ -2805,7 +2808,7 @@ public final class SpacialExcision extends Skill {
             for (var teleport : recorded) recordSuccessfulTeleport(teleport);
         }
 
-        private void removeTeleportExecutionByIdentity(Skill.ActiveExecutionContext target) {
+        private void removeTeleportExecutionByIdentity(ActiveExecutionContext target) {
             var iterator = teleportExecutions.iterator();
             while (iterator.hasNext()) {
                 if (iterator.next() == target) {
@@ -2846,7 +2849,7 @@ public final class SpacialExcision extends Skill {
             var age = now - segment.createdTick();
             var basis = SpacialExcisionMath.planeBasis(segment.start(), segment.end(), segment.preTeleportYaw());
             if (basis.isEmpty()) return;
-            var cutPlane = new org.academy.api.common.effect.CutPlane(segment.start(), basis.get().planeNormal());
+            var cutPlane = new CutPlane(segment.start(), basis.get().planeNormal());
             for (var target : queryCandidates) {
                 if (!isEligibleCombatTarget(target)) continue;
                 var bounds = target.getBoundingBox();
@@ -2858,12 +2861,12 @@ public final class SpacialExcision extends Skill {
                         bounds, segment.start(), segment.end());
                 if (actions.spawnStrike()
                         && segment.spawnStrikeClaims().add(target.getUUID())) {
-                    org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
+                    EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
                             player, target, Skills.SPACIAL_EXCISION.get(), DamageTypes.SPACE_DAMAGE,
                             (float) Field.SPAWN_STRIKE_DAMAGE));
                 }
                 if (actions.persistentDamage() && target.isAlive() && !target.isRemoved()) {
-                    var damaged = org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
+                    var damaged = EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
                             player, target, Skills.SPACIAL_EXCISION.get(), DamageTypes.SPACE_DAMAGE,
                             (float) Field.PERSISTENT_DAMAGE));
                     if (damaged) {
@@ -2897,7 +2900,7 @@ public final class SpacialExcision extends Skill {
                     && target.isAlive()
                     && !target.isRemoved()
                     && !(target instanceof Player immune && DamageTypes.isImmunePlayer(immune))
-                    && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(player, target)
+                    && !CoordinatedEmpowermentQuery.isCoordinatedAlly(player, target)
                     && !PvpSetting.shouldPrevent(player, target);
         }
 
@@ -2905,7 +2908,7 @@ public final class SpacialExcision extends Skill {
             return isEligibleCombatTarget(target) && !TeamRelations.areAllied(player, target);
         }
 
-        private boolean isOwnerTeleportExecution(Skill.ActiveExecutionContext context) {
+        private boolean isOwnerTeleportExecution(ActiveExecutionContext context) {
             if (context.player() != player) return false;
             var skill = context.skill();
             return skill != Skills.SPACIAL_EXCISION.get()

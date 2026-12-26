@@ -1,10 +1,14 @@
 package org.academy.internal.common.world.damagesource;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.AcademyCraft;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
 import org.slf4j.Logger;
 
 public final class DamageCompletionDeclaration {
@@ -29,7 +33,7 @@ public final class DamageCompletionDeclaration {
         snapshot.setNewDamage(healthDamage);
         snapshot.setPostAttackInvulnerabilityTicks(0);
         snapshot.setShouldCauseSideEffects(false);
-        if (org.academy.api.server.damage.HealthDamageObservations.deferDamageCompletion(target, snapshot, false)) return;
+        if (HealthDamageObservations.deferDamageCompletion(target, snapshot, false)) return;
         complete(target, snapshot, false);
     }
 
@@ -58,10 +62,10 @@ public final class DamageCompletionDeclaration {
         if (notifyTaken && snapshot.getInflictedDamage() > 0) {
             try {
                 var source = snapshot.getSource();
-                if (org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext
+                if (MagneticWeaponAttackContext
                         .onHurt(source, target, snapshot.getInflictedDamage())) return;
-                if (source instanceof org.academy.api.common.damage.SkillDamageSource skillSource
-                        && source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker) {
+                if (source instanceof SkillDamageSource skillSource
+                        && source.getEntity() instanceof ServerPlayer attacker) {
                     if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
                     skillSource.getSkill().onHurt(attacker, target, snapshot.getInflictedDamage());
                 }

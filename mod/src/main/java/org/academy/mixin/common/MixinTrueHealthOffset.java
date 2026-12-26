@@ -1,16 +1,19 @@
 package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.ProtectedHealthCache;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.entitycontrol.HealthOffsetState;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.api.server.entity.VitalSuppressionService;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -65,7 +68,7 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
         }
         var state = academy$offsetState;
         if (state == null || state.dead || entity.level().isClientSide()
-                || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(entity)) {
+                || TrueDamageCompatibility.isHurtNotification(entity)) {
             original.call(entity, requested);
             return;
         }
@@ -82,8 +85,8 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
         }
     }
 
-    @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "checkTotemDeathProtection")
-    private boolean academy$releaseForDeathProtection(net.minecraft.world.damagesource.DamageSource source,
+    @WrapMethod(method = "checkTotemDeathProtection")
+    private boolean academy$releaseForDeathProtection(DamageSource source,
                                                        Operation<Boolean> original) {
         var state = academy$offsetState;
         if (state == null) return original.call(source);

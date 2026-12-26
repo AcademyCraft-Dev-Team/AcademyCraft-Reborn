@@ -8,7 +8,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
-import org.academy.AcademyCraft;
 import org.academy.internal.common.network.ControlTerminalPackets.Action;
 import org.academy.internal.common.network.ControlTerminalPackets.Request;
 import org.academy.internal.common.network.ControlTerminalPackets.RewindState;

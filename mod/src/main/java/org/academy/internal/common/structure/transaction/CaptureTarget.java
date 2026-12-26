@@ -1,15 +1,16 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.block.state.BlockState;
+import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureWriteResult;
-import org.academy.api.common.structure.StructureBlockData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,13 +20,13 @@ public interface CaptureTarget {
 
     default Optional<List<RestorationCell>> restorationCells(StructureRef reference) { return Optional.empty(); }
 
-    default Optional<net.minecraft.nbt.CompoundTag> restorationEvidence(StructureRef reference) { return Optional.empty(); }
+    default Optional<CompoundTag> restorationEvidence(StructureRef reference) { return Optional.empty(); }
 
     default boolean checkpointRestoration(StructureRef reference) { return false; }
 
     default boolean isolateRestoration(StructureRef reference) { return false; }
 
-    default boolean retireRestored(StructureRef reference, net.minecraft.nbt.CompoundTag evidence) { return false; }
+    default boolean retireRestored(StructureRef reference, CompoundTag evidence) { return false; }
 
     record RestorationCell(BlockPos localPosition, StructureBlockData data) {
         public RestorationCell { localPosition = localPosition.immutable(); data = StructureCellPayload.normalize(data); }

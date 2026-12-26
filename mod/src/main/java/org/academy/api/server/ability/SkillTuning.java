@@ -1,6 +1,7 @@
 package org.academy.api.server.ability;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -429,7 +430,7 @@ public final class SkillTuning {
 
         private static Map<String, Float> readParams(ByteBuf buf) {
             int count = ByteBufCodecs.VAR_INT.decode(buf);
-            if (count < 0 || count > 1024) throw new io.netty.handler.codec.DecoderException("Invalid skill parameters");
+            if (count < 0 || count > 1024) throw new DecoderException("Invalid skill parameters");
             var result = new HashMap<String, Float>();
             for (int i = 0; i < count; i++) result.put(ByteBufCodecs.STRING_UTF8.decode(buf), buf.readFloat());
             return result;
@@ -437,7 +438,7 @@ public final class SkillTuning {
 
         private static SyncPacket read(ByteBuf buf) {
             var size = ByteBufCodecs.VAR_INT.decode(buf);
-            if (size < 0 || size > 65536) throw new io.netty.handler.codec.DecoderException("Invalid skill count");
+            if (size < 0 || size > 65536) throw new DecoderException("Invalid skill count");
             var entries = new HashMap<String, Entry>(Math.max(16, size));
             for (var i = 0; i < size; i++) {
                 var key = ByteBufCodecs.STRING_UTF8.decode(buf);
@@ -455,7 +456,7 @@ public final class SkillTuning {
         }
     }
 
-    public static int miningLevel(net.minecraft.world.level.Level level, Skill skill) {
+    public static int miningLevel(Level level, Skill skill) {
         var settings = provider;
         return settings != null && level instanceof ServerLevel serverLevel
                 ? Math.clamp(settings.miningLevel(serverLevel.getServer(), skill.getKeyString()), 0, 3) : 3;

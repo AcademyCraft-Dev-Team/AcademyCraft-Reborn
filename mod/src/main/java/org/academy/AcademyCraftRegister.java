@@ -1,11 +1,5 @@
 package org.academy;
 
-import org.academy.internal.common.structure.space.NativeStructureTickets;
-import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
-import org.academy.internal.common.world.item.MisakaEquipmentItem;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -16,14 +10,18 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
 import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.attribute.PlayerAttributes;
+import org.academy.api.common.network.PacketTypes;
 import org.academy.api.common.registries.AcademyRegistrationsReadyEvent;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.program.AbilityProgramService;
@@ -36,26 +34,34 @@ import org.academy.internal.common.ability.program.AbilityProgramServiceBackend;
 import org.academy.internal.common.ability.program.registry.AbilityProgramNodeTypes;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapTickets;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.common.compatibility.MagneticHookCuriosCompat;
+import org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat;
 import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.network.syncher.EntityDataSerializers;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap;
+import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
+import org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap;
 import org.academy.internal.common.sync.DataTypes;
 import org.academy.internal.common.sync.SyncKeys;
 import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.item.AbilityControlTabletItem;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.world.item.MisakaEquipmentItem;
 import org.academy.internal.common.world.item.crafting.RecipeSerializers;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 import org.academy.internal.common.world.level.levelgen.feature.Features;
+import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictStructures;
 import org.academy.internal.common.world.level.material.Fluids;
 import org.academy.internal.server.ability.SkillTuningCore;
+import org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap;
 
 import static org.academy.AcademyCraft.MOD_ID;
 import static org.academy.AcademyCraft.MOD_NAME;
@@ -81,11 +87,11 @@ public final class AcademyCraftRegister {
     }
 
     public static void register(IEventBus modEventBus) {
-        org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictStructures.register(modEventBus);
+        ImaginaryDistrictStructures.register(modEventBus);
         NativeStructureTickets.TICKET_TYPES.register(modEventBus);
         SubLevelEnhancementBootstrap.register(modEventBus);
-        org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap.register(modEventBus);
-        org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap.register(modEventBus);
+        SubLevelPipelineBootstrap.register(modEventBus);
+        StructureUpgradeBootstrap.register(modEventBus);
         Fluids.FLUIDS.register(modEventBus);
         Blocks.BLOCKS.register(modEventBus);
         Features.FEATURES.register(modEventBus);
@@ -107,7 +113,7 @@ public final class AcademyCraftRegister {
         ControlSovereignty.Attachments.REGISTER.register(modEventBus);
 
         AbilityCategories.ABILITY_CATEGORIES.register(modEventBus);
-        org.academy.api.common.network.PacketTypes.PACKET_TYPES.register(modEventBus);
+        PacketTypes.PACKET_TYPES.register(modEventBus);
         org.academy.internal.common.network.PacketTypes.PACKET_TYPES.register(modEventBus);
         Skills.SKILLS.register(modEventBus);
         ChunkLeapTickets.TICKET_TYPES.register(modEventBus);
@@ -140,10 +146,10 @@ public final class AcademyCraftRegister {
             Skill.registerCastCostModifier((player, skill, _, cost, discrete) ->
                     discrete ? CurrentSymbiosis.Server.adjustNextCastCost(player, skill, cost) : cost);
             AbilityRegistrationFinalizer.resolve();
-            org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap.registerBuiltins();
+            MisakaComputeDevicesBootstrap.registerBuiltins();
 
             if (ModList.get().isLoaded("curios")) {
-                org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat.register();
+                MisakaEquipmentCuriosCompat.register();
                 MagneticHookCuriosCompat.register();
                 SpatialStorageCuriosCompat.register();
             }

@@ -1,6 +1,6 @@
 package org.academy.mixin.common;
 
-import org.academy.internal.common.sublevel.SubLevelContactResolver;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -8,11 +8,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.SurvivalDefenseAspect;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.sublevel.SubLevelContactResolver;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
 import org.academy.internal.server.entity.SurvivalDefense;
 import org.academy.internal.server.team.TeamRelations;
@@ -45,7 +47,7 @@ public abstract class MixinEntity {
         TemporalEntityTracking.afterMove((Entity) (Object) this);
     }
 
-    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "collide", at = @At("RETURN"))
+    @ModifyReturnValue(method = "collide", at = @At("RETURN"))
     private Vec3 academy$resolveSubLevelContacts(Vec3 resolved, Vec3 movement) {
         var entity = (Entity) (Object) this;
         return entity.level() == null ? resolved : TemporalEntityTracking.clipMotion(entity,
@@ -247,7 +249,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
-        if (org.academy.api.server.entity.EntityExecutionService.isTerminal((Entity) (Object) this)) return;
+        if (EntityExecutionService.isTerminal((Entity) (Object) this)) return;
         var protectedByReflection = (Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player);
         var protectedByEntityControl = (Object) this instanceof LivingEntity living
@@ -264,7 +266,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionAlive(CallbackInfoReturnable<Boolean> cir) {
-        if (org.academy.api.server.entity.EntityExecutionService.isTerminal((Entity) (Object) this)) {
+        if (EntityExecutionService.isTerminal((Entity) (Object) this)) {
             cir.setReturnValue(false);
             return;
         }
@@ -303,7 +305,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionKill(ServerLevel level, CallbackInfo ci) {
-        if (org.academy.api.server.entity.EntityExecutionService.isTerminal((Entity) (Object) this)) return;
+        if (EntityExecutionService.isTerminal((Entity) (Object) this)) return;
         if ((Object) this instanceof LivingEntity living
                 && SurvivalDefense.protects(living, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(living);

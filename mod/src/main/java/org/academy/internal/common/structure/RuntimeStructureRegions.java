@@ -4,18 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
-import org.academy.api.common.structure.upgrade.*;
-import org.jspecify.annotations.Nullable;
-
-import java.io.IOException;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.physics.NativePhysicsArtifact;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.util.*;
 
 public final class RuntimeStructureRegions implements StructureServices.Regions {
     @Override
@@ -66,7 +62,7 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
                 () -> new IllegalStateException("The retained structure is not active"));
         var occupied = publishedBounds(host, handle);
         if (occupied == null) throw new IllegalStateException("The retained structure has no published collision geometry");
-        var candidates = new java.util.LinkedHashMap<UUID, StructurePhysicsRegion>();
+        var candidates = new LinkedHashMap<UUID, StructurePhysicsRegion>();
         for (var candidate : runtime.loadedReferences()) {
 
             attachedRegion(host, candidate).ifPresent(region -> candidates.putIfAbsent(region.id(), region));
@@ -77,7 +73,7 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
                 throw new IllegalStateException("The containing physics region has active control");
             }
             requireAdoptableCohort(host, runtime, shared);
-            org.academy.AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CONTAINED structure={} region={}"
+            AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CONTAINED structure={} region={}"
                             + " status={} diagnostic={} occupied={} bounds={}",
                     reference, shared.id(), shared.status(), shared.diagnostic(), occupied, shared.bounds());
             shared.attach(handle);
@@ -96,7 +92,7 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
             var required = cohort == null ? occupied : occupied.minmax(cohort);
             var previous = shared.bounds();
             var rebased = StructurePhysics.adoptionBounds(previous, required);
-            org.academy.AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CANDIDATE structure={} region={}"
+            AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CANDIDATE structure={} region={}"
                             + " status={} diagnostic={} occupied={} bounds={} proposed={}",
                     reference, shared.id(), shared.status(), shared.diagnostic(), occupied, previous, rebased);
             if (rebased == null || !shared.rebind(rebased)) continue;

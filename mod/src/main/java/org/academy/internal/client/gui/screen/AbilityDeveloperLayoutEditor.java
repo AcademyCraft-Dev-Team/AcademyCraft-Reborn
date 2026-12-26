@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -121,7 +122,7 @@ public final class AbilityDeveloperLayoutEditor {
         return result;
     }
 
-    private static void readLayout(java.net.URL source, Map<String, Map<String, Position>> result) throws IOException {
+    private static void readLayout(URL source, Map<String, Map<String, Position>> result) throws IOException {
         try (var input = source.openStream()) {
             try (var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
                 String category = null;

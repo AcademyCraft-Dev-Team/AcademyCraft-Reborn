@@ -12,10 +12,8 @@ import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.packet.Packet;
 
 import java.lang.management.ManagementFactory;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.lang.management.ThreadMXBean;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.function.Supplier;
 
@@ -68,7 +66,7 @@ public final class ProgramNetworkMetrics {
                 rows.add(Map.copyOf(row));
             }
         }
-        result.put("operations", java.util.List.copyOf(rows));
+        result.put("operations", List.copyOf(rows));
         return Map.copyOf(result);
     }
 
@@ -198,8 +196,8 @@ public final class ProgramNetworkMetrics {
     }
 
     private static final class Sampler {
-        private static final java.lang.management.@Nullable ThreadMXBean CPU = bean();
-        private static java.lang.management.@Nullable ThreadMXBean bean() {
+        private static final @Nullable ThreadMXBean CPU = bean();
+        private static @Nullable ThreadMXBean bean() {
             try { return ManagementFactory.getThreadMXBean(); }
             catch (SecurityException ignored) { return null; }
         }

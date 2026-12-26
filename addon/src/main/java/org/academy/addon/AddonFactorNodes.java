@@ -6,6 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,24 +17,24 @@ import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.darkmatter.DarkmatterLiquid;
+import org.academy.addon.common.darkmatter.program.DarkmatterProgramRuntime;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.addon.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.addon.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.entitycontrol.ControlHandle;
 import org.academy.api.common.entitycontrol.GroupControlHandle;
 import org.academy.api.common.entitycontrol.MentalRosterRole;
 import org.academy.api.common.entitycontrol.WorkSettings;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
@@ -68,7 +69,7 @@ public final class AddonFactorNodes {
                             optionalInput("placement_face", TEXT)),
                     (context, config, inputs) -> {
                         var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, factor(inputs, "position"));
-                        var runtime = frame(context).environment(org.academy.addon.common.darkmatter.program.DarkmatterProgramRuntime.class)
+                        var runtime = frame(context).environment(DarkmatterProgramRuntime.class)
                                 .orElseThrow();
                         if (config.mode().equals("liquid")) {
                             return stage(context, runtime.constructLiquid(position, config.liquid()));
@@ -97,7 +98,7 @@ public final class AddonFactorNodes {
                         }
                         var face = text(inputs, "placement_face");
                         if (face.isEmpty()) return stage(context, runtime.constructBlock(position, profile));
-                        var direction = net.minecraft.core.Direction.byName(face.get());
+                        var direction = Direction.byName(face.get());
                         if (direction == null || !behavior.realShaping()) throw new ProgramActionFailure(
                                 ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "placement_face");
                         return stage(context, runtime.constructBlock(position, profile, direction));
@@ -216,11 +217,11 @@ public final class AddonFactorNodes {
                             if (projection != null && !projection.validOrigin(player) || !PROGRAM_RUNTIME.loadedArea(world, bounds)
                                     || members.stream().anyMatch(member -> member.level() != world))
                                 throw PROGRAM_RUNTIME.unavailable();
-                            var handles = new java.util.ArrayList<org.academy.api.common.entitycontrol.ControlHandle>();
+                            var handles = new ArrayList<ControlHandle>();
                             if (!MentaloutEffects.precision(player, () -> handles.addAll(MentaloutEffects.orderAreaAttack(
                                     player, world, members, bounds, rally, spread, ticks))))
                                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entities");
-                            return () -> handles.forEach(org.academy.api.common.entitycontrol.ControlHandle::close);
+                            return () -> handles.forEach(ControlHandle::close);
                         });
                     }),
             new FactorNode<>("query/mental_work_order", UNIT, false,
@@ -251,7 +252,7 @@ public final class AddonFactorNodes {
                                             .requireLiving(caster(context)).getUUID();
                                     default -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entities");
                                 })
-                                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                                .collect(Collectors.toUnmodifiableSet());
                         MentaloutEffects.release(caster(context), ids);
                         return true;
                     }))
@@ -262,7 +263,7 @@ public final class AddonFactorNodes {
 
     public static Handlers include(Identifier category, Map<Identifier, ProgramNodeType<?>> types,
             ProgramCatalogs.Builder editor, Handlers fallback) {
-        var executors = new java.util.HashMap<Identifier, NodeHandler<?>>();
+        var executors = new HashMap<Identifier, NodeHandler<?>>();
         for (var entry : ENTRIES) {
             if (!entry.scope().allowsCategory(category)) continue;
             types.put(entry.id(), entry);
@@ -339,13 +340,13 @@ public final class AddonFactorNodes {
     }
 
     private static FactorNode<Boolean> mentalBatch(String name, String skill,
-            java.util.function.BiPredicate<ServerPlayer, List<LivingEntity>> action) {
+            BiPredicate<ServerPlayer, List<LivingEntity>> action) {
         return action(name, "mentalout", skill, UNIT, false,
                 ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                 (context, ignored, inputs) -> mental(context, () -> action.test(caster(context), subjects(context, inputs))));
     }
 
-    private static ProgramNodeStep mental(NodeContext context, java.util.function.BooleanSupplier operation) {
+    private static ProgramNodeStep mental(NodeContext context, BooleanSupplier operation) {
         return stage(context, () -> {
             if (!MentaloutEffects.precision(caster(context), operation))
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
@@ -486,7 +487,7 @@ public final class AddonFactorNodes {
         var collection = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
         var player = caster(context);
         var level = player.level();
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         return collection.values().stream().map(member -> switch (member) {
                     case ProgramFactor.Entity entity -> {
                         var found = level.getEntity(entity.id());

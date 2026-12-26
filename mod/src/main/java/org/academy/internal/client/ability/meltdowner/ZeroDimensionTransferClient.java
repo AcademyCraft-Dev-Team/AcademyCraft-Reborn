@@ -20,6 +20,7 @@ import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.*;
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.*;
@@ -117,7 +118,7 @@ public final class ZeroDimensionTransferClient {
 
     public static String statusText() {
         if (state == null) return "";
-        var mode = Component.translatable("screen.academy.zero_transfer.mode." + state.settings().mode().name().toLowerCase(java.util.Locale.ROOT)).getString();
+        var mode = Component.translatable("screen.academy.zero_transfer.mode." + state.settings().mode().name().toLowerCase(Locale.ROOT)).getString();
         var session = state.session();
         if (session == null || !active()) return mode + " · " + state.settings().remote().dimension();
         var detail = Component.translatable("message.academy.zero_transfer." + session.detail()).getString();

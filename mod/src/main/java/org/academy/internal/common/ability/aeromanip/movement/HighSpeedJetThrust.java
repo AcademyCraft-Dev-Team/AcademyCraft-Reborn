@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.aeromanip.movement;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -11,8 +12,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
@@ -34,7 +35,7 @@ public final class HighSpeedJetThrust {
         if (target.level() != level || !EntityMotionGuard.canApplyMotionFrom(owner, target)) return;
         if (projection != null && (!projection.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
                 || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(1))
-                || target instanceof net.minecraft.world.entity.LivingEntity living
+                || target instanceof LivingEntity living
                 && ProgramProjection.target(owner, level, target.position(), living) == null)) return;
         var pending = PENDING.computeIfAbsent(level, ignored -> new IdentityHashMap<>())
                 .computeIfAbsent(target, ignored -> new Pending(owner, new Thrust(), projection));

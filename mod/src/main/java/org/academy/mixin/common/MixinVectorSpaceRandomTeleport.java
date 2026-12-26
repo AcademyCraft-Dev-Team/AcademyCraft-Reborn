@@ -6,14 +6,17 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.spongepowered.asm.mixin.Mixin;
+
+import java.util.function.Predicate;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinVectorSpaceRandomTeleport {
     @WrapMethod(method = "randomTeleport(DDDZLjava/util/function/Predicate;Lnet/minecraft/world/item/ItemStack;)Z")
     private boolean academy$observeRandomTeleport(double x, double y, double z, boolean particles,
-                                                  java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> allowed,
+                                                  Predicate<BlockState> allowed,
                                                   ItemStack item,
                                                   Operation<Boolean> original) {
         var subject = (LivingEntity) (Object) this;

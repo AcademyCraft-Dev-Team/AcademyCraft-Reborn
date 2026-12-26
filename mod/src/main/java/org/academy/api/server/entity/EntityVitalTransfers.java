@@ -3,6 +3,8 @@ package org.academy.api.server.entity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
+import java.util.Objects;
+
 public final class EntityVitalTransfers {
     private EntityVitalTransfers() {}
 
@@ -22,6 +24,6 @@ public final class EntityVitalTransfers {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityVitalTransfers already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

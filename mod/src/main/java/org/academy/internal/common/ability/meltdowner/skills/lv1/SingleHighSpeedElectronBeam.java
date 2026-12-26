@@ -163,11 +163,8 @@ public final class SingleHighSpeedElectronBeam extends Skill {
         var server = player.level().getServer();
         var settings = server.getAcademyCraftServer().getAbilityConfig()
                 .skillSettings(SkillNames.SINGLE_HIGH_SPEED_ELECTRON_BEAM);
-        var configuredDelay = settings.floatMap.getOrDefault(
-                CONFIG_ATTACK_DELAY_TICKS,
-                (float) DEFAULT_ATTACK_DELAY_TICKS
-        );
-        return Math.clamp(Math.round(configuredDelay), 0, 20 * 60);
+        var configuredDelay = settings == null ? null : settings.floatMap.get(CONFIG_ATTACK_DELAY_TICKS);
+        return configuredDelay == null ? DEFAULT_ATTACK_DELAY_TICKS : Math.clamp(Math.round(configuredDelay), 0, 20 * 60);
     }
 
     @Override

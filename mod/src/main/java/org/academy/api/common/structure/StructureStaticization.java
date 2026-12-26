@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 public final class StructureStaticization {
@@ -57,7 +58,7 @@ public final class StructureStaticization {
         }
 
         public String detail() {
-            return status.name().toLowerCase(java.util.Locale.ROOT);
+            return status.name().toLowerCase(Locale.ROOT);
         }
     }
 

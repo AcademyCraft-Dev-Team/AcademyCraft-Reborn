@@ -3,6 +3,7 @@ package org.academy.internal.common.world.entity.misaka.ai;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
+import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
@@ -49,7 +50,7 @@ public final class MisakaFollowGoal extends Goal {
             return;
         }
         sister.getLookControl().setLookAt(followTarget, 10.0f, 40.0f);
-        boolean timid = sister.getPersonality() == org.academy.internal.common.world.entity.misaka.MisakaPersonality.TIMID;
+        boolean timid = sister.getPersonality() == MisakaPersonality.TIMID;
         double stop = timid ? TIMID_STOP_RANGE : STOP_RANGE;
         if (sister.distanceToSqr(followTarget) > stop * stop) {
             float speed = timid ? 1.15f : 0.9f;

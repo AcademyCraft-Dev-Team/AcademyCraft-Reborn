@@ -3,6 +3,9 @@ package org.academy.api.common.damage;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.entity.ShieldSuppressionService;
 
 import java.util.ArrayDeque;
 import java.util.function.BooleanSupplier;
@@ -16,10 +19,10 @@ public final class DamageComposition {
     public static boolean hurt(Entity target, ServerLevel level, DamageSource source,
                                float total, float maximumHealthPart) {
         return withMaximumHealthPart(target, source, maximumHealthPart,
-                    () -> target instanceof net.minecraft.world.entity.LivingEntity living
-                        ? org.academy.api.server.damage.HealthDamageObservations.dispatch(living, source, total,
+                    () -> target instanceof LivingEntity living
+                        ? HealthDamageObservations.dispatch(living, source, total,
                                 () -> target.hurtServer(level, source, total))
-                        : org.academy.api.server.entity.ShieldSuppressionService.observeDamage(target, source,
+                        : ShieldSuppressionService.observeDamage(target, source,
                                 () -> target.hurtServer(level, source, total)));
     }
 

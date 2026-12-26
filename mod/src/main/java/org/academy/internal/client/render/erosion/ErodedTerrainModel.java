@@ -2,6 +2,7 @@ package org.academy.internal.client.render.erosion;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -9,15 +10,21 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.DelegateBlockStateModel;
+import net.neoforged.neoforge.client.model.quad.BakedColors;
+import net.neoforged.neoforge.client.model.quad.BakedNormals;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.geometry.MaterialHeat;
 import org.academy.internal.common.erosion.BeamErosion;
 import org.academy.internal.common.erosion.ErodedBlocks;
 import org.jspecify.annotations.Nullable;
@@ -25,14 +32,16 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class ErodedTerrainModel extends DelegateBlockStateModel {
-    private record Active(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.core.SectionPos section) {}
-    private static final java.util.concurrent.ConcurrentMap<Active, Long> COOLING = new java.util.concurrent.ConcurrentHashMap<>();
+    private record Active(ClientLevel level, SectionPos section) {}
+    private static final ConcurrentMap<Active, Long> COOLING = new ConcurrentHashMap<>();
     private ErodedTerrainModel(BlockStateModel original) { super(original); }
 
-    @SubscribeEvent public static void cool(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    @SubscribeEvent public static void cool(ClientTickEvent.Post event) {
         var level = Minecraft.getInstance().level;
         if (COOLING.isEmpty()) return;
         COOLING.forEach((active, until) -> {
@@ -84,8 +93,8 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
         var molten = ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, pos);
         long now = world.getGameTime();
         var heat = cell.solid().heat();
-        long until = heat.lastTick() + org.academy.api.common.geometry.MaterialHeat.LIFETIME;
-        if (heat.lastTick() >= 0 && until > now) COOLING.merge(new Active(world,net.minecraft.core.SectionPos.of(pos)), until, Math::max);
+        long until = heat.lastTick() + MaterialHeat.LIFETIME;
+        if (heat.lastTick() >= 0 && until > now) COOLING.merge(new Active(world,SectionPos.of(pos)), until, Math::max);
         int flags = original.getFirst().materialFlags();
         for (var face : cell.solid().thermalFaces(BeamErosion.original(state))) {
             var templates = source.getOrDefault(face.normal(), source.values().iterator().next());
@@ -103,8 +112,8 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
                 quads.add(new BakedQuad(face.a().toVector3f(), face.b().toVector3f(), face.c().toVector3f(), face.d().toVector3f(),
                         thermalUV(info, face.normal(), face.a()), thermalUV(info, face.normal(), face.b()),
                         thermalUV(info, face.normal(), face.c()), thermalUV(info, face.normal(), face.d()), face.normal(), info,
-                        net.neoforged.neoforge.client.model.quad.BakedNormals.UNSPECIFIED,
-                        net.neoforged.neoforge.client.model.quad.BakedColors.of(color,color,color,color)));
+                        BakedNormals.UNSPECIFIED,
+                        BakedColors.of(color,color,color,color)));
             }
         }
         parts.add(new Geometry(List.copyOf(quads), original.getFirst().particleMaterial(), flags));
@@ -148,7 +157,7 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
                 var hi = new Vec3(candidate.position2());
                 var axis = face.normal().getAxis();
                 var projected = center.with(axis, lo.get(axis));
-                if (new net.minecraft.world.phys.AABB(lo, hi).distanceToSqr(projected) > 1e-10) continue;
+                if (new AABB(lo, hi).distanceToSqr(projected) > 1e-10) continue;
                 double plane = Math.abs(center.get(axis) - lo.get(axis));
                 if (plane < bestPlane) { bestPlane = plane; template = candidate; }
             }

@@ -17,11 +17,11 @@ import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.damage.DamageRuleExtensions;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorExternalInterceptionService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
-import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ElectricalContact;
 import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
@@ -119,7 +119,7 @@ public final class AcademyDamageRules {
         if (target instanceof ServerPlayer player) {
             AbilitySystemServer.getSystem(player).getPropsManager().onDamagePre(event);
         }
-        org.academy.api.server.damage.HealthDamageObservations.freezeIntendedDamage(target, container.getSource(),
+        HealthDamageObservations.freezeIntendedDamage(target, container.getSource(),
                 event.getNewDamage(), DamageTypes.bypassesAbsorption(container.getSource()));
         return event.getNewDamage();
     }

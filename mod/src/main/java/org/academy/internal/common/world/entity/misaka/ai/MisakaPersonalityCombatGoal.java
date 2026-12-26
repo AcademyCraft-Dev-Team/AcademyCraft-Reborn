@@ -1,15 +1,15 @@
 package org.academy.internal.common.world.entity.misaka.ai;
 
-import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.server.ability.AbilityCastResult;
-import org.academy.api.server.ability.AbilityCastRequest;
-import org.academy.api.server.ability.EntityAbilityService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.server.ability.AbilityCastRequest;
+import org.academy.api.server.ability.AbilityCastResult;
+import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
@@ -17,6 +17,7 @@ import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -111,7 +112,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
                 entity -> entity != sister && entity.isAlive() && isHostile(entity)
         );
         if (!nearby.isEmpty()) {
-            return nearby.stream().min(java.util.Comparator
+            return nearby.stream().min(Comparator
                     .comparingInt((LivingEntity entity) -> entity instanceof Mob mob && mob.getTarget() == sister ? 0 : 1)
                     .thenComparingDouble(sister::distanceToSqr)).orElse(null);
         }

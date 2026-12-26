@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -20,23 +17,26 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.team.TeamRelations;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
-import org.academy.api.common.structure.StructureTeleports;
-import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
+import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -44,6 +44,8 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
+
+import java.util.List;
 
 public class SpatialSynergy extends Skill {
     private static final float RADIUS = 4.0f;
@@ -99,7 +101,7 @@ public class SpatialSynergy extends Skill {
                 }
 
                 @Override
-                public SpatialSynergy.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -168,7 +170,7 @@ public class SpatialSynergy extends Skill {
                 processed++;
             }
             if (destinationLevel != owner.level() || !LiveStructureProvenance.healthy(owner.level().getServer())) return;
-            final java.util.List<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess.Body> structures;
+            final List<OrientationBackendAccess.Body> structures;
             try { structures = TeleportStructures.intersecting(owner.level(), owner.getBoundingBox().inflate(radius)); }
             catch (IllegalArgumentException unavailable) { return; }
             for (var body : structures) {

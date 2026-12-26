@@ -2,8 +2,8 @@ package org.academy.addon.server.ability;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -11,12 +11,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Predicate;
 
 public final class DarkmatterEntanglementData extends SavedData {
@@ -167,7 +162,7 @@ public final class DarkmatterEntanglementData extends SavedData {
         var frequency = frequency(owner);
         var candidates = endpoints.values().stream().filter(endpoint -> endpoint.owner().equals(owner)
                         && (endpoint.id().equals(local) || !localOnly && endpoint.frequency() == frequency))
-                .sorted(java.util.Comparator.<Endpoint, Boolean>comparing(endpoint -> !endpoint.id().equals(local))
+                .sorted(Comparator.<Endpoint, Boolean>comparing(endpoint -> !endpoint.id().equals(local))
                         .thenComparing(Endpoint::id)).toList();
         var changes = new ArrayList<Endpoint>();
         for (var endpoint : candidates) {

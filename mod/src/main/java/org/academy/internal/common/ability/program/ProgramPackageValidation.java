@@ -5,6 +5,7 @@ import org.academy.api.common.ability.program.ProgramPackage;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -30,7 +31,7 @@ public final class ProgramPackageValidation {
         var original = packages.get(item.name());
         if (original == null || !ProgramPackageNodes.Signature.of(item).equals(ProgramPackageNodes.Signature.of(original))
                 || !validBody(item, definition, capabilities)) return false;
-        var updated = new java.util.HashMap<>(packages);
+        var updated = new HashMap<>(packages);
         updated.put(item.name(), item);
         return acyclic(item, updated, new HashSet<>(), new HashSet<>());
     }

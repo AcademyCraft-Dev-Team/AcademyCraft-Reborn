@@ -3,6 +3,7 @@ package org.academy.internal.server.world.level.storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
@@ -334,7 +335,7 @@ final class MisakaRelayLifecycle {
     }
 
     static Vec3 resolveLaunchStart(
-            net.minecraft.server.level.ServerLevel level,
+            ServerLevel level,
             MisakaRelayEntry entry,
             double orbitY
     ) {

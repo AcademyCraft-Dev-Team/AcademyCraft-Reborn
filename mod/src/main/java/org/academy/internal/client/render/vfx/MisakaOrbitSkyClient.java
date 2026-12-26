@@ -1,9 +1,6 @@
 package org.academy.internal.client.render.vfx;
 
 import com.mojang.math.Axis;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -18,13 +15,16 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.common.world.level.block.entity.OrbitSkyHooks;
 import org.academy.internal.server.misaka.MisakaRelayOrbits;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class MisakaOrbitSkyClient {

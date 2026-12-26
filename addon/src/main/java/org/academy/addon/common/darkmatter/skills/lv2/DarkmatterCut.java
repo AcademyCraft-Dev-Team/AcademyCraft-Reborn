@@ -26,16 +26,14 @@ import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -61,11 +59,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.AcademyServices.ABILITIES;
 
@@ -290,7 +284,7 @@ public final class DarkmatterCut extends Skill {
             var look = horizontalLook(visualDirection, player.getYRot());
             var requestedBaseCost = baseCost < 0.0f ? MATTER_COST : baseCost;
             var cost = matterCost(requestedBaseCost, milestone);
-            var manager = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var manager = Darkmatter.resourceService();
             if (manager.getView(player).totalMatter() + 1.0e-5f < cost) return false;
             var applied = new boolean[1];
             var executed = skill.executeActive(
@@ -316,7 +310,7 @@ public final class DarkmatterCut extends Skill {
                         float rollRadians = nextSlashRollRadians(player.getUUID(), player.getRandom());
                         var normal = CutPlane.fromForwardAndRoll(origin, visualDirection, rollRadians).normal();
                         spawnSlash(player, visualDirection, phase.gamma() > 0.0f ? 2.0f : 1.0f, 1, rollRadians);
-                        level.playSound(null, player.blockPosition(), org.academy.addon.registry.AddonSoundEvents.DARKMATTER_CUT.get(),
+                        level.playSound(null, player.blockPosition(), AddonSoundEvents.DARKMATTER_CUT.get(),
                                 SoundSource.PLAYERS, 1.0f, 1.0f);
                         var system = ABILITIES.system(player);
                         var damage = directDamage(phase.alpha(), phase.beta())
@@ -346,7 +340,7 @@ public final class DarkmatterCut extends Skill {
                                     context.milestone() >= 3 ? 4 : 8, () -> {
                                         if (!player.isAlive() || player.level() != level) return;
                                         spawnSlash(player, visualDirection, 1.5f, -1, -rollRadians);
-                                        level.playSound(null, player.blockPosition(), org.academy.addon.registry.AddonSoundEvents.DARKMATTER_CUT.get(),
+                                        level.playSound(null, player.blockPosition(), AddonSoundEvents.DARKMATTER_CUT.get(),
                                                 SoundSource.PLAYERS, 1.0f, 1.18f);
                                         var reverseNormal = CutPlane.fromForwardAndRoll(
                                                 origin, visualDirection, -rollRadians).normal();

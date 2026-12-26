@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.DarkmatterModifiers;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.equipment.DarkmatterEnchantments;
@@ -44,9 +45,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.WORLD_ACTIONS;
+import static org.academy.AcademyServices.*;
 
 public final class DarkmatterEquipmentEvents {
     private static final Identifier ENCHANTMENT_PENETRATION_ID =
@@ -168,7 +167,7 @@ public final class DarkmatterEquipmentEvents {
                     != AddonAbilityCategories.DARKMATTER.get()) return;
             var level = system.getPlayerLevel(player.getUUID());
             var rawDamage = event.getAmount();
-            var manager = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+            var manager = Darkmatter.resourceService();
             var target = matterConversionTarget(rawDamage, level);
             var requested = Float.isInfinite(target)
                     ? manager.getView(player).totalMatter() : target;

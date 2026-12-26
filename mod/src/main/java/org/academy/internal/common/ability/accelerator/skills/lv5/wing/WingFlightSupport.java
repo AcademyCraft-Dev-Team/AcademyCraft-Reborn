@@ -1,10 +1,8 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
-import org.academy.api.common.ability.WingPose;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -12,25 +10,26 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.WingPose;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.world.damagesource.CTADamageUtil;
-import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
-import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.*;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkServer;
+
+import java.util.function.Predicate;
 
 public final class WingFlightSupport {
     static void playDeploySound(LivingEntity actor) {
@@ -118,8 +117,8 @@ public final class WingFlightSupport {
     }
 
     public static int fanAttack(LivingEntity player, Skill skill, int milestone, float multiplier, double rangeScale,
-                                java.util.function.Predicate<LivingEntity> permitted) {
-        var level = (net.minecraft.server.level.ServerLevel) player.level();
+                                Predicate<LivingEntity> permitted) {
+        var level = (ServerLevel) player.level();
         var origin = player.getEyePosition();
         var forward = player.getLookAngle().normalize();
         var advancedBlackSweep = skill == Skills.BLACK_WING.get()

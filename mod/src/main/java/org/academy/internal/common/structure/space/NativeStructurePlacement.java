@@ -1,12 +1,11 @@
 package org.academy.internal.common.structure.space;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
@@ -19,12 +18,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.SpaceBlockRef;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureContexts;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructurePlacementEvent;
+import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.jspecify.annotations.Nullable;
 
@@ -270,7 +264,7 @@ public final class NativeStructurePlacement {
             current.grow(1);
         } else {
 
-            player.getInventory().placeItemBackInInventory(reserved, net.minecraft.util.Prediction.SERVER_ONLY);
+            player.getInventory().placeItemBackInInventory(reserved, Prediction.SERVER_ONLY);
         }
     }
 

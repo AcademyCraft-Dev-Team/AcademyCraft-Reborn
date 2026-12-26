@@ -11,20 +11,21 @@ import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
-import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,7 +66,7 @@ public final class DarkmatterBlockRenderer implements BlockEntityRenderer<Darkma
         if (behavior.glint()) {
             var parts = new ArrayList<BlockStateModelPart>();
             Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(appearance)
-                    .collectParts(BlockAndTintGetter.EMPTY, net.minecraft.core.BlockPos.ZERO, appearance,
+                    .collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, appearance,
                             RandomSource.create(42L), parts);
             state.shimmer = List.copyOf(parts);
         }

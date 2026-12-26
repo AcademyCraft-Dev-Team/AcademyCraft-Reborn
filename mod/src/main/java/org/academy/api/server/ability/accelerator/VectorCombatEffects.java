@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.function.Predicate;
 
 public final class VectorCombatEffects {
@@ -60,6 +61,6 @@ public final class VectorCombatEffects {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorCombatEffects already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

@@ -1,10 +1,12 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
@@ -12,6 +14,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -130,7 +133,7 @@ public final class ProgramFactorAlgebra {
                         if (id == null || selector.isBlank() || selector.equals("#")) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "selectors", null);
                         }
-                        var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id);
+                        var tag = TagKey.create(Registries.BLOCK, id);
                         if (context.selection != null) {
                             context.selection.state(state -> state.is(tag));
                             return collection(List.of());
@@ -149,9 +152,9 @@ public final class ProgramFactorAlgebra {
         ENTRIES.forEach(entry -> executors.put(entry.id(), entry.executor()));
     }
 
-    public static com.google.gson.JsonObject defaultConfiguration(Identifier id) {
+    public static JsonObject defaultConfiguration(Identifier id) {
         return ENTRIES.stream().filter(entry -> entry.id().equals(id)).findFirst()
-                .map(ProgramFactorNodes.Entry::encodeDefault).orElseGet(com.google.gson.JsonObject::new);
+                .map(ProgramFactorNodes.Entry::encodeDefault).orElseGet(JsonObject::new);
     }
 
     private static ProgramNodeSchema vectorOperationSchema(String operation) {
@@ -215,7 +218,7 @@ public final class ProgramFactorAlgebra {
 
     private static <C> ProgramFactorNodes.Entry<C> filter(String path, Codec<C> codec, C defaults,
             List<ProgramPortDefinition> options, BiFunction<C, ProgramInputView, Predicate<Entity>> predicate) {
-        var ports = new java.util.ArrayList<>(options);
+        var ports = new ArrayList<>(options);
         ports.addFirst(requiredInput("collection", FACTOR_COLLECTION));
         return new ProgramFactorNodes.Entry<>(path, codec, defaults,
                 ignored -> schema(ports, "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,

@@ -1,9 +1,13 @@
 package org.academy.api.common.entitycontrol;
 
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 
 public sealed interface ControlDirective permits ControlDirective.TakeoverAi, ControlDirective.ForceTarget,
         ControlDirective.FreezeAi, ControlDirective.ImpressionAlliance, ControlDirective.MoveTo,
@@ -91,12 +95,12 @@ public sealed interface ControlDirective permits ControlDirective.TakeoverAi, Co
     }
 
     record Guard(ControlDestination destination, double detectionRadius, double arrivalRadius,
-                 double pursuitRadius, java.util.Optional<AttackArea> attackArea, net.minecraft.world.phys.Vec3 stationOffset)
+                 double pursuitRadius, Optional<AttackArea> attackArea, Vec3 stationOffset)
             implements ControlDirective {
-        public record AttackArea(net.minecraft.world.phys.AABB bounds, java.util.Set<UUID> members, boolean spread) {
+        public record AttackArea(AABB bounds, Set<UUID> members, boolean spread) {
             public AttackArea {
                 Objects.requireNonNull(bounds);
-                members = java.util.Set.copyOf(members);
+                members = Set.copyOf(members);
             }
         }
 
@@ -112,12 +116,12 @@ public sealed interface ControlDirective permits ControlDirective.TakeoverAi, Co
         }
 
         public Guard(ControlDestination destination, double detectionRadius, double arrivalRadius) {
-            this(destination, detectionRadius, arrivalRadius, detectionRadius, java.util.Optional.empty());
+            this(destination, detectionRadius, arrivalRadius, detectionRadius, Optional.empty());
         }
 
         public Guard(ControlDestination destination, double detectionRadius, double arrivalRadius,
-                     double pursuitRadius, java.util.Optional<AttackArea> attackArea) {
-            this(destination, detectionRadius, arrivalRadius, pursuitRadius, attackArea, net.minecraft.world.phys.Vec3.ZERO);
+                     double pursuitRadius, Optional<AttackArea> attackArea) {
+            this(destination, detectionRadius, arrivalRadius, pursuitRadius, attackArea, Vec3.ZERO);
         }
 
         public Guard(ControlDestination destination) {

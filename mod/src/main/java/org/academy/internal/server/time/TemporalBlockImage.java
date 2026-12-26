@@ -11,7 +11,10 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.internal.common.erosion.ErodedBlocks;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
@@ -22,9 +25,9 @@ record TemporalBlockImage(BlockState state, @Nullable CompoundTag data) {
             "patterns", "CustomName", "front_text", "back_text", "is_waxed");
 
     static boolean protectedCell(ServerLevel level, BlockPos pos) {
-        return org.academy.internal.common.structure.space.NativeStructureDimensions.isStorageLevel(level.dimension())
-                || org.academy.internal.common.structure.transaction.PayloadIsolation.locked(level, pos)
-                || org.academy.api.server.ability.ServerAddonHooks.protectsTemporalCell(level, pos)
+        return NativeStructureDimensions.isStorageLevel(level.dimension())
+                || PayloadIsolation.locked(level, pos)
+                || ServerAddonHooks.protectsTemporalCell(level, pos)
                 || ErodedBlocks.at(level, pos) != null;
     }
 

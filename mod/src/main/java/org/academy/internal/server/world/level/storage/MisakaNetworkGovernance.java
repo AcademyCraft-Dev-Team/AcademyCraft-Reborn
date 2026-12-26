@@ -3,6 +3,7 @@ package org.academy.internal.server.world.level.storage;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -12,15 +13,7 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MisakaNetworkGovernance extends SavedData {
@@ -92,7 +85,7 @@ public final class MisakaNetworkGovernance extends SavedData {
                                             return (Set<MisakaNetworkPermission>) set;
                                         },
                                         set -> set == null
-                                                ? java.util.List.<MisakaNetworkPermission>of()
+                                                ? List.<MisakaNetworkPermission>of()
                                                 : set.stream().sorted().toList()
                                 )
                         )
@@ -209,8 +202,8 @@ public final class MisakaNetworkGovernance extends SavedData {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer
-                && net.minecraft.commands.Commands.hasPermission(
-                        net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS)
+                && Commands.hasPermission(
+                        CommandPermissionLevels.LEVEL_GAMEMASTERS)
                 .test(serverPlayer.createCommandSourceStack())) {
             return true;
         }

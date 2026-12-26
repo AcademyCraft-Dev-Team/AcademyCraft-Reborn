@@ -25,39 +25,16 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
 import org.academy.AcademyCraft;
-import org.academy.api.server.time.TemporalAccumulator;
-import org.academy.api.server.time.TemporalApi;
-import org.academy.api.server.time.TemporalChannel;
-import org.academy.api.server.time.TemporalField;
-import org.academy.api.server.time.TemporalFieldLease;
-import org.academy.api.server.time.TemporalImmunityLease;
-import org.academy.api.server.time.TemporalImmunityPolicy;
-import org.academy.api.server.time.TemporalPauseSource;
-import org.academy.api.server.time.TemporalReplayAdapter;
-import org.academy.api.server.time.TemporalScope;
-import org.academy.api.server.time.TemporalService;
-import org.academy.api.server.time.TemporalTimeline;
+import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.network.TemporalImmunitySyncPacket;
+import org.academy.internal.common.time.ControlTerminalImmunity;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -193,7 +170,7 @@ public final class TemporalRuntime implements TemporalService {
         requireServerThread();
         requireActive();
         replayAdapters.requireIdle();
-        java.util.Objects.requireNonNull(profile, "profile");
+        Objects.requireNonNull(profile, "profile");
         if (historyTicks < 1 || historyTicks > TemporalTimeline.MAX_TICKS) {
             throw new IllegalArgumentException("History must be 1.." + TemporalTimeline.MAX_TICKS + " ticks");
         }
@@ -567,7 +544,7 @@ public final class TemporalRuntime implements TemporalService {
         if (sources.isEmpty()) {
             throw new IllegalArgumentException("At least one pause source is required.");
         }
-        java.util.Objects.requireNonNull(policy, "policy");
+        Objects.requireNonNull(policy, "policy");
 
         var ownedSources = EnumSet.copyOf(sources);
         var entityId = entity.getUUID();
@@ -593,7 +570,7 @@ public final class TemporalRuntime implements TemporalService {
 
     private static boolean hasTerminalImmunity(Entity entity, TemporalPauseSource source) {
         return source == TemporalPauseSource.CONTROL_TERMINAL_DIMENSION
-                && org.academy.internal.common.time.ControlTerminalImmunity.carriesTerminal(entity);
+                && ControlTerminalImmunity.carriesTerminal(entity);
     }
 
     @Override

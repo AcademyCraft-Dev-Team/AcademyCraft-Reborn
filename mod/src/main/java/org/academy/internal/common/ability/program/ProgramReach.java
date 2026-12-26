@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -9,18 +7,21 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.server.ability.program.ProgramSpacePolicy;
-import org.jspecify.annotations.Nullable;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Use;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Predicate;
 
-public record ProgramReach(ServerPlayer player, Identifier category, Use use) implements org.academy.api.common.ability.program.ProgramRuntime.Reach {
+public record ProgramReach(ServerPlayer player, Identifier category, Use use) implements ProgramRuntime.Reach {
     public static ProgramReach query(ServerPlayer player, Identifier category) {
         return new ProgramReach(player, category, Use.QUERY);
     }
@@ -87,7 +88,7 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) im
         return resolve().permitsStep(from, to);
     }
 
-    public record Area(List<Sphere> spheres) implements org.academy.api.common.ability.program.ProgramRuntime.Range {
+    public record Area(List<Sphere> spheres) implements ProgramRuntime.Range {
         public Area {
             spheres = List.copyOf(spheres);
         }

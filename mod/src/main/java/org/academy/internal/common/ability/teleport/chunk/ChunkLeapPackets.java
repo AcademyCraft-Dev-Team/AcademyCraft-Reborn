@@ -1,23 +1,23 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
-import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
-import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.StructureRef;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodViewClient;
+import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
+import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
+import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
+import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -1031,7 +1031,7 @@ public final class ChunkLeapPackets {
 
         @SubscribePacket
         public static void handleTravel(TravelPacket packet) {
-            org.academy.internal.client.ability.teleport.ChunkLeapTransition.travel(packet);
+            ChunkLeapTransition.travel(packet);
         }
 
         @SubscribePacket
@@ -1126,8 +1126,8 @@ public final class ChunkLeapPackets {
         if (structure == null) return;
         var reference = structure.reference();
         writeUuid(buf, reference.id());
-        net.minecraft.resources.Identifier.STREAM_CODEC.encode(buf, reference.dimension());
-        net.minecraft.resources.Identifier.STREAM_CODEC.encode(buf, reference.backend());
+        Identifier.STREAM_CODEC.encode(buf, reference.dimension());
+        Identifier.STREAM_CODEC.encode(buf, reference.backend());
         buf.writeLong(reference.generation());
         writeUuid(buf, structure.runtimeId());
     }
@@ -1135,8 +1135,8 @@ public final class ChunkLeapPackets {
     private static @Nullable ProgramStructureReference readStructure(ByteBuf buf) {
         if (!buf.readBoolean()) return null;
         var id = readUuid(buf);
-        var dimension = net.minecraft.resources.Identifier.STREAM_CODEC.decode(buf);
-        var backend = net.minecraft.resources.Identifier.STREAM_CODEC.decode(buf);
+        var dimension = Identifier.STREAM_CODEC.decode(buf);
+        var backend = Identifier.STREAM_CODEC.decode(buf);
         return new ProgramStructureReference(new StructureRef(id, dimension, backend, buf.readLong()), readUuid(buf));
     }
 

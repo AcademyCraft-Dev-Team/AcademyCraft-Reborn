@@ -1,6 +1,7 @@
 package org.academy.internal.server.time;
 
 import net.minecraft.world.entity.Entity;
+import net.neoforged.fml.loading.FMLLoader;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
@@ -68,7 +69,7 @@ public final class TemporalControlProvenance {
         var type = caller.declaringClass();
         var name = caller.merged() ? MIXIN_SOURCES.get(type).get(caller.method() + caller.descriptor()) : type.getName();
         if (name == null || !name.startsWith("org.academy.addon.")) return false;
-        var mods = net.neoforged.fml.loading.FMLLoader.getCurrent().getLoadingModList();
+        var mods = FMLLoader.getCurrent().getLoadingModList();
         var addon = mods.getModFileById("academy_addon");
         var path = name.replace('.', '/') + ".class";
         return addon != null && addon.getFile().getContents().containsFile(path)

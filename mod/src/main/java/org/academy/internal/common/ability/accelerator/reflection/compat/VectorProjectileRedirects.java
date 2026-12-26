@@ -1,20 +1,15 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.nbt.CompoundTag;
-
-import net.minecraft.world.entity.LivingEntity;
-import java.util.WeakHashMap;
-import java.util.LinkedHashMap;
 import net.minecraft.server.level.ServerLevel;
-import java.util.List;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
-import java.util.UUID;
+import java.util.*;
 
 public final class VectorProjectileRedirects {
     private static final String ORIGINAL_OWNER_PICKUP_TAG =
@@ -31,7 +26,7 @@ public final class VectorProjectileRedirects {
         var cutoff = level.getGameTime() - HISTORY_TICKS;
         history.values().removeIf(reflection -> reflection.tick() < cutoff);
         return history.entrySet().stream().filter(entry -> entry.getValue().actor().equals(player.getUUID()))
-                .map(java.util.Map.Entry::getKey).toList();
+                .map(Map.Entry::getKey).toList();
     }
 
     private record Reflection(UUID actor, long tick) {

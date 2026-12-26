@@ -1,9 +1,9 @@
 package org.academy.api.server.ability;
 
-import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.vector.VectorOperationAuthority;
 import org.jspecify.annotations.Nullable;
 
@@ -11,9 +11,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.BooleanSupplier;
 
 public final class VectorGuardActions {
     private VectorGuardActions() {}
@@ -107,6 +107,6 @@ public final class VectorGuardActions {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorGuardActions already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

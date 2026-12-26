@@ -8,7 +8,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.misaka.EquipmentPerformance;
@@ -17,8 +16,8 @@ import org.academy.api.common.misaka.MisakaEquipmentSlots;
 import org.academy.internal.common.network.misaka.MisakaEquipmentActionPacket;
 import org.academy.internal.common.network.misaka.MisakaEquipmentStatePacket;
 import org.academy.internal.common.world.item.MisakaEquipmentItem;
-import org.misaka.MisakaNetworkClient;
 import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
 
 import java.util.List;
 

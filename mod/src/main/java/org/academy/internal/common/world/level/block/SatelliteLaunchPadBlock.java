@@ -110,6 +110,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
         if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof SatelliteLaunchPadBlockEntity blockEntity) {
             var menuProvider = getMenuProvider(state, level, pos);
+            if (menuProvider == null) return InteractionResult.FAIL;
             ServerPlayerUtil.openMenuScreen(serverPlayer, menuProvider, SCREEN,
                     buf -> buf.writeBlockPos(blockEntity.getBlockPos()));
         }

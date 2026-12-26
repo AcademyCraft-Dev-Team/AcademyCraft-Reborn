@@ -1,16 +1,18 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -128,14 +130,14 @@ public final class AcceleratorProgramExecutionBridge {
             var targets = (ProgramFactor.Collection) inputs.require("entities", ProgramValueTypes.FACTOR_COLLECTION).value();
             var runtime = runtime(context);
             if (runtime instanceof ServerAcceleratorProgramRuntime server) {
-                var player = (net.minecraft.server.level.ServerPlayer) server.caster();
-                var bindings = new java.util.IdentityHashMap<net.minecraft.world.entity.LivingEntity,
-                        org.academy.api.server.ability.program.PrecisionTarget>();
+                var player = (ServerPlayer) server.caster();
+                var bindings = new IdentityHashMap<LivingEntity,
+                        PrecisionTarget>();
                 for (var factor : targets.values()) {
                     if (!(factor instanceof ProgramFactor.Projection || factor instanceof ProgramFactor.Entity)) continue;
-                    var binding = org.academy.internal.common.ability.program.CheckedProgramTarget.resolve(context, player, factor, false);
-                    if (binding == null || !(binding.entity() instanceof net.minecraft.world.entity.LivingEntity living))
-                        throw org.academy.internal.common.ability.program.ProgramProjection.unavailable();
+                    var binding = CheckedProgramTarget.resolve(context, player, factor, false);
+                    if (binding == null || !(binding.entity() instanceof LivingEntity living))
+                        throw ProgramProjection.unavailable();
                     bindings.put(living, binding);
                 }
                 stage(context, server.guardEntities(targets, bindings));
@@ -257,19 +259,19 @@ public final class AcceleratorProgramExecutionBridge {
                         request -> runtime(context).moveStructure(request.control(), request.target(),
                                 request.anchor(), request.seconds()).result()));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::move);
+                ProgramStructureGroupExecutors::move);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::rotate);
+                ProgramStructureGroupExecutors::rotate);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::reset);
+                ProgramStructureGroupExecutors::reset);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::spin);
+                ProgramStructureGroupExecutors::spin);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::reset);
+                ProgramStructureOrientationExecutors::reset);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::spin);
+                ProgramStructureOrientationExecutors::spin);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_ROTATE,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::rotate);
+                ProgramStructureOrientationExecutors::rotate);
         put(result, AcceleratorProgramNodeIds.STRUCTURE_LAUNCH,
                 (ProgramVmContext context,
                  AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,

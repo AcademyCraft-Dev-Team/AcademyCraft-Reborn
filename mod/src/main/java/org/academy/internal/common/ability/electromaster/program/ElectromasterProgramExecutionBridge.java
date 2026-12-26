@@ -3,19 +3,14 @@ package org.academy.internal.common.ability.electromaster.program;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.LongSupplier;
 
 public final class ElectromasterProgramExecutionBridge {
@@ -252,19 +247,19 @@ public final class ElectromasterProgramExecutionBridge {
                         request -> runtime(context).moveStructure(request.control(), request.target(),
                                 request.anchor(), request.seconds()).result()));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::move);
+                ProgramStructureGroupExecutors::move);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::rotate);
+                ProgramStructureGroupExecutors::rotate);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::reset);
+                ProgramStructureGroupExecutors::reset);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::spin);
+                ProgramStructureGroupExecutors::spin);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::reset);
+                ProgramStructureOrientationExecutors::reset);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::spin);
+                ProgramStructureOrientationExecutors::spin);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::rotate);
+                ProgramStructureOrientationExecutors::rotate);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_LAUNCH,
                 (ProgramVmContext context,
                  ElectromasterProgramNodeCatalog.PowerConfiguration configuration,

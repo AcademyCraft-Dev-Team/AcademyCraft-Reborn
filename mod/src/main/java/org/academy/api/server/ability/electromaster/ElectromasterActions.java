@@ -1,12 +1,15 @@
 package org.academy.api.server.ability.electromaster;
 
-import org.academy.AcademyElectricalActions;
-
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyElectricalActions;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.server.ability.*;
+import org.academy.api.server.ability.AbilityActorContext;
+import org.academy.api.server.ability.AbilityExecutionHandle;
+
+import java.util.List;
 import java.util.function.Predicate;
 
 public final class ElectromasterActions {
@@ -14,8 +17,8 @@ public final class ElectromasterActions {
 
     public enum BoltStyle { ARC, LANCE, CHAIN }
 
-    public record StrikeResult(java.util.List<net.minecraft.world.entity.Entity> outboundHits,
-                               java.util.List<net.minecraft.world.entity.Entity> returnHits) {}
+    public record StrikeResult(List<Entity> outboundHits,
+                               List<Entity> returnHits) {}
 
     public static StrikeResult linearStrike(LivingEntity caster, Skill skill,
             SkillDamageSource source, Vec3 start, Vec3 end, float radius, float damage,

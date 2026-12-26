@@ -1,21 +1,17 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
-import org.academy.api.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.ProgramStructureOrientationRuntime;
-import org.academy.api.common.ability.program.ProgramRunStatus;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
 public final class ServerProgramExecution {
-    public static final long MAX_LIFETIME_TICKS = org.academy.api.common.ability.program.ProgramRuntime.MAX_LIFETIME_TICKS;
+    public static final long MAX_LIFETIME_TICKS = ProgramRuntime.MAX_LIFETIME_TICKS;
 
     private ServerProgramExecution() {
     }
@@ -91,14 +87,14 @@ public final class ServerProgramExecution {
             AcademyCraft.LOGGER.warn("Failed to release program orientation commands", exception);
         }
         try {
-            frame.environment(org.academy.api.common.ability.program.ProgramStructureControlRuntime.class)
-                    .ifPresent(org.academy.api.common.ability.program.ProgramStructureControlRuntime::closeStructureControls);
+            frame.environment(ProgramStructureControlRuntime.class)
+                    .ifPresent(ProgramStructureControlRuntime::closeStructureControls);
         } catch (RuntimeException exception) {
             AcademyCraft.LOGGER.warn("Failed to release program single-structure controls", exception);
         }
         try {
-            frame.environment(org.academy.api.common.ability.program.ProgramStructureGroupRuntime.class)
-                    .ifPresent(org.academy.api.common.ability.program.ProgramStructureGroupRuntime::closeStructureGroups);
+            frame.environment(ProgramStructureGroupRuntime.class)
+                    .ifPresent(ProgramStructureGroupRuntime::closeStructureGroups);
         } catch (RuntimeException exception) {
             AcademyCraft.LOGGER.warn("Failed to release program structure groups", exception);
         }
@@ -155,7 +151,7 @@ public final class ServerProgramExecution {
     public record Result(
             ProgramVmResult vmResult,
             Optional<ProgramActionTransaction.Result> transactionResult
-    ) implements org.academy.api.common.ability.program.ProgramRuntime.Execution {
+    ) implements ProgramRuntime.Execution {
         public boolean accepted() {
             return vmResult.status() == ProgramVmResult.Status.SUSPENDED
                     || vmResult.status() == ProgramVmResult.Status.FUEL_EXHAUSTED

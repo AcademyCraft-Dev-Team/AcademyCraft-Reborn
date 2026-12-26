@@ -11,6 +11,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -81,7 +82,7 @@ public final class OrbitalStrikeProxyEntity extends RenderOnlyEntity {
 
             if (satelliteId != null
                     && tickCount > 5
-                    && org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport
+                    && MisakaOrbitalStrikeSupport
                     .shouldDiscardOrphan(serverLevel.getServer(), this)) {
                 discard();
             }

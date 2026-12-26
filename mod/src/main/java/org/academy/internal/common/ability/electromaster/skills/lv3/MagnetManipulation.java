@@ -1,45 +1,27 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.HitResult;
-import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
-import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
-import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
-import org.academy.api.server.ability.SkillAvailability;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
-import org.academy.internal.client.render.vfxgraph.arc.ArcCurve;
-import org.academy.internal.client.render.vfxgraph.arc.BlueWhiteArcStyle;
-import org.academy.internal.client.time.TemporalEntityPresentation;
-import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
-import org.academy.internal.common.ability.electromaster.MagneticTargets;
-import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.MagneticSupportPacket;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -57,31 +39,42 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.MouseScrollEvent;
+import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
+import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
+import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.resources.sounds.LoopingPlayerSoundInstance;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.internal.common.ability.electromaster.MagneticMovement;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.server.ability.WorldBlockTargets;
-import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.SkillAvailability;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
+import org.academy.internal.client.render.vfxgraph.arc.ArcCurve;
+import org.academy.internal.client.render.vfxgraph.arc.BlueWhiteArcStyle;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
+import org.academy.internal.common.ability.electromaster.MagneticMovement;
+import org.academy.internal.common.ability.electromaster.MagneticTargets;
+import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.network.MagneticSupportPacket;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -91,13 +84,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Random;
+import java.util.*;
 
 public class MagnetManipulation extends Skill {
     static final double MOVE_RANGE = 48.0;
@@ -164,12 +151,12 @@ public class MagnetManipulation extends Skill {
         return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
-    public static boolean isIronRelatedPath(String path) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isIronRelatedPath(path); }
-    public static boolean hasMagneticKeyword(String path) { return org.academy.internal.common.ability.electromaster.MagneticTargets.hasMagneticKeyword(path); }
-    public static boolean isMagneticTagPath(String path) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagneticTagPath(path); }
-    public static boolean isMagnetic(BlockState state) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagnetic(state); }
-    public static boolean isMagnetic(ItemStack stack) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagnetic(stack); }
-    public static boolean isMagnetic(Entity entity) { return org.academy.internal.common.ability.electromaster.MagneticTargets.isMagnetic(entity); }
+    public static boolean isIronRelatedPath(String path) { return MagneticTargets.isIronRelatedPath(path); }
+    public static boolean hasMagneticKeyword(String path) { return MagneticTargets.hasMagneticKeyword(path); }
+    public static boolean isMagneticTagPath(String path) { return MagneticTargets.isMagneticTagPath(path); }
+    public static boolean isMagnetic(BlockState state) { return MagneticTargets.isMagnetic(state); }
+    public static boolean isMagnetic(ItemStack stack) { return MagneticTargets.isMagnetic(stack); }
+    public static boolean isMagnetic(Entity entity) { return MagneticTargets.isMagnetic(entity); }
 
     @Override
     public void initClient() {
@@ -199,18 +186,18 @@ public class MagnetManipulation extends Skill {
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_LEVITATION,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_SHIFT)),
                 _ -> { if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(MoveStartPacket.PLAYER_TO_TARGET); });
-        org.academy.internal.client.hud.ability.ToggleStatusHud.Companion.registerStateProvider(this,
+        ToggleStatusHud.Companion.registerStateProvider(this,
                 () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getData(AttachmentTypes.MAGNETIC_LEVITATION_REQUESTED));
-        org.academy.internal.client.hud.ability.ToggleStatusHud.Companion.registerDetailProvider(this, () -> {
+        ToggleStatusHud.Companion.registerDetailProvider(this, () -> {
             var player = Minecraft.getInstance().player;
             if (player == null) return "";
             if (player.getData(AttachmentTypes.MAGNETIC_LEVITATION_ACTIVE)) {
-                return net.minecraft.network.chat.Component.translatable("hud.academy.magnetic_field.hovering").getString();
+                return Component.translatable("hud.academy.magnetic_field.hovering").getString();
             }
             if (player.getData(AttachmentTypes.MAGNETIC_LEVITATION_DEGRADED)) {
-                return net.minecraft.network.chat.Component.translatable("hud.academy.magnetic_field.losing_support").getString();
+                return Component.translatable("hud.academy.magnetic_field.losing_support").getString();
             }
-            return net.minecraft.network.chat.Component.translatable("hud.academy.magnetic_field.no_support").getString();
+            return Component.translatable("hud.academy.magnetic_field.no_support").getString();
         });
     }
 
@@ -439,7 +426,7 @@ public class MagnetManipulation extends Skill {
                 }
 
                 @Override
-                public MagnetManipulation.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -455,7 +442,7 @@ public class MagnetManipulation extends Skill {
         private static final Map<Player, MoveContext> ACTIVE_MOVEMENT = createContextMap();
 
         public static boolean isControllingSelfMovement(ServerPlayer player) {
-            return org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime.isHovering(player);
+            return MagneticFieldRuntime.isHovering(player);
         }
 
         public record Diagnostic(MagneticStructureService.Stage stage,
@@ -475,7 +462,7 @@ public class MagnetManipulation extends Skill {
             }
 
             if (packet.getMode() == PullMode.PLAYER_TO_TARGET) {
-                org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime.toggle(player);
+                MagneticFieldRuntime.toggle(player);
                 return;
             }
             startTargetPull(player);
@@ -489,7 +476,7 @@ public class MagnetManipulation extends Skill {
                 previous.heartbeat = player.level().getServer().getTickCount();
                 return true;
             }
-            if (!org.academy.api.server.ability.SkillAvailability.requestExecution(
+            if (!SkillAvailability.requestExecution(
                     player, Skills.MAGNET_MANIPULATION.get(), false)) return false;
 
             var context = new MoveContext(player);
@@ -574,7 +561,7 @@ public class MagnetManipulation extends Skill {
                     || player.isPassenger()
                     || !player.level().dimension().equals(dimension)
                     || !skill.isEnabled(player)
-                    || !org.academy.api.server.ability.SkillAvailability.requestExecution(player, skill, true)) {
+                    || !SkillAvailability.requestExecution(player, skill, true)) {
                 end();
                 return;
             }
@@ -622,18 +609,18 @@ public class MagnetManipulation extends Skill {
             var destination = player.getEyePosition().add(look.scale(holdDistance));
             var targetOrigin = controlledTarget.getBoundingBox().getCenter();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullRange(skillMilestone()));
+                    MagneticFieldTuning.targetPullRange(skillMilestone()));
             if (controlledTarget.level() != level() || player.distanceToSqr(controlledTarget) > range * range
-                    || !org.academy.internal.common.entitycontrol.EntityMotionGuard.canApplyMotionFrom(player, controlledTarget)) return false;
+                    || !EntityMotionGuard.canApplyMotionFrom(player, controlledTarget)) return false;
             var velocity = calculatePullVelocity(
                     controlledTarget.getDeltaMovement(),
                     targetOrigin,
                     destination,
                     look,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullSpeed(skillMilestone()),
+                    MagneticFieldTuning.targetPullSpeed(skillMilestone()),
                     TARGET_STOP_DISTANCE
             );
-            org.academy.internal.common.entitycontrol.EntityMotionGuard.runWithMotionSource(player,
+            EntityMotionGuard.runWithMotionSource(player,
                     () -> controlledTarget.setDeltaMovement(velocity));
             controlledTarget.syncVelocity = true;
             controlledTarget.resetFallDistance();
@@ -656,9 +643,9 @@ public class MagnetManipulation extends Skill {
             var destination = player.getEyePosition().add(look.scale(holdDistance));
             var milestone = skillMilestone();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullRange(milestone));
+                    MagneticFieldTuning.targetPullRange(milestone));
             var alive = session.tick(player, destination, look,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullSpeed(milestone),
+                    MagneticFieldTuning.targetPullSpeed(milestone),
                     TARGET_STOP_DISTANCE, range, milestone);
             if (!alive) structure = null;
             return alive;
@@ -677,7 +664,7 @@ public class MagnetManipulation extends Skill {
             if (look.lengthSqr() <= 1.0e-6) return null;
             look = look.normalize();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
-                    org.academy.internal.common.ability.electromaster.MagneticFieldTuning.targetPullRange(skillMilestone()));
+                    MagneticFieldTuning.targetPullRange(skillMilestone()));
             var end = eye.add(look.scale(range));
             var blockHit = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER);
             var rayEnd = blockHit.hit() ? blockHit.position() : end;

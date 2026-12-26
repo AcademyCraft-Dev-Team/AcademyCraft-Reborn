@@ -1,54 +1,53 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.Identifier;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.GameMasterBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.util.LevelUtil;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.SkillTuning;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.meltdowner.beam.ProgramBeamRuntime;
-import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
-import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
-import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Point;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Point;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
-import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.ability.SkillVfxRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRuntime, ForwardingProgramTargetResolver {
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -127,9 +126,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     public SpatialTransferOperations.Handle prepareTransfer(boolean blocks, ProgramWorldPosition source,
             ProgramWorldPosition destination, @Nullable Object entityReference,
             @Nullable ProgramWorldPosition secondCorner,
-            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
+            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, BooleanSupplier active) {
         requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (ProgramSpacePolicy.canProject(player)) {
             var from = ProgramProjection.requirePoint(player, source);
             var to = ProgramProjection.requirePoint(player, destination);
             var previous = active;
@@ -147,14 +146,14 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                     : BlockPos.containing(secondCorner.x(), secondCorner.y(), secondCorner.z());
             cells = ZeroDimensionTransferData.selection(first, last, ZeroDimensionTransferServer.maximumSpan(player));
         }
-        java.util.UUID target = null;
+        UUID target = null;
         if (entityReference instanceof ProgramProjection projection) {
             var entity = projection.requireEntity(player);
             var previous = active;
             active = () -> previous.getAsBoolean() && projection.permitsEntity(player, entity, true);
             entityReference = entity;
         }
-        if (entityReference instanceof java.util.UUID id) {
+        if (entityReference instanceof UUID id) {
             target = id;
         } else if (entityReference != null) {
             if (!(entityReference instanceof Entity entity) || !entity.isAlive() || entity.isRemoved()
@@ -166,7 +165,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         }
         return ZeroDimensionTransferServer.prepareProgram(player, new SpatialTransferOperations.Request(
                 blocks ? SpatialTransferOperations.Kind.BLOCKS : SpatialTransferOperations.Kind.ENTITY,
-                sourceAddress, destinationAddress, target, cells, net.minecraft.world.level.block.Rotation.values()[configuration.rotation()],
+                sourceAddress, destinationAddress, target, cells, Rotation.values()[configuration.rotation()],
                 configuration.fetch(), false, false), active, costMultiplier);
     }
 
@@ -286,8 +285,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                     target = activeProjection.requireEntity(player);
                 } else if (entityReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
                         && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
-                        && raw.level() instanceof net.minecraft.server.level.ServerLevel rawLevel) {
+                        && ProgramSpacePolicy.canProject(player)
+                        && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
                     target = raw;
@@ -426,7 +425,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         if (distance < 1.0e-6) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "block", null);
         }
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         var maxDistance = canProject ? 4095.0 : maximumRange;
         if (!Double.isFinite(distance) || distance > maxDistance) {
             throw new IllegalArgumentException("Mining target is outside program range");
@@ -459,7 +458,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             }
             var distance = direction.length();
             if (distance > length) {
-                if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player) || distance > 4095.0) {
+                if (!ProgramSpacePolicy.canProject(player) || distance > 4095.0) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "target_position", Double.toString(length));
                 }
                 effectiveLength = distance;
@@ -542,29 +541,29 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             Object ref;
             if (projection != null) {
                 ref = projection.requireHostileProjectile(player);
-            } else if (reference instanceof net.minecraft.world.entity.projectile.Projectile raw
+            } else if (reference instanceof Projectile raw
                     && raw.isAlive() && !raw.isRemoved()
                     && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
-                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
-                    && raw.level() instanceof net.minecraft.server.level.ServerLevel rawLevel) {
+                    && ProgramSpacePolicy.canProject(player)
+                    && raw.level() instanceof ServerLevel rawLevel) {
                 projection = ProgramProjection.target(player, rawLevel, raw.position(), raw);
                 if (projection == null) throw ProgramProjection.unavailable();
                 ref = raw;
             } else {
                 ref = reference;
             }
-            if (!(ref instanceof net.minecraft.world.entity.projectile.Projectile projectile)
+            if (!(ref instanceof Projectile projectile)
                     || projection == null && (!targets.sameUsableLevel(projectile) || !actionReach.contains(projectile.position()))
                     || projectile.getOwner() == player || !projectile.isAlive() || projectile.isRemoved()) {
                 throw new IllegalArgumentException("Projectile cannot be dissolved");
             }
             charge(skill, skill.getCpCost(player));
             if (projection != null) {
-                var world = (net.minecraft.server.level.ServerLevel) projectile.level();
+                var world = (ServerLevel) projectile.level();
                 var end = projectile.position();
                 projectile.discard();
-                org.academy.internal.server.ability.SkillVfxRuntime.emitBeamFlash(world, end.add(0, 1, 0), end);
-            } else if (!org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.dissolve(player, projectile, true)) {
+                SkillVfxRuntime.emitBeamFlash(world, end.add(0, 1, 0), end);
+            } else if (!MeltdownerProjectileEffects.dissolve(player, projectile, true)) {
                 throw new IllegalStateException("Projectile was not dissolved");
             }
             return ProgramActionTransaction.Undo.NONE;

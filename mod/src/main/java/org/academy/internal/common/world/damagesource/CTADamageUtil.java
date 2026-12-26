@@ -36,7 +36,7 @@ public final class CTADamageUtil {
         }
     }
 
-    public static LivingEntity getCtaAttackerOrNull() {
+    public static @Nullable LivingEntity getCtaAttackerOrNull() {
         return CTA_ATTACKER.get();
     }
 

@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.teleport.skills.lv1;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -28,17 +25,19 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
-import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -48,6 +47,10 @@ import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -55,7 +58,6 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -228,7 +230,7 @@ public final class ThreateningTeleport extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.THREATENING_TELEPORT.get();
             if (player.getMainHandItem().isEmpty()) return;
-            boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+            boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
             var targetRange = coordinated ? 128.0 : skill.scaledRange(player, MAX_RANGE);
             var lockedTarget = TeleportTargeting.findFirstLivingEntity(player, targetRange);
             var untargetedDestination = lockedTarget == null
@@ -290,9 +292,9 @@ public final class ThreateningTeleport extends Skill {
                             lockedTarget.getBoundingBox().inflate(5.0),
                             e -> e != player && e != lockedTarget && e.isAlive() && !e.isRemoved()
                                     && e.getBoundingBox().getCenter().distanceToSqr(center) <= 25.0
-                                    && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e)
-                                    && !org.academy.internal.common.world.damagesource.PvpSetting.shouldPrevent(player, e)
-                                    && !org.academy.internal.common.world.damagesource.FriendlyFireSetting.shouldPrevent(player, e))) {
+                                    && !CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e)
+                                    && !PvpSetting.shouldPrevent(player, e)
+                                    && !FriendlyFireSetting.shouldPrevent(player, e))) {
                         nearby.hurtServer(player.level(), effectiveSource, damage);
                     }
                 }

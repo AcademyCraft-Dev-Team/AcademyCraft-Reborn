@@ -7,6 +7,7 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 
@@ -15,7 +16,7 @@ import java.util.List;
 public interface AbilityTests {
     boolean hasHealthOffset(LivingEntity entity);
 
-    List<org.academy.api.common.ability.AbilityFactorProfile> builtinProfiles();
+    List<AbilityFactorProfile> builtinProfiles();
 
     void resetDamage(LivingEntity target, boolean protection, float absorption);
 

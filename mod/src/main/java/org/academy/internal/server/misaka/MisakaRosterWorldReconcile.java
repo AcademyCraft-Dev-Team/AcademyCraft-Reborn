@@ -10,6 +10,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -158,7 +159,7 @@ public final class MisakaRosterWorldReconcile {
                 && level.entityManager.areEntitiesLoaded(chunk.pack());
     }
 
-    private static @org.jspecify.annotations.Nullable MisakaSisterEntity findStrayAnywhere(
+    private static @Nullable MisakaSisterEntity findStrayAnywhere(
             MinecraftServer server,
             MisakaSisterRecord record
     ) {
@@ -189,7 +190,7 @@ public final class MisakaRosterWorldReconcile {
         return null;
     }
 
-    private static @org.jspecify.annotations.Nullable MisakaSisterEntity findStrayInChunk(
+    private static @Nullable MisakaSisterEntity findStrayInChunk(
             ServerLevel level,
             ChunkPos chunk,
             MisakaSisterRecord record

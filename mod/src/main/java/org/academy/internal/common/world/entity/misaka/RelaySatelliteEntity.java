@@ -1,11 +1,16 @@
 package org.academy.internal.common.world.entity.misaka;
 
+import com.geckolib.animatable.GeoEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.ClipContext;
@@ -15,17 +20,13 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.server.misaka.MisakaRelayOrbits;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
-import com.geckolib.animatable.GeoEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.util.GeckoLibUtil;
 
 import java.util.UUID;
 
@@ -322,7 +323,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
         );
     }
 
-    private net.minecraft.world.entity.Entity resolveCrashExplosionSource(ServerLevel serverLevel) {
+    private Entity resolveCrashExplosionSource(ServerLevel serverLevel) {
         if (satelliteId == null) {
             return this;
         }

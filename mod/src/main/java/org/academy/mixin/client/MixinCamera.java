@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
+import org.academy.internal.client.animation.SkillCastCameraImpulse;
 import org.academy.internal.client.render.camera.CameraShakeManager;
 import org.academy.internal.client.time.ProtectedView;
 import org.academy.internal.client.time.TemporalAnimationHistory;
@@ -145,7 +146,7 @@ public abstract class MixinCamera {
     @Unique
     private void academy$shake() {
         var offset = CameraShakeManager.sample();
-        var castImpulse = org.academy.internal.client.animation.SkillCastCameraImpulse.sample();
+        var castImpulse = SkillCastCameraImpulse.sample();
         if (offset.isZero() && castImpulse.isZero()) return;
         var camera = (Camera) (Object) this;
         camera.setRotation(camera.yRot() + offset.yaw() + castImpulse.rollDeg() * 0.35f,

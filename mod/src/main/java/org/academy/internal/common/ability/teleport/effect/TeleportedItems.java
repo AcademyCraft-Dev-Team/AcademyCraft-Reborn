@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -130,8 +131,8 @@ public final class TeleportedItems {
     private static void returnToCaster(ServerPlayer player, ItemStack stack) {
         if (player.isAlive() && !player.hasDisconnected()) player.getInventory().add(stack);
         if (stack.isEmpty()) return;
-        if (player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY) == null && !stack.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+        if (player.drop(stack, false, Prediction.SERVER_ONLY) == null && !stack.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
         }
     }
 }

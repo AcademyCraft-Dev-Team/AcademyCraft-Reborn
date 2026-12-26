@@ -1,6 +1,8 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,11 +16,7 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 public final class MisakaNetworkCoverage {
     public record Sphere(BlockPos nodePos, double radiusSqr) {
@@ -143,8 +141,8 @@ public final class MisakaNetworkCoverage {
         ResourceKey<Level> key = record != null && record.lastKnownDimension != null
                 ? record.lastKnownDimension
                 : ResourceKey.create(
-                        net.minecraft.core.registries.Registries.DIMENSION,
-                        net.minecraft.resources.Identifier.withDefaultNamespace("overworld")
+                        Registries.DIMENSION,
+                        Identifier.withDefaultNamespace("overworld")
                 );
         var level = server.getLevel(key);
         return level != null ? level : server.overworld();

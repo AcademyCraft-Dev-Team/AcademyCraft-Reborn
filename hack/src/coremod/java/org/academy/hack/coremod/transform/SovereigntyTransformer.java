@@ -3,16 +3,8 @@ package org.academy.hack.coremod.transform;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.AbstractInsnNode;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.InsnList;
-import org.objectweb.asm.tree.InsnNode;
-import org.objectweb.asm.tree.JumpInsnNode;
-import org.objectweb.asm.tree.LdcInsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.VarInsnNode;
+import org.objectweb.asm.tree.*;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashSet;
@@ -26,7 +18,7 @@ final class SovereigntyTransformer {
     private static final String KEY = "net/minecraft/client/KeyMapping";
     private static final String ENTITY = "net/minecraft/world/entity/Entity";
     private static final String LIVING = "net/minecraft/world/entity/LivingEntity";
-    private static final org.slf4j.Logger LOGGER = LoggerFactory.getLogger(SovereigntyTransformer.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(SovereigntyTransformer.class);
 
     private SovereigntyTransformer() {}
 

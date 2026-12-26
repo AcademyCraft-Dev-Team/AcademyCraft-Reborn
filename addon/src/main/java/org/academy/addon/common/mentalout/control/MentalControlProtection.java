@@ -13,6 +13,7 @@ import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.common.entitycontrol.ControlRejectionReason;
 import org.academy.api.common.entitycontrol.MentalControlFeedbackRegistry;
 import org.academy.api.common.entitycontrol.MentalControlTags;
+import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.jspecify.annotations.Nullable;
 
 import static org.academy.AcademyServices.SKILL_ACTIONS;
@@ -42,9 +43,9 @@ final class MentalControlProtection {
 
     private static @Nullable Kind kind(LivingEntity subject, boolean intervention) {
         if (subject == null) return Kind.IMMUNE_TAG;
-        if (org.academy.api.common.entitycontrol.MentalImmunity.isSuppressed(subject)) return null;
+        if (MentalImmunity.isSuppressed(subject)) return null;
         if (subject instanceof DarkmatterBeetle) return Kind.DARKMATTER_NETWORK;
-        if (org.academy.api.common.entitycontrol.MentalImmunity.isImmune(subject)) return Kind.IMMUNE_TAG;
+        if (MentalImmunity.isImmune(subject)) return Kind.IMMUNE_TAG;
         if (!intervention && MentalResistanceManager.isAutomaticallyResistant(subject)) return Kind.MENTAL_RESISTANCE;
         if (!(subject instanceof ServerPlayer player)) return null;
         if (MentalResistanceManager.isManuallyResistant(player)) return Kind.MENTAL_RESISTANCE;

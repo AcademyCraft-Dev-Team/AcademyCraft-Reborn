@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -41,7 +42,7 @@ public final class MisakaTowerItem extends Item implements GeoItem {
     public InteractionResult interactLivingEntity(
             ItemStack stack,
             Player player,
-            net.minecraft.world.entity.LivingEntity target,
+            LivingEntity target,
             InteractionHand hand
     ) {
         if (!(target instanceof MisakaSisterEntity sister)) {

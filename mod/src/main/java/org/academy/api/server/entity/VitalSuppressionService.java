@@ -2,13 +2,14 @@ package org.academy.api.server.entity;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.damage.LivingDamageIntentEvent;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
-import java.util.function.BooleanSupplier;
-import org.academy.api.server.damage.LivingDamageIntentEvent;
-import org.academy.api.server.damage.HealthDamageObservations;
-import org.jspecify.annotations.Nullable;
 
 public final class VitalSuppressionService {
 
@@ -100,6 +101,6 @@ public final class VitalSuppressionService {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VitalSuppressionService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

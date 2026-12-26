@@ -3,6 +3,7 @@ package org.academy.addon.server.ability.mentalout;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -28,23 +29,17 @@ import org.academy.api.server.ability.Combat;
 import org.academy.api.server.ability.SkillAvailability;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.AcademyServices.*;
 
 public final class MentaloutEffects {
     private static final double RANGE = 32;
     private static final double COMBAT_RANGE = 64;
-    private static final net.minecraft.resources.Identifier AREA_SOURCE = AcademyCraft.academy("mentalout_area_attack");
+    private static final Identifier AREA_SOURCE = AcademyCraft.academy("mentalout_area_attack");
     private static final WeakHashMap<ServerPlayer, UUID> ATTENTION = new WeakHashMap<>();
 
     private MentaloutEffects() {
@@ -52,7 +47,7 @@ public final class MentaloutEffects {
 
     private static final ScopedValue<ServerPlayer> PRECISION = ScopedValue.newInstance();
 
-    public static boolean precision(ServerPlayer caster, java.util.function.BooleanSupplier action) {
+    public static boolean precision(ServerPlayer caster, BooleanSupplier action) {
         return ScopedValue.where(PRECISION, caster).call(action::getAsBoolean);
     }
 
@@ -63,7 +58,7 @@ public final class MentaloutEffects {
     private static boolean reachable(ServerPlayer caster, LivingEntity subject) {
         if (!inProgram(caster))
             return subject.level() == caster.level() && caster.distanceToSqr(subject) <= RANGE * RANGE;
-        if (subject.level() == caster.level() && PROGRAM_RUNTIME.action(caster, org.academy.AcademyCraft.academy("mentalout")).contains(subject.position())) return true;
+        if (subject.level() == caster.level() && PROGRAM_RUNTIME.action(caster, AcademyCraft.academy("mentalout")).contains(subject.position())) return true;
         return subject.level() instanceof ServerLevel level && PROGRAM_RUNTIME.target(caster, level, subject.position(), subject) != null;
     }
 
@@ -324,7 +319,7 @@ public final class MentaloutEffects {
         var block = BlockPos.containing(point);
         boolean reachable = inProgram(caster)
                 ? level == caster.level() && PROGRAM_RUNTIME.action(caster).contains(point)
-                    || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(caster)
+                    || ProgramSpacePolicy.canProject(caster)
                 : level == caster.level() && caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE;
         return reachable && level.getServer() == caster.level().getServer() && level.mayInteract(caster, block)
                 && !level.isOutsideBuildHeight(block) && level.getWorldBorder().isWithinBounds(block)

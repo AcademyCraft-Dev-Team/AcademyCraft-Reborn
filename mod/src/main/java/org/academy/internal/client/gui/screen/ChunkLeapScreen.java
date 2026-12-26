@@ -6,22 +6,20 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.academy.api.client.gui.screen.UiScreen;
-import org.academy.api.client.util.ClientUtil;
-import org.academy.internal.client.ability.teleport.ChunkLeapClientConfig;
-import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
-import org.academy.internal.client.ability.teleport.ChunkLeapGodViewClient;
-import org.academy.internal.client.ability.teleport.ChunkMapTexture;
-import org.academy.internal.client.ability.teleport.ChunkMapViewClient;
-import org.academy.internal.client.gui.AcademyGuiFont;
-import org.academy.internal.client.gui.OperationGuideOverlay;
 import org.academy.api.client.gui.chrome.SkillChromeDraw;
 import org.academy.api.client.gui.chrome.SkillGuiTokens;
 import org.academy.api.client.gui.chrome.SkillTypography;
+import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.api.client.util.ClientUtil;
+import org.academy.internal.client.ability.teleport.*;
+import org.academy.internal.client.gui.AcademyGuiFont;
+import org.academy.internal.client.gui.OperationGuideOverlay;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapCost;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
@@ -32,12 +30,7 @@ import org.academy.internal.gui.map.ChunkMapSelection;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class ChunkLeapScreen extends UiScreen {
     private static final int PANEL_BORDER = SkillGuiTokens.BORDER_PRIMARY;
@@ -377,7 +370,7 @@ public final class ChunkLeapScreen extends UiScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         var mouseX = graphics.mouseX();
         var mouseY = graphics.mouseY();
-        if (pendingTeleportId != null && net.minecraft.util.Util.getMillis() >= teleportDeadline) {
+        if (pendingTeleportId != null && Util.getMillis() >= teleportDeadline) {
             pendingTeleportId = null;
             flash("chunk_leap.status.teleport_timeout", DANGER);
         }
@@ -458,7 +451,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var visible = chunks.stream().filter(chunk -> chunk.x() >= g.minVisibleChunkX()
                         && chunk.x() <= g.maxVisibleChunkX() && chunk.z() >= g.minVisibleChunkZ()
                         && chunk.z() <= g.maxVisibleChunkZ())
-                .min(java.util.Comparator.comparingInt(ChunkPos::z).thenComparingInt(ChunkPos::x)).orElse(null);
+                .min(Comparator.comparingInt(ChunkPos::z).thenComparingInt(ChunkPos::x)).orElse(null);
         if (visible == null || g.height() < 16) return null;
         var label = Component.translatable(target ? "chunk_leap.region.b" : "chunk_leap.region.a");
         var w = mapFont.width(label) + 6;
@@ -630,7 +623,7 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private void renderInspection(GuiGraphicsExtractor graphics, int x, int y) {
         if (hoveredChunk == Long.MIN_VALUE || dimension == null) return;
-        var chunk = net.minecraft.world.level.ChunkPos.unpack(hoveredChunk);
+        var chunk = ChunkPos.unpack(hoveredChunk);
         var report = ChunkMapClientState.inspection(
                 dimension.identifier().toString(), chunk.x(), chunk.z());
         graphics.text(mapFont, Component.translatable("chunk_leap.inspect.title"), x, y, DIM);
@@ -1296,7 +1289,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private boolean hasConfirmation() {
-        if (confirmation != null && (net.minecraft.util.Util.getMillis() >= confirmationUntil
+        if (confirmation != null && (Util.getMillis() >= confirmationUntil
                 || !confirmation.equals(fingerprint()))) cancelConfirmation();
         return confirmation != null;
     }
@@ -1317,7 +1310,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var operation = fingerprint();
         if (ChunkLeapClientConfig.confirmSwap() && !hasConfirmation()) {
             confirmation = operation;
-            confirmationUntil = net.minecraft.util.Util.getMillis() + 10_000;
+            confirmationUntil = Util.getMillis() + 10_000;
             operationGuide.reset();
             return;
         }
@@ -1330,7 +1323,7 @@ public final class ChunkLeapScreen extends UiScreen {
             var source = operation.entity().source();
             var target = operation.entity().target();
             pendingTeleportId = UUID.randomUUID();
-            teleportDeadline = net.minecraft.util.Util.getMillis() + 30_000;
+            teleportDeadline = Util.getMillis() + 30_000;
             var targetId = target.dimension().identifier().toString();
             var packet = source.structure() == null
                     ? ChunkLeapPackets.EntityTeleportPacket.forEntity(pendingTeleportId, source.uuid(),
@@ -1383,7 +1376,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private Component entityName(int typeId) {
-        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.byId(typeId);
+        var type = BuiltInRegistries.ENTITY_TYPE.byId(typeId);
         return type == null ? Component.literal("?") : type.getDescription();
     }
     private void renderEntityTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

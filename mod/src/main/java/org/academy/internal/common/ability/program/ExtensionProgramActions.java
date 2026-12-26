@@ -1,15 +1,17 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.LearningHelper;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.registries.Registries;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.api.server.ability.program.ProgramActionContext;
 import org.academy.api.server.ability.program.PrecisionTarget;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.api.server.ability.program.ProgramActionContext;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.server.ability.AbilitySystemServer;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -61,7 +63,7 @@ final class ExtensionProgramActions {
                     boolean bound = bindings.stream().anyMatch(binding -> binding.entity() == target);
                     boolean outsideLocal = target.level() != player.level() || !actionReach.contains(target.position());
                     if (!target.isAlive() || target.isRemoved()
-                            || !bound && outsideLocal && (!(target.level() instanceof net.minecraft.server.level.ServerLevel targetLevel)
+                            || !bound && outsideLocal && (!(target.level() instanceof ServerLevel targetLevel)
                                     || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)
                             || target != player && (PvpSetting.shouldPrevent(player, target)
                             || FriendlyFireSetting.shouldPrevent(player, target))) {

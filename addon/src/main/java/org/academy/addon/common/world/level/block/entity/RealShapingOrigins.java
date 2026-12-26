@@ -1,8 +1,5 @@
 package org.academy.addon.common.world.level.block.entity;
 
-import org.academy.addon.registry.AddonAttachmentTypes;
-import org.academy.addon.registry.AddonItems;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -14,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
@@ -22,9 +20,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.world.item.DarkmatterBlockItem;
+import org.academy.addon.registry.AddonAttachmentTypes;
+import org.academy.addon.registry.AddonItems;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -98,7 +97,7 @@ public final class RealShapingOrigins {
         var pending = PISTONS.get(level);
         var moves = pending == null ? null : pending.remove(event.getPos());
         if (moves != null) moves.forEach((pos, origin) -> {
-            if (level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.piston.PistonMovingBlockEntity moving
+            if (level.getBlockEntity(pos) instanceof PistonMovingBlockEntity moving
                     && origin.matches(moving.getMovedState())) put(level.getChunkAt(pos), pos, origin);
         });
     }
@@ -143,8 +142,9 @@ public final class RealShapingOrigins {
         var bodyItem = event.getState().getBlock().asItem();
         for (var drop : drops) {
             var stack = drop.getItem();
-            if (stack.is(bodyItem) && stack.has(DataComponents.CONTAINER))
-                stack.get(DataComponents.CONTAINER).nonEmptyItemCopyStream().forEach(contents::add);
+            if (!stack.is(bodyItem)) continue;
+            var container = stack.get(DataComponents.CONTAINER);
+            if (container != null) container.nonEmptyItemCopyStream().forEach(contents::add);
         }
 
         drops.clear();

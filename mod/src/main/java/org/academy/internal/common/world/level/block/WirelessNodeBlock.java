@@ -86,6 +86,7 @@ public final class WirelessNodeBlock extends BaseEntityBlock {
             if (player instanceof ServerPlayer serverPlayer) {
                 if (level.getBlockEntity(pos) instanceof WirelessNodeBlockEntity wirelessNodeBlockEntity) {
                     var menuProvider = getMenuProvider(state, level, pos);
+                    if (menuProvider == null) return InteractionResult.FAIL;
                     ServerPlayerUtil.openMenuScreen(serverPlayer, menuProvider, WIRELESS_NODE_SCREEN,
                             buf -> buf.writeBlockPos(wirelessNodeBlockEntity.getBlockPos()));
                 }

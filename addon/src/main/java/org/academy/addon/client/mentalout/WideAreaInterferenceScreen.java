@@ -1207,10 +1207,12 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             var completed = dragMode;
             if (completed == DragMode.SELECT) completeWorldSelection();
             else if (completed == DragMode.REGION) completeRegionCommand();
-            else if (completed == DragMode.HIDE && regionFirst != null && regionLast != null) {
+            else if (completed == DragMode.HIDE) {
                 var box = selectionBounds();
-                WideAreaInterferenceClientState.hideRegion(BlockPos.containing(box.minX, box.minY, box.minZ),
-                        BlockPos.containing(box.maxX - 1, box.maxY - 1, box.maxZ - 1));
+                if (box != null) {
+                    WideAreaInterferenceClientState.hideRegion(BlockPos.containing(box.minX, box.minY, box.minZ),
+                            BlockPos.containing(box.maxX - 1, box.maxY - 1, box.maxZ - 1));
+                }
             }
             dragMode = DragMode.NONE;
             resizeFace = null;
@@ -1395,9 +1397,11 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     private void completeRegionCommand() {
         var level = minecraft.level;
-        if (level == null || armedAction == null || regionFirst == null || regionLast == null) return;
+        if (level == null || armedAction == null) return;
         try {
-            var region = WorkSelection.region(level.dimension().identifier(), selectionBounds());
+            var bounds = selectionBounds();
+            if (bounds == null) return;
+            var region = WorkSelection.region(level.dimension().identifier(), bounds);
             if (armedAction == WideAreaInterference.Action.WORK) {
                 workFirst = region.minimum();
                 workLast = region.maximum();
@@ -1421,7 +1425,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 && (dragMode == DragMode.NONE || dragMode == DragMode.RESIZE);
     }
 
-    private ScreenPoint handlePosition(Direction face, int extra) {
+    private @Nullable ScreenPoint handlePosition(Direction face, int extra) {
         var center = Vec3.atCenterOf(workFirst).add(Vec3.atCenterOf(workLast)).scale(0.5);
         var corner = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? workLast : workFirst;
         var axis = face.getAxis();
@@ -1592,7 +1596,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private @Nullable BlockHitResult raycastBlockHit(double mouseX, double mouseY) {
-        if (minecraft.level == null) return null;
+        if (minecraft.level == null || minecraft.player == null) return null;
         var camera = minecraft.gameRenderer.mainCamera();
         var origin = camera.position();
         var direction = rayDirection(mouseX, mouseY);

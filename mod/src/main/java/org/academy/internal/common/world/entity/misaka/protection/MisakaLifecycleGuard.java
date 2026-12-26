@@ -1,34 +1,30 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
-import org.academy.internal.server.terminal.ControlTerminal;
-import org.academy.api.server.entity.EntityExecutionService;
-
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.entity.EntityInLevelCallback;
-import net.minecraft.world.level.entity.EntityAccess;
-import net.minecraft.world.level.entity.PersistentEntitySectionManager;
-import net.minecraft.world.level.entity.Visibility;
+import net.minecraft.world.level.entity.*;
 import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.academy.internal.server.misaka.MisakaTrackingProtocol;
+import org.academy.internal.server.terminal.ControlTerminal;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.StackWalker.StackFrame;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Predicate;
 
 public final class MisakaLifecycleGuard {
     public enum IndexOperation { LOOKUP, SECTION, TICK, TRACKING, CALLBACK }
@@ -44,12 +40,12 @@ public final class MisakaLifecycleGuard {
 
     private static final Map<Entity, Entry> ENTRIES = new IdentityHashMap<>();
     private static final MisakaWeakIdentityMap<Entity, Entity.RemovalReason> REMOVED = new MisakaWeakIdentityMap<>();
-    private static final Map<MinecraftServer, Map<UUID, Reservation>> OFFLINE = new java.util.WeakHashMap<>();
+    private static final Map<MinecraftServer, Map<UUID, Reservation>> OFFLINE = new WeakHashMap<>();
     private static final ThreadLocal<@Nullable Entry> REPAIR = new ThreadLocal<>();
     private static final ThreadLocal<@Nullable Logout> LOGOUT = new ThreadLocal<>();
     private static volatile @Nullable ClientPolicy clientPolicy;
     private static long nextGeneration;
-    private static final java.util.Set<String> SMOKE_DECISIONS = new java.util.HashSet<>();
+    private static final Set<String> SMOKE_DECISIONS = new HashSet<>();
 
     private MisakaLifecycleGuard() {
     }
@@ -142,7 +138,7 @@ public final class MisakaLifecycleGuard {
                 || !MisakaCallProvenance.trustedPath(MisakaCallProvenance.stack(), PersistentEntitySectionManager.class, "addEntityWithoutEvent")) return false;
         if (isRepairing(sister)) return true;
         if (manager(level).academy$getKnownUuids().contains(sister.getUUID())) return false;
-        org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync.ensureRegistered(sister);
+        MisakaSisterRosterSync.ensureRegistered(sister);
         var record = sister.rosterRecord().orElse(null);
         if (record == null || record.serial <= 0 || !record.misakaUuid.equals(sister.getMisakaUuid())) return false;
         synchronized (ENTRIES) {
@@ -196,7 +192,7 @@ public final class MisakaLifecycleGuard {
                     ENTRIES.remove(previous.entity);
                 }
             }
-            OFFLINE.computeIfAbsent(level.getServer(), ignored -> new java.util.HashMap<>()).remove(entity.getUUID());
+            OFFLINE.computeIfAbsent(level.getServer(), ignored -> new HashMap<>()).remove(entity.getUUID());
             REMOVED.remove(entity);
             ENTRIES.put(entity, new Entry(sister, level, ++nextGeneration));
         }
@@ -214,7 +210,7 @@ public final class MisakaLifecycleGuard {
                 entry.rosterUuid = sister.getMisakaUuid();
                 entry.serial = sister.getSerial();
                 REMOVED.put(entity, reason);
-                OFFLINE.computeIfAbsent(entry.world.getServer(), ignored -> new java.util.HashMap<>())
+                OFFLINE.computeIfAbsent(entry.world.getServer(), ignored -> new HashMap<>())
                         .put(entry.entityUuid, new Reservation(entry.rosterUuid, entry.serial, entry.generation));
                 ENTRIES.remove(entity);
             }
@@ -273,7 +269,7 @@ public final class MisakaLifecycleGuard {
         var trackedEntity = engineClass("net.minecraft.server.level.ChunkMap$TrackedEntity");
 
         if (!MisakaCallProvenance.trustedPath(frames, trackedEntity, "updatePlayer")
-                && !MisakaCallProvenance.trustedPath(frames, net.minecraft.server.level.ChunkMap.class, "updatePlayerStatus")) return false;
+                && !MisakaCallProvenance.trustedPath(frames, ChunkMap.class, "updatePlayerStatus")) return false;
         return !tracker.academy$seenBy().contains(player.connection) && !visibleTo(tracker, entity, player, level);
     }
 
@@ -327,7 +323,7 @@ public final class MisakaLifecycleGuard {
                 && (!visibleTo(tracker, entity, player, level) || allowIndexMutation(entity, IndexOperation.TRACKING));
     }
 
-    public static java.util.function.Predicate<ServerPlayerConnection> pairingChanges(Entity entity, ServerEntity sender, boolean adding) {
+    public static Predicate<ServerPlayerConnection> pairingChanges(Entity entity, ServerEntity sender, boolean adding) {
         return connection -> mayChangePairing(entity, sender, connection, adding);
     }
 
@@ -340,7 +336,7 @@ public final class MisakaLifecycleGuard {
     public static void enterLogout(ServerPlayer player, List<Entity> savedPassengers) {
         if (!player.level().getServer().isSameThread()
                 || !MisakaCallProvenance.trustedPath(MisakaCallProvenance.stack(), PlayerList.class, "remove")) return;
-        var passengers = java.util.Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
+        var passengers = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
         savedPassengers.stream().filter(entity -> entity.level() == player.level()).forEach(passengers::add);
         LOGOUT.set(new Logout(player, passengers));
     }
@@ -411,7 +407,7 @@ public final class MisakaLifecycleGuard {
             if (owner == MisakaLifecycleGuard.class || owner == MisakaCallProvenance.class
                     || owner.getNestHost() == MisakaGuardedCollections.class || owner == MisakaLoadedSisterIndex.class
                     || owner.getClassLoader() == null && owner.getName().startsWith("java.util.")) continue;
-            if (owner == org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync.class
+            if (owner == MisakaSisterRosterSync.class
                     && (frame.getMethodName().equals("bindToRecord") || frame.getMethodName().equals("ensureRegistered"))) return true;
             if (owner == MisakaSisterEntity.class && frame.getMethodName().equals("onAddedToLevel")) {
                 return registrationPath(MisakaCallProvenance.stack());
@@ -525,7 +521,7 @@ public final class MisakaLifecycleGuard {
 
     public static void serverStopped(MinecraftServer server) {
         if (!canClearRosterIndex()) return;
-        org.academy.internal.server.misaka.MisakaTrackingProtocol.clearServer(server);
+        MisakaTrackingProtocol.clearServer(server);
         synchronized (ENTRIES) {
             MisakaLoadedSisterIndex.clearRuntime();
             ENTRIES.values().removeIf(entry -> entry.world.getServer() == server);
@@ -586,7 +582,7 @@ public final class MisakaLifecycleGuard {
                     && actualVisibility(level, entity) == Visibility.HIDDEN;
             case CHANGED_DIMENSION -> MisakaCallProvenance.trustedPath(frames, Entity.class, "teleportCrossDimension")
                     && (MisakaCallProvenance.contains(frames, Entity.class, "removeAfterChangingDimensions")
-                    || MisakaCallProvenance.contains(frames, net.minecraft.world.entity.Mob.class, "removeAfterChangingDimensions"))
+                    || MisakaCallProvenance.contains(frames, Mob.class, "removeAfterChangingDimensions"))
                     && ENTRIES.get(entity) != null && ENTRIES.get(entity).transferTarget != null;
             case UNLOADED_WITH_PLAYER -> {
                 if (!MisakaCallProvenance.trustedPath(frames, PlayerList.class, "remove")) yield false;
@@ -611,12 +607,12 @@ public final class MisakaLifecycleGuard {
         if (entry == null || callback != entry.callback || !(callback instanceof MisakaSectionCallbackState state)) return false;
         var status = state.academy$currentSection().getStatus();
         boolean shouldStop = operation == IndexOperation.TICK ? !status.isTicking() : !status.isAccessible();
-        return shouldStop && (MisakaCallProvenance.trustedPath(frames, net.minecraft.server.level.ChunkMap.class, "onFullChunkStatusChange")
+        return shouldStop && (MisakaCallProvenance.trustedPath(frames, ChunkMap.class, "onFullChunkStatusChange")
                 || MisakaCallProvenance.trustedPath(frames, callback.getClass(), "updateStatus"));
     }
 
     private static boolean tickListCopy(List<StackFrame> frames) {
-        return MisakaCallProvenance.trustedPath(frames, net.minecraft.world.level.entity.EntityTickList.class, "ensureActiveIsNotIterated");
+        return MisakaCallProvenance.trustedPath(frames, EntityTickList.class, "ensureActiveIsNotIterated");
     }
 
     private static Visibility actualVisibility(ServerLevel level, Entity entity) {
@@ -664,7 +660,7 @@ public final class MisakaLifecycleGuard {
     private record Reservation(@Nullable UUID rosterUuid, int serial, long generation) {
     }
 
-    private record Logout(ServerPlayer player, java.util.Set<Entity> passengers) {
+    private record Logout(ServerPlayer player, Set<Entity> passengers) {
     }
 
     private static final class Entry {
@@ -677,7 +673,7 @@ public final class MisakaLifecycleGuard {
         private @Nullable Thread removalThread;
         private @Nullable ServerLevel transferTarget;
         private @Nullable MisakaTrackedEntityState tracker;
-        private final Map<EquipmentSlot, ItemStack> transferEquipment = new java.util.EnumMap<>(EquipmentSlot.class);
+        private final Map<EquipmentSlot, ItemStack> transferEquipment = new EnumMap<>(EquipmentSlot.class);
         private EntityInLevelCallback callback;
         private @Nullable UUID rosterUuid;
         private int serial;

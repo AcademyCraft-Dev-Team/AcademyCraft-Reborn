@@ -23,23 +23,24 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
-import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.teleport.effect.TeleportDamage;
 import org.academy.internal.common.ability.teleport.skills.lv1.SpaceFoldingTheorem;
 import org.academy.internal.common.ability.teleport.skills.lv2.PiercingTeleportation;
@@ -211,7 +212,7 @@ public final class FleshRipping extends Skill {
         public static void handle(CastPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.FLESH_RIPPING.get();
-            boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+            boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
             var range = coordinated ? 128.0 : skill.scaledRange(player, MAX_RANGE);
             if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
@@ -221,15 +222,15 @@ public final class FleshRipping extends Skill {
             skill.executeActive(player, (ctx, actualCost) -> {
                 if (!target.isAlive() || target.level() != player.level()
                         || player.distanceToSqr(target) > range * range) return;
-                java.util.List<LivingEntity> victims = coordinated
+                List<LivingEntity> victims = coordinated
                         ? player.level().getEntitiesOfClass(LivingEntity.class,
                         target.getBoundingBox().inflate(5.0),
                         e -> e != player && e.isAlive() && !e.isRemoved()
                                 && e.getBoundingBox().getCenter().distanceToSqr(target.getBoundingBox().getCenter()) <= 25.0
                                 && !CtaFriendlyFireWhitelist.shouldProtect(player, e)
-                                && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e))
-                        : java.util.List.of(target);
-                if (victims.isEmpty()) victims = java.util.List.of(target);
+                                && !CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e))
+                        : List.of(target);
+                if (victims.isEmpty()) victims = List.of(target);
                 player.level().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);

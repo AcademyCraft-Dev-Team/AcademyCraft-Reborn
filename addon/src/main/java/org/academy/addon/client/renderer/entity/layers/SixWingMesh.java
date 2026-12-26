@@ -16,6 +16,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 
 import static org.academy.AcademyPresentation.PRESENTATION;
 
@@ -89,7 +90,7 @@ final class SixWingMesh {
             var b = v[(start+1)%4];
             var c = v[(start+2)%4];
             var d = v[(start+3)%4];
-            var cuts = new java.util.TreeSet<Float>();
+            var cuts = new TreeSet<Float>();
             for (float t : PRESENTATION.limbRings()) cuts.add(t);
             float xa = a.posX(), dx = b.posX()-xa;
             for (int adjacent : new int[]{index, index+1}) {

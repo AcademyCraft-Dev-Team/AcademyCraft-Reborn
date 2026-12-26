@@ -28,27 +28,13 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.entitycontrol.ImagineBreakerHealthAccess;
-import org.academy.api.common.entitycontrol.ControlApplyException;
-import org.academy.api.common.entitycontrol.ControlDirective;
-import org.academy.api.common.entitycontrol.ControlRejectionReason;
-import org.academy.api.common.entitycontrol.ControlRequest;
-import org.academy.api.common.entitycontrol.MentalControlApi;
-import org.academy.api.server.time.TemporalApi;
-import org.academy.api.server.time.TemporalChannel;
-import org.academy.api.server.time.TemporalField;
-import org.academy.api.server.time.TemporalFieldLease;
-import org.academy.api.server.time.TemporalPauseSource;
-import org.academy.api.server.time.TemporalScale;
-import org.academy.api.server.time.TemporalScope;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.time.*;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.network.ControlTerminalPackets.Action;
-import org.academy.internal.common.network.ControlTerminalPackets.Ai;
-import org.academy.internal.common.network.ControlTerminalPackets.Mode;
-import org.academy.internal.common.network.ControlTerminalPackets.Request;
-import org.academy.internal.common.network.ControlTerminalPackets.RewindRequest;
-import org.academy.internal.common.network.ControlTerminalPackets.State;
+import org.academy.internal.common.entitycontrol.ImagineBreakerHealthAccess;
+import org.academy.internal.common.network.ControlTerminalPackets.*;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.item.Items;
@@ -58,16 +44,7 @@ import org.academy.internal.server.entity.EntityExecutionWorldCleanup.IndexedTar
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class ControlTerminal {
@@ -322,7 +299,7 @@ public final class ControlTerminal {
         boolean success;
         try {
             boolean reflected = target instanceof ServerPlayer player && VectorReflection.Server.isActive(player)
-                    || target instanceof LivingEntity living && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(living);
+                    || target instanceof LivingEntity living && ActorVectorReflection.active(living);
             attemptStage(target, () -> target.kill(level));
             if (target instanceof LivingEntity living) {
                 attemptStage(target, () -> EntityControlApi.forceSetTrueHealth(living, 0));
@@ -551,7 +528,7 @@ public final class ControlTerminal {
             if (previous != null) previous.close();
             if (rate == NORMAL_RATE) return;
             var scope = TemporalScope.dimension(ResourceKey.create(Registries.DIMENSION, id));
-            var channels = java.util.EnumSet.copyOf(TemporalChannel.worldSimulation());
+            var channels = EnumSet.copyOf(TemporalChannel.worldSimulation());
             channels.add(TemporalChannel.CLIENT_CLOCK);
             var field = new TemporalField(scope, channels, scale(rate),
                     TemporalPauseSource.CONTROL_TERMINAL_DIMENSION);

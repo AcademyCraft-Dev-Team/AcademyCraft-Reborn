@@ -3,6 +3,7 @@ package org.academy.addon.client.mentalout;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -26,7 +27,7 @@ public final class PlayerControlClientState {
     private static @Nullable UUID subjectUuid;
     private static int subjectEntityId = -1;
     private static long revision;
-    private static net.minecraft.client.multiplayer.@Nullable ClientLevel clientLevel;
+    private static @Nullable ClientLevel clientLevel;
     private static PlayerControlSessionManager.@Nullable Role role;
     private static PlayerControlFrame authorizedFrame = PlayerControlFrame.NEUTRAL;
     private static long authorizedSequence = -1L;

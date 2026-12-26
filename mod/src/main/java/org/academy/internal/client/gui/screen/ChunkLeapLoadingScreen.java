@@ -1,6 +1,8 @@
 package org.academy.internal.client.gui.screen;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.multiplayer.LevelLoadTracker;
 import net.minecraft.network.chat.Component;
@@ -24,7 +26,7 @@ public final class ChunkLeapLoadingScreen extends LevelLoadingScreen {
     }
 
     @Override
-    protected void updateNarratedWidget(net.minecraft.client.gui.narration.NarrationElementOutput output) {
-        output.add(net.minecraft.client.gui.narration.NarratedElementType.TITLE, LABEL);
+    protected void updateNarratedWidget(NarrationElementOutput output) {
+        output.add(NarratedElementType.TITLE, LABEL);
     }
 }
