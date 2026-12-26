@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureRef;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;

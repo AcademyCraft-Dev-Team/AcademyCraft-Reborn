@@ -261,13 +261,15 @@ Both `x86_64` and `aarch64` are supported by the packaging contract:
 | macos | `<arch>-apple-darwin` | `libacademy_physics.dylib` |
 | android | `<arch>-linux-android` | `libacademy_physics.so` |
 
-Run `:mod:testNativePhysicsRust` to test on the host, `:mod:buildNativePhysics`
-to build a release, and `:mod:prepareNativePhysics` to regenerate its envelope
-and sidecar under `mod/src/main/resources/academy/native_physics/<platform>/`.
+Run `:native:testNativePhysicsRust` to test on the host, `:native:buildNativePhysics`
+to build a release, and `:native:prepareNativePhysics` to regenerate its envelope
+and sidecar under `native/build/generated/native-resources/academy/native_physics/<platform>/`.
 Use `-PacademyNativePlatform=android-aarch64` (for example) to cross-build with
-the appropriate Rust target and NDK linker configured. Set `-PacademyCargo`
-to an absolute Cargo executable if it is not on PATH. Cargo uses the locked
-offline cache. Normal Java builds consume existing resources without Rust.
+the appropriate Rust target; the Gradle build locates the NDK and configures
+the Cargo linker automatically. Set `-PacademyCargo` to an absolute Cargo
+executable if it is not on PATH, and set `-PacademyCargoOffline=true` to use the
+locked offline cache. The `:mod` project depends on the `:native` Java API
+subproject and merges its classes and native resources into the final mod JAR.
 
 ```properties
 format=academy-native-physics-v1

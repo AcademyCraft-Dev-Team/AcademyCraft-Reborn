@@ -21,7 +21,13 @@
 
 ### 如何构建？
 
+原生桥接由 `:native` Gradle 子项目构建并合并进模组 JAR。构建需要 JetBrains Runtime 25、Rust 1.99.0、CMake 3.15 或更高版本，以及带 JNI 头文件的 C++ 编译器。轮廓数据来自 LWJGL FreeType，因此系统不需要安装 FreeType。
+本地构建只编译当前操作系统和架构的原生库。GitHub 工作流打包 Windows x86-64、macOS arm64 和 x86-64、Android arm64 以及 Linux x86-64。
+
+克隆时使用 `git clone --recurse-submodules` 拉取 msdfgen。已有的克隆可以在项目根目录执行以下命令。
+
 ```bash
+git submodule update --init --recursive
 ./gradlew :mod:build
 ```
 

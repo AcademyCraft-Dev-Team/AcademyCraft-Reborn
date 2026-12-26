@@ -6,9 +6,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
-import org.academy.internal.common.structure.physics.PhysicsPose;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.joml.Quaterniond;
 
 import java.util.HashMap;

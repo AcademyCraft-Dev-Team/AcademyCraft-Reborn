@@ -1,0 +1,17 @@
+package org.academy.nativebridge.physics;
+
+import java.util.Objects;
+
+public record PhysicsPose(PhysicsVector position, PhysicsQuaternion rotation) {
+    public static final PhysicsPose IDENTITY = new PhysicsPose(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY);
+
+    public PhysicsPose {
+        Objects.requireNonNull(position, "position");
+        Objects.requireNonNull(rotation, "rotation");
+    }
+
+    double[] relativeArray(PhysicsVector origin) {
+        var relative = position.subtract(origin);
+        return new double[]{relative.x(), relative.y(), relative.z(), rotation.x(), rotation.y(), rotation.z(), rotation.w()};
+    }
+}

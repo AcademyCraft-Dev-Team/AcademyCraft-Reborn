@@ -2,7 +2,7 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.nativebridge.physics.PhysicsVector;
 
 import java.util.HashMap;
 import java.util.Map;

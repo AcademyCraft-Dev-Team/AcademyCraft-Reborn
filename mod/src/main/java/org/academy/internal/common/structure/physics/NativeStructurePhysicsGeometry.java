@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.physics;
 
+import org.academy.nativebridge.physics.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;

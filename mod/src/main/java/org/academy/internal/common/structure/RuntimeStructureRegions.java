@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.academy.api.common.structure.*;
-import org.academy.internal.common.structure.physics.NativePhysicsArtifact;
+import org.academy.nativebridge.physics.NativePhysicsArtifact;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 
 public final class RuntimeStructureRegions implements StructureServices.Regions {

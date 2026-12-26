@@ -7,8 +7,10 @@ neoforge = "26.3.0.103"
 loader = "[6.4.0,)"
 
 renderdoc = "1.46"
+lwjgl = "3.4.3"
+jspecify = "1.0.1"
 
-kotlinforforge = "6.4.0"
+kotlinforforge = "6.6.0"
 geckolib = "5.5.7"
 sodium = "mc26.3-0.9.3-beta.5-neoforge"
 iris = "1.11.7+26.3-neoforge"
@@ -17,7 +19,6 @@ jei = "31.17.0.109"
 curios = "17.0.0-beta.2+26.3"
 jade = "26.3.5+neoforge"
 misaka = "26.3.0.0"
-jmsdfgen = "0.0.2"
 
 jflac = "1.5.2"
 jlayer = "1.0.3"
@@ -29,6 +30,8 @@ download = "5.7.0"
 junit = "6.1.3"
 
 [libraries]
+jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
+lwjgl-freetype = { group = "org.lwjgl", name = "lwjgl-freetype", version.ref = "lwjgl" }
 kotlinforforge = { group = "thedarkcolour", name = "kotlinforforge-neoforge", version.ref = "kotlinforforge" }
 geckolib = { group = "com.geckolib", name = "geckolib-neoforge-26.3", version.ref = "geckolib" }
 sodium = { group = "maven.modrinth", name = "sodium", version.ref = "sodium" }
@@ -40,8 +43,6 @@ jei-api = { group = "mezz.jei", name = "jei-26.3-neoforge-api", version.ref = "j
 curios = { group = "top.theillusivec4.curios", name = "curios-neoforge", version.ref = "curios" }
 jade = { group = "maven.modrinth", name = "jade", version.ref = "jade" }
 misaka = { group = "org.academy", name = "misaka-network", version.ref = "misaka" }
-jmsdfgen-core = { group = "lovely.cane.jmsdfgen", name = "jmsdfgen-core", version.ref = "jmsdfgen" }
-jmsdfgen-ext = { group = "lovely.cane.jmsdfgen", name = "jmsdfgen-ext", version.ref = "jmsdfgen" }
 
 jflac = { group = "org.jflac", name = "jflac-codec", version.ref = "jflac" }
 jlayer = { group = "com.github.umjammer", name = "jlayer", version.ref = "jlayer" }
