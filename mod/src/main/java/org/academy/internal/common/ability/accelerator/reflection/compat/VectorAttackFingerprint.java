@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.accelerator.reflection.compat;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class VectorAttackFingerprint {
     private VectorAttackFingerprint() {
@@ -44,7 +45,7 @@ public final class VectorAttackFingerprint {
         return value;
     }
 
-    private static int entityId(Entity entity) {
+    private static int entityId(@Nullable Entity entity) {
         return entity == null ? 0 : entity.getId();
     }
 

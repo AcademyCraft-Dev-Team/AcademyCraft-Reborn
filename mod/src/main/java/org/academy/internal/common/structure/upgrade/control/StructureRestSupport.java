@@ -2,7 +2,10 @@ package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Comparator;
 
 public final class StructureRestSupport {
     private static final Vec3 DOWN = new Vec3(0, -.13, 0);
@@ -17,7 +20,7 @@ public final class StructureRestSupport {
         int cells = 0, tests = 0;
         try {
             var boxes = body.localBoxes().stream().map(local -> TranslationSweep.Box.of(local, body.motion().pose()))
-                    .sorted(java.util.Comparator.comparingDouble(box -> box.bounds().minY)).toList();
+                    .sorted(Comparator.comparingDouble(box -> box.bounds().minY)).toList();
             for (var box : boxes) {
                 var bounds = box.bounds();
 
@@ -43,14 +46,14 @@ public final class StructureRestSupport {
         return false;
     }
 
-    static boolean supports(TranslationSweep.Box body, net.minecraft.world.phys.AABB obstacle) {
+    static boolean supports(TranslationSweep.Box body, AABB obstacle) {
 
         var hit = TranslationSweep.firstHit(body.translated(new Vec3(0, .03, 0)), DOWN,
                 TranslationSweep.Box.axisAligned(obstacle));
         return hit.isPresent() && !hit.get().initialOverlap() && hit.get().normal().y > .5;
     }
 
-    public static boolean legacyClear(ServerLevel host, net.minecraft.world.phys.AABB targetBounds) {
+    public static boolean legacyClear(ServerLevel host, AABB targetBounds) {
         return OrientationWorldSnapshot.legacyClear(host, targetBounds);
     }
 }

@@ -1,34 +1,32 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
-import org.academy.api.common.ability.WingPose;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.WhiteWingAction;
 import org.academy.api.common.ability.WingControlIntent;
+import org.academy.api.common.ability.WingPose;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.*;
-import org.academy.internal.server.team.TeamRelations;
+import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.api.server.ability.vector.VectorOperationAuthority;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.EnumMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class WhiteWingActionsRuntime {
@@ -70,7 +68,7 @@ public final class WhiteWingActionsRuntime {
 
     public static boolean active(LivingEntity subject) {
         if (!subject.isAlive() || subject.isRemoved() || subject.isSpectator() || subject.isPassenger()) return false;
-        if (org.academy.internal.common.world.damagesource.CategoryDamageRuntime.electricalInterruptionTicks(subject) > 0)
+        if (CategoryDamageRuntime.electricalInterruptionTicks(subject) > 0)
             return false;
         if (subject instanceof ServerPlayer player) return !player.hasDisconnected() && WhiteWing.Server.isActive(player)
                 && AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID()) != AbilityData.Status.OVERLOAD;
@@ -155,7 +153,7 @@ public final class WhiteWingActionsRuntime {
         var skill = Skills.WHITE_WING.get();
         return skill.isAccessible(player) && SkillTuning.isSkillEnabled(player, skill) && skill.getRuntimeData(player).isPresent()
                 && AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID()) != AbilityData.Status.OVERLOAD
-                && org.academy.internal.common.world.damagesource.CategoryDamageRuntime.electricalInterruptionTicks(player) == 0;
+                && CategoryDamageRuntime.electricalInterruptionTicks(player) == 0;
     }
 
     public static AbilityCastResult checkGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {
@@ -214,10 +212,10 @@ public final class WhiteWingActionsRuntime {
         if (debit == null) return null;
         var session = session(subject);
         if (!standalone) activate(subject);
-        java.util.function.BooleanSupplier enabled = () -> SESSIONS.get(subject) == session && canGuard(subject, standalone);
-        org.academy.api.server.ability.vector.VectorOperationAuthority authority = (context, projectile, request) ->
+        BooleanSupplier enabled = () -> SESSIONS.get(subject) == session && canGuard(subject, standalone);
+        VectorOperationAuthority authority = (context, projectile, request) ->
                 enabled.getAsBoolean();
-        java.util.function.Consumer<VectorGuardActions.GuardImpact> impact = hit -> {
+        Consumer<VectorGuardActions.GuardImpact> impact = hit -> {
             if (SESSIONS.get(subject) != session || session.guard == null) return;
             if (hit.target().level() == subject.level()) publish(subject, session, hit.resolution().absorbed() > 0 ? (float) hit.resolution().absorbed() : .5f,
                     hit.position());
@@ -352,11 +350,11 @@ public final class WhiteWingActionsRuntime {
         if (!isDashing(subject)) flight.tick();
         if (subject instanceof ServerPlayer player) {
             var input = flight.input();
-            org.academy.internal.common.ability.accelerator.flight.WingFlightPose.sync(player,
+            WingFlightPose.sync(player,
                     isDashing(subject) || input.has(WingControlIntent.BOOST)
                             ? WingPose.FAST
                             : input.buttons() != 0 ? WingPose.SLOW
-                            : org.academy.internal.common.ability.accelerator.flight.WingFlightPose.coastingPose(player));
+                            : WingFlightPose.coastingPose(player));
         }
         if (isGuarding(subject)) {
             var motion = subject.getDeltaMovement();

@@ -5,41 +5,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.BlockStructure;
-import org.academy.api.common.structure.BlockStructureCaptureOptions;
-import org.academy.api.common.structure.BlockStructureCaptureResult;
-import org.academy.api.common.structure.BlockStructureGridAlignment;
-import org.academy.api.common.structure.BlockStructurePlacementPolicy;
-import org.academy.api.common.structure.BlockStructureRestoreResult;
-import org.academy.api.common.structure.BlockStructureSelectionResult;
-import org.academy.api.common.structure.BlockStructureSettlementResult;
-import org.academy.api.common.structure.BlockStructureSettlementMode;
-import org.academy.api.common.structure.BlockStructureSnapshot;
-import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.*;
+import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Predicate;
 
-import static net.minecraft.world.level.block.Block.UPDATE_CLIENTS;
-import static net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE;
-import static net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS;
-import static net.minecraft.world.level.block.Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
-import static net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE;
+import static net.minecraft.world.level.block.Block.*;
 
 public final class BlockStructureManager {
     private static final int BULK_UPDATE_FLAGS = UPDATE_CLIENTS
@@ -775,10 +754,10 @@ public final class BlockStructureManager {
             for (var cell : cells) {
                 if (!falls(cell)) continue;
 
-                var state = cell.state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
-                        ? cell.state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false)
+                var state = cell.state.hasProperty(BlockStateProperties.WATERLOGGED)
+                        ? cell.state.setValue(BlockStateProperties.WATERLOGGED, false)
                         : cell.state;
-                var falling = new net.minecraft.world.entity.item.FallingBlockEntity(
+                var falling = new FallingBlockEntity(
                         level, cell.position.getX() + 0.5, cell.position.getY(), cell.position.getZ() + 0.5, state);
                 fallingCells.add(falling);
                 falling.setNoGravity(true);

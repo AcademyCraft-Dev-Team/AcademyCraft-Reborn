@@ -2,7 +2,9 @@ package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,6 +24,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -29,17 +32,19 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.addon.common.mentalout.control.MentalControlMemory;
 import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.ability.SectionEntityIndex;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 
@@ -276,8 +281,8 @@ public final class GroupControlRuntime {
                 returnCargo(server, returning);
                 continue;
             }
-            var level = server.getLevel(net.minecraft.resources.ResourceKey.create(
-                    net.minecraft.core.registries.Registries.DIMENSION, entry.dimension()));
+            var level = server.getLevel(ResourceKey.create(
+                    Registries.DIMENSION, entry.dimension()));
             if (level == null || !(level.getEntity(key.subjectId) instanceof Mob mob) || !mob.isAlive() || mob.isRemoved()
                     || !MentalControlMemory.wasControlledBy(mob, controllerId)) continue;
             if (!budget.spend(WorkBudget.Operation.RESTORE)) break;
@@ -548,7 +553,7 @@ public final class GroupControlRuntime {
             if (queuedBlocks.add(immutable)) pendingBlocks.addLast(immutable);
         }
 
-        private BlockPos pollBlock() {
+        private @Nullable BlockPos pollBlock() {
             if (sharedWork != null) return sharedWork.claimNearest(subject);
             var block = pendingBlocks.pollFirst();
             if (block != null) queuedBlocks.remove(block);
@@ -722,11 +727,11 @@ public final class GroupControlRuntime {
                     return;
                 }
             } else {
-                var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false);
-                var context = new net.minecraft.world.item.context.BlockPlaceContext(
+                var hit = new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false);
+                var context = new BlockPlaceContext(
                         level, controller, InteractionHand.MAIN_HAND, material.copy(), hit);
                 if (!context.getClickedPos().equals(target)
-                        || !net.neoforged.neoforge.common.CommonHooks.onPlaceItemIntoWorld(context).consumesAction()) {
+                        || !CommonHooks.onPlaceItemIntoWorld(context).consumesAction()) {
                     finish(GroupControlTaskEvent.Status.PATH_FAILED);
                     return;
                 }
@@ -795,7 +800,7 @@ public final class GroupControlRuntime {
 
         private void tickMining(ServerPlayer controller, BlockWorkRegion region) {
             if (sharedWork != null && sharedWork.mining != null) {
-                tickPlannedMining(controller, region);
+                tickPlannedMining(controller, region, sharedWork.mining);
                 return;
             }
             if (currentBlock == null) currentBlock = nextMiningBlock();
@@ -870,8 +875,8 @@ public final class GroupControlRuntime {
             advanceBlock();
         }
 
-        private void refreshMiningPlan(ServerLevel level, boolean finalCheck) {
-            sharedWork.mining.refresh(level.getGameTime(), finalCheck, pos -> {
+        private void refreshMiningPlan(MiningWorkPlan plan, ServerLevel level, boolean finalCheck) {
+            plan.refresh(level.getGameTime(), finalCheck, pos -> {
                 if (!level.hasChunkAt(pos)) return MiningWorkPlan.Eligibility.UNLOADED;
                 return matchesWorkBlock(pos, level.getBlockState(pos))
                         ? MiningWorkPlan.Eligibility.ELIGIBLE : MiningWorkPlan.Eligibility.EXCLUDED;
@@ -885,23 +890,22 @@ public final class GroupControlRuntime {
             clearWorkApproach();
         }
 
-        private void blockMiningTarget(String reason, int retryTicks) {
-            sharedWork.mining.block(currentBlock, reason, subject.level().getGameTime() + retryTicks);
+        private void blockMiningTarget(MiningWorkPlan plan, String reason, int retryTicks) {
+            plan.block(currentBlock, reason, subject.level().getGameTime() + retryTicks);
             workStatus = reason;
             clearMiningTarget();
         }
 
-        private void tickPlannedMining(ServerPlayer controller, BlockWorkRegion region) {
+        private void tickPlannedMining(ServerPlayer controller, BlockWorkRegion region, MiningWorkPlan plan) {
             var level = (ServerLevel) subject.level();
-            var plan = sharedWork.mining;
             var now = level.getGameTime();
-            refreshMiningPlan(level, false);
+            refreshMiningPlan(plan, level, false);
             if (currentBlock == null) currentBlock = plan.claim(subject.getUUID(), subject.position(), now,
                     pos -> sharedWork.exposed(level, pos), 32,
                     () -> WorkScheduling.budget(level).spend(WorkBudget.Operation.CLAIM));
             if (currentBlock == null) {
                 closeMovement();
-                if (plan.progress().remaining() == 0) refreshMiningPlan(level, true);
+                if (plan.progress().remaining() == 0) refreshMiningPlan(plan, level, true);
                 if (!plan.completionVerified()) {
                     workStatus = plan.blockedReason();
                     if (!bufferedDrops.isEmpty() && settings.output().isPresent()) depositWorkCargo(controller, region);
@@ -913,7 +917,7 @@ public final class GroupControlRuntime {
                 return;
             }
             if (!plan.owns(subject.getUUID(), currentBlock)) { clearMiningTarget(); return; }
-            if (!level.hasChunkAt(currentBlock)) { blockMiningTarget("unloaded", 20); return; }
+            if (!level.hasChunkAt(currentBlock)) { blockMiningTarget(plan, "unloaded", 20); return; }
             var state = level.getBlockState(currentBlock);
             if (!matchesWorkBlock(currentBlock, state)) {
                 plan.resolve(currentBlock);
@@ -923,7 +927,7 @@ public final class GroupControlRuntime {
             var tool = miningTool(state);
             if (!isHarvestable(state, tool)) {
                 if (!supplyTool(controller, region, stack -> !stack.isEmpty() && isHarvestable(state, stack))) {
-                    if (movement == null || workStatus.equals("path")) blockMiningTarget("tool", 100);
+                    if (movement == null || workStatus.equals("path")) blockMiningTarget(plan, "tool", 100);
                     return;
                 }
                 tool = miningTool(state);
@@ -939,7 +943,7 @@ public final class GroupControlRuntime {
                         || hasStalledPath(approach) || stalledTicks >= 60;
                 if (!failed) { workStatus = "approaching"; return; }
                 if (settings.miningReach() == WorkSettings.MiningReach.NEARBY) {
-                    blockMiningTarget("path", 40);
+                    blockMiningTarget(plan, "path", 40);
                     return;
                 }
                 remoteMining = true;
@@ -950,7 +954,7 @@ public final class GroupControlRuntime {
             if (miningProgressTicks % 5 == 1) subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
-            if (!canBreak(controller, level, currentBlock)) { blockMiningTarget("permission", 100); return; }
+            if (!canBreak(controller, level, currentBlock)) { blockMiningTarget(plan, "permission", 100); return; }
             if (!WORLD_ACTIONS.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
                 for (var drop : drops) {
                     if (!drop.isEmpty() && (!settings.positions().isEmpty() || !WORLD_ACTIONS.collect(controller, drop))) {
@@ -958,7 +962,7 @@ public final class GroupControlRuntime {
                     }
                 }
             })) {
-                blockMiningTarget("permission", 100);
+                blockMiningTarget(plan, "permission", 100);
                 return;
             }
             ControlledEquipment.damageRealTool(subject, tool, 1);
@@ -1798,7 +1802,7 @@ public final class GroupControlRuntime {
         private final boolean farming;
         private final List<BlockPos> positions;
         private final Set<BlockPos> positionSet;
-        private MiningWorkPlan mining;
+        private @Nullable MiningWorkPlan mining;
         private long surfaceTick = Long.MIN_VALUE;
         private final Map<BlockPos, Boolean> surfaces = new HashMap<>();
         private final LinkedHashSet<BlockPos> pending = new LinkedHashSet<>();
@@ -1814,7 +1818,7 @@ public final class GroupControlRuntime {
         private final LinkedHashSet<BlockPos> changedBlocks = new LinkedHashSet<>();
         private final TreeMap<UUID, Entity> entities = new TreeMap<>();
         private final Map<UUID, UUID> entityClaims = new HashMap<>();
-        private org.academy.api.server.ability.SectionEntityIndex<Entity>.@Nullable Cursor entityScan;
+        private SectionEntityIndex<Entity>.@Nullable Cursor entityScan;
         private long nextEntityScan, entityScanTick = Long.MIN_VALUE;
         private boolean entitiesScanned;
 
@@ -2023,7 +2027,7 @@ public final class GroupControlRuntime {
                 if (containerScan == null) {
                     containerScan = positions.isEmpty()
                             ? BlockPos.betweenClosed(region.minimum(), region.maximum()).iterator()
-                            : positions.stream().flatMap(pos -> java.util.Arrays.stream(Direction.values()).map(pos::relative))
+                            : positions.stream().flatMap(pos -> Arrays.stream(Direction.values()).map(pos::relative))
                                     .distinct().iterator();
                 }
                 var budget = WorkScheduling.budget(level);

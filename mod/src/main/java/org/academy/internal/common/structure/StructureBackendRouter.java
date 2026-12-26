@@ -4,24 +4,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.physics.NativeStructureTraction;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.space.NativeStructureQueries;
 import org.academy.internal.common.structure.transaction.CaptureTarget;
 import org.academy.internal.common.structure.transaction.NativeCaptureTarget;
 import org.academy.internal.common.structure.transaction.SubLevelCaptureTarget;
-import org.academy.internal.common.sublevel.SubLevelServer;
-import org.academy.internal.common.sublevel.SubLevelQueries;
-import org.academy.internal.common.sublevel.SubLevelDirectControl;
-import org.academy.internal.common.sublevel.SubLevelSkillSupport;
-import org.academy.internal.common.sublevel.SubLevelId;
-import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
+import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
+import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
+import org.academy.internal.common.structure.upgrade.damage.DamageDomain;
+import org.academy.internal.common.sublevel.*;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 public final class StructureBackendRouter {
@@ -34,32 +33,32 @@ public final class StructureBackendRouter {
 
     public static boolean privateBlockPosition(ServerLevel host, BlockPos position) {
         requireThread(host.getServer());
-        return org.academy.internal.common.structure.space.NativeStructureDimensions.isStorageLevel(host.dimension());
+        return NativeStructureDimensions.isStorageLevel(host.dimension());
     }
 
-    public static java.util.List<org.academy.internal.common.structure.upgrade.damage.DamageDomain> damageDomains(
-            ServerLevel host, net.minecraft.world.phys.AABB area, int maximum) {
+    public static List<DamageDomain> damageDomains(
+            ServerLevel host, AABB area, int maximum) {
         requireThread(host.getServer());
-        return org.academy.internal.common.sublevel.SubLevelDamageAccess.nearby(host, area, maximum);
+        return SubLevelDamageAccess.nearby(host, area, maximum);
     }
 
-    public static Optional<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess> orientationAccess(
+    public static Optional<OrientationBackendAccess> orientationAccess(
             ServerLevel host, StructureRef reference) {
         requireThread(host.getServer());
         if (SubLevelStructureRefs.isSubLevel(reference)) {
-            return Optional.of(org.academy.internal.common.sublevel.SubLevelOrientationAccess.INSTANCE);
+            return Optional.of(SubLevelOrientationAccess.INSTANCE);
         }
         return Optional.empty();
     }
 
-    public static java.util.List<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess> orientationBackends(
+    public static List<OrientationBackendAccess> orientationBackends(
             ServerLevel host) {
         requireThread(host.getServer());
-        var result = new java.util.ArrayList<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess>();
+        var result = new ArrayList<OrientationBackendAccess>();
         if (SubLevelServer.runtime(host).isPresent()) {
-            result.add(org.academy.internal.common.sublevel.SubLevelOrientationAccess.INSTANCE);
+            result.add(SubLevelOrientationAccess.INSTANCE);
         }
-        return java.util.List.copyOf(result);
+        return List.copyOf(result);
     }
 
     public static boolean nativeEnabled(MinecraftServer server) {
@@ -108,11 +107,11 @@ public final class StructureBackendRouter {
     }
 
     public static Optional<StructureHit> raycast(ServerLevel host, Vec3 from, Vec3 to) {
-        return raycast(host, from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE);
+        return raycast(host, from, to, ClipContext.Block.OUTLINE);
     }
 
     public static Optional<StructureHit> raycast(ServerLevel host, Vec3 from, Vec3 to,
-                                                net.minecraft.world.level.ClipContext.Block shape) {
+                                                ClipContext.Block shape) {
         validateRay(host, from, to);
         var legacy = NativeStructureQueries.raycast(host, from, to, shape);
         var subLevel = SubLevelQueries.raycast(host, from, to, shape);
@@ -122,11 +121,11 @@ public final class StructureBackendRouter {
     }
 
     public static StructureHitValidation validate(ServerLevel host, Vec3 from, Vec3 to, StructureHit proposed) {
-        return validate(host, from, to, proposed, net.minecraft.world.level.ClipContext.Block.OUTLINE);
+        return validate(host, from, to, proposed, ClipContext.Block.OUTLINE);
     }
 
     public static StructureHitValidation validate(ServerLevel host, Vec3 from, Vec3 to, StructureHit proposed,
-                                                   net.minecraft.world.level.ClipContext.Block shape) {
+                                                   ClipContext.Block shape) {
         validateRay(host, from, to);
         Objects.requireNonNull(proposed, "proposed");
         Objects.requireNonNull(shape, "shape");
@@ -143,7 +142,7 @@ public final class StructureBackendRouter {
     public static boolean clearSightline(ServerLevel host, Vec3 from, Vec3 to) {
         validateRay(host, from, to);
         return NativeStructureQueries.clearSightline(host, from, to)
-                && SubLevelQueries.raycast(host, from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE).isEmpty();
+                && SubLevelQueries.raycast(host, from, to, ClipContext.Block.OUTLINE).isEmpty();
     }
 
     public static StructureTraction.Acquisition acquire(Entity actor, UUID owner, StructureHit proposed,
@@ -155,14 +154,14 @@ public final class StructureBackendRouter {
         Objects.requireNonNull(permission, "permission");
         if (!(actor.level() instanceof ServerLevel host)) return unavailable();
         if (SubLevelStructureRefs.isSubLevel(proposed.block().structure())) {
-            return org.academy.internal.common.sublevel.SubLevelTraction.acquire(actor, owner, proposed, settings, permission);
+            return SubLevelTraction.acquire(actor, owner, proposed, settings, permission);
         }
         return NativeStructureTraction.acquire(actor, owner, proposed, settings, permission);
     }
 
     public static void onBlockChanged(ServerLevel host, BlockPos position) {
         if (!host.getServer().isSameThread()) return;
-        org.academy.internal.common.sublevel.SubLevelServer.onBlockChanged(host, position);
+        SubLevelServer.onBlockChanged(host, position);
     }
 
     public static boolean launch(ServerLevel host, StructureRef reference, Vec3 direction, double speed) {
@@ -178,8 +177,8 @@ public final class StructureBackendRouter {
         } else {
             return false;
         }
-        if (launched) org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation.launched(host, reference);
-        if (launched) org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction.launched(host, reference);
+        if (launched) LiveStructureOrientation.launched(host, reference);
+        if (launched) LiveStructureExtraction.launched(host, reference);
         return launched;
     }
 

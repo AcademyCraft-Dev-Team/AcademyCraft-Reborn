@@ -1,27 +1,28 @@
 package org.academy.internal.common.ability.meltdowner.beam;
 
-import org.academy.internal.server.ability.SkillVfxRuntime;
-import org.academy.internal.common.network.SkillVfxState;
-import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
-import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
-import net.minecraft.world.phys.Vec3;
-
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.util.LevelUtil;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
+import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
+import org.academy.internal.common.network.SkillVfxState;
+import org.academy.internal.common.util.LevelUtil;
+import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.academy.internal.server.ability.SkillVfxRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -50,7 +51,7 @@ public final class ProgramBeamRuntime {
         var level = projection.level();
         var start = path.start();
         var end = path.end();
-        return ProgramProjection.loadedSegment(level, new net.minecraft.world.phys.AABB(start, start).inflate(1.5),
+        return ProgramProjection.loadedSegment(level, new AABB(start, start).inflate(1.5),
                 end.subtract(start));
     }
 
@@ -75,7 +76,7 @@ public final class ProgramBeamRuntime {
         settle(event.getServer(), false);
     }
 
-    private static void settle(net.minecraft.server.MinecraftServer server, boolean retry) {
+    private static void settle(MinecraftServer server, boolean retry) {
         var ready = new ArrayList<Shot>();
         var iterator = PENDING.iterator();
         while (iterator.hasNext()) {

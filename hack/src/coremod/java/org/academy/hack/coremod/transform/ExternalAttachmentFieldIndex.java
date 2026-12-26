@@ -2,6 +2,8 @@ package org.academy.hack.coremod.transform;
 
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -34,12 +36,12 @@ final class ExternalAttachmentFieldIndex {
         if (!constants.contains("/")) return;
         var reader = new ClassReader(bytes);
         if (reader.getClassName().startsWith("org/academy/") || reader.getClassName().startsWith("net/minecraft/")) return;
-        reader.accept(new org.objectweb.asm.ClassVisitor(Opcodes.ASM9) {
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
-            public org.objectweb.asm.@Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
+            public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
                                                                String signature, String[] exceptions) {
                 if (name.startsWith("<")) return null;
-                return new org.objectweb.asm.MethodVisitor(Opcodes.ASM9) {
+                return new MethodVisitor(Opcodes.ASM9) {
                     @Override
                     public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
                         if ((opcode == Opcodes.PUTFIELD || opcode == Opcodes.GETFIELD) && NUMERIC.contains(descriptor)) {

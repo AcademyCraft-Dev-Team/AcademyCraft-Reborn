@@ -62,6 +62,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv4.JetStrike;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.AutoCruiseBeamCannon;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.Disintegrate;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.teleport.skills.lv1.SpaceFoldingTheorem;
 import org.academy.internal.common.ability.teleport.skills.lv1.ThreateningTeleport;
 import org.academy.internal.common.ability.teleport.skills.lv2.Disarm;
@@ -184,5 +185,5 @@ public final class Skills {
     private Skills() {
     }
 
-    public static final DeferredHolder<Skill, org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint> ZERO_DIMENSION_POINT = SKILLS.register(SkillNames.ZERO_DIMENSION_POINT, org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint::new);
+    public static final DeferredHolder<Skill, ZeroDimensionPoint> ZERO_DIMENSION_POINT = SKILLS.register(SkillNames.ZERO_DIMENSION_POINT, ZeroDimensionPoint::new);
 }

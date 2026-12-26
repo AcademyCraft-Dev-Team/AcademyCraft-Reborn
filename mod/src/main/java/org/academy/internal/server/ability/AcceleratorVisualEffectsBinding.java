@@ -1,14 +1,12 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AcceleratorVisualEffects;
-import org.academy.api.server.ability.AcceleratorVisualEffects.*;
-import org.academy.api.server.ability.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.ability.AbilityVisualBroadcast;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.internal.common.network.AcceleratorVisualPacket;
 import org.academy.internal.common.network.AcceleratorVisualPacket.Kind;
-import org.academy.api.server.ability.AbilityVisualBroadcast;
 import org.jspecify.annotations.Nullable;
 
 public final class AcceleratorVisualEffectsBinding implements AcceleratorVisualEffects.Provider {

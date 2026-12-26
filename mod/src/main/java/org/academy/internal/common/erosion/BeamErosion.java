@@ -13,7 +13,9 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.internal.common.network.BlockDebrisPacket;
 import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkServer;
 
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -84,11 +86,11 @@ public final class BeamErosion {
             level.setBlock(pos, next.state().getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
         else ErodedBlocks.put(level, pos, retained);
         if (debris.count() != 0) {
-            var packet = new org.academy.internal.common.network.BlockDebrisPacket(level.dimension().identifier(), pos,
+            var packet = new BlockDebrisPacket(level.dimension().identifier(), pos,
                     Block.getId(next.state()), debris.withHeat(next.solid().heat()));
             for (var observer : level.players()) {
                 if (observer.distanceToSqr(Vec3.atCenterOf(pos)) <= 48 * 48)
-                    org.misaka.MisakaNetworkServer.send(observer, packet);
+                    MisakaNetworkServer.send(observer, packet);
             }
         }
     }

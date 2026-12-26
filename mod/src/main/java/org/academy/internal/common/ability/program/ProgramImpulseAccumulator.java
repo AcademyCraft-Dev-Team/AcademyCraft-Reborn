@@ -1,10 +1,12 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionTransaction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.server.ability.aeromanip.AeromanipImpulse;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +23,7 @@ public final class ProgramImpulseAccumulator {
     }
 
     public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed,
-                                              @org.jspecify.annotations.Nullable ProgramProjection projection) {
+                                              @Nullable ProgramProjection projection) {
         var tick = caster.level().getGameTime();
         beginSlice(tick);
         var id = target.getUUID();
@@ -43,7 +45,7 @@ public final class ProgramImpulseAccumulator {
                     || !target.getDeltaMovement().equals(now.velocity())) return;
             if (previous == null) accumulated.remove(id);
             else accumulated.put(id, previous);
-            org.academy.internal.common.entitycontrol.EntityMotionGuard.runWithMotionSource(caster,
+            EntityMotionGuard.runWithMotionSource(caster,
                     () -> target.setDeltaMovement(previousVelocity));
         };
     }

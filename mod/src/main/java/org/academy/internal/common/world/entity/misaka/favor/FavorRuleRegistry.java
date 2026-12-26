@@ -11,14 +11,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
-import org.academy.internal.common.world.entity.misaka.favor.rules.AnniversaryCakeRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.AttackedByPlayerRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.FeedFavoriteFoodRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.HotSpringSoakRule;
-import org.academy.internal.common.world.entity.misaka.favor.rules.KilledByPlayerRule;
+import org.academy.internal.common.world.entity.misaka.favor.rules.*;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
@@ -87,7 +83,7 @@ public final class FavorRuleRegistry {
 
         if (event.getEntity() instanceof MisakaSisterEntity sister) {
             event.setCanceled(true);
-            org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
+            MisakaVitalState.maintain(sister);
             return;
         }
 

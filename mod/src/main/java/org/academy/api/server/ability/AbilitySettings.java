@@ -1,5 +1,7 @@
 package org.academy.api.server.ability;
 
+import java.util.function.Supplier;
+
 public interface AbilitySettings {
-    <T> T extension(String key, Class<T> type, java.util.function.Supplier<T> defaults);
+    <T> T extension(String key, Class<T> type, Supplier<T> defaults);
 }

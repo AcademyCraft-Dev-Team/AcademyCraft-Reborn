@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -41,7 +42,7 @@ public final class ZombieErosion {
     private ZombieErosion() {}
 
     public static boolean supported(Entity entity) {
-        return entity.getType() == net.minecraft.world.entity.EntityTypes.ZOMBIE && entity instanceof Zombie z && !z.isBaby();
+        return entity.getType() == EntityTypes.ZOMBIE && entity instanceof Zombie z && !z.isBaby();
     }
 
     private static Pose pose(Zombie z, Part part) {

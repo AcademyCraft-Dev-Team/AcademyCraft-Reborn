@@ -18,7 +18,6 @@ import org.academy.api.client.render.graph.type.ValueType
 import org.academy.api.client.render.shader.codegen.GlslNodeRegistry
 import org.academy.api.client.render.shader.nodes.ShaderNodes
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry
-import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodes
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry

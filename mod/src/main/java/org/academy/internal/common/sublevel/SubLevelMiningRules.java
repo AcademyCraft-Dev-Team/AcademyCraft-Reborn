@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -14,7 +15,7 @@ final class SubLevelMiningRules {
 
     static boolean canMine(ServerPlayer player, ServerLevel storage, BlockPos position,
                            BlockState state, @Nullable BlockEntity blockEntity) {
-        if (state.isAir() || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return false;
+        if (state.isAir() || state.getBlock() instanceof LiquidBlock) return false;
         float hardness = state.getDestroySpeed(storage, position);
         if (!Float.isFinite(hardness) || hardness < 0.0f && !player.hasInfiniteMaterials()) return false;
         if (player.blockActionRestricted(storage, position, player.gameMode.getGameModeForPlayer())) return false;

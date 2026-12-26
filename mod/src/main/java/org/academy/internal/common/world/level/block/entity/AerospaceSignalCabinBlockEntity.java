@@ -32,19 +32,11 @@ import org.academy.internal.common.world.inventory.AerospaceSignalCabinMenu;
 import org.academy.internal.common.world.item.LaserDesignatorItem;
 import org.academy.internal.common.world.level.block.AerospaceSignalCabinBlock;
 import org.academy.internal.common.world.level.block.MultiBlock;
-import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
-import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
-import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.misaka.MisakaNetworkLasers;
-import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
-import org.academy.internal.server.world.level.storage.WirelessNetworkData;
+import org.academy.internal.server.world.level.storage.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         implements WirelessUser, GeoBlockEntity, OwnedDevice {
@@ -289,7 +281,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     private void refreshRetargetNetworks(ServerLevel level) {
         var data = WirelessNetworkData.get(level);
 
-        var byNetwork = new java.util.TreeMap<UUID, String>();
+        var byNetwork = new TreeMap<UUID, String>();
         for (var entry : data.getAllNodes().entrySet()) {
             var nodePos = entry.getKey();
             var name = entry.getValue().name;

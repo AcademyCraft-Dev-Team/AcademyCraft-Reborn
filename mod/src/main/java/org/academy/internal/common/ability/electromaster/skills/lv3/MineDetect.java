@@ -1,9 +1,5 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.client.ability.electromaster.mine.MineDetectClient;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -25,8 +21,12 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.electromaster.mine.MineDetectClient;
+import org.academy.internal.client.ability.electromaster.mine.OreScanCache;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -40,7 +40,6 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.awt.*;
 import java.util.List;
 
 public final class MineDetect extends Skill {
@@ -72,7 +71,7 @@ public final class MineDetect extends Skill {
 
     @Override
     public void initClient() {
-        org.academy.internal.client.ability.electromaster.mine.OreScanCache.prepare();
+        OreScanCache.prepare();
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);

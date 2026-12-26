@@ -1,14 +1,16 @@
 package org.academy.api.common.structure.upgrade;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import org.academy.api.common.structure.StructureBlockData;
+import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
 
 import java.util.List;
-import net.minecraft.world.entity.Entity;
-import org.academy.api.common.structure.StructureCaptureRequest;
+import java.util.Map;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureCaptureClearance {
     private StructureCaptureClearance() {}
@@ -24,7 +26,7 @@ public final class StructureCaptureClearance {
     }
 
     public record Selection(StructureCaptureRequest request, List<StructureTerrainBreakPolicy.Candidate> soft,
-                            java.util.Map<BlockPos, org.academy.api.common.structure.StructureBlockData> images) {
-        public Selection { soft = List.copyOf(soft); images = java.util.Map.copyOf(images); }
+                            Map<BlockPos, StructureBlockData> images) {
+        public Selection { soft = List.copyOf(soft); images = Map.copyOf(images); }
     }
 }

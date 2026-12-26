@@ -3,6 +3,7 @@ package org.academy.addon.server.ability.darkmatter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
@@ -21,6 +22,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 
 import static org.academy.AcademyServices.ABILITIES;
@@ -53,7 +55,7 @@ public final class RealShaping {
         return placeAt(player.level(), player, pos, face, profile, settle);
     }
 
-    public static boolean placeAt(net.minecraft.server.level.ServerLevel level, ServerPlayer player, BlockPos pos,
+    public static boolean placeAt(ServerLevel level, ServerPlayer player, BlockPos pos,
                                   Direction face, DarkmatterBlockProfile profile, BooleanSupplier settle) {
         if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) return false;
         return place(level, player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos)
@@ -65,7 +67,7 @@ public final class RealShaping {
         return place(player.level(), player, hand, hit, profile, settle);
     }
 
-    private static boolean place(net.minecraft.server.level.ServerLevel level, ServerPlayer player, InteractionHand hand,
+    private static boolean place(ServerLevel level, ServerPlayer player, InteractionHand hand,
                                  BlockHitResult hit, DarkmatterBlockProfile profile, BooleanSupplier settle) {
         if (!allowed(player, profile) || !player.mayBuild() || player.isSpectator() || !player.isAlive()
                 || COMBAT.deniesBlockDestruction(level)) return false;
@@ -125,7 +127,7 @@ public final class RealShaping {
         }
     }
 
-    private static boolean permitted(net.minecraft.server.level.ServerLevel level, ServerPlayer player, BlockPos pos) {
+    private static boolean permitted(ServerLevel level, ServerPlayer player, BlockPos pos) {
         return level.hasChunkAt(pos) && !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos)
                 && player.mayInteract(level, pos) && level.mayInteract(player, pos);
     }
@@ -135,6 +137,6 @@ public final class RealShaping {
 
     public static final class RealShapingSettings {
         public boolean allowVanillaSurvivalBlocks = true;
-        public final Set<String> modBlockAllowlist = new java.util.TreeSet<>();
+        public final Set<String> modBlockAllowlist = new TreeSet<>();
     }
 }

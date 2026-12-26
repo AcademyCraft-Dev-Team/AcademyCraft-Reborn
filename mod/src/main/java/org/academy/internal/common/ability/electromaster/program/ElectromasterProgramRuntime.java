@@ -1,15 +1,7 @@
 package org.academy.internal.common.ability.electromaster.program;
 
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramStructureControl;
-import org.academy.api.common.ability.program.ProgramStructureOperationResult;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -18,9 +10,9 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 
 public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
-        org.academy.api.common.ability.program.ProgramStructureOrientationRuntime,
-        org.academy.api.common.ability.program.ProgramStructureGroupRuntime,
-        org.academy.api.common.ability.program.ProgramStructureControlRuntime {
+        ProgramStructureOrientationRuntime,
+        ProgramStructureGroupRuntime,
+        ProgramStructureControlRuntime {
     Object caster();
 
     Optional<Object> lookTarget();
@@ -140,13 +132,13 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
             return result(ProgramStructureOperationResult.unavailable(detail));
         }
     }
-    default ProgramActionTransaction.ProgramAction rechargeBlocks(java.util.List<ProgramBlockPosition> blocks,
+    default ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
                                                                   boolean redstone, int parameter) {
         throw new UnsupportedOperationException("Batch recharge is unavailable");
     }
 
     default ProgramActionTransaction.ProgramAction rechargeProjectedBlocks(
-            java.util.List<org.academy.internal.common.ability.program.ProgramProjection> blocks,
+            List<ProgramProjection> blocks,
             boolean redstone, int parameter) {
         throw new UnsupportedOperationException("Projected recharge is unavailable");
     }

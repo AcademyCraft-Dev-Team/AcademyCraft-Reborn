@@ -15,6 +15,7 @@ import org.academy.internal.client.structure.StructureMiningFeedback;
 import org.academy.internal.common.network.SubLevelInteractPacket;
 import org.academy.internal.common.network.SubLevelMiningPacket;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
+import org.academy.internal.common.sublevel.SubLevelId;
 import org.jspecify.annotations.Nullable;
 
 public final class SubLevelClientInteraction {
@@ -187,7 +188,7 @@ public final class SubLevelClientInteraction {
 
     private static final class Session {
         private final long requestId;
-        private final org.academy.internal.common.sublevel.SubLevelId id;
+        private final SubLevelId id;
         private BlockPos local;
         private Direction face;
         private Vec3 point;

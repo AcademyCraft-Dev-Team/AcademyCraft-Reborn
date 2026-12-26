@@ -14,20 +14,23 @@ import net.minecraft.client.renderer.blockentity.state.ChestRenderState;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.sprite.SpriteGetter;
 import net.minecraft.client.resources.model.sprite.SpriteId;
-import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import org.academy.AcademyCraft;
 import org.academy.internal.client.renderer.entity.state.NativeStructureProjectionRenderState;
-import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
+import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.client.sublevel.SubLevelMiningClient;
+import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.joml.Quaternionf;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class NativeStructureProjectionRenderer
         extends EntityRenderer<NativeStructureProjectionEntity, NativeStructureProjectionRenderState> {
@@ -42,7 +45,7 @@ public final class NativeStructureProjectionRenderer
     private static final Map<Integer, Submission> SMOKE_SUBMISSIONS = new HashMap<>();
     private static final boolean FORCE_BLOCK_RENDERER =
             Boolean.getBoolean("academy.nativeStructureForceBlockRenderer");
-    private static final java.util.Set<Integer> DIAGNOSED_MESHES = new java.util.HashSet<>();
+    private static final Set<Integer> DIAGNOSED_MESHES = new HashSet<>();
     private final ChestModel chestModel;
     private final SpriteGetter sprites;
     private final SpriteId chestSprite;
@@ -76,9 +79,9 @@ public final class NativeStructureProjectionRenderer
         if (entity.level() instanceof ClientLevel level) {
             state.updateBlocks(entity.view(), level, pose, position -> entity.chestOpenness(position, partialTick));
             var cracks = new HashMap<>(NativeStructureMiningClient.cracks(entity));
-            var subLevelId = org.academy.internal.client.sublevel.SubLevelClientState.subLevelOf(entity);
+            var subLevelId = SubLevelClientState.subLevelOf(entity);
             if (subLevelId != null) {
-                cracks.putAll(org.academy.internal.client.sublevel.SubLevelMiningClient.cracks(subLevelId, entity.view()));
+                cracks.putAll(SubLevelMiningClient.cracks(subLevelId, entity.view()));
             }
             state.updateCracks(cracks, Minecraft.getInstance().getModelManager());
             if (Boolean.getBoolean("academy.sublevelMeshDiagnostics") && DIAGNOSED_MESHES.size() < 256
@@ -99,11 +102,11 @@ public final class NativeStructureProjectionRenderer
         boolean blockRenderer = usesBlockRenderer(state);
         if (!blockRenderer) {
             submitBatch(state.solidBatches, state, poseStack, nodeCollector,
-                    net.minecraft.client.renderer.rendertype.RenderTypes.solidMovingBlock());
+                    RenderTypes.solidMovingBlock());
             submitBatch(state.cutoutBatches, state, poseStack, nodeCollector,
-                    net.minecraft.client.renderer.rendertype.RenderTypes.cutoutMovingBlock());
+                    RenderTypes.cutoutMovingBlock());
             submitBatch(state.translucentBatches, state, poseStack, nodeCollector,
-                    net.minecraft.client.renderer.rendertype.RenderTypes.translucentMovingBlock());
+                    RenderTypes.translucentMovingBlock());
         }
         for (var cell : blockRenderer ? state.blocks : state.unbatchedBlocks) {
             var position = cell.localPosition();
@@ -170,7 +173,7 @@ public final class NativeStructureProjectionRenderer
     private static void submitBatch(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
                                     NativeStructureProjectionRenderState state, PoseStack poseStack,
                                     SubmitNodeCollector collector,
-                                    net.minecraft.client.renderer.rendertype.RenderType renderType) {
+                                    RenderType renderType) {
         if (cells.isEmpty()) return;
         collector.submitCustomGeometry(poseStack, renderType,
                 (batchPose, buffer) -> emitBatchGeometry(cells, state, batchPose, buffer));
@@ -196,7 +199,7 @@ public final class NativeStructureProjectionRenderer
     private static void diagnoseMesh(NativeStructureProjectionRenderState state) {
         int vertices = 0, black = 0, transparent = 0, unlitCells = 0;
         int minColor = 255, maxColor = 0, minLight = Integer.MAX_VALUE, maxLight = 0;
-        var cells = new java.util.ArrayList<>(state.solidBatches);
+        var cells = new ArrayList<>(state.solidBatches);
         cells.addAll(state.cutoutBatches);
         cells.addAll(state.translucentBatches);
         for (var cell : cells) {
@@ -212,7 +215,7 @@ public final class NativeStructureProjectionRenderer
                 maxColor = Math.max(maxColor, Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))));
             }
         }
-        org.academy.AcademyCraft.LOGGER.info("PROJECTION_MESH_DIAGNOSTICS entity={} origin={} cells={} "
+        AcademyCraft.LOGGER.info("PROJECTION_MESH_DIAGNOSTICS entity={} origin={} cells={} "
                         + "vertices={} black_vertices={} transparent_vertices={} color_range={}:{} "
                         + "unlit_cells={} light_range={}:{} directional={} force_block_renderer={}",
                 state.projectionEntityId, state.pose.worldOrigin(), cells.size(), vertices, black, transparent,

@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.entitycontrol.WorkBudget;
@@ -64,7 +65,7 @@ final class CommandedSupplies {
         if (stack.is(ItemTags.SWORDS)) return 3;
         if (!automatic && (stack.has(DataComponents.WEAPON) || stack.has(DataComponents.PIERCING_WEAPON)
                 || stack.has(DataComponents.KINETIC_WEAPON)
-                || stack.getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem)) return 2;
+                || stack.getItem() instanceof ProjectileWeaponItem)) return 2;
         return 0;
     }
 }

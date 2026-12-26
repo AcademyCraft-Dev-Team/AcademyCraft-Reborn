@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -36,7 +37,7 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
     @Override
     public StructureStart generate(
             Holder<Structure> selected, ResourceKey<Level> dimension, RegistryAccess registries,
-            ChunkGenerator generator, BiomeSource biomeSource, net.minecraft.world.level.biome.Climate.Sampler sampler, RandomState randomState,
+            ChunkGenerator generator, BiomeSource biomeSource, Climate.Sampler sampler, RandomState randomState,
             StructureTemplateManager templates, long seed, ChunkPos start, int references,
             LevelHeightAccessor height, Predicate<Holder<Biome>> validBiome
     ) {

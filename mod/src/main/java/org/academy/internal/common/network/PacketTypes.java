@@ -1,29 +1,5 @@
 package org.academy.internal.common.network;
 
-import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectEffectPacket;
-
-import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket;
-import org.academy.internal.common.network.misaka.RenameMisakaNetworkPacket;
-import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket;
-import org.academy.internal.common.network.misaka.MisakaEquipmentActionPacket;
-import org.academy.internal.common.network.misaka.MisakaEquipmentStatePacket;
-import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket;
-import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket;
-import org.academy.internal.common.network.misaka.MisakaOrbitalChargePacket;
-import org.academy.internal.common.network.misaka.MisakaTrackingPacket;
-import org.academy.internal.common.network.misaka.MisakaPanelDataPacket;
-import org.academy.internal.common.network.misaka.RequestMisakaNetManagePacket;
-import org.academy.internal.common.network.misaka.RequestMisakaPanelPacket;
-import org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket;
-import org.academy.internal.common.network.misaka.SetMisakaDeviceAllocationPacket;
-import org.academy.internal.common.network.misaka.SetMisakaNetworkAllocationPacket;
-import org.academy.internal.common.network.misaka.DisconnectMisakaFromNetworkPacket;
-import org.academy.internal.common.network.misaka.SetMisakaNetworkPermissionPacket;
-import org.academy.internal.common.network.misaka.TransferDeviceOwnerPacket;
-import org.academy.internal.common.network.misaka.SetMisakaNetworkNodePacket;
-import org.academy.internal.common.network.misaka.SetMisakaWanderAnchorPacket;
-import org.academy.internal.common.network.misaka.SetMisakaWanderStylePacket;
-import org.academy.internal.common.network.misaka.TogglePickUpMisakaPacket;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,6 +9,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorDefenseFeedbackPacket;
+import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectEffectPacket;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorAccel;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
@@ -48,6 +25,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowRever
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.*;
+import org.academy.internal.common.ability.aeromanip.VacuumVisuals;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.internal.common.ability.aeromanip.field.AeromanipFieldSyncPacket;
 import org.academy.internal.common.ability.aeromanip.network.AirMobilitySyncPacket;
@@ -94,9 +72,12 @@ import org.academy.internal.common.ability.meltdowner.skills.lv4.JetStrike;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.AutoCruiseBeamCannon;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.Disintegrate;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
+import org.academy.internal.common.ability.program.ProgramKeyState;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
 import org.academy.internal.common.ability.teleport.skills.lv1.ThreateningTeleport;
@@ -115,6 +96,7 @@ import org.academy.internal.common.ability.teleport.skills.lv5.DefensiveTeleport
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.academy.internal.common.attribute.PropsPackets;
+import org.academy.internal.common.network.misaka.*;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -142,10 +124,10 @@ public final class PacketTypes {
             "entity_execution_state", () -> new PacketType<>(EntityExecutionStatePacket.class, EntityExecutionStatePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, EntityExecutionAckPacket>> ENTITY_EXECUTION_ACK = PACKET_TYPES.register(
             "entity_execution_ack", () -> new PacketType<>(EntityExecutionAckPacket.class, EntityExecutionAckPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, org.academy.internal.common.ability.aeromanip.VacuumVisuals.Update>>
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, VacuumVisuals.Update>>
             VACUUM_VISUAL = PACKET_TYPES.register("vacuum_visual",
-            () -> new PacketType<>(org.academy.internal.common.ability.aeromanip.VacuumVisuals.Update.class,
-                    org.academy.internal.common.ability.aeromanip.VacuumVisuals.Update.CODEC));
+            () -> new PacketType<>(VacuumVisuals.Update.class,
+                    VacuumVisuals.Update.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ChunkLeapPackets.TravelPacket>>
             CHUNK_LEAP_TRAVEL = PACKET_TYPES.register("chunk_leap_travel",
             () -> new PacketType<>(ChunkLeapPackets.TravelPacket.class, ChunkLeapPackets.TravelPacket.CODEC));
@@ -153,10 +135,10 @@ public final class PacketTypes {
             WHITE_WING_ACTION = PACKET_TYPES.register("white_wing_action",
             () -> new PacketType<>(WhiteWing.ActionPacket.class, WhiteWing.ActionPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener,
-            org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket>>
+            WhiteWingStatePacket>>
             WHITE_WING_STATE = PACKET_TYPES.register("white_wing_state",
-            () -> new PacketType<>(org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket.class,
-                    org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket.CODEC));
+            () -> new PacketType<>(WhiteWingStatePacket.class,
+                    WhiteWingStatePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, VectorRedirectEffectPacket>>
             VECTOR_REDIRECT_EFFECT = PACKET_TYPES.register("vector_redirect_effect",
             () -> new PacketType<>(VectorRedirectEffectPacket.class, VectorRedirectEffectPacket.CODEC));
@@ -801,10 +783,10 @@ public final class PacketTypes {
             ABILITY_PROGRAM_RUN_STATUS = PACKET_TYPES.register("ability_program_run_status",
             () -> new PacketType<>(AbilityProgramManager.RunStatusPacket.class, AbilityProgramManager.RunStatusPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl,
-            org.academy.internal.common.ability.program.ProgramKeyState.InputPacket>>
+            ProgramKeyState.InputPacket>>
             ABILITY_PROGRAM_KEYS = PACKET_TYPES.register("ability_program_keys",
-            () -> new PacketType<>(org.academy.internal.common.ability.program.ProgramKeyState.InputPacket.class,
-                    org.academy.internal.common.ability.program.ProgramKeyState.InputPacket.CODEC));
+            () -> new PacketType<>(ProgramKeyState.InputPacket.class,
+                    ProgramKeyState.InputPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, AbilityProgramManager.RequestPacket>>
             ABILITY_PROGRAM_REQUEST = PACKET_TYPES.register("ability_program_request",
             () -> new PacketType<>(AbilityProgramManager.RequestPacket.class,
@@ -885,22 +867,22 @@ public final class PacketTypes {
             MAGNETIC_SUPPORT = PACKET_TYPES.register("magnetic_support",
             () -> new PacketType<>(MagneticSupportPacket.class, MagneticSupportPacket.CODEC));
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.UsePacket>> ZERO_DIMENSION_POINT_USE = PACKET_TYPES.register("zero_dimension_point_use",
-            () -> new PacketType<>(org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.UsePacket.class,
-                    org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.UsePacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ZeroDimensionPoint.UsePacket>> ZERO_DIMENSION_POINT_USE = PACKET_TYPES.register("zero_dimension_point_use",
+            () -> new PacketType<>(ZeroDimensionPoint.UsePacket.class,
+                    ZeroDimensionPoint.UsePacket.CODEC));
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request>> ZERO_DIMENSION_TRANSFER_REQUEST = PACKET_TYPES.register("zero_dimension_transfer_request",
-            () -> new PacketType<>(org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request.class,
-                    org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response>> ZERO_DIMENSION_TRANSFER_RESPONSE = PACKET_TYPES.register("zero_dimension_transfer_response",
-            () -> new PacketType<>(org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response.class,
-                    org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ZeroDimensionTransferPackets.Request>> ZERO_DIMENSION_TRANSFER_REQUEST = PACKET_TYPES.register("zero_dimension_transfer_request",
+            () -> new PacketType<>(ZeroDimensionTransferPackets.Request.class,
+                    ZeroDimensionTransferPackets.Request.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ZeroDimensionTransferPackets.Response>> ZERO_DIMENSION_TRANSFER_RESPONSE = PACKET_TYPES.register("zero_dimension_transfer_response",
+            () -> new PacketType<>(ZeroDimensionTransferPackets.Response.class,
+                    ZeroDimensionTransferPackets.Response.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SkillCastPosePacket>> SKILL_CAST_POSE = PACKET_TYPES.register(
             "skill_cast_pose", () -> new PacketType<>(SkillCastPosePacket.class, SkillCastPosePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, org.academy.internal.common.network.misaka.SetMisakaAbilityPacket>>
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SetMisakaAbilityPacket>>
             SET_MISAKA_ABILITY = PACKET_TYPES.register("set_misaka_ability",
-            () -> new PacketType<>(org.academy.internal.common.network.misaka.SetMisakaAbilityPacket.class,
-                    org.academy.internal.common.network.misaka.SetMisakaAbilityPacket.CODEC));
+            () -> new PacketType<>(SetMisakaAbilityPacket.class,
+                    SetMisakaAbilityPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MisakaEquipmentActionPacket>>
             MISAKA_EQUIPMENT_ACTION = PACKET_TYPES.register("misaka_equipment_action",
             () -> new PacketType<>(MisakaEquipmentActionPacket.class, MisakaEquipmentActionPacket.CODEC));

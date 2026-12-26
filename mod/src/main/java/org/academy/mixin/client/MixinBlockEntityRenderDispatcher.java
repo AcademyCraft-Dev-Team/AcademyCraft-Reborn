@@ -1,8 +1,6 @@
 package org.academy.mixin.client;
 
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.academy.internal.client.time.TemporalBlockEntityPresentation;
 import org.spongepowered.asm.mixin.Mixin;

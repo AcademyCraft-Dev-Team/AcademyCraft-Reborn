@@ -15,10 +15,7 @@ import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -182,7 +179,7 @@ public final class TargetMisidentification extends Skill {
             var application = applyToSubjects(player, target, null);
             var result = application.batch();
             if (application.clearing() || result.applied() > 0) {
-                AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
+                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
                 MentaloutVisualEffects.remotePulse(player);
             }

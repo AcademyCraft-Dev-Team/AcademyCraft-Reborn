@@ -10,10 +10,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureHit;
-import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
-import org.academy.internal.common.sublevel.SubLevelId;
-import org.academy.internal.common.sublevel.SubLevelServer;
-import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.api.common.structure.StructureInteractionController;
+import org.academy.internal.common.sublevel.*;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -133,13 +131,13 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
                         subLevel.geometryRevision(), subLevel.pose(), packet.face(), localPoint, packet.point(),
                         packet.inside());
             }
-            var receipt = org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap.INTERACTIONS.mine(player,
-                    new org.academy.api.common.structure.StructureInteractionController.MiningRequest(
+            var receipt = SubLevelEnhancementBootstrap.INTERACTIONS.mine(player,
+                    new StructureInteractionController.MiningRequest(
                             packet.requestId(), packet.action() == Action.ABORT
-                            ? org.academy.api.common.structure.StructureInteractionController.MiningAction.ABORT
+                            ? StructureInteractionController.MiningAction.ABORT
                             : packet.action() == Action.CONTINUE
-                            ? org.academy.api.common.structure.StructureInteractionController.MiningAction.CONTINUE
-                            : org.academy.api.common.structure.StructureInteractionController.MiningAction.START,
+                            ? StructureInteractionController.MiningAction.CONTINUE
+                            : StructureInteractionController.MiningAction.START,
                             observation));
             SubLevelServer.publishMining(player, player.getUUID(), receipt);
         }

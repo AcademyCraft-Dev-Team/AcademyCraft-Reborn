@@ -4,6 +4,7 @@ import org.academy.api.common.ability.program.*;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.Operation;
 
@@ -43,7 +44,7 @@ public final class ProgramStructureGroupExecutors {
     }
 
     static ProgramNodeStep run(ProgramVmContext context, ProgramStructureGroupRuntime runtime,
-                               java.util.function.Supplier<List<ProgramStructureReference>> selectTargets,
+                               Supplier<List<ProgramStructureReference>> selectTargets,
                                Function<List<ProgramStructureReference>, Operation> start) {
         var key = "structure_group:" + context.nodeId();
         var previous = context.executorState(key).map(Pending.class::cast).orElse(null);

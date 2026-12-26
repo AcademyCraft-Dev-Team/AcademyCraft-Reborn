@@ -18,16 +18,19 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.api.common.ability.vector.EffectOperation;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.accelerator.VectorTimeEffects;
 import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.HostileProjectiles;
@@ -231,8 +234,8 @@ public final class VectorTimeRuntime {
     private static boolean originalFlight(LivingEntity owner, Projectile projectile) {
         var original = VectorAttackAttributionResolver.originalProjectileOwnerId(projectile);
         return projectile.getOwner() == owner && (original == null || original.equals(owner.getUUID()))
-                && org.academy.api.server.ability.vector.VectorOperationService.describe(projectile)
-                .supports(org.academy.api.common.ability.vector.EffectOperation.CONTROL_EXISTING)
+                && VectorOperationService.describe(projectile)
+                .supports(EffectOperation.CONTROL_EXISTING)
                 && !VectorProjectileRedirects.isRedirected(projectile) && projectile.getDeltaMovement().lengthSqr() > 1.0e-8;
     }
 
@@ -243,7 +246,7 @@ public final class VectorTimeRuntime {
 
     static boolean permitted(ServerLevel level, LivingEntity actor, BlockPos pos) {
         return level.isPositionEntityTicking(pos)
-                && !org.academy.internal.common.structure.StructureBackendRouter.privateBlockPosition(level, pos)
+                && !StructureBackendRouter.privateBlockPosition(level, pos)
                 && actor.mayInteract(level, pos) && level.mayInteract(actor, pos);
     }
 

@@ -1,5 +1,7 @@
 package org.academy.api.server.ability;
 
+import org.jspecify.annotations.Nullable;
+
 public interface AbilityResourceAccount {
     double current();
     double capacity();
@@ -12,7 +14,7 @@ public interface AbilityResourceAccount {
         void rollback();
     }
 
-    default @org.jspecify.annotations.Nullable Debit debit(double amount) {
+    default @Nullable Debit debit(double amount) {
         if (!Double.isFinite(amount) || amount < 0 || !tryConsume(amount)) return null;
         return new Debit() {
             private boolean completed;

@@ -6,7 +6,8 @@ import org.academy.api.client.render.graph.type.Curve;
 import org.academy.api.client.render.graph.type.Gradient;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;
-import org.academy.api.client.render.vfxgraph.curve.*;
+import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
 import org.academy.api.client.render.vfxgraph.model.VfxContext;
 import org.academy.api.client.render.vfxgraph.model.VfxContextType;
 import org.academy.api.client.render.vfxgraph.model.VfxOperatorNode;
@@ -16,10 +17,9 @@ import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.operator.OperatorContext;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperator;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
-import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
-import org.joml.Vector3f;
 
 import java.util.*;
 

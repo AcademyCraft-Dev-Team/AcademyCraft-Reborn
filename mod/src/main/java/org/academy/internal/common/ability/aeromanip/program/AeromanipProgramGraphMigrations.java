@@ -3,20 +3,13 @@ package org.academy.internal.common.ability.aeromanip.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramValueType;
-import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrator;
-import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class AeromanipProgramGraphMigrations {
     public static final String LEGACY_UNPARSEABLE_CONFIGURATION =
@@ -179,10 +172,10 @@ public final class AeromanipProgramGraphMigrations {
     }
 
     private static <C> @Nullable ProgramValueType outputType(
-            org.academy.api.common.ability.program.ProgramNodeType<C> type, ProgramGraph.Node node, String port) {
+            ProgramNodeType<C> type, ProgramGraph.Node node, String port) {
         return type.configurationCodec().parse(JsonOps.INSTANCE, node.configuration()).result()
                 .map(type::resolvedSchema).flatMap(schema -> schema.output(port))
-                .map(org.academy.api.common.ability.program.ProgramPortDefinition::type).orElse(null);
+                .map(ProgramPortDefinition::type).orElse(null);
     }
 
     private static ProgramGraph.Edge edge(

@@ -2,12 +2,14 @@ package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
 
+import java.util.Optional;
+
 public interface StructureWorldAccess {
     StructureRef reference();
 
-    default java.util.Optional<StructureBlockSummary> summarize(int maximumCells) {
+    default Optional<StructureBlockSummary> summarize(int maximumCells) {
         StructureBlockSummary.requireBudget(maximumCells);
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     StructureBlockData read(BlockPos localPosition);

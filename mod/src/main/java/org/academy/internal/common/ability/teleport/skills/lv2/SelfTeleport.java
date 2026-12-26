@@ -28,6 +28,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.teleport.TeleportDistanceConfig;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -116,7 +117,7 @@ public final class SelfTeleport extends Skill {
                         serverPlayer, serverPlayer.level(), anchor.position);
             } else {
                 var distance = packet.getDistance();
-                double maxDistance = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(serverPlayer)
+                double maxDistance = CoordinatedEmpowermentQuery.isCoordinated(serverPlayer)
                         ? 128.0 : MAX_DISTANCE;
                 if (!Double.isFinite(distance) || distance < 0.0 || distance > maxDistance) return;
                 var targetCenter = TeleportTargeting.findSelfTeleportCenter(serverPlayer, distance);
@@ -251,7 +252,7 @@ public final class SelfTeleport extends Skill {
                 }
 
                 @Override
-                public SelfTeleport.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 

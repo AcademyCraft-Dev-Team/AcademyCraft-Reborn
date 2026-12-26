@@ -10,9 +10,16 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.structure.*;
-import org.academy.api.common.structure.upgrade.*;
+import org.academy.api.common.structure.StructureDirectControl;
+import org.academy.api.common.structure.StructureDynamics;
+import org.academy.api.common.structure.StructureLifecycle;
+import org.academy.api.common.structure.StructureSpaces;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.common.structure.upgrade.StructureOrientation;
+import org.academy.api.common.structure.upgrade.StructureOrientations;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
+import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -168,13 +175,13 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     }
 
     public static @Nullable String magneticRejection(ServerPlayer player, ProgramStructureReference target) {
-        if (org.academy.api.server.ability.electromaster.MagneticImbuement.active(player.level(), target.reference())) {
+        if (MagneticImbuement.active(player.level(), target.reference())) {
             return null;
         }
         var summary = StructureSpaces.resolve(player.level().getServer(), target.reference()).filter(target::matches)
                 .flatMap(handle -> handle.world().summarize(4_096));
         return summary.isEmpty() ? "magnetic_content_unavailable"
-                : summary.get().matches(org.academy.internal.common.ability.electromaster.MagneticTargets::isMagnetic, false)
+                : summary.get().matches(MagneticTargets::isMagnetic, false)
                 ? null : "no_magnetic_participation";
     }
     public static @Nullable String jetRejection(ServerPlayer player, ProgramStructureReference target) {

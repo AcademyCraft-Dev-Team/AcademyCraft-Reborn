@@ -1,5 +1,6 @@
 package org.academy.internal.client.renderer.blockentity;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,8 +14,8 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -25,12 +26,7 @@ import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class PhasedIronRenderer {
@@ -136,7 +132,7 @@ public final class PhasedIronRenderer {
         }
         if (visible.isEmpty()) return;
         event.submitPoseGeometry(RenderTypes.solidMovingBlock(), (pose, vertices) -> {
-            var stack = new com.mojang.blaze3d.vertex.PoseStack();
+            var stack = new PoseStack();
             stack.last().set(pose);
             var quad = new QuadInstance();
             quad.setColor(0xFFFFFFFF);

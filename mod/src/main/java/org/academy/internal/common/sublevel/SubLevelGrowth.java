@@ -1,6 +1,10 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.phys.AABB;
 
 public final class SubLevelGrowth {
@@ -13,11 +17,11 @@ public final class SubLevelGrowth {
         return extra == 0 || current <= limit - extra;
     }
 
-    static int placementCells(net.minecraft.world.item.BlockItem item) {
+    static int placementCells(BlockItem item) {
         var block = item.getBlock();
-        return block instanceof net.minecraft.world.level.block.DoorBlock
-                || block instanceof net.minecraft.world.level.block.BedBlock
-                || block instanceof net.minecraft.world.level.block.DoublePlantBlock ? 2 : 1;
+        return block instanceof DoorBlock
+                || block instanceof BedBlock
+                || block instanceof DoublePlantBlock ? 2 : 1;
     }
 
     public static boolean valid(AABB bounds, int minY, int maxY) {

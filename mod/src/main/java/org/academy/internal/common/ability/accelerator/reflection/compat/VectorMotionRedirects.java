@@ -1,8 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.internal.common.attachment.AttachmentTypes;

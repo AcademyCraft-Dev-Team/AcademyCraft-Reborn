@@ -14,13 +14,13 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.gui.imgui.ImGuiUtilApi;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.sdl.SDLKeycode;
-import org.lwjgl.sdl.SDLScancode;
 import org.lwjgl.sdl.SDLKeyboard;
+import org.lwjgl.sdl.SDLKeycode;
 import org.lwjgl.sdl.SDLMouse;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.lwjgl.sdl.SDLScancode;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.*;
@@ -1034,7 +1034,7 @@ public final class InputSystem {
     ) {
         stateOf(type).put(input, action);
         var dispatchModifiers = modifiersForDispatch(type, input, action, modifiers);
-        var client = net.minecraft.client.Minecraft.getInstance();
+        var client = Minecraft.getInstance();
         var screenBlocksBindings = client != null && (client.gui.screen() != null || client.gui.overlay() != null);
         var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get(),
                 screenBlocksBindings, frozen && gameplayInput && !screenBlocksBindings && !UiInputContext.isActive());

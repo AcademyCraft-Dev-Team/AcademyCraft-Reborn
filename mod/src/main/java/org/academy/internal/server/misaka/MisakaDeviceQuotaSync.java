@@ -8,6 +8,7 @@ import org.academy.internal.server.world.level.storage.MisakaPlayerDeviceAllocat
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 public final class MisakaDeviceQuotaSync {
     private MisakaDeviceQuotaSync() {
@@ -31,7 +32,7 @@ public final class MisakaDeviceQuotaSync {
         var effective = access.effectiveSnapshot(player);
         var lastAll = stored.lastPercents(player.getUUID());
         var rows = new ArrayList<MisakaDeviceQuotaSyncPacket.DeviceQuotaRow>();
-        var seen = new java.util.HashSet<>(effective.keySet());
+        var seen = new HashSet<>(effective.keySet());
         seen.addAll(lastAll.keySet());
         for (var id : seen.stream().sorted().toList()) {
             var device = MisakaComputeDevices.get(id);

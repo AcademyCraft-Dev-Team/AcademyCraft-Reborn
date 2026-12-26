@@ -1,12 +1,14 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -16,11 +18,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 @PacketTarget(ThreadType.CLIENT)
 public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, SubLevelPoseBatchPacket> {
@@ -96,8 +94,8 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
 
     public static final class Client {
         @SubscribePacket public static void handle(SubLevelPoseBatchPacket packet) {
-            net.minecraft.client.Minecraft.getInstance().execute(
-                    () -> org.academy.internal.client.sublevel.SubLevelClientState.acceptPoses(packet));
+            Minecraft.getInstance().execute(
+                    () -> SubLevelClientState.acceptPoses(packet));
         }
     }
 }

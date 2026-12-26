@@ -1,6 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,11 +17,7 @@ import org.academy.internal.common.world.item.MisakaEquipmentItem;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 public final class MisakaEquipmentRuntime {
     private static final Map<UUID, State> STATES = new HashMap<>();
@@ -70,7 +67,7 @@ public final class MisakaEquipmentRuntime {
         state.settledTick = tick;
         var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
         float ratio = MisakaComputeContribution.cpPerMsk(player.level().getServer());
-        var cpBonuses = new HashMap<net.minecraft.resources.Identifier, Float>();
+        var cpBonuses = new HashMap<Identifier, Float>();
         for (var kind : MisakaEquipmentItem.Kind.values()) {
             var stack = state.pending.getOrDefault(kind, ItemStack.EMPTY);
             float rate = ServerMisakaComputeAccess.INSTANCE.grantedThisTick(player, kind.id) * 20;
@@ -125,7 +122,7 @@ public final class MisakaEquipmentRuntime {
             else if (state.target == null) state.target = candidates.getFirst();
             else {
                 var cycle = new ArrayList<>(candidates);
-                cycle.sort(java.util.Comparator.comparingInt(LivingEntity::getId));
+                cycle.sort(Comparator.comparingInt(LivingEntity::getId));
                 state.target = cycle.get((cycle.indexOf(state.target) + 1) % cycle.size());
             }
             player.sendOverlayMessage(state.target == null

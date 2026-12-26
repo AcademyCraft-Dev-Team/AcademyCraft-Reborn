@@ -1,7 +1,6 @@
 package org.academy.internal.server.entity;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -20,12 +19,18 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.AcceleratorVisualEffects;
+import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.*;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.network.EntityExecutionStatePacket;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.server.terminal.ControlTerminal;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
@@ -86,7 +91,7 @@ public final class EntityExecutionRuntime {
     }
 
     public static @Nullable EntityExecutionHandle completeLethalDamage(
-            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt) {
+            HealthDamageObservations.LethalReceipt receipt) {
         Objects.requireNonNull(receipt, "receipt");
         try {
             if (!receipt.claim()) return null;
@@ -102,8 +107,8 @@ public final class EntityExecutionRuntime {
 
     public static void completeAbyss(ServerPlayer actor, LivingEntity target, DamageSource source,
                                      Identifier reason, BooleanSupplier stillValid) {
-        if (!org.academy.internal.common.authority.CallerAuthority.after(EntityExecutionRuntime.class, "completeAbyss")
-                .isOriginalClass(org.academy.internal.common.ability.program.ProgramDamage.class)) return;
+        if (!CallerAuthority.after(EntityExecutionRuntime.class, "completeAbyss")
+                .isOriginalClass(ProgramDamage.class)) return;
         scheduleAbyssExecution(actor, target, source, reason, stillValid, ABYSS_DEATH_GRACE_TICKS);
     }
 
@@ -172,7 +177,7 @@ public final class EntityExecutionRuntime {
                                                    UUID indexedId) {
         if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
                 || actor.level().getServer() != level.getServer()
-                || !org.academy.internal.server.terminal.ControlTerminal.authorizesRemoval(actor, target)) return false;
+                || !ControlTerminal.authorizesRemoval(actor, target)) return false;
         if (isTerminal(target)) {
             return target instanceof ServerPlayer || EntityExecutionWorldCleanup.clean(level, target, indexedId);
         }
@@ -320,7 +325,7 @@ public final class EntityExecutionRuntime {
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
-        private final org.academy.api.server.ability.program.@Nullable PrecisionTarget binding;
+        private final @Nullable PrecisionTarget binding;
         private final Set<UUID> waitingClients = new HashSet<>();
         private volatile EntityExecutionState state = EntityExecutionState.PREPARING;
         private volatile EntityExecutionReceipt receipt;
@@ -347,7 +352,7 @@ public final class EntityExecutionRuntime {
         private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
                         BooleanSupplier authorizationStillValid, boolean lethalCompletion, boolean abyssGrace) {
             this.context = context;
-            binding = org.academy.api.server.ability.program.PrecisionTarget.current(context.actor());
+            binding = PrecisionTarget.current(context.actor());
             this.level = level;
             this.targetId = context.target().getUUID();
             this.targetEntityId = context.target().getId();
@@ -365,11 +370,11 @@ public final class EntityExecutionRuntime {
             return target.getUUID().equals(targetId) && target.getId() == targetEntityId
                     && (actor.level() == level || !lethalCompletion && binding != null && binding.entity() == target
                             && binding.level() == level && binding.valid()
-                            || lethalCompletion && org.academy.internal.common.ability.program.ProgramDamage
+                            || lethalCompletion && ProgramDamage
                             .permitsLethal(context.source(), actor, target))
                     && target.level() == level && actor.isAlive()
                     && (lethalCompletion || abyssGrace
-                            ? org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
+                            ? TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
                             : target.isAlive())
                     && !actor.isSpectator()
                     && !(target instanceof Player player && (player.isCreative() || player.isSpectator()))

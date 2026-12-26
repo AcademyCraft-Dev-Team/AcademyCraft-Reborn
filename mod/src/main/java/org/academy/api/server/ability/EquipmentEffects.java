@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.AcademyAbilityEffects;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
@@ -30,7 +31,7 @@ public final class EquipmentEffects {
         if (subject instanceof ServerPlayer player) AcademyAbilityEffects.syncAttributes(player);
     }
 
-    private static void setModifier(AttributeInstance attribute, Identifier source, double amount) {
+    private static void setModifier(@Nullable AttributeInstance attribute, Identifier source, double amount) {
         if (attribute == null) return;
         double safe = Double.isFinite(amount) ? Math.max(0, amount) : 0;
         var previous = attribute.getModifier(source);

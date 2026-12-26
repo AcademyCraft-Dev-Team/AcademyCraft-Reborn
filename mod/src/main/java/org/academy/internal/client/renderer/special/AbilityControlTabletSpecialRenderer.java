@@ -105,6 +105,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
             boolean hasFoil,
             int outlineColor
     ) {
+        if (renderState == null) renderState = new AbilityControlTabletRenderState(OPEN_ANIMATION_MILLIS);
         poseStack.pushPose();
         poseStack.translate(0.5F, 1.5F, 0.5F);
         poseStack.rotateAround(Axis.XP.rotationDegrees(180.0F), 0.0F, 0.0F, 0.0F);

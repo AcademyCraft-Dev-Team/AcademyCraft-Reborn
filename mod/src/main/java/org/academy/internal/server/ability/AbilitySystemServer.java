@@ -1,8 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.common.ability.program.ProgramActionRejection;
-import org.academy.api.server.ability.AbilitySubsystem;
-import org.academy.api.server.ability.AbilityResourceAccount;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -11,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -20,6 +18,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.event.*;
+import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.profiler.AcademyProfiler;
@@ -27,9 +26,7 @@ import org.academy.api.common.registries.AcademyKeys;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.common.util.MathUtil;
 import org.academy.api.common.wireless.WirelessUser;
-import org.academy.api.server.ability.AbilityResourceLedger;
-import org.academy.api.server.ability.ServerContext;
-import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.*;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.development.AbilityDevelopmentAccess;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
@@ -52,7 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class AbilitySystemServer implements SkillSystem, org.academy.api.server.ability.ServerAbilities {
+public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
@@ -1030,7 +1027,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                 * playerCPManager.getCalculationIntensity(uuid));
         var skillPath = skill.getKey().getPath();
         final var actualCost = (("vector_reflection".equals(skillPath) || "vector_deviation".equals(skillPath))
-                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player))
+                && CoordinatedEmpowermentQuery.isCoordinated(player))
                 ? rawActualCost * 0.5f : rawActualCost;
         var iterationPoints = resolveIterationPoints(skill.getIterationTicks(player), baseCost);
         boolean insufficientCp = reportInsufficientCp && Float.isFinite(actualCost)
@@ -1043,7 +1040,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
                 && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD) {
             float available = Math.max(0.0f, playerCPManager.getAvailableCP(uuid));
             float shortfall = actualCost - available;
-            if (shortfall > 0.0f && org.academy.api.server.ability.CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
+            if (shortfall > 0.0f && CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
                 paid = available <= 0.0f || playerCPManager.tryOccupation(
                         uuid, available, skill, iterationPoints, false, stackGroup, stackLimit);
             }
@@ -1644,7 +1641,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
         playerCPManager.refreshCommonSkillBonuses(uuid);
     }
 
-    public AbilityResourceAccount itemCpAccount(ServerPlayer player, net.minecraft.world.item.Item item, int iterationPoints) {
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, Item item, int iterationPoints) {
         return playerCPManager.itemCpAccount(player, item, iterationPoints);
     }
 }

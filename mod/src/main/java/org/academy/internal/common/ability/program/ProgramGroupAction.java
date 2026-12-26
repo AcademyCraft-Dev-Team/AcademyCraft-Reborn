@@ -1,21 +1,19 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
@@ -83,8 +81,8 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                                 .orElseGet(() -> DataResult.success(nativeCollection))
                                 .flatMap(enabled -> original.configurationCodec().parse(encoded.remove(MODE))
                                         .map(action -> new Configuration<>(action, enabled)))),
-                config -> original.configurationCodec().encodeStart(com.mojang.serialization.JsonOps.INSTANCE, config.action())
-                        .<Dynamic<?>>map(value -> new Dynamic<>(com.mojang.serialization.JsonOps.INSTANCE, value))
+                config -> original.configurationCodec().encodeStart(JsonOps.INSTANCE, config.action())
+                        .<Dynamic<?>>map(value -> new Dynamic<>(JsonOps.INSTANCE, value))
                         .map(encoded -> config.enabled() == nativeCollection ? encoded
                                 : setMode(encoded, config.enabled())));
     }
@@ -220,7 +218,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             arguments.put("entity", inputs.all("entity"));
             arguments.put("source_dimension", inputs.all("source_dimension"));
             if (member instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
-                var player = (net.minecraft.server.level.ServerPlayer) context.targetResolver().orElseThrow().caster();
+                var player = (ServerPlayer) context.targetResolver().orElseThrow().caster();
                 var subject = ProgramProjection.resolve(context, phase).requireLiving(player);
                 arguments.put("entity", List.of(new ProgramValue<>(FACTOR, phase)));
                 arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, subject.level().dimension().identifier().toString())));
@@ -230,7 +228,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         if (original instanceof ProgramFactorCatalog.Adapter<?> adapted && member instanceof ProgramFactor.Entity entity) {
             var id = adapted.source().getPath();
             if (id.equals("program/meltdowner/action/entity_transfer")) {
-                var target = (net.minecraft.world.entity.Entity) ProgramFactorNodes.BridgeKind.ENTITY.unpack(context, entity);
+                var target = (Entity) ProgramFactorNodes.BridgeKind.ENTITY.unpack(context, entity);
                 arguments.put("entity", List.of(new ProgramValue<>(FACTOR, entity)));
                 arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, target.level().dimension().identifier().toString())));
                 member = vectorFactor(target.position());
@@ -241,7 +239,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                     var source = inputs.first("origin").map(value -> {
                         var point = (ProgramVector) value.value();
                         return new Vec3(point.x(), point.y(), point.z());
-                    }).orElseGet(() -> ((net.minecraft.world.entity.Entity) context.targetResolver()
+                    }).orElseGet(() -> ((Entity) context.targetResolver()
                             .orElseThrow().caster()).getEyePosition());
                     aim = aim.subtract(source).normalize();
                 }
@@ -268,7 +266,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             return new ProgramValue<>(VECTOR, vector.value());
         }
         if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
-            var actor = (net.minecraft.server.level.ServerPlayer) context.targetResolver().orElseThrow().caster();
+            var actor = (ServerPlayer) context.targetResolver().orElseThrow().caster();
             if (!ProgramProjection.resolve(context, phase).blockAvailable(actor, false)) throw ProgramProjection.unavailable();
             return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
         }

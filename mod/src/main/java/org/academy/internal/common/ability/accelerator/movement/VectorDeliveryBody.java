@@ -8,16 +8,18 @@ import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureWriteResult;
+import org.academy.api.server.ability.accelerator.VectorBlockThrow;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.CaptureTarget;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, StructureRef reference,
                                  OrientationBackendAccess motion, UUID epoch, long revision, StructureBlockData payload)
-        implements org.academy.api.server.ability.accelerator.VectorBlockThrow.Body {
+        implements VectorBlockThrow.Body {
     public static VectorDeliveryBody spawn(ServerLevel level, Vec3 center, BlockState state) {
         var seed = BlockPos.containing(center);
         var backend = StructureBackendRouter.captureTarget(level, true)
@@ -53,7 +55,7 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
         return observed != null && motion.teleport(level, observed, pose(center), Vec3.ZERO, Vec3.ZERO);
     }
 
-    public java.util.Optional<Vec3> center() {
+    public Optional<Vec3> center() {
         return current().map(body -> body.motion().pose().localToWorldPoint(new Vec3(0.5, 0.5, 0.5)));
     }
 
@@ -75,7 +77,7 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
                 && backend.releaseEmpty(reference);
     }
 
-    private java.util.Optional<OrientationBackendAccess.Body> current() {
+    private Optional<OrientationBackendAccess.Body> current() {
         return motion.observe(level, reference).filter(this::matches);
     }
 

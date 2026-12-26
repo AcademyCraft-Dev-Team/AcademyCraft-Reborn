@@ -15,15 +15,13 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.api.common.ability.event.OwnedProjectileLaunchEvent;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 
 import java.lang.ref.WeakReference;
-import java.util.Comparator;
-import java.util.Map;
-import java.util.Optional;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.function.Predicate;
 
 @EventBusSubscriber
@@ -84,11 +82,11 @@ public final class OwnedProjectileLaunches {
     static Optional<Projectile> latest(LivingEntity owner, Predicate<Projectile> inScope) {
         if (owner == null || !(owner.level() instanceof ServerLevel level)
                 || !level.getServer().isSameThread() || !owner.isAlive()) return Optional.empty();
-        var candidates = new java.util.ArrayList<>(level.getEntitiesOfClass(Projectile.class, owner.getBoundingBox().inflate(24),
+        var candidates = new ArrayList<>(level.getEntitiesOfClass(Projectile.class, owner.getBoundingBox().inflate(24),
                 shot -> shot.getOwner() == owner && inScope.test(shot)
                         && VectorSpaceEffects.ownedProjectile(owner, shot)));
         if (owner instanceof ServerPlayer player
-                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                && ProgramSpacePolicy.canProject(player)) {
             ProgramProjectionIndex.distant(player, level, owner.position(), 24.0, Double.MAX_VALUE, entity -> {
                 if (entity instanceof Projectile shot && shot.getOwner() == owner && inScope.test(shot)
                         && VectorSpaceEffects.ownedProjectile(owner, shot)) {

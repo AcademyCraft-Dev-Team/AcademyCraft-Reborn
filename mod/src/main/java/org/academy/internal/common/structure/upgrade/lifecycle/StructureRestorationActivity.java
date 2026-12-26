@@ -12,6 +12,8 @@ import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 
+import java.util.UUID;
+
 public final class StructureRestorationActivity {
     private StructureRestorationActivity() {}
 
@@ -27,7 +29,7 @@ public final class StructureRestorationActivity {
         return !SubLevelStructureRefs.isSubLevel(reference) && nearbyInteraction(host, body);
     }
 
-    public static boolean controlBusy(ServerLevel host, StructureRef reference, java.util.UUID runtimeId) {
+    public static boolean controlBusy(ServerLevel host, StructureRef reference, UUID runtimeId) {
         if (StructureCaptureCoordinator.isPending(host.getServer(), reference)
                 || StructureDirectControl.occupied(reference, runtimeId)
                 || LiveStructureExtraction.controls(host, reference)

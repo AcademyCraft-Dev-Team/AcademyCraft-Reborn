@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.phys.Vec3;
@@ -11,7 +12,10 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.erosion.ZombieErosion.Part;
 
-import java.util.*;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class ErodedZombieModel {
     public static final ContextKey<Map<Part, MaterialGrid>> WOUNDS = new ContextKey<>(AcademyCraft.academy("erosion"));
@@ -48,7 +52,7 @@ public final class ErodedZombieModel {
                     0,0,0,w,p == Part.HEAD ? 8 : 12,p == Part.HEAD ? 8 : 4,0,0,0,
                     p == Part.LEFT_ARM || p == Part.LEFT_LEG, 64,64, EnumSet.allOf(Direction.class));
         });
-        draw(grid, cube, pose, buffer, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1, true);
+        draw(grid, cube, pose, buffer, light, OverlayTexture.NO_OVERLAY, -1, true);
     }
 
     private static void draw(MaterialGrid grid, ModelPart.Cube cube, PoseStack.Pose pose, VertexConsumer buffer,

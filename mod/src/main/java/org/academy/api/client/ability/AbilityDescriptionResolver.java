@@ -3,13 +3,14 @@ package org.academy.api.client.ability;
 import net.minecraft.client.Minecraft;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
-import org.academy.AcademyCraft;
-import org.academy.api.common.util.L10nUtil;
 import org.academy.api.common.ability.AbilityDescriptionFormatter;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.attribute.PlayerAttributes;
+import org.academy.api.common.util.L10nUtil;
 import org.academy.api.server.ability.SkillTuning;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Map;
 
 public final class AbilityDescriptionResolver {
 
@@ -93,7 +94,7 @@ public final class AbilityDescriptionResolver {
                 1.0f,
                 true,
                 SkillTuning.USE_DEFAULT,
-                java.util.Map.of(),
+                Map.of(),
                 SkillTuning.clientCategoryTuning(),
                 AbilityDescriptionFormatter.clientPolicy(),
                 localPrecisionRangeMultiplier(),

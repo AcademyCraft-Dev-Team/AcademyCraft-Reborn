@@ -9,6 +9,8 @@ import org.academy.api.common.ability.vector.EffectObservation;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 
+import java.util.Objects;
+
 public final class VectorOperationService {
     private VectorOperationService() {}
 
@@ -63,6 +65,6 @@ public final class VectorOperationService {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorOperationService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

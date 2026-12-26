@@ -1,5 +1,6 @@
 package org.academy.internal.client.render.entitycut;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -38,7 +39,7 @@ public final class FrozenEntityVisual {
             var material = snapshot.materials().get(entry.getKey());
             if (material == null) throw new IllegalArgumentException("Missing frozen entity material");
             for (var element : material.format().getElements()) {
-                var supported = com.mojang.blaze3d.vertex.DefaultVertexFormat.ENTITY.getElement(element.name());
+                var supported = DefaultVertexFormat.ENTITY.getElement(element.name());
                 if (supported == null || !supported.format().equals(element.format())) throw new IllegalArgumentException("Unsupported frozen entity vertex attribute");
             }
             var topology = material.primitiveTopology();

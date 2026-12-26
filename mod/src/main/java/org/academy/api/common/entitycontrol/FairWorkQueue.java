@@ -1,14 +1,16 @@
 package org.academy.api.common.entitycontrol;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
-import org.jspecify.annotations.Nullable;
 
 public final class FairWorkQueue<T> {
     private record Assignment(Object owner, Object group) {}
     private final LinkedHashMap<Object, LinkedHashMap<Object, LinkedHashSet<T>>> owners = new LinkedHashMap<>();
-    private final Map<T, Assignment> assignments = new java.util.HashMap<>();
+    private final Map<T, Assignment> assignments = new HashMap<>();
 
     public void add(Object owner, Object group, T task) {
         remove(task);

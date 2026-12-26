@@ -9,14 +9,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityResourceItem;
 import org.jspecify.annotations.Nullable;
 import top.theillusivec4.curios.api.CuriosApi;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
+import java.util.*;
 
 public final class PortableAbilityResources {
     public static final String CURIO_SLOT = "charm";
@@ -25,7 +23,7 @@ public final class PortableAbilityResources {
     private PortableAbilityResources() {
     }
 
-    public static AbilityResourceItem.@Nullable Type resourceType(org.academy.api.common.ability.AbilityCategory category) {
+    public static AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category) {
         return provider.resourceType(category);
     }
 
@@ -46,7 +44,7 @@ public final class PortableAbilityResources {
         return List.copyOf(result);
     }
 
-    private static void add(List<ItemStack> result, java.util.Set<ItemStack> seen, ItemStack stack,
+    private static void add(List<ItemStack> result, Set<ItemStack> seen, ItemStack stack,
                             AbilityResourceItem.Type type) {
         if (!stack.isEmpty() && stack.getItem() instanceof AbilityResourceItem item
                 && item.resourceType() == type && seen.add(stack)) result.add(stack);
@@ -110,7 +108,7 @@ public final class PortableAbilityResources {
     }
 
     public interface Provider {
-        AbilityResourceItem.@Nullable Type resourceType(org.academy.api.common.ability.AbilityCategory category);
+        AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category);
         boolean canFill(ServerPlayer player, ItemStack stack);
         float fill(ServerPlayer player, ItemStack stack, float limit);
     }
@@ -119,6 +117,6 @@ public final class PortableAbilityResources {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("PortableAbilityResources already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

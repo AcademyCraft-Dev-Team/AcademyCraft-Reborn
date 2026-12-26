@@ -1,6 +1,8 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
@@ -22,8 +24,8 @@ public final class SubLevelQueries {
 
     public static Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel queries require the server thread");
-        var host = server.getLevel(net.minecraft.resources.ResourceKey.create(
-                net.minecraft.core.registries.Registries.DIMENSION, reference.dimension()));
+        var host = server.getLevel(ResourceKey.create(
+                Registries.DIMENSION, reference.dimension()));
         var runtime = host == null ? null : SubLevelServer.runtime(host).orElse(null);
         var id = SubLevelStructureRefs.id(reference).orElse(null);
         if (runtime == null || id == null

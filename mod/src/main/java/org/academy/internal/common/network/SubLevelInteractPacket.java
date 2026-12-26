@@ -8,8 +8,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.sublevel.SubLevelId;
-import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.api.common.structure.SpaceBlockRef;
+import org.academy.api.common.structure.StructureHit;
+import org.academy.api.common.structure.StructureInteractionController;
+import org.academy.internal.common.sublevel.*;
+import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -78,7 +82,7 @@ public final class SubLevelInteractPacket extends Packet<ServerGamePacketListene
     public Action action() { return action; }
 
     public static void send(SubLevelInteractPacket packet) {
-        org.misaka.MisakaNetworkClient.send(packet);
+        MisakaNetworkClient.send(packet);
     }
 
     public static synchronized void initServer() {
@@ -103,30 +107,30 @@ public final class SubLevelInteractPacket extends Packet<ServerGamePacketListene
             if (subLevel == null) return;
             var observation = observation(player, subLevel, packet);
             if (observation == null) return;
-            var controller = org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap.INTERACTIONS;
+            var controller = SubLevelEnhancementBootstrap.INTERACTIONS;
             if (packet.action() == Action.BREAK) {
 
                 var receipt = controller.continueLegacy(player, observation);
                 SubLevelServer.publishMining(player, player.getUUID(), receipt);
                 return;
             }
-            var request = new org.academy.api.common.structure.StructureInteractionController.ActionRequest(
+            var request = new StructureInteractionController.ActionRequest(
                     controller.nextRequestId(), observation, packet.hand());
             if (packet.action() == Action.PLACE) controller.place(player, request);
             else controller.use(player, request);
         }
 
-        private static org.academy.api.common.structure.@org.jspecify.annotations.Nullable StructureHit observation(
-                ServerPlayer player, org.academy.internal.common.sublevel.SubLevel subLevel,
+        private static @Nullable StructureHit observation(
+                ServerPlayer player, SubLevel subLevel,
                 SubLevelInteractPacket packet) {
-            var activation = org.academy.internal.common.sublevel.SubLevelActivationRegistry
+            var activation = SubLevelActivationRegistry
                     .find(packet.id()).orElse(null);
             if (activation == null) return null;
-            var reference = org.academy.internal.common.sublevel.SubLevelStructureRefs.of(subLevel,
+            var reference = SubLevelStructureRefs.of(subLevel,
                     player.level().dimension().identifier(), activation.generation());
             var localPoint = subLevel.pose().worldToLocalPoint(packet.point());
-            return new org.academy.api.common.structure.StructureHit(
-                    new org.academy.api.common.structure.SpaceBlockRef(reference, packet.local()),
+            return new StructureHit(
+                    new SpaceBlockRef(reference, packet.local()),
                     activation.runtimeId(), subLevel.geometryRevision(), subLevel.pose(), packet.face(),
                     localPoint, packet.point(), false);
         }

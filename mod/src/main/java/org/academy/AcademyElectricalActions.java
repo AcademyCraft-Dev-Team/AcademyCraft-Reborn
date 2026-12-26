@@ -1,22 +1,31 @@
 package org.academy;
 
-import org.academy.api.server.ability.electromaster.ElectromasterActions.BoltStyle;
-import org.academy.api.server.ability.electromaster.ElectromasterActions.StrikeResult;
-
-import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.server.ability.*;
-import org.academy.internal.common.ability.shared.linear.*;
+import org.academy.api.server.ability.AbilityActorContext;
+import org.academy.api.server.ability.AbilityExecutionHandle;
+import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.electromaster.ElectromasterActions.BoltStyle;
+import org.academy.api.server.ability.electromaster.ElectromasterActions.StrikeResult;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
+import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
+import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
+import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
+import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
-import java.util.*;
-import java.util.function.Predicate;
+import org.academy.internal.server.ability.ElectromasterGraphEffects;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 public final class AcademyElectricalActions {
     private static final AtomicInteger VISUAL_IDS = new AtomicInteger();
@@ -57,8 +66,8 @@ public final class AcademyElectricalActions {
         var length = 32 * SkillTuning.rangeMultiplier(actor.level(), actor.skill());
 
         var end = start.add(direction.scale(length));
-        var hit = actor.level().clip(new net.minecraft.world.level.ClipContext(start, end,
-                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, actor.subject()));
+        var hit = actor.level().clip(new ClipContext(start, end,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, actor.subject()));
         end = hit.getLocation();
         linearStrike(actor.subject(), actor.skill(), SkillDamageSource.of(actor.subject(), actor.skill(), DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1),
                 start, end, 2, damage(actor, 20), candidate -> allowed.test(candidate)

@@ -1,20 +1,18 @@
 package org.academy.internal.server.entity;
 
-import org.academy.api.server.entity.VitalSuppressionService;
-import org.academy.api.server.entity.VitalSuppressionService.*;
-import org.academy.api.server.entity.*;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.server.entity.VitalSuppressionRuntime;
+import org.academy.api.server.entity.VitalSuppressionLease;
+import org.academy.api.server.entity.VitalSuppressionService.Provider;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
 
-public final class VitalSuppressionServiceBinding implements VitalSuppressionService.Provider {
+public final class VitalSuppressionServiceBinding implements Provider {
     @Override
     public float protectedHealth(LivingEntity subject) {
-        return org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger.protectedHealth(subject);
+        return VectorHealthLedger.protectedHealth(subject);
     }
 
     @Override

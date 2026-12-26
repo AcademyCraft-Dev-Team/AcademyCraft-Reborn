@@ -3,6 +3,7 @@ package org.academy.internal.server.team;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import org.academy.internal.server.terminal.ControlTerminal;
 import org.jspecify.annotations.Nullable;
 
 public final class TeamRelations {
@@ -14,7 +15,7 @@ public final class TeamRelations {
         if (first == second) return true;
         var vanillaTeam = first.getTeam();
         if (vanillaTeam != null && vanillaTeam == second.getTeam()) return true;
-        if (org.academy.internal.server.terminal.ControlTerminal.shareFaction(first, second)) return true;
+        if (ControlTerminal.shareFaction(first, second)) return true;
         if (!(first instanceof ServerPlayer firstPlayer)
                 || !(second instanceof ServerPlayer secondPlayer)) return false;
         var server = firstPlayer.level().getServer();

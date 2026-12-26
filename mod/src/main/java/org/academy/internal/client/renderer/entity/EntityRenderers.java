@@ -6,6 +6,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.academy.internal.client.render.erosion.ErosionFragmentRenderer;
 import org.academy.internal.common.world.entity.EntityTypes;
 
 @EventBusSubscriber(Dist.CLIENT)
@@ -18,7 +19,7 @@ public final class EntityRenderers {
         event.registerEntityRenderer(EntityTypes.MISAKA_SISTER.get(), MisakaSisterRenderer::new);
         event.registerEntityRenderer(EntityTypes.RELAY_SATELLITE.get(), RelaySatelliteRenderer::new);
         event.registerEntityRenderer(EntityTypes.ORBITAL_STRIKE_PROXY.get(), OrbitalStrikeProxyRenderer::new);
-        event.registerEntityRenderer(EntityTypes.EROSION_FRAGMENT.get(), org.academy.internal.client.render.erosion.ErosionFragmentRenderer::new);
+        event.registerEntityRenderer(EntityTypes.EROSION_FRAGMENT.get(), ErosionFragmentRenderer::new);
         event.registerEntityRenderer(EntityTypes.THROWN_COIN.get(), ThrownCoinRenderer::new);
         event.registerEntityRenderer(EntityTypes.PAPER_AIRPLANE.get(),
                 context -> new ThrownItemRenderer<>(context, 0.75f, true));

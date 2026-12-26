@@ -1,50 +1,40 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
-import net.minecraft.world.item.Item;
-import org.academy.api.common.ability.AbilityResourceItem;
-import org.academy.api.server.ability.PortableAbilityResources;
-import org.academy.internal.server.misaka.*;
-import org.academy.api.server.ability.AbilityResourceAccount;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.LearningHelper;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.event.AbilityOverloadEvent;
 import org.academy.api.common.ability.event.AbilityRecoveryEvent;
 import org.academy.api.common.ability.packet.SyncAbilityDataPacket;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.AbilityCapacity;
+import org.academy.api.server.ability.AbilityResourceAccount;
+import org.academy.api.server.ability.AbilitySubsystem;
+import org.academy.api.server.ability.PortableAbilityResources;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
 import org.academy.internal.server.config.AbilityConfig;
+import org.academy.internal.server.misaka.*;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.function.ToIntFunction;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.*;
 
-public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server.ability.AbilityCapacity {
+public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
@@ -229,8 +219,8 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
         MisakaComputeIndex.get(player.level().getServer()).removePlayerName(player.getGameProfile().name());
         ServerMisakaComputeAccess.INSTANCE.clearPlayer(player.getUUID());
         MisakaComputeUsageTracker.clearPlayer(player.getUUID());
-        org.academy.internal.server.misaka.MisakaOrbitalCharge.clear(player.getUUID());
-        org.academy.internal.server.misaka.MisakaEquipmentRuntime.clear(player.getUUID());
+        MisakaOrbitalCharge.clear(player.getUUID());
+        MisakaEquipmentRuntime.clear(player.getUUID());
         skillDebugPlayers.remove(player.getUUID());
         cpIterationProgress.remove(player.getUUID());
     }

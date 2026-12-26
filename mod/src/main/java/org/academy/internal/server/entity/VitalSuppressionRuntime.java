@@ -10,17 +10,19 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.VitalSuppressionLease;
 import org.academy.api.server.entity.VitalSuppressionService;
-import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.server.damage.HealthLossGuards;
-import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.server.damage.HealthLossGuards;
 import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
@@ -110,7 +112,7 @@ public final class VitalSuppressionRuntime {
         if (Float.isFinite(physical) && physical >= 0 && physical <= health + 0.05f) return true;
 
         if (!EntityControlApi.describeTrueHealthLocator(subject).equals("vanilla")) return false;
-        float stored = subject.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID);
+        float stored = subject.getEntityData().get(LivingEntity.DATA_HEALTH_ID);
         if (!Float.isFinite(stored) || stored < 0 || stored > health + 0.05f) return false;
         float visible = subject.getHealth();
         return Float.isFinite(visible) && visible >= 0 && visible <= health + 0.05f;
@@ -196,7 +198,7 @@ public final class VitalSuppressionRuntime {
 
     public static void recordCommittedHealth(LivingEntity subject, float health) {
         if (!Float.isFinite(health) || health < 0
-                || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(subject)) return;
+                || TrueDamageCompatibility.isHurtNotification(subject)) return;
         var pending = SUBMISSIONS.get();
         if (pending != null && pending.containsKey(subject)) {
             pending.get(subject).health = Math.min(pending.get(subject).health, health);
@@ -204,7 +206,7 @@ public final class VitalSuppressionRuntime {
         }
         var reconciling = RECONCILING.get();
         if (reconciling == null || !reconciling.containsKey(subject)) {
-            org.academy.api.server.damage.HealthDamageObservations.recordCommittedHealth(subject, health);
+            HealthDamageObservations.recordCommittedHealth(subject, health);
         }
         var state = state(subject);
         if (state != null && Float.isNaN(VectorHealthLedger.protectedHealth(subject))) {
@@ -289,13 +291,13 @@ public final class VitalSuppressionRuntime {
         }
     }
 
-    private record RawRead(LivingEntity subject, RawRead parent) {}
+    private record RawRead(LivingEntity subject, @Nullable RawRead parent) {}
 
     private static final class Submission { float health = Float.POSITIVE_INFINITY; }
 
     private record Lease(SuppressionSubject owner, Identifier source, long token,
                          VitalSuppressionState state) implements VitalSuppressionLease {
-        @Override public LivingEntity subject() { return (LivingEntity) owner.get(); }
+        @Override public @Nullable LivingEntity subject() { return (LivingEntity) owner.get(); }
         @Override public boolean isActive() {
             var entity = subject();
             return entity != null && VitalSuppressionRuntime.state(entity) == state

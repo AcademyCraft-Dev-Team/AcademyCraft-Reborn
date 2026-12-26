@@ -17,6 +17,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -40,7 +41,7 @@ public final class ImagPhaseDowsingRodItem extends Item {
         var stack = player.getItemInHand(hand);
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
             if (player.isShiftKeyDown()) {
-                org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict.scan(serverPlayer);
+                ImaginaryDistrict.scan(serverPlayer);
                 return InteractionResult.SUCCESS;
             }
             if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.SUCCESS;

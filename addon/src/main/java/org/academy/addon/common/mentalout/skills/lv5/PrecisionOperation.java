@@ -124,7 +124,7 @@ public final class PrecisionOperation {
             return programBook(ownerId).slot(Mth.clamp(slot, 0, SLOT_COUNT - 1)).program();
         }
 
-        public void replaceProgram(UUID ownerId, int slot, AbilityProgram program) {
+        public void replaceProgram(UUID ownerId, int slot, @Nullable AbilityProgram program) {
             var changed = programBook(ownerId).replaceSlot(
                     Mth.clamp(slot, 0, SLOT_COUNT - 1), program);
             installBook(changed);

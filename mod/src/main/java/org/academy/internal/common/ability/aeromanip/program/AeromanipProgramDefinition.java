@@ -1,11 +1,13 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramLimits;
+import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
+import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 
 import java.util.HashMap;
 
@@ -70,11 +72,11 @@ public final class AeromanipProgramDefinition {
             var suffix = id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY) ? "extract"
                     : id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             if (id.equals(AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP)) {
-                configuration = org.academy.internal.common.ability.program.ProgramStructureMovementNodes.defaults();
+                configuration = ProgramStructureMovementNodes.defaults();
             } else if ((id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP))) {
-                configuration = org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetDefaults();
+                configuration = ProgramStructureOrientationNodes.resetDefaults();
             } else if ((id.equals(AeromanipProgramNodeIds.STRUCTURE_SPIN) || id.equals(AeromanipProgramNodeIds.STRUCTURE_SPIN_GROUP))) {
-                configuration = org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinDefaults();
+                configuration = ProgramStructureOrientationNodes.spinDefaults();
             }
             editor.add(
                     id,

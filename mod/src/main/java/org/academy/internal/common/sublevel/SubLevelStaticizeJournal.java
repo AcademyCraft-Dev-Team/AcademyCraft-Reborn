@@ -1,8 +1,11 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -12,11 +15,7 @@ import org.academy.internal.common.structure.transaction.StructureTransactionJou
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class SubLevelStaticizeJournal {
     public static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel_staticize");
@@ -54,9 +53,9 @@ public final class SubLevelStaticizeJournal {
         }
         var payload = new CompoundTag();
         payload.putString("kind", "staticize_targets");
-        payload.put("x", new net.minecraft.nbt.IntArrayTag(xs));
-        payload.put("y", new net.minecraft.nbt.IntArrayTag(ys));
-        payload.put("z", new net.minecraft.nbt.IntArrayTag(zs));
+        payload.put("x", new IntArrayTag(xs));
+        payload.put("y", new IntArrayTag(ys));
+        payload.put("z", new IntArrayTag(zs));
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
                 host.dimension().identifier(), origin, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 id.value(), List.of(new StructureTransactionJournal.Cell(origin, payload)), null);
@@ -84,8 +83,8 @@ public final class SubLevelStaticizeJournal {
             if (!BACKEND.equals(record.backend())) continue;
             if (!record.hostDimension().equals(runtime.host().dimension().identifier())) continue;
             try {
-                var host = server.getLevel(net.minecraft.resources.ResourceKey.create(
-                        net.minecraft.core.registries.Registries.DIMENSION, record.hostDimension()));
+                var host = server.getLevel(ResourceKey.create(
+                        Registries.DIMENSION, record.hostDimension()));
                 if (host == null) {
                     AcademyCraft.LOGGER.error("SubLevel staticize journal host is unavailable: {}", record.hostDimension());
                     continue;
@@ -113,9 +112,9 @@ public final class SubLevelStaticizeJournal {
 
     private static List<BlockPos> targets(StructureTransactionJournal.Record record) {
         var payload = record.cells().getFirst().payload();
-        if (!(payload.get("x") instanceof net.minecraft.nbt.IntArrayTag xs)
-                || !(payload.get("y") instanceof net.minecraft.nbt.IntArrayTag ys)
-                || !(payload.get("z") instanceof net.minecraft.nbt.IntArrayTag zs)) {
+        if (!(payload.get("x") instanceof IntArrayTag xs)
+                || !(payload.get("y") instanceof IntArrayTag ys)
+                || !(payload.get("z") instanceof IntArrayTag zs)) {
             throw new IllegalStateException("Malformed staticize recovery payload");
         }
         var x = xs.getAsIntArray();

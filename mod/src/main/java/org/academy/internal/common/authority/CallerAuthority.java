@@ -2,13 +2,10 @@ package org.academy.internal.common.authority;
 
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.AnnotationVisitor;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
+import org.objectweb.asm.*;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
+import java.io.IOException;
 import java.lang.invoke.MethodType;
 import java.net.JarURLConnection;
 import java.net.URL;
@@ -250,7 +247,7 @@ public final class CallerAuthority {
         }
     }
 
-    private static boolean targets(URL resource, String target) throws java.io.IOException {
+    private static boolean targets(URL resource, String target) throws IOException {
         var found = new boolean[1];
         var connection = resource.openConnection();
         connection.setUseCaches(false);

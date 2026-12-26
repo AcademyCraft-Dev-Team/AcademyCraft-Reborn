@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.PriorityQueue;
@@ -64,7 +65,7 @@ public final class DamagePathRegion {
         public boolean hasNext() { return !pending.isEmpty(); }
         public double frontier() { return pending.isEmpty() ? Double.POSITIVE_INFINITY : pending.peek().entry; }
 
-        public @org.jspecify.annotations.Nullable Cell step() {
+        public @Nullable Cell step() {
             var n = pending.remove();
             int dx = n.x1 - n.x0, dy = n.y1 - n.y0, dz = n.z1 - n.z0;
             if (dx == 0 && dy == 0 && dz == 0) return new Cell(new BlockPos(n.x0, n.y0, n.z0), n.entry);

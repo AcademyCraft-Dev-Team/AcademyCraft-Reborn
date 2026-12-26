@@ -3,18 +3,20 @@ package org.academy.api.client.render.vfxgraph.runtime;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
 import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public final class EffectParameterCache {
     private final Map<String, Value> values = new HashMap<>();
-    private @org.jspecify.annotations.Nullable GraphEffect graph;
+    private @Nullable GraphEffect graph;
     private long writes;
 
     public boolean begin(GraphEffect graph) {
         if (this.graph == graph) return false;
-        this.graph = java.util.Objects.requireNonNull(graph);
+        this.graph = Objects.requireNonNull(graph);
         values.clear();
         return true;
     }

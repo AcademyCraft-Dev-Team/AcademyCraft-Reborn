@@ -263,12 +263,12 @@ public final class VectorHealthLedger {
         }
         if (entry.reflection) syncHealth(entity, protectedHealth);
         if (!Float.isFinite(actual) || actual < protectedHealth || entry.reflection && actual > maximum) {
-            entity.getEntityData().set(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID, protectedHealth);
+            entity.getEntityData().set(LivingEntity.DATA_HEALTH_ID, protectedHealth);
         }
     }
 
     private static float rawHealth(LivingEntity entity) {
-        return entity.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID);
+        return entity.getEntityData().get(LivingEntity.DATA_HEALTH_ID);
     }
 
     private static void syncHealth(LivingEntity entity, float health) {

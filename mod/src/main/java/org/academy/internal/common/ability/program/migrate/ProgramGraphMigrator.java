@@ -3,16 +3,12 @@ package org.academy.internal.common.ability.program.migrate;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.UnaryOperator;
 
 public final class ProgramGraphMigrator {
@@ -156,7 +152,7 @@ public final class ProgramGraphMigrator {
             return new Result(program, false, diagnostics);
         }
         var graph = program.graph();
-        Map<Integer, org.academy.api.common.ability.program.ProgramEditorLayout.NodePosition> layout =
+        Map<Integer, ProgramEditorLayout.NodePosition> layout =
                 new LinkedHashMap<>(program.editorLayout().nodePositions());
         var changed = false;
         for (var pass = 0; pass < MAX_REWRITE_PASSES; pass++) {
@@ -181,20 +177,20 @@ public final class ProgramGraphMigrator {
                 program.name(),
                 program.category(),
                 graph,
-                new org.academy.api.common.ability.program.ProgramEditorLayout(layout)
+                new ProgramEditorLayout(layout)
         ), changed, diagnostics);
     }
 
     private record RewriteOutcome(
             ProgramGraph graph,
-            Map<Integer, org.academy.api.common.ability.program.ProgramEditorLayout.NodePosition> layout,
+            Map<Integer, ProgramEditorLayout.NodePosition> layout,
             boolean applied
     ) {
     }
 
     private RewriteOutcome applyRewrite(
             ProgramGraph graph,
-            Map<Integer, org.academy.api.common.ability.program.ProgramEditorLayout.NodePosition> layout,
+            Map<Integer, ProgramEditorLayout.NodePosition> layout,
             NodeRewrite rewrite,
             ProgramNodeLookup lookup,
             List<Diagnostic> diagnostics
@@ -261,8 +257,7 @@ public final class ProgramGraphMigrator {
             for (var slot = 0; slot < replacements.size(); slot++) {
                 var replacementNode = replacements.get(slot);
                 if (position != null) {
-                    layout.put(replacementNode.id(), new org.academy.api.common.ability.program
-                            .ProgramEditorLayout.NodePosition(
+                    layout.put(replacementNode.id(), new ProgramEditorLayout.NodePosition(
                             position.x() + slot * REWRITE_NODE_SPACING, position.y()));
                 }
             }

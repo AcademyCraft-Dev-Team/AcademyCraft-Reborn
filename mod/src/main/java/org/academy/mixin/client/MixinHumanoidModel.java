@@ -3,6 +3,7 @@ package org.academy.mixin.client;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.ZombieRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
@@ -11,11 +12,14 @@ import org.academy.internal.client.animation.KinematicPlayerRig;
 import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.misaka.MisakaCarryClient;
+import org.academy.internal.client.render.erosion.ErodedZombieModel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Map;
 
 @Mixin(HumanoidModel.class)
 public abstract class MixinHumanoidModel {
@@ -25,10 +29,10 @@ public abstract class MixinHumanoidModel {
     )
     private void academy$clearCurvedJointBends(HumanoidRenderState state, CallbackInfo ci) {
         KinematicPlayerRig.clearBends((HumanoidModel<?>) (Object) this);
-        if (state instanceof net.minecraft.client.renderer.entity.state.ZombieRenderState) {
-            var wounds = state.getRenderData(org.academy.internal.client.render.erosion.ErodedZombieModel.WOUNDS);
-            org.academy.internal.client.render.erosion.ErodedZombieModel.apply((HumanoidModel<?>) (Object) this,
-                    wounds == null ? java.util.Map.of() : wounds);
+        if (state instanceof ZombieRenderState) {
+            var wounds = state.getRenderData(ErodedZombieModel.WOUNDS);
+            ErodedZombieModel.apply((HumanoidModel<?>) (Object) this,
+                    wounds == null ? Map.of() : wounds);
         }
     }
 

@@ -1,38 +1,43 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
-import org.academy.api.server.entity.EntityExecutionService;
-
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.commands.AttributeCommand;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import org.academy.internal.server.damage.HealthLossGuards;
-import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.attribute.PlayerAttributeRuntime;
+import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.network.misaka.TogglePickUpMisakaPacket;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.common.world.entity.misaka.favor.FavorContext;
 import org.academy.internal.common.world.entity.misaka.favor.FavorRuleRegistry;
 import org.academy.internal.server.commands.MisakaCommands;
+import org.academy.internal.server.damage.HealthLossGuards;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
+import java.lang.invoke.MethodType;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.WeakHashMap;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.DoublePredicate;
 
 public final class MisakaVitalState {
-    private static final StackWalker WALKER = StackWalker.getInstance(java.util.Set.of(
+    private static final StackWalker WALKER = StackWalker.getInstance(Set.of(
             StackWalker.Option.RETAIN_CLASS_REFERENCE, StackWalker.Option.SHOW_REFLECT_FRAMES));
     private static final ReferenceQueue<LivingEntity> COLLECTED = new ReferenceQueue<>();
     private static final Map<IdentityKey, Entry> ENTRIES = new HashMap<>();
@@ -43,7 +48,7 @@ public final class MisakaVitalState {
             Map<String, String> merged = new HashMap<>();
             for (var method : type.getDeclaredMethods()) {
                 MixinMerged origin = method.getDeclaredAnnotation(MixinMerged.class);
-                if (origin != null) merged.put(method.getName() + java.lang.invoke.MethodType.methodType(
+                if (origin != null) merged.put(method.getName() + MethodType.methodType(
                         method.getReturnType(), method.getParameterTypes()).descriptorString(), origin.mixin());
             }
             return Map.copyOf(merged);
@@ -129,7 +134,7 @@ public final class MisakaVitalState {
     }
 
     public static boolean trueDamage(LivingEntity entity, DamageSource source, float requested) {
-        if (!protects(entity) || !calledByMethod(org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.class, "apply")
+        if (!protects(entity) || !calledByMethod(CTAEntityActuallyHurt.class, "apply")
                 || !trustedTrueDamageInstruction() || !onOwningThread(entity)
                 || requested > entry(entity).snapshot.health()) return false;
         return commit(entity, requested, source, value -> writeMirror(entity, (float) value), true, "true_damage");
@@ -137,7 +142,7 @@ public final class MisakaVitalState {
 
     public static boolean writeHealthData(LivingEntity entity, Object requested, DoublePredicate writer) {
         if (!protects(entity)) return requested instanceof Float value && writer.test(value);
-        if (!calledByMethod(net.minecraft.network.syncher.SynchedEntityData.DataItem.class, "academy$submitHealth")) return false;
+        if (!calledByMethod(SynchedEntityData.DataItem.class, "academy$submitHealth")) return false;
         Entry entry = entry(entity);
         Permit permit = PERMIT.get();
         if (permit != null && permit.subject == entity && permit.revision == entry.snapshot.revision()
@@ -201,8 +206,8 @@ public final class MisakaVitalState {
         float raw = rawHealth(sister);
         if (Float.compare(raw, entry.snapshot.health()) != 0) writeMirror(sister, entry.snapshot.health());
         sister.repairVitalMirrors();
-        if (((org.academy.internal.common.entitycontrol.HealthOffsetAccess) sister).academy$getHealthOffset() != null) {
-            org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.clear(sister);
+        if (((HealthOffsetAccess) sister).academy$getHealthOffset() != null) {
+            TrueHealthOffsetRuntime.clear(sister);
         }
         if (!sister.level().isClientSide()) {
             sister.rosterRecord().ifPresent(record -> {
@@ -330,12 +335,12 @@ public final class MisakaVitalState {
     }
 
     private static boolean writeMirror(LivingEntity entity, float value) {
-        entity.getEntityData().set(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID, value, true);
+        entity.getEntityData().set(LivingEntity.DATA_HEALTH_ID, value, true);
         return Float.compare(rawHealth(entity), value) == 0;
     }
 
     private static float rawHealth(LivingEntity entity) {
-        Object raw = entity.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID);
+        Object raw = entity.getEntityData().get(LivingEntity.DATA_HEALTH_ID);
         return raw instanceof Float value ? value : Float.NaN;
     }
 
@@ -461,15 +466,15 @@ public final class MisakaVitalState {
                 if (type == MisakaVitalState.class) continue;
                 if (mergedOrigin(frame) != null) return false;
                 String method = frame.getMethodName();
-                if (type == org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.class) {
+                if (type == CTAEntityActuallyHurt.class) {
                     if (method.equals("actuallyHurt") && frame.getDescriptor().equals(
                             "(Lnet/minecraft/world/damagesource/DamageSource;FZZ)Z")) return true;
                     if (method.equals("apply") || method.matches("lambda\\$actuallyHurt\\$[0-9]+")) continue;
                     return false;
                 }
-                if (type == org.academy.internal.common.attribute.PlayerAttributeRuntime.class
+                if (type == PlayerAttributeRuntime.class
                         && method.equals("runWithoutResistance") && frame.getDescriptor().equals("(Ljava/lang/Runnable;)V")) continue;
-                if (type == org.academy.internal.common.ability.level0.skills.OutputControl.class
+                if (type == OutputControl.class
                         && method.equals("runWithoutDamageScaling") && frame.getDescriptor().equals("(Ljava/lang/Runnable;)V")) continue;
                 return false;
             }
@@ -503,8 +508,8 @@ public final class MisakaVitalState {
                 }
                 if (type == AttributeInstance.class) continue;
                 if (type.getModule() == Object.class.getModule() && type.getName().startsWith("java.util.")) continue;
-                if (type == net.minecraft.world.entity.ai.attributes.AttributeMap.class
-                        || type == net.minecraft.world.effect.MobEffect.class) continue;
+                if (type == AttributeMap.class
+                        || type == MobEffect.class) continue;
                 if (type == LivingEntity.class) {
                     return switch (method) {
                         case "onEffectAdded", "onEffectUpdated", "onEffectsRemoved", "collectEquipmentChanges",
@@ -515,7 +520,7 @@ public final class MisakaVitalState {
                                 || !entry.live && method.startsWith("lambda$readAdditionalSaveData$");
                     };
                 }
-                if (type == net.minecraft.server.commands.AttributeCommand.class) {
+                if (type == AttributeCommand.class) {
                     return switch (method) {
                         case "setAttributeBase", "resetAttributeBase", "addModifier", "removeModifier" -> true;
                         default -> false;

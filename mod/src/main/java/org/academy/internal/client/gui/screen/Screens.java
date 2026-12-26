@@ -1,8 +1,5 @@
 package org.academy.internal.client.gui.screen;
 
-import org.academy.internal.common.world.level.block.EnergyLaserTowerBlock;
-import org.academy.internal.common.world.level.block.SatelliteLaunchPadBlock;
-import org.academy.internal.common.world.level.block.AerospaceSignalCabinBlock;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;

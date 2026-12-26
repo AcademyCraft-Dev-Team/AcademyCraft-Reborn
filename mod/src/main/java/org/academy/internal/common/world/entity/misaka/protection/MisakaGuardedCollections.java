@@ -2,31 +2,18 @@ package org.academy.internal.common.world.entity.misaka.protection;
 
 import it.unimi.dsi.fastutil.ints.AbstractInt2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.longs.AbstractLong2ObjectMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.AbstractLongSortedSet;
-import it.unimi.dsi.fastutil.longs.LongSortedSet;
-import it.unimi.dsi.fastutil.longs.LongComparator;
-import it.unimi.dsi.fastutil.longs.LongBidirectionalIterator;
+import it.unimi.dsi.fastutil.longs.*;
 import it.unimi.dsi.fastutil.objects.AbstractObjectSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
-
-import java.util.AbstractList;
-import java.util.AbstractMap;
-import java.util.AbstractSet;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.ListIterator;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Predicate;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
-import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 import org.jspecify.annotations.Nullable;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.function.LongPredicate;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 public final class MisakaGuardedCollections {
     private MisakaGuardedCollections() {
@@ -47,7 +34,7 @@ public final class MisakaGuardedCollections {
         return section.getEntities().allMatch(membership(MisakaLifecycleGuard.IndexOperation.SECTION));
     }
 
-    public static java.util.function.LongPredicate sectionKeys(Long2ObjectMap<? extends EntitySection<?>> sections) {
+    public static LongPredicate sectionKeys(Long2ObjectMap<? extends EntitySection<?>> sections) {
         return key -> {
             var section = sections.get(key);
             return section == null || mayRemoveSection(section);
@@ -89,7 +76,7 @@ public final class MisakaGuardedCollections {
         return new GuardedLongs<>(source, mayRemove);
     }
 
-    public static LongSortedSet sortedLongs(LongSortedSet source, java.util.function.LongPredicate mayRemove) {
+    public static LongSortedSet sortedLongs(LongSortedSet source, LongPredicate mayRemove) {
         return new GuardedLongSet(source, mayRemove);
     }
 
@@ -130,7 +117,7 @@ public final class MisakaGuardedCollections {
         }
 
         @Override public V computeIfAbsent(K key, Function<? super K, ? extends V> factory) {
-            java.util.Objects.requireNonNull(factory);
+            Objects.requireNonNull(factory);
             V value = get(key);
             if (value == null) {
                 V created = factory.apply(key);
@@ -151,11 +138,11 @@ public final class MisakaGuardedCollections {
             for (var key : new ArrayList<>(source.keySet())) remove(key);
         }
 
-        @Override public Set<Map.Entry<K, V>> entrySet() {
+        @Override public Set<Entry<K, V>> entrySet() {
             return new AbstractSet<>() {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedMap.this.clear(); }
-                @Override public Iterator<Map.Entry<K, V>> iterator() {
+                @Override public Iterator<Entry<K, V>> iterator() {
                     var keys = new ArrayList<>(source.keySet());
                     return new Iterator<>() {
                         private int cursor;
@@ -166,8 +153,8 @@ public final class MisakaGuardedCollections {
                             while (cursor < keys.size() && !source.containsKey(keys.get(cursor))) cursor++;
                             return cursor < keys.size();
                         }
-                        @Override public Map.Entry<K, V> next() {
-                            if (!hasNext()) throw new java.util.NoSuchElementException();
+                        @Override public Entry<K, V> next() {
+                            if (!hasNext()) throw new NoSuchElementException();
                             current = keys.get(cursor++);
                             removable = true;
                             K key = current;
@@ -235,11 +222,11 @@ public final class MisakaGuardedCollections {
             return cachedKeys;
         }
 
-        @Override public ObjectSet<Int2ObjectMap.Entry<V>> int2ObjectEntrySet() {
+        @Override public ObjectSet<Entry<V>> int2ObjectEntrySet() {
             return new AbstractObjectSet<>() {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedInts.this.clear(); }
-                @Override public ObjectIterator<Int2ObjectMap.Entry<V>> iterator() {
+                @Override public ObjectIterator<Entry<V>> iterator() {
                     int[] keys = snapshotKeys();
                     return new ObjectIterator<>() {
                         private int cursor;
@@ -249,8 +236,8 @@ public final class MisakaGuardedCollections {
                             while (cursor < keys.length && !source.containsKey(keys[cursor])) cursor++;
                             return cursor < keys.length;
                         }
-                        @Override public Int2ObjectMap.Entry<V> next() {
-                            if (!hasNext()) throw new java.util.NoSuchElementException();
+                        @Override public Entry<V> next() {
+                            if (!hasNext()) throw new NoSuchElementException();
                             current = keys[cursor++];
                             removable = true;
                             int key = current;
@@ -366,11 +353,11 @@ public final class MisakaGuardedCollections {
             return old != null && !mayRemove.test(old) ? defaultReturnValue() : source.remove(key);
         }
         @Override public void clear() { for (long key : source.keySet().toLongArray()) remove(key); }
-        @Override public ObjectSet<Long2ObjectMap.Entry<V>> long2ObjectEntrySet() {
+        @Override public ObjectSet<Entry<V>> long2ObjectEntrySet() {
             return new AbstractObjectSet<>() {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedLongs.this.clear(); }
-                @Override public ObjectIterator<Long2ObjectMap.Entry<V>> iterator() {
+                @Override public ObjectIterator<Entry<V>> iterator() {
                     long[] keys = source.keySet().toLongArray();
                     return new ObjectIterator<>() {
                         private int cursor;
@@ -380,8 +367,8 @@ public final class MisakaGuardedCollections {
                             while (cursor < keys.length && !source.containsKey(keys[cursor])) cursor++;
                             return cursor < keys.length;
                         }
-                        @Override public Long2ObjectMap.Entry<V> next() {
-                            if (!hasNext()) throw new java.util.NoSuchElementException();
+                        @Override public Entry<V> next() {
+                            if (!hasNext()) throw new NoSuchElementException();
                             current = keys[cursor++];
                             removable = true;
                             long key = current;
@@ -406,9 +393,9 @@ public final class MisakaGuardedCollections {
 
     private static final class GuardedLongSet extends AbstractLongSortedSet {
         private final LongSortedSet source;
-        private final java.util.function.LongPredicate mayRemove;
+        private final LongPredicate mayRemove;
 
-        private GuardedLongSet(LongSortedSet source, java.util.function.LongPredicate mayRemove) {
+        private GuardedLongSet(LongSortedSet source, LongPredicate mayRemove) {
             this.source = source;
             this.mayRemove = mayRemove;
         }
@@ -436,11 +423,11 @@ public final class MisakaGuardedCollections {
                 @Override public boolean hasNext() { return cursor < values.length; }
                 @Override public boolean hasPrevious() { return cursor > 0; }
                 @Override public long nextLong() {
-                    if (!hasNext()) throw new java.util.NoSuchElementException();
+                    if (!hasNext()) throw new NoSuchElementException();
                     current = values[cursor++]; removable = true; return current;
                 }
                 @Override public long previousLong() {
-                    if (!hasPrevious()) throw new java.util.NoSuchElementException();
+                    if (!hasPrevious()) throw new NoSuchElementException();
                     current = values[--cursor]; removable = true; return current;
                 }
                 @Override public void remove() {

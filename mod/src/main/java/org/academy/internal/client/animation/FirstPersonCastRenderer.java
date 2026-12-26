@@ -1,6 +1,5 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.client.animation.MotionCurves;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -8,6 +7,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,6 +17,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.academy.api.client.animation.MotionCurves;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
@@ -127,7 +128,7 @@ public final class FirstPersonCastRenderer {
                 side, snap.weight(), entryRise
         );
 
-        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> renderer)) return false;
+        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof AvatarRenderer<?> renderer)) return false;
         PlayerModel model = renderer.getModel();
         ModelPart armPart = isRight ? model.rightArm : model.leftArm;
         ModelPart sleevePart = isRight ? model.rightSleeve : model.leftSleeve;

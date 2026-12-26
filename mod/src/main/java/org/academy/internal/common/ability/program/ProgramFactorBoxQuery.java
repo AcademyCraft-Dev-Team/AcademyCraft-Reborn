@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import net.minecraft.core.BlockPos;
@@ -10,19 +8,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
 import org.academy.internal.common.structure.space.LoadedStructureProximity;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 
 final class ProgramFactorBoxQuery {
@@ -258,7 +250,7 @@ final class ProgramFactorBoxQuery {
                                         result.addAll(air);
                                         return new BlockPos(x, y, z);
                                     }
-                                    var handle = ProgramProjection.at(player, new org.academy.api.common.ability.program.ProgramWorldPosition(
+                                    var handle = ProgramProjection.at(player, new ProgramWorldPosition(
                                             level.dimension().identifier(), point.x, point.y, point.z));
                                     if (handle != null) output.add(ProgramProjection.handles(context).issue(handle));
                                 } else output.add(new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z)));

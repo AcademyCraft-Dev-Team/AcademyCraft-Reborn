@@ -26,10 +26,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -41,26 +39,29 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
-import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.server.team.TeamRelations;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.team.TeamRelations;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -148,7 +149,7 @@ public final class VectorAccel extends Skill {
                 }
 
                 @Override
-                public VectorAccel.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -598,12 +599,12 @@ public final class VectorAccel extends Skill {
         }
 
         @SubscribeEvent
-        public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
         }
 
         @SubscribeEvent
-        public static void onDimensionChange(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
         }
     }

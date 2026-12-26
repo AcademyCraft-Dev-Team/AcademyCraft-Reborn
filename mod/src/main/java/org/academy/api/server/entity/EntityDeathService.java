@@ -4,6 +4,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 
+import java.util.Objects;
+
 public final class EntityDeathService {
     private EntityDeathService() {}
 
@@ -19,6 +21,6 @@ public final class EntityDeathService {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityDeathService already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

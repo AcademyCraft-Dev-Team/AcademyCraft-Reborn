@@ -13,14 +13,7 @@ import org.academy.api.client.gui.layout.Gravity;
 import org.academy.api.client.gui.layout.Orientation;
 import org.academy.api.client.gui.layout.SizeMode;
 import org.academy.api.client.gui.screen.UiScreen;
-import org.academy.api.client.gui.widget.FillWidget;
-import org.academy.api.client.gui.widget.FrameLayoutWidget;
-import org.academy.api.client.gui.widget.ScrollBarWidget;
-import org.academy.api.client.gui.widget.ScrollPanelWidget;
-import org.academy.api.client.gui.widget.TextInputWidget;
-import org.academy.api.client.gui.widget.TextWidget;
-import org.academy.api.client.gui.widget.ToggleButtonWidget;
-import org.academy.api.client.gui.widget.WidgetContainer;
+import org.academy.api.client.gui.widget.*;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -28,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private static final String KEY = "screen.academy.darkmatter_shaping.block_behavior.";
@@ -384,7 +378,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private static TextInputWidget rule(FrameLayoutWidget panel, String key, DarkmatterBlockBehavior.AccessRule rule,
                                         int y, int pad, int labelW, int inputX, int toggleX, Consumer<Boolean> changed) {
         label(panel, key, pad, y + 3, labelW);
-        var ids = rule.members().stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
+        var ids = rule.members().stream().map(UUID::toString).collect(Collectors.joining(","));
         int inputW = Math.max(36, toggleX - inputX - 4);
         var input = field(panel, key + "_input", ids, inputX, y, inputW, DarkmatterBlockBehavior.AccessRule.MAX_MEMBERS * 37);
         hint(input, key, "UUID");

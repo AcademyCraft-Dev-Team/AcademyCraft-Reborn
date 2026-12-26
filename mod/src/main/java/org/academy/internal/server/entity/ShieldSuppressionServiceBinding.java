@@ -1,18 +1,18 @@
 package org.academy.internal.server.entity;
 
-import org.academy.api.server.entity.ShieldSuppressionService;
-import org.academy.api.server.entity.ShieldSuppressionService.*;
-import org.academy.api.server.entity.*;
-
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.damagesource.DamageSource;
-import org.academy.internal.server.entity.ShieldSuppressionRuntime;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.entity.ShieldPoolAdapter;
+import org.academy.api.server.entity.ShieldPoolSnapshot;
+import org.academy.api.server.entity.ShieldSuppressionLease;
+import org.academy.api.server.entity.ShieldSuppressionService;
+import org.academy.api.server.entity.ShieldSuppressionService.Scope;
 
+import java.util.List;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
-import java.util.List;
 
 public final class ShieldSuppressionServiceBinding implements ShieldSuppressionService.Provider {
     @Override

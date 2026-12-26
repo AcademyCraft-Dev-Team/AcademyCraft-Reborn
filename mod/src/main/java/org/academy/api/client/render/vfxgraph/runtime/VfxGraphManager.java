@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
+import org.academy.AcademyVisualServices;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.graph.assets.GraphAssets;
 import org.academy.api.client.render.graph.model.Graph;
@@ -31,7 +32,6 @@ import org.academy.api.client.render.vfxgraph.render.RenderSpec;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.academy.api.client.render.vfxgraph.serialize.VfxGraphSchemaVersion;
-import org.academy.AcademyVisualServices;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -141,7 +141,7 @@ public final class VfxGraphManager {
 
     private FrameStatistics frameStatistics = new FrameStatistics(0, 0, 0, 0);
     private final Map<Float, GraphCamera> frameCameras = new HashMap<>();
-    private final List<TemporalGraphFrame> replayFrames = new java.util.ArrayList<>();
+    private final List<TemporalGraphFrame> replayFrames = new ArrayList<>();
 
     public FrameStatistics frameStatistics() {
         return frameStatistics;

@@ -1,14 +1,15 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureTeleports {
     private StructureTeleports() {}
@@ -32,7 +33,7 @@ public final class StructureTeleports {
         return STRUCTURES.world().teleport(host, actor, request);
     }
 
-    public static Result teleportBatch(ServerLevel host, Entity actor, java.util.List<Request> requests) {
+    public static Result teleportBatch(ServerLevel host, Entity actor, List<Request> requests) {
         return STRUCTURES.world().teleportBatch(host, actor, requests);
     }
 }

@@ -1,6 +1,7 @@
 package org.academy.addon.common.darkmatter.program;
 
 import com.google.gson.JsonObject;
+import org.academy.addon.AddonFactorNodes;
 import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramLimits;
 
@@ -56,7 +57,7 @@ public final class DarkmatterProgramDefinition {
         return PROGRAM_CATALOGS.define(
                 category,
                 types,
-                org.academy.addon.AddonFactorNodes.include(category, types, editor, DarkmatterProgramExecutionBridge.categoryExecutors()),
+                AddonFactorNodes.include(category, types, editor, DarkmatterProgramExecutionBridge.categoryExecutors()),
                 editor.build(),
                 ProgramLimits.DEFAULT
         );

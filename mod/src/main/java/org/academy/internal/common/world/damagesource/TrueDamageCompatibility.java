@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.neoforge.common.CommonHooks;
 import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityDeathService;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.server.damage.HealthLossGuards;
@@ -97,7 +98,7 @@ public final class TrueDamageCompatibility {
     }
 
     public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
-        return org.academy.api.server.entity.EntityDeathService.completeLethalDamage(level, target, source);
+        return EntityDeathService.completeLethalDamage(level, target, source);
     }
 
     static boolean needsVanillaDeathFallback(boolean deathCommitted, boolean vanillaEntered) {

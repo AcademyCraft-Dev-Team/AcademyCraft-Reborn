@@ -7,6 +7,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,22 +17,24 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructurePathDamage;
-import org.academy.internal.common.network.SkillVfxState;
-import org.academy.internal.server.ability.SkillVfxService;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
+import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.api.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.server.ability.SkillVfxService;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -108,7 +111,7 @@ public class Plasma extends RenderOnlyEntity {
 
         @Override
         public boolean passes(BlockState state, BlockGetter view, BlockPos position, double traveled) {
-            if (!state.is(net.minecraft.tags.BlockTags.DRAGON_IMMUNE)) return true;
+            if (!state.is(BlockTags.DRAGON_IMMUNE)) return true;
 
             power -= (state.getExplosionResistance(view, position, null) + .3) * .3;
             return power > traveled * .75;
@@ -154,7 +157,7 @@ public class Plasma extends RenderOnlyEntity {
                        boolean destroyBlocks, int proficiencyMilestone) {
         launch(ownerUUID, targetPosition, travelSpeed, damage, damageRadius, explosionPower,
                 destroyBlocks, proficiencyMilestone,
-                org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals.formation(getGatherProgress()));
+                PlasmaChargeVisuals.formation(getGatherProgress()));
     }
 
     public void launch(UUID ownerUUID, Vec3 targetPosition, double travelSpeed,
@@ -178,7 +181,7 @@ public class Plasma extends RenderOnlyEntity {
 
     public void launchForActor(LivingEntity owner, Vec3 target, double speed, float damage,
                                float radius, int milestone, Predicate<LivingEntity> permitted, float volume) {
-        actorTargets = java.util.Objects.requireNonNull(permitted);
+        actorTargets = Objects.requireNonNull(permitted);
         impactVolume = Math.clamp(volume, 0f, 1f);
         launch(owner.getUUID(), target, speed, damage, radius, 0, false, milestone);
     }

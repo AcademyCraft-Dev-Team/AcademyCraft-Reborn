@@ -37,7 +37,7 @@ object EquipmentLockHud {
                 client.gui.screen() == null && !TerminalHud.isActive
             mark.visibility = if (active) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
             targetLabel.visibility = mark.visibility
-            targetLabel.text = if (active) Component.translatable("message.academy.equipment.lock_target", target!!.displayName).string else ""
+            targetLabel.text = if (active) Component.translatable("message.academy.equipment.lock_target", target.displayName).string else ""
             true
         }
     }

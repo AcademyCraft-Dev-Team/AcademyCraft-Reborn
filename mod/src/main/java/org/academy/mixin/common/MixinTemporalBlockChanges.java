@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.server.time.TemporalBlockHistory;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +23,7 @@ abstract class MixinTemporalBlockChanges {
         if (old != state && level instanceof ServerLevel server) {
             TemporalBlockHistory.changed(server, pos, old, state, flags);
         }
-        if (old != state) org.academy.internal.common.erosion.ErodedBlocks.changed((LevelChunk) (Object) this, pos, state);
+        if (old != state) ErodedBlocks.changed((LevelChunk) (Object) this, pos, state);
         return old;
     }
 }

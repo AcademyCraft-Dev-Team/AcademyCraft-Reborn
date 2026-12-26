@@ -25,14 +25,15 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.teleport.TeleportDistanceConfig;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.teleport.Teleport;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
@@ -225,7 +226,7 @@ public final class PiercingTeleportation extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var distance = packet.getDistance();
             var skill = Skills.PIERCING_TELEPORTATION.get();
-            double maxDistance = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player)
+            double maxDistance = CoordinatedEmpowermentQuery.isCoordinated(player)
                     ? 128.0 : MAX_DISTANCE;
             if (!Double.isFinite(distance) || distance < 0.0 || distance > maxDistance) return;
 

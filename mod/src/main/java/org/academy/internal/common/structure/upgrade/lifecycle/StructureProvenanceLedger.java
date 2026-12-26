@@ -15,12 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPOutputStream;
 
@@ -75,7 +70,7 @@ public final class StructureProvenanceLedger {
 
     public boolean healthy() { return healthy; }
 
-    public Collection<Entry> entries() { return healthy ? view : java.util.List.of(); }
+    public Collection<Entry> entries() { return healthy ? view : List.of(); }
 
     public Optional<StructureProvenance.Metadata> metadata(StructureRef reference) {
         if (!healthy) return Optional.empty();

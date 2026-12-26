@@ -7,7 +7,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate;
 import net.minecraft.world.level.levelgen.feature.stateproviders.CopyPropertiesProvider;
@@ -15,7 +14,6 @@ import net.minecraft.world.level.levelgen.feature.stateproviders.RuleBasedStateP
 import net.neoforged.neoforge.common.DataMapHooks;
 
 import java.util.List;
-import java.util.Map;
 
 public final class DarkmatterBlockTransformer {
     private DarkmatterBlockTransformer() {

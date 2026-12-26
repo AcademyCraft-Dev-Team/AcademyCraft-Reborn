@@ -1,20 +1,19 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTeleports;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
-import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
-import org.academy.internal.common.structure.teleport.LiveStructureTeleport;
 import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.api.common.structure.StructureRef;
-import net.minecraft.core.BlockPos;
+import org.academy.internal.common.structure.teleport.LiveStructureTeleport;
+import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 final class ChunkStructureSwap {
     private ChunkStructureSwap() {}
@@ -53,8 +52,8 @@ final class ChunkStructureSwap {
         }
     }
 
-    static java.util.Map<StructureRef, LiveStructureTeleport.CarriedTerrain> captureTerrain(ServerLevel host, List<StructureTeleports.Request> moves) {
-        var result = new java.util.HashMap<StructureRef, LiveStructureTeleport.CarriedTerrain>();
+    static Map<StructureRef, LiveStructureTeleport.CarriedTerrain> captureTerrain(ServerLevel host, List<StructureTeleports.Request> moves) {
+        var result = new HashMap<StructureRef, LiveStructureTeleport.CarriedTerrain>();
         for (var request : moves) {
             var body = StructureBackendRouter.orientationAccess(host, request.reference()).orElseThrow()
                     .observe(host, request.reference()).orElseThrow();
@@ -62,7 +61,7 @@ final class ChunkStructureSwap {
             var offset = request.destinationCenter().subtract(center);
             var bounds = body.localBoxes().stream().map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds())
                     .reduce(AABB::minmax).orElseThrow().inflate(1E-8);
-            var shapes = new java.util.HashSet<AABB>();
+            var shapes = new HashSet<AABB>();
             var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
             var max = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);
             long cells = (long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1);
@@ -75,11 +74,11 @@ final class ChunkStructureSwap {
             }
             result.put(request.reference(), new LiveStructureTeleport.CarriedTerrain(body.runtimeId(), body.motion().pose(), offset, shapes));
         }
-        return java.util.Map.copyOf(result);
+        return Map.copyOf(result);
     }
 
     static void move(ServerLevel host, ServerPlayer actor, List<StructureTeleports.Request> moves,
-                     java.util.Map<StructureRef, LiveStructureTeleport.CarriedTerrain> terrain) {
+                     Map<StructureRef, LiveStructureTeleport.CarriedTerrain> terrain) {
         if (moves.isEmpty()) return;
         if (actor == null || actor.level() != host) throw new IllegalArgumentException("Physical structure chunk actor unavailable");
         var result = LiveStructureTeleport.teleportCarryingTerrain(host, actor, moves, terrain);

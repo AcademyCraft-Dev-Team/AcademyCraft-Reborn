@@ -47,6 +47,6 @@ public final class VectorWingActions {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorWingActions already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

@@ -1,22 +1,19 @@
 package org.academy.internal.common.entitycontrol;
 
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-import org.academy.internal.common.authority.CallerAuthority;
-import net.minecraft.world.entity.player.Player;
-
-import org.academy.api.server.ability.teleport.SpatialInterference;
-import java.util.ArrayDeque;
-import java.util.UUID;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.server.ability.teleport.SpatialInterference;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.server.ability.VectorDefenseProtection;
@@ -413,7 +410,7 @@ public final class EntityMotionGuard {
     }
 
     private static boolean hasForcedMovementProtection(Entity entity) {
-        if (entity instanceof LivingEntity living && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(living)) return true;
+        if (entity instanceof LivingEntity living && ActorVectorReflection.active(living)) return true;
         return entity instanceof ServerPlayer player
                 && VectorDefenseProtection.usesFilterBackedProtection(player)
                 && ReflectionFilter.isForcedMovementProtectionEnabled(player);
@@ -431,7 +428,7 @@ public final class EntityMotionGuard {
 
     private static void settleForcedMovementProtection(Entity entity) {
         if (!(entity instanceof ServerPlayer player)) {
-            if (entity instanceof LivingEntity living) org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.settleMovement(living);
+            if (entity instanceof LivingEntity living) ActorVectorReflection.settleMovement(living);
             return;
         }
 
@@ -445,7 +442,7 @@ public final class EntityMotionGuard {
     }
 
     private static boolean ignoresImprisonment(LivingEntity entity) {
-        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) return true;
+        if (ActorVectorReflection.active(entity)) return true;
         return entity instanceof ServerPlayer player
                 && (VectorReflection.Server.isActive(player)
                 || VectorDeviation.Server.isActive(player));

@@ -1,16 +1,17 @@
 package org.academy;
 
-import org.academy.api.server.ability.EntityAbilityService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.server.team.TeamRelations;
-import org.academy.internal.server.ability.ElectromasterGraphEffects;
+import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.server.ability.ElectromasterGraphEffects;
+import org.academy.internal.server.team.TeamRelations;
 
 public final class AcademyArcDischarge {
     private AcademyArcDischarge() {}
@@ -29,6 +30,6 @@ public final class AcademyArcDischarge {
         if (!EntityAbilityService.clearSightline(level, start, end)) return false;
         ElectromasterGraphEffects.spawnBolt(level, start, end, ElectromasterGraphEffects.BoltStyle.ARC);
         caster.playSound(SoundEvents.ARC_WEAK.get(), 1, 1);
-        return target.hurtServer(level, SkillDamageSource.of(caster, skill, org.academy.internal.common.world.damagesource.DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1), damage);
+        return target.hurtServer(level, SkillDamageSource.of(caster, skill, DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1), damage);
     }
 }

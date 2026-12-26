@@ -13,63 +13,38 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.common.ability.accelerator.KineticLiftProfile;
-import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.api.common.ability.accelerator.KineticStructureControl;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.common.structure.BlockStructureApi;
-import org.academy.api.common.structure.BlockStructureCaptureOptions;
-import org.academy.api.common.structure.StructureCaptureRequest;
-import org.academy.api.common.structure.StructureCaptureResult;
-import org.academy.api.common.structure.StructureDirectControl;
-import org.academy.api.common.structure.StructureDynamics;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureImpactSweep;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructureMotionState;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructurePhysics;
-import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.api.common.structure.StructurePhysicsLease;
-import org.academy.api.common.structure.StructurePhysicsRegion;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureProjectileFlight;
-import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureTraction;
-import org.academy.api.common.structure.StructureTractionSession;
-import org.academy.api.common.structure.StructureTransactions;
+import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
+import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
-import org.academy.internal.server.team.TeamRelations;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
+import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
+import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.sublevel.SubLevelServer;
-import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
+import org.academy.internal.common.sublevel.*;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
 public final class VectorStructureService {
@@ -405,7 +380,7 @@ public final class VectorStructureService {
         var held = controlledSession(player, reference, controlId);
         if (held == null) return ProgramResult.rejected("no_matching_control");
         if (held.stage != Stage.LIFTING) {
-            return ProgramResult.rejected("not_movable:" + held.stage.name().toLowerCase(java.util.Locale.ROOT));
+            return ProgramResult.rejected("not_movable:" + held.stage.name().toLowerCase(Locale.ROOT));
         }
         if (!isFiniteVector(target)) return ProgramResult.rejected("invalid_target");
         if (!(player.level() instanceof ServerLevel level)) {
@@ -415,7 +390,7 @@ public final class VectorStructureService {
         if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)) {
             return ProgramResult.rejected("target_unavailable");
         }
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         if (canProject && !level.mayInteract(player, block)) {
             return ProgramResult.rejected("target_unavailable");
         }
@@ -434,14 +409,14 @@ public final class VectorStructureService {
 
     public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId, double range) {
         return pushBody(player, reference, runtimeId,
-                List.of(new org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere(player.position(), range)));
+                List.of(new PrecisionOperationAreas.Sphere(player.position(), range)));
     }
 
     public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId,
-                                               List<org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere> areas) {
+                                               List<PrecisionOperationAreas.Sphere> areas) {
         requireThread(player);
         var level = player.level();
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         var permitted = canProject
                 ? StructureQueries.proximity(level, reference, player.position()).filter(hit ->
                         hit.runtimeId().equals(runtimeId)
@@ -482,7 +457,7 @@ public final class VectorStructureService {
         }));
     }
 
-    public record PushBody(Vec3 velocity, java.util.function.BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {}
+    public record PushBody(Vec3 velocity, BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {}
 
     public static ProgramResult programLaunch(ServerPlayer player, StructureRef reference, UUID controlId,
                                               Vec3 direction, double speedScale) {
@@ -490,7 +465,7 @@ public final class VectorStructureService {
         var held = controlledSession(player, reference, controlId);
         if (held == null) return ProgramResult.rejected("no_matching_control");
         if (held.stage != Stage.LIFTING) {
-            return ProgramResult.rejected("not_launchable:" + held.stage.name().toLowerCase(java.util.Locale.ROOT));
+            return ProgramResult.rejected("not_launchable:" + held.stage.name().toLowerCase(Locale.ROOT));
         }
         if (!isFiniteVector(direction) || direction.lengthSqr() <= 1.0e-8) {
             return ProgramResult.rejected("invalid_direction");
@@ -604,7 +579,7 @@ public final class VectorStructureService {
         if (hit == null) return PressResult.charging();
         var validation = StructureQueries.validate(level, eye, end, hit);
         if (!validation.succeeded()) {
-            return PressResult.rejected("ray_" + validation.status().name().toLowerCase(java.util.Locale.ROOT));
+            return PressResult.rejected("ray_" + validation.status().name().toLowerCase(Locale.ROOT));
         }
         var current = validation.currentHit().orElseThrow();
         var permitted = level.mayInteract(player, BlockPos.containing(current.worldPoint()));
@@ -759,7 +734,7 @@ public final class VectorStructureService {
                 selection.positions(), player.position(), forward, KineticThrow.PLAYER_CLEARANCE);
         var positions = BlockStructureApi.cropImmediatelyBlocked(
                 level, playerSafeSelection, Direction.UP,
-                position -> org.academy.internal.common.sublevel.SubLevelTerrainBreaker
+                position -> SubLevelTerrainBreaker
                         .canClearObstacle(level, player, position));
         boolean seedUnblocked = positions.contains(seed);
 
@@ -781,7 +756,7 @@ public final class VectorStructureService {
             var fit = KineticLiftSelection.fit(positions, seed, KineticThrow.liftHeight(tier),
                     position -> !level.isInWorldBounds(position) || !level.isLoaded(position)
                             || !level.getBlockState(position).getCollisionShape(level, position).isEmpty()
-                            && !org.academy.internal.common.sublevel.SubLevelTerrainBreaker
+                            && !SubLevelTerrainBreaker
                             .canClearObstacle(level, player, position));
             if (fit.positions().isEmpty()) return new PlanOutcome(null, "insufficient_lift_clearance");
             positions = fit.positions();
@@ -889,7 +864,7 @@ public final class VectorStructureService {
     }
 
     private static KineticLiftProfile liftProfile() {
-        return org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap.KINETIC_LIFT;
+        return SubLevelEnhancementBootstrap.KINETIC_LIFT;
     }
 
     private static StructureMotionState motionState(StructureDynamics.State state) {
@@ -1117,7 +1092,7 @@ public final class VectorStructureService {
                 positions.stream().mapToInt(BlockPos::getY).min().orElseThrow(),
                 positions.stream().mapToInt(BlockPos::getZ).min().orElseThrow());
 
-        var plan = liftProfile().planTarget(net.minecraft.util.Mth.clamp(tier, 0, 2),
+        var plan = liftProfile().planTarget(Mth.clamp(tier, 0, 2),
                 new KineticLiftProfile.SourceBaseline(StructurePose.identity(sourceOrigin),
                         motion.localCenterOfMass()));
         traceLiftProbeBaseline(player, reference, motion, sourceOrigin, plan.sourceWorldCenterOfMass());
@@ -1268,7 +1243,7 @@ public final class VectorStructureService {
         var settings = KineticStructureControl.settings(motion.mass(), held.tier,
                 skill.getEffectiveProficiencyMilestone(player), range);
         var local = motion.localCenterOfMass();
-        var plan = liftProfile().planTarget(net.minecraft.util.Mth.clamp(held.tier, 0, 2),
+        var plan = liftProfile().planTarget(Mth.clamp(held.tier, 0, 2),
                 new KineticLiftProfile.SourceBaseline(motion.pose(), motion.localCenterOfMass()));
         held.liftPlan = plan;
         held.liftStartY = plan.sourceWorldCenterOfMass().y;
@@ -1400,7 +1375,7 @@ public final class VectorStructureService {
         var result = StructureCaptureExtractions.advance(level, player, held.reference);
         var snapshot = result.value().orElse(null);
         if (StructureCaptureExtractions.failed(result)
-                || snapshot != null && snapshot.phase() == org.academy.api.common.structure.upgrade.StructureExtraction.Phase.RELEASED) {
+                || snapshot != null && snapshot.phase() == StructureExtraction.Phase.RELEASED) {
             AcademyCraft.LOGGER.info("Kinetic extraction ended for {}: {}", held.reference, result.detail());
             terminate(player.getUUID());
             return;
@@ -1435,7 +1410,7 @@ public final class VectorStructureService {
     private static boolean settledAtLiftTarget(Session held, StructureMotionState motion) {
         if (held.liftPlan == null) return false;
         var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
-        double tolerance = org.academy.internal.common.sublevel.SubLevelKineticLiftProfile.ACCEPTANCE_TOLERANCE;
+        double tolerance = SubLevelKineticLiftProfile.ACCEPTANCE_TOLERANCE;
 
         return center.distanceToSqr(held.liftTarget) <= tolerance * tolerance
                 && motion.linearVelocity().lengthSqr() <= 0.15 * 0.15
@@ -1651,7 +1626,7 @@ public final class VectorStructureService {
         return (level, position, state, blockEntity) ->
                 level.mayInteract(player, position)
                         && (blockEntity == null && !state.hasBlockEntity()
-                        || org.academy.internal.common.structure.transaction.StructureCellPayload.container(state))
+                        || StructureCellPayload.container(state))
                         && BlockStructureCaptureOptions.CapturePolicy.MOVABLE.canCapture(
                         level, position, state, blockEntity);
     }
@@ -1719,7 +1694,7 @@ public final class VectorStructureService {
     }
 
     private static void broadcastCaptureLift(ServerPlayer player, List<BlockPos> positions) {
-        net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(positions).ifPresent(bounds -> {
+        BoundingBox.encapsulatingPositions(positions).ifPresent(bounds -> {
             double width = bounds.maxX() - bounds.minX() + 1.0;
             double depth = bounds.maxZ() - bounds.minZ() + 1.0;
             var bottomCenter = new Vec3(bounds.minX() + width * 0.5, bounds.minY(), bounds.minZ() + depth * 0.5);
@@ -1832,7 +1807,7 @@ public final class VectorStructureService {
             long column = ((long) position.getX() << 32) ^ Integer.toUnsignedLong(position.getZ());
             columns.computeIfAbsent(column, ignored -> new ArrayList<>()).add(position);
         }
-        var retained = new java.util.LinkedHashSet<BlockPos>();
+        var retained = new LinkedHashSet<BlockPos>();
         for (var position : ordered) {
             if (retained.contains(position)) continue;
             long column = ((long) position.getX() << 32) ^ Integer.toUnsignedLong(position.getZ());

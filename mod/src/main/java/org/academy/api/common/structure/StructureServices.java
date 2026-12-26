@@ -14,8 +14,10 @@ import org.academy.api.common.structure.upgrade.*;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 public record StructureServices(Blocks blocks, Regions regions, World world, Controls controls, Upgrades upgrades) {
@@ -158,11 +160,11 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
 
         StructureBackendStatus status(MinecraftServer server);
 
-        java.util.Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference);
+        Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference);
 
         StructurePresentationStatus presentationStatus(MinecraftServer server, StructureRef reference);
 
-        java.util.List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius);
+        List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius);
 
         Optional<StructureProximity> proximity(ServerLevel host, StructureRef reference, Vec3 point);
 
@@ -184,7 +186,7 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
 
         StructureTeleports.Result teleport(ServerLevel host, Entity actor, StructureTeleports.Request request);
 
-        StructureTeleports.Result teleportBatch(ServerLevel host, Entity actor, java.util.List<StructureTeleports.Request> requests);
+        StructureTeleports.Result teleportBatch(ServerLevel host, Entity actor, List<StructureTeleports.Request> requests);
 
         StructureCaptureResult capture(ServerLevel host, StructureCaptureRequest request);
 
@@ -203,7 +205,7 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
 
         boolean observeKinetic(ServerPlayer actor, StructureRef source, int tier);
 
-        boolean active(net.minecraft.server.MinecraftServer server, StructureRef source);
+        boolean active(MinecraftServer server, StructureRef source);
 
         void cancel(StructureRef reference, UUID controlId);
 
@@ -257,7 +259,7 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
 
         void magnetize(MinecraftServer server, StructureRef reference);
 
-        java.util.OptionalDouble estimateMass(ServerLevel host, StructureCaptureRequest capture);
+        OptionalDouble estimateMass(ServerLevel host, StructureCaptureRequest capture);
 
         boolean current(ServerLevel host, StructureCaptureClearance.Selection selection);
 
@@ -268,9 +270,9 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
                                                        StructureExtraction.CaptureRequest request);
 
         int clearSelectionObstacles(ServerLevel host, Entity actor, StructureCaptureClearance.Selection selection,
-                                    double height, java.util.function.BooleanSupplier active);
+                                    double height, BooleanSupplier active);
 
         StructureOperation.Result<StructureCaptureRequest> applySelection(ServerLevel host, Entity actor,
-                StructureCaptureClearance.Selection selection, java.util.function.BooleanSupplier active);
+                StructureCaptureClearance.Selection selection, BooleanSupplier active);
     }
 }

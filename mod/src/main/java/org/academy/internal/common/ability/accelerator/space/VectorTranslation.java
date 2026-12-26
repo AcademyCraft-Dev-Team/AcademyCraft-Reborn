@@ -11,15 +11,17 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import org.academy.api.server.ability.AbilityActorContext;
-import org.academy.internal.server.ability.HostileTargets;
-import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.PrecisionTranslation;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.spatial.BlockTransferRuntime;
 import org.academy.internal.common.ability.spatial.SingleEntityTransfer;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.server.ability.HostileTargets;
+import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.server.time.VectorTimeRuntime;
 
 import java.util.function.BooleanSupplier;
@@ -49,7 +51,7 @@ final class VectorTranslation {
                              boolean execute) {
         if (source == null) return failure(INVALID_TARGET);
         var actor = context.subject();
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor);
+        var binding = PrecisionTarget.current(actor);
         var level = binding == null ? context.level() : binding.level();
         if (binding != null && !source.equals(BlockPos.containing(binding.origin()))) return failure(INVALID_TARGET);
         var start = Vec3.atCenterOf(source);
@@ -85,7 +87,7 @@ final class VectorTranslation {
     static Translation entity(AbilityActorContext context, LivingEntity target, Vec3 offset, Predicate<Vec3> allowed,
                               boolean execute) {
         var actor = context.subject();
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor);
+        var binding = PrecisionTarget.current(actor);
         var level = binding == null ? context.level() : binding.level();
         boolean self = actor == target;
         if (!self && (!(target instanceof Mob) || target.noPhysics)) return failure(INVALID_TARGET);
@@ -106,7 +108,7 @@ final class VectorTranslation {
                 && target.position().equals(start) && (precision || actor.distanceToSqr(target) <= 24 * 24)
                 && allowed.test(start) && allowed.test(end) && (self || HostileTargets.isHostile(actor, target)
                 || level != context.level() && HostileTargets.isDetectable(actor, target)
-                && !org.academy.internal.server.team.TeamRelations.areAllied(target, actor)),
+                && !TeamRelations.areAllied(target, actor)),
                 self, true, self, self, self);
         var rejection = SingleEntityTransfer.residentRejection(actor, target, destination, admission);
         if (rejection != null) {

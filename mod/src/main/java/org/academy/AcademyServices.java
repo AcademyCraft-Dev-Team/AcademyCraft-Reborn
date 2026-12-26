@@ -24,28 +24,38 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.academy.api.common.ability.AbilityActorState;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.ProgramRuntime;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.*;
-import org.academy.api.server.ability.AbilityResourceAccount;
-import org.academy.api.server.ability.AbilitySubsystem;
-import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.RejectingWind;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.Flight;
+import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.meltdowner.Meltdowner;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
+import org.academy.internal.common.ability.program.AddonProgramCatalogs;
+import org.academy.internal.common.ability.program.AddonProgramRuntime;
+import org.academy.internal.common.ability.teleport.Teleport;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.attribute.BlockLootPlayerContext;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.damage.AbilityHitEffects;
@@ -54,13 +64,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.erosion.ErodedBlocks;
-import org.academy.internal.common.world.damagesource.DamagePenetrationGameTests;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.SpatialStorageUnitItem;
 import org.academy.internal.server.ability.AbilityBlockDrops;
@@ -85,22 +89,19 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.DoublePredicate;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
+import java.util.function.*;
 
 public final class AcademyServices {
-    public static final java.util.function.Supplier<net.neoforged.neoforge.attachment.AttachmentType<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>> ABILITY_ACTOR =
-            () -> org.academy.internal.common.attachment.AttachmentTypes.ABILITY_ACTOR.get();
+    public static final Supplier<AttachmentType<Optional<AbilityActorState>>> ABILITY_ACTOR =
+            () -> AttachmentTypes.ABILITY_ACTOR.get();
 
-    public static final org.academy.api.common.ability.program.ProgramCatalogs PROGRAM_CATALOGS =
-            new org.academy.internal.common.ability.program.AddonProgramCatalogs();
+    public static final ProgramCatalogs PROGRAM_CATALOGS =
+            new AddonProgramCatalogs();
 
-    public static final org.academy.api.common.ability.program.ProgramRuntime PROGRAM_RUNTIME =
-            new org.academy.internal.common.ability.program.AddonProgramRuntime();
+    public static final ProgramRuntime PROGRAM_RUNTIME =
+            new AddonProgramRuntime();
 
     private AcademyServices() {}
 
@@ -141,17 +142,17 @@ public final class AcademyServices {
         }
 
         @Override
-        public void registerRestriction(String skill, Predicate<Abilities.Policy> restriction) {
+        public void registerRestriction(String skill, Predicate<Policy> restriction) {
             ProficiencyPolicy.registerRestriction(skill, restriction::test);
         }
 
         @Override
-        public Abilities.Policy serverPolicy(ServerPlayer player) {
+        public Policy serverPolicy(ServerPlayer player) {
             return ProficiencyPolicy.server(player);
         }
 
         @Override
-        public Abilities.Policy clientPolicy() {
+        public Policy clientPolicy() {
             return ProficiencyPolicy.client();
         }
 
@@ -268,7 +269,7 @@ public final class AcademyServices {
         }
 
         @Override
-        public boolean allowsPvp(@org.jspecify.annotations.Nullable Player attacker, LivingEntity target) {
+        public boolean allowsPvp(@Nullable Player attacker, LivingEntity target) {
             return PvpSetting.protectionReason(attacker, target) == PvpSetting.ProtectionReason.NONE;
         }
 
@@ -569,13 +570,13 @@ public final class AcademyServices {
         }
 
         @Override
-        public List<org.academy.api.common.ability.AbilityFactorProfile> builtinProfiles() {
+        public List<AbilityFactorProfile> builtinProfiles() {
             return List.of(
-                    new org.academy.internal.common.ability.accelerator.Accelerator().getDevelopmentProfile().orElseThrow(),
-                    new org.academy.internal.common.ability.electromaster.Electromaster().getDevelopmentProfile().orElseThrow(),
-                    new org.academy.internal.common.ability.teleport.Teleport().getDevelopmentProfile().orElseThrow(),
-                    new org.academy.internal.common.ability.meltdowner.Meltdowner().getDevelopmentProfile().orElseThrow(),
-                    new org.academy.internal.common.ability.aeromanip.Aeromanip().getDevelopmentProfile().orElseThrow());
+                    new Accelerator().getDevelopmentProfile().orElseThrow(),
+                    new Electromaster().getDevelopmentProfile().orElseThrow(),
+                    new Teleport().getDevelopmentProfile().orElseThrow(),
+                    new Meltdowner().getDevelopmentProfile().orElseThrow(),
+                    new Aeromanip().getDevelopmentProfile().orElseThrow());
         }
 
         @Override

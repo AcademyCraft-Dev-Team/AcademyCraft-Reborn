@@ -1,16 +1,18 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.neoforgespi.transformation.BytecodeProvider;
 import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.neoforgespi.transformation.BytecodeProvider;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class MixinInjectorMetadata {
@@ -23,10 +25,10 @@ final class MixinInjectorMetadata {
     MixinInjectorMetadata() { this(MixinInjectorMetadata::readSource); }
     MixinInjectorMetadata(BytecodeProvider bytecode) { this.bytecode = bytecode; }
 
-    static java.util.Optional<String> mergedSource(MethodNode method) {
+    static Optional<String> mergedSource(MethodNode method) {
         var annotation = annotation(method.visibleAnnotations, MERGED);
         if (annotation == null) annotation = annotation(method.invisibleAnnotations, MERGED);
-        return java.util.Optional.ofNullable(string(annotation, "mixin"));
+        return Optional.ofNullable(string(annotation, "mixin"));
     }
 
     private static byte[] readSource(String name) throws ClassNotFoundException {
@@ -39,7 +41,7 @@ final class MixinInjectorMetadata {
                 if (stream == null) throw new ClassNotFoundException(name);
                 return stream.readAllBytes();
             }
-        } catch (java.io.IOException | RuntimeException unavailable) {
+        } catch (IOException | RuntimeException unavailable) {
             throw new ClassNotFoundException(name, unavailable);
         }
     }

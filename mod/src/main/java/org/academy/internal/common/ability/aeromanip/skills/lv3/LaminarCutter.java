@@ -2,7 +2,9 @@ package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -10,11 +12,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -31,50 +33,49 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.SkillTuning;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
-import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
-import org.academy.internal.common.damage.AbilityHitEffects;
+import org.academy.api.common.ability.*;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.common.util.LevelUtil;
-import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.ability.AbilityBlockDrops;
 import org.academy.api.common.structure.upgrade.StructureCutDamage;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureOperation;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
+import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeContext;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
+import org.academy.internal.common.ability.aeromanip.skills.lv2.PneumaticGrasp;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
-import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
-import org.academy.internal.common.ability.aeromanip.skills.lv2.PneumaticGrasp;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.damage.AbilityHitEffects;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
+import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.ability.AbilityBlockDrops;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -82,7 +83,6 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -159,8 +159,8 @@ public final class LaminarCutter extends Skill {
             if (!AbilitySystemClient.canUseSkill(Skills.LAMINAR_CUTTER.get())) return;
             CONFIG.downgrade = !CONFIG.downgrade;
             AcademyCraftClient.Config.INSTANCE.save();
-            var player = net.minecraft.client.Minecraft.getInstance().player;
-            if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
+            var player = Minecraft.getInstance().player;
+            if (player != null) player.sendOverlayMessage(Component.translatable(
                     CONFIG.downgrade ? "message.academy.aeromanip.downgrade_enabled"
                             : "message.academy.aeromanip.downgrade_disabled"));
         }
@@ -363,7 +363,7 @@ public final class LaminarCutter extends Skill {
                 var skill = Skills.LAMINAR_CUTTER.get();
                 var system = AbilitySystemServer.getSystem(player);
                 var uuid = player.getUUID();
-                var air = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService();
+                var air = Aeromanip.resourceService();
                 var own = system.getPlayerCurrMP(uuid);
                 var availableAir = air.getCurrent(player);
                 var availableCp = system.getPlayerAvailableCP(uuid);
@@ -461,7 +461,7 @@ public final class LaminarCutter extends Skill {
             var normalizedDirection = direction.normalize();
             if (projection != null && (!projection.validOrigin(player) || !projection.origin().equals(origin)
                     || maximumRange <= 0 || !ProgramProjection.loadedArea(projection.level(),
-                    new net.minecraft.world.phys.AABB(origin, origin.add(normalizedDirection.scale(maximumRange)))
+                    new AABB(origin, origin.add(normalizedDirection.scale(maximumRange)))
                             .inflate(bladeHalfWidth(tier) + 1)))) return false;
             var tierCp = baseCpCost(tier);
             var tierAir = baseAirCost(tier);
@@ -486,7 +486,7 @@ public final class LaminarCutter extends Skill {
                 Vec3 direction,
                 float maximumRange,
                 float damageScale,
-                Skill.SkillContext context,
+                SkillContext context,
                 AeromanipChargeTier tier,
                 @Nullable Vec3 bladePlaneDirection, @Nullable ProgramProjection projection
         ) {
@@ -691,11 +691,11 @@ public final class LaminarCutter extends Skill {
                             (state, view, pos) -> canCutBlock(miningLevel, state, view, pos),
                             StructureDamage.DropPolicy.EXISTING_SKILL_RULES, false,
                             (world, pos, state, blockEntity, breaker) -> {
-                                Block.dropResources(state, world, pos, blockEntity, breaker, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
+                                Block.dropResources(state, world, pos, blockEntity, breaker, AbilityBlockDrops.miningTool(state));
                                 return true;
                             });
             if (projection == null) StructureDamages.service().cut(actor, cut);
-            else org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage
+            else LiveStructureDamage
                     .projectedCut(StructureDamages.service(), actor, cut, projection);
         }
 

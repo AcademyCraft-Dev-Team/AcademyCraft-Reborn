@@ -2,18 +2,15 @@ package org.academy.internal.common.world.damagesource;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.registries.Registries;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.AcademyCraft;
-import org.academy.api.common.damage.DamageSettlement;
-import org.academy.api.common.damage.AsphyxiationDamageSource;
-import org.academy.api.common.damage.LawDetonationDamageSource;
-import org.academy.api.common.damage.TrueHealthDamageSource;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.damage.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
@@ -81,8 +78,8 @@ public final class DamageTypes {
         }
 
         @Override
-        public boolean is(net.minecraft.tags.TagKey<DamageType> tag) {
-            return tag == net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR || super.is(tag);
+        public boolean is(TagKey<DamageType> tag) {
+            return tag == DamageTypeTags.BYPASSES_ARMOR || super.is(tag);
         }
     }
 

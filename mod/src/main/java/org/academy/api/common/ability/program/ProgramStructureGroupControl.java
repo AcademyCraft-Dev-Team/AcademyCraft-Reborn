@@ -1,5 +1,6 @@
 package org.academy.api.common.ability.program;
 
+import org.academy.api.common.structure.StructureRef;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -26,7 +27,7 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
         if (targets.size() > 128) throw new IllegalArgumentException("group_input_budget");
         var values = List.copyOf(new LinkedHashSet<>(targets));
         if (values.size() > MAX_MEMBERS) throw new IllegalArgumentException("group_member_budget");
-        var identities = new HashMap<org.academy.api.common.structure.StructureRef, UUID>();
+        var identities = new HashMap<StructureRef, UUID>();
         for (var value : values) {
             var previous = identities.put(value.reference(), value.runtimeId());
             if (previous != null && !previous.equals(value.runtimeId())) throw new IllegalArgumentException("group_conflicting_epochs");

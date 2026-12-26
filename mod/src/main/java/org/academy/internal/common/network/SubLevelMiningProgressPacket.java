@@ -1,11 +1,13 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.structure.StructureInteractionController;
+import org.academy.internal.client.sublevel.SubLevelMiningClient;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.misaka.MisakaNetworkClient;
@@ -117,8 +119,8 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
 
     public static final class Client {
         @SubscribePacket public static void handle(SubLevelMiningProgressPacket packet) {
-            net.minecraft.client.Minecraft.getInstance().execute(
-                    () -> org.academy.internal.client.sublevel.SubLevelMiningClient.accept(packet));
+            Minecraft.getInstance().execute(
+                    () -> SubLevelMiningClient.accept(packet));
         }
     }
 }

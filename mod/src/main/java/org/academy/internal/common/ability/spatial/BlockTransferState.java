@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -151,13 +152,13 @@ public final class BlockTransferState {
 
     private static void writePrepared(ServerLevel level, BlockPos position, PreparedWrite prepared,
                                        int flags) {
-        org.academy.internal.common.ability.spatial.PayloadIsolation.write(level, position,
+        PayloadIsolation.write(level, position,
                 () -> writePermitted(level, position, prepared, flags));
     }
 
     private static void writePermitted(ServerLevel level, BlockPos position, PreparedWrite prepared, int flags) {
         var old = level.getBlockEntity(position);
-        if (old instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity container) {
+        if (old instanceof RandomizableContainerBlockEntity container) {
             container.setLootTable(null);
             container.clearContent();
         }

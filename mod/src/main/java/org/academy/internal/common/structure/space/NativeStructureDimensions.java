@@ -16,6 +16,7 @@ import org.academy.AcademyCraft;
 
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 @EventBusSubscriber
 public final class NativeStructureDimensions {
@@ -29,8 +30,8 @@ public final class NativeStructureDimensions {
 
     public static final ResourceKey<Level> PLOT_KEY = ResourceKey.create(Registries.DIMENSION,
             AcademyCraft.academy("sublevel_plots"));
-    private static final List<ResourceKey<Level>> STORAGE_KEYS = java.util.stream.Stream.concat(
-            SLOT_KEYS.stream(), java.util.stream.Stream.of(PLOT_KEY)).toList();
+    private static final List<ResourceKey<Level>> STORAGE_KEYS = Stream.concat(
+            SLOT_KEYS.stream(), Stream.of(PLOT_KEY)).toList();
 
     private NativeStructureDimensions() {
     }

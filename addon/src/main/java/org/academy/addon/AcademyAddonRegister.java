@@ -16,7 +16,9 @@ import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv4.PainSuppression;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
 import org.academy.addon.registry.*;
+import org.academy.addon.server.ability.DarkmatterBlockViews;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.ServerAddonHooks;
@@ -32,16 +34,16 @@ public final class AcademyAddonRegister {
     }
 
     static void register(IEventBus bus) {
-        org.academy.addon.registry.AddonAbilityProfiles.register();
+        AddonAbilityProfiles.register();
         ABILITIES.registerRestriction(
-                org.academy.addon.registry.AddonSkillNames.MENTAL_TAKEOVER,
+                AddonSkillNames.MENTAL_TAKEOVER,
                 policy -> !policy.allowMentalTakeoverExtendedControls());
         AddonSoundEvents.SOUND_EVENTS.register(bus);
         ServerAddonHooks.registerTemporalProtection((level, pos) ->
-                org.academy.addon.common.world.level.block.entity.RealShapingOrigins.get(level, pos) != null);
+                RealShapingOrigins.get(level, pos) != null);
         ServerAddonHooks.registerChunkObserver(
-                org.academy.addon.server.ability.DarkmatterBlockViews::sendChunk,
-                org.academy.addon.server.ability.DarkmatterBlockViews::forObserver);
+                DarkmatterBlockViews::sendChunk,
+                DarkmatterBlockViews::forObserver);
         AddonBlocks.BLOCKS.register(bus);
         AddonItemDataComponents.DATA_COMPONENTS.register(bus);
         AddonItems.ITEMS.register(bus);

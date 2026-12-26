@@ -2,16 +2,21 @@ package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.damage.DamageRuleExtensions;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.damagesource.AcademyDamageRules;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(CommonHooks.class)
@@ -33,15 +38,15 @@ public abstract class MixinCommonHooksDamageComposition {
 
     @WrapMethod(method = "onLivingDamagePost")
     private static void academy$completed(LivingEntity entity, DamageContainer container, Operation<Void> original) {
-        org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, container.getSource());
-        if (org.academy.api.server.damage.HealthDamageObservations.deferDamageCompletion(entity, container, false)) return;
-        org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.afterOrdinaryDamage(entity);
+        HealthDamageObservations.commitIntendedDamage(entity, container.getSource());
+        if (HealthDamageObservations.deferDamageCompletion(entity, container, false)) return;
+        TrueHealthOffsetRuntime.afterOrdinaryDamage(entity);
         DamageRuleExtensions.fireAfterDamage(entity, container);
         CategoryDamageRuntime.completed(entity, container);
         try {
             original.call(entity, container);
         } catch (RuntimeException error) {
-            org.academy.AcademyCraft.LOGGER.warn("Completed damage listener failed for {}", entity.getUUID(), error);
+            AcademyCraft.LOGGER.warn("Completed damage listener failed for {}", entity.getUUID(), error);
         }
     }
 
@@ -55,10 +60,10 @@ public abstract class MixinCommonHooksDamageComposition {
         float intended = container.getNewDamage();
         float damage = DamageTypes.isAcademyDamage(container.getSource()) || container.getSource() instanceof SkillDamageSource
                 ? AcademyDamageRules.pre(entity, container) : original.call(entity, container);
-        org.academy.api.server.damage.HealthDamageObservations.resolveIntendedDamage(entity, container.getSource(),
+        HealthDamageObservations.resolveIntendedDamage(entity, container.getSource(),
                 damage > 0 ? damage : intended, DamageTypes.bypassesAbsorption(container.getSource()));
-        if (entity instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity sister) {
-            org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
+        if (entity instanceof MisakaSisterEntity sister) {
+            MisakaVitalState.maintain(sister);
         }
         return damage;
     }

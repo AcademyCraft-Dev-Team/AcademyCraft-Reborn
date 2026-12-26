@@ -1,35 +1,32 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.VectorWingActions;
-import org.academy.api.server.ability.VectorWingActions.*;
-import org.academy.api.server.ability.*;
-
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.vector.WingBladeGeometry;
-import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.damage.AbilityDamageService;
-import org.academy.internal.server.team.TeamRelations;
 import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.*;
+import org.academy.api.server.ability.VectorWingActions.BladeSegment;
+import org.academy.api.server.ability.VectorWingActions.Provider;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.DamageTypes;
-
-import java.util.HashSet;
-import java.util.ArrayList;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
+import org.academy.internal.server.damage.AbilityDamageService;
+import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
-public final class VectorWingActionsBinding implements VectorWingActions.Provider {
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+public final class VectorWingActionsBinding implements Provider {
 
     public VectorWingActionsBinding() {}
 
@@ -133,7 +130,7 @@ public final class VectorWingActionsBinding implements VectorWingActions.Provide
                 });
                 subject.resetFallDistance();
                 var end = subject.position();
-                if (subject instanceof net.minecraft.server.level.ServerPlayer player) {
+                if (subject instanceof ServerPlayer player) {
                     EntityMotionGuard.runWithMotionSource(player, () -> player.connection.teleport(
                             end.x, end.y, end.z, player.getYRot(), player.getXRot()));
                 }
@@ -202,7 +199,7 @@ public final class VectorWingActionsBinding implements VectorWingActions.Provide
         }
     }
 
-    private static boolean valid(AbilityActorContext actor, net.minecraft.server.level.ServerLevel level) {
+    private static boolean valid(AbilityActorContext actor, ServerLevel level) {
         return actor.subject().isAlive() && !actor.subject().isRemoved() && actor.subject().level() == level;
     }
 

@@ -3,10 +3,7 @@ package org.academy.api.common.physics;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public interface PhysicsProvider {
     Descriptor descriptor();
@@ -248,7 +245,7 @@ public interface PhysicsProvider {
                     || objects.stream().anyMatch(object -> !sameWorld(first, object.reference()))) {
                 throw new IllegalArgumentException("Mixed create worlds");
             }
-            var ids = new java.util.HashSet<UUID>();
+            var ids = new HashSet<UUID>();
             for (var object : objects) {
                 if (!ids.add(object.reference().objectId())) throw new IllegalArgumentException("Duplicate object identity");
             }
@@ -364,7 +361,7 @@ public interface PhysicsProvider {
             Objects.requireNonNull(operationId, "operationId");
             admitted = Set.copyOf(admitted);
             paused = Set.copyOf(paused);
-            if (revision < 1 || !java.util.Collections.disjoint(admitted, paused)
+            if (revision < 1 || !Collections.disjoint(admitted, paused)
                     || admitted.stream().anyMatch(ref -> ref.worldEpoch() != epoch)
                     || paused.stream().anyMatch(ref -> ref.worldEpoch() != epoch)) {
                 throw new IllegalArgumentException("Invalid coverage receipt");

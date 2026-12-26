@@ -6,7 +6,6 @@ import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntitySectionStorage;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;

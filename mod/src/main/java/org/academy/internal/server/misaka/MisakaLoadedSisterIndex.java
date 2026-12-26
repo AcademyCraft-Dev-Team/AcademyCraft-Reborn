@@ -3,17 +3,11 @@ package org.academy.internal.server.misaka;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.util.WeakIdentityMap;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class MisakaLoadedSisterIndex {
@@ -118,7 +112,7 @@ public final class MisakaLoadedSisterIndex {
 
     public static Collection<MisakaSisterEntity> all() {
         var snapshot = new ArrayList<MisakaSisterEntity>();
-        var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        var seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (var entry : BY_MISAKA_UUID.entrySet()) {
             var sister = entry.getValue();
             if (!isUsable(sister) || !entry.getKey().equals(sister.getMisakaUuid())) {

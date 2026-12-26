@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.aeromanip;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -8,10 +9,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AreaQueryService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
+
 import java.util.*;
 
 @EventBusSubscriber
@@ -44,7 +45,7 @@ public final class FlowSenseRuntime {
     private record Sent(FlowSensePacket.Sample sample, long tick) { }
     private static final class Observation implements AreaQueryService.Effect {
         final ServerPlayer owner;
-        final net.minecraft.server.level.ServerLevel dimension;
+        final ServerLevel dimension;
         final long session = ++nextSession;
         final AreaQueryService.Session query;
         final Int2ObjectOpenHashMap<Sent> sent = new Int2ObjectOpenHashMap<>();

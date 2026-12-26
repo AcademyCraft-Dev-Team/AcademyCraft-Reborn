@@ -1,6 +1,8 @@
 package org.academy.addon.server.ability.darkmatter;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -9,11 +11,16 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import org.academy.AcademyCraft;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.darkmatter.DarkmatterLiquid;
@@ -22,7 +29,9 @@ import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
 import org.academy.addon.registry.AddonBlocks;
 import org.academy.addon.registry.AddonSkills;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.ProgramBlockEvent;
+import org.academy.api.common.ability.program.ProgramRuntime.Projection;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -66,12 +75,12 @@ public final class DarkmatterBlocks {
                 || !skill.isEnabled(caster) || !level.hasChunkAt(origin)
                 || (projection != null ? !projection.requireBlock(caster).equals(origin)
                         || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
-                        : precision ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(caster)
+                        : precision ? (ProgramSpacePolicy.canProject(caster)
                                 ? PROGRAM_RUNTIME.loaded(level, origin) == null
                                         || !level.mayInteract(caster, origin)
                                         || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
                                 : !PROGRAM_RUNTIME.action(caster,
-                                        org.academy.AcademyCraft.academy("darkmatter")).permitsStep(center, target.position()))
+                                        AcademyCraft.academy("darkmatter")).permitsStep(center, target.position()))
                         : caster.distanceToSqr(center) > 24 * 24)
                 || displacement.lengthSqr() < 1.0e-6 || displacement.lengthSqr() > 9
                 || !(level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block)
@@ -151,7 +160,7 @@ public final class DarkmatterBlocks {
                 && owner.mayInteract(level, pos) && level.mayInteract(owner, pos)
                 && level.getBlockState(pos).isAir() && validProfile(profile)
                 && level.isUnobstructed(AddonBlocks.DARKMATTER_BLOCK.get().defaultBlockState(), pos,
-                net.minecraft.world.phys.shapes.CollisionContext.empty());
+                CollisionContext.empty());
     }
 
     public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
@@ -159,13 +168,13 @@ public final class DarkmatterBlocks {
     }
 
     public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
-                                java.util.function.BooleanSupplier settle) {
+                                BooleanSupplier settle) {
         return place(owner.level(), owner, pos, profile, settle);
     }
 
     public static boolean place(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
                                 BooleanSupplier settle) {
-        if (profile.behavior().realShaping()) return RealShaping.placeAt(level, owner, pos, net.minecraft.core.Direction.UP, profile, settle);
+        if (profile.behavior().realShaping()) return RealShaping.placeAt(level, owner, pos, Direction.UP, profile, settle);
         if (!canPlace(level, owner, pos, profile)
                 || COMBAT.deniesBlockDestruction(level)) return false;
         var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
@@ -216,10 +225,10 @@ public final class DarkmatterBlocks {
                 || !level.mayInteract(caster, pos) || !caster.mayInteract(level, pos)) return;
         var snapshot = new Event(level.dimension().identifier(), pos.immutable(), behavior.range(), trigger,
                 actor == null ? null : actor.getUUID(), hit == null ? null : hit.getUUID(), endpoint);
-        behavior.packageName().ifPresent(name -> PROGRAM_RUNTIME.executeBlockEvent(caster, org.academy.AcademyCraft.academy("darkmatter"), name, snapshot));
+        behavior.packageName().ifPresent(name -> PROGRAM_RUNTIME.executeBlockEvent(caster, AcademyCraft.academy("darkmatter"), name, snapshot));
         if (behavior.effect() != DarkmatterBlockBehavior.Effect.NONE && caster.mayBuild()
                 && AddonSkills.DARKMATTER_SHAPING.get().isEnabled(caster)
-                && PROGRAM_RUNTIME.admitBlockEffect(caster, org.academy.AcademyCraft.academy("darkmatter"), level.getGameTime())) {
+                && PROGRAM_RUNTIME.admitBlockEffect(caster, AcademyCraft.academy("darkmatter"), level.getGameTime())) {
             applyEffect(level, caster, pos, endpoint, behavior);
         }
     }
@@ -249,9 +258,9 @@ public final class DarkmatterBlocks {
             }
             case DRIPSTONE, ANVIL -> {
                 var state = effect == DarkmatterBlockBehavior.Effect.ANVIL
-                        ? net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState()
-                        : net.minecraft.world.level.block.Blocks.POINTED_DRIPSTONE.defaultBlockState()
-                        .setValue(net.minecraft.world.level.block.PointedDripstoneBlock.TIP_DIRECTION, net.minecraft.core.Direction.DOWN);
+                        ? Blocks.ANVIL.defaultBlockState()
+                        : Blocks.POINTED_DRIPSTONE.defaultBlockState()
+                        .setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN);
                 if (!payEffect(owner, endpoint, behavior.funding(), 3)) return;
                 var entity = FallingBlockEntity.fall(level, position, state);
                 entity.dropItem = false;
@@ -267,7 +276,7 @@ public final class DarkmatterBlocks {
     private static boolean payEffect(ServerPlayer caster, @Nullable UUID endpoint,
                                      DarkmatterBlockBehavior.Funding funding, float matter) {
         var skill = AddonSkills.DARKMATTER_SHAPING.get();
-        var resources = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
+        var resources = Darkmatter.resourceService();
         if (funding == DarkmatterBlockBehavior.Funding.CASTER) {
             return resources.consume(caster, matter, skill, skill.getIterationTicks(caster));
         }
@@ -276,9 +285,9 @@ public final class DarkmatterBlocks {
                         && resources.consume(caster, (float) missing.mp(), skill, skill.getIterationTicks(caster)));
     }
 
-    public record Event(net.minecraft.resources.Identifier dimension, BlockPos position, int range,
+    public record Event(Identifier dimension, BlockPos position, int range,
                         DarkmatterBlockBehavior.Trigger trigger, @Nullable UUID actor, @Nullable UUID hit,
-                        @Nullable UUID endpoint) implements org.academy.api.common.ability.program.ProgramBlockEvent {
+                        @Nullable UUID endpoint) implements ProgramBlockEvent {
         public boolean contains(Entity entity) {
             return entity.level().dimension().identifier().equals(dimension)
                     && position.closerToCenterThan(entity.position(), range + 1.0e-6);

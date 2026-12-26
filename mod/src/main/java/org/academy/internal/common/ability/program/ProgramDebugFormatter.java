@@ -2,10 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.*;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -31,7 +28,7 @@ public final class ProgramDebugFormatter {
     }
 
     public static String formatValue(Object value) {
-        if (value instanceof org.academy.api.common.ability.program.ProgramStructureReference structure) {
+        if (value instanceof ProgramStructureReference structure) {
             return structure.reference().backend() + " [" + structure.reference().id()
                     + ", " + structure.reference().dimension() + ", runtime=" + structure.runtimeId() + "]";
         }

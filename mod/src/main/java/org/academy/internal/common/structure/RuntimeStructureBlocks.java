@@ -5,12 +5,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.upgrade.*;
+import org.academy.api.common.structure.*;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
-import org.academy.api.common.structure.*;
 
 public final class RuntimeStructureBlocks implements StructureServices.Blocks {
     @Override

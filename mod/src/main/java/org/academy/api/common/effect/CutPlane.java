@@ -1,6 +1,8 @@
 package org.academy.api.common.effect;
 
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.Objects;
 
@@ -20,10 +22,10 @@ public record CutPlane(Vec3 point, Vec3 normal) {
         double lengthSquared = forward.lengthSqr();
         var direction = lengthSquared >= 1.0e-8 && Double.isFinite(lengthSquared) ? forward.normalize()
                 : new Vec3(forward.x / max, forward.y / max, forward.z / max).normalize();
-        var rotation = new org.joml.Quaternionf().rotationTo(0, 0, 1,
+        var rotation = new Quaternionf().rotationTo(0, 0, 1,
                 (float) direction.x, (float) direction.y, (float) direction.z);
         if (rollRadians != 0.0f) rotation.rotateZ(rollRadians);
-        var up = rotation.transform(new org.joml.Vector3f(0, 1, 0));
+        var up = rotation.transform(new Vector3f(0, 1, 0));
         return new CutPlane(point, new Vec3(up.x, up.y, up.z));
     }
 

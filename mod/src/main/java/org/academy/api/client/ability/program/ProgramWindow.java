@@ -2,8 +2,8 @@ package org.academy.api.client.ability.program;
 
 import net.minecraft.network.chat.Component;
 import org.academy.api.client.gui.screen.UiScreen;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramCatalogs.*;
+import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramExecutionFeedbackType;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 
 public abstract class ProgramWindow extends UiScreen {

@@ -87,7 +87,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
 
     @Override
     public void submit(
-            ImagPhaseDowsingRodRenderState renderState,
+            @Nullable ImagPhaseDowsingRodRenderState renderState,
             PoseStack poseStack,
             SubmitNodeCollector collector,
             int packedLight,
@@ -95,6 +95,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
             boolean hasFoil,
             int outlineColor
     ) {
+        if (renderState == null) renderState = new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI);
         poseStack.pushPose();
         applyModelTransform(renderState.displayContext(), poseStack);
         collector.submitModel(

@@ -2,9 +2,10 @@ package org.academy.api.server.ability;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import org.academy.AcademyServices;
 import org.academy.api.common.ability.WingControlIntent;
 import org.academy.api.common.ability.WingFlightMotion;
-import org.academy.AcademyServices;
 
 import java.util.Objects;
 
@@ -52,7 +53,7 @@ public final class WingFlightService {
             var subject = actor.subject();
             if (stopped || !subject.isAlive() || subject.isRemoved() || subject.level() != level
                     || subject.isSpectator() || subject.isPassenger()
-                    || subject instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected()) {
+                    || subject instanceof ServerPlayer player && player.hasDisconnected()) {
                 stop();
                 return false;
             }

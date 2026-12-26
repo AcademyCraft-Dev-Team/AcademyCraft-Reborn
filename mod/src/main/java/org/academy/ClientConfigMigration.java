@@ -1,9 +1,6 @@
 package org.academy;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.*;
 import org.jspecify.annotations.Nullable;
 
 import static com.mojang.blaze3d.platform.InputConstants.*;
@@ -33,7 +30,7 @@ final class ClientConfigMigration {
                         var defaults = JsonParser.parseString(fingerprint.getAsString());
                         if (!defaults.isJsonArray()) continue;
                         defaults.getAsJsonArray().forEach(ClientConfigMigration::migrateBinding);
-                        migration.setValue(new com.google.gson.JsonPrimitive(defaults.toString()));
+                        migration.setValue(new JsonPrimitive(defaults.toString()));
                     } catch (JsonSyntaxException ignored) {
                         continue;
                     }
@@ -103,7 +100,7 @@ final class ClientConfigMigration {
         if (!mouse && !type.getAsString().equals("KEYBOARD")) return;
         var modifiers = binding.get("modifiers");
         if (isInteger(modifiers) && modifiers.getAsInt() > 63) return;
-        var converted = new com.google.gson.JsonArray();
+        var converted = new JsonArray();
         for (var key : keys.getAsJsonArray()) {
             if (!isInteger(key)) return;
             int code = key.getAsInt();

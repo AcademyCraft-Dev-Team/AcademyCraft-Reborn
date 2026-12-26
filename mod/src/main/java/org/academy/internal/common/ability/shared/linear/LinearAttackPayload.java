@@ -10,11 +10,12 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 public final class LinearAttackPayload {
     private final boolean preferPassengers;
-    private final java.util.function.BiConsumer<LivingEntity, LinearSegment> segmentHitEffect;
+    private final BiConsumer<LivingEntity, LinearSegment> segmentHitEffect;
     private final LivingEntity attacker;
     private final Skill skill;
     private final DamageSource outgoingDamageSource;
@@ -162,14 +163,14 @@ public final class LinearAttackPayload {
         }
 
         private boolean preferPassengers;
-        private java.util.function.BiConsumer<LivingEntity, LinearSegment> segmentHitEffect = (target, segment) -> {};
+        private BiConsumer<LivingEntity, LinearSegment> segmentHitEffect = (target, segment) -> {};
 
         public Builder preferPassengers(boolean preferPassengers) {
             this.preferPassengers = preferPassengers;
             return this;
         }
 
-        public Builder onSegmentHurt(java.util.function.BiConsumer<LivingEntity, LinearSegment> effect) {
+        public Builder onSegmentHurt(BiConsumer<LivingEntity, LinearSegment> effect) {
             segmentHitEffect = Objects.requireNonNull(effect);
             return this;
         }

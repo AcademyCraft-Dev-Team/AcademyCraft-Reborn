@@ -1,17 +1,6 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramStructureControl;
-import org.academy.api.common.ability.program.ProgramStructureOperationResult;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -19,9 +8,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
-        org.academy.api.common.ability.program.ProgramStructureOrientationRuntime,
-        org.academy.api.common.ability.program.ProgramStructureGroupRuntime,
-        org.academy.api.common.ability.program.ProgramStructureControlRuntime {
+        ProgramStructureOrientationRuntime,
+        ProgramStructureGroupRuntime,
+        ProgramStructureControlRuntime {
     Object caster();
 
     Optional<Object> lookTarget();
@@ -48,7 +37,7 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
         return wingDash();
     }
 
-    default ProgramActionTransaction.ProgramAction guardEntities(org.academy.api.common.ability.program.ProgramFactor.Collection targets) {
+    default ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets) {
         throw new UnsupportedOperationException("White-wing guard is unavailable in this runtime");
     }
 

@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -79,7 +80,7 @@ public final class ExtractionPlanBuilder {
         };
     }
 
-    private static List<BlockPos> blockedCell(ExtractionPlanner.@org.jspecify.annotations.Nullable Blockage blockage) {
+    private static List<BlockPos> blockedCell(ExtractionPlanner.@Nullable Blockage blockage) {
         if (blockage == null) return List.of();
         var point = blockage.pathOrigin();
         if (!Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)

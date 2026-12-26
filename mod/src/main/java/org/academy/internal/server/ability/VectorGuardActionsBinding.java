@@ -1,25 +1,21 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.VectorGuardActions;
-import org.academy.api.server.ability.VectorGuardActions.*;
-import org.academy.api.server.ability.*;
-
-import org.academy.internal.server.ability.AbilitySystemServer;
-
-import org.academy.internal.server.ability.HostileProjectiles;
-import org.academy.internal.server.ability.VectorDefenseProtection;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.server.ability.*;
+import org.academy.api.server.ability.VectorGuardActions.GuardImpact;
+import org.academy.api.server.ability.VectorGuardActions.Protection;
+import org.academy.api.server.ability.VectorGuardActions.Provider;
+import org.academy.api.server.ability.VectorGuardActions.Resolution;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.vector.VectorOperationAuthority;
 import org.academy.api.server.ability.vector.VectorOperationRequest;
 import org.academy.api.server.ability.vector.VectorOperationService;
-import org.academy.internal.server.damage.HealthLossGuards;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
@@ -28,23 +24,17 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.VectorP
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.program.CheckedProgramTarget;
+import org.academy.internal.server.damage.HealthLossGuards;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-public final class VectorGuardActionsBinding implements VectorGuardActions.Provider {
+public final class VectorGuardActionsBinding implements Provider {
 
     private static final double INTERCEPTION_RADIUS = 1.5;
     private static final Map<LivingEntity, List<Guard>> PROTECTED = new IdentityHashMap<>();
@@ -187,7 +177,7 @@ public final class VectorGuardActionsBinding implements VectorGuardActions.Provi
         private final VectorOperationAuthority authority;
         private final Consumer<GuardImpact> impacts;
         private final Identifier source;
-        private final Set<LivingEntity> subjects = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        private final Set<LivingEntity> subjects = Collections.newSetFromMap(new IdentityHashMap<>());
         private Coverage coverage;
         private long deflectionTick = Long.MIN_VALUE;
         private int deflections;
@@ -302,7 +292,7 @@ public final class VectorGuardActionsBinding implements VectorGuardActions.Provi
             var system = AbilitySystemServer.getSystem(player);
             var budgeted = VectorDefenseCpBudget.limitBaseCost(player, channel, baseCost);
             var proficiency = skill.adjustProficiencyCost(player,
-                    org.academy.api.common.ability.SkillProficiencyProfile.CostKind.CONTINUOUS, budgeted);
+                    SkillProficiencyProfile.CostKind.CONTINUOUS, budgeted);
             var tuned = proficiency * SkillTuning.costMultiplier(player, skill);
             return Math.max(0, OutputControl.adjustCpCost(system, player.getUUID(), skill, tuned)
                     * system.getPlayerCalculationIntensity(player.getUUID()));
@@ -324,7 +314,7 @@ public final class VectorGuardActionsBinding implements VectorGuardActions.Provi
             var request = VectorOperationRequest.redirect(velocity.normalize().scale(-Math.min(128, speed)), 32);
             var observation = VectorOperationService.observe(projectile);
             var guard = coverage.bindings().get(target);
-            var binding = guard == null ? null : org.academy.internal.common.ability.program.CheckedProgramTarget.guardShot(guard, projectile);
+            var binding = guard == null ? null : CheckedProgramTarget.guardShot(guard, projectile);
             var preparation = binding == null ? VectorOperationService.prepare(actor, authority, observation.handle(), request)
                     : binding.within(() -> VectorOperationService.prepare(actor, authority, observation.handle(), request));
             if (!preparation.prepared() || preparation.plan().isEmpty()) return false;

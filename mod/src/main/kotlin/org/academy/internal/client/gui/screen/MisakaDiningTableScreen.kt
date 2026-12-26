@@ -24,30 +24,30 @@ class MisakaDiningTableScreen(
     private var lastCount = -1
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
-        invPage.addChild("title", label(title.string, 8f, 8f, 104f, 8f))
-        invPage.addChild("range", label(
+        pageInv.addChild("title", label(title.string, 8f, 8f, 104f, 8f))
+        pageInv.addChild("range", label(
             Component.translatable("gui.academy.misaka_dining_table.range").string,
             114f, 8f, 54f, 6f, Gravity.CENTER_RIGHT
         ).apply { alpha = 0.8f })
-        invPage.addChild("rule", FillWidget(0x99FFFFFF.toInt()).apply {
+        pageInv.addChild("rule", FillWidget(0x99FFFFFF.toInt()).apply {
             layoutParams = at(8f, 24f, 160f, 1f)
         })
-        invPage.addChild("meal", label(Component.translatable("item.academy.misaka_tower").string, 8f, 30f, 86f, 7f))
+        pageInv.addChild("meal", label(Component.translatable("item.academy.misaka_tower").string, 8f, 30f, 86f, 7f))
         stock = label("", 94f, 30f, 74f, 7f, Gravity.CENTER_RIGHT)
-        invPage.addChild("stock", stock)
+        pageInv.addChild("stock", stock)
         for (index in 0 until MisakaDiningTableMenu.FOOD_SLOTS) {
             val slot = menu.getSlot(index)
 
             val top = slot.y + 22f
-            invPage.addChild("rim_$index", FillWidget(0xBCFFFFFF.toInt()).apply {
+            pageInv.addChild("rim_$index", FillWidget(0xBCFFFFFF.toInt()).apply {
                 layoutParams = at(slot.x - 1f, top - 1f, 18f, 18f)
             })
-            invPage.addChild("well_$index", FillWidget(0xDA000000.toInt()).apply {
+            pageInv.addChild("well_$index", FillWidget(0xDA000000.toInt()).apply {
                 layoutParams = at(slot.x.toFloat(), top, 16f, 16f)
             })
         }
@@ -56,8 +56,8 @@ class MisakaDiningTableScreen(
             setMax(capacity.toFloat())
             setBarColors(0x44FFFFFF, 0xFF25C4FF.toInt())
         }
-        invPage.addChild("capacity", meter)
-        invPage.addChild("inventory", label(
+        pageInv.addChild("capacity", meter)
+        pageInv.addChild("inventory", label(
             Component.translatable("container.inventory").string, 8f, 88f, 82f, 7f
         ).apply { alpha = 0.75f })
         lastCount = -1

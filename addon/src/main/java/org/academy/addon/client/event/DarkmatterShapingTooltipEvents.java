@@ -1,19 +1,17 @@
 package org.academy.addon.client.event;
 
-import org.academy.addon.registry.AddonItems;
-
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.DarkmatterShapingProfile;
 import org.academy.addon.common.darkmatter.DarkmatterShapingRegistries;
 import org.academy.addon.common.world.item.DarkmatterBlockItem;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonItems;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class DarkmatterShapingTooltipEvents {

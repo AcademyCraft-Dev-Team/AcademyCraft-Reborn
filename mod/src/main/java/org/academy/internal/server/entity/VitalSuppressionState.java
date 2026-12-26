@@ -1,6 +1,7 @@
 package org.academy.internal.server.entity;
 
 import net.minecraft.resources.Identifier;
+import org.academy.api.server.entity.VitalSuppressionService;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -42,7 +43,7 @@ final class VitalSuppressionState {
     }
 
     private static long deadline(long now, int durationTicks) {
-        return durationTicks == org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED
+        return durationTicks == VitalSuppressionService.UNTIL_RELEASED
                 ? Long.MAX_VALUE : now + durationTicks;
     }
 

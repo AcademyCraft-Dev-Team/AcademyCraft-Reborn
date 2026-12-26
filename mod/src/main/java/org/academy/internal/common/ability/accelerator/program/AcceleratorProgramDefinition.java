@@ -1,13 +1,15 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.google.gson.JsonObject;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
+import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 
 import java.util.HashMap;
 
@@ -55,11 +57,11 @@ public final class AcceleratorProgramDefinition {
             }
             var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             if (id.equals(AcceleratorProgramNodeIds.STRUCTURE_MOVE_GROUP)) {
-                configuration = org.academy.internal.common.ability.program.ProgramStructureMovementNodes.defaults();
+                configuration = ProgramStructureMovementNodes.defaults();
             } else if ((id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP))) {
-                configuration = org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetDefaults();
+                configuration = ProgramStructureOrientationNodes.resetDefaults();
             } else if ((id.equals(AcceleratorProgramNodeIds.STRUCTURE_SPIN) || id.equals(AcceleratorProgramNodeIds.STRUCTURE_SPIN_GROUP))) {
-                configuration = org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinDefaults();
+                configuration = ProgramStructureOrientationNodes.spinDefaults();
             }
             editor.add(
                     id,

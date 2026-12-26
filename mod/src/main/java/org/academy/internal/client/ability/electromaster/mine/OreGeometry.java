@@ -1,10 +1,12 @@
 package org.academy.internal.client.ability.electromaster.mine;
 
-public record OreGeometry(int color, java.util.List<Box> boxes) {
+import java.util.List;
+
+public record OreGeometry(int color, List<Box> boxes) {
     public static final Box CUBE = new Box(0, 0, 0, 1, 1, 1);
 
     public OreGeometry {
-        boxes = java.util.List.copyOf(boxes);
+        boxes = List.copyOf(boxes);
     }
 
     public boolean fullCube() {

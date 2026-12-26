@@ -1,13 +1,14 @@
 package org.academy.api.common.ability.program;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.*;
 
 public interface ProgramStructureGroupRuntime {
 
-    default java.util.Optional<ProgramVector> defaultStructureDisplacement() { return java.util.Optional.empty(); }
+    default Optional<ProgramVector> defaultStructureDisplacement() { return Optional.empty(); }
 
     default Operation moveStructures(List<ProgramStructureReference> structures, ProgramStructureMoveRequest request) {
         return Operation.unavailable("structure_group_movement_unavailable");

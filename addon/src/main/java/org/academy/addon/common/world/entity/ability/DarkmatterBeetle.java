@@ -2,7 +2,6 @@ package org.academy.addon.common.world.entity.ability;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -35,6 +34,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -49,7 +49,9 @@ import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.entity.projectile.DarkmatterCreatureProjectile;
+import org.academy.addon.registry.AddonEntityTypes;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterEntanglementData;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.addon.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -57,10 +59,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.SKILL_ACTIONS;
-import static org.academy.AcademyServices.WORLD_ACTIONS;
+import static org.academy.AcademyServices.*;
 
 public final class DarkmatterBeetle extends Monster {
     private static final String HEAD_JAW_KEY = DarkmatterCreatureRegistries.HEAD_JAW.toString();
@@ -113,7 +112,7 @@ public final class DarkmatterBeetle extends Monster {
     private int limbsAlpha = 25;
     private int additionalAlpha = 25;
     private List<String> modules = List.of();
-    private Identifier headKey = DarkmatterCreatureRegistries.HEAD_JAW;
+    private @Nullable Identifier headKey = DarkmatterCreatureRegistries.HEAD_JAW;
     private int cachedHeadModel;
     private List<Identifier> moduleKeys = List.of();
     private float averageGammaPower;
@@ -251,7 +250,7 @@ public final class DarkmatterBeetle extends Monster {
         return modelId(Identifier.tryParse(raw), slot);
     }
 
-    private static int modelId(Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
+    private static int modelId(@Nullable Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
         return id == null ? -1 : DarkmatterCreatureRegistries.part(id)
                 .filter(type -> type.slot() == slot).map(DarkmatterCreaturePartType::clientModelId).orElse(-1);
     }
@@ -667,7 +666,7 @@ public final class DarkmatterBeetle extends Monster {
         var penetration = Math.min(0.5f, 0.08f * beta
                 + (additional.equals(ADDITIONAL_WEAPON_KEY)
                 ? 0.06f * betaPower(additionalAlpha) : 0.0f));
-        var projectile = org.academy.addon.registry.AddonEntityTypes
+        var projectile = AddonEntityTypes
                 .DARKMATTER_CREATURE_PROJECTILE.get().create(
                         level, EntitySpawnReason.MOB_SUMMONED);
         if (projectile == null) return false;
@@ -677,7 +676,7 @@ public final class DarkmatterBeetle extends Monster {
                 (float) (base * multiplier), penetration, beta, projectileSpeed,
                 outputAdjustmentBypassed);
         if (!level.addFreshEntity(projectile)) return false;
-        swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+        swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         if (!gammaRepeat) scheduleRepeat(target);
         return true;
     }
@@ -749,7 +748,7 @@ public final class DarkmatterBeetle extends Monster {
                 penetration
         );
         if (hurt) {
-            swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             if (beta > 0.0f) target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
                     20 + Math.round(10 * beta), 0, false, false));
             scheduleRepeat(target);
@@ -839,7 +838,7 @@ public final class DarkmatterBeetle extends Monster {
 
         if (!level().isClientSide() && reason.shouldDestroy()) {
             if (ownerUUID != null && level() instanceof ServerLevel server) {
-                org.academy.addon.server.ability.DarkmatterEntanglementData.get(server.getServer())
+                DarkmatterEntanglementData.get(server.getServer())
                         .remove(ownerUUID, getUUID());
             }
             var owner = getOwnerPlayer();

@@ -1,6 +1,7 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -136,8 +137,10 @@ public final class MusicAccountPackets {
 
         private static final AccountAction[] VALUES = values();
 
-        public static final StreamCodec<ByteBuf, AccountAction> CODEC = ByteBufCodecs.idMapper(index ->
-                index >= 0 && index < VALUES.length ? VALUES[index] : null, AccountAction::ordinal);
+        public static final StreamCodec<ByteBuf, AccountAction> CODEC = ByteBufCodecs.idMapper(index -> {
+            if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid account action: " + index);
+            return VALUES[index];
+        }, AccountAction::ordinal);
     }
 
     @PacketTarget(ThreadType.SERVER)

@@ -10,19 +10,20 @@ import org.academy.addon.common.darkmatter.program.DarkmatterProgramNodeCatalog;
 import org.academy.addon.common.mentalout.precision.MentaloutProgramDefinition;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
-import org.academy.api.common.ability.program.ProgramBindings;
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.api.common.ability.program.ProgramCategoryHooks;
-import org.academy.api.common.ability.program.ProgramNodeType;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
-import org.academy.api.common.ability.program.ProgramSpatialLimits;
-import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
+import org.academy.addon.server.ability.mentalout.MentaloutEffects;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramRuntime.BookMigration;
+import org.academy.api.common.ability.program.ProgramRuntime.ExecutionOutcome;
+import org.academy.api.common.ability.program.ProgramRuntime.Invocation;
+import org.academy.api.common.ability.program.ProgramRuntime.SessionKey;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.registries.Registries;
 
-import java.util.*;
+import java.util.List;
 
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
@@ -53,9 +54,9 @@ final class AddonPrograms {
     }
 
     static void setup() {
-        ProgramCategoryHooks.registerAttention(org.academy.addon.server.ability.mentalout.MentaloutEffects::takeAttention);
-        ProgramCategoryHooks.registerGeneratedTargets(entity -> entity instanceof org.academy.addon.common.world.entity.ability.DarkmatterBeetle,
-                block -> block instanceof org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock);
+        ProgramCategoryHooks.registerAttention(MentaloutEffects::takeAttention);
+        ProgramCategoryHooks.registerGeneratedTargets(entity -> entity instanceof DarkmatterBeetle,
+                block -> block instanceof DarkmatterConfigurableBlock);
         Definitions.ALL.forEach(PROGRAM_CATALOGS::registerDefinition);
         PROGRAM_RUNTIME.registerExecutionAdapter(DarkmatterProgramNodeCatalog.DARKMATTER, AddonPrograms::executeDarkmatter);
         PROGRAM_RUNTIME.registerExecutionAdapter(PrecisionProgramNodeCatalog.CONTROL, AddonPrograms::executeMentalout);

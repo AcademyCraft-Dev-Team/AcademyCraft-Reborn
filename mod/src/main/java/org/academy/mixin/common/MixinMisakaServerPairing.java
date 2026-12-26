@@ -5,8 +5,9 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.server.misaka.MisakaTrackingProtocol;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,7 +30,7 @@ public abstract class MixinMisakaServerPairing {
     private void academy$protectPairingStart(ServerPlayer player, CallbackInfo ci) {
         if (entity instanceof MisakaSisterEntity) {
             boolean allowed = MisakaLifecycleGuard.mayStartTracking((ServerEntity) (Object) this, entity, player);
-            if (Boolean.getBoolean("academy.misakaProtectionSmoke")) org.academy.AcademyCraft.LOGGER.info(
+            if (Boolean.getBoolean("academy.misakaProtectionSmoke")) AcademyCraft.LOGGER.info(
                     "[Misaka lifecycle] server pairing id={} allowed={}", entity.getId(), allowed);
             if (!allowed) ci.cancel();
         }

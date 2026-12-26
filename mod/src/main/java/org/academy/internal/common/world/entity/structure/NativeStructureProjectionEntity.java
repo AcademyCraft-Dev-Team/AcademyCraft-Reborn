@@ -18,36 +18,30 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.network.syncher.EntityDataSerializers;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
+import org.academy.internal.common.structure.space.NativeStructureLidTargets;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.structure.space.NativeStructureViewState;
-import org.academy.internal.common.structure.space.NativeStructureLidTargets;
 import org.academy.internal.common.sublevel.SubLevelPoseInterpolation;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalDouble;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class NativeStructureProjectionEntity extends Entity implements BlockStructureCollision {
     private static final double SHAPE_MERGE_EPSILON = 1.0E-7;
     private static final EntityDataAccessor<NativeStructureViewState> STATE = SynchedEntityData.defineId(
             NativeStructureProjectionEntity.class,
-            org.academy.internal.common.network.syncher.EntityDataSerializers.NATIVE_STRUCTURE_VIEW_STATE.get());
+            EntityDataSerializers.NATIVE_STRUCTURE_VIEW_STATE.get());
     private static final EntityDataAccessor<NativeStructureView> VIEW = SynchedEntityData.defineId(
             NativeStructureProjectionEntity.class,
-            org.academy.internal.common.network.syncher.EntityDataSerializers.NATIVE_STRUCTURE_VIEW.get());
+            EntityDataSerializers.NATIVE_STRUCTURE_VIEW.get());
     private static final EntityDataAccessor<NativeStructureLidTargets> LIDS = SynchedEntityData.defineId(
             NativeStructureProjectionEntity.class,
-            org.academy.internal.common.network.syncher.EntityDataSerializers.NATIVE_STRUCTURE_LID_TARGETS.get());
+            EntityDataSerializers.NATIVE_STRUCTURE_LID_TARGETS.get());
     private final Map<BlockPos, ChestLidController> clientChestLids = new HashMap<>();
     private @Nullable NativeStructureView cachedCollisionView;
     private List<AABB> cachedLocalBoxes = List.of();

@@ -3,8 +3,10 @@ package org.academy.internal.common.world.entity.misaka.ai;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
@@ -97,11 +99,11 @@ public final class MisakaNetworkWanderGoal extends Goal {
             int z = chunkZ * 16 + sister.getRandom().nextInt(16);
             if (!level.isPositionEntityTicking(new BlockPos(x, sister.getBlockY(), z))) continue;
             int y = level.getHeight(
-                    net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             var feet = new BlockPos(x, y, z);
 
-            if (sister.level().getBlockState(feet).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)
-                    || sister.level().getBlockState(feet.below()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) {
+            if (sister.level().getBlockState(feet).is(Blocks.POWDER_SNOW)
+                    || sister.level().getBlockState(feet.below()).is(Blocks.POWDER_SNOW)) {
                 continue;
             }
             return sister.getNavigation().moveTo(x + 0.5, y, z + 0.5, 0.6);

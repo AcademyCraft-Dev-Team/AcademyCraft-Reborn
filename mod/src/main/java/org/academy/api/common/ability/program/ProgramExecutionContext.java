@@ -1,6 +1,7 @@
 package org.academy.api.common.ability.program;
 
 import net.minecraft.resources.Identifier;
+import org.academy.api.server.ability.program.PrecisionTarget;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -24,7 +25,7 @@ public interface ProgramExecutionContext {
         return Optional.empty();
     }
 
-    default Optional<org.academy.api.server.ability.program.PrecisionTarget> precisionTarget(ProgramFactor factor) {
+    default Optional<PrecisionTarget> precisionTarget(ProgramFactor factor) {
         return Optional.empty();
     }
 

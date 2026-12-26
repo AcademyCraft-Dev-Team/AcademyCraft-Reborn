@@ -1,8 +1,9 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureProjectileFlight {
     public static final double MAX_DISTANCE = 64;
@@ -16,7 +17,7 @@ public final class StructureProjectileFlight {
         return STRUCTURES.controls().observeKinetic(actor, source, tier);
     }
 
-    public static boolean active(net.minecraft.server.MinecraftServer server, StructureRef source) {
+    public static boolean active(MinecraftServer server, StructureRef source) {
         return STRUCTURES.controls().active(server, source);
     }
 }

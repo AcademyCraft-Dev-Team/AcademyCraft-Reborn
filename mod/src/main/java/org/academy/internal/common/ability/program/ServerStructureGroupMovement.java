@@ -7,12 +7,18 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.accelerator.KineticStructureControl;
 import org.academy.api.common.ability.aeromanip.JetStructureControl;
 import org.academy.api.common.ability.electromaster.MagneticStructureControl;
-import org.academy.internal.common.ability.electromaster.MagneticTargets;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.structure.*;
+import org.academy.api.common.ability.program.ProgramStructureGroupControl;
+import org.academy.api.common.ability.program.ProgramStructureMoveRequest;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureDirectControl;
+import org.academy.api.common.structure.StructureDynamics;
+import org.academy.api.common.structure.StructurePhysicsControl;
+import org.academy.api.common.structure.StructureSpaces;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
+import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.jspecify.annotations.Nullable;
@@ -136,7 +142,7 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     }
 
     public static double magneticParticipation(ServerPlayer player, ProgramStructureReference reference) {
-        if (org.academy.api.server.ability.electromaster.MagneticImbuement.active(player.level(), reference.reference())) {
+        if (MagneticImbuement.active(player.level(), reference.reference())) {
             return 1.0;
         }
         var summary = StructureSpaces.resolve(player.level().getServer(), reference.reference()).filter(reference::matches)

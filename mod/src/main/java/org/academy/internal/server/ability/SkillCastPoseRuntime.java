@@ -15,6 +15,7 @@ import org.academy.internal.common.network.SkillCastPosePacket;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,7 +28,7 @@ public final class SkillCastPoseRuntime {
     private static final int REFRESH_TICKS = 10;
     private static final int LOOP_DURATION_TICKS = 30;
     private static final Map<MinecraftServer, Map<LivingEntity, TrackedState>> STATES =
-            java.util.Collections.synchronizedMap(new IdentityHashMap<>());
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private static final PoseUpdate CLEAR = new PoseUpdate(SkillCastPoseId.NONE, (byte) 0, 0, 0, 0);
 
     private SkillCastPoseRuntime() {

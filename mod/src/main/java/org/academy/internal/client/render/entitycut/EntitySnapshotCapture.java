@@ -4,6 +4,10 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
+import org.academy.api.common.geometry.EntityMaterialProfiles;
+import org.academy.internal.client.render.erosion.AnimatedMaterialSurface;
+import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.erosion.LivingErosion;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,12 +24,12 @@ public final class EntitySnapshotCapture {
     public static Optional<EntityVisualSnapshot> capture(LivingEntity entity, float partialTick) {
         var custom = custom(entity,partialTick);
         if (custom.isPresent()) {
-            var grid = entity.getExistingDataOrNull(org.academy.internal.common.attachment.AttachmentTypes.LIVING_EROSION.get());
+            var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
             if (grid == null) return custom;
             var raw = custom.get();
-            var mesh = org.academy.internal.client.render.erosion.AnimatedMaterialSurface.animate(entity, raw.mesh(),
-                    org.academy.internal.common.erosion.LivingErosion.Frame.of(entity,partialTick),grid,
-                    org.academy.api.common.geometry.EntityMaterialProfiles.original(entity), (double)entity.level().getGameTime() + partialTick);
+            var mesh = AnimatedMaterialSurface.animate(entity, raw.mesh(),
+                    LivingErosion.Frame.of(entity,partialTick),grid,
+                    EntityMaterialProfiles.original(entity), (double)entity.level().getGameTime() + partialTick);
             return Optional.of(new EntityVisualSnapshot(mesh,raw.materials(),raw.origin(),raw.velocity(),raw.omittedSubmissions()));
         }
         try { return VANILLA.capture(entity, partialTick); }

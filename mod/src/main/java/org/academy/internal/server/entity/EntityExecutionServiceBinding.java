@@ -1,18 +1,19 @@
 package org.academy.internal.server.entity;
 
-import org.academy.api.server.entity.EntityExecutionService;
-import org.academy.api.server.entity.EntityExecutionService.*;
-import org.academy.api.server.entity.*;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.server.entity.EntityExecutionRuntime;
+import net.minecraft.world.entity.Mob;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.entity.EntityExecutionHandle;
+import org.academy.api.server.entity.EntityExecutionProvider;
+import org.academy.api.server.entity.EntityExecutionService.Provider;
 import org.jspecify.annotations.Nullable;
+
 import java.util.function.BooleanSupplier;
 
-public final class EntityExecutionServiceBinding implements EntityExecutionService.Provider {
+public final class EntityExecutionServiceBinding implements Provider {
     @Override
     public @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
             DamageSource source, Identifier reason, int delayTicks) {
@@ -26,7 +27,7 @@ public final class EntityExecutionServiceBinding implements EntityExecutionServi
     }
 
     @Override
-    public @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, net.minecraft.world.entity.Mob target,
+    public @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
             DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
         return EntityExecutionRuntime.prepare(actor, target, source, reason, 1, stillStalled, true);
     }
@@ -38,7 +39,7 @@ public final class EntityExecutionServiceBinding implements EntityExecutionServi
 
     @Override
     public @Nullable EntityExecutionHandle completeLethalDamage(
-            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt) {
+            HealthDamageObservations.LethalReceipt receipt) {
         return EntityExecutionRuntime.completeLethalDamage(receipt);
     }
 

@@ -1,6 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaComputeAccess;
@@ -12,14 +13,7 @@ import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class MisakaComputeContribution {
@@ -525,7 +519,7 @@ public final class MisakaComputeContribution {
                 reachable.put(name, false);
                 continue;
             }
-            var level = (net.minecraft.server.level.ServerLevel) player.level();
+            var level = (ServerLevel) player.level();
             boolean ok = MisakaNAT.get().canUseMisakaService(level, networkId, player.blockPosition());
             reachable.put(name, ok);
         }

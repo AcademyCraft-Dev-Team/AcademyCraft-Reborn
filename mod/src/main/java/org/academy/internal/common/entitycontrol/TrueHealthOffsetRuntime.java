@@ -13,12 +13,16 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.AcademyCraft;
-import org.academy.internal.server.entity.SurvivalDefense;
 import org.academy.api.server.entity.VitalSuppressionService;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.server.damage.HealthLossGuards;
+import org.academy.internal.server.entity.EntityDeathRuntime;
+import org.academy.internal.server.entity.SurvivalDefense;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -42,12 +46,12 @@ public final class TrueHealthOffsetRuntime {
 
     public static float effectiveHealth(LivingEntity entity) {
         if (!VitalSuppressionService.isRawRead(entity)) {
-            if (org.academy.internal.server.entity.EntityDeathRuntime.isLethal(entity)) return 0;
+            if (EntityDeathRuntime.isLethal(entity)) return 0;
             float protectedHealth = VitalSuppressionService.protectedHealth(entity);
             if (!Float.isNaN(protectedHealth)) return protectedHealth;
         }
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
-            return projectHealth(entity, org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f));
+        if (MisakaVitalState.protects(entity)) {
+            return projectHealth(entity, MisakaVitalState.health(entity, 1.0f));
         }
         float raw = EntityControlApi.getAuthoritativeHealth(entity);
         if (VitalSuppressionService.isRawRead(entity)) return raw;
@@ -77,17 +81,17 @@ public final class TrueHealthOffsetRuntime {
     }
 
     public static boolean supports(LivingEntity entity) {
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return false;
+        if (MisakaVitalState.protects(entity)) return false;
         return entity instanceof HealthOffsetAccess && !overridesHealth(entity)
                 && EntityControlApi.describeTrueHealthLocator(entity).equals("vanilla");
     }
 
     public static boolean permits(LivingEntity entity, float expected) {
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+        if (MisakaVitalState.protects(entity)) {
             return Float.isFinite(expected) && expected >= 0.0f;
         }
         if (SurvivalDefense.applyHealthReadGuard(entity, expected) > expected + 0.0001f) return false;
-        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) return false;
+        if (ActorVectorReflection.active(entity)) return false;
         if (entity instanceof ServerPlayer player) {
             if (VectorReflection.Server.usesFullInstanceProtection(player)
                     || Flashing.Server.blocksNegativeHealthWrite(player, expected)) return false;
@@ -103,7 +107,7 @@ public final class TrueHealthOffsetRuntime {
 
     public static boolean installIntent(LivingEntity entity, float expected) {
         return overridesHealth(entity) && entity instanceof HealthOffsetAccess
-                && !org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)
+                && !MisakaVitalState.protects(entity)
                 && install(entity, expected, true);
     }
 
@@ -134,7 +138,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     public static void commitDeath(LivingEntity entity) {
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return;
+        if (MisakaVitalState.protects(entity)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return;
         state.dead = true;
@@ -143,10 +147,10 @@ public final class TrueHealthOffsetRuntime {
     }
 
     public static void afterOrdinaryDamage(LivingEntity entity) {
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return;
+        if (MisakaVitalState.protects(entity)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null || state.dead
-                || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(entity)) return;
+                || TrueDamageCompatibility.isHurtNotification(entity)) return;
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
         float observed = entity.getHealth();
         if (Double.isFinite(offset) && Float.isFinite(observed)) {
@@ -173,7 +177,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     private static void reconcile(LivingEntity entity) {
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+        if (MisakaVitalState.protects(entity)) {
             clear(entity);
             return;
         }
@@ -189,7 +193,7 @@ public final class TrueHealthOffsetRuntime {
         if (!state.dead && offset <= 0) { clear(entity); return; }
         float ceiling = (float) Math.max(0, state.maximum - offset);
         if (EntityControlApi.getAuthoritativeHealth(entity) > ceiling && needsPhysicalClamp(entity, ceiling)) {
-            org.academy.internal.server.damage.HealthLossGuards.maintenance(entity,
+            HealthLossGuards.maintenance(entity,
                     () -> EntityControlApi.forceSetTrueHealth(entity, ceiling));
         }
         persistAndSync(entity);
@@ -198,7 +202,7 @@ public final class TrueHealthOffsetRuntime {
     private static boolean needsPhysicalClamp(LivingEntity entity, float ceiling) {
         if (!overridesHealth(entity) || !"vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity))) return true;
 
-        return entity.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID) > ceiling;
+        return entity.getEntityData().get(LivingEntity.DATA_HEALTH_ID) > ceiling;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -218,7 +222,7 @@ public final class TrueHealthOffsetRuntime {
         if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel)
                 || !(event.getEntity() instanceof LivingEntity entity)) return;
         var saved = entity.getPersistentData().getCompound(SAVE_KEY).orElse(null);
-        if (saved == null || org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)
+        if (saved == null || MisakaVitalState.protects(entity)
                 || !overridesHealth(entity) && !supports(entity)) return;
         double maximum = saved.getDoubleOr("maximum", Double.NaN);
         double offset = Double.longBitsToDouble(saved.getLongOr("value", 0) ^ saved.getLongOr("mask", 0));

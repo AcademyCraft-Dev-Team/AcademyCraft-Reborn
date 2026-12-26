@@ -3,6 +3,7 @@ package org.academy.addon.common.mentalout.control;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -13,22 +14,20 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.academy.addon.common.mentalout.network.MentaloutRosterPackets;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.ProgramRuntime.Projection;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.ServerContext;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.AcademyServices.*;
 
 public final class MentaloutControlContext extends ServerContext {
     public static final int CONTROL_PRIORITY = 100;
@@ -798,7 +797,7 @@ public final class MentaloutControlContext extends ServerContext {
         var entry = new Entry(subject, costWeight(subject));
         if (subject.level() != player.level()) {
             entry.projection = PROGRAM_RUNTIME.target(player,
-                    (net.minecraft.server.level.ServerLevel) subject.level(), subject.position(), subject);
+                    (ServerLevel) subject.level(), subject.position(), subject);
             if (entry.projection == null) return ToggleResult.INVALID;
         }
         var applyStupor = stuporEnabled
@@ -1291,8 +1290,8 @@ public final class MentaloutControlContext extends ServerContext {
             return subject.isAlive()
                     && !subject.isRemoved()
                     && (subject.level() == player.level()
-                    || org.academy.addon.server.ability.mentalout.MentaloutEffects.inProgram(player)
-                    && subject.level() instanceof net.minecraft.server.level.ServerLevel level
+                    || MentaloutEffects.inProgram(player)
+                    && subject.level() instanceof ServerLevel level
                     && PROGRAM_RUNTIME.target(player, level, subject.position(), subject) != null);
         }
 

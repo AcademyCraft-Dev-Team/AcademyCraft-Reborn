@@ -12,20 +12,19 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class HighSpeedElectronBeam extends RenderOnlyEntity {
     public static final int MAX_CHARGE_TICKS = 40;

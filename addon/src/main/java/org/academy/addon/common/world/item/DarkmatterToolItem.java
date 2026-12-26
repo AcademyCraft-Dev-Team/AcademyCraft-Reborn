@@ -5,9 +5,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
@@ -31,9 +31,9 @@ public final class DarkmatterToolItem extends DarkmatterEquipmentItem {
     public InteractionResult useOn(UseOnContext context) {
         if (!DarkmatterItemUtil.isOperational(context.getItemInHand())) return InteractionResult.PASS;
         for (var delegate : new Item[]{
-                net.minecraft.world.item.Items.NETHERITE_AXE,
-                net.minecraft.world.item.Items.NETHERITE_SHOVEL,
-                net.minecraft.world.item.Items.NETHERITE_HOE}) {
+                Items.NETHERITE_AXE,
+                Items.NETHERITE_SHOVEL,
+                Items.NETHERITE_HOE}) {
             var result = delegate.useOn(context);
             if (result.consumesAction()) return result;
         }
@@ -44,9 +44,9 @@ public final class DarkmatterToolItem extends DarkmatterEquipmentItem {
     public boolean canPerformAction(ItemInstance stack, ItemAbility action) {
         if (stack instanceof ItemStack itemStack
                 && !DarkmatterItemUtil.isOperational(itemStack)) return false;
-        return net.minecraft.world.item.Items.NETHERITE_AXE.canPerformAction(stack, action)
-                || net.minecraft.world.item.Items.NETHERITE_SHOVEL.canPerformAction(stack, action)
-                || net.minecraft.world.item.Items.NETHERITE_HOE.canPerformAction(stack, action)
+        return Items.NETHERITE_AXE.canPerformAction(stack, action)
+                || Items.NETHERITE_SHOVEL.canPerformAction(stack, action)
+                || Items.NETHERITE_HOE.canPerformAction(stack, action)
                 || super.canPerformAction(stack, action);
     }
 }

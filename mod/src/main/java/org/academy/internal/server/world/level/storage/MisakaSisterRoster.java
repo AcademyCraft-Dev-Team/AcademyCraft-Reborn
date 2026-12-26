@@ -127,7 +127,7 @@ public final class MisakaSisterRoster extends SavedData {
                 .orElseThrow(() -> new IllegalStateException("Misaka sister serial pool exhausted"));
     }
 
-    public boolean release(UUID misakaUuid) {
+    public boolean release(@Nullable UUID misakaUuid) {
         if (misakaUuid == null) {
             return false;
         }

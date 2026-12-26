@@ -1,6 +1,7 @@
 package org.academy.api.server.ability.aeromanip;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -17,7 +18,7 @@ public final class AeromanipImpulse {
         return applyChecked(actor, target, delta, speedLimit);
     }
 
-    public static boolean applyProjected(net.minecraft.server.level.ServerPlayer actor, Entity target,
+    public static boolean applyProjected(ServerPlayer actor, Entity target,
             Vec3 delta, double speedLimit, ProgramRuntime.Projection projection) {
         if (projection.requireEntity(actor) != target
                 || !projection.permitsMovement(actor, target, target.position(), true)) return false;

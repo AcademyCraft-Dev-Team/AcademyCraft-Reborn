@@ -3,12 +3,13 @@ package org.academy.internal.client.animation;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
-import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.client.animation.WingFlightAnimationTimeline.Phase;
 import org.academy.api.client.animation.WingFlightAnimationTimeline.Playback;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.function.Function;
 
 public record TemporalAvatarPose(Playback flight,
@@ -60,7 +61,7 @@ public record TemporalAvatarPose(Playback flight,
     private static Function<Avatar, @Nullable FirstPersonSnapshot> avatarPose = actor -> null;
 
     public static void registerCastSampler(Function<Avatar, @Nullable FirstPersonSnapshot> sampler) {
-        avatarPose = java.util.Objects.requireNonNull(sampler);
+        avatarPose = Objects.requireNonNull(sampler);
     }
 
     public record FirstPersonSnapshot(SkillCastPoseId pose, float weight, float normalizedProgress,

@@ -1,6 +1,5 @@
 package org.academy;
 
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,14 +11,17 @@ import org.academy.api.server.ability.external.*;
 import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.internal.common.ability.aeromanip.skills.lv1.LaminarBuffer;
 import org.academy.internal.common.ability.external.ExternalAbilityRuntime;
+import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.server.ability.SkillCastPoseRuntime;
 import org.academy.internal.server.effect.EntityCutEffectRuntime;
+
+import java.util.Optional;
 
 public final class AcademyAbilityEffects {
     private AcademyAbilityEffects() {}
 
     public static void syncAttributes(ServerPlayer player) {
-        org.academy.internal.common.attribute.PlayerAttributeRuntime.syncPlayer(player);
+        PlayerAttributeRuntime.syncPlayer(player);
     }
 
     public static EntityCutEffects.PreparedCut prepare(LivingEntity target, CutPlane plane) {

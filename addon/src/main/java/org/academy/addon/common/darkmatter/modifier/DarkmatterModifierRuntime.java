@@ -17,11 +17,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Shearable;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -46,7 +42,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
@@ -62,6 +57,7 @@ import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonEntityTypes;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.damage.SkillDamageSource;
 
@@ -154,7 +150,7 @@ public final class DarkmatterModifierRuntime {
                 weapon, DarkmatterModifiers.FEATHER_PURSUIT);
         if (feathers > 0 && target.level() instanceof ServerLevel level) {
             for (var index = 0; index < feathers; index++) {
-                var feather = org.academy.addon.registry.AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(
+                var feather = AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(
                                 level, EntitySpawnReason.TRIGGERED);
                 if (feather == null) continue;
                 var angle = Math.PI * 2.0 * index / Math.max(1, feathers);
@@ -187,7 +183,7 @@ public final class DarkmatterModifierRuntime {
         var lightning = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.LIGHTNING);
         if (lightning > 0 && target.level() instanceof ServerLevel level
                 && level.getRandom().nextFloat() < 0.10f * lightning) {
-            var bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(
+            var bolt = EntityTypes.LIGHTNING_BOLT.create(
                     level, EntitySpawnReason.TRIGGERED);
             if (bolt != null) {
                 bolt.snapTo(target.position());

@@ -17,9 +17,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.jspecify.annotations.Nullable;
 
@@ -153,7 +155,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
                 : hurtTarget(level, target, source, damage, exposureBurstDamage);
         if (hit && owner instanceof ServerPlayer player) {
             AddonSkills.DARKMATTER_RADIATION.get().reportActivity(player, true);
-            org.academy.addon.server.ability.DarkmatterGraphEffects.lightContact(target);
+            DarkmatterGraphEffects.lightContact(target);
         }
         var velocity = getDeltaMovement();
         if (!hit || velocity.lengthSqr() < 1.0e-8) { discard(); return; }
@@ -176,7 +178,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         var hit = damage > 0.0f && DarkmatterTargeting.hurt(level, target, source, damage);
         if (exposureBurstDamage > 0.0f && target.isAlive()) {
             target.damageCooldownTime = 0;
-            hit |= org.academy.addon.common.darkmatter.damage.DarkmatterLawMark.damageDetonation(target, source, exposureBurstDamage);
+            hit |= DarkmatterLawMark.damageDetonation(target, source, exposureBurstDamage);
         }
         return hit;
     }

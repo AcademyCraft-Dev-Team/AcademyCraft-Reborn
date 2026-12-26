@@ -10,6 +10,7 @@ import org.academy.AcademyCraft;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class AnalyzedShieldPools {
     public static final Identifier POOL = AcademyCraft.academy("analyzed_entity_shield");
@@ -31,7 +32,7 @@ public final class AnalyzedShieldPools {
 
         }
     };
-    private static final Map<Class<?>, EntityDataAccessor<Float>> STORAGE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<Class<?>, EntityDataAccessor<Float>> STORAGE = new ConcurrentHashMap<>();
 
     public static void register(Class<? extends Entity> owner, EntityDataAccessor<Float> accessor) {
         if (accessor.serializer() != EntityDataSerializers.FLOAT || LivingEntity.class.isAssignableFrom(owner))

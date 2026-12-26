@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.electromaster;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.electromaster.MagneticStructureControl;
 
 /**
  * Entity-independent motion profiles for magnetic anchoring and terrain-following flight.
@@ -109,7 +110,7 @@ public final class MagneticMovement {
 
     public static Vec3 calculatePullVelocity(Vec3 currentVelocity, Vec3 origin, Vec3 target,
                                              Vec3 fallbackDirection, double maxSpeed, double stopDistance) {
-        return org.academy.api.common.ability.electromaster.MagneticStructureControl.calculatePullVelocity(
+        return MagneticStructureControl.calculatePullVelocity(
                 currentVelocity, origin, target, fallbackDirection, maxSpeed, stopDistance);
     }
 

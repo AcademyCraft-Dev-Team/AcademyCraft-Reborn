@@ -10,7 +10,6 @@ import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
-import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
@@ -38,10 +37,10 @@ class SatelliteLaunchPadScreen private constructor(
     private var forceConfirmOverlay: FrameLayoutWidget? = null
     private var forceConfirmOpen: Boolean = false
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
@@ -54,10 +53,10 @@ class SatelliteLaunchPadScreen private constructor(
                 .margin(8f, 2f, 8f, 0f)
             textSize = 8f * (0.7f)
         }
-        invPage.addChild("hint", hint)
+        pageInv.addChild("hint", hint)
         MisakaMachineUi.playOpenReveal(hint, 1f, duration, childDuration)
 
-        addPadSlotGuides(invPage)
+        addPadSlotGuides(pageInv)
         val launchPage = createLaunchPage()
         launchPage.visibility = Widget.Visibility.GONE
         launchPage.isEnabled = false
@@ -68,20 +67,20 @@ class SatelliteLaunchPadScreen private constructor(
         content.addChild("page_wireless", wirelessPage)
         val launchButton = createButtonPage(R.textures.gui.icon.icon_teleporter)
         MisakaMachineUi.sizeRailButton(launchButton)
-        pageButtons.addChild("launch", launchButton)
+        buttonGroupPage.addChild("launch", launchButton)
         val wirelessButton = createButtonPage(R.textures.gui.icon.icon_wireless)
         MisakaMachineUi.sizeRailButton(wirelessButton)
-        pageButtons.addChild("wireless", wirelessButton)
+        buttonGroupPage.addChild("wireless", wirelessButton)
         val asset = DeviceAssetPage.attach(
-            pageButtons = pageButtons,
-            invButton = invButton,
+            pageButtons = buttonGroupPage,
+            invButton = buttonInv,
             content = content,
             devicePos = mainPos,
             isOwner = { viewerOwnsPad() },
             createRailButton = { createButtonPage(R.textures.gui.icon.icon_settings) }
         )
         assetPage = asset
-        pageButtons.onSelectionChanged = {
+        buttonGroupPage.onSelectionChanged = {
             when (it.name) {
                 "inv" -> {
                     closeForceConfirm(immediate = true)
@@ -89,16 +88,16 @@ class SatelliteLaunchPadScreen private constructor(
                     AnimationUtil.hide(wirelessPage)
                     asset.hide()
 
-                    invPage.cancelAnimations()
-                    invPage.visibility = Widget.Visibility.VISIBLE
-                    invPage.isEnabled = true
-                    invPage.alpha = 1f
-                    invPage.translationY = 0f
+                    pageInv.cancelAnimations()
+                    pageInv.visibility = Widget.Visibility.VISIBLE
+                    pageInv.isEnabled = true
+                    pageInv.alpha = 1f
+                    pageInv.translationY = 0f
                     isHandleContainer = true
                     isRenderInventory = true
                 }
                 "launch" -> {
-                    AnimationUtil.hide(invPage)
+                    AnimationUtil.hide(pageInv)
                     AnimationUtil.hide(wirelessPage)
                     asset.hide()
                     refreshLaserListUi(force = true)
@@ -108,7 +107,7 @@ class SatelliteLaunchPadScreen private constructor(
                 }
                 "wireless" -> {
                     closeForceConfirm(immediate = true)
-                    AnimationUtil.hide(invPage)
+                    AnimationUtil.hide(pageInv)
                     AnimationUtil.hide(launchPage)
                     asset.hide()
                     AnimationUtil.show(wirelessPage)
@@ -117,7 +116,7 @@ class SatelliteLaunchPadScreen private constructor(
                 }
                 "asset" -> {
                     closeForceConfirm(immediate = true)
-                    AnimationUtil.hide(invPage)
+                    AnimationUtil.hide(pageInv)
                     AnimationUtil.hide(launchPage)
                     AnimationUtil.hide(wirelessPage)
                     asset.show()
@@ -126,11 +125,11 @@ class SatelliteLaunchPadScreen private constructor(
                 }
             }
         }
-        pageButtons.selectButton(invButton)
-        MisakaMachineUi.playOpenReveal(pageButtons, 1f, duration, childDuration)
+        buttonGroupPage.selectButton(buttonInv)
+        MisakaMachineUi.playOpenReveal(buttonGroupPage, 1f, duration, childDuration)
 
-        invPage.translationY = 0f
-        invPage.alpha = 1f
+        pageInv.translationY = 0f
+        pageInv.alpha = 1f
         isHandleContainer = true
         isRenderInventory = true
         val info = root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat())

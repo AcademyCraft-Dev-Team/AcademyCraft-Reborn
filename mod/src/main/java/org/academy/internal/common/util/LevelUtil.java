@@ -20,7 +20,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.GameMasterBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -31,7 +30,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.structure.upgrade.StructureDropHandler;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.internal.common.erosion.BeamErosion;
 import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.server.ability.AbilityBlockDrops;
@@ -40,12 +41,11 @@ import org.academy.internal.server.storage.SpatialStorageService;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public class LevelUtil {
     private static final long EROSION_SLICE_NS = 3_000_000L;
@@ -226,24 +226,24 @@ public class LevelUtil {
 
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker,
-                                               java.util.function.BooleanSupplier stillCurrent) {
+                                               BooleanSupplier stillCurrent) {
         return destroyBlockSilently(level, pos, dropBlock, breaker, stillCurrent,
                 (position, state) -> canAbilityBreak(level, position, state, breaker));
     }
 
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker,
-                                               java.util.function.BooleanSupplier stillCurrent,
-                                               java.util.function.BiPredicate<BlockPos, BlockState> admission) {
+                                               BooleanSupplier stillCurrent,
+                                               BiPredicate<BlockPos, BlockState> admission) {
         return destroyBlockSilently(level, pos, dropBlock, breaker,
                 new BreakGuard(stillCurrent, admission, ignored -> true, () -> true, ignored -> {}));
     }
 
-    public record BreakGuard(java.util.function.BooleanSupplier stillCurrent,
-                             java.util.function.BiPredicate<BlockPos, BlockState> admission,
-                             java.util.function.Predicate<BlockPos> scanNeighbor,
-                             java.util.function.BooleanSupplier spaceCurrent,
-                             java.util.function.Consumer<BlockPos> removed) {}
+    public record BreakGuard(BooleanSupplier stillCurrent,
+                             BiPredicate<BlockPos, BlockState> admission,
+                             Predicate<BlockPos> scanNeighbor,
+                             BooleanSupplier spaceCurrent,
+                             Consumer<BlockPos> removed) {}
 
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker, BreakGuard guard) {
@@ -339,7 +339,7 @@ public class LevelUtil {
         return Pair.of(minBlockedDist < pathLength, minBlockedDist);
     }
 
-    public record MeltResult(double distance, List<BlockPos> opened, java.util.Optional<BlockPos> obstruction) {}
+    public record MeltResult(double distance, List<BlockPos> opened, Optional<BlockPos> obstruction) {}
 
     public static MeltResult meltPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
                                       int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
@@ -347,7 +347,7 @@ public class LevelUtil {
         var candidates = collectBlocksOptimized(level, start, end, radius, tier, canBlock, false);
         var length = start.distanceTo(end);
         var distance = calculateMinBlockedDistance(level, candidates.getRight(), start, end, radius, length, canBlock);
-        if (simulate) return new MeltResult(distance, List.of(), java.util.Optional.empty());
+        if (simulate) return new MeltResult(distance, List.of(), Optional.empty());
         var opened = new ArrayList<BlockPos>();
         var obstruction = candidates.getRight().stream().min(Comparator.comparingDouble(pos ->
                 getIntersectionT(start, end, new AABB(pos).inflate(radius))));
@@ -600,9 +600,9 @@ public class LevelUtil {
 
     private static void removeBlockAndUnsupportedNeighbors(Level level, BlockPos pos, BlockState state,
             BlockState replacement, @Nullable Entity source, boolean dropNeighbors,
-            java.util.function.BiPredicate<BlockPos, BlockState> admission,
-            java.util.function.Predicate<BlockPos> scanNeighbor, java.util.function.BooleanSupplier spaceCurrent,
-            java.util.function.Consumer<BlockPos> onRemoved) {
+            BiPredicate<BlockPos, BlockState> admission,
+            Predicate<BlockPos> scanNeighbor, BooleanSupplier spaceCurrent,
+            Consumer<BlockPos> onRemoved) {
         var breaker = source instanceof ServerPlayer player ? player : null;
         var removedBlocks = new ArrayList<RemovedBlock>();
         var pending = new ArrayDeque<BlockPos>();
@@ -712,7 +712,7 @@ public class LevelUtil {
                         && e.isAlive()
                         && !HIGH_SPEED_ELECTRON_BEAM.equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()))
         )) {
-            org.academy.api.server.entity.ShieldSuppressionService.observeDamage(entity, damageSource,
+            ShieldSuppressionService.observeDamage(entity, damageSource,
                     () -> entity.hurtServer(serverLevel, damageSource, damage));
         }
     }
@@ -771,5 +771,5 @@ public class LevelUtil {
     }
 
     @FunctionalInterface
-    public interface BlockDropHandler extends org.academy.api.common.structure.upgrade.StructureDropHandler {}
+    public interface BlockDropHandler extends StructureDropHandler {}
 }

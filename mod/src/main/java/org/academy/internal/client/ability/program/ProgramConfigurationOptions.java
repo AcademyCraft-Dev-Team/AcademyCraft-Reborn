@@ -1,31 +1,30 @@
 package org.academy.internal.client.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.network.chat.Component;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.program.ProgramNodeEditorOptions;
-import org.academy.api.common.ability.program.ProgramNodeEditorMetadata;
-import org.academy.api.common.ability.program.ProgramValueType;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramValueSnapshots;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
-import org.academy.api.common.ability.program.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.ProgramFactorNodes;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.ProgramFactorNodes;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 
 public final class ProgramConfigurationOptions {
     private static final List<String> VARIABLE_TYPE_PATHS = List.of(
@@ -175,10 +174,10 @@ public final class ProgramConfigurationOptions {
         if (field.equals("skill") && (entry.id().getPath().equals("program/core/action/cast_skill")
                 || entry.id().getPath().equals("program/core/flow/skill_trigger"))) {
             if (entry.id().getPath().equals("program/core/action/cast_skill")) {
-                var casts = org.academy.api.server.ability.program.ProgramSkillCasting.skills();
+                var casts = ProgramSkillCasting.skills();
                 if (!casts.isEmpty()) return casts.stream().map(id -> skillOption(id.toString())).toList();
             }
-            return java.util.stream.StreamSupport.stream(org.academy.api.common.registries.Registries.SKILLS.spliterator(), false)
+            return StreamSupport.stream(Registries.SKILLS.spliterator(), false)
                     .map(skill -> skill.getKey().toString()).sorted().map(ProgramConfigurationOptions::skillOption).toList();
         }
         var sourceId = ProgramFactorCatalog.source(entry.id());

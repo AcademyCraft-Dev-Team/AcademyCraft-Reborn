@@ -28,6 +28,7 @@ import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Displacemen
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.ProjectileMove;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
@@ -35,20 +36,8 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
+import java.util.*;
+import java.util.function.*;
 
 @EventBusSubscriber
 public final class VectorSpaceRuntime {
@@ -179,7 +168,7 @@ public final class VectorSpaceRuntime {
                                       Supplier<Translation> operation) {
         var level = actor.level();
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Server thread required");
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor.subject());
+        var binding = PrecisionTarget.current(actor.subject());
         if (!live(actor.subject(), level) || !live(subject, binding == null || subject == actor.subject() ? level : binding.level())
                 || binding != null && binding.entity() != null && binding.entity() != subject) {
             return new Translation(TranslationReason.INVALID_TARGET, Vec3.ZERO);

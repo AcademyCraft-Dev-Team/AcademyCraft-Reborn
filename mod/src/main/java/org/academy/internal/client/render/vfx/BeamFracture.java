@@ -24,6 +24,7 @@ import org.academy.api.client.render.entitycut.physics.FragmentBody;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 final class BeamFracture {
     private static final ArrayDeque<Chip> chips = new ArrayDeque<>();
@@ -47,7 +48,7 @@ final class BeamFracture {
         double width = Math.min(.13, length*.25)*scale*(exit ? 1.22 : .88);
         double depth = Math.min(.14, length*.22)*scale;
         long seed = pos.asLong() ^ Double.doubleToLongBits(outward.dot(new Vec3(13,31,71)));
-        var random = new java.util.Random(seed);
+        var random = new Random(seed);
         double[] tooth = new double[7];
         for (int i = 1; i < tooth.length-1; i++) tooth[i] = width*(.18+.82*random.nextDouble());
         for (int i = 0; i < 6; i++) {

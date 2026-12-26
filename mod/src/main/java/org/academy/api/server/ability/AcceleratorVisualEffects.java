@@ -3,6 +3,8 @@ package org.academy.api.server.ability;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Objects;
+
 public final class AcceleratorVisualEffects {
     private AcceleratorVisualEffects() {}
 
@@ -33,6 +35,6 @@ public final class AcceleratorVisualEffects {
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("AcceleratorVisualEffects already initialized");
-        provider = java.util.Objects.requireNonNull(implementation);
+        provider = Objects.requireNonNull(implementation);
     }
 }

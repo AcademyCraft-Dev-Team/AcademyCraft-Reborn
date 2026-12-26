@@ -11,6 +11,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
@@ -20,20 +21,13 @@ import org.academy.addon.common.mentalout.control.MentaloutControlCost;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.util.ClientUtil;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -47,13 +41,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.AcademyServices.COMBAT;
 
@@ -214,7 +202,7 @@ public final class CommandPositioning extends Skill {
                 new AbilitySystemClient.SkillInfo(
                         AddonSkills.COMMAND_POSITIONING.get(),
                         List.of(MentalIntervention.Client.SKILL_INFO),
-                        org.academy.AcademyCraft.academy("textures/ability/mentalout/skill/command_positioning/icon.png"),
+                        AcademyCraft.academy("textures/ability/mentalout/skill/command_positioning/icon.png"),
                         28,
                         112
                 )
@@ -345,7 +333,7 @@ public final class CommandPositioning extends Skill {
                 return;
             }
             if (applied[0] > 0) {
-                AbilitySoundFeedback.play(player, org.academy.addon.registry.AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.08f);
+                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.08f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
                 MentaloutVisualEffects.remotePulse(player);
                 if (destination instanceof ControlDestination.Position point) {

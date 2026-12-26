@@ -1,13 +1,10 @@
 package org.academy.api.common.ability.program;
 
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 public sealed interface ProgramFactor {
 
-    record Projection(UUID token, ProgramWorldPosition address, java.util.Optional<UUID> entity) implements ProgramFactor {
+    record Projection(UUID token, ProgramWorldPosition address, Optional<UUID> entity) implements ProgramFactor {
         public Projection {
             Objects.requireNonNull(token, "token");
             Objects.requireNonNull(address, "address");

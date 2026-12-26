@@ -4,8 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing.Client.PlatinumExecutionVfxClient;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
 import org.academy.internal.client.render.entitycut.FrozenExecutionClient;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing.Client.PlatinumExecutionVfxClient;
 import org.academy.internal.common.network.EntityExecutionAckPacket;
 import org.academy.internal.common.network.EntityExecutionStatePacket;
 import org.academy.internal.server.entity.EntityExecutionRuntime;
@@ -14,11 +15,7 @@ import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.lang.ref.WeakReference;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
@@ -69,7 +66,7 @@ public final class EntityExecutionClient {
             boolean clean;
             try {
                 for (var target : findSubjects(level, packet.targetId)) {
-                    org.academy.internal.client.render.entitycut.EntityCutClient.retainBeforeRemoval(target);
+                    EntityCutClient.retainBeforeRemoval(target);
                     terminal.put(packet.targetId, new WeakReference<>(target));
                     cleanSubject(level, target);
                 }

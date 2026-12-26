@@ -3,7 +3,6 @@ package org.academy.internal.server.misaka;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaDayTime;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;

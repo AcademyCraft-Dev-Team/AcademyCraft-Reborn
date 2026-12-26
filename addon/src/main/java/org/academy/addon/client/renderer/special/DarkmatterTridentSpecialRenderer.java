@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Unit;
+import net.minecraft.util.context.ContextKey;
 import org.joml.Vector3fc;
 
 import java.util.function.Consumer;
@@ -20,8 +21,8 @@ public final class DarkmatterTridentSpecialRenderer implements NoDataSpecialMode
 
     public static final Identifier TEXTURE =
             academy("textures/entity/darkmatter_trident.png");
-    public static final net.minecraft.util.context.ContextKey<Boolean> PROJECTILE_CONTEXT_KEY =
-            new net.minecraft.util.context.ContextKey<>(academy("darkmatter_trident_projectile"));
+    public static final ContextKey<Boolean> PROJECTILE_CONTEXT_KEY =
+            new ContextKey<>(academy("darkmatter_trident_projectile"));
 
     private final TridentModel model;
 
@@ -53,7 +54,7 @@ public final class DarkmatterTridentSpecialRenderer implements NoDataSpecialMode
         public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
 
         @Override
-        public SpecialModelRenderer<Void> bake(SpecialModelRenderer.BakingContext context) {
+        public SpecialModelRenderer<Void> bake(BakingContext context) {
             return new DarkmatterTridentSpecialRenderer(new TridentModel(
                     context.entityModelSet().bakeLayer(ModelLayers.TRIDENT)));
         }

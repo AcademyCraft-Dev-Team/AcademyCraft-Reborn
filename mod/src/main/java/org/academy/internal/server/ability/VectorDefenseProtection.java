@@ -1,8 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.VectorGuardActions;
-import java.util.List;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,6 +9,8 @@ import org.academy.internal.common.ability.accelerator.reflection.ActorVectorRef
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+
+import java.util.List;
 
 public final class VectorDefenseProtection {
     private VectorDefenseProtection() {

@@ -1,17 +1,12 @@
 package org.academy.api.common.ability.program;
 
-import org.academy.AcademyServices;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueType;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.AcademyServices;
 import org.academy.api.server.ability.AbilityPlayerData;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 
@@ -74,13 +69,13 @@ public final class ProgramSharedVariables {
                     : new ProgramFactor.Vector(ProgramVector.addressed(phase.address()));
             case ProgramFactor.Collection collection -> {
                 var members = collection.values();
-                java.util.ArrayList<ProgramFactor> rewritten = null;
+                ArrayList<ProgramFactor> rewritten = null;
                 for (var index = 0; index < members.size(); index++) {
                     var member = members.get(index);
                     var stripped = stripProjectionHandles(member);
                     if (stripped != member) {
                         if (rewritten == null) {
-                            rewritten = new java.util.ArrayList<>(members.size());
+                            rewritten = new ArrayList<>(members.size());
                             for (var previous = 0; previous < index; previous++) rewritten.add(members.get(previous));
                         }
                         rewritten.add(stripped);

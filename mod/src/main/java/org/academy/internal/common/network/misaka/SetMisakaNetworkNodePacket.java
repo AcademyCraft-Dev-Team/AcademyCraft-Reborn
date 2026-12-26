@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
@@ -116,7 +117,7 @@ public final class SetMisakaNetworkNodePacket
         }
 
         private static boolean mayAccessTargetNetwork(
-                net.minecraft.server.level.ServerPlayer player,
+                ServerPlayer player,
                 ServerLevel overworld,
                 BlockPos nodePos
         ) {

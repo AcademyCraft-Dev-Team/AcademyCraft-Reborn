@@ -1,20 +1,18 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.PortableAbilityResources;
-import org.academy.api.server.ability.PortableAbilityResources.*;
-import org.academy.api.server.ability.*;
-
-import org.academy.internal.server.ability.AbilitySystemServer;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityResourceItem;
+import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.server.ability.PortableAbilityResources;
+import org.academy.api.server.ability.PortableAbilityResources.Provider;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.jspecify.annotations.Nullable;
 
-public final class PortableAbilityResourcesBinding implements PortableAbilityResources.Provider {
+public final class PortableAbilityResourcesBinding implements Provider {
     @Override
-    public AbilityResourceItem.@Nullable Type resourceType(org.academy.api.common.ability.AbilityCategory category) {
+    public AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category) {
         if (category == AbilityCategories.AEROMANIP.get()) return AbilityResourceItem.Type.COMPRESSED_AIR;
         if (category == AbilityCategories.ELECTROMASTER.get()) return AbilityResourceItem.Type.IRON_SAND;
         return null;
@@ -48,7 +46,7 @@ public final class PortableAbilityResourcesBinding implements PortableAbilityRes
         }
         payment.commit();
         player.getInventory().setChanged();
-        system.schedulePlayerSync(player.getUUID(), org.academy.api.common.ability.SyncTypes.CP_DATA);
+        system.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
         return inserted;
     }
 }

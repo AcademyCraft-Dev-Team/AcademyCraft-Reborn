@@ -5,13 +5,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public final class SubLevelCollisionIndex {
     private static final int LINEAR_THRESHOLD = 96;
@@ -198,7 +192,7 @@ public final class SubLevelCollisionIndex {
             }
             int current = ++stamp;
             if (current == 0) {
-                java.util.Arrays.fill(marks, 0);
+                Arrays.fill(marks, 0);
                 current = ++stamp;
             }
 
@@ -234,7 +228,7 @@ public final class SubLevelCollisionIndex {
         private int size;
 
         private void add(int value) {
-            if (size == values.length) values = java.util.Arrays.copyOf(values, size * 2);
+            if (size == values.length) values = Arrays.copyOf(values, size * 2);
             values[size++] = value;
         }
     }

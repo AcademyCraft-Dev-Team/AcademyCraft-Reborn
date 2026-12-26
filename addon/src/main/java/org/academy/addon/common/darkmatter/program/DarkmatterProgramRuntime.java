@@ -1,18 +1,15 @@
 package org.academy.addon.common.darkmatter.program;
 
+import net.minecraft.core.Direction;
+import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.darkmatter.DarkmatterLiquid;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.*;
 
 import java.util.Optional;
 
 public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            org.academy.addon.common.darkmatter.DarkmatterBlockProfile profile) {
+            DarkmatterBlockProfile profile) {
         throw new UnsupportedOperationException("Darkmatter construction is unavailable");
     }
 
@@ -21,7 +18,7 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
     }
 
     default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            org.academy.addon.common.darkmatter.DarkmatterBlockProfile profile, net.minecraft.core.Direction face) {
+            DarkmatterBlockProfile profile, Direction face) {
         throw new UnsupportedOperationException("Directional darkmatter construction is unavailable");
     }
 

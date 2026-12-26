@@ -5,10 +5,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.EntityExecutionService;
-import org.academy.internal.server.entity.EntityDeathRuntime;
-import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
+import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -45,7 +46,7 @@ public abstract class MixinServerPlayerExecution {
                                                         Operation<Boolean> original) {
         EntityExecutionService.onDeathEvent(target);
         if (EntityDeathRuntime.deferDeathNotification(target)
-                || org.academy.api.server.damage.HealthDamageObservations.deferDeathNotification(target, source)) return false;
+                || HealthDamageObservations.deferDeathNotification(target, source)) return false;
         boolean cancelled = original.call(target, source);
         EntityDeathRuntime.onVanillaDeathEvent(target, cancelled);
         return cancelled;

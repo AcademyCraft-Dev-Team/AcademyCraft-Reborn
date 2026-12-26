@@ -3,10 +3,11 @@ package org.academy.addon.server.ability;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.academy.addon.common.network.MentaloutVisualPacket.Kind;
 import org.academy.addon.common.network.MentaloutVisualPacket;
+import org.academy.addon.common.network.MentaloutVisualPacket.Kind;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.AbilityVisualBroadcast;
+import org.jspecify.annotations.Nullable;
 
 public final class MentaloutVisualEffects {
     private MentaloutVisualEffects() {
@@ -37,7 +38,7 @@ public final class MentaloutVisualEffects {
         emit(target, target, Kind.STAR_SHATTER, target.getBoundingBox().getCenter(), 12);
     }
 
-    private static void emit(LivingEntity actor, @org.jspecify.annotations.Nullable LivingEntity target,
+    private static void emit(LivingEntity actor, @Nullable LivingEntity target,
                              Kind kind, Vec3 position, int durationTicks) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
                 || target != null && target.level() != level) return;

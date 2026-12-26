@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.client.ability.aeromanip.VacuumVisualClient;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -15,7 +16,11 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
-import java.util.*;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.UUID;
 
 public final class VacuumVisuals {
     public static void initClient() { MisakaNetworkClient.NETWORK_MANAGER.register(Client.class); }
@@ -78,7 +83,7 @@ public final class VacuumVisuals {
     }
     public static final class Client {
         @SubscribePacket public static void receive(Update packet) {
-            org.academy.internal.client.ability.aeromanip.VacuumVisualClient.receive(packet);
+            VacuumVisualClient.receive(packet);
         }
     }
 }

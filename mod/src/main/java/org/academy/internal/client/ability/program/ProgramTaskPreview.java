@@ -1,7 +1,5 @@
 package org.academy.internal.client.ability.program;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;

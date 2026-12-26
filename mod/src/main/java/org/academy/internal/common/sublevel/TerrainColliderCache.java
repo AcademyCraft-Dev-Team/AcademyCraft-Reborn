@@ -6,24 +6,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.structure.physics.BodyType;
-import org.academy.internal.common.structure.physics.NativePhysicsBody;
-import org.academy.internal.common.structure.physics.NativePhysicsWorld;
-import org.academy.internal.common.structure.physics.PhysicsBox;
-import org.academy.internal.common.structure.physics.PhysicsPose;
-import org.academy.internal.common.structure.physics.PhysicsQuaternion;
-import org.academy.internal.common.structure.physics.PhysicsVector;
+import org.academy.internal.common.structure.physics.*;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
@@ -46,8 +33,8 @@ public final class TerrainColliderCache implements AutoCloseable {
 
     private final Map<SectionKey, SectionEstimate> sectionEstimates = new LinkedHashMap<>(16, 0.75f, true);
     private final Map<SectionRange, CoveragePlan> requiredPlans = new LinkedHashMap<>(16, 0.75f, true);
-    private final java.util.Set<SectionKey> invalidated = new LinkedHashSet<>();
-    private final java.util.Set<ChunkPos> collisionTickets = new LinkedHashSet<>();
+    private final Set<SectionKey> invalidated = new LinkedHashSet<>();
+    private final Set<ChunkPos> collisionTickets = new LinkedHashSet<>();
     private final CoveragePlanner coveragePlanner = new CoveragePlanner();
     private @Nullable CoveragePlan appliedPlan;
     private int chunkLoadTick = Integer.MIN_VALUE;
@@ -514,7 +501,7 @@ public final class TerrainColliderCache implements AutoCloseable {
             }
         }
         var ordered = new ArrayList<>(nearby);
-        ordered.sort(java.util.Comparator.comparingDouble(key -> distanceToBounds(key, relevant)));
+        ordered.sort(Comparator.comparingDouble(key -> distanceToBounds(key, relevant)));
         return new CoveragePlan(List.copyOf(required), List.copyOf(ordered), mandatory.bounded());
     }
 
@@ -565,7 +552,7 @@ public final class TerrainColliderCache implements AutoCloseable {
     record ChunkPlan(List<ChunkPos> required, boolean bounded) {}
 
     static final class CoveragePlanner {
-        private List<SectionRange> footprint;
+        private List<SectionRange> footprint = List.of();
         private int minHeight;
         private int maxHeight;
         private @Nullable CoveragePlan cached;
@@ -589,7 +576,7 @@ public final class TerrainColliderCache implements AutoCloseable {
                     && next.equals(footprint)) return cached;
             var result = planCoverage(bounds, minHeight, maxHeight);
 
-            footprint = valid ? List.copyOf(next) : null;
+            footprint = valid ? List.copyOf(next) : List.of();
             cached = valid ? result : null;
             this.minHeight = minHeight;
             this.maxHeight = maxHeight;
@@ -597,7 +584,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         }
 
         void clear() {
-            footprint = null;
+            footprint = List.of();
             cached = null;
         }
     }

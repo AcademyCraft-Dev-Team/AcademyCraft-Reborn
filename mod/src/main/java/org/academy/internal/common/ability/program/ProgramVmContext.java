@@ -1,20 +1,13 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramExecutionContext;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Predicate;
 
-public final class ProgramVmContext implements ProgramExecutionContext, org.academy.api.common.ability.program.ProgramRuntime.NodeContext {
+public final class ProgramVmContext implements ProgramExecutionContext, ProgramRuntime.NodeContext {
     private final long gameTime;
     private final Map<String, ProgramValue<?>> variables;
     private final Map<String, Object> executorState;
@@ -91,8 +84,8 @@ public final class ProgramVmContext implements ProgramExecutionContext, org.acad
 
     List<String> packagePath() { return packagePath; }
 
-    org.academy.api.common.ability.program.ProgramNodeStep invokePackage(
-            ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure) {
+    ProgramNodeStep invokePackage(
+            ProgramPackageNodes.Call call, ProgramInputView inputs, boolean pure) {
         if (packageRunner == null) throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "package_library_missing");
         return packageRunner.run(call, inputs, pure);
     }
@@ -119,15 +112,15 @@ public final class ProgramVmContext implements ProgramExecutionContext, org.acad
 
     @FunctionalInterface
     interface PackageRunner {
-        org.academy.api.common.ability.program.ProgramNodeStep run(
-                ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure);
+        ProgramNodeStep run(
+                ProgramPackageNodes.Call call, ProgramInputView inputs, boolean pure);
     }
 
     static final class PackageFrame {
         final Map<String, ProgramValue<?>> arguments;
         final Set<String> requiredArguments;
         final String inlet;
-        final java.util.function.Predicate<String> connectedExit;
+        final Predicate<String> connectedExit;
         @Nullable Map<String, ProgramValue<?>> outputs;
         @Nullable String outlet;
 
@@ -136,7 +129,7 @@ public final class ProgramVmContext implements ProgramExecutionContext, org.acad
         }
 
         PackageFrame(Map<String, ProgramValue<?>> arguments, Set<String> requiredArguments, String inlet,
-                     java.util.function.Predicate<String> connectedExit) {
+                     Predicate<String> connectedExit) {
             this.arguments = Map.copyOf(arguments);
             this.requiredArguments = Set.copyOf(requiredArguments);
             this.inlet = inlet;

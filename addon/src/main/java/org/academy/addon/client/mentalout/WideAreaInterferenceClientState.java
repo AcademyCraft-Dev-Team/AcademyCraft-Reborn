@@ -1,8 +1,8 @@
 package org.academy.addon.client.mentalout;
 
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.CameraType;
@@ -11,22 +11,23 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.renderer.LineBoxRenderer;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.api.common.entitycontrol.BlockWorkRegion;
-import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -406,9 +407,9 @@ public final class WideAreaInterferenceClientState {
         godFocus = target.getBoundingBox().getCenter();
         godTargetDistance = Math.clamp(godDistance, 5, 14);
         var eye = RtsOrbitGeometry.cameraPosition(godFocus, godTargetDistance, godPitch, godYaw, orbitRight, orbitUp);
-        var hit = target.level().clip(new net.minecraft.world.level.ClipContext(eye, godFocus,
-                net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, target));
-        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+        var hit = target.level().clip(new ClipContext(eye, godFocus,
+                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, target));
+        if (hit.getType() == HitResult.Type.MISS) {
             setCutaway(null);
             return;
         }

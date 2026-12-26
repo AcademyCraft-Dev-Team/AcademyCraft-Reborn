@@ -1,6 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,6 +8,8 @@ import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.ability.packet.SyncAbilityCategoryPacket;
 import org.academy.api.common.registries.Registries;
+import org.academy.api.server.ability.AbilityPlayers;
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.academy.internal.server.world.level.storage.WorldData;
@@ -20,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class PlayerDataManager implements AbilitySubsystem, org.academy.api.server.ability.AbilityPlayers {
+public final class PlayerDataManager implements AbilitySubsystem, AbilityPlayers {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE

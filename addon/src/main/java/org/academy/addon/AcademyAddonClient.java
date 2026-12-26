@@ -1,8 +1,10 @@
 package org.academy.addon;
 
+import com.google.common.reflect.TypeToken;
 import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.ThrownTridentRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.network.chat.Component;
@@ -20,6 +22,8 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 import org.academy.addon.client.darkmatter.DarkmatterClientState;
 import org.academy.addon.client.hud.ability.ControlledTargetsHud;
 import org.academy.addon.client.mentalout.*;
+import org.academy.addon.client.render.vfx.MentaloutVfxClient;
+import org.academy.addon.client.renderer.blockentity.DarkmatterBlockRenderer;
 import org.academy.addon.client.renderer.entity.DarkmatterBeetleRenderer;
 import org.academy.addon.client.renderer.entity.DarkmatterCutSlashRenderer;
 import org.academy.addon.client.renderer.entity.layers.DarkmatterSixWingLayer;
@@ -30,10 +34,7 @@ import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
 import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.addon.common.mentalout.Mentalout.Client.MentalTargetStarVfx;
 import org.academy.addon.common.network.DarkmatterVisualPacket;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonEntityTypes;
-import org.academy.addon.registry.AddonItems;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.hud.HudLayout;
@@ -54,8 +55,8 @@ public final class AcademyAddonClient {
         bus.addListener(AcademyAddonClient::registerExtensions);
         ClientAddonHooks.registerClientInit(AcademyAddonClient::init);
         ClientAddonHooks.registerWingFlightPoseOverride(avatar ->
-                avatar.getData(org.academy.addon.registry.AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get())
-                        ? avatar.getData(org.academy.addon.registry.AddonAttachmentTypes.SIX_WING_FLIGHT.get()).playerPose
+                avatar.getData(AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get())
+                        ? avatar.getData(AddonAttachmentTypes.SIX_WING_FLIGHT.get()).playerPose
                         : null);
         ClientAddonHooks.registerWorldInteractionBlocker(attempted -> MentalIntrusionClientState.blocksWorldInteraction()
                 || PlayerControlClientState.blocksWorldInteraction(attempted));
@@ -108,13 +109,13 @@ public final class AcademyAddonClient {
 
     private static void init() {
         DarkmatterVisualPacket.initClient();
-        org.academy.addon.client.render.vfx.MentaloutVfxClient.init();
+        MentaloutVfxClient.init();
         PRESENTATION.registerSlash(DarkmatterSlashVfx::spawn);
         MentalTargetStarVfx.register();
         PRESENTATION.registerToggle(
                 AddonSkills.DARKMATTER_SHAPING.get(), "auto_repair",
                 "app.academy.skill_settings.advanced.darkmatter_auto_repair",
-                org.academy.addon.registry.AddonAbilityProfiles.AUTO_REPAIR);
+                AddonAbilityProfiles.AUTO_REPAIR);
     }
 
     private static void addLayers(EntityRenderersEvent.AddLayers event) {
@@ -134,17 +135,17 @@ public final class AcademyAddonClient {
             }
         });
         event.registerEntityModifier(
-                new com.google.common.reflect.TypeToken<net.minecraft.client.renderer.entity.ThrownTridentRenderer>() {},
+                new TypeToken<ThrownTridentRenderer>() {},
                 (trident, state) -> state.setRenderData(
                         DarkmatterTridentSpecialRenderer.PROJECTILE_CONTEXT_KEY,
-                        trident.getWeaponItem().is(org.academy.addon.registry.AddonItems.DARKMATTER_TRIDENT.get())
+                        trident.getWeaponItem().is(AddonItems.DARKMATTER_TRIDENT.get())
                 )
         );
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(org.academy.addon.registry.AddonBlockEntityTypes.DARKMATTER_BLOCK.get(),
-                org.academy.addon.client.renderer.blockentity.DarkmatterBlockRenderer::new);
+        event.registerBlockEntityRenderer(AddonBlockEntityTypes.DARKMATTER_BLOCK.get(),
+                DarkmatterBlockRenderer::new);
         event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_CUT_SLASH.get(), DarkmatterCutSlashRenderer::new);
         event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), NoopRenderer::new);
         event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_CREATURE_PROJECTILE.get(),

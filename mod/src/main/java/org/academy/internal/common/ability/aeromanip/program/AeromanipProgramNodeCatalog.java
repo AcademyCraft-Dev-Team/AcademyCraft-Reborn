@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
-import org.academy.internal.common.ability.SkillNames;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -8,16 +7,15 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
+import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
+import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
@@ -78,21 +76,21 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE, structureMoveType());
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureMovementNodes.type(capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+                ProgramStructureMovementNodes.type(capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupRotateType(
+                ProgramStructureOrientationNodes.groupRotateType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupResetType(
+                ProgramStructureOrientationNodes.groupResetType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupSpinType(
+                ProgramStructureOrientationNodes.groupSpinType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetType(
+                ProgramStructureOrientationNodes.resetType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinType(
+                ProgramStructureOrientationNodes.spinType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE, unitType(
                 structureRotateSchema(),

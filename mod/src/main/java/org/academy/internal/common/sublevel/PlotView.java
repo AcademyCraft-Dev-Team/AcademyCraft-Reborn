@@ -1,6 +1,7 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import org.academy.internal.common.structure.space.NativeStructureView;
 
@@ -47,7 +48,7 @@ public final class PlotView {
     }
 
     private static boolean occluded(PlotStorage storage, PlotPos plot, BlockPos local) {
-        for (var direction : net.minecraft.core.Direction.values()) {
+        for (var direction : Direction.values()) {
             var offset = local.relative(direction);
             if (!storage.resident(plot, offset)) {
                 return false;

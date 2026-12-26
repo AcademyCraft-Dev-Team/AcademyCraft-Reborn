@@ -5,10 +5,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.server.wireless.SatelliteEnergyService;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaEquipmentCharging;
+import org.academy.internal.server.wireless.SatelliteEnergyService;
 import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
+import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -33,7 +34,7 @@ public final class RenameMisakaNetworkPacket extends Packet<ServerGamePacketList
     public static synchronized void initServer() {
         if (initialized) return;
         initialized = true;
-        org.misaka.MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
     public RenameMisakaNetworkPacket(UUID networkId, String name) {

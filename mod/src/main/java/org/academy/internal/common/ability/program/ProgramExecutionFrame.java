@@ -1,18 +1,16 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionTransaction;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramRuntime;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalLong;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.LongSupplier;
 
-public final class ProgramExecutionFrame implements org.academy.api.common.ability.program.ProgramRuntime.Frame {
+public final class ProgramExecutionFrame implements ProgramRuntime.Frame {
     private final ProgramActionTransaction transaction;
     private @Nullable UUID executionId;
     private ProgramProjection.@Nullable Handles projections;
@@ -41,13 +39,13 @@ public final class ProgramExecutionFrame implements org.academy.api.common.abili
     private final @Nullable ProgramInvocationContext invocation;
     private final @Nullable LongSupplier gameTime;
     private boolean soundsMuted;
-    private final java.util.Set<java.util.UUID> pendingWorkOrders = new java.util.HashSet<>();
+    private final Set<UUID> pendingWorkOrders = new HashSet<>();
 
-    public void markWorkPending(java.util.UUID order) {
+    public void markWorkPending(UUID order) {
         pendingWorkOrders.add(order);
     }
 
-    public boolean isWorkPending(java.util.UUID order) {
+    public boolean isWorkPending(UUID order) {
         return pendingWorkOrders.contains(order);
     }
 
@@ -83,7 +81,7 @@ public final class ProgramExecutionFrame implements org.academy.api.common.abili
     }
 
     public void stage(
-            org.academy.api.common.ability.program.ProgramRuntime.NodeContext context,
+            ProgramRuntime.NodeContext context,
             ProgramActionTransaction.ProgramAction action
     ) {
         if (ProgramSpacePolicy.installed() && environment instanceof ProgramTargetResolver resolver
