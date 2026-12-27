@@ -134,6 +134,7 @@ public final class AcademyCraftClient {
     }
 
     public static void initMain() {
+        VfxGraphManager.INSTANCE.init();
         HudLayoutConfig.init();
         ProfilerClientHooks.INSTANCE.initMain();
         TerminalHud.Companion.addApp(SettingsApp.INSTANCE);
@@ -191,7 +192,6 @@ public final class AcademyCraftClient {
     public static void initRender() {
         Render.init();
         SpacialExcision.Client.Vfx.init();
-        VfxGraphManager.INSTANCE.init();
         if (isUiDebugEnvironment()) {
             var root = Minecraft.getInstance().gameDirectory.toPath().resolve("vfxgraph");
             try {

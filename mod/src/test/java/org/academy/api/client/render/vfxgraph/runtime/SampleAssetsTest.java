@@ -32,6 +32,20 @@ class SampleAssetsTest {
     }
 
     @Test
+    void ribbonOutputRecordsEachUpdatedPosition() {
+        var id = ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/demo_ribbon");
+        var effect = VfxGraphManager.INSTANCE.spawn(id, new Vector3f());
+        var particles = effect.effect().buffer();
+        effect.tick(1f / 60);
+        var first = particles.positionZ(0);
+        effect.tick(1f / 60);
+        assertEquals(2, particles.trailSize(0));
+        assertEquals(particles.positionZ(0), particles.trailZ(0, 0));
+        assertEquals(first, particles.trailZ(0, 1));
+        assertNotEquals(first, particles.positionZ(0));
+    }
+
+    @Test
     void packagedAssetsDecodeAndSpawn() {
         for (var name : new String[]{"demo_burst", "demo_fountain", "demo_ribbon", "minimal_burst", "demo_fire",
                 "surface_arc", "contact_arc", "spark", "demo_blender_arc", "arc_generate", "plasma_cannon_charge",

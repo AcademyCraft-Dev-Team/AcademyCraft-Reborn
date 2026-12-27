@@ -1,7 +1,9 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.NeoForge;
 import org.academy.VfxSeriesTestRegistration;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.model.GraphNode;
@@ -10,14 +12,20 @@ import org.academy.api.client.render.graph.serialize.GraphSchemaVersion;
 import org.academy.api.client.render.graph.serialize.JsonGraphCodec;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.model.*;
+import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistrationEvent;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -71,6 +79,31 @@ class VfxGraphManagerTest {
     @AfterEach
     void tearDown() {
         VfxGraphManager.INSTANCE.close();
+    }
+
+    @Test
+    void initialResourceReloadWaitsForClientBlockRegistration() throws IOException {
+        var manager = new VfxGraphManager();
+        var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/plasma_cannon_charge.json");
+        assertNotNull(stream);
+        try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            manager.registerAsset(ASSET, JsonParser.parseReader(reader).getAsJsonObject());
+        }
+
+        var registrations = new AtomicInteger();
+        Consumer<VfxBlockRegistrationEvent> listener = event -> registrations.incrementAndGet();
+        NeoForge.EVENT_BUS.addListener(VfxBlockRegistrationEvent.class, listener);
+        try {
+            manager.init();
+            manager.init();
+            assertEquals(1, registrations.get());
+            var effect = manager.spawn(ASSET, new Vector3f());
+            manager.tick(1f / 60);
+            assertTrue(effect.effect().buffer().count() > 0);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(listener);
+            manager.close();
+        }
     }
 
     @Test

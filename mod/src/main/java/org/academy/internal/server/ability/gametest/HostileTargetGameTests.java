@@ -652,10 +652,11 @@ public final class HostileTargetGameTests {
 
     private static void endPrecision(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
         var end = java.util.Objects.requireNonNull(owner.serverLevel().getServer().getLevel(Level.END));
-        end.setChunkForced(2, 2, true);
+        var chunk = new ChunkPos(2, 2);
+        boolean added = GameTestData.forceTickingChunk(end, chunk);
         helper.startSequence().thenWaitUntil(() -> check(helper,
                 end.isPositionEntityTicking(new net.minecraft.core.BlockPos(40, 160, 40))
-                        && end.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(2, 2)),
+                        && end.areEntitiesLoaded(chunk.toLong()),
                 "Waiting for End entities")).thenExecute(() -> {
             var spawned = new java.util.ArrayList<Entity>();
             try {
@@ -701,7 +702,7 @@ public final class HostileTargetGameTests {
                 throw new IllegalStateException("End precision: " + failure, failure);
             } finally {
                 spawned.forEach(Entity::discard);
-                end.setChunkForced(2, 2, false);
+                if (added) end.setChunkForced(chunk.x, chunk.z, false);
                 finish.run();
             }
         }).thenSucceed();

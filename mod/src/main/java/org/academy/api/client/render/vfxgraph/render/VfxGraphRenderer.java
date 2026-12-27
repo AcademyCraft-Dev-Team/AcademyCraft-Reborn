@@ -1420,10 +1420,11 @@ public final class VfxGraphRenderer {
     private void buildRibbonVertices(ParticleBuffer buffer, GraphCamera camera, ByteBuffer out,
                                      WorldTransform transform, RenderSpec spec) {
         var identity = transform.isIdentity();
+        var cameraPos = camera.position();
         var view = camera.viewRotation();
         var rx = view.m00();
-        var ry = view.m01();
-        var rz = view.m02();
+        var ry = view.m10();
+        var rz = view.m20();
         for (var i = 0; i < buffer.count(); i++) {
             if (!spec.matchesLayer(buffer.layer(i))) continue;
             var size = buffer.trailSize(i);
@@ -1445,6 +1446,12 @@ public final class VfxGraphRenderer {
                     by = worldScratch[1];
                     bz = worldScratch[2];
                 }
+                ax -= cameraPos.x;
+                ay -= cameraPos.y;
+                az -= cameraPos.z;
+                bx -= cameraPos.x;
+                by -= cameraPos.y;
+                bz -= cameraPos.z;
                 putVertex(out, ax - rx * half, ay - ry * half, az - rz * half, buffer.colorR(i), buffer.colorG(i), buffer.colorB(i), buffer.alpha(i));
                 putVertex(out, ax + rx * half, ay + ry * half, az + rz * half, buffer.colorR(i), buffer.colorG(i), buffer.colorB(i), buffer.alpha(i));
                 putVertex(out, bx + rx * half, by + ry * half, bz + rz * half, buffer.colorR(i), buffer.colorG(i), buffer.colorB(i), buffer.alpha(i));

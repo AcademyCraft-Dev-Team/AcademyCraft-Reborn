@@ -56,17 +56,18 @@ public final class VfxGraphManager {
     private final VfxOperatorRegistry operatorRegistry = new VfxOperatorRegistry();
     private final GraphAssets assets;
     private final Map<String, VfxSystem> containerAssets = new LinkedHashMap<>();
+    private final Map<ResourceLocation, JsonObject> pendingAssets = new LinkedHashMap<>();
     private final EffectBudget budget = new EffectBudget();
     private final Set<ActiveEffect> effects = new LinkedHashSet<>();
     private final Map<List<RenderSpec>, VfxGraphRenderer> rendererPool = new LinkedHashMap<>();
     private @Nullable GraphFileWatcher fileWatcher;
+    private boolean blocksRegistered;
     private boolean initialized;
     private long lastRenderNanos = -1;
     private @Nullable GraphCamera lastCamera;
 
-    private VfxGraphManager() {
+    VfxGraphManager() {
         VfxNodes.registerAll(metadata, vfxRegistry);
-        VfxBlocks.registerAll(metadata, blockRegistry);
         VfxOperators.registerAll(metadata, operatorRegistry);
         assets = new GraphAssets(new JsonGraphCodec(metadata));
     }
@@ -88,6 +89,12 @@ public final class VfxGraphManager {
     }
 
     public void init() {
+        if (!blocksRegistered) {
+            VfxBlocks.registerAll(metadata, blockRegistry);
+            blocksRegistered = true;
+            pendingAssets.forEach(this::registerAsset);
+            pendingAssets.clear();
+        }
         initialized = true;
     }
 
@@ -520,6 +527,10 @@ public final class VfxGraphManager {
     }
 
     public void registerAsset(ResourceLocation assetId, JsonObject json) {
+        if (!blocksRegistered) {
+            pendingAssets.put(assetId, json);
+            return;
+        }
         var key = assetId.toString();
         if (isContainerJson(json)) {
             try {
@@ -538,6 +549,7 @@ public final class VfxGraphManager {
     }
 
     public void invalidateAll() {
+        pendingAssets.clear();
         assets.invalidateAll();
         containerAssets.clear();
     }

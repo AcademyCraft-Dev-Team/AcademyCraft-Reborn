@@ -376,7 +376,9 @@ final class TemporalReplaySession implements TemporalTimeline {
                 history.time(), subject, sphere == null ? Vec3.ZERO : sphere.center(), sphere == null ? 0 : sphere.radius(),
                 profile);
         for (var player : level.players()) {
-            if (player.connection.hasChannel(TemporalReplayState.TYPE)) PacketDistributor.sendToPlayer(player, packet);
+            if (TemporalEntityTracking.canSend(player, TemporalReplayState.TYPE)) {
+                PacketDistributor.sendToPlayer(player, packet);
+            }
         }
     }
 }

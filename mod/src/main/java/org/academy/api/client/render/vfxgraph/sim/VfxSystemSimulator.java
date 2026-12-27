@@ -37,6 +37,7 @@ public final class VfxSystemSimulator {
     private final List<String> spawnOrder = new ArrayList<>();
     private final List<String> initOrder = new ArrayList<>();
     private final List<String> updateOrder = new ArrayList<>();
+    private final List<BlockNode> outputBlocks = new ArrayList<>();
     private final Map<String, Value> liveParams = new LinkedHashMap<>();
     private final Set<String> overriddenParams = new HashSet<>();
     private final Map<String, Curve> curves = new LinkedHashMap<>();
@@ -144,6 +145,8 @@ public final class VfxSystemSimulator {
                 bn.node().step(buffer, ctx);
             }
         }
+
+        for (var output : outputBlocks) output.node().step(buffer, ctx);
 
         CurveSimulations.get().simulate(ctx, arcBuffer,
                 new CurveSimulation.Config(arcDriftSpeed, arcNoiseStrength));
@@ -260,6 +263,7 @@ public final class VfxSystemSimulator {
                     updateOrder.add(contextId);
                 }
                 case OUTPUT -> {
+                    outputBlocks.addAll(nodes);
                     for (var block : ctx.blocks()) {
                         if ("vfx.block.output_arc".equals(block.type())) {
                             var props = block.properties();

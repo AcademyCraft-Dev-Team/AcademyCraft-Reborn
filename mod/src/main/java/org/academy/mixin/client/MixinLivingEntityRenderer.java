@@ -78,7 +78,8 @@ public abstract class MixinLivingEntityRenderer {
     @ModifyArg(method = academy$render, index = 3, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V"))
     private float academy$sampleBodyRotation(float vanilla, @Local(argsOnly = true) LivingEntity entity) {
-        return !entity.isPassenger() && EntityRenderContext.current(entity) instanceof LivingEntityRenderState state
+        return (!entity.isPassenger() || EntityRenderContext.isInventoryPreview(entity))
+                && EntityRenderContext.current(entity) instanceof LivingEntityRenderState state
                 ? state.bodyRot : vanilla;
     }
 
@@ -86,7 +87,7 @@ public abstract class MixinLivingEntityRenderer {
             target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/world/entity/Entity;FFFFF)V"))
     private float academy$sampleYaw(float vanilla, @Local(argsOnly = true) LivingEntity entity) {
         var state = EntityRenderContext.current(entity);
-        return !entity.isPassenger() && state != null ? state.yRot : vanilla;
+        return state != null && (!entity.isPassenger() || EntityRenderContext.isInventoryPreview(entity)) ? state.yRot : vanilla;
     }
 
     @ModifyArg(method = academy$render, index = 5, at = @At(value = "INVOKE",

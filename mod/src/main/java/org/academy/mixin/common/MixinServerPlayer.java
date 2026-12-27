@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorAttackSc
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.ImagineBreakerHealthAccess;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
 import org.academy.internal.server.effect.EntityCutEffectRuntime;
@@ -117,7 +118,8 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
             float xRot,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) {
+        if (NativeStructureDimensions.blocksTravel(level(), level)
+                || EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) {
             cir.setReturnValue(false);
         }
     }
@@ -125,7 +127,8 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
     @Inject(method = "teleportTo(Lnet/minecraft/server/level/ServerLevel;DDDFF)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardPlayerLevelTeleport(ServerLevel level, double x, double y, double z,
                                                    float yaw, float pitch, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) ci.cancel();
+        if (NativeStructureDimensions.blocksTravel(level(), level)
+                || EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) ci.cancel();
     }
 
     @Inject(method = "indicateDamage(DD)V", at = @At("HEAD"), cancellable = true)

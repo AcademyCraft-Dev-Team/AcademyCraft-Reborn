@@ -1,12 +1,12 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ChunkResult;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -144,10 +144,13 @@ public final class ChunkTicketLeaseManager {
         var futures = new CompletableFuture<?>[lease.chunks.size()];
         CompletableFuture<Void> loading;
         try {
+            var source = level.getChunkSource();
+            source.runDistanceManagerUpdates();
             for (var i = 0; i < lease.chunks.size(); i++) {
-
                 var chunk = lease.chunks.get(i);
-                futures[i] = level.getChunkSource().getChunkFuture(chunk.x, chunk.z, ChunkStatus.FULL, true);
+                var holder = source.chunkMap.getVisibleChunkIfPresent(chunk.toLong());
+                if (holder == null) throw new IllegalStateException("No chunk scheduled for preload at " + chunk);
+                futures[i] = source.chunkMap.getChunkRangeFuture(holder, lease.radius, distance -> ChunkStatus.FULL);
             }
             loading = awaitLoads(futures);
         } catch (RuntimeException exception) {

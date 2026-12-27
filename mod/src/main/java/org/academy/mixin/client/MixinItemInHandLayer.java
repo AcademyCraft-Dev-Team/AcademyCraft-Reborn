@@ -38,14 +38,16 @@ public abstract class MixinItemInHandLayer {
                                                 Operation<Void> original) {
         AbilityControlTabletSpecialRenderer.prepareThirdPersonRender(entity);
         ImagPhaseDowsingRodSpecialRenderer.prepareThirdPersonRender(entity);
-        if (entity instanceof AbstractClientPlayer player) {
-            var state = EntityRenderContext.current(player);
-            if (state != null) {
-                ThirdPersonItemSurface.beginOwner(player.getId(), state.x, state.y, state.z);
-            } else {
-                var position = player.getPosition(partialTick);
-                ThirdPersonItemSurface.beginOwner(player.getId(), position.x, position.y, position.z);
-            }
+        if (!(entity instanceof AbstractClientPlayer player) || EntityRenderContext.isInventoryPreview(player)) {
+            original.call(pose, buffers, light, entity, walk, speed, partialTick, age, yaw, pitch);
+            return;
+        }
+        var state = EntityRenderContext.current(player);
+        if (state != null) {
+            ThirdPersonItemSurface.beginOwner(player.getId(), state.x, state.y, state.z);
+        } else {
+            var position = player.getPosition(partialTick);
+            ThirdPersonItemSurface.beginOwner(player.getId(), position.x, position.y, position.z);
         }
         try {
             original.call(pose, buffers, light, entity, walk, speed, partialTick, age, yaw, pitch);

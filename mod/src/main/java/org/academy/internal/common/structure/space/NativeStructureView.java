@@ -91,12 +91,12 @@ public final class NativeStructureView implements BlockGetter {
 
     public static boolean isSupportedState(BlockState state) {
         Objects.requireNonNull(state, "state");
+        if (isSingleChestState(state)) return true;
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL
                 || !state.getFluidState().isEmpty()) return false;
         if (!state.hasBlockEntity()) return true;
         var block = state.getBlock();
-        return isSingleChestState(state)
-                || block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER
+        return block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER
                 || block == Blocks.HOPPER || block == Blocks.DISPENSER || block == Blocks.DROPPER
                 || block == Blocks.BARREL;
     }

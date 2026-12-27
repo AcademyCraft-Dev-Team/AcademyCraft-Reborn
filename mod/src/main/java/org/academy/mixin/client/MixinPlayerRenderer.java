@@ -41,9 +41,17 @@ public abstract class MixinPlayerRenderer {
         return EntityRenderContext.current(player) instanceof AvatarRenderState state ? state.swimAmount : vanilla;
     }
 
+    @ModifyExpressionValue(method = academy$rotations, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/AbstractClientPlayer;getViewXRot(F)F"))
+    private float academy$inventoryViewPitch(float vanilla, @Local(argsOnly = true) AbstractClientPlayer player) {
+        return EntityRenderContext.isInventoryPreview(player) && EntityRenderContext.current(player) instanceof AvatarRenderState state
+                ? state.xRot : vanilla;
+    }
+
     @Inject(method = academy$rotations, at = @At("RETURN"))
     private void academy$captureRoot(AbstractClientPlayer player, PoseStack pose, float age, float bodyRot,
                                       float partialTick, float scale, CallbackInfo ci) {
+        if (EntityRenderContext.isInventoryPreview(player)) return;
         var matrix = new Matrix4f(pose.last().pose());
         matrix.scale(-1.0f, -1.0f, 1.0f);
         matrix.scale(0.9375f);

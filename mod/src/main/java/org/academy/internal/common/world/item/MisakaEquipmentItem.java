@@ -1,12 +1,12 @@
 package org.academy.internal.common.world.item;
 
-import net.minecraft.world.InteractionResultHolder;
-import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -15,8 +15,9 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.energy.AcademyEnergyItem;
 import org.academy.api.common.misaka.MisakaEquipmentSlots;
 
+import java.util.List;
 
-public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem {
+public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem, Equipable {
     public static final int ENERGY_CAPACITY = 120_000;
 
     public enum Kind implements MisakaEquipmentSlots.Kind {
@@ -69,6 +70,11 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
 
     @Override
     public EquipmentSlot getEquipmentSlot(ItemStack stack) {
+        return getEquipmentSlot();
+    }
+
+    @Override
+    public EquipmentSlot getEquipmentSlot() {
         return kind.armorSlot;
     }
 
@@ -98,7 +104,7 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
             }
             return InteractionResultHolder.success(player.getItemInHand(hand));
         }
-        return super.use(level, player, hand);
+        return swapWithEquipmentSlot(this, level, player, hand);
     }
 
     @Override

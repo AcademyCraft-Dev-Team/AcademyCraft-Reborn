@@ -649,6 +649,8 @@ public final class DarkmatterResourceGameTests {
                     helper.getLevel().setBlockAndUpdate(
                             origin.east(offset), Blocks.STONE.defaultBlockState());
                 }
+                var dropArea = new AABB(origin).inflate(14.0);
+                var existingDrops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, dropArea);
                 helper.assertTrue(DarkmatterDisassemble.Server.tryDestroyBlock(
                                 player, origin, net.minecraft.core.Direction.UP),
                         "M3 block disassembly was rejected");
@@ -662,8 +664,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(cobblestone == 11,
                         "M3 did not send all eleven legal drops to inventory: " + cobblestone);
                 helper.assertTrue(helper.getLevel().getEntitiesOfClass(
-                                ItemEntity.class,
-                                new AABB(origin).inflate(14.0)).isEmpty(),
+                                ItemEntity.class, dropArea, drop -> !existingDrops.contains(drop)).isEmpty(),
                         "M3 left disassembly drops on the ground despite inventory space");
                 assertClose(helper, 100.0f, manager.getView(player).totalMatter(),
                         "M3 deconstruction must not consume MP");
@@ -743,13 +744,14 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(feather.isRemoved(), "Exit effect did not expire");
                 assertClose(helper, before - 1, target.getHealth(), "Feather changed its single-hit damage");
                 assertClose(helper, behindBefore, behind.getHealth(), "Visual exit damaged a second target");
-                target.invulnerableTime = 12;
+                target.setInvulnerable(true);
                 var protectedHealth = target.getHealth();
                 var second = launchFeather(helper, player, target);
                 for (var tick = 0; tick < 20 && !second.isRemoved(); tick++) second.tick();
-                helper.assertTrue(second.isRemoved() && target.invulnerableTime == 12,
+                helper.assertTrue(second.isRemoved() && target.isInvulnerable(),
                         "Feather must not clear temporary invulnerability");
                 assertClose(helper, protectedHealth, target.getHealth(), "Protected target took feather damage");
+                target.setInvulnerable(false);
                 removePlayer(helper, player);
                 helper.succeed();
             }

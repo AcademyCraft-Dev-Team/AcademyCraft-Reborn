@@ -66,7 +66,7 @@ public final class S2CPacket implements net.minecraft.network.protocol.Packet<Cl
 
     @Override
     public void handle(ClientPacketListener handler) {
-        Minecraft.getInstance().execute(() -> {
+        Runnable dispatch = () -> {
             var event = new S2CPacketEvent(this);
             NeoForge.EVENT_BUS.post(event);
             if (event.isCanceled()) return;
@@ -102,6 +102,9 @@ public final class S2CPacket implements net.minecraft.network.protocol.Packet<Cl
                         e
                 );
             }
-        });
+        };
+        var client = Minecraft.getInstance();
+        if (client.isSameThread()) dispatch.run();
+        else client.execute(dispatch);
     }
 }

@@ -32,6 +32,10 @@ public abstract class MixinEntityRenderDispatcher {
     @WrapMethod(method = "render")
     private void academy$render(Entity entity, double x, double y, double z, float yaw, float partialTick,
                                 PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
+        if (EntityRenderContext.isInventoryPreview(entity)) {
+            original.call(entity, x, y, z, yaw, partialTick, pose, buffers, light);
+            return;
+        }
         try (var context = new EntityRenderContext(entity, partialTick, light)) {
             var state = context.state;
             x += state.x - Mth.lerp(partialTick, entity.xOld, entity.getX());
@@ -48,7 +52,7 @@ public abstract class MixinEntityRenderDispatcher {
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;render(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void academy$submitMaterial(EntityRenderer<?> renderer, Entity entity, float yaw, float partialTick,
                                         PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
-        if (entity instanceof LivingEntity living && !entity.isInvisible()) {
+        if (entity instanceof LivingEntity living && !entity.isInvisible() && !EntityRenderContext.isInventoryPreview(entity)) {
             var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
             if (grid != null) {
                 var damage = new VanillaEntitySnapshot.Damage(LivingErosion.Frame.of(living, partialTick),

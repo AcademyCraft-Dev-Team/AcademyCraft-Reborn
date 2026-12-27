@@ -57,12 +57,10 @@ public final class VfxGraphAssetLoader implements PreparableReloadListener {
                     return parsed;
                 }, taskExecutor)
                 .thenCompose(preparationBarrier::wait)
-                .thenAccept(VfxGraphAssetLoader::applyOnMainThread);
+                .thenAcceptAsync(VfxGraphAssetLoader::applyOnMainThread, reloadExecutor);
     }
 
     private static void applyOnMainThread(Map<ResourceLocation, JsonObject> parsed) {
-        if (parsed.isEmpty()) return;
-
         var manager = VfxGraphManager.INSTANCE;
         manager.invalidateAll();
         for (var entry : parsed.entrySet()) {

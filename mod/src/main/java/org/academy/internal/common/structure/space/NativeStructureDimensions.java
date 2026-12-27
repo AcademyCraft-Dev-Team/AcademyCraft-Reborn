@@ -44,6 +44,10 @@ public final class NativeStructureDimensions {
         return STORAGE_KEYS.contains(dimension);
     }
 
+    public static boolean blocksTravel(Level source, Level destination) {
+        return source != destination && isStorageLevel(destination.dimension());
+    }
+
     public static boolean isPlotLevel(ResourceKey<Level> dimension) {
         return PLOT_KEY.equals(dimension);
     }

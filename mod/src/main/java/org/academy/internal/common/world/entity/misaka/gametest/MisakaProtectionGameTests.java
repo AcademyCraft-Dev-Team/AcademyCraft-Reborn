@@ -1,20 +1,26 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
-import org.academy.api.common.gametest.GameTestData;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.SectionPos;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.entity.EntityInLevelCallback;
 import net.minecraft.world.level.entity.EntityLookup;
@@ -22,16 +28,23 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaTrackedEntityState;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
 import org.jspecify.annotations.Nullable;
+import org.misaka.api.common.network.packet.S2CPacket;
 
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @EventBusSubscriber
 @GameTestHolder("academy")
@@ -218,6 +231,47 @@ public final class MisakaProtectionGameTests {
         }
     }
 
+    private static void tracking(GameTestHelper helper, MisakaSisterEntity sister) {
+        var level = helper.getLevel();
+        var profile = new GameProfile(UUID.randomUUID(), "tracking-test");
+        var cookie = CommonListenerCookie.createInitial(profile, false);
+        var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        var channel = GameTestData.connect(connection);
+        new ServerGamePacketListenerImpl(level.getServer(), connection, player, cookie);
+        try {
+            var tracker = level.getChunkSource().chunkMap.entityMap.get(sister.getId());
+            var observers = ((MisakaTrackedEntityState) tracker).academy$seenBy();
+            player.setPos(sister.position());
+            player.setChunkTrackingView(ChunkTrackingView.of(sister.chunkPosition(), 6));
+            tracker.updatePlayer(player);
+            helper.assertTrue(observers.contains(player.connection), "A visible sister must start tracking");
+            tracker.removePlayer(player);
+            helper.assertTrue(observers.contains(player.connection), "Direct removal must keep a visible sister tracked");
+            player.setPos(sister.position().add(1500, 0, 1500));
+            tracker.updatePlayer(player);
+            helper.assertFalse(observers.contains(player.connection), "Leaving tracking range must end tracking");
+            player.setPos(sister.position());
+            tracker.updatePlayer(player);
+            helper.assertTrue(observers.contains(player.connection), "Returning to range must restart tracking");
+            player.setChunkTrackingView(ChunkTrackingView.EMPTY);
+            tracker.updatePlayer(player);
+            helper.assertFalse(observers.contains(player.connection), "Dropping the chunk must end tracking");
+            var removals = channel.outboundMessages().stream()
+                    .filter(ClientboundBundlePacket.class::isInstance)
+                    .map(ClientboundBundlePacket.class::cast)
+                    .filter(bundle -> {
+                        Iterator<?> packets = bundle.subPackets().iterator();
+                        return packets.hasNext() && packets.next() instanceof S2CPacket && packets.hasNext()
+                                && packets.next() instanceof ClientboundRemoveEntitiesPacket removal
+                                && removal.getEntityIds().contains(sister.getId());
+                    }).count();
+            helper.assertTrue(removals == 2, "Each tracking stop must announce removal before the vanilla packet");
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
     private static void lifecycle(GameTestHelper helper, MisakaSisterEntity sister) {
         for (var reason : Entity.RemovalReason.values()) {
             sister.remove(reason);
@@ -319,6 +373,7 @@ public final class MisakaProtectionGameTests {
             health(helper, spawn(helper, 1));
             trueDamage(helper, spawn(helper, 3));
             var stable = spawn(helper, 5);
+            tracking(helper, stable);
             identityAndState(helper, stable);
             lifecycle(helper, stable);
             helper.runAfterDelay(3, () -> {

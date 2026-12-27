@@ -39,7 +39,8 @@ public final class MisakaAbilityGameTests {
             java.util.function.Consumer<EntityAbilityCastEvent> cancel = event -> { if (event.actor() == actor) event.setCanceled(true); };
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(cancel);
             try {
-                require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.CANCELED, "Cast hook cancels");
+                var result = EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target));
+                require(result == AbilityCastResult.CANCELED, "Cast hook cancels, got " + result);
                 require(EntityAbilityService.snapshot(actor).availableCp() == 100, "Canceled casts cost no CP");
             } finally { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancel); }
             float health = target.getHealth();

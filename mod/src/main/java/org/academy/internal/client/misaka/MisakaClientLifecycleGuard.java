@@ -121,10 +121,7 @@ public final class MisakaClientLifecycleGuard {
                     decoderDispatch = true;
                 } else {
                     if (!decoderDispatch || origin != null) return false;
-                    if (frame.getClassName().equals("io.netty.channel.AbstractChannelHandlerContext")
-                            && frame.getMethodName().equals("fireChannelRead")
-                            && frame.getDescriptor().equals("(Ljava/lang/Object;)Lio/netty/channel/ChannelHandlerContext;")
-                            && frame.getDeclaringClass().getClassLoader() == MessageToMessageDecoder.class.getClassLoader()) continue;
+                    if (channelReadDispatch(frame)) continue;
                     if (frame.getDeclaringClass() == MessageToMessageDecoder.class && frame.getMethodName().equals("channelRead")
                             && frame.getDescriptor().equals("(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V")) continue;
                     if (frame.getDeclaringClass() == ByteToMessageDecoder.class && frame.getMethodName().equals("fireChannelRead")
@@ -140,6 +137,18 @@ public final class MisakaClientLifecycleGuard {
             }
             return false;
         });
+    }
+
+    static boolean channelReadDispatch(StackWalker.StackFrame frame) {
+        if (!frame.getClassName().equals("io.netty.channel.AbstractChannelHandlerContext")
+                || frame.getDeclaringClass().getClassLoader() != ChannelHandlerContext.class.getClassLoader()) return false;
+        var descriptor = frame.getDescriptor();
+        return switch (frame.getMethodName()) {
+            case "fireChannelRead" -> descriptor.equals("(Ljava/lang/Object;)Lio/netty/channel/ChannelHandlerContext;");
+            case "invokeChannelRead" -> descriptor.equals("(Ljava/lang/Object;)V")
+                    || descriptor.equals("(Lio/netty/channel/AbstractChannelHandlerContext;Ljava/lang/Object;)V");
+            default -> false;
+        };
     }
 
     private static void flatten(Packet<?> packet, List<Packet<?>> batch) {

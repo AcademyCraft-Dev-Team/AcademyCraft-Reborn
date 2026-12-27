@@ -13,6 +13,7 @@ import org.academy.api.server.entity.SurvivalDefenseAspect;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.sublevel.SubLevelContactResolver;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
 import org.academy.internal.server.entity.SurvivalDefense;
@@ -198,8 +199,11 @@ public abstract class MixinEntity {
             float xRot,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (EntityMotionGuard.shouldBlockTeleport(
-                (Entity) (Object) this, new Vec3(x, y, z))) cir.setReturnValue(false);
+        var entity = (Entity) (Object) this;
+        if (NativeStructureDimensions.blocksTravel(entity.level(), level)
+                || EntityMotionGuard.shouldBlockTeleport(entity, new Vec3(x, y, z))) {
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "teleportRelative", at = @At("HEAD"), cancellable = true)

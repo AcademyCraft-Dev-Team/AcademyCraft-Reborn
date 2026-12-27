@@ -43,10 +43,9 @@ public class EntityRenderState {
         this.entity = entity;
         id = entity.getId();
         entityType = entity.getType();
-        Vec3 position = entity.getPosition(tick);
-        x = position.x;
-        y = position.y;
-        z = position.z;
+        x = Mth.lerp(tick, entity.xOld, entity.getX());
+        y = Mth.lerp(tick, entity.yOld, entity.getY());
+        z = Mth.lerp(tick, entity.zOld, entity.getZ());
         xRot = Mth.rotLerp(tick, entity.xRotO, entity.getXRot());
         yRot = Mth.rotLerp(tick, entity.yRotO, entity.getYRot());
         eyeHeight = entity.getEyeHeight();

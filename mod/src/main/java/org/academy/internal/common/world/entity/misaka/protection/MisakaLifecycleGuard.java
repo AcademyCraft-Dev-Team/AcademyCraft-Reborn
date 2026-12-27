@@ -312,14 +312,14 @@ public final class MisakaLifecycleGuard {
         var frames = MisakaCallProvenance.stack();
         var player = connection.getPlayer();
         if (player.connection != connection) return false;
+        boolean updating = MisakaCallProvenance.trustedPath(frames, tracker.getClass(), "updatePlayer");
         if (adding) {
-            boolean path = MisakaCallProvenance.trustedPath(frames, tracker.getClass(), "updatePlayer");
             boolean visible = visibleTo(tracker, entity, player, level);
-            smokeDecision(entity, "pairing-add", path && visible, "path=" + path + ",visible=" + visible
+            smokeDecision(entity, "pairing-add", updating && visible, "path=" + updating + ",visible=" + visible
                     + ",frames=" + frames.stream().limit(18).toList());
-            return path && visible;
+            return updating && visible;
         }
-        return MisakaCallProvenance.trustedPath(frames, tracker.getClass(), "removePlayer")
+        return (updating || MisakaCallProvenance.trustedPath(frames, tracker.getClass(), "removePlayer"))
                 && (!visibleTo(tracker, entity, player, level) || allowIndexMutation(entity, IndexOperation.TRACKING));
     }
 

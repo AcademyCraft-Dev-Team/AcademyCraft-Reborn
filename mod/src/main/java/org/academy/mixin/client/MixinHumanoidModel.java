@@ -64,7 +64,8 @@ public abstract class MixinHumanoidModel {
         if (!(entity instanceof AbstractClientPlayer player)
                 || !(EntityRenderContext.current(player) instanceof AvatarRenderState state)) return;
         var model = (HumanoidModel<?>) (Object) this;
-        if (!TemporalAnimationHistory.playing(player)) {
+        var preview = EntityRenderContext.isInventoryPreview(player);
+        if (preview || !TemporalAnimationHistory.playing(player)) {
             state.xRot = pitch;
             state.yRot = yaw;
             state.leftArmPose = model.leftArmPose;
@@ -83,7 +84,7 @@ public abstract class MixinHumanoidModel {
         }
         if (snapshots != null) GeckoPlayerModelAdapter.applyRoot(model, snapshots);
         if (academy$modifiedPose) model.hat.copyFrom(model.head);
-        HumanoidSurfacePose.capture(state.id, model);
+        if (!preview) HumanoidSurfacePose.capture(state.id, model);
     }
 
     @Unique

@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
 public abstract class EntityRenderer<T extends Entity, S extends EntityRenderState>
@@ -42,7 +43,16 @@ public abstract class EntityRenderer<T extends Entity, S extends EntityRenderSta
         var state = createRenderState();
         extractRenderState(entity, state, tick);
         state.lightCoords = light;
-        submit(state, pose, new SubmitNodeCollector(buffers), CameraRenderState.current());
+        pose.pushPose();
+        try {
+            pose.translate(
+                    state.x - Mth.lerp(tick, entity.xOld, entity.getX()),
+                    state.y - Mth.lerp(tick, entity.yOld, entity.getY()),
+                    state.z - Mth.lerp(tick, entity.zOld, entity.getZ()));
+            submit(state, pose, new SubmitNodeCollector(buffers), CameraRenderState.current());
+        } finally {
+            pose.popPose();
+        }
     }
 
     @Override

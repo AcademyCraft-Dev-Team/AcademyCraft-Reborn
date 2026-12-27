@@ -278,7 +278,7 @@ public final class TemporalPlasmaGameTests {
             var context = event.context();
             if (event.continuous() && context.player() == player && context.skill() == Skills.PLASMA_GENERATION.get()
                     && context.actualCost() > 0.0F) {
-                paidAt.add(playTime() - chargeStartedAt + 1);
+                paidAt.add(playTime() - chargeStartedAt);
             }
         }
 
