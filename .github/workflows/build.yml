@@ -153,10 +153,12 @@ jobs:
         run: bash .github/scripts/retry-network.sh ./gradlew :native:check -PacademyNativeResources="$PWD/native-bundles/resources" -PacademyCargoOffline=true
 
       - name: Build Dev and Release
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 'true'
         run: |
           native_resources="$PWD/native-bundles/resources"
-          bash .github/scripts/retry-network.sh ./gradlew :mod:build :addon:build :editor:build :hack:build -DisDev=true -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
-          bash .github/scripts/retry-network.sh ./gradlew :mod:build :addon:build :editor:build :hack:build -DisDev=false -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
+          bash .github/scripts/retry-network.sh xvfb-run -a ./gradlew :mod:build :addon:build :editor:build :hack:build -DisDev=true -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
+          bash .github/scripts/retry-network.sh xvfb-run -a ./gradlew :mod:build :addon:build :editor:build :hack:build -DisDev=false -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
 
       - name: Verify packaged native resources
         shell: bash

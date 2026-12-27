@@ -11,14 +11,17 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime.CollisionQuery;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -90,6 +93,12 @@ class MixinEntityGetterTest {
                 .toList();
         assertEquals(2, entityLocals.size(), "@Local ordinal 1 must remain the loop entity, after source");
         assertEquals(1, entityLocals.getFirst().index);
-        assertEquals("entity", entityLocals.getLast().name);
+        var shape = assertInstanceOf(MethodInsnNode.class, additions.getFirst().getPrevious());
+        assertEquals("create", shape.name);
+        var bounds = assertInstanceOf(MethodInsnNode.class, shape.getPrevious());
+        assertEquals("getBoundingBox", bounds.name);
+        var candidate = assertInstanceOf(VarInsnNode.class, bounds.getPrevious());
+        assertEquals(Opcodes.ALOAD, candidate.getOpcode());
+        assertEquals(entityLocals.getLast().index, candidate.var, "@Local ordinal 1 must supply the collision bounds");
     }
 }
