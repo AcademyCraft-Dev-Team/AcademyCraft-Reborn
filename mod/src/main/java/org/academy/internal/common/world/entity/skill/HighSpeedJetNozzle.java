@@ -11,6 +11,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -32,6 +33,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -274,6 +276,10 @@ public final class HighSpeedJetNozzle extends Entity {
         }
         applyJet(serverLevel, owner);
         if (remaining % 6 == 0) spawnVfx(serverLevel);
+        if (remaining % 12 == 0) {
+            serverLevel.playSound(null, blockPosition(), SoundEvents.AIRFLOW_FIELD.get(),
+                    SoundSource.PLAYERS, 0.28f, 1.45f);
+        }
         if (temporary && remaining == 1) discard();
     }
 

@@ -170,5 +170,9 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
                     packet.id().value(), packet.view().cells().size());
             Minecraft.getInstance().execute(() -> SubLevelClientState.accept(packet));
         }
+
+        @SubscribePacket public static void handleLids(SubLevelChestLidsPacket packet) {
+            Minecraft.getInstance().execute(() -> SubLevelClientState.acceptLids(packet));
+        }
     }
 }

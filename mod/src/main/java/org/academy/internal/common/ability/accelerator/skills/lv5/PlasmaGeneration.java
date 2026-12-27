@@ -580,7 +580,9 @@ public class PlasmaGeneration extends Skill {
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                     PlasmaGeneration.class, 0.0f);
             skill.reportTrigger(player);
-            SkillSounds.PLASMA_GENERATION_GATHER.start(player);
+            var gather = fullChargeTicks(player) < MAX_CHARGE_TICKS
+                    ? SkillSounds.PLASMA_GENERATION_GATHER_FAST : SkillSounds.PLASMA_GENERATION_GATHER;
+            gather.start(player);
             return true;
         }
 
@@ -608,7 +610,7 @@ public class PlasmaGeneration extends Skill {
                 return;
             }
             launch(player, plasma, stage, PlasmaChargeVisuals.formation(Math.min(1f, (float) chargeTicks / fullTicks)));
-            SkillSounds.PLASMA_GENERATION_LAUNCH.play(plasma);
+            SkillSounds.PLASMA_GENERATION_LAUNCH.play(player);
             AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                     PlasmaGeneration.class, SkillCastPoseId.VECTOR_PALM_SNAP, 11);
         }
@@ -693,19 +695,20 @@ public class PlasmaGeneration extends Skill {
                 }
             }
             var fullTicks = fullChargeTicks(player);
-            SkillSounds.PLASMA_GENERATION_BUILD.loop(player);
-                var stageTicks = fullTicks / MAX_STAGE;
-                if (state.chargeTicks <= fullTicks && state.chargeTicks % stageTicks == 0) {
-                    var stageSound = switch (state.chargeTicks / stageTicks) {
-                        case 1 -> SkillSounds.PLASMA_GENERATION_TIER1;
-                        case 2 -> SkillSounds.PLASMA_GENERATION_TIER2;
-                        case 3 -> SkillSounds.PLASMA_GENERATION_TIER3;
-                        case 4 -> SkillSounds.PLASMA_GENERATION_TIER4;
-                        case 5 -> SkillSounds.PLASMA_GENERATION_TIER5;
-                        default -> SkillSounds.PLASMA_GENERATION_TIER6;
-                    };
-                    stageSound.play(player);
-                }
+            if (state.chargeTicks == fullTicks) stopGatherSound(player);
+            if (state.chargeTicks >= fullTicks) SkillSounds.PLASMA_GENERATION_BUILD.loop(player);
+            var stageTicks = fullTicks / MAX_STAGE;
+            if (state.chargeTicks <= fullTicks && state.chargeTicks % stageTicks == 0) {
+                var stageSound = switch (state.chargeTicks / stageTicks) {
+                    case 1 -> SkillSounds.PLASMA_GENERATION_TIER1;
+                    case 2 -> SkillSounds.PLASMA_GENERATION_TIER2;
+                    case 3 -> SkillSounds.PLASMA_GENERATION_TIER3;
+                    case 4 -> SkillSounds.PLASMA_GENERATION_TIER4;
+                    case 5 -> SkillSounds.PLASMA_GENERATION_TIER5;
+                    default -> SkillSounds.PLASMA_GENERATION_TIER6;
+                };
+                stageSound.play(player);
+            }
             AbilityCastPresentation.showCharge(player, skill, state.chargeTicks, fullTicks, MAX_STAGE);
             var progress = Math.min(1f, (float) state.chargeTicks / fullTicks);
             plasma.setGatherProgress(Math.max(0.01f, progress));
@@ -741,9 +744,14 @@ public class PlasmaGeneration extends Skill {
             }
         }
 
+        private static void stopGatherSound(ServerPlayer player) {
+            SkillSounds.PLASMA_GENERATION_GATHER.stop(player);
+            SkillSounds.PLASMA_GENERATION_GATHER_FAST.stop(player);
+        }
+
         private static void endChargePose(ServerPlayer player) {
             AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, PlasmaGeneration.class);
-            SkillSounds.PLASMA_GENERATION_GATHER.stop(player);
+            stopGatherSound(player);
             SkillSounds.PLASMA_GENERATION_BUILD.stop(player);
         }
 

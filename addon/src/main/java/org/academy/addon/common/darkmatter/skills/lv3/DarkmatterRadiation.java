@@ -293,10 +293,7 @@ public final class DarkmatterRadiation extends Skill {
             if (ACTIVE.remove(player.getUUID(), state)) {
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MATTER_WEAVE, DarkmatterRadiation.class, false);
                 DarkmatterGraphEffects.stopInterference(player);
-                if (state.soundActive) {
-                        (state.alphaSound ? AddonSkillSounds.DARKMATTER_INTERFERENCE_WIND : AddonSkillSounds.DARKMATTER_INTERFERENCE_VEIL).stop(player);
-                        AddonSkillSounds.DARKMATTER_INTERFERENCE_END.play(player);
-                    }
+                if (state.soundActive) AddonSkillSounds.DARKMATTER_INTERFERENCE_END.play(player);
                 if (!player.hasDisconnected()) updateExposure(player, state, INACTIVE_EXPOSURE);
             }
         }
@@ -378,15 +375,8 @@ public final class DarkmatterRadiation extends Skill {
                     new DirectionalArea.Cone(alphaRange, alphaMinimumDot),
                     new DirectionalArea.Cone(betaRange, betaMinimumDot));
             DarkmatterGraphEffects.interference(player, volume);
-            boolean alphaSound = phase.alpha() >= phase.beta();
-                if (!state.soundActive) {
-                    AddonSkillSounds.DARKMATTER_INTERFERENCE_OPEN.play(player);
-                    state.soundActive = true;
-                } else if (state.alphaSound != alphaSound) {
-                    (state.alphaSound ? AddonSkillSounds.DARKMATTER_INTERFERENCE_WIND : AddonSkillSounds.DARKMATTER_INTERFERENCE_VEIL).stop(player);
-                }
-                state.alphaSound = alphaSound;
-                (alphaSound ? AddonSkillSounds.DARKMATTER_INTERFERENCE_WIND : AddonSkillSounds.DARKMATTER_INTERFERENCE_VEIL).loop(player);
+            state.soundActive = true;
+            AddonSkillSounds.DARKMATTER_INTERFERENCE_OPEN.pulse(player, player.position(), 12);
             var alphaArea = volume.first().shape();
             var betaArea = volume.second().shape();
             var phaseArea = volume.shape();
@@ -631,7 +621,7 @@ public final class DarkmatterRadiation extends Skill {
                 feather.configure(player, target, direction, damage, exposureBurstDamage);
                 spawned |= level.addFreshEntity(feather);
             }
-            if (spawned) AddonSkillSounds.DARKMATTER_INTERFERENCE_EDGE.pulse(player, player.position(), 10);
+            if (spawned) AddonSkillSounds.DARKMATTER_INTERFERENCE_OPEN.pulse(player, player.position(), 12);
         }
 
         public static void tick(ServerPlayer player) {
@@ -700,7 +690,6 @@ public final class DarkmatterRadiation extends Skill {
             private long nextGammaTick;
             private long leaseExpiresAt;
             private boolean soundActive;
-            private boolean alphaSound;
             private boolean toggled;
             private int lastAimedExposure = INACTIVE_EXPOSURE;
 

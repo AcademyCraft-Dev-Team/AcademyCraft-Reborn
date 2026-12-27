@@ -180,7 +180,7 @@ public final class MindDestruction extends Skill {
             }
             var damaged = result.value();
             if (damaged) {
-                AddonSkillSounds.MIND_DESTRUCTION_PULSE.pulse(controller, target.position(), 10);
+                AddonSkillSounds.MIND_DESTRUCTION_PULSE.pulse(controller, target.position(), 20);
             }
             if (damaged && target.getHealth() < healthBeforePulse && target.isAlive() && effect.reaction == null) {
                 effect.reaction = ReactionSlowdown.acquire(target);

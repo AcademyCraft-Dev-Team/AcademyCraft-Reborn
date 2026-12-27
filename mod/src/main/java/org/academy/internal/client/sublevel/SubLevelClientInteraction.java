@@ -3,19 +3,18 @@ package org.academy.internal.client.sublevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.ClientHooks;
+import org.academy.internal.client.structure.NativeStructureInputSync;
 import org.academy.internal.client.structure.StructureInput;
 import org.academy.internal.client.structure.StructureMiningFeedback;
 import org.academy.internal.common.network.SubLevelInteractPacket;
 import org.academy.internal.common.network.SubLevelMiningPacket;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
-import org.academy.internal.common.sublevel.SubLevelId;
 import org.jspecify.annotations.Nullable;
 
 public final class SubLevelClientInteraction {
@@ -38,11 +37,27 @@ public final class SubLevelClientInteraction {
         var hit = hit(input);
         if (!input.current()) return true;
         if (hit == null) return false;
-        var stack = input.player().getMainHandItem();
-        var action = stack.getItem() instanceof BlockItem && !input.player().isSecondaryUseActive()
-                ? SubLevelInteractPacket.Action.PLACE : SubLevelInteractPacket.Action.USE;
+        var player = input.player();
+        if (minecraft.screen != null || player.isSpectator() || player.isHandsBusy()
+                || player.isUsingItem() || input.gameMode().isDestroying()) return true;
+        var hand = InteractionHand.MAIN_HAND;
+        var event = ClientHooks.onClickInput(1, minecraft.options.keyUse, hand);
+        if (!input.current()) return true;
+        if (event.isCanceled()) {
+            if (event.shouldSwingHand()) player.swing(hand);
+            return true;
+        }
+        var stack = player.getItemInHand(hand);
+        if (!stack.isItemEnabled(input.level().enabledFeatures())) return true;
+        var state = SubLevelClientState.blockState(input.level(), hit.id(), hit.localPosition());
+        boolean interactive = state.hasBlockEntity() || state.is(Blocks.LEVER);
+        boolean place = stack.getItem() instanceof BlockItem && (!interactive || player.isSecondaryUseActive());
+        if (place && player.getCooldowns().isOnCooldown(stack.getItem())) return true;
+        if (!NativeStructureInputSync.send(minecraft)) return true;
         SubLevelInteractPacket.send(new SubLevelInteractPacket(hit.id(), hit.localPosition(),
-                hit.face(), hit.worldPoint(), InteractionHand.MAIN_HAND, action));
+                hit.localFace(), hit.worldPoint(), hand,
+                place ? SubLevelInteractPacket.Action.PLACE : SubLevelInteractPacket.Action.USE));
+        if (event.shouldSwingHand()) player.swing(hand);
         return true;
     }
 
@@ -63,13 +78,13 @@ public final class SubLevelClientInteraction {
         lastInputTick = gameTime(minecraft);
         if (!feedback(minecraft, hit) || !input.current()) { abort(minecraft); return true; }
         if (session != null && session.matches(hit)) {
-            heartbeat(minecraft, hit, SubLevelMiningPacket.Action.CONTINUE);
+            heartbeat(minecraft, hit);
             return true;
         }
         abort(minecraft);
-        if (nextRequestId == Long.MAX_VALUE) return true;
+        if (nextRequestId == Long.MAX_VALUE || !NativeStructureInputSync.send(minecraft)) return true;
         session = new Session(nextRequestId++, hit);
-        send(minecraft, SubLevelMiningPacket.Action.START);
+        session.send(SubLevelMiningPacket.Action.START);
         lastSentTick = gameTime(minecraft);
         return true;
     }
@@ -100,7 +115,7 @@ public final class SubLevelClientInteraction {
             if (!feedback(minecraft, hit) || !input.current()) { abort(minecraft); return true; }
         }
         if (gameTime(minecraft) - lastSentTick < HEARTBEAT_TICKS) return true;
-        heartbeat(minecraft, hit, SubLevelMiningPacket.Action.CONTINUE);
+        heartbeat(minecraft, hit);
         return true;
     }
 
@@ -144,29 +159,23 @@ public final class SubLevelClientInteraction {
         cooldownUntil = 0;
     }
 
-    private static void heartbeat(Minecraft minecraft, SubLevelClientState.Hit hit,
-                                  SubLevelMiningPacket.Action action) {
+    private static void heartbeat(Minecraft minecraft, SubLevelClientState.Hit hit) {
         if (session == null) return;
-        session.face = hit.face();
-        session.point = hit.worldPoint();
-        session.local = hit.localPosition();
-        send(minecraft, action);
+        if (!NativeStructureInputSync.send(minecraft)) {
+            abort(minecraft);
+            return;
+        }
+        session.hit = hit;
+        session.send(SubLevelMiningPacket.Action.CONTINUE);
         lastSentTick = gameTime(minecraft);
-    }
-
-    private static void send(Minecraft minecraft, SubLevelMiningPacket.Action action) {
-        if (session == null) return;
-        if (minecraft.player == null || minecraft.level == null) return;
-        SubLevelMiningPacket.send(new SubLevelMiningPacket(action, session.requestId, session.id, session.local,
-                session.face, session.point, InteractionHand.MAIN_HAND, session.inside));
     }
 
     public static void abort(Minecraft minecraft) {
         var previous = session;
         session = null;
-        if (previous == null || minecraft == null || minecraft.player == null || minecraft.level == null) return;
-        SubLevelMiningPacket.send(new SubLevelMiningPacket(SubLevelMiningPacket.Action.ABORT, previous.requestId,
-                previous.id, previous.local, previous.face, previous.point, InteractionHand.MAIN_HAND, previous.inside));
+        if (previous == null || minecraft.player == null || minecraft.level != level
+                || minecraft.getConnection() != connection) return;
+        previous.send(SubLevelMiningPacket.Action.ABORT);
     }
 
     private static long gameTime(Minecraft minecraft) {
@@ -188,24 +197,22 @@ public final class SubLevelClientInteraction {
 
     private static final class Session {
         private final long requestId;
-        private final SubLevelId id;
-        private BlockPos local;
-        private Direction face;
-        private Vec3 point;
-        private boolean inside;
+        private SubLevelClientState.Hit hit;
         private final long startTick;
 
         private Session(long requestId, SubLevelClientState.Hit hit) {
             this.requestId = requestId;
-            this.id = hit.id();
-            this.local = hit.localPosition();
-            this.face = hit.face();
-            this.point = hit.worldPoint();
+            this.hit = hit;
             this.startTick = gameTime(Minecraft.getInstance());
         }
 
-        private boolean matches(SubLevelClientState.Hit hit) {
-            return id.equals(hit.id()) && local.equals(hit.localPosition());
+        private boolean matches(SubLevelClientState.Hit other) {
+            return hit.id().equals(other.id()) && hit.localPosition().equals(other.localPosition());
+        }
+
+        private void send(SubLevelMiningPacket.Action action) {
+            SubLevelMiningPacket.send(new SubLevelMiningPacket(action, requestId, hit.id(), hit.localPosition(),
+                    hit.localFace(), hit.worldPoint(), InteractionHand.MAIN_HAND, hit.inside()));
         }
     }
 }

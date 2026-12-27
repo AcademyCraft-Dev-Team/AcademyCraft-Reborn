@@ -109,7 +109,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         var runtime = SubLevelServer.runtime(actor.serverLevel()).orElse(null);
         var id = SubLevelStructureRefs.id(hit.block().structure()).orElse(null);
         var subLevel = runtime == null || id == null ? null : runtime.get(id).orElse(null);
-        StructureHandle handle = SubLevelQueries.resolve(server, hit.block().structure()).orElse(null);
+        StructureHandle handle = SubLevelQueries.resolveForInteraction(server, hit.block().structure()).orElse(null);
         if (runtime == null || subLevel == null || handle == null) {
             return new MiningReceipt(request.requestId(), 0, null, MiningStatus.REJECTED, 0, -1, "structure_unavailable");
         }
@@ -140,6 +140,12 @@ public final class SubLevelInteractionController implements StructureInteraction
                 actor.getMainHandItem(), actor.getInventory().selected,
                 actor.gameMode.getGameModeForPlayer(), server.getTickCount());
         state.active.put(actor, session);
+        if (session.gameType == GameType.CREATIVE) {
+            session.progress = 1.0;
+            var terminal = finishMining(actor, session.requestId);
+            end(session, terminal.status(), null);
+            return terminal;
+        }
         return receipt(session, MiningStatus.STARTED, 0);
     }
 
@@ -183,8 +189,7 @@ public final class SubLevelInteractionController implements StructureInteraction
             var blockState = runtime.storage().blockState(session.subLevel.plot(), session.local);
             float hardness = blockState.getDestroySpeed(runtime.storage().level(), plotPosition);
             boolean harvest = blockState.canHarvestBlock(runtime.storage().level(), plotPosition, actor);
-            double delta = session.gameType == GameType.CREATIVE ? 1.0
-                    : SubLevelMiningRules.increment(hardness, actor.getDestroySpeed(blockState), harvest);
+            double delta = SubLevelMiningRules.increment(hardness, actor.getDestroySpeed(blockState), harvest);
             double previousProgress = session.progress;
             session.progress = Math.min(1.0, session.progress + Math.max(0.0, delta));
             int stage = Math.min(9, (int) (session.progress * 10.0));
@@ -211,7 +216,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         var runtime = SubLevelServer.runtime(actor.serverLevel()).orElse(null);
         var id = SubLevelStructureRefs.id(hit.block().structure()).orElse(null);
         var subLevel = runtime == null || id == null ? null : runtime.get(id).orElse(null);
-        StructureHandle handle = SubLevelQueries.resolve(server, hit.block().structure()).orElse(null);
+        StructureHandle handle = SubLevelQueries.resolveForInteraction(server, hit.block().structure()).orElse(null);
         if (runtime == null || subLevel == null || handle == null) return actionRejected(request.requestId(), "structure_unavailable");
         var stack = actor.getItemInHand(request.hand());
         if (!(stack.getItem() instanceof BlockItem blockItem)) return actionRejected(request.requestId(), "not_a_block");
@@ -314,7 +319,6 @@ public final class SubLevelInteractionController implements StructureInteraction
             return new ActionReceipt(request.requestId(), target(hit), ActionStatus.PASS, List.of(), false, false, "pass");
         }
         rememberMenu(actor, id, hit.block().localPosition());
-        runtime.refreshGeometry(subLevel.id());
         return new ActionReceipt(request.requestId(), target(hit), ActionStatus.APPLIED,
                 List.of(new SpaceBlockRef(hit.block().structure(), hit.block().localPosition())),
                 false, false, "used");
@@ -402,7 +406,7 @@ public final class SubLevelInteractionController implements StructureInteraction
 
             return terminalReceipt(session, MiningStatus.REJECTED);
         }
-        var handle = SubLevelQueries.resolve(actor.serverLevel().getServer(), validated.block().structure()).orElse(null);
+        var handle = SubLevelQueries.resolveForInteraction(actor.serverLevel().getServer(), validated.block().structure()).orElse(null);
         if (handle == null || !SubLevelMiningRules.canMine(actor, storage.level(), plotPosition, blockState, blockEntity)) {
             return terminalReceipt(session, MiningStatus.REJECTED);
         }
@@ -528,7 +532,7 @@ public final class SubLevelInteractionController implements StructureInteraction
                 || !activation.runtimeId().equals(observation.runtimeId())
                 || activation.generation() != reference.generation()
                 || subLevel.geometryRevision() != observation.geometryRevision()
-                || (subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING)) {
+                || !SubLevelServer.published(subLevel)) {
             return null;
         }
         var local = observation.block().localPosition();

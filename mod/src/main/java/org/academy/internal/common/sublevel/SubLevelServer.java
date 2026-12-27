@@ -7,6 +7,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -27,6 +28,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureDirectControl;
 import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.network.SubLevelChestLidsPacket;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
 import org.academy.internal.common.network.SubLevelPoseBatchPacket;
 import org.academy.internal.common.network.SubLevelStatePacket;
@@ -365,6 +367,21 @@ public final class SubLevelServer {
 
     private static boolean snapshotLogged;
 
+    private static Map<SubLevelId, Set<BlockPos>> openChests(SubLevelRuntime runtime) {
+        var opened = new HashMap<SubLevelId, Set<BlockPos>>();
+        for (var player : runtime.host().players()) {
+            if (!(player.containerMenu instanceof ChestMenu menu)
+                    || !(menu.getContainer() instanceof SubLevelContainer container)) continue;
+            var id = container.subLevelId();
+            var local = container.local();
+            if (NativeStructureView.isSingleChestState(runtime.view(id).getBlockState(local))) {
+                opened.computeIfAbsent(id, ignored -> new HashSet<>()).add(local);
+            }
+        }
+        opened.replaceAll((id, positions) -> Set.copyOf(positions));
+        return opened;
+    }
+
     private static void sendSnapshots(MinecraftServer server, SubLevelRuntime runtime) {
         var host = runtime.host();
         var players = host.players();
@@ -375,6 +392,7 @@ public final class SubLevelServer {
         }
         long started = System.nanoTime();
         int published = 0;
+        var opened = openChests(runtime);
         var poseBatches = new HashMap<ServerPlayer,
                 List<SubLevelPoseBatchPacket.Entry>>();
         for (var subLevel : runtime.subLevels()) {
@@ -385,6 +403,7 @@ public final class SubLevelServer {
             List<AABB> boxes = null;
             var pose = subLevel.pose();
             var bounds = subLevel.worldBounds();
+            var lids = opened.getOrDefault(subLevel.id(), Set.of());
             for (var player : players) {
                 if (player.serverLevel() != host) continue;
                 var known = SENT_VIEWS.get(player);
@@ -394,23 +413,23 @@ public final class SubLevelServer {
                 var previous = sent.get(subLevel.id());
                 if (view == null) view = runtime.view(subLevel.id());
                 boolean fullView = previous == null || previous.view() != view;
+                boolean teleport = previous != null && previous.teleportRevision() != subLevel.teleportRevision();
+                boolean poseChanged = !fullView && !previous.pose().equals(pose);
+                boolean lidsChanged = previous == null ? !lids.isEmpty() : !previous.openChests().equals(lids);
+                if (!fullView && !teleport && !poseChanged && !lidsChanged) continue;
                 if (fullView) {
                     if (boxes == null) {
                         boxes = SEND_COLLISION_BOXES ? runtime.localCollisionBoxes(subLevel.id()) : List.of();
                         if (boxes.size() > MAX_SYNC_BOXES) boxes = boxes.subList(0, MAX_SYNC_BOXES);
                     }
                     SubLevelStatePacket.send(player, subLevel.id(), subLevel.plot(), pose, boxes, view, false, true);
-                    if (previous != null && previous.teleportRevision() != subLevel.teleportRevision()) {
-                        poseBatches.computeIfAbsent(player, ignored -> new ArrayList<>())
-                                .add(new SubLevelPoseBatchPacket.Entry(subLevel.id(), pose, true));
-                    }
-                    sent.put(subLevel.id(), new Sent(view, pose, subLevel.teleportRevision()));
-                } else if (!previous.pose().equals(pose) || previous.teleportRevision() != subLevel.teleportRevision()) {
-                    poseBatches.computeIfAbsent(player, ignored -> new ArrayList<>())
-                            .add(new SubLevelPoseBatchPacket.Entry(subLevel.id(), pose,
-                                    previous.teleportRevision() != subLevel.teleportRevision()));
-                    sent.put(subLevel.id(), new Sent(view, pose, subLevel.teleportRevision()));
                 }
+                if (teleport || poseChanged) {
+                    poseBatches.computeIfAbsent(player, ignored -> new ArrayList<>())
+                            .add(new SubLevelPoseBatchPacket.Entry(subLevel.id(), pose, teleport));
+                }
+                if (lidsChanged) SubLevelChestLidsPacket.send(player, subLevel.id(), lids);
+                sent.put(subLevel.id(), new Sent(view, pose, subLevel.teleportRevision(), lids));
             }
         }
         for (var player : players) {
@@ -451,8 +470,8 @@ public final class SubLevelServer {
         }
     }
 
-    private record Sent(NativeStructureView view,
-                        StructurePose pose, long teleportRevision) {
+    private record Sent(NativeStructureView view, StructurePose pose, long teleportRevision,
+                        Set<BlockPos> openChests) {
     }
 
     public static void onBlockChanged(ServerLevel host, BlockPos position) {

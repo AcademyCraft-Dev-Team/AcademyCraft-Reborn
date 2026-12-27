@@ -2,6 +2,7 @@ package org.academy.internal.client.animation;
 
 import net.minecraft.util.Mth;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,43 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FirstPersonBiomechanicsTest {
+    @Test
+    void emptyCastingHandStaysVisibleThroughEntryRecoilAndRecovery() {
+        var normal = new Matrix4f().perspective(70 * Mth.DEG_TO_RAD, 16f / 9f, 0.05f, 100f);
+        var narrow = new Matrix4f().perspective(60 * Mth.DEG_TO_RAD, 4f / 3f, 0.05f, 100f);
+        var bob = new Matrix4f().translation(0.03f, -0.04f, 0.01f).rotateZ(0.06f).rotateY(-0.08f);
+        for (var pose : SkillCastPoseId.values()) {
+            if (pose == SkillCastPoseId.NONE) continue;
+            for (float side : new float[]{-1, 1}) {
+                for (int frame = 1; frame < 40; frame++) {
+                    float progress = frame / 40f;
+                    float weight = Math.min(1f, Math.min(progress / 0.16f, (1 - progress) / 0.28f));
+                    weight = weight * weight * (3 - 2 * weight);
+                    assertPalmVisible(pose, side, progress, weight, true, new Matrix4f(), normal);
+                    assertPalmVisible(pose, side, progress, weight, true, bob, narrow);
+                    if (pose.dualFirstPersonArm()) {
+                        assertPalmVisible(pose, side, progress, weight, false, bob, narrow);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertPalmVisible(SkillCastPoseId pose, float side, float progress, float weight,
+                                          boolean primary, Matrix4f view, Matrix4f projection) {
+        var solved = FirstPersonCastRenderer.solveFirstPersonArm(pose, primary, progress, progress / 2,
+                progress, 0.45f, 0, 0, 1, side, weight, 0);
+        var bend = JointBendField.arm(solved.elbowBendDeg() * Mth.DEG_TO_RAD,
+                solved.forearmTwistDeg() * side * Mth.DEG_TO_RAD);
+        FirstPersonCastRenderer.keepPalmInView(solved.armMatrix(), bend, view, projection);
+        var palm = bend.deformPoint(0, 9, 0, 0, 0, new Vector3f()).mul(1f / 16);
+        solved.armMatrix().transformPosition(palm);
+        view.transformPosition(palm);
+        projection.transformProject(palm);
+        assertTrue(Math.abs(palm.x) < 1 && Math.abs(palm.y) < 1 && Math.abs(palm.z) < 1,
+                () -> pose + " at " + progress + " lost the casting hand at " + palm);
+    }
+
     @Test
     void all33FirstPersonPosesAnchorShoulderOutwardAndPreventRootInHandOutInversion() {
         float[] samples = {0.10f, 0.32f, 0.50f, 0.72f};

@@ -42,6 +42,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
             NativeStructureProjectionEntity.class,
             EntityDataSerializers.NATIVE_STRUCTURE_LID_TARGETS.get());
     private final Map<BlockPos, ChestLidController> clientChestLids = new HashMap<>();
+    private Set<BlockPos> clientOpenChests = Set.of();
     private @Nullable NativeStructureView cachedCollisionView;
     private List<AABB> cachedLocalBoxes = List.of();
     private @Nullable StructurePose cachedPose;
@@ -121,6 +122,12 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
         }
         entityData.set(LIDS, supported.isEmpty() ? NativeStructureLidTargets.EMPTY
                 : new NativeStructureLidTargets(supported));
+    }
+
+    public void applyClientChestLids(Set<BlockPos> positions) {
+        if (!clientOnly) throw new IllegalStateException("SubLevel lids require a client-only projection");
+        clientOpenChests = Set.copyOf(positions);
+        updateClientLidTargets();
     }
 
     public float chestOpenness(BlockPos position, float partialTick) {
@@ -224,8 +231,8 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     }
 
     private void updateClientLidTargets() {
-        var targets = openChests();
-        clientChestLids.forEach((position, controller) -> controller.shouldBeOpen(targets.isOpen(position)));
+        var targets = clientOnly ? clientOpenChests : openChests().openPositions();
+        clientChestLids.forEach((position, controller) -> controller.shouldBeOpen(targets.contains(position)));
     }
 
     private void refreshAnchorAndBounds() {

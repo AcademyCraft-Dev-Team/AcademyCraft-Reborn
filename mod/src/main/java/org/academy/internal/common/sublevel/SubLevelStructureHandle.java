@@ -19,8 +19,14 @@ public final class SubLevelStructureHandle implements StructureHandle {
     private final PlotStorage storage;
     private final StructureRef reference;
     private final UUID runtimeId;
+    private final boolean allowInactive;
 
     public SubLevelStructureHandle(SubLevel subLevel, PlotStorage storage, ResourceLocation dimension) {
+        this(subLevel, storage, dimension, false);
+    }
+
+    SubLevelStructureHandle(SubLevel subLevel, PlotStorage storage, ResourceLocation dimension, boolean allowInactive) {
+        this.allowInactive = allowInactive;
         this.subLevel = Objects.requireNonNull(subLevel, "subLevel");
         this.storage = Objects.requireNonNull(storage, "storage");
         var activation = SubLevelActivationRegistry.activation(subLevel.id());
@@ -40,13 +46,19 @@ public final class SubLevelStructureHandle implements StructureHandle {
 
     @Override
     public StructureLifecycle lifecycle() {
+        return lifecycle(subLevel, reference, runtimeId, allowInactive);
+    }
+
+    private static StructureLifecycle lifecycle(SubLevel subLevel, StructureRef reference, UUID runtimeId,
+                                                boolean allowInactive) {
         if (!SubLevelActivationRegistry.matches(subLevel.id(), runtimeId, reference.generation())) {
             return StructureLifecycle.UNLOADED;
         }
         return switch (subLevel.state()) {
             case LOADING, ALLOCATED -> StructureLifecycle.LOADING;
             case ACTIVE, SLEEPING -> StructureLifecycle.ACTIVE;
-            case INACTIVE, REMOVED -> StructureLifecycle.UNLOADED;
+            case INACTIVE -> allowInactive ? StructureLifecycle.ACTIVE : StructureLifecycle.UNLOADED;
+            case REMOVED -> StructureLifecycle.UNLOADED;
         };
     }
 
@@ -83,7 +95,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
 
     @Override
     public StructureWorldAccess world() {
-        return new Access(reference, runtimeId, subLevel, storage);
+        return new Access(reference, runtimeId, subLevel, storage, allowInactive);
     }
 
     private void requireActive() {
@@ -92,8 +104,8 @@ public final class SubLevelStructureHandle implements StructureHandle {
         }
     }
 
-    private record Access(StructureRef reference, UUID runtimeId, SubLevel subLevel, PlotStorage storage)
-            implements StructureWorldAccess {
+    private record Access(StructureRef reference, UUID runtimeId, SubLevel subLevel, PlotStorage storage,
+                          boolean allowInactive) implements StructureWorldAccess {
         private Access {
             Objects.requireNonNull(reference, "reference");
             Objects.requireNonNull(subLevel, "subLevel");
@@ -160,11 +172,8 @@ public final class SubLevelStructureHandle implements StructureHandle {
         }
 
         private void requireReady() {
-            if (subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING) {
+            if (lifecycle(subLevel, reference, runtimeId, allowInactive) != StructureLifecycle.ACTIVE) {
                 throw new IllegalStateException("SubLevel world access is not active");
-            }
-            if (!SubLevelActivationRegistry.matches(subLevel.id(), runtimeId, reference.generation())) {
-                throw new IllegalStateException("SubLevel world access belongs to an expired activation");
             }
             if (!storage.level().getServer().isSameThread()) {
                 throw new IllegalStateException("SubLevel world access is server-thread confined");

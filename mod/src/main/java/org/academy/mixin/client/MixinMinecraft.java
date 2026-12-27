@@ -148,55 +148,59 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyAttack)
-                || TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
+        var minecraft = (Minecraft) (Object) this;
+        if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
+                || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || ClientAddonHooks.blocksWorldInteraction(true)) {
-            NativeStructureMiningClient.abort((Minecraft) (Object) this);
+            SubLevelClientInteraction.abort(minecraft);
+            NativeStructureMiningClient.abort(minecraft);
             cir.setReturnValue(false);
             return;
         }
-        if (SubLevelClientInteraction.attack((Minecraft) (Object) this)) {
-            ActionReplay.markAttack();
-            cir.setReturnValue(false);
+        if (SubLevelClientInteraction.attack(minecraft)) {
+            NativeStructureMiningClient.abort(minecraft);
+        } else if (!NativeStructureMiningClient.startAttack(minecraft, missTime)) {
             return;
         }
-        if (NativeStructureMiningClient.startAttack((Minecraft) (Object) this, missTime)) cir.setReturnValue(false);
+        ActionReplay.markAttack();
+        cir.setReturnValue(false);
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureMining(boolean down, CallbackInfo ci) {
-        if (TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
+        var minecraft = (Minecraft) (Object) this;
+        if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
+                || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || ClientAddonHooks.blocksWorldInteraction(down)) {
-            NativeStructureMiningClient.abort((Minecraft) (Object) this);
+            SubLevelClientInteraction.abort(minecraft);
+            NativeStructureMiningClient.abort(minecraft);
             ci.cancel();
             return;
         }
-        if (SubLevelClientInteraction.continueAttack((Minecraft) (Object) this, down)) {
-            ci.cancel();
+        if (SubLevelClientInteraction.continueAttack(minecraft, down)) {
+            NativeStructureMiningClient.abort(minecraft);
+        } else if (!NativeStructureMiningClient.continueAttack(minecraft, down, missTime)) {
             return;
         }
-        if (NativeStructureMiningClient.continueAttack((Minecraft) (Object) this, down, missTime)) ci.cancel();
+        ActionReplay.markAttack();
+        ci.cancel();
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void startUseItem(CallbackInfo ci) {
-        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyUse)
-                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
-            ci.cancel();
-            return;
-        }
-        if (TemporalClientRuntime.worldInputFrozen((Minecraft) (Object) this)
+        var minecraft = (Minecraft) (Object) this;
+        if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyUse)
+                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()
+                || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || ClientAddonHooks.blocksWorldInteraction(true)) {
             ci.cancel();
             return;
         }
-        if (SubLevelClientInteraction.use((Minecraft) (Object) this)) {
+        if (SubLevelClientInteraction.use(minecraft) || NativeStructureClientInteraction.tryUse(minecraft)) {
+            minecraft.rightClickDelay = 4;
             ActionReplay.markUse();
             ci.cancel();
-            return;
         }
-        if (NativeStructureClientInteraction.tryUse(
-                (Minecraft) (Object) this)) ci.cancel();
     }
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$tickSubLevelContact(CallbackInfo ci) {

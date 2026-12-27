@@ -13,6 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -402,7 +404,8 @@ public final class PlatinumWing extends Skill {
                 var applied = DamageComposition.withMaximumHealthPart(
                         living, bossSource, damage,
                         () -> SkillDamageUtil.applyVerifiedTrueHealth(living, bossSource, damage));
-                if (applied) SkillSounds.PLATINUM_WING_EXECUTE.play(target);
+                level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
+                        SoundSource.PLAYERS, 1.0f, 0.7f);
                 if (applied) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
                 return;
             }

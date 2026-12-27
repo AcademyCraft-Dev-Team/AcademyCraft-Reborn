@@ -1,6 +1,8 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -9,10 +11,32 @@ import org.academy.internal.common.sublevel.SubLevelId;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SubLevelStatePacketTest {
+    @Test
+    void chestLidsRoundTripAcrossLargePlotsAndCloseTogether() {
+        var dimension = ResourceLocation.parse("minecraft:the_nether");
+        var id = SubLevelId.random();
+        var opened = Set.of(new BlockPos(-180, 63, 320), new BlockPos(448, 101, -52));
+        var buffer = Unpooled.buffer();
+        try {
+            for (var positions : List.of(opened, Set.<BlockPos>of())) {
+                var packet = new SubLevelChestLidsPacket(dimension, id, positions);
+                SubLevelChestLidsPacket.CODEC.encode(buffer, packet);
+                var decoded = SubLevelChestLidsPacket.CODEC.decode(buffer);
+                assertEquals(dimension, decoded.dimension);
+                assertEquals(id, decoded.id);
+                assertEquals(positions, decoded.openPositions);
+                assertFalse(buffer.isReadable());
+            }
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Test
     void dimensionSurvivesSnapshotAndRemovalRoundTrips() {
         var dimension = net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether");

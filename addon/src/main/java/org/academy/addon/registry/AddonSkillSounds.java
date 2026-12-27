@@ -70,7 +70,7 @@ public final class AddonSkillSounds {
     public static final SkillSound DARKMATTER_PHASE_TUNING_TURN = register("darkmatter_phase_tuning_turn");
     public static final SkillSound DARKMATTER_PHASE_TUNING_SET = new SkillSound(AddonSoundEvents.DARKMATTER_PHASE_TUNE);
 
-    public static final SkillSound DARKMATTER_DISASSEMBLE_RAY = new SkillSound(AddonSoundEvents.DARKMATTER_DISASSEMBLE);
+    public static final SkillSound DARKMATTER_DISASSEMBLE_RAY = register("darkmatter_disassemble_ray");
     public static final SkillSound DARKMATTER_DISASSEMBLE_SPHERE = register("darkmatter_disassemble_sphere");
     public static final SkillSound DARKMATTER_DISASSEMBLE_RECOVER = register("darkmatter_disassemble_recover");
 

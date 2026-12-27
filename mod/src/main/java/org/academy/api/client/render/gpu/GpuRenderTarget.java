@@ -1,5 +1,6 @@
 package org.academy.api.client.render.gpu;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -33,6 +34,19 @@ final class GpuRenderTarget extends TextureTarget {
     private void allocateColor() {
         if (color != GpuFormat.RGBA8_UNORM) {
             new GpuTexture(getColorTextureId(), width, height, color, false).allocate(1);
+        }
+    }
+
+    @Override
+    public void copyDepthFrom(RenderTarget source) {
+        RenderSystem.assertOnRenderThreadOrInit();
+        int read = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
+        int draw = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+        try {
+            super.copyDepthFrom(source);
+        } finally {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
         }
     }
 

@@ -272,13 +272,7 @@ public class LightningStorm extends Skill {
                 var topPos = serverLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, strikePos);
                 var impact = Vec3.atBottomCenterOf(topPos);
                 ElectromasterArcEffects.spawnSkyStrike(serverLevel, impact, SkyStrikeProfile.LIGHTNING_STORM);
-                var strike = switch (strikeIndex % 3) {
-                        case 1 -> SkillSounds.LIGHTNING_STORM_STRIKE1;
-                        case 2 -> SkillSounds.LIGHTNING_STORM_STRIKE2;
-                        default -> SkillSounds.LIGHTNING_STORM_STRIKE3;
-                    };
-                    strike.play(serverLevel, impact);
-                    if (strikesLeft == 0) SkillSounds.LIGHTNING_STORM_TAIL.play(serverLevel, impact);
+                if (strikesLeft == 0) SkillSounds.LIGHTNING_STORM_TAIL.play(serverLevel, impact);
                 VanillaLightningEffects.trigger(serverLevel, impact, player, ignite);
 
                 var targets = AreaEffectTargets.inSphere(serverLevel, impact,

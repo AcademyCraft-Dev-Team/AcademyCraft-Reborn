@@ -80,7 +80,11 @@
   "target_misidentification_key": {
     "subtitle": "skill.academy.target_misidentification",
     "sounds": [
-      "academy:ability/mentalout/skill/target_misidentification/key"
+      {
+        "name": "academy:mental_remote_click",
+        "type": "event",
+        "pitch": 1.05
+      }
     ]
   },
   "target_misidentification_clear": {
@@ -98,7 +102,11 @@
   "mental_stupor_key": {
     "subtitle": "skill.academy.mental_stupor",
     "sounds": [
-      "academy:ability/mentalout/skill/mental_stupor/key"
+      {
+        "name": "academy:mental_remote_click",
+        "type": "event",
+        "pitch": 0.95
+      }
     ]
   },
   "mental_stupor_clear": {
@@ -116,7 +124,11 @@
   "impression_manipulation_key": {
     "subtitle": "skill.academy.impression_manipulation",
     "sounds": [
-      "academy:ability/mentalout/skill/impression_manipulation/key"
+      {
+        "name": "academy:mental_remote_click",
+        "type": "event",
+        "pitch": 1.12
+      }
     ]
   },
   "impression_manipulation_clear": {
@@ -152,7 +164,10 @@
   "pain_suppression_key": {
     "subtitle": "skill.academy.pain_suppression",
     "sounds": [
-      "academy:ability/mentalout/skill/pain_suppression/key"
+      {
+        "name": "academy:mental_remote_click",
+        "type": "event"
+      }
     ]
   },
   "pain_suppression_clear": {
@@ -206,7 +221,11 @@
   "command_positioning_key": {
     "subtitle": "skill.academy.command_positioning",
     "sounds": [
-      "academy:ability/mentalout/skill/command_positioning/key"
+      {
+        "name": "academy:mental_remote_click",
+        "type": "event",
+        "pitch": 1.08
+      }
     ]
   },
   "command_positioning_move": {
@@ -230,13 +249,22 @@
   "mind_destruction_pulse": {
     "subtitle": "skill.academy.mind_destruction",
     "sounds": [
-      "academy:ability/mentalout/skill/mind_destruction/pulse"
+      {
+        "name": "academy:mental_mind_destruction",
+        "type": "event",
+        "pitch": 1.05,
+        "volume": 0.7
+      }
     ]
   },
   "mind_destruction_collapse": {
     "subtitle": "skill.academy.mind_destruction",
     "sounds": [
-      "academy:ability/mentalout/skill/mind_destruction/collapse"
+      {
+        "name": "academy:mental_mind_destruction",
+        "type": "event",
+        "pitch": 0.75
+      }
     ]
   },
   "mind_destruction_end": {
@@ -260,7 +288,11 @@
   "wide_area_interference_send": {
     "subtitle": "skill.academy.wide_area_interference",
     "sounds": [
-      "academy:ability/mentalout/skill/wide_area_interference/send"
+      {
+        "name": "academy:mental_remote_click",
+        "type": "event",
+        "pitch": 1.15
+      }
     ]
   },
   "wide_area_interference_close": {
@@ -272,13 +304,20 @@
   "darkmatter_generation_create": {
     "subtitle": "skill.academy.darkmatter_generation",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_generation/create"
+      {
+        "name": "academy:darkmatter_generate",
+        "type": "event"
+      }
     ]
   },
   "darkmatter_generation_erase": {
     "subtitle": "skill.academy.darkmatter_generation",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_generation/erase"
+      {
+        "name": "academy:darkmatter_generate",
+        "type": "event",
+        "pitch": 0.78
+      }
     ]
   },
   "darkmatter_generation_close": {
@@ -296,37 +335,64 @@
   "darkmatter_shaping_set": {
     "subtitle": "skill.academy.darkmatter_shaping",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_shaping/set"
+      {
+        "name": "academy:darkmatter_generate",
+        "type": "event",
+        "pitch": 1.15
+      }
     ]
   },
   "darkmatter_shaping_material": {
     "subtitle": "skill.academy.darkmatter_shaping",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_shaping/material"
+      {
+        "name": "academy:darkmatter_generate",
+        "type": "event",
+        "pitch": 1.15
+      }
     ]
   },
   "darkmatter_phase_tuning_alpha": {
     "subtitle": "skill.academy.darkmatter_phase_tuning",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_phase_tuning/alpha"
+      {
+        "name": "academy:darkmatter_phase_tune",
+        "type": "event"
+      }
     ]
   },
   "darkmatter_phase_tuning_beta": {
     "subtitle": "skill.academy.darkmatter_phase_tuning",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_phase_tuning/beta"
+      {
+        "name": "academy:darkmatter_phase_tune",
+        "type": "event"
+      }
     ]
   },
   "darkmatter_phase_tuning_turn": {
     "subtitle": "skill.academy.darkmatter_phase_tuning",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_phase_tuning/turn"
+      {
+        "name": "academy:darkmatter_phase_tune",
+        "type": "event"
+      }
+    ]
+  },
+  "darkmatter_disassemble_ray": {
+    "subtitle": "skill.academy.darkmatter_disassemble",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_disassemble/ray"
     ]
   },
   "darkmatter_disassemble_sphere": {
     "subtitle": "skill.academy.darkmatter_disassemble",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_disassemble/sphere"
+      {
+        "name": "academy:darkmatter_disassemble",
+        "type": "event",
+        "pitch": 0.9
+      }
     ]
   },
   "darkmatter_disassemble_recover": {
@@ -338,7 +404,11 @@
   "darkmatter_cut_beta": {
     "subtitle": "skill.academy.darkmatter_cut",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_cut/beta"
+      {
+        "name": "academy:darkmatter_cut",
+        "type": "event",
+        "pitch": 1.18
+      }
     ]
   },
   "darkmatter_cut_burst": {
@@ -350,25 +420,45 @@
   "darkmatter_interference_open": {
     "subtitle": "skill.academy.darkmatter_interference",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_interference/open"
+      {
+        "name": "academy:darkmatter_wings",
+        "type": "event",
+        "pitch": 1.25,
+        "volume": 0.7
+      }
     ]
   },
   "darkmatter_interference_wind": {
     "subtitle": "skill.academy.darkmatter_interference",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_interference/wind"
+      {
+        "name": "academy:darkmatter_wings",
+        "type": "event",
+        "pitch": 1.25,
+        "volume": 0.7
+      }
     ]
   },
   "darkmatter_interference_edge": {
     "subtitle": "skill.academy.darkmatter_interference",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_interference/edge"
+      {
+        "name": "academy:darkmatter_wings",
+        "type": "event",
+        "pitch": 1.15,
+        "volume": 0.85
+      }
     ]
   },
   "darkmatter_interference_veil": {
     "subtitle": "skill.academy.darkmatter_interference",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_interference/veil"
+      {
+        "name": "academy:darkmatter_wings",
+        "type": "event",
+        "pitch": 1.25,
+        "volume": 0.7
+      }
     ]
   },
   "darkmatter_interference_pulse": {
@@ -398,19 +488,34 @@
   "darkmatter_repair_fix": {
     "subtitle": "skill.academy.darkmatter_repair",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_repair/fix"
+      {
+        "name": "academy:darkmatter_phase_tune",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.7
+      }
     ]
   },
   "darkmatter_repair_heal": {
     "subtitle": "skill.academy.darkmatter_repair",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_repair/heal"
+      {
+        "name": "academy:darkmatter_phase_tune",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.7
+      }
     ]
   },
   "darkmatter_repair_clean": {
     "subtitle": "skill.academy.darkmatter_repair",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_repair/clean"
+      {
+        "name": "academy:darkmatter_phase_tune",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.7
+      }
     ]
   },
   "darkmatter_repair_end": {
@@ -428,7 +533,11 @@
   "darkmatter_creation_build": {
     "subtitle": "skill.academy.darkmatter_creation",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_creation/build"
+      {
+        "name": "academy:darkmatter_generate",
+        "type": "event",
+        "pitch": 0.9
+      }
     ]
   },
   "darkmatter_creation_spawn": {
@@ -446,7 +555,10 @@
   "darkmatter_six_wings_fold": {
     "subtitle": "skill.academy.darkmatter_six_wings",
     "sounds": [
-      "academy:ability/darkmatter/skill/darkmatter_six_wings/fold"
+      {
+        "name": "academy:darkmatter_wings",
+        "type": "event"
+      }
     ]
   }
 }

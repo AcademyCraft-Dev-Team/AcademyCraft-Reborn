@@ -9,16 +9,22 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -28,6 +34,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureHit;
+import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.space.NativeStructureBreakDrops;
@@ -159,6 +166,7 @@ public final class SubLevelMiningDropsGameTests {
             plotStorage.release(lease);
         }
         verifyDetachedContents(helper, player);
+        verifyParkedChests(helper, player);
         helper.succeed();
     }
 
@@ -234,6 +242,86 @@ public final class SubLevelMiningDropsGameTests {
             NeoForge.EVENT_BUS.unregister(protection);
             NeoForge.EVENT_BUS.unregister(drops);
             runtime.remove(id);
+        }
+    }
+
+    private static void verifyParkedChests(GameTestHelper helper, ServerPlayer player) {
+        var host = helper.getLevel();
+        var server = host.getServer();
+        var runtime = SubLevelServer.runtime(host).orElseThrow();
+        var id = SubLevelId.random();
+        var pose = StructurePose.identity(helper.absoluteVec(new Vec3(5, 6, 8)));
+        var subLevel = runtime.createStaged(id, new AABB(0, 0, 0, 3, 1, 1), pose).orElseThrow();
+        var storage = runtime.storage();
+        var controller = new SubLevelInteractionController();
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        var channel = GameTestData.connect(connection);
+        try {
+            new ServerGamePacketListenerImpl(server, connection, player,
+                    CommonListenerCookie.createInitial(player.getGameProfile(), false));
+            storage.setBlock(subLevel.plot(), BlockPos.ZERO.east(), Blocks.STONE.defaultBlockState(),
+                    SubLevelCaptureService.TRANSACTION_FLAGS);
+            for (var local : List.of(BlockPos.ZERO, BlockPos.ZERO.east(2))) {
+                storage.setBlock(subLevel.plot(), local, Blocks.CHEST.defaultBlockState(),
+                        SubLevelCaptureService.TRANSACTION_FLAGS);
+                var chest = (ChestBlockEntity) storage.blockEntity(subLevel.plot(), local);
+                helper.assertTrue(chest != null, "The plot must retain a real chest");
+                chest.setItem(0, new ItemStack(Items.DIAMOND, 3));
+            }
+            runtime.deactivate(id);
+            runtime.refreshGeometry(id);
+            var activation = SubLevelActivationRegistry.activation(id);
+            var reference = SubLevelStructureRefs.of(subLevel, host.dimension().location(), activation.generation());
+            helper.assertTrue(SubLevelQueries.resolve(server, reference).isEmpty(),
+                    "Parked structures must stay outside physics queries");
+            for (var mode : List.of(GameType.CREATIVE, GameType.SURVIVAL)) {
+                var local = mode == GameType.CREATIVE ? BlockPos.ZERO : BlockPos.ZERO.east(2);
+                var center = pose.localToWorldPoint(Vec3.atCenterOf(local));
+                host.getChunkAt(BlockPos.containing(center));
+                player.setGameMode(mode);
+                player.moveTo(center.x, center.y - 1.5, center.z - 3, 0, 0);
+                player.setOnGround(true);
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                var point = Vec3.atCenterOf(local).add(0, 0, -0.4375);
+                var hit = new StructureHit(new SpaceBlockRef(reference, local), activation.runtimeId(),
+                        subLevel.geometryRevision(), pose, Direction.NORTH, point, pose.localToWorldPoint(point), false);
+                var use = controller.use(player, new StructureInteractionController.ActionRequest(
+                        controller.nextRequestId(), hit, InteractionHand.MAIN_HAND));
+                helper.assertTrue(use.status() == StructureInteractionController.ActionStatus.APPLIED
+                                && player.containerMenu instanceof ChestMenu menu && menu.stillValid(player)
+                                && menu.getSlot(0).getItem().is(Items.DIAMOND) && menu.getSlot(0).getItem().getCount() == 3,
+                        "A parked chest must open with its original inventory in " + mode + ": " + use.detail());
+                player.closeContainer();
+                if (mode == GameType.SURVIVAL) player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_AXE));
+                var start = controller.mine(player, new StructureInteractionController.MiningRequest(
+                        controller.nextRequestId(), StructureInteractionController.MiningAction.START, hit));
+                if (mode == GameType.CREATIVE) {
+                    helper.assertTrue(start.status() == StructureInteractionController.MiningStatus.COMPLETED,
+                            "A single creative press must break the chest immediately: " + start.detail());
+                } else {
+                    helper.assertTrue(start.status() == StructureInteractionController.MiningStatus.STARTED,
+                            "Survival must start mining the chest: " + start.detail());
+                    for (int tick = 0; tick < 20 && !storage.blockState(subLevel.plot(), local).isAir(); tick++) {
+                        controller.tick(server, SubLevelServer.MINING_FEEDBACK);
+                    }
+                }
+                helper.assertTrue(storage.blockState(subLevel.plot(), local).isAir()
+                                && runtime.view(id).getBlockState(local).isAir()
+                                && subLevel.state() == SubLevelState.INACTIVE && !runtime.universe().contains(id),
+                        "Mining must update the parked projection without starting physics in " + mode);
+                var drops = host.getEntitiesOfClass(ItemEntity.class, new AABB(center, center).inflate(1.5),
+                        item -> !item.isRemoved() && (item.getItem().is(Items.DIAMOND) || item.getItem().is(Items.CHEST)));
+                helper.assertTrue(drops.stream().filter(item -> item.getItem().is(Items.DIAMOND))
+                                .mapToInt(item -> item.getItem().getCount()).sum() == 3
+                                && drops.stream().filter(item -> item.getItem().is(Items.CHEST)).count()
+                                == (mode == GameType.CREATIVE ? 0 : 1),
+                        "Chest inventory and block drops must reach the host exactly once in " + mode);
+                drops.forEach(ItemEntity::discard);
+            }
+        } finally {
+            controller.close(server, SubLevelServer.MINING_FEEDBACK);
+            runtime.remove(id);
+            channel.finishAndReleaseAll();
         }
     }
 

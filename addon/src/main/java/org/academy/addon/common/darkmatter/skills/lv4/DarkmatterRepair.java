@@ -227,11 +227,9 @@ public final class DarkmatterRepair extends Skill {
                 }
                 var pulse = PRODUCTIVE_PULSES.getOrDefault(player.getUUID(), 0) + 1;
                 var changed = false;
-                boolean healed = false;
-                boolean cleansed = false;
                 int visualParts = 0;
                 if (missingHealth > 0.0f) {
-                    healed = COMBAT.restoreHealth(player, healingAmount(
+                    boolean healed = COMBAT.restoreHealth(player, healingAmount(
                             snapshot.alphaRatio(), milestone, outputMultiplier, player.getMaxHealth())) > 0.0f;
                     changed |= healed;
                     if (healed) visualParts |= RepairVisualParts.BODY;
@@ -257,7 +255,7 @@ public final class DarkmatterRepair extends Skill {
                     changed |= player.getAbsorptionAmount() > before;
                 }
                 if (hasBetaWork && harmful != null) {
-                    cleansed = removesHarmfulEffect(pulse, milestone)
+                    boolean cleansed = removesHarmfulEffect(pulse, milestone)
                             ? player.removeEffect(harmful.getEffect())
                             : shortenEffect(player, harmful, effectReductionTicks(phase.beta(), milestone));
                     changed |= cleansed;
@@ -276,9 +274,7 @@ public final class DarkmatterRepair extends Skill {
                 PRODUCTIVE_PULSES.put(player.getUUID(), pulse);
                 productive[0] = true;
                 DarkmatterGraphEffects.repair(player, visualParts);
-                if (healed) AddonSkillSounds.DARKMATTER_REPAIR_HEAL.pulse(player, player.position(), 20);
-                    if (repaired) AddonSkillSounds.DARKMATTER_REPAIR_FIX.pulse(player, player.position(), 20);
-                    if (cleansed) AddonSkillSounds.DARKMATTER_REPAIR_CLEAN.pulse(player, player.position(), 20);
+                AddonSkillSounds.DARKMATTER_REPAIR_FIX.pulse(player, player.position(), 20);
                 player.getInventory().setChanged();
             }, true);
             return executed && productive[0];

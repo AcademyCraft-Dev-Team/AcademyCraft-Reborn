@@ -15,6 +15,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.network.SubLevelChestLidsPacket;
 import org.academy.internal.common.network.SubLevelPoseBatchPacket;
 import org.academy.internal.common.network.SubLevelPosePacket;
 import org.academy.internal.common.network.SubLevelStatePacket;
@@ -99,6 +100,13 @@ public final class SubLevelClientState {
         index.update(packet.id(), packet.boxes(), contactPose,
                 poses.getOrDefault(packet.id(), contactPose), 0, projection.viewState().revision());
         poses.put(packet.id(), contactPose);
+    }
+
+    public static synchronized void acceptLids(SubLevelChestLidsPacket packet) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !level.dimension().location().equals(packet.dimension)) return;
+        var projection = ENTITIES.getOrDefault(level, Map.of()).get(packet.id);
+        if (projection != null) projection.applyClientChestLids(packet.openPositions);
     }
 
     public static synchronized void acceptPose(SubLevelPosePacket packet) {
@@ -283,21 +291,17 @@ public final class SubLevelClientState {
             var point = pose.localToWorldPoint(clip.getLocation());
             double distance = from.distanceToSqr(point);
             if (distance >= best) continue;
-            var localDirection = clip.getDirection();
-            var worldDirection = pose.localToWorldDirection(new Vec3(localDirection.getStepX(),
-                    localDirection.getStepY(), localDirection.getStepZ()));
-            var face = Direction.getNearest(worldDirection);
             best = distance;
-            result = new Hit(entry.getKey(), clip.getBlockPos(), face == null ? localDirection : face, point);
+            result = new Hit(entry.getKey(), clip.getBlockPos(), clip.getDirection(), point, clip.isInside());
         }
         return result;
     }
 
-    public record Hit(SubLevelId id, BlockPos localPosition, Direction face, Vec3 worldPoint) {
+    public record Hit(SubLevelId id, BlockPos localPosition, Direction localFace, Vec3 worldPoint, boolean inside) {
         public Hit {
             Objects.requireNonNull(id, "id");
-            Objects.requireNonNull(localPosition, "localPosition");
-            Objects.requireNonNull(face, "face");
+            localPosition = Objects.requireNonNull(localPosition, "localPosition").immutable();
+            Objects.requireNonNull(localFace, "localFace");
             Objects.requireNonNull(worldPoint, "worldPoint");
         }
     }

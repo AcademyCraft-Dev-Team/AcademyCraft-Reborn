@@ -255,6 +255,7 @@ public final class SubLevelRuntime {
         var managed = subLevels.get(Objects.requireNonNull(id, "id"));
         if (managed == null || restorationIsolation.containsKey(id)) return;
         emptyMarkedCleanup.remove(id);
+        boolean inactive = managed.subLevel.state() == SubLevelState.INACTIVE;
         var previousBounds = managed.subLevel.localBounds();
         var contentBounds = SubLevelGrowth.contentBounds(storage, managed.subLevel.plot(), previousBounds);
         managed.subLevel.setLocalBounds(contentBounds);
@@ -274,7 +275,7 @@ public final class SubLevelRuntime {
             if (remainingView.cells().isEmpty() && retireEmptyMarked(managed)) return;
             if (remainingView.cells().isEmpty()) emptyMarkedCleanup.add(id);
 
-            managed.subLevel.setState(emptyBodyState(remainingView.cells().size()));
+            managed.subLevel.setState(inactive ? SubLevelState.INACTIVE : emptyBodyState(remainingView.cells().size()));
             subLevels.put(id, new Managed(managed.subLevel, managed.lease, List.of(),
                     remainingView));
             remember(managed.subLevel);
@@ -283,7 +284,7 @@ public final class SubLevelRuntime {
         }
         var localBoxes = localBoxes(geometry.boxes());
         var view = PlotView.capture(storage, managed.subLevel.plot(), managed.subLevel.localBounds());
-        boolean active = addBody(id, physicsPose(managed.subLevel.pose()), geometry.boxes());
+        boolean active = !inactive && addBody(id, physicsPose(managed.subLevel.pose()), geometry.boxes());
         if (active && motion != null) universe.setVelocity(id, motion.linearVelocity(), motion.angularVelocity());
         managed.subLevel.setState(active ? SubLevelState.ACTIVE : SubLevelState.INACTIVE);
         collision.update(id, localBoxes, managed.subLevel.pose(), managed.subLevel.geometryRevision(),

@@ -845,6 +845,10 @@ public final class PacketTypes {
             SUBLEVEL_STATE = PACKET_TYPES.register("sublevel_state",
             () -> new PacketType<>(SubLevelStatePacket.class, SubLevelStatePacket.CODEC));
 
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SubLevelChestLidsPacket>>
+            SUBLEVEL_CHEST_LIDS = PACKET_TYPES.register("sublevel_chest_lids",
+            () -> new PacketType<>(SubLevelChestLidsPacket.class, SubLevelChestLidsPacket.CODEC));
+
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SubLevelInteractPacket>>
             SUBLEVEL_INTERACT = PACKET_TYPES.register("sublevel_interact",
             () -> new PacketType<>(SubLevelInteractPacket.class, SubLevelInteractPacket.CODEC));

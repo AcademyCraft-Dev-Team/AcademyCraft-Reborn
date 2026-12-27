@@ -275,10 +275,8 @@ public final class DarkmatterGeneration extends Skill {
         }
 
         private static void stopSound(ServerPlayer player, HoldState state) {
-                if (!state.visualActive) return;
-                (state.mode == Mode.CREATE ? AddonSkillSounds.DARKMATTER_GENERATION_CREATE : AddonSkillSounds.DARKMATTER_GENERATION_ERASE).stop(player);
-                AddonSkillSounds.DARKMATTER_GENERATION_CLOSE.play(player);
-            }
+            if (state.visualActive) AddonSkillSounds.DARKMATTER_GENERATION_CLOSE.play(player);
+        }
 
         static void tick(ServerPlayer player) {
             var state = HOLDING.get(player.getUUID());
@@ -319,8 +317,9 @@ public final class DarkmatterGeneration extends Skill {
                     state.triggered = true;
                 }
                 skill.reportActivity(player, true);
-                if (state.mode == Mode.CREATE && !state.visualActive) AddonSkillSounds.DARKMATTER_GENERATION_START.play(player);
-                    (state.mode == Mode.CREATE ? AddonSkillSounds.DARKMATTER_GENERATION_CREATE : AddonSkillSounds.DARKMATTER_GENERATION_ERASE).loop(player);
+                var sound = state.mode == Mode.CREATE
+                        ? AddonSkillSounds.DARKMATTER_GENERATION_START : AddonSkillSounds.DARKMATTER_GENERATION_ERASE;
+                sound.pulse(player, player.position(), 16);
                 if (!state.visualActive || now - state.lastVisualTick >= 4) {
                     DarkmatterGraphEffects.generation(player, state.mode == Mode.ERASE);
                     state.visualActive = true;

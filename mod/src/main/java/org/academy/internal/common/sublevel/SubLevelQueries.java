@@ -23,6 +23,15 @@ public final class SubLevelQueries {
     private SubLevelQueries() {}
 
     public static Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
+        return resolve(server, reference, false);
+    }
+
+    static Optional<StructureHandle> resolveForInteraction(MinecraftServer server, StructureRef reference) {
+        return resolve(server, reference, true);
+    }
+
+    private static Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference,
+                                                     boolean allowInactive) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel queries require the server thread");
         var host = server.getLevel(ResourceKey.create(
                 Registries.DIMENSION, reference.dimension()));
@@ -32,9 +41,11 @@ public final class SubLevelQueries {
                 || !runtime.host().dimension().location().equals(reference.dimension())) return Optional.empty();
         var subLevel = runtime.get(id).orElse(null);
         var activation = SubLevelActivationRegistry.find(id).orElse(null);
-        if (subLevel == null || activation == null || activation.generation() != reference.generation()
-                || !active(subLevel)) return Optional.empty();
-        return Optional.of(new SubLevelStructureHandle(subLevel, runtime.storage(), reference.dimension()));
+        if (subLevel == null || activation == null || activation.generation() != reference.generation()) {
+            return Optional.empty();
+        }
+        var handle = new SubLevelStructureHandle(subLevel, runtime.storage(), reference.dimension(), allowInactive);
+        return handle.lifecycle() == StructureLifecycle.ACTIVE ? Optional.of(handle) : Optional.empty();
     }
 
     public static Optional<StructureDynamics.State> motion(ServerLevel host, StructureRef reference) {

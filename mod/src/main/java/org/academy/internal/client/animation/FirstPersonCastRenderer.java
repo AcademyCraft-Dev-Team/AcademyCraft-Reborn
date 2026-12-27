@@ -1,14 +1,14 @@
 package org.academy.internal.client.animation;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
-import org.academy.api.client.render.state.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
@@ -18,8 +18,10 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.academy.api.client.animation.MotionCurves;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
@@ -35,7 +37,9 @@ public final class FirstPersonCastRenderer {
     public static final float ITEM_PIVOT_Y = -0.60f;
     public static final float ITEM_PIVOT_Z = -0.16f;
 
-    private static final float HALF_ARM_LEN = 6.0f / 16.0f;
+    private static final float PALM_Y = JointBendField.ARM_MAX_Y - 1.0f;
+    private static final float PALM_SCREEN_LIMIT = 0.88f;
+    private static final float MIN_PALM_DEPTH = 0.34f;
     private static final float D2R = Mth.DEG_TO_RAD;
 
     private FirstPersonCastRenderer() {
@@ -117,15 +121,13 @@ public final class FirstPersonCastRenderer {
         boolean isRight = arm == HumanoidArm.RIGHT;
         float side = isRight ? 1.0f : -1.0f;
 
-        float entryRise = hand == InteractionHand.OFF_HAND
-                ? (1.0f - snap.weight()) * -0.78f + inverseArmHeight * -0.35f
-                : (1.0f - snap.weight()) * -0.18f + inverseArmHeight * -0.45f;
+        float equipOffset = inverseArmHeight * (hand == InteractionHand.OFF_HAND ? -0.35f : -0.45f);
 
         SolvedFirstPersonArm solved = solveFirstPersonArm(
                 snap.pose(), isPrimaryHand, snap.normalizedProgress(), snap.elapsedSeconds(),
                 snap.chargeProgress(), snap.rollRadians(),
                 snap.forwardX(), snap.forwardY(), snap.forwardZ(),
-                side, snap.weight(), entryRise
+                side, snap.weight(), equipOffset
         );
 
         if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
@@ -136,17 +138,25 @@ public final class FirstPersonCastRenderer {
         var skin = player.getSkin().texture();
 
         List<ModelPart.Cube> armCubes = armPart.cubes;
+        if (armCubes.isEmpty()) return false;
         List<ModelPart.Cube> sleeveCubes = showSleeve
                 ? sleevePart.cubes
                 : List.of();
-        float armCenterX = computeCubeCenterX(armCubes, isRight ? -1.0f : 1.0f);
+        var armCube = armCubes.getFirst();
+        float armCenterX = 0.5f * (armCube.minX + armCube.maxX);
         JointBendField bendField = JointBendField.arm(
                 solved.elbowBendDeg() * D2R,
                 solved.forearmTwistDeg() * side * D2R
         );
 
+        var handView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
+        keepPalmInView(solved.armMatrix(), bendField, handView, RenderSystem.getProjectionMatrix());
+
         poseStack.pushPose();
         try {
+            if (hand == InteractionHand.OFF_HAND) {
+                poseStack.translate(0.0f, (1.0f - snap.weight()) * -0.78f, 0.0f);
+            }
             poseStack.mulPose(solved.armMatrix());
             poseStack.translate(-armCenterX / 16.0f, 0.0f, 0.0f);
 
@@ -165,6 +175,30 @@ public final class FirstPersonCastRenderer {
             poseStack.popPose();
         }
         return true;
+    }
+
+    static void keepPalmInView(Matrix4f arm, JointBendField bend, Matrix4fc handView, Matrix4fc projection) {
+        var palm = bend.deformPoint(0, PALM_Y, 0, 0, 0, new Vector3f()).mul(1.0f / 16.0f);
+        arm.transformPosition(palm);
+        handView.transformPosition(palm);
+
+        float depth = Math.max(-palm.z, MIN_PALM_DEPTH);
+        float slopeX = PALM_SCREEN_LIMIT / projection.m00();
+        float slopeY = PALM_SCREEN_LIMIT / projection.m11();
+        float dx = correctionAtEdge(palm.x, depth, slopeX);
+        depth += Math.abs(dx) * slopeX;
+        float dy = correctionAtEdge(palm.y, depth, slopeY);
+        depth += Math.abs(dy) * slopeY;
+        if (dx == 0 && dy == 0 && depth == -palm.z) return;
+
+        var shift = new Vector3f(dx, dy, -depth - palm.z);
+        handView.invertAffine(new Matrix4f()).transformDirection(shift);
+        arm.translateLocal(shift);
+    }
+
+    private static float correctionAtEdge(float position, float depth, float slope) {
+        float limit = depth * slope;
+        return (Mth.clamp(position, -limit, limit) - position) / (1.0f + slope * slope);
     }
 
     public static boolean applyHeldItemTransform(
@@ -786,12 +820,6 @@ public final class FirstPersonCastRenderer {
         float forearmTwist = Mth.clamp(sweep.y * 36.0f * side, -42.0f, 42.0f);
 
         return new ArmPose(0.02f, screenY * 0.05f, -0.10f * midPeak, pitch, yawInward, rollInward, elbowBend, forearmTwist);
-    }
-
-    private static float computeCubeCenterX(List<ModelPart.Cube> cubes, float fallback) {
-        if (cubes.isEmpty()) return fallback;
-        ModelPart.Cube first = cubes.get(0);
-        return 0.5f * (first.minX + first.maxX);
     }
 
     private enum ItemKind {
