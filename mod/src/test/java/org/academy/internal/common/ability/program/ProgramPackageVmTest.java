@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
@@ -19,8 +19,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPackageVmTest {
-    private static final Identifier CATEGORY = Identifier.parse("academy:accelerator");
-    private static final Identifier WRITE = Identifier.parse("academy:program/core/action/factor_variable_set");
+    private static final ResourceLocation CATEGORY = ResourceLocation.parse("academy:accelerator");
+    private static final ResourceLocation WRITE = ResourceLocation.parse("academy:program/core/action/factor_variable_set");
 
     @Test
     void unifiedCollectionAcceptsNumbersTextAndVectorsInInsertionOrder() {
@@ -55,7 +55,7 @@ class ProgramPackageVmTest {
                         edge(2, "flow", 4, "flow"), edge(1, "projectile", 4, "value")));
         var vm = session(graph);
         var shot = new ProgramFactor.Entity(UUID.randomUUID());
-        ProgramNodeExecutor<Object> event = (_, _, _) -> ProgramNodeStep.next("flow",
+        ProgramNodeExecutor<Object> event = (unused, unused2, unused3) -> ProgramNodeStep.next("flow",
                 Map.of("projectile", new ProgramValue<>(ProgramValueTypes.FACTOR, shot)));
         var executors = AbilityProgramDefinitions.require(CATEGORY).executors();
         var frame = frame(graph, Map.of());
@@ -359,11 +359,11 @@ class ProgramPackageVmTest {
                 new ProgramGraph(nodes, edges), ProgramEditorLayout.EMPTY);
     }
 
-    private static ProgramGraph.Node node(int id, Identifier type) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 
-    private static ProgramGraph.Node node(int id, Identifier type, String key, Object value) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type, String key, Object value) {
         var json = new JsonObject();
         if (value instanceof Number number) json.addProperty(key, number);
         else json.addProperty(key, value.toString());
@@ -374,7 +374,7 @@ class ProgramPackageVmTest {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, out), new ProgramGraph.Endpoint(to, in));
     }
 
-    private static Identifier core(String path) {
-        return Identifier.parse("academy:program/core/" + path);
+    private static ResourceLocation core(String path) {
+        return ResourceLocation.parse("academy:program/core/" + path);
     }
 }

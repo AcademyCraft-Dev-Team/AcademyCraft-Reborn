@@ -135,8 +135,8 @@ public final class LaminarBuffer extends Skill {
         InputSystem.addMaintainedKeyBinding(
                 Client.KEY_NAME_CAST,
                 configuredBinding,
-                _ -> Client.start(),
-                _ -> Client.stop());
+                unused -> Client.start(),
+                unused -> Client.stop());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
@@ -243,21 +243,21 @@ public final class LaminarBuffer extends Skill {
                         }
                         skill.executeActiveWithResource(
                                 player,
-                                _ -> cpCost(player, HOVER_CP_COST),
-                                _ -> HOVER_AIR_COST,
-                                (_, _) -> beginHover(player, skill));
+                                unused -> cpCost(player, HOVER_CP_COST),
+                                unused -> HOVER_AIR_COST,
+                                (unused, unused2) -> beginHover(player, skill));
                     }
                     case FULL -> {
                         var platformPos = platformPosition(player);
-                        if (!canPlacePlatform(player.level(), platformPos)) {
+                        if (!canPlacePlatform(player.serverLevel(), platformPos)) {
                             player.sendSystemMessage(Component.translatable("message.academy.aeromanip.platform_blocked"));
                             return;
                         }
                         skill.executeActiveWithResource(
                                 player,
-                                _ -> cpCost(player, PLATFORM_CP_COST),
-                                _ -> PLATFORM_AIR_COST,
-                                (_, _) -> placePlatform(player, skill, platformPos));
+                                unused -> cpCost(player, PLATFORM_CP_COST),
+                                unused -> PLATFORM_AIR_COST,
+                                (unused, unused2) -> placePlatform(player, skill, platformPos));
                     }
                 }
             }
@@ -265,7 +265,7 @@ public final class LaminarBuffer extends Skill {
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
                 (tier == AeromanipChargeTier.FULL ? SkillSounds.LAMINAR_BUFFER_FULL : SkillSounds.LAMINAR_BUFFER_HALF).play(player);
-                AeromanipVfx.field(player.level(),
+                AeromanipVfx.field(player.serverLevel(),
                         new Vec3(player.getX(), player.getBoundingBox().minY + 0.05, player.getZ()),
                         tier == AeromanipChargeTier.FULL ? 1.25 : 0.72);
             }
@@ -294,7 +294,7 @@ public final class LaminarBuffer extends Skill {
                 skill.reportTrigger(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
                 SkillSounds.LAMINAR_BUFFER_FIELD.play(player);
-                AeromanipVfx.burst(player.level(),
+                AeromanipVfx.burst(player.serverLevel(),
                         player.position().add(0.0, player.getBbHeight() * 0.45, 0.0), 0.75);
             }
         }
@@ -326,13 +326,13 @@ public final class LaminarBuffer extends Skill {
         public static boolean tryPlacePlatform(ServerPlayer player, BlockPos pos) {
             var range = CompressedAirPlatforms.PLACE_RANGE;
             return player.distanceToSqr(Vec3.atCenterOf(pos)) <= range * range
-                    && tryPlacePlatform(player, player.level(), pos);
+                    && tryPlacePlatform(player, player.serverLevel(), pos);
         }
 
         public static boolean tryPlacePrecisionPlatform(ServerPlayer player, ProgramBlockPosition address) {
             var pos = new BlockPos(address.x(), address.y(), address.z());
-            var level = player.level();
-            if (!address.dimension().equals(level.dimension().identifier())
+            var level = player.serverLevel();
+            if (!address.dimension().equals(level.dimension().location())
                     || !ProgramReach.action(player, AbilityCategories.AEROMANIP.get().getKey()).contains(Vec3.atCenterOf(pos))) {
                 var handle = ProgramProjection.requirePoint(player, address.center());
                 level = handle.level();
@@ -350,8 +350,8 @@ public final class LaminarBuffer extends Skill {
                     || !canPlacePlatform(level, pos)) return false;
             var skill = Skills.LAMINAR_BUFFER.get();
             return skill.executeActiveWithResource(
-                    player, _ -> cpCost(player, PLATFORM_CP_COST), _ -> PLATFORM_AIR_COST,
-                    (_, _) -> placePlatform(player, skill, level, pos));
+                    player, unused -> cpCost(player, PLATFORM_CP_COST), unused -> PLATFORM_AIR_COST,
+                    (unused, unused2) -> placePlatform(player, skill, level, pos));
         }
 
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, ServerLevel level, BlockPos pos) {
@@ -367,7 +367,7 @@ public final class LaminarBuffer extends Skill {
             SkillSounds.LAMINAR_BUFFER_STAND.play(level, Vec3.atCenterOf(pos));
         }
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, BlockPos pos) {
-            var level = player.level();
+            var level = player.serverLevel();
             if (!canPlacePlatform(level, pos)) return;
             level.setBlockAndUpdate(pos, Blocks.COMPRESSED_AIR_PLATFORM.get().defaultBlockState());
             var baseDuration = platformDuration(skill.hasProficiencyMilestone(player, 3));
@@ -392,7 +392,7 @@ public final class LaminarBuffer extends Skill {
                 super(player);
                 this.skill = skill;
                 this.durationTicks = durationTicks;
-                initialLevel = player.level();
+                initialLevel = player.serverLevel();
                 targetY = player.getY();
                 usageLease = Aeromanip.resourceService().beginUse(player);
             }
@@ -406,7 +406,7 @@ public final class LaminarBuffer extends Skill {
             @SubscribeEvent
             public void onTick(ServerTickEvent.Pre event) {
                 if (ended || ticks >= durationTicks || player.hasDisconnected() || !player.isAlive()
-                        || player.level() != initialLevel || !skill.isEnabled(player)
+                        || player.serverLevel() != initialLevel || !skill.isEnabled(player)
                         || AirMobility.hasMovementPriority(player)) {
                     stop();
                     return;
@@ -467,7 +467,7 @@ public final class LaminarBuffer extends Skill {
                 if (findOwner(level, living, Skills.LAMINAR_BUFFER.get()) == null) return;
             } else if (AirMobility.mode(living) != AirMobility.SLOW_FALL) return;
             living.setDeltaMovement(boostedJumpVelocity(living.getDeltaMovement()));
-            if (!(living instanceof Player)) living.syncVelocity = true;
+            if (!(living instanceof Player)) living.hurtMarked = true;
         }
 
         private static @Nullable ServerPlayer findOwner(

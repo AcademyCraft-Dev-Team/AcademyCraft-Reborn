@@ -1,9 +1,10 @@
 package org.academy.internal.common.ability.spatial;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -38,7 +39,7 @@ import static org.academy.internal.common.ability.spatial.TransferJournal.Stage;
 
 @EventBusSubscriber
 public final class BlockTransferTransactions {
-    private static final Identifier BACKEND = AcademyCraft.academy("zero_dimension_blocks");
+    private static final ResourceLocation BACKEND = AcademyCraft.academy("zero_dimension_blocks");
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     private static final Map<MinecraftServer, Context> CONTEXTS = new HashMap<>();
 
@@ -121,7 +122,7 @@ public final class BlockTransferTransactions {
         var cells = new ArrayList<TransferJournal.Cell>();
         for (var cell : plan.cells()) {
             var payload = new CompoundTag();
-            payload.putString("destination_dimension", plan.destination().dimension().identifier().toString());
+            payload.putString("destination_dimension", plan.destination().dimension().location().toString());
             payload.putInt("destination_x", cell.to().getX());
             payload.putInt("destination_y", cell.to().getY());
             payload.putInt("destination_z", cell.to().getZ());
@@ -131,7 +132,7 @@ public final class BlockTransferTransactions {
             cells.add(new TransferJournal.Cell(cell.from(), payload));
         }
         return new TransferJournal.Record(plan.preview().id(), BACKEND,
-                plan.source().dimension().identifier(), BlockTransferRuntime.minimum(plan.preview().sources()),
+                plan.source().dimension().location(), BlockTransferRuntime.minimum(plan.preview().sources()),
                 Stage.PREPARED, null, cells, null);
     }
 
@@ -145,7 +146,7 @@ public final class BlockTransferTransactions {
             try {
                 var recovery = decode(server, record);
                 lock(recovery.source, recovery.destination, recovery.cells, record.transactionId());
-                if (record.failureEvidence() != null && record.failureEvidence().getBooleanOr("requires_review", false)) {
+                if (record.failureEvidence() != null && record.failureEvidence().getBoolean("requires_review")) {
                     result.quarantined.add(record.transactionId());
                 }
             } catch (RuntimeException invalid) {
@@ -168,16 +169,16 @@ public final class BlockTransferTransactions {
         for (var image : record.cells()) {
             var tag = image.payload();
             var level = server.getLevel(ResourceKey.create(Registries.DIMENSION,
-                    Identifier.parse(tag.getString("destination_dimension").orElseThrow())));
+                    ResourceLocation.parse(TagValues.getString(tag, "destination_dimension").orElseThrow())));
             if (level == null || destination != null && destination != level) throw new IllegalStateException("Destination world missing");
             destination = level;
-            var position = new BlockPos(tag.getInt("destination_x").orElseThrow(), tag.getInt("destination_y").orElseThrow(),
-                    tag.getInt("destination_z").orElseThrow());
+            var position = new BlockPos(TagValues.getInt(tag, "destination_x").orElseThrow(), TagValues.getInt(tag, "destination_y").orElseThrow(),
+                    TagValues.getInt(tag, "destination_z").orElseThrow());
             if (!targets.add(position)) throw new IllegalStateException("Duplicate destination cell");
             cells.add(new BlockTransferRuntime.Cell(image.position(), position,
-                    TransferCellPayload.decode(source, tag.getCompound("source").orElseThrow()),
-                    TransferCellPayload.decode(level, tag.getCompound("before").orElseThrow()),
-                    TransferCellPayload.decode(level, tag.getCompound("after").orElseThrow())));
+                    TransferCellPayload.decode(source, TagValues.getCompound(tag, "source").orElseThrow()),
+                    TransferCellPayload.decode(level, TagValues.getCompound(tag, "before").orElseThrow()),
+                    TransferCellPayload.decode(level, TagValues.getCompound(tag, "after").orElseThrow())));
         }
         return new Recovery(source, destination, cells);
     }

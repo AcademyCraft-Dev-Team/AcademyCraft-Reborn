@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:omni_crafting_table"
+        "recipe": "academy:omni_crafting_table"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

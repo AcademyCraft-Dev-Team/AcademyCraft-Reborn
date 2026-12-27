@@ -20,8 +20,8 @@ class StructureDirectControlTest {
     @Test
     void staleValidationCannotEraseTheSuccessorRegistryEntry() {
         var reference = new StructureRef(UUID.randomUUID(),
-                net.minecraft.resources.Identifier.parse("minecraft:overworld"),
-                net.minecraft.resources.Identifier.parse("academy:foreign"), 0);
+                net.minecraft.resources.ResourceLocation.parse("minecraft:overworld"),
+                net.minecraft.resources.ResourceLocation.parse("academy:foreign"), 0);
         var successor = new Lease(OTHER, UUID.randomUUID(), RUNTIME);
         var leases = new java.util.HashMap<StructureRef, Lease>();
         leases.put(reference, successor);

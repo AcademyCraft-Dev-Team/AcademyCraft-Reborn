@@ -6,7 +6,7 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
@@ -24,15 +24,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramVmTest {
-    private static final Identifier CATEGORY = AcademyCraft.academy("precision");
-    private static final Identifier ENTRY = AcademyCraft.academy("test/entry");
-    private static final Identifier LOOP = AcademyCraft.academy("test/loop");
-    private static final Identifier CALL_LOOP = AcademyCraft.academy("test/call_loop");
-    private static final Identifier CONTINUE_LOOP = AcademyCraft.academy("test/continue_loop");
-    private static final Identifier BREAK_LOOP = AcademyCraft.academy("test/break_loop");
-    private static final Identifier INCREMENT = AcademyCraft.academy("test/increment");
-    private static final Identifier YIELD = AcademyCraft.academy("test/yield");
-    private static final Identifier STOP = AcademyCraft.academy("test/stop");
+    private static final ResourceLocation CATEGORY = AcademyCraft.academy("precision");
+    private static final ResourceLocation ENTRY = AcademyCraft.academy("test/entry");
+    private static final ResourceLocation LOOP = AcademyCraft.academy("test/loop");
+    private static final ResourceLocation CALL_LOOP = AcademyCraft.academy("test/call_loop");
+    private static final ResourceLocation CONTINUE_LOOP = AcademyCraft.academy("test/continue_loop");
+    private static final ResourceLocation BREAK_LOOP = AcademyCraft.academy("test/break_loop");
+    private static final ResourceLocation INCREMENT = AcademyCraft.academy("test/increment");
+    private static final ResourceLocation YIELD = AcademyCraft.academy("test/yield");
+    private static final ResourceLocation STOP = AcademyCraft.academy("test/stop");
 
     @Test
     void foreachReadsItsFullSelectionOnceAcrossTimeSlices() {
@@ -55,7 +55,7 @@ class ProgramVmTest {
         var reads = new AtomicInteger();
         var executors = executors();
         ProgramFactorNodes.registerExecutors(executors);
-        executors.put(source, (_, _, _) -> {
+        executors.put(source, (unused, unused2, unused3) -> {
             reads.incrementAndGet();
             return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, selection)));
         });
@@ -141,14 +141,14 @@ class ProgramVmTest {
             int chosen = flag ? 3 : 4;
             var executors = executors();
             ProgramFactorNodes.registerExecutors(executors);
-            executors.put(condition, (_, _, _) ->
+            executors.put(condition, (unused, unused2, unused3) ->
                     ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.BOOLEAN, flag))));
-            executors.put(source, (context, _, _) -> {
+            executors.put(source, (context, unused, unused2) -> {
                 assertEquals(chosen, context.nodeId());
                 return ProgramNodeStep.data(Map.of("value",
                         new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(context.nodeId()))));
             });
-            executors.put(INCREMENT, (_, _, inputs) -> {
+            executors.put(INCREMENT, (unused, unused2, inputs) -> {
                 assertEquals(new ProgramFactor.Numeric(chosen), inputs.require("value", ProgramValueTypes.FACTOR).value());
                 return ProgramNodeStep.next("flow");
             });
@@ -260,13 +260,13 @@ class ProgramVmTest {
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var executors = executors();
-        executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
+        executors.put(sourceId, (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactor.Empty.INSTANCE))));
         var empty = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
                 ProgramVmDiagnostic.EMPTY_FACTOR_INPUT, "to", null), empty);
 
-        executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
+        executors.put(sourceId, (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(10)))));
         var mismatched = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
@@ -292,7 +292,7 @@ class ProgramVmTest {
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var executors = executors();
-        executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
+        executors.put(sourceId, (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.INTEGER, 10))));
         var result = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
@@ -627,8 +627,8 @@ class ProgramVmTest {
         return result.program();
     }
 
-    private static Map<Identifier, ProgramNodeType<?>> nodeTypes() {
-        var result = new HashMap<Identifier, ProgramNodeType<?>>();
+    private static Map<ResourceLocation, ProgramNodeType<?>> nodeTypes() {
+        var result = new HashMap<ResourceLocation, ProgramNodeType<?>>();
         result.put(ENTRY, type(
                 ProgramNodeRole.ENTRY,
                 new ProgramNodeSchema(
@@ -690,15 +690,15 @@ class ProgramVmTest {
         return result;
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> executors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
-        result.put(LOOP, (context, _, _) -> {
+    private static Map<ResourceLocation, ProgramNodeExecutor<?>> executors() {
+        var result = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
+        result.put(LOOP, (context, unused, unused2) -> {
             var counter = context.variable("counter")
                     .map(value -> (Integer) value.value())
                     .orElse(0);
             return ProgramNodeStep.next(counter < 3 ? "body" : "done");
         });
-        result.put(CALL_LOOP, (context, _, _) -> {
+        result.put(CALL_LOOP, (context, unused, unused2) -> {
             var counter = context.variable("counter")
                     .map(value -> (Integer) value.value())
                     .orElse(0);
@@ -706,17 +706,17 @@ class ProgramVmTest {
                     ? ProgramNodeStep.call("body", Map.of())
                     : ProgramNodeStep.next("done");
         });
-        result.put(INCREMENT, (context, _, _) -> {
+        result.put(INCREMENT, (context, unused, unused2) -> {
             var counter = context.variable("counter")
                     .map(value -> (Integer) value.value())
                     .orElse(0);
             context.setVariable("counter", new ProgramValue<>(ProgramValueTypes.INTEGER, counter + 1));
             return ProgramNodeStep.next("flow");
         });
-        result.put(YIELD, (_, _, _) -> ProgramNodeStep.yield("flow", 3));
-        result.put(CONTINUE_LOOP, (_, _, _) -> ProgramNodeStep.continueLoop());
-        result.put(BREAK_LOOP, (_, _, _) -> ProgramNodeStep.breakLoop());
-        result.put(STOP, (context, _, _) -> {
+        result.put(YIELD, (unused, unused2, unused3) -> ProgramNodeStep.yield("flow", 3));
+        result.put(CONTINUE_LOOP, (unused, unused2, unused3) -> ProgramNodeStep.continueLoop());
+        result.put(BREAK_LOOP, (unused, unused2, unused3) -> ProgramNodeStep.breakLoop());
+        result.put(STOP, (context, unused, unused2) -> {
             context.setVariable("stopped", new ProgramValue<>(ProgramValueTypes.BOOLEAN, true));
             return ProgramNodeStep.stop();
         });
@@ -769,7 +769,7 @@ class ProgramVmTest {
         return new ProgramPortDefinition(name, ProgramValueTypes.FLOW, false, 1);
     }
 
-    private static ProgramGraph.Node node(int id, Identifier type) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 

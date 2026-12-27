@@ -1,10 +1,11 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -58,7 +59,7 @@ import java.util.UUID;
 public class Disintegrate extends Skill {
     private static final double PRIMARY_RANGE = 30.0;
     private static final double SCATTER_RADIUS = 12.0;
-    private static final Identifier DISINTEGRATION_ID = AcademyCraft.academy("disintegration_armor");
+    private static final ResourceLocation DISINTEGRATION_ID = AcademyCraft.academy("disintegration_armor");
 
     public Disintegrate() {
         super(Builder.of(AbilityCategories.MELTDOWNER.get())
@@ -78,8 +79,8 @@ public class Disintegrate extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_K,
-                                InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
-                _ -> Client.onUse());
+                                InputConstants.PRESS, GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SHIFT)),
+                unused -> Client.onUse());
     }
 
     @Override
@@ -142,8 +143,8 @@ public class Disintegrate extends Skill {
                             100.0f,
                             context.system().getPlayerMaxCP(player.getUUID()) * 0.2f
                     ),
-                    (context, _) -> {
-                        var level = player.level();
+                    (context, unused) -> {
+                        var level = player.serverLevel();
                         cleanup(level.getGameTime());
                         var start = ContinuousBeam.mainHandOrigin(player, 0.2f);
                         var range = Skills.DISINTEGRATE.get().scaledRange(player,
@@ -163,7 +164,7 @@ public class Disintegrate extends Skill {
         }
 
         private static void onKilled(ServerPlayer player, LivingEntity killed) {
-            var level = player.level();
+            var level = player.serverLevel();
             var pending = PENDING_STAGES.remove(killed.getUUID());
             if (pending == null || !pending.owner().equals(player.getUUID())
                     || pending.expiresAt() < level.getGameTime() || pending.stage() >= 2) return;
@@ -215,7 +216,7 @@ public class Disintegrate extends Skill {
 
         private static void spawnBeam(ServerPlayer player, Vec3 start, Vec3 end,
                                       int stage, boolean destroysBlocks, int milestone) {
-            var level = player.level();
+            var level = player.serverLevel();
             var delta = end.subtract(start);
             if (delta.lengthSqr() <= 1.0e-8) return;
             if (stage < 2) markTargetsAlongBeam(player, start, end, stage, level.getGameTime(), milestone);
@@ -252,7 +253,7 @@ public class Disintegrate extends Skill {
                     ? segment.scale(1.0 / length)
                     : new Vec3(0.0, 1.0, 0.0);
             for (var candidate : ViewTargetScanner.scan(
-                    player.level(),
+                    player.serverLevel(),
                     LivingEntity.class,
                     start,
                     direction,
@@ -287,7 +288,7 @@ public class Disintegrate extends Skill {
             TimedSkillEffectRuntime.put(owner, target.getUUID(), skill, "armor_disintegration", 100, 1.0f);
             TimedSkillEffectRuntime.schedule(owner, 100, () -> {
                 if (TimedSkillEffectRuntime.get(owner.getUUID(), target.getUUID(), skill,
-                        "armor_disintegration", owner.level().getGameTime()).isEmpty()) {
+                        "armor_disintegration", owner.serverLevel().getGameTime()).isEmpty()) {
                     var currentArmor = target.getAttribute(Attributes.ARMOR);
                     if (currentArmor != null) currentArmor.removeModifier(DISINTEGRATION_ID);
                 }

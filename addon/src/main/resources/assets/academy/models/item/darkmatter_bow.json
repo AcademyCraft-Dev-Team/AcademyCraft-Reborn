@@ -2,5 +2,27 @@
   "parent": "minecraft:item/bow",
   "textures": {
     "layer0": "academy:item/darkmatter_bow"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "pulling": 1
+      },
+      "model": "academy:item/darkmatter_bow_pulling_0"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.65
+      },
+      "model": "academy:item/darkmatter_bow_pulling_1"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.9
+      },
+      "model": "academy:item/darkmatter_bow_pulling_2"
+    }
+  ]
 }

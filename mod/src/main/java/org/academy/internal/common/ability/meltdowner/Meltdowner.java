@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.meltdowner;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -53,8 +53,8 @@ public final class Meltdowner extends AbilityCategory {
 
     public void applyRadiation(LivingEntity target) {
         if (!(target.level() instanceof ServerLevel) || !target.isAlive()) return;
-        for (var effect : List.of(MobEffects.NAUSEA, MobEffects.SLOWNESS,
-                MobEffects.MINING_FATIGUE, MobEffects.WEAKNESS)) {
+        for (var effect : List.of(MobEffects.CONFUSION, MobEffects.MOVEMENT_SLOWDOWN,
+                MobEffects.DIG_SLOWDOWN, MobEffects.WEAKNESS)) {
             target.addEffect(new MobEffectInstance(effect, RADIATION_TICKS, 0));
         }
     }
@@ -69,7 +69,7 @@ public final class Meltdowner extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return R.textures.ability.meltdowner.icon;
     }
 
@@ -184,8 +184,8 @@ public final class Meltdowner extends AbilityCategory {
             private static final float MINIMUM_FAR_PLANE = 384.0f;
             private static final float RAY_DECAY_TICKS = HighSpeedElectronBeam.MAX_RAY_LIFE_TICKS - 1.0f;
             private static final float TICKS_PER_SECOND = 20.0f;
-            private static final Identifier SHAFT_ASSET = AcademyCraft.academy("vfxgraph/electron_beam");
-            private static final Identifier MUZZLE_ASSET = AcademyCraft.academy("vfxgraph/electron_beam_muzzle");
+            private static final ResourceLocation SHAFT_ASSET = AcademyCraft.academy("vfxgraph/electron_beam");
+            private static final ResourceLocation MUZZLE_ASSET = AcademyCraft.academy("vfxgraph/electron_beam_muzzle");
 
             private final HighSpeedElectronBeam beam;
             private final BeamInstanceGeometry shaft;
@@ -207,7 +207,7 @@ public final class Meltdowner extends AbilityCategory {
                 muzzleEffect = spawnSegment(MUZZLE_ASSET, muzzle);
             }
 
-            private ActiveEffect spawnSegment(Identifier asset, BeamInstanceGeometry geometry) {
+            private ActiveEffect spawnSegment(ResourceLocation asset, BeamInstanceGeometry geometry) {
                 var effect = VfxGraphManager.INSTANCE.spawn(asset, new Vector3f());
                 effect.bindInstanceGeometry(geometry);
                 effect.bindFrame(this::sample);

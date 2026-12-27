@@ -18,12 +18,12 @@ class DevConditionTest {
     void dependencyConditionRejectsAnUnlearnedDependency() {
         assertFalse(DevCondition.DependencyCondition.isSatisfied(
                 "academy:test_construction_shaping",
-                _ -> false
+                unused -> false
         ));
     }
 
     @Test
     void legacyConditionWithoutAnIdRemainsNonBlocking() {
-        assertTrue(DevCondition.DependencyCondition.isSatisfied("", _ -> false));
+        assertTrue(DevCondition.DependencyCondition.isSatisfied("", unused -> false));
     }
 }

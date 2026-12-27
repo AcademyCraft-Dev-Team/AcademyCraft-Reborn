@@ -19,7 +19,7 @@ public record ChunkVerticalBand(int minBlockY, int maxBlockY) {
      * The whole vertical extent of {@code level}, used for same-dimension swaps.
      */
     public static ChunkVerticalBand full(ServerLevel level) {
-        return new ChunkVerticalBand(level.getMinY(), level.getMaxY());
+        return new ChunkVerticalBand(level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1));
     }
 
     /**
@@ -27,8 +27,8 @@ public record ChunkVerticalBand(int minBlockY, int maxBlockY) {
      */
     public static ChunkVerticalBand overlap(ServerLevel first, ServerLevel second) {
         return new ChunkVerticalBand(
-                Math.max(first.getMinY(), second.getMinY()),
-                Math.min(first.getMaxY(), second.getMaxY()));
+                Math.max(first.getMinBuildHeight(), second.getMinBuildHeight()),
+                Math.min((first.getMaxBuildHeight() - 1), (second.getMaxBuildHeight() - 1)));
     }
 
     /**
@@ -58,6 +58,6 @@ public record ChunkVerticalBand(int minBlockY, int maxBlockY) {
      * Section index of {@code sectionY} inside {@code level}'s section array.
      */
     public static int sectionIndex(ServerLevel level, int sectionY) {
-        return sectionY - (level.getMinY() >> 4);
+        return sectionY - (level.getMinBuildHeight() >> 4);
     }
 }

@@ -37,7 +37,7 @@ public final class AbilityAttackInput {
             if (key.equals(heldKey)) heldKey = null;
             return;
         }
-        if (action == InputConstants.PRESS && minecraft.options.keyAttack.matches(key) && allowed(minecraft)) {
+        if (action == InputConstants.PRESS && minecraft.options.keyAttack.getKey().equals(key) && allowed(minecraft)) {
             heldKey = key;
             pendingKey = key;
         }
@@ -46,7 +46,7 @@ public final class AbilityAttackInput {
     public static void keyClicked(InputConstants.Key key) {
         var minecraft = Minecraft.getInstance();
         synchronizePlayer(minecraft);
-        if (minecraft.options.keyAttack.matches(key) && allowed(minecraft)) pendingKey = key;
+        if (minecraft.options.keyAttack.getKey().equals(key) && allowed(minecraft)) pendingKey = key;
     }
 
     public static void handleKeybinds(Minecraft minecraft) {
@@ -67,7 +67,7 @@ public final class AbilityAttackInput {
     private static boolean allowed(Minecraft minecraft) {
         var player = minecraft.player;
         if (player == null || minecraft.level == null || minecraft.gameMode == null
-                || minecraft.gui.screen() != null || TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
+                || minecraft.screen != null || TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
                 || minecraft.isPaused()
                 || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || !minecraft.mouseHandler.isMouseGrabbed() || !player.isAlive()

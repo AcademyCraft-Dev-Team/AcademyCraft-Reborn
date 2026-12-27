@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:misaka_tower_promax"
+        "recipe": "academy:misaka_tower_promax"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -1,7 +1,6 @@
 package org.academy.api.client.render.shader.pipeline;
 
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import org.academy.api.client.render.gpu.UniformType;
 import org.academy.api.client.render.graph.GraphFixtures;
 import org.academy.api.client.render.graph.compile.DefaultGraphCompiler;
 import org.academy.api.client.render.graph.model.Edge;
@@ -99,12 +98,11 @@ class ShaderGraphPipelineTest {
         var result = new ShaderGraphPipeline(glslRegistry).compile(graph, compiled);
 
         assertEquals(2, result.layout().samplers().size());
-        // 26.3: sampler entries are now COMBINED_IMAGE_SAMPLER uniforms on BindGroupLayout.
-        var samplerGroup = result.pipeline().getBindGroupLayouts().stream()
-                .filter(g -> g.uniforms().stream().anyMatch(u -> u.type() == UniformType.COMBINED_IMAGE_SAMPLER))
-                .findFirst().orElseThrow();
-        assertEquals(List.of("Sampler0", "Sampler1"), samplerGroup.uniforms().stream()
-                .map(BindGroupLayout.UniformDescription::name)
-                .toList());
+        var samplers = result.pipeline().getUniforms().entrySet().stream()
+                .filter(entry -> entry.getValue() == UniformType.COMBINED_IMAGE_SAMPLER)
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
+        assertEquals(List.of("Sampler0", "Sampler1"), samplers);
     }
 }

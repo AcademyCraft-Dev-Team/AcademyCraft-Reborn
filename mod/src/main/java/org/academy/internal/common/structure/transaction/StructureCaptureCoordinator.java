@@ -1,21 +1,21 @@
 package org.academy.internal.common.structure.transaction;
 
+import org.academy.api.common.util.BlockUpdateFlags;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -60,7 +60,7 @@ public final class StructureCaptureCoordinator {
     private static final int MAX_FINISHED_RESULTS = 256;
     private static final int MAX_EXTRACTION_PREVIEWS = 64;
     private static final int HOST_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
+            | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE | BlockUpdateFlags.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
             | Block.UPDATE_SUPPRESS_DROPS;
     private static final Map<MinecraftServer, StructureCaptureCoordinator> SERVERS = new IdentityHashMap<>();
 
@@ -276,11 +276,11 @@ public final class StructureCaptureCoordinator {
                     "capture_no_seedable_content");
         }
         long claimStarted = CaptureTimings.begin();
-        boolean claimed = claims.tryClaim(host.dimension().identifier(), ordered, transactionId);
+        boolean claimed = claims.tryClaim(host.dimension().location(), ordered, transactionId);
         CaptureTimings.record(transactionId.toString(), "capture_claim_cells", claimStarted);
         if (!claimed) {
             var conflict = ordered.stream()
-                    .filter(position -> claims.isClaimed(host.dimension().identifier(), position))
+                    .filter(position -> claims.isClaimed(host.dimension().location(), position))
                     .findFirst().orElse(ordered.getFirst());
             return StructureCaptureResult.failure(transactionId, StructureCaptureResult.Status.REJECTED,
                     conflict, "position_claimed");
@@ -294,7 +294,7 @@ public final class StructureCaptureCoordinator {
             }
             CaptureTimings.record(transactionId.toString(), "capture_encode_cells", encodeStarted);
             var record = new StructureTransactionJournal.Record(transactionId, backend.backendId(),
-                    host.dimension().identifier(), origin, StructureTransactionJournal.Stage.PREPARED, null,
+                    host.dimension().location(), origin, StructureTransactionJournal.Stage.PREPARED, null,
                     cells, null, request.skillCreation().map(intent -> intent.capture(transactionId, host.getGameTime()))
                             .orElse(null));
             long journalStarted = CaptureTimings.begin();
@@ -352,7 +352,7 @@ public final class StructureCaptureCoordinator {
                     StructureCaptureResult.Status.RECOVERY_REQUIRED, "transaction_vanished"));
         } catch (RuntimeException | AssertionError | LinkageError failure) {
             if (SubLevelStructureRefs.BACKEND.equals(backend.backendId())) {
-                var reservation = new StructureRef(transactionId, host.dimension().identifier(), backend.backendId(), 0);
+                var reservation = new StructureRef(transactionId, host.dimension().location(), backend.backendId(), 0);
                 try {
                     var handle = backend.resolve(reservation, true).orElse(null);
                     if (handle != null && !backend.releaseEmpty(handle.reference())) {
@@ -424,7 +424,7 @@ public final class StructureCaptureCoordinator {
             chunks.add(new ChunkPos(position.getX() >> 4, position.getZ() >> 4));
         }
 
-        for (var chunk : chunks) capture.host.getChunk(chunk.x(), chunk.z());
+        for (var chunk : chunks) capture.host.getChunk(chunk.x, chunk.z);
     }
 
     private void stepAwaitActivation(PendingCapture capture) {
@@ -1141,7 +1141,7 @@ public final class StructureCaptureCoordinator {
         AcademyCraft.LOGGER.info("Prepared structure transaction {} rolled back before any copy", record.transactionId());
     }
 
-    private static @Nullable CaptureTarget targetFor(MinecraftServer server, Identifier backendId) {
+    private static @Nullable CaptureTarget targetFor(MinecraftServer server, ResourceLocation backendId) {
         if (NativeCaptureTarget.ID.equals(backendId)) return new NativeCaptureTarget(server);
         if (SubLevelStructureRefs.BACKEND.equals(backendId)) {
             return SubLevelServer.runtime(server).isPresent()
@@ -1171,7 +1171,7 @@ public final class StructureCaptureCoordinator {
     private static List<BlockState> decodeStates(ServerLevel host, StructureTransactionJournal.Record record) {
         var states = new ArrayList<BlockState>(record.cells().size());
         for (var cell : record.cells()) {
-            var input = TagValueInput.create(ProblemReporter.DISCARDING, host.registryAccess(), cell.payload());
+            var input = new TagReader(host.registryAccess(), cell.payload());
             states.add(input.read("state", SavedBlockState.CODEC).orElseThrow(() ->
                     new IllegalStateException("Missing structure transaction state payload")));
         }

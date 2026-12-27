@@ -1,16 +1,16 @@
 package org.academy.internal.common.world.item;
 
+import net.minecraft.world.InteractionResultHolder;
+import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -22,7 +22,6 @@ import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 public final class LaserDesignatorItem extends Item {
     public LaserDesignatorItem(Properties properties) {
@@ -49,7 +48,7 @@ public final class LaserDesignatorItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) {
             if (!level.isClientSide()) {
@@ -60,27 +59,27 @@ public final class LaserDesignatorItem extends Item {
                         eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player
                 ));
                 if (airCheck.getType() == HitResult.Type.BLOCK) {
-                    return InteractionResult.PASS;
+                    return InteractionResultHolder.pass(player.getItemInHand(hand));
                 }
                 unbind(stack);
                 if (player instanceof ServerPlayer serverPlayer) {
                     MisakaOrbitalCharge.clear(serverPlayer);
-                    serverPlayer.sendOverlayMessage(Component.translatable("message.academy.laser_designator_unbound"));
+                    serverPlayer.displayClientMessage(Component.translatable("message.academy.laser_designator_unbound"), true);
                 }
             }
-            return InteractionResult.SUCCESS;
+            return InteractionResultHolder.success(player.getItemInHand(hand));
         }
 
         UUID satId = boundSatellite(stack).orElse(null);
         if (satId == null) {
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.sendOverlayMessage(Component.translatable("message.academy.laser_designator_unbound_need"));
+                serverPlayer.displayClientMessage(Component.translatable("message.academy.laser_designator_unbound_need"), true);
             }
-            return InteractionResult.FAIL;
+            return InteractionResultHolder.fail(player.getItemInHand(hand));
         }
 
         player.startUsingItem(hand);
-        return InteractionResult.CONSUME;
+        return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 
     @Override
@@ -105,11 +104,10 @@ public final class LaserDesignatorItem extends Item {
     }
 
     @Override
-    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
         if (!level.isClientSide() && entity instanceof ServerPlayer player) {
             MisakaOrbitalCharge.onReleased(player);
         }
-        return true;
     }
 
     @Override
@@ -118,8 +116,8 @@ public final class LaserDesignatorItem extends Item {
     }
 
     @Override
-    public ItemUseAnimation getUseAnimation(ItemStack stack) {
-        return ItemUseAnimation.BOW;
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.BOW;
     }
 
     @Override
@@ -145,17 +143,16 @@ public final class LaserDesignatorItem extends Item {
     public void appendHoverText(
             ItemStack stack,
             TooltipContext context,
-            TooltipDisplay display,
-            Consumer<Component> tooltipAdder,
+            List<Component> tooltipAdder,
             TooltipFlag flag
     ) {
         boundSatellite(stack).ifPresentOrElse(
-                id -> tooltipAdder.accept(Component.translatable(
+                id -> tooltipAdder.add(Component.translatable(
                         "item.academy.laser_designator.bound",
                         MisakaRelayEntry.shortId(id)
                 )),
-                () -> tooltipAdder.accept(Component.translatable("item.academy.laser_designator.unbound"))
+                () -> tooltipAdder.add(Component.translatable("item.academy.laser_designator.unbound"))
         );
-        tooltipAdder.accept(Component.translatable("item.academy.laser_designator.charge_hint"));
+        tooltipAdder.add(Component.translatable("item.academy.laser_designator.charge_hint"));
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -102,7 +103,7 @@ public final class VortexPull extends Skill {
         var binding = Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_B,
-                        InputSystem.ANY_ACTION, InputConstants.MOD_ALT));
+                        InputSystem.ANY_ACTION, GLFW.GLFW_MOD_ALT));
         if (binding.action() != InputSystem.ANY_ACTION) {
             binding = new InputSystem.KeyCombination(
                     binding.type(), binding.keys(), InputSystem.ANY_ACTION, binding.modifiers(),
@@ -111,7 +112,7 @@ public final class VortexPull extends Skill {
             AcademyCraftClient.Config.INSTANCE.save();
         }
         InputSystem.addMaintainedKeyBinding(
-                Client.KEY_NAME_CAST, binding, _ -> Client.start(), _ -> Client.stop());
+                Client.KEY_NAME_CAST, binding, unused -> Client.start(), unused -> Client.stop());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
@@ -212,15 +213,15 @@ public final class VortexPull extends Skill {
                 };
                 skill.executeActiveWithResource(
                         player,
-                        _ -> cp,
-                        _ -> air,
-                        (_, _) -> cast(player, skill, tier));
+                        unused -> cp,
+                        unused -> air,
+                        (unused, unused2) -> cast(player, skill, tier));
             }
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
                 (tier == AeromanipChargeTier.FULL ? SkillSounds.VORTEX_PULL_FULL : SkillSounds.VORTEX_PULL_HALF).play(player);
-                AeromanipVfx.vortex(player.level(),
+                AeromanipVfx.vortex(player.serverLevel(),
                         player.position().add(0.0, 0.3, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.4 : 0.82);
             }
@@ -234,7 +235,7 @@ public final class VortexPull extends Skill {
 
         public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier) {
             return pullAt(player, center, cpMultiplier,
-                    point -> point.distanceToSqr(player.getEyePosition()) <= TARGET_RANGE * TARGET_RANGE, _ -> true);
+                    point -> point.distanceToSqr(player.getEyePosition()) <= TARGET_RANGE * TARGET_RANGE, unused -> true);
         }
 
         public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier, double range) {
@@ -254,12 +255,12 @@ public final class VortexPull extends Skill {
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
             if (hit.hit() && hit.position().distanceToSqr(center) > 1.0e-6) return false;
             var skill = Skills.VORTEX_PULL.get();
-            return skill.executeActiveWithResource(player, _ -> 24.0f * cpMultiplier, _ -> 24.0f,
-                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT, center, effectReach));
+            return skill.executeActiveWithResource(player, unused -> 24.0f * cpMultiplier, unused -> 24.0f,
+                    (unused, unused2) -> cast(player, skill, AeromanipChargeTier.INSTANT, center, effectReach));
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier) {
-            cast(player, skill, tier, targetCenter(player), _ -> true);
+            cast(player, skill, tier, targetCenter(player), unused -> true);
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
@@ -270,8 +271,8 @@ public final class VortexPull extends Skill {
         public static boolean pullProjected(ServerPlayer player, ProgramProjection handle, float multiplier) {
             if (!handle.validOrigin(player) || !Float.isFinite(multiplier) || multiplier <= 0) return false;
             var skill = Skills.VORTEX_PULL.get();
-            return skill.executeActiveWithResource(player, _ -> 24.0f * multiplier, _ -> 24.0f,
-                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT, handle.origin(), _ -> true, handle));
+            return skill.executeActiveWithResource(player, unused -> 24.0f * multiplier, unused -> 24.0f,
+                    (unused, unused2) -> cast(player, skill, AeromanipChargeTier.INSTANT, handle.origin(), target -> true, handle));
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
@@ -282,8 +283,8 @@ public final class VortexPull extends Skill {
                 case HALF -> SkillSounds.VORTEX_PULL_FUNNEL;
                 case FULL -> SkillSounds.VORTEX_PULL_STORM;
             };
-            sound.play(player.level(), center);
-            var level = handle == null ? player.level() : handle.level();
+            sound.play(player.serverLevel(), center);
+            var level = handle == null ? player.serverLevel() : handle.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = baseRadius(tier)
                     * (milestone >= 2 ? 1.2 : 1.0)
@@ -327,7 +328,7 @@ public final class VortexPull extends Skill {
         ) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
-            var level = handle == null ? owner.level() : handle.level();
+            var level = handle == null ? owner.serverLevel() : handle.level();
             for (var target : level.getEntities(owner, field.bounds().inflate(1.0), Entity::isAlive)) {
                 if (!effectReach.test(target.position())) continue;
                 if (handled++ >= cap) break;
@@ -379,7 +380,7 @@ public final class VortexPull extends Skill {
                 projectiles.add(new CapturedProjectile(projectile, speed));
                 projectile.setNoGravity(true);
                 projectile.setDeltaMovement(Vec3.ZERO);
-                projectile.syncVelocity = true;
+                projectile.hurtMarked = true;
                 return true;
             }
 
@@ -395,7 +396,7 @@ public final class VortexPull extends Skill {
                             field.center().y + Math.sin(angle * 0.5),
                             field.center().z + Math.sin(angle) * orbit);
                     projectile.setDeltaMovement(Vec3.ZERO);
-                    projectile.syncVelocity = true;
+                    projectile.hurtMarked = true;
                 }
             }
 
@@ -408,7 +409,7 @@ public final class VortexPull extends Skill {
                     if (!projectile.isAlive()) continue;
                     projectile.setNoGravity(false);
                     projectile.setDeltaMovement(direction.scale(entry.speed() * 0.75));
-                    projectile.syncVelocity = true;
+                    projectile.hurtMarked = true;
                 }
                 projectiles.clear();
             }

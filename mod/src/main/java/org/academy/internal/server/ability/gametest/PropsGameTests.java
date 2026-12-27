@@ -1,30 +1,23 @@
 package org.academy.internal.server.ability.gametest;
 
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -38,12 +31,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.enchanting.EnchantedEntityLootEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportStart;
@@ -66,22 +54,20 @@ import java.util.*;
 /**
  * Real player events and ability loot tables, including controlled breakers without tools.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class PropsGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("props_regression_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("props_regression_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(PropsGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of("attributes", "experience_orbs", "activity", "damage", "ability_loot", "structures", "loaded_devices", "developer_transfer")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("props/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("props/" + scenario));
             event.registerTest(AcademyCraft.academy("props_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -92,8 +78,7 @@ public final class PropsGameTests {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile,
                 cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(GameType.SURVIVAL);
         var manager = AbilitySystemServer.getSystem(player).getPropsManager();
@@ -226,17 +211,17 @@ public final class PropsGameTests {
         var originalReferences = new HashMap<>(chunk.getAllReferences());
         var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(
                 ResourceKey.create(Registries.STRUCTURE,
-                        Identifier.withDefaultNamespace("buried_treasure"))).value();
+                        ResourceLocation.withDefaultNamespace("buried_treasure"))).value();
         var ownPos = chunk.getPos();
-        var missingPos = new ChunkPos(ownPos.x() + 1_024, ownPos.z() + 1_024);
-        var ownReference = ChunkPos.pack(ownPos.x(), ownPos.z());
-        var missingReference = ChunkPos.pack(missingPos.x(), missingPos.z());
-        var keyPrefix = level.dimension().identifier() + "|minecraft:buried_treasure|";
+        var missingPos = new ChunkPos(ownPos.x + 1_024, ownPos.z + 1_024);
+        var ownReference = ChunkPos.asLong(ownPos.x, ownPos.z);
+        var missingReference = ChunkPos.asLong(missingPos.x, missingPos.z);
+        var keyPrefix = level.dimension().location() + "|minecraft:buried_treasure|";
         var system = AbilitySystemServer.getSystem(player);
         var manager = system.getPropsManager();
         var data = system.getPlayerData(player.getUUID()).getPropsData();
         try {
-            helper.assertTrue(level.getChunkSource().getChunkNow(missingPos.x(), missingPos.z()) == null,
+            helper.assertTrue(level.getChunkSource().getChunkNow(missingPos.x, missingPos.z) == null,
                     "The referenced start chunk must initially be unloaded");
             chunk.setAllReferences(Map.of(structure,
                     new LongOpenHashSet(new long[]{missingReference, ownReference})));
@@ -247,7 +232,7 @@ public final class PropsGameTests {
             manager.reset(player);
             scanStructures(player);
             close(helper, data.total(), 0, "Inactive P.R.O.P.S must not discover structures");
-            helper.assertTrue(!data.hasVisitedStructure(keyPrefix + ownPos.x() + "," + ownPos.z()),
+            helper.assertTrue(!data.hasVisitedStructure(keyPrefix + ownPos.x + "," + ownPos.z),
                     "Inactive scanning must not consume the one-time reward");
             manager.start(player);
             player.setPos(pos.getX() + 2.5, pos.getY(), pos.getZ() + 0.5);
@@ -258,9 +243,9 @@ public final class PropsGameTests {
             close(helper, data.total(), 20, "A loaded start containing the player awards discovery");
             scanStructures(player);
             close(helper, data.total(), 20, "Repeated discovery must not award twice");
-            helper.assertTrue(level.getChunkSource().getChunkNow(missingPos.x(), missingPos.z()) == null,
+            helper.assertTrue(level.getChunkSource().getChunkNow(missingPos.x, missingPos.z) == null,
                     "Structure discovery must never load a referenced chunk");
-            helper.assertTrue(!data.hasVisitedStructure(keyPrefix + missingPos.x() + "," + missingPos.z()),
+            helper.assertTrue(!data.hasVisitedStructure(keyPrefix + missingPos.x + "," + missingPos.z),
                     "Skipped unloaded references must remain eligible for a later retry");
         } finally {
             chunk.setAllStarts(originalStarts);
@@ -314,7 +299,7 @@ public final class PropsGameTests {
         PlayerAttributeRuntime.syncPlayer(player);
         close(helper, player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE), 6.0,
                 "Dexterity extends the safe fall distance with its jump height");
-        helper.assertTrue(!player.causeFallDamage(5.1, 1.0f, player.damageSources().fall()),
+        helper.assertTrue(!player.causeFallDamage(5.1f, 1.0f, player.damageSources().fall()),
                 "Landing from a full dexterity jump must not cause fall damage");
         Objects.requireNonNull(player.getAttribute(PlayerAttributes.ENDURANCE)).setBaseValue(50.0);
         PlayerAttributeRuntime.syncPlayer(player);
@@ -381,16 +366,16 @@ public final class PropsGameTests {
 
     private static void damage(GameTestHelper helper, ServerPlayer player) {
         var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID()).getPropsData();
-        var target = helper.spawn(EntityTypes.COW, new BlockPos(2, 2, 2));
+        var target = helper.spawn(EntityType.COW, new BlockPos(2, 2, 2));
         Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100.0);
         target.setHealth(100.0f);
-        target.hurtServer(helper.getLevel(), player.damageSources().playerAttack(player), 18.0f);
+        target.hurt(player.damageSources().playerAttack(player), 18.0f);
         close(helper, data.total(), 3.6, "Damage above ten is not capped");
         var before = data.total();
-        target.damageCooldownTime = 0;
+        target.invulnerableTime = 0;
         var source = new DamageSource(helper.getLevel().registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.ELECTRO_DAMAGE), player);
-        target.hurtServer(helper.getLevel(), source, 4.0f);
+        target.hurt(source, 4.0f);
         close(helper, data.total() - before, PropsMath.awardedAmount(before, 0.8, false), "Ability damage rewards muscle");
     }
 
@@ -398,7 +383,7 @@ public final class PropsGameTests {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(2, 2, 2));
         var state = Blocks.DIAMOND_ORE.defaultBlockState();
-        var subject = helper.spawn(EntityTypes.COW, new BlockPos(3, 2, 2));
+        var subject = helper.spawn(EntityType.COW, new BlockPos(3, 2, 2));
         Objects.requireNonNull(player.getAttribute(PlayerAttributes.PERCEPTION)).setBaseValue(2_000.0);
         var total = 0;
         for (var sample = 0; sample < 256; sample++) {
@@ -431,14 +416,10 @@ public final class PropsGameTests {
         helper.assertTrue(Math.abs(actual - expected) < 1.0E-5, message + ": " + actual + " != " + expected);
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -448,14 +429,5 @@ public final class PropsGameTests {
             runScenario(helper, scenario);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("P.R.O.P.S regression");
-        }
     }
 }

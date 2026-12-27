@@ -1,7 +1,6 @@
 package org.academy.mixin.client;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
@@ -59,7 +58,7 @@ public abstract class MixinClientEntity {
     }
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionKill(ServerLevel level, CallbackInfo ci) {
+    private void academy$protectVectorReflectionKill(CallbackInfo ci) {
         if ((Object) this instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
@@ -67,9 +66,10 @@ public abstract class MixinClientEntity {
         }
     }
 
-    @Inject(method = "hurtClient", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionDamage(
             DamageSource source,
+            float damage,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if ((Object) this instanceof LocalPlayer player

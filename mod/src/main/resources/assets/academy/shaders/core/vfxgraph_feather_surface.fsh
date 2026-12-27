@@ -20,7 +20,7 @@ void main() {
     float alpha = vertexColor.a * feather.a;
     alpha *= mix(smoothstep(0.0, 0.04, surfaceBoundary), 1.0, clamp(materialPenetration, 0.0, 1.0));
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
-    alpha *= smoothstep(0.0, 0.000015, gl_FragCoord.z - texture(Sampler1, screenUv).r);
+    alpha *= smoothstep(0.0, 0.000015, texture(Sampler1, screenUv).r - gl_FragCoord.z);
     if (alpha < 0.002) discard;
     fragColor = vec4(vertexColor.rgb * feather.rgb, alpha);
 }

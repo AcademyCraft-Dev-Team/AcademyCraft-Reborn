@@ -1,7 +1,7 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -152,8 +152,8 @@ class StructureContextsTest {
     private static final class TestHandle implements StructureHandle {
         private final Thread thread = Thread.currentThread();
         private final StructureRef reference = new StructureRef(UUID.randomUUID(),
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                Identifier.fromNamespaceAndPath("academy", "test"), 0);
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "test"), 0);
         private final UUID runtimeId = UUID.randomUUID();
         private final StructureWorldAccess world = new StructureWorldAccess() {
             @Override public StructureRef reference() { checkThread(); return reference; }

@@ -12,8 +12,10 @@ final class TemporalInputTransformer {
     static final String RUNTIME = "org/academy/internal/client/time/TemporalClientRuntime";
     static final String ATTACK_INPUT = "org/academy/internal/client/ability/AbilityAttackInput";
     private static final String SCOPE = RUNTIME + "$InputBoundaryScope";
-    private static final String INPUT = "net/minecraft/client/player/ClientInput";
+    private static final String INPUT = "net/minecraft/client/player/Input";
     private static final String CAMERA = "net/minecraft/client/Camera";
+    static final Set<String> INPUT_KEYS = Set.of("up", "down", "left", "right", "jumping", "shiftKeyDown");
+    static final Set<String> INPUT_MOVEMENT = Set.of("leftImpulse", "forwardImpulse");
     private static final Set<String> INPUT_OWNERS = Set.of(INPUT, "net/minecraft/client/player/KeyboardInput");
 
     private TemporalInputTransformer() {}
@@ -21,8 +23,8 @@ final class TemporalInputTransformer {
     static boolean cameraField(String owner, String name) {
         if (!owner.equals(CAMERA)) return false;
         return switch (name) {
-            case "position", "entity", "xRot", "yRot", "roll", "rotation", "eyeHeight", "eyeHeightOld",
-                    "blockPosition", "forwards", "up", "left", "cullFrustum" -> true;
+            case "position", "entity", "xRot", "yRot", "rotation", "eyeHeight", "eyeHeightOld",
+                    "blockPosition", "forwards", "up", "left", "roll", "partialTickTime" -> true;
             default -> false;
         };
     }
@@ -51,12 +53,12 @@ final class TemporalInputTransformer {
                     && method.desc.equals("(Lcom/mojang/blaze3d/platform/InputConstants$Key;)V"))
                 count += attackInput(method, "keyClicked", method.desc);
             if (owner.name.equals("net/minecraft/client/KeyboardHandler") && method.name.equals("keyPress")
-                    && method.desc.equals("(JILnet/minecraft/client/input/KeyEvent;)V"))
+                    && method.desc.equals("(JIIII)V"))
                 count += scope(method, "beginKeyboardInput");
-            if (owner.name.equals("net/minecraft/client/MouseHandler") && method.name.equals("onButton")
-                    && method.desc.equals("(JLnet/minecraft/client/input/MouseButtonInfo;I)V"))
+            if (owner.name.equals("net/minecraft/client/MouseHandler") && method.name.equals("onPress")
+                    && method.desc.equals("(JIII)V"))
                 count += scope(method, "beginMouseInput");
-            if (owner.name.equals(CAMERA) && Set.of("setPosition", "setRotation", "move", "setEntity").contains(method.name)
+            if (owner.name.equals(CAMERA) && Set.of("setPosition", "setRotation", "move").contains(method.name)
                     && Type.getReturnType(method.desc).equals(Type.VOID_TYPE) && (method.access & Opcodes.ACC_STATIC) == 0)
                 count += cameraGuard(method);
             for (var instruction : method.instructions.toArray()) {
@@ -66,20 +68,17 @@ final class TemporalInputTransformer {
                     count += guardCameraField(method, field, owner.name.equals(CAMERA));
                     continue;
                 }
-                String helper = null, receiver = null;
-                boolean keys = field.name.equals("keyPresses") && field.desc.equals("Lnet/minecraft/world/entity/player/Input;");
-                boolean movement = field.name.equals("moveVector") && field.desc.equals("Lnet/minecraft/world/phys/Vec2;");
-                if ((keys || movement) && inheritedInputField.test(field)) {
-                    helper = keys ? "guardInputWrite" : "guardMoveVectorWrite";
-                    receiver = INPUT;
-                } else if (field.owner.equals(CAMERA) && field.name.equals("detached") && field.desc.equals("Z")) {
-                    helper = "guardCameraDetached";
-                    receiver = CAMERA;
+                if (inputField(field.name, field.desc) && inheritedInputField.test(field)) {
+                    if (guardedWrite(field, "guardInputWrite")) continue;
+                    method.instructions.insertBefore(field, guardInputField(field, RUNTIME, "guardInputWrite"));
+                    count++;
+                    continue;
                 }
-                if (helper == null || guardedWrite(field, helper)) continue;
+                if (!field.owner.equals(CAMERA) || !field.name.equals("detached") || !field.desc.equals("Z")
+                        || guardedWrite(field, "guardCameraDetached")) continue;
                 var code = new InsnList();
                 code.add(new InsnNode(Opcodes.DUP2));
-                code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RUNTIME, helper, "(L" + receiver + ";" + field.desc + ")" + field.desc, false));
+                code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RUNTIME, "guardCameraDetached", "(L" + CAMERA + ";Z)Z", false));
                 code.add(new InsnNode(Opcodes.SWAP));
                 code.add(new InsnNode(Opcodes.POP));
                 method.instructions.insertBefore(field, code);
@@ -87,6 +86,22 @@ final class TemporalInputTransformer {
             }
         }
         return count;
+    }
+
+    static boolean inputField(String name, String descriptor) {
+        return descriptor.equals("Z") && INPUT_KEYS.contains(name) || descriptor.equals("F") && INPUT_MOVEMENT.contains(name);
+    }
+
+    static InsnList guardInputField(FieldInsnNode field, String owner, String helper) {
+        var code = new InsnList();
+        code.add(new InsnNode(Opcodes.SWAP));
+        code.add(new InsnNode(Opcodes.DUP_X1));
+        code.add(new InsnNode(Opcodes.DUP_X1));
+        code.add(new FieldInsnNode(Opcodes.GETFIELD, field.owner, field.name, field.desc));
+        code.add(new InsnNode(Opcodes.SWAP));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, owner, helper,
+                "(L" + INPUT + ";" + field.desc + field.desc + ")" + field.desc, false));
+        return code;
     }
 
     private static int attackInput(MethodNode method, String helper, String descriptor) {
@@ -103,9 +118,9 @@ final class TemporalInputTransformer {
 
     private static boolean guardedWrite(FieldInsnNode field, String helper) {
         var before = field.getPrevious();
-        return before != null && before.getOpcode() == Opcodes.POP && before.getPrevious() != null
-                && before.getPrevious().getPrevious() instanceof MethodInsnNode call
-                && call.owner.equals(RUNTIME) && call.name.equals(helper);
+        if (before != null && before.getOpcode() == Opcodes.POP && before.getPrevious() != null)
+            before = before.getPrevious().getPrevious();
+        return before instanceof MethodInsnNode call && call.owner.equals(RUNTIME) && call.name.equals(helper);
     }
 
     private static int guardCameraField(MethodNode method, FieldInsnNode field, boolean merged) {

@@ -3,7 +3,7 @@ package org.academy.addon.client.mentalout;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -85,7 +85,7 @@ public final class PrecisionOperationClient {
                 }
 
                 @Override
-                public Set<Identifier> capabilities() {
+                public Set<ResourceLocation> capabilities() {
                     return Set.of();
                 }
 
@@ -157,7 +157,7 @@ public final class PrecisionOperationClient {
 
     public static void openEditor() {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.gui.screen() != null
+        if (minecraft.player == null || minecraft.screen != null
                 || !AbilitySystemClient.category.getKey().equals(
                 PROGRAM_CATALOGS.precision().category())
                 || AbilitySystemClient.getLevel().getLevelCode() < 5) return;
@@ -171,7 +171,7 @@ public final class PrecisionOperationClient {
                     LAST_NODES[selectedSlot]
             );
         }
-        minecraft.gui.setScreen(screen);
+        minecraft.setScreen(screen);
         MisakaNetworkClient.send(PrecisionOperationManager.RequestPacket.INSTANCE);
     }
 
@@ -180,7 +180,7 @@ public final class PrecisionOperationClient {
     }
 
     public static void execute(int slot) {
-        if (Minecraft.getInstance().gui.screen() != null
+        if (Minecraft.getInstance().screen != null
                 || !AbilitySystemClient.category.getKey().equals(
                 PROGRAM_CATALOGS.precision().category())
                 || AbilitySystemClient.getLevel().getLevelCode() < 5) return;
@@ -210,7 +210,7 @@ public final class PrecisionOperationClient {
             GRAPHS[slot] = decoded[slot];
             SERVER_GRAPHS[slot] = decoded[slot];
         }
-        if (screen != null && Minecraft.getInstance().gui.screen() == screen) {
+        if (screen != null && Minecraft.getInstance().screen == screen) {
             screen.applyServerState(selectedSlot, editableProgram(selectedSlot), revision);
         }
     }
@@ -245,7 +245,7 @@ public final class PrecisionOperationClient {
             ACTIVE_SLOTS[slot] = false;
             showActionBar("message.academy.precision_operation.feedback.completed", slot);
         }
-        if (screen != null && Minecraft.getInstance().gui.screen() == screen) {
+        if (screen != null && Minecraft.getInstance().screen == screen) {
             screen.applyResult(slot, ProgramExecutionFeedbackType.fromOrdinal(type.ordinal()), revision, diagnostic, nodeId);
         }
     }
@@ -414,7 +414,7 @@ public final class PrecisionOperationClient {
 
     private static void showActionBar(String key, int slot) {
         var player = Minecraft.getInstance().player;
-        if (player != null) player.sendOverlayMessage(Component.translatable(key, slot + 1));
+        if (player != null) player.displayClientMessage(Component.translatable(key, slot + 1), true);
     }
 
     private static void showError(
@@ -446,7 +446,7 @@ public final class PrecisionOperationClient {
             message.append(Component.translatable(
                     "message.academy.precision_operation.feedback.affected", affectedCount));
         }
-        Minecraft.getInstance().gui.chatListener()
+        Minecraft.getInstance().getChatListener()
                 .handleSystemMessage(message.withStyle(ChatFormatting.RED), false);
     }
 }

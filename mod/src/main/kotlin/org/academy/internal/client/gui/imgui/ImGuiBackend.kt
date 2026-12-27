@@ -1,21 +1,17 @@
 package org.academy.internal.client.gui.imgui
 
 import com.mojang.blaze3d.pipeline.RenderTarget
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.commands.CommandEncoder
-import com.mojang.renderpearl.api.commands.RenderPass
-import com.mojang.renderpearl.api.pipeline.IndexType
-import com.mojang.renderpearl.api.textures.*
+import com.mojang.blaze3d.vertex.VertexFormat.IndexType
 import imgui.ImDrawData
 import imgui.ImGui
 import imgui.ImVec4
 import imgui.extension.implot.ImPlot
 import imgui.flag.ImGuiConfigFlags
+import imgui.glfw.ImGuiImplGlfw
 import imgui.type.ImInt
 import org.academy.AcademyCraft
 import org.academy.api.client.render.Render
+import org.academy.api.client.render.gpu.*
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import java.lang.ref.Reference
@@ -31,8 +27,8 @@ private val LOGGER = AcademyCraft.getLogger()
 @ApiStatus.Internal
 class ImGuiBackend(
     private val windowHandle: Long,
-    private val inputBackend: ImGuiImplSdl,
 ) {
+    private val inputBackend = ImGuiImplGlfw()
     private var initialized = false
     private var frameOpen = false
 
@@ -78,7 +74,7 @@ class ImGuiBackend(
         io.configFlags = ImGuiConfigFlags.DockingEnable or ImGuiConfigFlags.NavEnableKeyboard
         loadLocalizedFont()
 
-        inputBackend.init(windowHandle)
+        inputBackend.init(windowHandle, true)
         initialized = true
     }
 
@@ -182,8 +178,8 @@ class ImGuiBackend(
 
         ImGui.render()
 
-        val colorTextureView = renderTarget.getColorTextureView() ?: return
-        val device = RenderSystem.getDevice()
+        val colorTextureView = Graphics.colorView(renderTarget)
+        val device = Graphics.getDevice()
         val drawData = ImGui.getDrawData()
         if (drawData.cmdListsCount <= 0) return
 
@@ -206,7 +202,7 @@ class ImGuiBackend(
     }
 
     private fun createUniform() {
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
 
         if (::projMatrixUniform.isInitialized) projMatrixUniform.close()
         projMatrixUniform = device.createBuffer(
@@ -217,7 +213,7 @@ class ImGuiBackend(
     }
 
     private fun createFontsTexture() {
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         val fontAtlas = ImGui.getIO().fonts
         val pixels = checkNotNull(fontAtlasPixels) { "ImGui font atlas was not prepared during initialization" }
             .duplicate()
@@ -258,7 +254,7 @@ class ImGuiBackend(
         if (!::vertexBuffer.isInitialized || vertexBufferSize < requiredSize) {
             if (::vertexBuffer.isInitialized) vertexBuffer.close()
             vertexBufferSize = requiredSize + 4096
-            vertexBuffer = RenderSystem.getDevice().createBuffer(
+            vertexBuffer = Graphics.getDevice().createBuffer(
                 { "ImGui VB" },
                 GpuBuffer.USAGE_VERTEX or GpuBuffer.USAGE_COPY_DST,
                 vertexBufferSize
@@ -271,7 +267,7 @@ class ImGuiBackend(
         if (!::indexBuffer.isInitialized || indexBufferSize < requiredSize) {
             if (::indexBuffer.isInitialized) indexBuffer.close()
             indexBufferSize = requiredSize + 1024
-            indexBuffer = RenderSystem.getDevice().createBuffer(
+            indexBuffer = Graphics.getDevice().createBuffer(
                 { "ImGui IB" },
                 GpuBuffer.USAGE_INDEX or GpuBuffer.USAGE_COPY_DST,
                 indexBufferSize
@@ -342,7 +338,7 @@ class ImGuiBackend(
         val fontView = fontTextureView
         val fontSampler = fontSampler
 
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMGUI))
+        renderPass.setPipeline(Graphics.getCompiledPipeline(Render.RenderPipelines.IMGUI))
         renderPass.setUniform("Projection", projMtx)
 
         val clipOffX = drawData.displayPosX
@@ -417,10 +413,6 @@ class ImGuiBackend(
 
     fun clearEventsQueue() {
         ImGui.getIO().clearEventsQueue()
-    }
-
-    fun onSdlEvent(event: org.lwjgl.sdl.SDL_Event) {
-        inputBackend.processEvent(event)
     }
 
     fun wantCaptureMouse(): Boolean = ImGui.getIO().wantCaptureMouse

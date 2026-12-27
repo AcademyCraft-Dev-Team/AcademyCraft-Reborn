@@ -11,7 +11,7 @@ class VectorHealthFieldTransformerTest {
     @Test
     void guardsAllNumericWidthsAndRemainsVerifiableAndIdempotent() throws Exception {
         var owner = new ClassNode();
-        owner.version = Opcodes.V25;
+        owner.version = Opcodes.V21;
         owner.access = Opcodes.ACC_PUBLIC;
         owner.name = "validation/GenericHealthStorage";
         owner.superName = "java/lang/Object";

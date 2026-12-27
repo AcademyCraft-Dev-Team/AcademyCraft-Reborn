@@ -28,7 +28,7 @@ public final class DarkmatterGraphEffects {
     public static void interference(LivingEntity actor, DirectionalArea area) {
         if (!(actor.level() instanceof ServerLevel level)) return;
         var phase = actor instanceof ServerPlayer player ? DarkmatterPhase.weights(player) : new DarkmatterPhase.Weights(.5f, .5f, 0);
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.INTERFERENCE, actor.getId(), true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.INTERFERENCE, actor.getId(), true,
                 area.origin(), Math.min(32, actor.getBbWidth()), Math.min(64, actor.getBbHeight()),
                 (float) Math.min(512, area.radius()), 0, false,
                 actor.getUUID().getLeastSignificantBits(), area, phase.alpha(), phase.beta(), phase.gamma(),
@@ -48,7 +48,7 @@ public final class DarkmatterGraphEffects {
 
     public static void shaping(LivingEntity actor, int shape, float alphaRatio) {
         if (!(actor.level() instanceof ServerLevel level)) return;
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.SHAPING, actor.getId(), true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.SHAPING, actor.getId(), true,
                 actor.position(), actor.getBbWidth(), actor.getBbHeight(), 0, 0, false, level.getGameTime(),
                 null, Math.clamp(alphaRatio, 0, 1), 1 - Math.clamp(alphaRatio, 0, 1), 0,
                 Math.clamp(shape, 0, 10), actor.getLookAngle()).broadcast(level);
@@ -59,7 +59,7 @@ public final class DarkmatterGraphEffects {
 
     public static void dismiss(LivingEntity creature) {
         if (!(creature.level() instanceof ServerLevel level)) return;
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.DISMISS, -1, true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.DISMISS, -1, true,
                 creature.position(), creature.getBbWidth(), creature.getBbHeight(), 0, 63, true,
                 creature.getUUID().getLeastSignificantBits() ^ level.getGameTime()).broadcast(level);
     }
@@ -71,7 +71,7 @@ public final class DarkmatterGraphEffects {
     public static void cut(LivingEntity actor, Vec3 direction, float scale, int reverse, float rollRadians) {
         if (!(actor.level() instanceof ServerLevel level)) return;
         var phase = actor instanceof ServerPlayer player ? DarkmatterPhase.weights(player) : new DarkmatterPhase.Weights(.5f, .5f, 0);
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.CUT, -1, true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.CUT, -1, true,
                 actor.position().add(0, actor.getBbHeight() * .5f, 0), Math.clamp(scale, .1f, 32), .9f,
                 Math.clamp(4.4f * scale, .1f, 512), 0, false, level.getGameTime() ^ actor.getUUID().getLeastSignificantBits(),
                 null, phase.alpha(), phase.beta(), phase.gamma(), reverse < 0 ? -1 : 1, direction, null, rollRadians)
@@ -130,7 +130,7 @@ public final class DarkmatterGraphEffects {
         var contact = new DarkmatterVisualPacket.SurfaceContact(new Vec3(
                 Math.clamp(relative.x, -width * .5, width * .5), Math.clamp(relative.y, 0, height),
                 Math.clamp(relative.z, -width * .5, width * .5)), face);
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.DISASSEMBLE, subject.getId(), true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.DISASSEMBLE, subject.getId(), true,
                 subject.position(), width, height,
                 0, 0, !subject.isAlive(), subject.getUUID().getLeastSignificantBits(), null,
                 phase.alpha(), phase.beta(), phase.gamma(), 0, face, contact).broadcast(level);
@@ -144,17 +144,17 @@ public final class DarkmatterGraphEffects {
                                        @Nullable LivingEntity actor) {
         int faces = 0;
         for (var face : Direction.values()) {
-            if (!level.getBlockState(position.relative(face)).isSolidRender()) faces |= 1 << face.ordinal();
+            if (!level.getBlockState(position.relative(face)).isSolidRender(level, position.relative(face))) faces |= 1 << face.ordinal();
         }
         if (faces == 0) return;
         var phase = actor == null ? new DarkmatterPhase.Weights(.5f, .5f, 0) : phase(actor);
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.DISASSEMBLE, -1, true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.DISASSEMBLE, -1, true,
                 Vec3.atBottomCenterOf(position), 1, 1, 0, faces, true, position.asLong(), null,
                 phase.alpha(), phase.beta(), phase.gamma(), 0, new Vec3(0, 0, 1)).broadcast(level);
     }
 
     public static void disassemble(ServerLevel level, Vec3 position, float radius) {
-        new DarkmatterVisualPacket(level.dimension().identifier(), Kind.DISASSEMBLE, -1, true,
+        new DarkmatterVisualPacket(level.dimension().location(), Kind.DISASSEMBLE, -1, true,
                 position, Math.clamp(radius * 2, 0.1f, 32), Math.clamp(radius * 2, 0.1f, 64),
                 0, 63, false, BlockPos.containing(position).asLong()).broadcast(level);
     }
@@ -162,7 +162,7 @@ public final class DarkmatterGraphEffects {
     private static void attached(LivingEntity actor, Kind kind, boolean active, float range, int parts) {
         if (!(actor.level() instanceof ServerLevel level)) return;
         var phase = phase(actor);
-        new DarkmatterVisualPacket(level.dimension().identifier(), kind, actor.getId(), active, actor.position(),
+        new DarkmatterVisualPacket(level.dimension().location(), kind, actor.getId(), active, actor.position(),
                 Math.min(32, actor.getBbWidth()), Math.min(64, actor.getBbHeight()), Math.clamp(range, 0, 512), parts,
                 !actor.isAlive(), actor.getUUID().getLeastSignificantBits(), null,
                 phase.alpha(), phase.beta(), phase.gamma(), 0, actor.getLookAngle()).broadcast(level);

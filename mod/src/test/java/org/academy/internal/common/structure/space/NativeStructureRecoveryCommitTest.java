@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.space;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -112,8 +112,8 @@ class NativeStructureRecoveryCommitTest {
     }
 
     private static NativeStructureManifest.Entry failed(long id, int slot, UUID region, AABB bounds) {
-        var reference = new StructureRef(new UUID(0, id), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native_level"), 0);
+        var reference = new StructureRef(new UUID(0, id), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:native_level"), 0);
         var motion = new NativeStructurePhysicsAttachment.Motion(new Vec3(8, 16, 17), new Vec3(12, -1, -22),
                 new Vec3(0.5, 0.5, 0.5), false, "a".repeat(64));
         return new NativeStructureManifest.Entry(reference, slot,

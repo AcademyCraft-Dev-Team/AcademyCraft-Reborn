@@ -190,7 +190,7 @@ public final class ParticleWaveCannon extends Skill {
 
         private Context(ServerPlayer player) {
             super(player);
-            initialLevel = player.level();
+            initialLevel = player.serverLevel();
             proficiencyMilestone = Skills.PARTICLE_WAVE_CANNON.get().getEffectiveProficiencyMilestone(player);
             var cannon = Skills.PARTICLE_WAVE_CANNON.get();
             maximumLength = cannon.scaledRange(player, proficiencyMilestone >= 2 ? 96.0f : MAX_LENGTH);
@@ -202,7 +202,7 @@ public final class ParticleWaveCannon extends Skill {
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
             var skill = Skills.PARTICLE_WAVE_CANNON.get();
-            if (player.level() != initialLevel
+            if (player.serverLevel() != initialLevel
                     || !skill.isEnabled(player)
                     || !player.isAlive()
                     || player.hasDisconnected()) {
@@ -214,7 +214,7 @@ public final class ParticleWaveCannon extends Skill {
 
             if (!beaming) AbilityCastPresentation.showCharge(player, skill, ticks, CHARGE_TICKS);
             if (!beaming && ticks >= CHARGE_TICKS) {
-                if (!skill.executeActive(player, (_, _) -> beginBeam())) {
+                if (!skill.executeActive(player, (unused, unused2) -> beginBeam())) {
                     end();
                     return;
                 }
@@ -230,7 +230,7 @@ public final class ParticleWaveCannon extends Skill {
             }
 
             if (ticks - lastPaidTick >= CP_INTERVAL_TICKS) {
-                if (!skill.executeContinuous(player, (_, _) -> {
+                if (!skill.executeContinuous(player, (unused, unused2) -> {
                 }, false)) {
                     end();
                     return;
@@ -315,8 +315,7 @@ public final class ParticleWaveCannon extends Skill {
                 for (var delay = 20; delay <= 60; delay += 20) {
                     TimedSkillEffectRuntime.schedule(player, delay, () -> {
                         if (target.isAlive() && target.level() == initialLevel) {
-                            target.hurtServer(initialLevel,
-                                    SkillDamageSource.of(player, Skills.PARTICLE_WAVE_CANNON.get()), damage);
+                            target.hurt(SkillDamageSource.of(player, Skills.PARTICLE_WAVE_CANNON.get()), damage);
                         }
                     });
                 }

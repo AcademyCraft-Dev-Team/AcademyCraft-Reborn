@@ -1,11 +1,12 @@
 package org.academy.internal.common.sublevel;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 public final class SubLevelCaptureJournal {
-    public static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel_capture");
+    public static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "sublevel_capture");
 
     private SubLevelCaptureJournal() {
     }
@@ -61,7 +62,7 @@ public final class SubLevelCaptureJournal {
         payload.put("be_index", new IntArrayTag(beIndices));
         payload.put("block_entities", blockEntities);
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
-                host.dimension().identifier(), origin, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
+                host.dimension().location(), origin, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 id.value(), List.of(new StructureTransactionJournal.Cell(origin, payload)), null);
         journal.persist(record);
         return record;
@@ -77,7 +78,7 @@ public final class SubLevelCaptureJournal {
         if (journal == null) return;
         for (var record : journal.records()) {
             if (!BACKEND.equals(record.backend())) continue;
-            if (!record.hostDimension().equals(runtime.host().dimension().identifier())) continue;
+            if (!record.hostDimension().equals(runtime.host().dimension().location())) continue;
             try {
                 var host = server.getLevel(ResourceKey.create(
                         Registries.DIMENSION, record.hostDimension()));
@@ -112,7 +113,7 @@ public final class SubLevelCaptureJournal {
                 || !(payload.get("be_index") instanceof IntArrayTag beIndices)) {
             throw new IllegalStateException("Malformed capture recovery payload");
         }
-        var tags = payload.getList("block_entities").orElseGet(ListTag::new);
+        var tags = TagValues.getList(payload, "block_entities").orElseGet(ListTag::new);
         var x = xs.getAsIntArray();
         var y = ys.getAsIntArray();
         var z = zs.getAsIntArray();

@@ -3,13 +3,13 @@ package org.academy.api.common.ability;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 public record AbilityActorSnapshot(int level, double availableCp, double capacity, boolean active, List<SkillStatus> skills) {
-    public record SkillStatus(Identifier id, boolean enabled, int cooldown, boolean running) {
+    public record SkillStatus(ResourceLocation id, boolean enabled, int cooldown, boolean running) {
         public static final StreamCodec<ByteBuf, SkillStatus> CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8.map(Identifier::parse, Identifier::toString), SkillStatus::id,
+                ByteBufCodecs.STRING_UTF8.map(ResourceLocation::parse, ResourceLocation::toString), SkillStatus::id,
                 ByteBufCodecs.BOOL, SkillStatus::enabled, ByteBufCodecs.VAR_INT, SkillStatus::cooldown,
                 ByteBufCodecs.BOOL, SkillStatus::running, SkillStatus::new);
     }

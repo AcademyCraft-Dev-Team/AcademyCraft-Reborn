@@ -12,12 +12,17 @@ public final class DarkmatterMaceItem extends MaceItem implements DarkmatterShap
     }
 
     @Override
+    public int getEnchantmentValue() {
+        return DarkmatterNativeItemSupport.ENCHANTABILITY;
+    }
+
+    @Override
     public DarkmatterShape darkmatterShape() {
         return DarkmatterShape.MACE;
     }
 
     @Override
-    public boolean isCombineRepairable(ItemStack stack) {
+    public boolean isRepairable(ItemStack stack) {
         return false;
     }
 

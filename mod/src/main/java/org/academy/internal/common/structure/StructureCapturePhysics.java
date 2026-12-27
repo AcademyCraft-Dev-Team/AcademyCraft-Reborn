@@ -31,9 +31,9 @@ public final class StructureCapturePhysics {
         var candidate = new AABB(required.minX - marginX, required.minY - marginY, required.minZ - marginZ,
                 required.maxX + marginX, required.maxY + marginY, required.maxZ + marginZ);
         var border = level.getWorldBorder();
-        var limits = new AABB(border.getMinX(), level.getMinY(), border.getMinZ(),
-                border.getMaxX(), level.getMaxY(), border.getMaxZ());
-        var bounded = clampInside(candidate, level.getMinY(), level.getMaxY(), limits);
+        var limits = new AABB(border.getMinX(), level.getMinBuildHeight(), border.getMinZ(),
+                border.getMaxX(), (level.getMaxBuildHeight() - 1), border.getMaxZ());
+        var bounded = clampInside(candidate, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
         return bounded != null && contains(bounded, required) ? bounded : null;
     }
 

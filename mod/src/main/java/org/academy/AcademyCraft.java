@@ -1,6 +1,6 @@
 package org.academy;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import org.academy.api.common.structure.StructureServices;
@@ -57,16 +57,16 @@ public final class AcademyCraft {
         AcademyCraftRegister.register(modEventBus);
     }
 
-    public static Identifier custom(String namespace, String path) {
-        return Identifier.fromNamespaceAndPath(namespace, path);
+    public static ResourceLocation custom(String namespace, String path) {
+        return ResourceLocation.fromNamespaceAndPath(namespace, path);
     }
 
-    public static Identifier vanilla(String name) {
-        return Identifier.withDefaultNamespace(name);
+    public static ResourceLocation vanilla(String name) {
+        return ResourceLocation.withDefaultNamespace(name);
     }
 
-    public static Identifier academy(String name) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, name);
+    public static ResourceLocation academy(String name) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
     }
 
     public static Logger getLogger() {

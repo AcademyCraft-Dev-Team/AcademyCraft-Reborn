@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -91,7 +92,7 @@ public final class ScatterBomb extends Skill {
                         InputSystem.InputType.MOUSE,
                         InputConstants.MOUSE_BUTTON_RIGHT,
                         InputConstants.PRESS,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
         ), Client::start);
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
@@ -100,9 +101,9 @@ public final class ScatterBomb extends Skill {
                         InputSystem.InputType.MOUSE,
                         InputConstants.MOUSE_BUTTON_RIGHT,
                         InputConstants.RELEASE,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.end());
+        ), unused -> Client.end());
         NeoForge.EVENT_BUS.register(Client.class);
     }
 
@@ -138,7 +139,7 @@ public final class ScatterBomb extends Skill {
             var player = minecraft.player;
             if (charging
                     || player == null
-                    || minecraft.gui.screen() != null
+                    || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.SCATTER_BOMB.get())) {
                 return;
             }
@@ -216,7 +217,7 @@ public final class ScatterBomb extends Skill {
         private static void start(ServerPlayer player) {
             if (!Skills.SCATTER_BOMB.get().isEnabled(player) || CHARGING.containsKey(player.getUUID())) return;
             var milestone = Skills.SCATTER_BOMB.get().getEffectiveProficiencyMilestone(player);
-            CHARGING.put(player.getUUID(), new ChargeState(player.level(), milestone));
+            CHARGING.put(player.getUUID(), new ChargeState(player.serverLevel(), milestone));
             SkillSounds.SCATTER_BOMB_CHARGE.start(player);
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                     ScatterBomb.class, 0f);
@@ -235,7 +236,7 @@ public final class ScatterBomb extends Skill {
         private static void release(ServerPlayer player) {
             var state = CHARGING.get(player.getUUID());
             if (state == null) return;
-            if (state.ticks < state.minimumChargeTicks() || state.level != player.level()) {
+            if (state.ticks < state.minimumChargeTicks() || state.level != player.serverLevel()) {
                 cancel(player);
                 return;
             }
@@ -253,8 +254,8 @@ public final class ScatterBomb extends Skill {
         }
 
         private static void fire(ServerPlayer player, ChargeState state, ScatterBomb skill) {
-            skill.executeActive(player, (ctx, _) -> {
-                var level = player.level();
+            skill.executeActive(player, (ctx, unused) -> {
+                var level = player.serverLevel();
                 SkillSounds.SCATTER_BOMB_SHOOT.play(player);
                 var damageMultiplier = ctx.system().getPlayerDamageMultiplier(player.getUUID());
                 var radiationEnabled = Skills.RADIATION_INTENSIFY.get().isEnabled(player);
@@ -284,7 +285,7 @@ public final class ScatterBomb extends Skill {
             if (state == null) return;
             if (!player.isAlive() || player.hasDisconnected()
                     || !Skills.SCATTER_BOMB.get().isEnabled(player)
-                    || state.level != player.level()) {
+                    || state.level != player.serverLevel()) {
                 cancel(player);
                 return;
             }

@@ -5,12 +5,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.AvatarRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -44,8 +44,8 @@ public final class SkillCastAnimationClient {
     private static final float FADE_OUT_TICKS = 2.8f;
     private static final long NANOS_PER_SERVER_TICK = 50_000_000L;
     private static final int MAX_ENTRIES = 256;
-    private static final ContextKey<EvaluatedOverlay> OVERLAY_TICKET =
-            new ContextKey<>(AcademyCraft.academy("skill_cast_overlay"));
+    private static final LootContextParam<EvaluatedOverlay> OVERLAY_TICKET =
+            new LootContextParam<>(AcademyCraft.academy("skill_cast_overlay"));
 
     private static final Map<Integer, ActivePose> ACTIVE = new HashMap<>();
     private static @Nullable ClientLevel trackedLevel;
@@ -69,7 +69,7 @@ public final class SkillCastAnimationClient {
         if (level != trackedLevel) {
             reset(level);
         }
-        if (level == null || !level.dimension().identifier().equals(packet.dimension)) {
+        if (level == null || !level.dimension().location().equals(packet.dimension)) {
             return;
         }
         boolean active = (packet.flags & SkillCastPosePacket.FLAG_ACTIVE) != 0;
@@ -250,7 +250,7 @@ public final class SkillCastAnimationClient {
         ACTIVE.putAll(resumed);
     }
 
-    public static void prepareRenderState(Avatar avatar, AvatarRenderState state, float partialTick) {
+    public static void prepareRenderState(Player avatar, AvatarRenderState state, float partialTick) {
         boolean wingFlying = WingFlightAnimationClient.playback(state.id) instanceof WingFlightAnimationTimeline.Playback flight
                 && flight.phase() != WingFlightAnimationTimeline.Phase.IDLE;
         apply(state, capture(avatar), wingFlying || !avatar.onGround() || avatar.isFallFlying() || avatar.isInWater());
@@ -270,8 +270,8 @@ public final class SkillCastAnimationClient {
         var cast = overlay.cast;
 
         boolean attacking = state.swingAnimation > 0.0f && state.currentSwing != null;
-        boolean skipRightArm = attacking && state.currentSwing.hand().asArm(state.mainArm) == HumanoidArm.RIGHT;
-        boolean skipLeftArm = attacking && state.currentSwing.hand().asArm(state.mainArm) == HumanoidArm.LEFT;
+        boolean skipRightArm = attacking && state.currentSwing.asArm(state.mainArm) == HumanoidArm.RIGHT;
+        boolean skipLeftArm = attacking && state.currentSwing.asArm(state.mainArm) == HumanoidArm.LEFT;
 
         var target = new KinematicPlayerRig.PoseTarget();
         boolean worldPlane = CastPoseChoreography.usesWorldProjectedSlashPlane(cast.pose());
@@ -314,7 +314,7 @@ public final class SkillCastAnimationClient {
         return player.isUsingItem() ? null : capture(player);
     }
 
-    public static @Nullable FirstPersonSnapshot capture(Avatar player) {
+    public static @Nullable FirstPersonSnapshot capture(Player player) {
         var level = Minecraft.getInstance().level;
         if (level == null || level != trackedLevel) return null;
         var active = ACTIVE.get(player.getId());

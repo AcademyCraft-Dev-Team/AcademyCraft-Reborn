@@ -1,11 +1,11 @@
 package org.academy.addon.client.gui.screen;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
@@ -92,7 +92,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     public static void acceptSnapshot(DarkmatterCreation.EditorSnapshotPacket packet) {
         latest = packet;
         Minecraft.getInstance().execute(() -> {
-            if (Minecraft.getInstance().gui.screen() instanceof DarkmatterCreationScreen screen) {
+            if (Minecraft.getInstance().screen instanceof DarkmatterCreationScreen screen) {
                 screen.applySnapshot(packet);
             }
         });
@@ -109,7 +109,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
             var next = new DarkmatterCreation.EditorSnapshotPacket(packet.revision,
                     current.abilityLevel, current.selectedSlot, current.blueprints, packet.roster);
             latest = next;
-            if (Minecraft.getInstance().gui.screen() instanceof DarkmatterCreationScreen screen) {
+            if (Minecraft.getInstance().screen instanceof DarkmatterCreationScreen screen) {
                 screen.applySnapshot(next);
             }
         });
@@ -119,8 +119,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
         Minecraft.getInstance().execute(() -> {
             var minecraft = Minecraft.getInstance();
             var message = Component.translatable(packet.result.translationKey());
-            if (minecraft.player != null) minecraft.player.sendOverlayMessage(message);
-            if (minecraft.gui.screen() instanceof DarkmatterCreationScreen screen) {
+            if (minecraft.player != null) minecraft.player.displayClientMessage(message, true);
+            if (minecraft.screen instanceof DarkmatterCreationScreen screen) {
                 screen.summonStatus = message.getString();
                 if (packet.result == DarkmatterCreation.SummonResult.SUMMONED) {
                     screen.tab = Tab.SUMMONED;
@@ -215,14 +215,14 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+    public void render(GuiGraphics graphics, int mouseX, int mouseY,
                                    float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
         extractCreaturePreview(graphics, mouseX, mouseY);
         extractModuleTooltip(graphics, mouseX, mouseY);
     }
 
-    private void extractCreaturePreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    private void extractCreaturePreview(GuiGraphics graphics, int mouseX, int mouseY) {
         if (compact || tab == Tab.MODULES || tab == Tab.SUMMONED
                 || Minecraft.getInstance().level == null) return;
         if (previewEntity == null || previewEntity.level() != Minecraft.getInstance().level) {
@@ -231,20 +231,20 @@ public final class DarkmatterCreationScreen extends UiScreen {
             previewEntity.setId(Integer.MIN_VALUE + 1);
         }
         previewEntity.applyBlueprint(editing, selectedSlot, snapshot.abilityLevel, 0, false);
-        InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
+        InventoryScreen.renderEntityInInventoryFollowsMouse(graphics,
                 panelX + panelWidth - 184, panelY + 66,
                 panelX + panelWidth - 18, panelY + panelHeight - 42,
                 62, 0.0f, mouseX, mouseY, previewEntity);
     }
 
-    private void extractModuleTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    private void extractModuleTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (tab != Tab.MODULES) return;
         for (var target : moduleHoverTargets) {
             if (mouseX < panelX + target.x || mouseX >= panelX + target.x + target.width
                     || mouseY < panelY + target.y || mouseY >= panelY + target.y + target.height) {
                 continue;
             }
-            graphics.setComponentTooltipForNextFrame(font, List.of(
+            graphics.renderComponentTooltip(font, List.of(
                     Component.literal(moduleName(target.module)),
                     Component.literal(moduleDescription(target.module)).withColor(0xFF9AA4AA)
             ), mouseX, mouseY);
@@ -262,7 +262,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         nameBox.setText(editing.name());
         nameBox.setHint(tr("screen.academy.darkmatter_creation.name"));
         nameBox.setClearWhenEnter(false);
-        nameBox.setWhenEnter(_ -> commitName());
+        nameBox.setWhenEnter(unused -> commitName());
         nameBox.setOnFocusLost(this::commitName);
         nameBox.setBackground(SkillGuiTokens.inputDrawable());
         nameBox.setTextSize(SkillGuiTokens.FONT_BODY);
@@ -484,7 +484,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
                 .gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
         button.setBackground(SkillGuiTokens.planeDrawable(selected, primary, danger));
         button.setSelected(selected);
-        button.setOnClickListener(_ -> action.run());
+        button.setOnClickListener(unused -> action.run());
         if (selected) {
             var rail = new FillWidget(ACCENT);
             rail.setLayoutParams(new FrameLayoutWidget.LayoutParams()
@@ -538,7 +538,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     private static String partName(String raw) {
-        var id = Identifier.tryParse(raw);
+        var id = ResourceLocation.tryParse(raw);
         if (id == null) return shortId(raw);
         return DarkmatterCreatureRegistries.part(id)
                 .map(type -> localizedOrFallback(type.translationKey(), shortId(raw)))
@@ -546,7 +546,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     private static String partDescription(String raw) {
-        var id = Identifier.tryParse(raw);
+        var id = ResourceLocation.tryParse(raw);
         if (id == null) return tr("screen.academy.darkmatter_creation.missing_part", shortId(raw));
         return DarkmatterCreatureRegistries.part(id)
                 .map(type -> localizedOrFallback(type.descriptionTranslationKey(),
@@ -555,7 +555,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     private static String moduleName(String raw) {
-        var id = Identifier.tryParse(raw);
+        var id = ResourceLocation.tryParse(raw);
         if (id == null) return shortId(raw);
         return DarkmatterCreatureRegistries.module(id)
                 .map(type -> localizedOrFallback(type.translationKey(), shortId(raw)))
@@ -563,7 +563,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     private static String moduleDescription(String raw) {
-        var id = Identifier.tryParse(raw);
+        var id = ResourceLocation.tryParse(raw);
         if (id == null) return tr("screen.academy.darkmatter_creation.missing_part", shortId(raw));
         return DarkmatterCreatureRegistries.module(id)
                 .map(type -> localizedOrFallback(type.descriptionTranslationKey(),
@@ -572,7 +572,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     private static int moduleCost(String raw) {
-        var id = Identifier.tryParse(raw);
+        var id = ResourceLocation.tryParse(raw);
         return id == null ? 0 : DarkmatterCreatureRegistries.module(id)
                 .map(type -> type.budgetCost()).orElse(0);
     }
@@ -583,7 +583,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     }
 
     private static String dimensionName(String raw) {
-        var id = Identifier.tryParse(raw);
+        var id = ResourceLocation.tryParse(raw);
         if (id == null) return raw;
         return localizedOrFallback("dimension." + id.getNamespace() + "." + id.getPath(), raw);
     }

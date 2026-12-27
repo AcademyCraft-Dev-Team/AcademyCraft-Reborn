@@ -2,7 +2,7 @@ package org.academy.addon.common.darkmatter.program;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.addon.registry.AddonAbilityProfiles;
 import org.academy.addon.registry.AddonSkillNames;
@@ -16,15 +16,15 @@ import java.util.Map;
 import java.util.Set;
 
 public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
-    public static final Identifier DARKMATTER =
+    public static final ResourceLocation DARKMATTER =
             AcademyCraft.academy(AddonAbilityProfiles.DARKMATTER);
     public static final DarkmatterProgramNodeCatalog INSTANCE =
             new DarkmatterProgramNodeCatalog();
 
-    private final Map<Identifier, ProgramNodeType<?>> types;
+    private final Map<ResourceLocation, ProgramNodeType<?>> types;
 
     private DarkmatterProgramNodeCatalog() {
-        var result = new HashMap<Identifier, ProgramNodeType<?>>();
+        var result = new HashMap<ResourceLocation, ProgramNodeType<?>>();
         put(result, DarkmatterProgramNodeIds.CASTER, unitType(
                 querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 categoryScope()));
@@ -48,11 +48,11 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(ResourceLocation id) {
         return types.get(id);
     }
 
-    public Map<Identifier, ProgramNodeType<?>> types() {
+    public Map<ResourceLocation, ProgramNodeType<?>> types() {
         return types;
     }
 
@@ -112,7 +112,7 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
 
     private static ProgramNodeType<PowerConfiguration> powerType(
             ProgramNodeSchema schema,
-            Identifier capability
+            ResourceLocation capability
     ) {
         return new FixedNodeType<>(
                 PowerConfiguration.CODEC,
@@ -142,13 +142,13 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
         return ProgramNodeScope.category(DARKMATTER);
     }
 
-    private static ProgramNodeScope capabilityScope(Identifier capability) {
+    private static ProgramNodeScope capabilityScope(ResourceLocation capability) {
         return new ProgramNodeScope(Set.of(DARKMATTER), Set.of(capability));
     }
 
     private static void put(
-            Map<Identifier, ProgramNodeType<?>> result,
-            Identifier id,
+            Map<ResourceLocation, ProgramNodeType<?>> result,
+            ResourceLocation id,
             ProgramNodeType<?> type
     ) {
         if (result.putIfAbsent(id, type) != null) {

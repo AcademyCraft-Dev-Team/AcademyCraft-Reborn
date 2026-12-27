@@ -76,7 +76,7 @@ public final class NativeStructureUsePacket extends Packet<ServerGamePacketListe
         @SubscribePacket public static void handle(NativeStructureUsePacket packet) {
             var listener = packet.getPacketListener();
             var player = listener.getPlayer();
-            if (!player.level().getServer().isSameThread()) throw new IllegalStateException("Structure use requires server thread");
+            if (!player.serverLevel().getServer().isSameThread()) throw new IllegalStateException("Structure use requires server thread");
             boolean accepted;
             synchronized (REQUESTS) {
                 accepted = REQUESTS.computeIfAbsent(listener, ignored -> new NativeStructureRequestSequence()).consume(packet.requestId);
@@ -87,7 +87,7 @@ public final class NativeStructureUsePacket extends Packet<ServerGamePacketListe
             NativeStructureUseResultPacket.send(player, packet.requestId, result);
             if (Boolean.getBoolean("academy.nativeStructurePlacementSmoke")) {
                 AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_PLACEMENT_PACKET_RESULT result={} hand={} selected={} held={} hit={} canUse={}",
-                        result, packet.hand, player.getInventory().getSelectedSlot(), player.getItemInHand(packet.hand),
+                        result, packet.hand, player.getInventory().selected, player.getItemInHand(packet.hand),
                         packet.hit, NativeStructureInteraction.canUseMenu(player));
             }
         }

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.accelerator.program;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.program.*;
@@ -25,8 +25,8 @@ class AcceleratorProgramExecutionBridgeTest {
         var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
         var definition = AbilityProgramDefinitions.require(category);
         var runtime = new FakeRuntime(List.of());
-        var structure = new StructureRef(UUID.randomUUID(), Identifier.withDefaultNamespace("overworld"),
-                Identifier.parse("academy:native"), 1L);
+        var structure = new StructureRef(UUID.randomUUID(), ResourceLocation.withDefaultNamespace("overworld"),
+                ResourceLocation.parse("academy:native"), 1L);
         runtime.activeStructure = new ProgramStructureReference(structure, UUID.randomUUID());
         var text = new JsonObject();
         text.addProperty("value", structure.id() + "|" + structure.dimension() + "|" + structure.backend()
@@ -38,14 +38,14 @@ class AcceleratorProgramExecutionBridgeTest {
         var graph = new ProgramGraph(List.of(
                 node(0, BaseAbilityProgramDefinition.entryId(category), new JsonObject()),
                 node(1, CommonProgramNodeIds.TEXT_CONSTANT, text),
-                node(2, Identifier.parse("academy:program/core/query/text_to_factor"), kind),
+                node(2, ResourceLocation.parse("academy:program/core/query/text_to_factor"), kind),
                 node(3, CommonProgramNodeIds.VECTOR_CONSTRUCT, direction),
                 floatNode(4, -7.5),
                 node(5, CommonProgramNodeIds.FACTOR_VECTOR_PUSH, kind)
         ), List.of(edge(0, "flow", 5, "flow"), edge(1, "value", 2, "text"),
                 edge(2, "value", 5, "structure"), edge(3, "vector", 5, "direction"),
                 edge(4, "value", 5, "velocity")));
-        var compiled = definition.compile(graph, Set.of(Identifier.parse("academy:vector_accel")));
+        var compiled = definition.compile(graph, Set.of(ResourceLocation.parse("academy:vector_accel")));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var result = AcceleratorProgramExecutionBridge.execute(compiled.program(), 0, runtime, transaction);
@@ -64,7 +64,7 @@ class AcceleratorProgramExecutionBridgeTest {
                 node(1, AcceleratorProgramNodeIds.WING_SWEEP, new JsonObject()),
                 node(2, AcceleratorProgramNodeIds.WING_DASH, new JsonObject()),
                 node(3, AcceleratorProgramNodeIds.GUARD_ENTITY, new JsonObject()),
-                node(4, Identifier.parse("academy:program/core/collection/factor_empty"), new JsonObject())
+                node(4, ResourceLocation.parse("academy:program/core/collection/factor_empty"), new JsonObject())
         ), List.of(
                 edge(0, "flow", 1, "flow"),
                 edge(1, "flow", 2, "flow"),
@@ -366,7 +366,7 @@ class AcceleratorProgramExecutionBridgeTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         var nodeType = DeclaredProgramDefinitionFixture.require(
@@ -377,7 +377,7 @@ class AcceleratorProgramExecutionBridgeTest {
 
     private static ProgramGraph.Node strengthNode(
             int id,
-            Identifier type,
+            ResourceLocation type,
             int strength
     ) {
         var configuration = new JsonObject();

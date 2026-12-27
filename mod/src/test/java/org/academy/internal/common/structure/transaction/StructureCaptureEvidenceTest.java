@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
@@ -14,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StructureCaptureEvidenceTest {
-    private static final Identifier DIMENSION = Identifier.fromNamespaceAndPath("minecraft", "overworld");
-    private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel");
+    private static final ResourceLocation DIMENSION = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
+    private static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "sublevel");
 
     @Test
     void onlyThePreviewedSubmissionCanBindTheCompletedSource() {
@@ -31,7 +31,7 @@ class StructureCaptureEvidenceTest {
         assertFalse(evidence.matches(DIMENSION, reference, request(position.east())));
         assertFalse(evidence.matches(DIMENSION,
                 new StructureRef(UUID.randomUUID(), DIMENSION, BACKEND, 1), request));
-        assertFalse(evidence.matches(Identifier.fromNamespaceAndPath("minecraft", "the_nether"), reference, request));
+        assertFalse(evidence.matches(ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether"), reference, request));
     }
 
     private static StructureCaptureRequest request(BlockPos position) {

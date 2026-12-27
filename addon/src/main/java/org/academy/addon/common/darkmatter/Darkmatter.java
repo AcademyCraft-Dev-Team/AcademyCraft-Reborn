@@ -2,20 +2,17 @@ package org.academy.addon.common.darkmatter;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.animal.cow.CowVariant;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -73,7 +70,7 @@ public final class Darkmatter extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return AddonResources.textures.ICON_DARKMATTER;
     }
 
@@ -167,7 +164,7 @@ public final class Darkmatter extends AbilityCategory {
                     return;
                 }
                 resetWorld();
-                if (world == null || !world.dimension().identifier().equals(packet.dimension)) return;
+                if (world == null || !world.dimension().location().equals(packet.dimension)) return;
                 long pulse = switch (packet.kind) {
                     case CUT, WING_STRIKE, SHAPING -> packet.seed;
                     default -> 0;
@@ -180,7 +177,7 @@ public final class Darkmatter extends AbilityCategory {
                 }
                 var subject = packet.entityId < 0 ? null : world.getEntity(packet.entityId);
                 if (packet.entityId >= 0 && !(subject instanceof LivingEntity)) return;
-                if (packet.kind == Kind.WING_STRIKE && subject instanceof Avatar avatar) {
+                if (packet.kind == Kind.WING_STRIKE && subject instanceof Player avatar) {
                     DarkmatterSixWingLayer.strike(avatar);
                 }
                 var current = EFFECTS.get(key);
@@ -374,7 +371,7 @@ public final class Darkmatter extends AbilityCategory {
                     var pos = BlockPos.containing(origin.add(0, state.height * .6, 0));
                     var brightness = Math.max(level.getBrightness(LightLayer.BLOCK, pos),
                             Math.max(0, level.getBrightness(LightLayer.SKY, pos) - level.getSkyDarken()));
-                    float sun = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, origin, null) * Mth.DEG_TO_RAD;
+                    float sun = level.getSunAngle(partialTick);
                     var graph = active.effect();
                     if (params.begin(graph) || constantsDirty) {
                         params.putFloat("height", state.kind == Kind.CUT ? 0 : state.kind == Kind.WING_STRIKE ? state.height * .5f : state.height);
@@ -424,8 +421,7 @@ public final class Darkmatter extends AbilityCategory {
                     cowSurfaceAvailable = state.kind == Kind.DISASSEMBLE && subject instanceof Cow;
                     if (cowSurfaceAvailable) {
                         var cow = (Cow) subject;
-                        CowReconstructionSurface.prepare(cow.isBaby(),
-                                cow.getVariant().value().modelAndTexture().model() == CowVariant.ModelType.COLD,
+                        CowReconstructionSurface.prepare(cow.isBaby(), false,
                                 cow.getScale(), Mth.rotLerp(partialTick, cow.yBodyRotO, cow.yBodyRot),
                                 cow.deathTime > 0 ? cow.deathTime + partialTick : 0,
                                 cowSurfaceMin, cowSurfaceMax, cowSurfaceTransform);
@@ -433,10 +429,14 @@ public final class Darkmatter extends AbilityCategory {
                     boolean reconstruction = subject instanceof Player && (state.kind == Kind.REPAIR || state.kind == Kind.DISASSEMBLE);
                     equippedArmorParts = 0;
                     if (reconstruction) {
-                        if (HumanoidArmorLayer.shouldRender(subject.getItemBySlot(EquipmentSlot.HEAD), EquipmentSlot.HEAD)) equippedArmorParts |= RepairVisualParts.HEAD;
-                        if (HumanoidArmorLayer.shouldRender(subject.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST)) equippedArmorParts |= RepairVisualParts.CHEST;
-                        if (HumanoidArmorLayer.shouldRender(subject.getItemBySlot(EquipmentSlot.LEGS), EquipmentSlot.LEGS)) equippedArmorParts |= RepairVisualParts.LEGS;
-                        if (HumanoidArmorLayer.shouldRender(subject.getItemBySlot(EquipmentSlot.FEET), EquipmentSlot.FEET)) equippedArmorParts |= RepairVisualParts.FEET;
+                        if (subject.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ArmorItem armor
+                                && armor.getEquipmentSlot() == EquipmentSlot.HEAD) equippedArmorParts |= RepairVisualParts.HEAD;
+                        if (subject.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem armor
+                                && armor.getEquipmentSlot() == EquipmentSlot.CHEST) equippedArmorParts |= RepairVisualParts.CHEST;
+                        if (subject.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem armor
+                                && armor.getEquipmentSlot() == EquipmentSlot.LEGS) equippedArmorParts |= RepairVisualParts.LEGS;
+                        if (subject.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof ArmorItem armor
+                                && armor.getEquipmentSlot() == EquipmentSlot.FEET) equippedArmorParts |= RepairVisualParts.FEET;
                     }
                     bodyChoiceCount = 0;
                     if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | RepairVisualParts.CHEST)) != 0) bodyChoices[bodyChoiceCount++] = 0;
@@ -681,7 +681,7 @@ public final class Darkmatter extends AbilityCategory {
 
             public static void accept(DarkmatterVisualPacket packet) {
                 resetWorld();
-                if (world == null || !world.dimension().identifier().equals(packet.dimension)) return;
+                if (world == null || !world.dimension().location().equals(packet.dimension)) return;
                 if (!packet.active) {
                     FIELDS.remove(packet.entityId);
                     return;

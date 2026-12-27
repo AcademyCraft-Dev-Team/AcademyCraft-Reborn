@@ -39,6 +39,12 @@ public final class BlockStructureCollisionGeometry {
         collisionLocalBounds = bounds;
     }
 
+    public static List<Direction.Axis> axisStepOrder(Vec3 movement) {
+        return Math.abs(movement.x) < Math.abs(movement.z)
+                ? List.of(Direction.Axis.Y, Direction.Axis.Z, Direction.Axis.X)
+                : List.of(Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z);
+    }
+
     public static BlockStructureCollisionGeometry create(BlockStructureSnapshot snapshot) {
         if (snapshot == null || snapshot.isEmpty()) return EMPTY;
         var partitions = new HashMap<Partition, List<AABB>>();
@@ -235,7 +241,7 @@ public final class BlockStructureCollisionGeometry {
     ) {
         if (boxes.isEmpty() || colliders.isEmpty()) return requestedMovement;
         var resolvedMovement = Vec3.ZERO;
-        for (var axis : Direction.axisStepOrder(requestedMovement)) {
+        for (var axis : BlockStructureCollisionGeometry.axisStepOrder(requestedMovement)) {
             var axisMovement = requestedMovement.get(axis);
             if (axisMovement == 0.0) continue;
             for (var box : boxes) {

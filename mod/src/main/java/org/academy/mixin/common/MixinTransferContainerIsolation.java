@@ -26,8 +26,8 @@ public abstract class MixinTransferContainerIsolation implements Container {
     private void academy$take(int slot, int count, CallbackInfoReturnable<ItemStack> result) {
         if (PayloadIsolation.denied((BlockEntity) (Object) this)) result.setReturnValue(ItemStack.EMPTY);
     }
-    @Inject(method = "setItem(ILnet/minecraft/world/item/ItemStack;Z)V", at = @At("HEAD"), cancellable = true)
-    private void academy$write(int slot, ItemStack stack, boolean transaction, CallbackInfo callback) {
+    @Inject(method = "setItem(ILnet/minecraft/world/item/ItemStack;)V", at = @At("HEAD"), cancellable = true)
+    private void academy$write(int slot, ItemStack stack, CallbackInfo callback) {
         if (PayloadIsolation.denied((BlockEntity) (Object) this)) callback.cancel();
     }
     @Inject(method = "clearContent", at = @At("HEAD"), cancellable = true)

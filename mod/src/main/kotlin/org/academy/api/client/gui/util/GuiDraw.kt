@@ -1,9 +1,9 @@
 package org.academy.api.client.gui.util
 
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 
 @JvmOverloads
-fun border(graphics: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int, color: Int, thickness: Int = 1) {
+fun border(graphics: GuiGraphics, x: Int, y: Int, width: Int, height: Int, color: Int, thickness: Int = 1) {
     if (width <= 0 || height <= 0 || thickness <= 0 || (color ushr 24) == 0) return
     val t = minOf(thickness, width, height)
     graphics.fill(x, y, x + width, y + t, color)

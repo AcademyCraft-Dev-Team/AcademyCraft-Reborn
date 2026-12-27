@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -90,9 +91,9 @@ public final class ArcGenerate extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
 
         InputSystem.addKeyBinding(KEY_NAME_GENERATE, Client.CONFIG.getKeyBinding(KEY_NAME_GENERATE,
-                InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.RELEASE, InputConstants.MOD_ALT)
+                InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ),
-_ -> Client.handler());
+unused -> Client.handler());
     }
 
     @Override
@@ -140,8 +141,8 @@ _ -> Client.handler());
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
-            var level = player.level();
-            return Skills.ARC_GENERATE.get().executeActive(player, (context, _) -> {
+            var level = player.serverLevel();
+            return Skills.ARC_GENERATE.get().executeActive(player, (context, unused) -> {
                 var yawRad = (float) Math.toRadians(-player.getVisualRotationYInDegrees());
                 var eyePos = player.getEyePosition();
 
@@ -173,7 +174,7 @@ _ -> Client.handler());
                                 src,
                                 radius
                         )
-                        .damage(_ -> damage)
+                        .damage(ignoredDamageContext -> damage)
                         .targetFilter(ElectromasterArcTargeting::canDamageAlongArc)
                         .build();
                 var resolved = LinearReflectionResolver.resolve(

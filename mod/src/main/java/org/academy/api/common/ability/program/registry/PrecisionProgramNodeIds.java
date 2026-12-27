@@ -1,7 +1,7 @@
 package org.academy.api.common.ability.program.registry;
 
 import org.academy.api.common.ability.program.ProgramBindings;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
@@ -10,10 +10,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class PrecisionProgramNodeIds {
-    public static final Identifier ON_CAST = AcademyCraft.academy("program/entry/on_cast");
-    public static final Identifier FILTER_MENTAL_IMMUNITY = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/filter/mental_immunity");
-    public static final Identifier COORDINATED_EMPOWER = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/coordinated_empower");
-    public static final Identifier WIDE_AREA_EMPOWER = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/wide_area_empower");
+    public static final ResourceLocation ON_CAST = AcademyCraft.academy("program/entry/on_cast");
+    public static final ResourceLocation FILTER_MENTAL_IMMUNITY = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/filter/mental_immunity");
+    public static final ResourceLocation COORDINATED_EMPOWER = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/coordinated_empower");
+    public static final ResourceLocation WIDE_AREA_EMPOWER = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/wide_area_empower");
 
     private static final String[] PATHS = {
             "target/caster",
@@ -72,7 +72,7 @@ public final class PrecisionProgramNodeIds {
             "flow/entity_type_branch",
             "flow/status_effect_branch"
     };
-    private static final Map<Identifier, PrecisionGraph.NodeKind> KINDS_BY_ID = kindsById();
+    private static final Map<ResourceLocation, PrecisionGraph.NodeKind> KINDS_BY_ID = kindsById();
 
     static {
         if (PATHS.length != PrecisionGraph.NodeKind.values().length) {
@@ -83,16 +83,16 @@ public final class PrecisionProgramNodeIds {
     private PrecisionProgramNodeIds() {
     }
 
-    public static Identifier id(PrecisionGraph.NodeKind kind) {
+    public static ResourceLocation id(PrecisionGraph.NodeKind kind) {
         return AcademyCraft.academy("program/" + PATHS[kind.wireId()]);
     }
 
-    public static PrecisionGraph.@Nullable NodeKind kind(Identifier id) {
+    public static PrecisionGraph.@Nullable NodeKind kind(ResourceLocation id) {
         return KINDS_BY_ID.get(id);
     }
 
-    private static Map<Identifier, PrecisionGraph.NodeKind> kindsById() {
-        var result = new HashMap<Identifier, PrecisionGraph.NodeKind>();
+    private static Map<ResourceLocation, PrecisionGraph.NodeKind> kindsById() {
+        var result = new HashMap<ResourceLocation, PrecisionGraph.NodeKind>();
         for (var kind : PrecisionGraph.NodeKind.values()) result.put(id(kind), kind);
         return Map.copyOf(result);
     }

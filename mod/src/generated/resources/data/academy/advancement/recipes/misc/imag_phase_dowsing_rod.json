@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:imag_phase_dowsing_rod"
+        "recipe": "academy:imag_phase_dowsing_rod"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

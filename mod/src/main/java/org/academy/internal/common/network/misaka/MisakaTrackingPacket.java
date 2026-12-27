@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -20,13 +20,13 @@ public final class MisakaTrackingPacket extends Packet<ClientPacketListener, Mis
 
     public final boolean tracking;
     public final UUID session;
-    public final Identifier dimension;
+    public final ResourceLocation dimension;
     public final UUID entityUuid;
     public final int entityId;
     public final long generation;
     public final long sequence;
 
-    public MisakaTrackingPacket(boolean tracking, UUID session, Identifier dimension, UUID entityUuid,
+    public MisakaTrackingPacket(boolean tracking, UUID session, ResourceLocation dimension, UUID entityUuid,
                                 int entityId, long generation, long sequence) {
         this.tracking = tracking;
         this.session = session;
@@ -40,7 +40,7 @@ public final class MisakaTrackingPacket extends Packet<ClientPacketListener, Mis
     private static void encode(ByteBuf buffer, MisakaTrackingPacket packet) {
         buffer.writeBoolean(packet.tracking);
         writeUuid(buffer, packet.session);
-        Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
+        ResourceLocation.STREAM_CODEC.encode(buffer, packet.dimension);
         writeUuid(buffer, packet.entityUuid);
         ByteBufCodecs.VAR_INT.encode(buffer, packet.entityId);
         ByteBufCodecs.VAR_LONG.encode(buffer, packet.generation);
@@ -48,7 +48,7 @@ public final class MisakaTrackingPacket extends Packet<ClientPacketListener, Mis
     }
 
     private static MisakaTrackingPacket decode(ByteBuf buffer) {
-        return new MisakaTrackingPacket(buffer.readBoolean(), readUuid(buffer), Identifier.STREAM_CODEC.decode(buffer),
+        return new MisakaTrackingPacket(buffer.readBoolean(), readUuid(buffer), ResourceLocation.STREAM_CODEC.decode(buffer),
                 readUuid(buffer), ByteBufCodecs.VAR_INT.decode(buffer), ByteBufCodecs.VAR_LONG.decode(buffer),
                 ByteBufCodecs.VAR_LONG.decode(buffer));
     }

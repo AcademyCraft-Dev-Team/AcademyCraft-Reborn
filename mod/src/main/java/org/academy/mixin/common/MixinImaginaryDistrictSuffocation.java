@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Entity.class)
 abstract class MixinImaginaryDistrictSuffocation {
-    @WrapOperation(method = "lambda$isInWall$0", at = @At(value = "INVOKE",
+    @WrapOperation(method = "lambda$isInWall$8", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/block/state/BlockState;isSuffocating(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z"))
     private boolean academy$canSuffocate(BlockState state, BlockGetter level, BlockPos pos, Operation<Boolean> original) {
         return (ImaginaryDistrictPhase.canPerceive((Entity) (Object) this)

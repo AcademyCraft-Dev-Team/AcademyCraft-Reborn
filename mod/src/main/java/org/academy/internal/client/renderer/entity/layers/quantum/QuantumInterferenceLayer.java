@@ -1,32 +1,35 @@
 package org.academy.internal.client.renderer.entity.layers.quantum;
 
+import org.academy.internal.common.attachment.AttachmentTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.FastColor.ARGB32;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.util.Mth;
-import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.GlowEffect;
 
 import static org.academy.AcademyCraft.academy;
 
-public class QuantumInterferenceLayer<S extends LivingEntityRenderState, M extends EntityModel<? super S>>
+public class QuantumInterferenceLayer<S extends LivingEntity, M extends EntityModel<S>>
         extends RenderLayer<S, M> {
-    public static final ContextKey<QuantumData> CONTEXT_KEY = new ContextKey<>(academy("quantum"));
+    public static final LootContextParam<QuantumData> CONTEXT_KEY = new LootContextParam<>(academy("quantum"));
 
     public QuantumInterferenceLayer(RenderLayerParent<S, M> renderer) {
         super(renderer);
     }
 
     @Override
-    public void submit(PoseStack poseStack, SubmitNodeCollector nodeCollector, int packedLight, S renderState, float yRot, float partialTicks) {
-        var quantum = renderState.getRenderData(CONTEXT_KEY);
+    public void render(PoseStack poseStack, MultiBufferSource buffers, int packedLight, S entity, float walk, float speed,
+                       float partialTick, float age, float yaw, float pitch) {
+        var quantum = entity.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get());
         if (quantum == null || !quantum.active()) return;
 
         var intensity = quantum.intensity();
@@ -45,8 +48,8 @@ public class QuantumInterferenceLayer<S extends LivingEntityRenderState, M exten
                 vertexConsumer,
                 LightCoordsUtil.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY,
-                ARGB.colorFromFloat(
-                        intensity * Math.abs(Mth.sin(renderState.ageInTicks * 0.1)),
+                ARGB32.colorFromFloat(
+                        intensity * Math.abs(Mth.sin(age * 0.1F)),
                         r, g, b
                 )
         );

@@ -1,6 +1,6 @@
 package org.academy.api.client.hud.ability
 
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.common.ability.AbilityCategory
 import org.academy.api.common.ability.AbilityResourceSpec
 import org.academy.internal.client.hud.ability.shouldShowAbilityResource
@@ -25,7 +25,7 @@ class AbilityInfoHudTest {
     }
 
     private open class PlainCategory : AbilityCategory(1f) {
-        override fun getIcon(): Identifier = Identifier.parse("academy:test")
+        override fun getIcon(): ResourceLocation = ResourceLocation.parse("academy:test")
 
         override fun getDisplayName(): String = "Test"
     }

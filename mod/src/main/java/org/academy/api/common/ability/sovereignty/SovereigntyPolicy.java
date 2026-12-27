@@ -5,13 +5,14 @@ import com.google.gson.JsonParser;
 import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
-import org.academy.api.common.gson.TypeHandler;
 import net.neoforged.fml.loading.FMLLoader;
+import org.academy.api.common.gson.TypeHandler;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 
 public final class SovereigntyPolicy {
@@ -46,8 +47,8 @@ public final class SovereigntyPolicy {
             if (name.startsWith(prefix + ".") || name.equals(prefix)) return true;
             if (prefix.indexOf('.') < 0) {
                 try {
-                    var mod = FMLLoader.getCurrent().getLoadingModList().getModFileById(prefix);
-                    if (mod != null && mod.getFile().getContents().containsFile(name.replace('.', '/') + ".class")) return true;
+                    var mod = FMLLoader.getLoadingModList().getModFileById(prefix);
+                    if (mod != null && Files.isRegularFile(mod.getFile().findResource(name.replace('.', '/') + ".class"))) return true;
                 } catch (RuntimeException | LinkageError unavailable) {
                     ControlSovereignty.warn("trusted namespace", unavailable);
                 }

@@ -31,7 +31,7 @@ public final class AcademyBeamEffects {
         if (!result.opened().isEmpty()) {
             var opened = result.opened();
             var direction = end.subtract(start).normalize();
-            var dimension = level.dimension().identifier();
+            var dimension = level.dimension().location();
             for (int from = 0; from < opened.size(); from += BeamMeltPacket.MAX_CELLS) {
                 var batch = opened.subList(from, Math.min(opened.size(), from + BeamMeltPacket.MAX_CELLS));
                 var packet = new BeamMeltPacket(dimension, BeamMeltPacket.OPENED_CELLS, start, direction, batch);
@@ -49,7 +49,7 @@ public final class AcademyBeamEffects {
             if (contact == null) return;
             var point = contact.getLocation();
             var face = contact.getDirection();
-            var packet = new BeamMeltPacket(level.dimension().identifier(), BeamMeltPacket.SURFACE_CONTACT, point,
+            var packet = new BeamMeltPacket(level.dimension().location(), BeamMeltPacket.SURFACE_CONTACT, point,
                     new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), List.of(pos));
             for (var observer : level.players()) {
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
@@ -75,7 +75,7 @@ public final class AcademyBeamEffects {
         var nearest = start.add(delta.scale(Mth.clamp(box.getCenter().subtract(start).dot(delta) / delta.lengthSqr(), 0, 1)));
         var point = box.clip(start, end).orElseGet(() -> new Vec3(Mth.clamp(nearest.x, box.minX, box.maxX),
                 Mth.clamp(nearest.y, box.minY, box.maxY), Mth.clamp(nearest.z, box.minZ, box.maxZ)));
-        var packet = new BeamMeltPacket(level.dimension().identifier(), target.getId(), point.subtract(target.position()),
+        var packet = new BeamMeltPacket(level.dimension().location(), target.getId(), point.subtract(target.position()),
                 delta.normalize(), List.of());
         for (var observer : level.players()) {
             if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);

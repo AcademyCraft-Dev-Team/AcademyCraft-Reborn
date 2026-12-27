@@ -29,7 +29,7 @@ class TemporalMixinCallbacksTest {
 
     @Test
     void wrappedAndOrdinaryInputCallbacksAreBoundWithoutAnEntity() {
-        for (var name : List.of("keyPress$mixinextras$wrapped", "onButton", "onScroll", "turnPlayer",
+        for (var name : List.of("keyPress$mixinextras$wrapped", "onPress", "onScroll", "turnPlayer",
                 "handleKey", "handleMouseButton", "handleMouseScroll")) {
             var method = boundary(name, "academy$temporalInputFallback", "");
             assertEquals(3, method.instructions.size());

@@ -1,11 +1,10 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -25,10 +24,10 @@ public final class VectorProjectileStateAdapter {
         if (projectile instanceof ShulkerBullet bullet) {
             var target = previousOwner != null && previousOwner.isAlive()
                     && previousOwner != projectile.getOwner() ? previousOwner : null;
-            bullet.finalTarget = target == null ? null : EntityReference.of(target);
+            bullet.finalTarget = target;
             var direction = bullet.currentMoveDirection;
             bullet.selectNextMoveDirection(
-                    direction == null ? null : direction.getAxis(), target);
+                    direction == null ? null : direction.getAxis());
         }
         VectorProjectileTargeting.retargetAfterRedirect(projectile, previousOwner);
     }
@@ -40,13 +39,13 @@ public final class VectorProjectileStateAdapter {
         if (projectile == null || !isFiniteMotion(velocity)) return false;
         projectile.setDeltaMovement(velocity);
         projectile.setOnGround(false);
-        projectile.needsSync = true;
-        projectile.syncPosition = true;
-        projectile.syncVelocity = true;
+        projectile.hasImpulse = true;
+        projectile.hasImpulse = true;
+        projectile.hurtMarked = true;
 
         if (projectile instanceof AbstractArrow arrow) {
             arrow.shakeTime = 0;
-            arrow.setInGround(false);
+            arrow.inGround = false;
             arrow.life = 0;
             arrow.inGroundTime = 0;
             arrow.resetPiercedEntities();

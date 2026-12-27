@@ -2,7 +2,7 @@ package org.academy.internal.client.render.vfx;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.common.ability.accelerator.Accelerator.Client.WingVfx;
 
 public final class WingFirstPersonBridge {

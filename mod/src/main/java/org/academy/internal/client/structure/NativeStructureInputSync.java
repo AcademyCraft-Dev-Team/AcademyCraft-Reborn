@@ -10,9 +10,9 @@ final class NativeStructureInputSync {
     static boolean send(Minecraft minecraft) {
         var player = minecraft.player;
         if (player == null || player.isPassenger() || minecraft.getCameraEntity() != player) return false;
-        player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
+        player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().selected));
         player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
-                player.onGround(), player.horizontalCollision));
+                player.onGround()));
         return true;
     }
 }

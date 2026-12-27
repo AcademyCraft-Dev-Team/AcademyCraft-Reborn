@@ -21,19 +21,29 @@ public final class DarkmatterNativeItemSupport {
     private DarkmatterNativeItemSupport() {
     }
 
-    public static Item.Properties enchantableProperties(Item.Properties properties) {
-        return properties.enchantable(ENCHANTABILITY);
+    public static Item material(Item.Properties properties) {
+        return new Item(properties) {
+            @Override
+            public boolean isEnchantable(ItemStack stack) {
+                return true;
+            }
+
+            @Override
+            public int getEnchantmentValue() {
+                return ENCHANTABILITY;
+            }
+        };
     }
 
     public static Item.Properties equipmentProperties(Item.Properties properties) {
-        return enchantableProperties(properties).durability(Integer.MAX_VALUE).setNoCombineRepair()
+        return properties.durability(Integer.MAX_VALUE).setNoRepair()
                 .component(AddonItemDataComponents.DARKMATTER_INTEGRITY.get(), DarkmatterIntegrity.FULL)
                 .component(AddonItemDataComponents.DARKMATTER_SHAPING_PROFILE.get(),
                         DarkmatterShapingProfile.DEFAULT);
     }
 
     public static Item.Properties ammunitionProperties(Item.Properties properties) {
-        return enchantableProperties(properties).stacksTo(64).component(
+        return properties.stacksTo(64).component(
                 AddonItemDataComponents.DARKMATTER_SHAPING_PROFILE.get(),
                 DarkmatterShapingProfile.DEFAULT);
     }

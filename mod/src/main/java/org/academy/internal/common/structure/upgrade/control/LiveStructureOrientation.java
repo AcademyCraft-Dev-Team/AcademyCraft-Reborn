@@ -32,7 +32,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
 
     public static Optional<StructureOperation.Context> context(ServerLevel host, StructureRef reference, Entity actor) {
         requireThread(host);
-        if (!actorAvailable(host, actor) || !reference.dimension().equals(host.dimension().identifier())) return Optional.empty();
+        if (!actorAvailable(host, actor) || !reference.dimension().equals(host.dimension().location())) return Optional.empty();
         var access = StructureBackendRouter.orientationAccess(host, reference);
         return access.flatMap(backend -> backend.observe(host, reference)).map(body ->
                 new StructureOperation.Context(host, reference, body.runtimeId(), actor, body.contentRevision()));
@@ -243,7 +243,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
     private static Optional<OrientationBackendAccess.Body> authorized(StructureOperation.Context context, UUID control) {
         if (!actorAvailable(context.host(), context.actor())
                 || context.host().getServer().getLevel(context.host().dimension()) != context.host()
-                || !context.reference().dimension().equals(context.host().dimension().identifier())
+                || !context.reference().dimension().equals(context.host().dimension().location())
                 || !StructureDirectControl.matches(context.reference(), context.actor().getUUID(), control, context.runtimeId())) {
             return Optional.empty();
         }

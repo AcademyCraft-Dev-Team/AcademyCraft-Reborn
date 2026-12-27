@@ -2,7 +2,7 @@ package org.academy.internal.common.world.entity.misaka.favor;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -182,7 +182,7 @@ public final class FavorService {
         if (chunkA == null || chunkB == null || dimA == null || dimB == null || !dimA.equals(dimB)) {
             return false;
         }
-        return Math.max(Math.abs(chunkA.x() - chunkB.x()), Math.abs(chunkA.z() - chunkB.z()))
+        return Math.max(Math.abs(chunkA.x - chunkB.x), Math.abs(chunkA.z - chunkB.z))
                 <= LAN_PROXIMITY_CHUNKS;
     }
 
@@ -256,7 +256,7 @@ public final class FavorService {
             return record.wanderAnchorChunk;
         }
         if (record.networkNodePos != null) {
-            return ChunkPos.containing(record.networkNodePos);
+            return new ChunkPos(record.networkNodePos);
         }
         return null;
     }
@@ -266,5 +266,5 @@ public final class FavorService {
     }
 
     private static final ResourceKey<Level> OVERWORLD_KEY =
-            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
 }

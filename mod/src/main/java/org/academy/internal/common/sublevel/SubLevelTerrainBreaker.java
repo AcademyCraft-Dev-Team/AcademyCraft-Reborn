@@ -119,7 +119,7 @@ public final class SubLevelTerrainBreaker {
         NEXT_SCAN.put(subLevel.id(), now + SCAN_INTERVAL_TICKS);
         var actor = resolveActor(host, subLevel.id(), now);
         if (actor == null || !actorAllowed(host, actor)) return;
-        var reference = SubLevelStructureRefs.of(subLevel, host.dimension().identifier(),
+        var reference = SubLevelStructureRefs.of(subLevel, host.dimension().location(),
                 SubLevelActivationRegistry.find(subLevel.id())
                         .map(SubLevelActivationRegistry.Activation::generation).orElse(0L));
         var limits = new StructureTerrainBreakPolicy.Limits(
@@ -148,7 +148,7 @@ public final class SubLevelTerrainBreaker {
             return null;
         }
         var player = host.getServer().getPlayerList().getPlayer(grant.actor());
-        if (player != null && player.level() == host) return player;
+        if (player != null && player.serverLevel() == host) return player;
         return host.getEntity(grant.actor());
     }
 

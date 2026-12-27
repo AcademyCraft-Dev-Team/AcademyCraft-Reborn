@@ -2,7 +2,7 @@ package org.academy.internal.common.world.level.levelgen.structure;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -26,7 +26,7 @@ final class ImaginaryDistrictLayout {
         RAMP("ramp", 13, 8, 17, 0, 2),
         STAIR("stair", 9, 9, 13, 0, 3);
 
-        public final Identifier id;
+        public final ResourceLocation id;
         public final int width;
         public final int height;
         public final int length;
@@ -83,7 +83,7 @@ final class ImaginaryDistrictLayout {
                     if (x == 4 && (Math.abs(dz) == 2 || y == 0 || y >= 4)) continue;
                     Block block = y == 0 ? Blocks.POLISHED_DEEPSLATE
                             : y == 5 && x == 8 && dz == 0 ? Blocks.PEARLESCENT_FROGLIGHT
-                            : Math.abs(dz) == 2 || y >= 4 ? Blocks.CONCRETE.gray() : Blocks.AIR;
+                            : Math.abs(dz) == 2 || y >= 4 ? Blocks.GRAY_CONCRETE : Blocks.AIR;
                     place.accept(hall.at(x * side, y, 8 + dz), block.defaultBlockState());
                 }
             }

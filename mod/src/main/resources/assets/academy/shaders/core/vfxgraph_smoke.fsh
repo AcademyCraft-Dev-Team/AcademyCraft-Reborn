@@ -27,7 +27,7 @@ void main() {
     // soft particles：深度软边
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
     float sceneDepth = texture(Sampler1, screenUv).r;
-    float depthDiff = gl_FragCoord.z - sceneDepth;
+    float depthDiff = sceneDepth - gl_FragCoord.z;
     float sceneGrad = max(length(vec2(dFdx(sceneDepth), dFdy(sceneDepth))) * 4.0, 1e-3);
     a *= smoothstep(0.0, sceneGrad, depthDiff);
     fragColor = vec4(vertexColor.rgb, a);

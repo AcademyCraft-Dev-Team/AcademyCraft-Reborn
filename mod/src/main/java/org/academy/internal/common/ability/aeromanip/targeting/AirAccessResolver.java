@@ -19,7 +19,7 @@ public final class AirAccessResolver {
 
     public static boolean hasAmbientAir(ServerPlayer player) {
         if (player == null || player.isRemoved()) return false;
-        var level = player.level();
+        var level = player.serverLevel();
         var samples = samplePoints(player.getBoundingBox(), player.getEyeY());
         var exposure = new ArrayList<AirSample>(samples.size());
         for (var point : samples) {

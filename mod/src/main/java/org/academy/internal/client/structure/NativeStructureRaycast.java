@@ -4,7 +4,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -40,7 +39,7 @@ public final class NativeStructureRaycast {
         var search = new AABB(start, end).inflate(1);
         var entityHit = ProjectileUtil.getEntityHitResult(camera, start, end, search,
                 entity -> !(entity instanceof NativeStructureProjectionEntity)
-                        && !entity.isSpectator() && EntitySelector.CAN_BE_PICKED.test(entity), nearest);
+                        && !entity.isSpectator() && entity.isPickable(), nearest);
         if (entityHit != null) nearest = Math.min(nearest, start.distanceToSqr(entityHit.getLocation()));
         Hit result = null;
 

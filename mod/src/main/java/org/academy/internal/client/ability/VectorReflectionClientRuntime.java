@@ -147,7 +147,7 @@ public final class VectorReflectionClientRuntime {
         clearHurtState(player);
         player.deathTime = 0;
         if (player.getPose() == Pose.DYING) player.setPose(Pose.STANDING);
-        player.damageCooldownTime = 0;
+        player.invulnerableTime = 0;
         player.setTicksFrozen(0);
         player.setInvisible(player.hasEffect(MobEffects.INVISIBILITY)
                 && !shouldPreventInvisibility(player));
@@ -191,11 +191,11 @@ public final class VectorReflectionClientRuntime {
     }
 
     private static boolean clearHurtState(LivingEntity living) {
-        var dirty = living.hurtTime > 0 || living.hurtDuration > 0 || living.syncVelocity;
+        var dirty = living.hurtTime > 0 || living.hurtDuration > 0 || living.hurtMarked;
         if (!dirty) return false;
         living.hurtTime = 0;
         living.hurtDuration = 0;
-        living.syncVelocity = false;
+        living.hurtMarked = false;
         return true;
     }
 

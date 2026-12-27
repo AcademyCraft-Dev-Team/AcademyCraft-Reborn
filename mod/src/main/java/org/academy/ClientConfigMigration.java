@@ -1,10 +1,10 @@
 package org.academy;
 
 import com.google.gson.*;
+import org.academy.api.client.input.InputSystem;
 import org.jspecify.annotations.Nullable;
 
-import static com.mojang.blaze3d.platform.InputConstants.*;
-import static org.lwjgl.sdl.SDLScancode.*;
+import static org.lwjgl.glfw.GLFW.*;
 
 final class ClientConfigMigration {
     private static final String INPUT_FORMAT = "inputKeyFormat";
@@ -13,10 +13,11 @@ final class ClientConfigMigration {
     }
 
     static boolean migrate(JsonObject root) {
-        if (root.has(INPUT_FORMAT)) return false;
+        var format = root.get(INPUT_FORMAT);
+        if (format != null && (!format.isJsonPrimitive() || !format.getAsString().equals("sdl"))) return false;
         var regions = object(object(root, "hud_layout"), "regions");
         boolean oldLayout = regions.has("cp") && !regions.has("info");
-        if (oldLayout || hasGlfwBindings(root)) {
+        if (format != null) {
             for (var section : root.entrySet()) {
                 if (!section.getValue().isJsonObject()) continue;
                 var config = section.getValue().getAsJsonObject();
@@ -38,46 +39,13 @@ final class ClientConfigMigration {
             }
         }
         if (oldLayout) regions.add("info", regions.get("cp").deepCopy());
-        root.addProperty(INPUT_FORMAT, "sdl");
+        root.addProperty(INPUT_FORMAT, "glfw");
         return true;
     }
 
     private static JsonObject object(JsonObject parent, String name) {
         var element = parent.get(name);
         return element != null && element.isJsonObject() ? element.getAsJsonObject() : new JsonObject();
-    }
-
-    private static boolean hasGlfwBindings(JsonObject root) {
-        var hud = object(object(root, "ability_system"), "keyBindings");
-        int matches = 0;
-        if (matchesKey(hud, "activate_ability_hud", 'V')) matches++;
-        if (matchesKey(hud, "academy_ability_hud_wheel_up", 'Z')) matches++;
-        if (matchesKey(hud, "academy_ability_hud_wheel_down", 'X')) matches++;
-        if (matchesKey(hud, "academy_ability_hud_release_selected", 'C')) matches++;
-        if (matches >= 2) return true;
-        for (var section : root.entrySet()) {
-            if (!section.getValue().isJsonObject()) continue;
-            var bindings = object(section.getValue().getAsJsonObject(), "keyBindings");
-            for (var entry : bindings.entrySet()) {
-                var binding = object(bindings, entry.getKey());
-                var keys = binding.get("keys");
-                if (keys == null || !keys.isJsonArray()) continue;
-                for (var key : keys.getAsJsonArray()) {
-                    if (!isInteger(key)) continue;
-                    int code = key.getAsInt();
-                    if (isMouse(binding) ? code == 0 : code >= 256 && code <= 348) return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static boolean matchesKey(JsonObject bindings, String name, int code) {
-        var binding = object(bindings, name);
-        var keys = binding.get("keys");
-        if (isMouse(binding) || keys == null || !keys.isJsonArray() || keys.getAsJsonArray().size() != 1) return false;
-        var key = keys.getAsJsonArray().get(0);
-        return isInteger(key) && key.getAsInt() == code;
     }
 
     private static boolean isInteger(@Nullable JsonElement value) {
@@ -99,13 +67,11 @@ final class ClientConfigMigration {
         boolean mouse = isMouse(binding);
         if (!mouse && !type.getAsString().equals("KEYBOARD")) return;
         var modifiers = binding.get("modifiers");
-        if (isInteger(modifiers) && modifiers.getAsInt() > 63) return;
         var converted = new JsonArray();
         for (var key : keys.getAsJsonArray()) {
             if (!isInteger(key)) return;
             int code = key.getAsInt();
-            if (!mouse && code >= KEY_A && code < 32) return;
-            converted.add(mouse ? mouseButton(code) : scanCode(code));
+            converted.add(mouse ? mouseButton(code) : keyCode(code));
         }
         binding.add("keys", converted);
         if (isInteger(modifiers) && modifiers.getAsInt() >= 0) {
@@ -115,83 +81,91 @@ final class ClientConfigMigration {
 
     private static int mouseButton(int code) {
         return switch (code) {
-            case 0 -> MOUSE_BUTTON_LEFT;
-            case 1 -> MOUSE_BUTTON_RIGHT;
-            case 2 -> MOUSE_BUTTON_MIDDLE;
-            case 3, 4, 5, 6, 7 -> code + 1;
+            case 1 -> GLFW_MOUSE_BUTTON_LEFT;
+            case 2 -> GLFW_MOUSE_BUTTON_MIDDLE;
+            case 3 -> GLFW_MOUSE_BUTTON_RIGHT;
+            case 4, 5, 6, 7, 8 -> code - 1;
             default -> code;
         };
     }
 
     private static int modifiers(int mask) {
-        int result = 0;
-        if ((mask & 1) != 0) result |= MOD_SHIFT;
-        if ((mask & 2) != 0) result |= MOD_CONTROL;
-        if ((mask & 4) != 0) result |= MOD_ALT;
-        if ((mask & 8) != 0) result |= MOD_SUPER;
-        if ((mask & 16) != 0) result |= MOD_CAPS_LOCK;
-        if ((mask & 32) != 0) result |= MOD_NUM_LOCK;
+        int result = modifier(mask, 0x0001, GLFW_MOD_SHIFT)
+                | modifier(mask, 0x0040, GLFW_MOD_CONTROL)
+                | modifier(mask, 0x0100, GLFW_MOD_ALT)
+                | modifier(mask, 0x0400, GLFW_MOD_SUPER);
+        if ((mask & 0x1000) != 0) result |= GLFW_MOD_NUM_LOCK;
+        if ((mask & 0x2000) != 0) result |= GLFW_MOD_CAPS_LOCK;
         return result;
     }
 
-    private static int scanCode(int code) {
-        if (code >= 'A' && code <= 'Z') return KEY_A + code - 'A';
-        if (code >= '1' && code <= '9') return KEY_1 + code - '1';
-        if (code >= 290 && code <= 301) return KEY_F1 + code - 290;
-        if (code >= 302 && code <= 313) return KEY_F13 + code - 302;
-        if (code >= 321 && code <= 329) return KEY_NUMPAD1 + code - 321;
+    private static int modifier(int mask, int leftBit, int glfwMask) {
+        boolean left = (mask & leftBit) != 0;
+        boolean right = (mask & (leftBit << 1)) != 0;
+        if (left && right) return glfwMask;
+        if (!left && !right) return 0;
+        return InputSystem.pinModifierSides(glfwMask, left ? InputSystem.SIDE_LEFT : InputSystem.SIDE_RIGHT);
+    }
+
+    private static int keyCode(int code) {
+        if (code >= 4 && code <= 29) return GLFW_KEY_A + code - 4;
+        if (code >= 30 && code <= 38) return GLFW_KEY_1 + code - 30;
+        if (code >= 58 && code <= 69) return GLFW_KEY_F1 + code - 58;
+        if (code >= 89 && code <= 97) return GLFW_KEY_KP_1 + code - 89;
+        if (code >= 104 && code <= 115) return GLFW_KEY_F13 + code - 104;
         return switch (code) {
-            case 32 -> KEY_SPACE;
-            case 39 -> KEY_APOSTROPHE;
-            case 44 -> KEY_COMMA;
-            case 45 -> KEY_MINUS;
-            case 46 -> KEY_PERIOD;
-            case 47 -> KEY_SLASH;
-            case 48 -> KEY_0;
-            case 59 -> KEY_SEMICOLON;
-            case 61 -> KEY_EQUALS;
-            case 91 -> KEY_LBRACKET;
-            case 92 -> KEY_BACKSLASH;
-            case 93 -> KEY_RBRACKET;
-            case 96 -> KEY_GRAVE;
-            case 161 -> SDL_SCANCODE_NONUSBACKSLASH;
-            case 162 -> SDL_SCANCODE_INTERNATIONAL2;
-            case 256 -> KEY_ESCAPE;
-            case 257 -> KEY_RETURN;
-            case 258 -> KEY_TAB;
-            case 259 -> KEY_BACKSPACE;
-            case 260 -> KEY_INSERT;
-            case 261 -> KEY_DELETE;
-            case 262 -> KEY_RIGHT;
-            case 263 -> KEY_LEFT;
-            case 264 -> KEY_DOWN;
-            case 265 -> KEY_UP;
-            case 266 -> KEY_PAGEUP;
-            case 267 -> KEY_PAGEDOWN;
-            case 268 -> KEY_HOME;
-            case 269 -> KEY_END;
-            case 280 -> KEY_CAPSLOCK;
-            case 281 -> KEY_SCROLLLOCK;
-            case 282 -> KEY_NUMLOCK;
-            case 283 -> KEY_PRINTSCREEN;
-            case 284 -> KEY_PAUSE;
-            case 320 -> KEY_NUMPAD0;
-            case 330 -> SDL_SCANCODE_KP_PERIOD;
-            case 331 -> SDL_SCANCODE_KP_DIVIDE;
-            case 332 -> KEY_MULTIPLY;
-            case 333 -> SDL_SCANCODE_KP_MINUS;
-            case 334 -> KEY_ADD;
-            case 335 -> KEY_NUMPADENTER;
-            case 336 -> KEY_NUMPADEQUALS;
-            case 340 -> KEY_LSHIFT;
-            case 341 -> KEY_LCONTROL;
-            case 342 -> KEY_LALT;
-            case 343 -> KEY_LGUI;
-            case 344 -> KEY_RSHIFT;
-            case 345 -> KEY_RCONTROL;
-            case 346 -> KEY_RALT;
-            case 347 -> KEY_RGUI;
-            case 348 -> SDL_SCANCODE_APPLICATION;
+            case 39 -> GLFW_KEY_0;
+            case 40 -> GLFW_KEY_ENTER;
+            case 41 -> GLFW_KEY_ESCAPE;
+            case 42 -> GLFW_KEY_BACKSPACE;
+            case 43 -> GLFW_KEY_TAB;
+            case 44 -> GLFW_KEY_SPACE;
+            case 45 -> GLFW_KEY_MINUS;
+            case 46 -> GLFW_KEY_EQUAL;
+            case 47 -> GLFW_KEY_LEFT_BRACKET;
+            case 48 -> GLFW_KEY_RIGHT_BRACKET;
+            case 49 -> GLFW_KEY_BACKSLASH;
+            case 50 -> GLFW_KEY_WORLD_1;
+            case 51 -> GLFW_KEY_SEMICOLON;
+            case 52 -> GLFW_KEY_APOSTROPHE;
+            case 53 -> GLFW_KEY_GRAVE_ACCENT;
+            case 54 -> GLFW_KEY_COMMA;
+            case 55 -> GLFW_KEY_PERIOD;
+            case 56 -> GLFW_KEY_SLASH;
+            case 57 -> GLFW_KEY_CAPS_LOCK;
+            case 70 -> GLFW_KEY_PRINT_SCREEN;
+            case 71 -> GLFW_KEY_SCROLL_LOCK;
+            case 72 -> GLFW_KEY_PAUSE;
+            case 73 -> GLFW_KEY_INSERT;
+            case 74 -> GLFW_KEY_HOME;
+            case 75 -> GLFW_KEY_PAGE_UP;
+            case 76 -> GLFW_KEY_DELETE;
+            case 77 -> GLFW_KEY_END;
+            case 78 -> GLFW_KEY_PAGE_DOWN;
+            case 79 -> GLFW_KEY_RIGHT;
+            case 80 -> GLFW_KEY_LEFT;
+            case 81 -> GLFW_KEY_DOWN;
+            case 82 -> GLFW_KEY_UP;
+            case 83 -> GLFW_KEY_NUM_LOCK;
+            case 84 -> GLFW_KEY_KP_DIVIDE;
+            case 85 -> GLFW_KEY_KP_MULTIPLY;
+            case 86 -> GLFW_KEY_KP_SUBTRACT;
+            case 87 -> GLFW_KEY_KP_ADD;
+            case 88 -> GLFW_KEY_KP_ENTER;
+            case 98 -> GLFW_KEY_KP_0;
+            case 99 -> GLFW_KEY_KP_DECIMAL;
+            case 100 -> GLFW_KEY_WORLD_1;
+            case 101 -> GLFW_KEY_MENU;
+            case 103 -> GLFW_KEY_KP_EQUAL;
+            case 136 -> GLFW_KEY_WORLD_2;
+            case 224 -> GLFW_KEY_LEFT_CONTROL;
+            case 225 -> GLFW_KEY_LEFT_SHIFT;
+            case 226 -> GLFW_KEY_LEFT_ALT;
+            case 227 -> GLFW_KEY_LEFT_SUPER;
+            case 228 -> GLFW_KEY_RIGHT_CONTROL;
+            case 229 -> GLFW_KEY_RIGHT_SHIFT;
+            case 230 -> GLFW_KEY_RIGHT_ALT;
+            case 231 -> GLFW_KEY_RIGHT_SUPER;
             default -> code;
         };
     }

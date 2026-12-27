@@ -1,41 +1,32 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.vanilla.OpenScreenPacket;
@@ -49,7 +40,6 @@ import org.academy.api.common.gametest.GameTestData;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -65,9 +55,8 @@ import java.util.UUID;
  * handles and make the swap a no-op. The chunks are held through
  * {@link ChunkTicketLeaseManager}, so these tests also exercise the production lease path.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class ChunkSwapGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("chunk_swap_function");
     private static final int ROUND_TRIP_CHUNK_X = 400;
     private static final int SECTION_BYTES_CHUNK_X = 404;
     private static final int CROSS_DIMENSION_SOURCE_CHUNK_X = 408;
@@ -77,15 +66,13 @@ public final class ChunkSwapGameTests {
     private ChunkSwapGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> SwapTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(ChunkSwapGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("chunk_swap"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("chunk_swap"));
         event.registerTest(AcademyCraft.academy("chunk_swap_restores_world"),
                 new SwapTest(data(environment), SwapScenario.ROUND_TRIP));
         event.registerTest(AcademyCraft.academy("chunk_leap_developer"),
@@ -95,13 +82,13 @@ public final class ChunkSwapGameTests {
         event.registerTest(AcademyCraft.academy("chunk_swap_cross_dimension_relights_empty_section"),
                 new SwapTest(data(environment), SwapScenario.CROSS_DIMENSION_LIGHT));
         event.registerTest(AcademyCraft.academy("chunk_leap_end_player_preload"),
-                new SwapTest(GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+                new SwapTest(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                         12000, 0, true, Rotation.NONE, false, 1, 1, false, 16), SwapScenario.END_PLAYER_PRELOAD));
     }
 
-    private static TestData<Holder<TestEnvironmentDefinition<?>>> data(
-            Holder<TestEnvironmentDefinition<?>> environment) {
-        return GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static GameTestData data(
+            GameTestData.Environment environment) {
+        return GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 400, 0, true, Rotation.NONE, false, 1, 1, false, 16);
     }
 
@@ -128,15 +115,14 @@ public final class ChunkSwapGameTests {
         END_PLAYER_PRELOAD
     }
 
-    private static final class SwapTest extends GameTestInstance {
-        private static final MapCodec<SwapTest> CODEC = TestData.CODEC.xmap(SwapTest::new, SwapTest::info);
+    private static final class SwapTest extends GameTestData.Instance {
         private final SwapScenario scenario;
 
-        private SwapTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private SwapTest(GameTestData info) {
             this(info, SwapScenario.ROUND_TRIP);
         }
 
-        private SwapTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, SwapScenario scenario) {
+        private SwapTest(GameTestData info, SwapScenario scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -191,30 +177,30 @@ public final class ChunkSwapGameTests {
         private void developerLeap(GameTestHelper helper, ServerLevel level) {
             var start = helper.absolutePos(new BlockPos(2, 4, 2));
             var from = new ChunkPos(start.getX() >> 4, start.getZ() >> 4);
-            var to = new ChunkPos(from.x() + 24, from.z());
-            var selection = ChunkLeapSelection.rectangle(level.dimension(), from, new ChunkPos(from.x(), from.z() + 1));
-            var source = new BlockPos(from.getMinBlockX() + 8, level.getMaxY() - 10, from.getMinBlockZ() + 8);
-            var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
-            var cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
+            var to = new ChunkPos(from.x + 24, from.z);
+            var selection = ChunkLeapSelection.rectangle(level.dimension(), from, new ChunkPos(from.x, from.z + 1));
+            var source = new BlockPos(from.getMinBlockX() + 8, (level.getMaxBuildHeight() - 1) - 10, from.getMinBlockZ() + 8);
             var server = level.getServer();
+            var profile = new GameProfile(UUID.randomUUID(), "leap-swap");
+            var cookie = CommonListenerCookie.createInitial(profile, false);
+            var player = new ServerPlayer(server, level, profile, cookie.clientInformation());
             var connection = new Connection(PacketFlow.SERVERBOUND);
-            var channel = new EmbeddedChannel(connection);
-            NetworkRegistry.configureMockConnection(connection);
+            var channel = GameTestData.connect(connection);
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             var op = UUID.randomUUID();
             var result = new ChunkLeapPackets.SwapResultPacket[1];
             Runnable cleanup = () -> {
                 if (server.getPlayerList().getPlayer(player.getUUID()) != player) return;
-                level.setChunkForced(to.x(), to.z(), false);
-                level.setChunkForced(to.x(), to.z() + 1, false);
+                level.setChunkForced(to.x, to.z, false);
+                level.setChunkForced(to.x, to.z + 1, false);
                 server.getPlayerList().remove(player);
                 channel.finishAndReleaseAll();
             };
             helper.runAtTickTime(390, cleanup);
             try {
-                player.connection.markClientLoaded();
+                player.spawnInvulnerableTime = 0;
                 player.setNoGravity(true);
-                player.snapTo(start.getX(), start.getY(), start.getZ(), 0, 0);
+                player.moveTo(start.getX(), start.getY(), start.getZ(), 0, 0);
                 var system = AbilitySystemServer.getSystem(player);
                 var skill = Skills.CHUNK_LEAP.get();
                 system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.TELEPORT.get());
@@ -228,7 +214,7 @@ public final class ChunkSwapGameTests {
                 DeveloperChunkLeap.place(player, source.south(7));
                 DeveloperChunkLeap.checkPartialSelection(helper, source.south(7), source.south(7).east(24 * 16));
                 ChunkSwapService.onSwapRequest(player, new ChunkLeapPackets.SwapRequestPacket(
-                        op, selection, level.dimension(), to.x(), to.z(), false));
+                        op, selection, level.dimension(), to.x, to.z, false));
                 helper.startSequence().thenWaitUntil(() -> {
                     for (var reply : drain(connection, channel, ChunkLeapPackets.SwapResultPacket.class)) {
                         if (op.equals(reply.opId())) result[0] = reply;
@@ -237,8 +223,8 @@ public final class ChunkSwapGameTests {
                 }).thenExecute(() -> {
                     if (!result[0].success()) cleanup.run();
                     helper.assertTrue(result[0].success(), "Leap refused: " + result[0].reasonKey());
-                    level.setChunkForced(to.x(), to.z(), true);
-                    level.setChunkForced(to.x(), to.z() + 1, true);
+                    level.setChunkForced(to.x, to.z, true);
+                    level.setChunkForced(to.x, to.z + 1, true);
                 }).thenWaitUntil(() -> {
                     var arrival = source.east(24 * 16);
                     helper.assertTrue(level.isPositionEntityTicking(arrival) && level.isPositionEntityTicking(arrival.south(16)),
@@ -307,15 +293,15 @@ public final class ChunkSwapGameTests {
                             var cookie = CommonListenerCookie.createInitial(profile, false);
                             var player = new ServerPlayer(server, overworld, profile, cookie.clientInformation());
                             var connection = new Connection(PacketFlow.SERVERBOUND);
-                            new EmbeddedChannel(connection);
+                            GameTestData.connect(connection);
                             playerRef[0] = player;
                             server.getPlayerList().placeNewPlayer(connection, player, cookie);
-                            player.connection.markClientLoaded();
+                            player.spawnInvulnerableTime = 0;
                             player.setNoGravity(true);
                             helper.assertTrue(TeleportSync.teleportInstantly(player, end,
                                             new Vec3(-1.5, 80.0, -70.5), 0.0f, 0.0f),
                                     "preloaded player teleport to the End must succeed");
-                            player.connection.markClientLoaded();
+                            player.spawnInvulnerableTime = 0;
                             ChunkTicketLeaseManager.release(owner);
                         } catch (RuntimeException | Error failure) {
                             cleanup.run();
@@ -324,7 +310,7 @@ public final class ChunkSwapGameTests {
                     })
                     .thenExecuteAfter(40, () -> {
                         try {
-                            helper.assertTrue(playerRef[0].level() == end && !playerRef[0].isRemoved(),
+                            helper.assertTrue(playerRef[0].serverLevel() == end && !playerRef[0].isRemoved(),
                                     "player must remain in the End after subsequent world ticks");
                         } finally {
                             cleanup.run();
@@ -514,14 +500,5 @@ public final class ChunkSwapGameTests {
             helper.assertTrue(false, message);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Chunk leap swap: " + scenario.name().toLowerCase(Locale.ROOT));
-        }
     }
 }

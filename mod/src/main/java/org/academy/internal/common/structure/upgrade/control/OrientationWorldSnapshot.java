@@ -127,7 +127,7 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         var runtime = NativeStructureRuntime.existing(host.getServer()).orElse(null);
         if (runtime != null) {
             for (var reference : runtime.loadedReferences()) {
-                if (!reference.dimension().equals(host.dimension().identifier())) continue;
+                if (!reference.dimension().equals(host.dimension().location())) continue;
                 var region = runtime.attachedPhysicsRegion(host, reference).orElse(null);
 
                 if (region != null && region.bounds().intersects(bounds)) return false;
@@ -202,7 +202,7 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         @Override public FluidState getFluidState(BlockPos position) { return read(position).state.getFluidState(); }
         @Override public @Nullable BlockEntity getBlockEntity(BlockPos position) { return read(position).entity; }
         @Override public int getHeight() { return host.getHeight(); }
-        @Override public int getMinY() { return host.getMinY(); }
+        @Override public int getMinBuildHeight() { return host.getMinBuildHeight(); }
     }
 
     private static final class Cell {

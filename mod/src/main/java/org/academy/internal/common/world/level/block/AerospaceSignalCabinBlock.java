@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -38,6 +39,11 @@ public final class AerospaceSignalCabinBlock extends MultiBlock {
     public static final int HEIGHT = 2;
     public static final String SCREEN = "aerospace_signal_cabin_screen";
     public static final List<Vec3i> SUBJECT_BLOCKS = List.of(new Vec3i(0, 1, 0));
+
+    @Override
+    protected MapCodec<AerospaceSignalCabinBlock> codec() {
+        return simpleCodec(AerospaceSignalCabinBlock::new);
+    }
 
     public AerospaceSignalCabinBlock(Properties properties) {
         super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).noOcclusion());

@@ -1,6 +1,6 @@
 package org.academy.api.common.misaka;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
@@ -31,9 +31,9 @@ public interface MisakaComputeAccess {
         TESTING_OVERRIDE.set(access);
     }
 
-    float consumeRate(ServerPlayer player, Identifier deviceId, float mskPerSecond);
+    float consumeRate(ServerPlayer player, ResourceLocation deviceId, float mskPerSecond);
 
-    default Snapshot snapshot(ServerPlayer player, UUID network, Identifier deviceId) {
+    default Snapshot snapshot(ServerPlayer player, UUID network, ResourceLocation deviceId) {
         return Snapshot.DENIED;
     }
 
@@ -57,15 +57,15 @@ public interface MisakaComputeAccess {
 
     float playerBudgetMskPerSecond(ServerPlayer player);
 
-    int effectivePercent(ServerPlayer player, Identifier deviceId);
+    int effectivePercent(ServerPlayer player, ResourceLocation deviceId);
 
-    int lastPercent(ServerPlayer player, Identifier deviceId);
+    int lastPercent(ServerPlayer player, ResourceLocation deviceId);
 
     int remainingPercentSlots(ServerPlayer player);
 
     float cpPerMsk(MinecraftServer server);
 
-    static float consumeRateStatic(ServerPlayer player, Identifier deviceId, float mskPerSecond) {
+    static float consumeRateStatic(ServerPlayer player, ResourceLocation deviceId, float mskPerSecond) {
         return get().consumeRate(player, deviceId, mskPerSecond);
     }
 

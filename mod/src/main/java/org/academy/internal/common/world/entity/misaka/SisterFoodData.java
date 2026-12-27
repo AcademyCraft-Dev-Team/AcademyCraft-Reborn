@@ -1,11 +1,11 @@
 package org.academy.internal.common.world.entity.misaka;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.academy.internal.common.world.entity.misaka.favor.FavorContext;
 import org.academy.internal.common.world.entity.misaka.favor.FavorRuleRegistry;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
@@ -106,12 +106,12 @@ public final class SisterFoodData {
         });
     }
 
-    public void read(ValueInput input) {
+    public void read(TagReader input) {
         foodLevel = input.getIntOr("academy_food_level", 20);
         saturationLevel = input.getFloatOr("academy_food_saturation", 5.0f);
     }
 
-    public void write(ValueOutput output) {
+    public void write(TagWriter output) {
         output.putInt("academy_food_level", foodLevel);
         output.putFloat("academy_food_saturation", saturationLevel);
     }

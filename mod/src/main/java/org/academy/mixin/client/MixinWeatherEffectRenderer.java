@@ -1,43 +1,43 @@
 package org.academy.mixin.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.WeatherEffectRenderer;
-import net.minecraft.client.renderer.state.level.WeatherRenderState;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import org.academy.internal.client.time.TemporalWeatherPresentation;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-@Mixin(WeatherEffectRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class MixinWeatherEffectRenderer {
-    @Unique private double academy$weatherTime;
+    @Shadow private ClientLevel level;
+    @Unique private int academy$weatherTick;
 
-    @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void academy$sampleWeatherTime(ClientLevel level, float partialTick, Vec3 camera,
-                                           WeatherRenderState state, CallbackInfo ci) {
-        academy$weatherTime = TemporalWeatherPresentation.sample(level, partialTick);
+    @WrapMethod(method = "renderSnowAndRain")
+    private void academy$renderWeather(LightTexture light, float partialTick, double x, double y, double z,
+                                        Operation<Void> original) {
+        double time = TemporalWeatherPresentation.sample(level, partialTick);
+        long whole = (long) Math.floor(time);
+        academy$weatherTick = (int) whole;
+        original.call(light, (float) (time - whole), x, y, z);
     }
 
-    @ModifyArgs(method = "extractRenderState", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;createRainColumnInstance(Lnet/minecraft/util/RandomSource;JIIIIIF)Lnet/minecraft/client/renderer/WeatherEffectRenderer$ColumnInstance;"))
-    private void academy$applyRainTime(Args args) {
-        academy$applyWeatherTime(args);
+    @WrapMethod(method = "tickRain")
+    private void academy$tickWeather(Camera camera, Operation<Void> original) {
+        TemporalWeatherPresentation.dispatchEffects(level, time -> {
+            academy$weatherTick = (int) time;
+            original.call(camera);
+        });
     }
 
-    @ModifyArgs(method = "extractRenderState", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;createSnowColumnInstance(Lnet/minecraft/util/RandomSource;JIIIIIF)Lnet/minecraft/client/renderer/WeatherEffectRenderer$ColumnInstance;"))
-    private void academy$applySnowTime(Args args) {
-        academy$applyWeatherTime(args);
-    }
-
-    @Unique private void academy$applyWeatherTime(Args args) {
-        long whole = (long) Math.floor(academy$weatherTime);
-        args.set(1, whole);
-        args.set(7, (float) (academy$weatherTime - whole));
+    @ModifyExpressionValue(method = {"renderSnowAndRain", "tickRain"}, at = @At(value = "FIELD",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;ticks:I"))
+    private int academy$sampleWeatherTime(int original) {
+        return academy$weatherTick;
     }
 }

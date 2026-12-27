@@ -1,31 +1,15 @@
 package org.academy.internal.client.render.entitycut;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderType;
 import org.jspecify.annotations.Nullable;
 
 final class CutRenderMaterial {
     private CutRenderMaterial() {}
 
     static @Nullable RenderType forReplay(RenderType source) {
-        var namespace = source.pipeline().getLocation().getNamespace();
-        if ((namespace.equals("minecraft") || namespace.equals("academy")) && hasKnownAttributes(source)) {
-            return source;
-        }
-
-        var texture = source.state.textures.get("Sampler0");
-        if (texture == null) return null;
-        var location = texture.location();
-        if (source.hasBlending()) return RenderTypes.entityTranslucent(location, false);
-        return source.pipeline().isCull() ? RenderTypes.entityCutoutCull(location) : RenderTypes.entityCutout(location, false);
-    }
-
-    private static boolean hasKnownAttributes(RenderType source) {
-        for (var element : source.format().getElements()) {
-            var known = DefaultVertexFormat.ENTITY.getElement(element.name());
-            if (known == null || !known.format().equals(element.format())) return false;
-        }
-        return true;
+        if (source.mode() != VertexFormat.Mode.QUADS && source.mode() != VertexFormat.Mode.TRIANGLES) return null;
+        return source.format().getElements().stream().allMatch(DefaultVertexFormat.NEW_ENTITY::contains) ? source : null;
     }
 }

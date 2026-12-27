@@ -3,7 +3,6 @@ package org.academy.internal.server.misaka;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -35,8 +34,8 @@ public final class MisakaSisterMaterializer {
             return null;
         }
         var level = sampleLevel(server, record);
-        if (!level.getChunkSource().hasChunk(chunk.x(), chunk.z())
-                || !level.entityManager.areEntitiesLoaded(chunk.pack())) {
+        if (!level.getChunkSource().hasChunk(chunk.x, chunk.z)
+                || !level.entityManager.areEntitiesLoaded(chunk.toLong())) {
             return null;
         }
 
@@ -47,14 +46,14 @@ public final class MisakaSisterMaterializer {
             return stray;
         }
 
-        var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.MOB_SUMMONED);
+        var sister = EntityTypes.MISAKA_SISTER.get().create(level);
         if (sister == null) {
             AcademyCraft.LOGGER.error("Misaka materialize: failed to create entity for #{}", record.serial);
             return null;
         }
 
         var feet = spawnFeet(level, record, chunk);
-        sister.snapTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0.0f, 0.0f);
+        sister.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0.0f, 0.0f);
         sister.setPersistenceRequired();
         sister.bindToRecord(record);
         if (!level.addFreshEntity(sister)) {
@@ -81,12 +80,12 @@ public final class MisakaSisterMaterializer {
 
         var savedChunk = hintChunk(record);
         if (savedChunk != null && !sampleLevel(level.getServer(), record)
-                .entityManager.areEntitiesLoaded(savedChunk.pack())) return null;
-        var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.MOB_SUMMONED);
+                .entityManager.areEntitiesLoaded(savedChunk.toLong())) return null;
+        var sister = EntityTypes.MISAKA_SISTER.get().create(level);
         if (sister == null) {
             return null;
         }
-        sister.snapTo(x, y, z, yRot, 0.0f);
+        sister.moveTo(x, y, z, yRot, 0.0f);
         sister.setPersistenceRequired();
         sister.bindToRecord(record);
         if (!level.addFreshEntity(sister)) {
@@ -102,7 +101,7 @@ public final class MisakaSisterMaterializer {
             return record.lastKnownChunk;
         }
         if (record.lastKnownBlockPos != null) {
-            return ChunkPos.containing(record.lastKnownBlockPos);
+            return new ChunkPos(record.lastKnownBlockPos);
         }
         return null;
     }

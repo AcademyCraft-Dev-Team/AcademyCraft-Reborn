@@ -1,23 +1,27 @@
 package org.academy.internal.client.data;
 
-import net.minecraft.advancements.Advancement;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
-import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.crafting.Recipe;
 import org.academy.internal.common.world.item.Items;
 
+import java.util.concurrent.CompletableFuture;
+
+import static net.minecraft.data.recipes.ShapedRecipeBuilder.shaped;
+import static net.minecraft.data.recipes.ShapelessRecipeBuilder.shapeless;
 import static net.minecraft.world.item.Items.*;
 
 public final class AcademyCraftRecipeProvider extends RecipeProvider {
-    AcademyCraftRecipeProvider(BootstrapContext<Recipe<?>> recipeOutput, BootstrapContext<Advancement> advancementOutput) {
-        super(recipeOutput, advancementOutput);
+    AcademyCraftRecipeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
+        super(output, registries);
     }
 
     @Override
-    protected void buildRecipes() {
-        buildLaboratoryRecipes();
+    protected void buildRecipes(RecipeOutput output) {
+        buildLaboratoryRecipes(output);
         shaped(RecipeCategory.TOOLS, Items.COMPRESSED_AIR_CANISTER.get())
                 .define('P', Items.IMAG_PHASE_PLATE.get()).define('I', IRON_INGOT)
                 .define('L', LEVER).define('G', GLASS)
@@ -74,7 +78,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
 
         shaped(RecipeCategory.MISC, Items.IMAG_PHASE_DOWSING_ROD.get())
                 .define('Q', COMPARATOR)
-                .define('L', LIGHTNING_ROD.weathering().unaffected())
+                .define('L', LIGHTNING_ROD)
                 .define('C', COMPASS)
                 .define('I', IRON_INGOT)
                 .pattern(" Q ")
@@ -180,7 +184,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
 
         shaped(RecipeCategory.REDSTONE, Items.SOLAR_GEN.get())
-                .define('G', STAINED_GLASS_PANE.gray())
+                .define('G', GRAY_STAINED_GLASS_PANE)
                 .define('I', Items.IMAG_PHASE_INGOT.get())
                 .define('D', DAYLIGHT_DETECTOR)
                 .define('P', Items.IMAG_PHASE_POLYMER.get())
@@ -199,7 +203,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
 
         shaped(RecipeCategory.MISC, Items.WIND_GEN_BASE_SCREEN.get())
-                .define('G', STAINED_GLASS_PANE.gray())
+                .define('G', GRAY_STAINED_GLASS_PANE)
                 .define('I', Items.IMAG_PHASE_INGOT.get())
                 .define('P', Items.IMAG_PHASE_POLYMER.get())
                 .define('R', REDSTONE)
@@ -248,17 +252,17 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
     }
 
-    private void buildLaboratoryRecipes() {
-        laboratoryWallPanel(Items.LABORATORY_LIGHT_WALL_PANEL.get(), DYE.white());
-        laboratoryWallPanel(Items.LABORATORY_GRAY_WALL_PANEL.get(), DYE.gray());
-        laboratoryWallPanel(Items.LABORATORY_DARK_WALL_PANEL.get(), DYE.black());
+    private void buildLaboratoryRecipes(RecipeOutput output) {
+        laboratoryWallPanel(output, Items.LABORATORY_LIGHT_WALL_PANEL.get(), WHITE_DYE);
+        laboratoryWallPanel(output, Items.LABORATORY_GRAY_WALL_PANEL.get(), GRAY_DYE);
+        laboratoryWallPanel(output, Items.LABORATORY_DARK_WALL_PANEL.get(), BLACK_DYE);
 
-        laboratoryGrate(Items.LABORATORY_LIGHT_GRATE.get(), DYE.white());
-        laboratoryGrate(Items.LABORATORY_GRAY_GRATE.get(), DYE.gray());
-        laboratoryGrate(Items.LABORATORY_DARK_GRATE.get(), DYE.black());
+        laboratoryGrate(output, Items.LABORATORY_LIGHT_GRATE.get(), WHITE_DYE);
+        laboratoryGrate(output, Items.LABORATORY_GRAY_GRATE.get(), GRAY_DYE);
+        laboratoryGrate(output, Items.LABORATORY_DARK_GRATE.get(), BLACK_DYE);
 
-        laboratoryBricks(Items.LABORATORY_LIGHT_BRICKS.get(), DYE.white());
-        laboratoryBricks(Items.LABORATORY_DARK_BRICKS.get(), DYE.black());
+        laboratoryBricks(output, Items.LABORATORY_LIGHT_BRICKS.get(), WHITE_DYE);
+        laboratoryBricks(output, Items.LABORATORY_DARK_BRICKS.get(), BLACK_DYE);
 
         shaped(RecipeCategory.REDSTONE, Items.LABORATORY_METAL_TRAPDOOR.get(), 2)
                 .define('P', Items.LABORATORY_GRAY_WALL_PANEL.get())
@@ -269,7 +273,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
     }
 
-    private void laboratoryWallPanel(Item panel, Item dye) {
+    private void laboratoryWallPanel(RecipeOutput output, Item panel, Item dye) {
         shaped(RecipeCategory.BUILDING_BLOCKS, panel, 4)
                 .define('S', SMOOTH_STONE)
                 .define('I', IRON_NUGGET)
@@ -281,7 +285,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
     }
 
-    private void laboratoryGrate(Item grate, Item dye) {
+    private void laboratoryGrate(RecipeOutput output, Item grate, Item dye) {
         shaped(RecipeCategory.BUILDING_BLOCKS, grate, 4)
                 .define('I', IRON_NUGGET)
                 .define('D', dye)
@@ -292,7 +296,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
     }
 
-    private void laboratoryBricks(Item bricks, Item dye) {
+    private void laboratoryBricks(RecipeOutput output, Item bricks, Item dye) {
         shaped(RecipeCategory.BUILDING_BLOCKS, bricks, 4)
                 .define('B', STONE_BRICKS)
                 .define('D', dye)

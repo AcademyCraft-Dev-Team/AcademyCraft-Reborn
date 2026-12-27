@@ -1,24 +1,25 @@
 package org.academy.addon;
 
-import com.google.common.reflect.TypeToken;
-import net.minecraft.client.entity.ClientAvatarEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
-import net.minecraft.client.renderer.entity.ThrownTridentRenderer;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.resources.model.EquipmentClientInfo;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.Avatar;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
-import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import org.academy.addon.client.darkmatter.DarkmatterClientState;
 import org.academy.addon.client.hud.ability.ControlledTargetsHud;
 import org.academy.addon.client.mentalout.*;
@@ -38,6 +39,7 @@ import org.academy.addon.registry.*;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.hud.HudLayout;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,9 +52,9 @@ public final class AcademyAddonClient {
     public AcademyAddonClient(IEventBus bus) {
         bus.addListener(AcademyAddonClient::registerRenderers);
         bus.addListener(AcademyAddonClient::addLayers);
-        bus.addListener(AcademyAddonClient::registerAvatarState);
-        bus.addListener(AcademyAddonClient::registerSpecialRenderer);
+        bus.addListener(DarkmatterBlockRenderer::registerBuffers);
         bus.addListener(AcademyAddonClient::registerExtensions);
+        bus.addListener(AcademyAddonClient::registerItemProperties);
         ClientAddonHooks.registerClientInit(AcademyAddonClient::init);
         ClientAddonHooks.registerWingFlightPoseOverride(avatar ->
                 avatar.getData(AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get())
@@ -120,27 +122,9 @@ public final class AcademyAddonClient {
 
     private static void addLayers(EntityRenderersEvent.AddLayers event) {
         for (var skin : event.getSkins()) {
-            var renderer = event.getPlayerRenderer(skin);
+            PlayerRenderer renderer = event.getSkin(skin);
             if (renderer != null) renderer.addLayer(new DarkmatterSixWingLayer(renderer));
         }
-    }
-
-    private static void registerAvatarState(RegisterRenderStateModifiersEvent event) {
-        event.registerAvatarEntityModifier(new AvatarRenderStateModifier() {
-            @Override
-            public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState state) {
-                var playback = PRESENTATION.playback(avatar.getId());
-                if (playback == null) playback = PRESENTATION.sample(avatar, 0.0f);
-                DarkmatterSixWingLayer.apply(avatar, state, DarkmatterSixWingLayer.sample(avatar, playback));
-            }
-        });
-        event.registerEntityModifier(
-                new TypeToken<ThrownTridentRenderer>() {},
-                (trident, state) -> state.setRenderData(
-                        DarkmatterTridentSpecialRenderer.PROJECTILE_CONTEXT_KEY,
-                        trident.getWeaponItem().is(AddonItems.DARKMATTER_TRIDENT.get())
-                )
-        );
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -155,14 +139,36 @@ public final class AcademyAddonClient {
         event.registerEntityRenderer(AddonEntityTypes.DARKMATTER_BEETLE.get(), DarkmatterBeetleRenderer::new);
     }
 
-    private static void registerSpecialRenderer(RegisterSpecialModelRendererEvent event) {
-        event.register(academy("darkmatter_trident"), DarkmatterTridentSpecialRenderer.Unbaked.MAP_CODEC);
+    private static void registerItemProperties(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            copyItemProperties(Items.BOW, AddonItems.DARKMATTER_BOW.get(), "pull", "pulling");
+            copyItemProperties(Items.CROSSBOW, AddonItems.DARKMATTER_CROSSBOW.get(), "pull", "pulling", "charged", "firework");
+            copyItemProperties(Items.TRIDENT, AddonItems.DARKMATTER_TRIDENT.get(), "throwing");
+        });
+    }
+
+    private static void copyItemProperties(Item source, Item destination, String... properties) {
+        var stack = new ItemStack(source);
+        for (var name : properties) {
+            var id = ResourceLocation.withDefaultNamespace(name);
+            var property = ItemProperties.getProperty(stack, id);
+            if (property != null) ItemProperties.register(destination, id, property);
+        }
     }
 
     private static void registerExtensions(RegisterClientExtensionsEvent event) {
         event.registerItem(new IClientItemExtensions() {
+            private @Nullable DarkmatterTridentSpecialRenderer renderer;
+
             @Override
-            public int getArmorLayerTintColor(ItemStack stack, EquipmentClientInfo.Layer layer,
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new DarkmatterTridentSpecialRenderer(Minecraft.getInstance());
+                return renderer;
+            }
+        }, AddonItems.DARKMATTER_TRIDENT.get());
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public int getArmorLayerTintColor(ItemStack stack, LivingEntity entity, ArmorMaterial.Layer layer,
                                              int layerIdx, int fallbackColor) {
                 return 0;
             }

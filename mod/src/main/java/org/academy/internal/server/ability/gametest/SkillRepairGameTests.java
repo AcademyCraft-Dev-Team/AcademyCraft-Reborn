@@ -1,23 +1,16 @@
 package org.academy.internal.server.ability.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -29,10 +22,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
@@ -59,22 +48,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class SkillRepairGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("skill_repair_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(SkillRepairGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of("mining_held", "mining_program", "teleport_air", "container_full", "container_collect", "block_normals")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario));
             event.registerTest(AcademyCraft.academy("skill_repair_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), scenario.equals("mining_program") ? 1220 : 80, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), scenario.equals("mining_program") ? 1220 : 80, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -85,9 +71,9 @@ public final class SkillRepairGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         var pending = false;
         try {
@@ -99,7 +85,7 @@ public final class SkillRepairGameTests {
             var mining = Skills.MINING_BEAM.get();
             system.setPlayerSkillProficiency(player.getUUID(), mining, 3000);
             var origin = helper.absoluteVec(new Vec3(2.5, 3.5, 5.5));
-            player.snapTo(origin.x, origin.y, origin.z, -90, 0);
+            player.moveTo(origin.x, origin.y, origin.z, -90, 0);
             if (scenario.startsWith("container_")) {
                 verifyContainer(helper, player, scenario.equals("container_full"));
             } else if (scenario.equals("block_normals")) {
@@ -123,7 +109,7 @@ public final class SkillRepairGameTests {
                 if (scenario.equals("mining_program")) {
                     var runtime = new ServerMeltdownerProgramRuntime(player);
                     var action = runtime.fireMiningBeam(
-                            new ProgramWorldPosition(level.dimension().identifier(), origin.x, origin.y, origin.z),
+                            new ProgramWorldPosition(level.dimension().location(), origin.x, origin.y, origin.z),
                             new ProgramDirection(1, 0, 0), null, null, 1.0f);
                     action.validate();
                     action.apply();
@@ -187,7 +173,7 @@ public final class SkillRepairGameTests {
         }
         var runtime = new ServerTeleportProgramRuntime(player);
         var position = new ProgramBlockPosition(
-                level.dimension().identifier(), pos.getX(), pos.getY(), pos.getZ());
+                level.dimension().location(), pos.getX(), pos.getY(), pos.getZ());
         var action = runtime.teleportBlockOrItem(position, 0,
                 TeleportProgramNodeCatalog.BlockItemTeleportMode.COLLECT);
         if (full) {
@@ -255,12 +241,12 @@ public final class SkillRepairGameTests {
                 var center = Vec3.atCenterOf(pos).add(face.getStepX() * 2, face.getStepY() * 2, face.getStepZ() * 2);
                 var normal = runtime.raycastBlockNormal(
                         new ProgramWorldPosition(
-                                level.dimension().identifier(), center.x, center.y, center.z),
+                                level.dimension().location(), center.x, center.y, center.z),
                         new ProgramDirection(-face.getStepX(), -face.getStepY(), -face.getStepZ()), 4);
                 helper.assertTrue(normal.equals(Optional.of(new ProgramDirection(
                         face.getStepX(), face.getStepY(), face.getStepZ()))), runtime.getClass().getSimpleName() + " normal " + face);
             }
-            player.snapTo(pos.getX() - 2.0, pos.getY() + 0.5 - player.getEyeHeight(), pos.getZ() + 0.5, -90, 0);
+            player.moveTo(pos.getX() - 2.0, pos.getY() + 0.5 - player.getEyeHeight(), pos.getZ() + 0.5, -90, 0);
             player.setYHeadRot(-90);
             var normal = runtime.blockNormalFromView(player, 4);
             helper.assertTrue(normal.equals(Optional.of(new ProgramDirection(-1, 0, 0))),
@@ -268,14 +254,10 @@ public final class SkillRepairGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -285,14 +267,5 @@ public final class SkillRepairGameTests {
             verify(helper, scenario);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Skill repair regression");
-        }
     }
 }

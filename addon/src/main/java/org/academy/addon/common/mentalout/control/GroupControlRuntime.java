@@ -3,7 +3,7 @@ package org.academy.addon.common.mentalout.control;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,12 +18,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
+
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -39,7 +39,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
@@ -56,7 +56,7 @@ import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.WORLD_ACTIONS;
 
 public final class GroupControlRuntime {
-    public static final Identifier PROJECTED_WORK = AcademyCraft.academy("precision_projected_work");
+    public static final ResourceLocation PROJECTED_WORK = AcademyCraft.academy("precision_projected_work");
     private static final int PATH_GRACE_TICKS = 40;
     private static final int PATH_STALL_TICKS = 200;
     private static final int FARM_RESCAN_TICKS = 20;
@@ -64,11 +64,11 @@ public final class GroupControlRuntime {
     private static final Map<TaskKey, DefaultTask> TASKS = new HashMap<>();
     private static final FairWorkQueue<DefaultTask> READY = new FairWorkQueue<>();
     private static final Map<UUID, DefaultTask> SCOPES = new HashMap<>();
-    private record WorkGroupKey(UUID controller, Identifier source, String orderId) {}
+    private record WorkGroupKey(UUID controller, ResourceLocation source, String orderId) {}
     private static final Map<WorkGroupKey, SharedWorkPlan> WORK_GROUPS = new HashMap<>();
     private record OrderKey(UUID owner, UUID order) {}
     private static final SequencedMap<OrderKey, GroupControlTaskEvent.Status> RECENT_ORDERS = new LinkedHashMap<>();
-    private static final Map<Identifier, Map<Long, Set<SharedWorkPlan>>> WORK_CHUNKS = new HashMap<>();
+    private static final Map<ResourceLocation, Map<Long, Set<SharedWorkPlan>>> WORK_CHUNKS = new HashMap<>();
     private static final class ReturnCursor { int slot, visited; }
     private static final Map<String, ReturnCursor> RETURNS = new HashMap<>();
     private static boolean defaultRegistered;
@@ -80,7 +80,7 @@ public final class GroupControlRuntime {
     public static int activeTasks() { return TASKS.size(); }
 
     public static void blockChanged(ServerLevel level, BlockPos pos) {
-        var chunks = WORK_CHUNKS.get(level.dimension().identifier());
+        var chunks = WORK_CHUNKS.get(level.dimension().location());
         if (chunks == null) return;
         try (var ignored = WorkScheduling.budget(level).measure()) {
             changed(chunks, pos);
@@ -97,7 +97,7 @@ public final class GroupControlRuntime {
     private static long chunkKey(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 
     public static synchronized void registerAdapter(
-            Identifier id,
+            ResourceLocation id,
             int priority,
             GroupControlAdapter adapter
     ) {
@@ -149,7 +149,7 @@ public final class GroupControlRuntime {
         return new GroupControlResult(applied, unsupported, failed, handles);
     }
 
-    public static synchronized void cancelByControllerAndSource(UUID controllerId, Identifier source) {
+    public static synchronized void cancelByControllerAndSource(UUID controllerId, ResourceLocation source) {
         for (var task : List.copyOf(TASKS.values())) {
             if (task.controllerId.equals(controllerId) && task.source.equals(source)) task.close();
         }
@@ -174,7 +174,7 @@ public final class GroupControlRuntime {
 
     public static synchronized void cancelSubjects(
             UUID controllerId,
-            Identifier source,
+            ResourceLocation source,
             Set<UUID> subjectIds
     ) {
         if (subjectIds == null || subjectIds.isEmpty()) return;
@@ -317,7 +317,7 @@ public final class GroupControlRuntime {
         var cursor = RETURNS.computeIfAbsent(entry.key(), ignored -> new ReturnCursor());
         var remainder = cargo.getFirst();
         var inventory = controller.getInventory();
-        int count = inventory.getNonEquipmentItems().size();
+        int count = inventory.items.size();
         try {
             var result = WorkInventoryTransfer.insert(inventory, remainder, cursor.slot, 16, budget, count);
             cursor.slot = result.nextSlot();
@@ -464,7 +464,7 @@ public final class GroupControlRuntime {
     private static final class DefaultTask implements GroupControlHandle {
         private final TaskKey key;
         private final UUID controllerId;
-        private final Identifier source;
+        private final ResourceLocation source;
         private final LivingEntity subject;
         private final GroupControlCommand command;
         private final @Nullable WorkSettings settings;
@@ -637,7 +637,7 @@ public final class GroupControlRuntime {
             }
             var region = command instanceof GroupControlCommand.GatherResources(var gather)
                     ? gather : ((GroupControlCommand.Farm) command).region();
-            if (!region.dimension().equals(subject.level().dimension().identifier())) {
+            if (!region.dimension().equals(subject.level().dimension().location())) {
                 finish(GroupControlTaskEvent.Status.PATH_FAILED);
                 return;
             }
@@ -787,7 +787,7 @@ public final class GroupControlRuntime {
                 return resolve(destination, controller);
             }
             if (resolvedMovePoint != null) return resolvedMovePoint;
-            if (!dimension.equals(subject.level().dimension().identifier())) return null;
+            if (!dimension.equals(subject.level().dimension().location())) return null;
             if (moveSearch == null) moveSearch = GroupControlNavigation.positionSearch(subject, value);
             var result = moveSearch.poll();
             if (result.status() == GroupControlNavigation.Status.DEFERRED) throw DeferredWork.INSTANCE;
@@ -856,7 +856,7 @@ public final class GroupControlRuntime {
                 return;
             }
             miningProgressTicks++;
-            if (miningProgressTicks % 5 == 1) subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            if (miningProgressTicks % 5 == 1) subject.swing(InteractionHand.MAIN_HAND, true);
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
             if (canBreak(controller, level, currentBlock)) {
@@ -951,7 +951,7 @@ public final class GroupControlRuntime {
             closeMovement();
             workStatus = inReach ? "working" : "remote";
             miningProgressTicks++;
-            if (miningProgressTicks % 5 == 1) subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            if (miningProgressTicks % 5 == 1) subject.swing(InteractionHand.MAIN_HAND, true);
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
             if (!canBreak(controller, level, currentBlock)) { blockMiningTarget(plan, "permission", 100); return; }
@@ -1154,10 +1154,10 @@ public final class GroupControlRuntime {
 
         private @Nullable Vec3 resolve(ControlDestination destination, ServerPlayer controller) {
             if (destination instanceof ControlDestination.Position(var dimension, var value)) {
-                return dimension.equals(subject.level().dimension().identifier()) ? value : null;
+                return dimension.equals(subject.level().dimension().location()) ? value : null;
             }
             if (destination instanceof ControlDestination.Entity(var uuid)) {
-                var entity = controller.level().getEntity(uuid);
+                var entity = controller.serverLevel().getEntity(uuid);
                 return entity == null ? null : entity.position();
             }
             return null;
@@ -1220,7 +1220,7 @@ public final class GroupControlRuntime {
             if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)
                     || settings != null && (!settings.harvest() || !settings.matches(state))
                     || !canBreak(controller, level, pos)) return;
-            subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            subject.swing(InteractionHand.MAIN_HAND, true);
             WORLD_ACTIONS.harvestBlock(level, pos, controller, subject, subject.getMainHandItem(), drops -> {
                 if (settings == null) level.setBlock(pos, crop.getStateForAge(0), Block.UPDATE_ALL);
                 else if (settings.replant()) {
@@ -1242,7 +1242,7 @@ public final class GroupControlRuntime {
             if (!COMBAT.canDestroyBlocks(controller)
                     || !level.hasChunkAt(pos)
                     || !level.getWorldBorder().isWithinBounds(pos)
-                    || pos.getY() < level.getMinY() || pos.getY() >= level.getMaxY()
+                    || pos.getY() < level.getMinBuildHeight() || pos.getY() >= level.getMaxBuildHeight()
                     || !level.mayInteract(controller, pos)) return false;
             var state = level.getBlockState(pos);
             if (state.isAir() || state.getDestroySpeed(level, pos) < 0.0f
@@ -1250,7 +1250,7 @@ public final class GroupControlRuntime {
                     level, pos, controller.gameMode.getGameModeForPlayer())
                     || state.getBlock() instanceof GameMasterBlock
                     && !controller.canUseGameMasterBlocks()) return false;
-            var event = new BreakBlockEvent(level, pos.immutable(), state, controller);
+            var event = new BreakEvent(level, pos.immutable(), state, controller);
             NeoForge.EVENT_BUS.post(event);
             return !event.isCanceled();
         }
@@ -1285,7 +1285,7 @@ public final class GroupControlRuntime {
             var remainder = stack;
             var inventory = controller.getInventory();
             for (int pass = 0; pass < 2 && !remainder.isEmpty(); pass++) {
-                for (int slot = 0; slot < inventory.getNonEquipmentItems().size() && !remainder.isEmpty(); slot++) {
+                for (int slot = 0; slot < inventory.items.size() && !remainder.isEmpty(); slot++) {
                     var existing = inventory.getItem(slot);
                     if (pass == 0 && (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, remainder))) continue;
                     if (pass == 1 && !existing.isEmpty()) continue;
@@ -1503,7 +1503,7 @@ public final class GroupControlRuntime {
             }
             closeMovement();
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
-            subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            subject.swing(InteractionHand.MAIN_HAND, true);
             switch (settings.mode()) {
                 case SHEARING -> {
                     var shearable = (IShearable) target;
@@ -1576,7 +1576,7 @@ public final class GroupControlRuntime {
                 if (!state.canSurvive(level, pos)) continue;
                 if (level.setBlock(pos, state, Block.UPDATE_ALL)) {
                     stack.shrink(1);
-                    subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+                    subject.swing(InteractionHand.MAIN_HAND, true);
                 }
                 bufferedDrops.removeIf(ItemStack::isEmpty);
                 return;
@@ -1786,10 +1786,10 @@ public final class GroupControlRuntime {
         }
     }
 
-    private record TaskKey(UUID controllerId, Identifier source, UUID subjectId) {
+    private record TaskKey(UUID controllerId, ResourceLocation source, UUID subjectId) {
     }
 
-    private record AdapterEntry(Identifier id, int priority, GroupControlAdapter adapter) {
+    private record AdapterEntry(ResourceLocation id, int priority, GroupControlAdapter adapter) {
     }
 
     private static final class SharedWorkPlan {
@@ -1906,7 +1906,7 @@ public final class GroupControlRuntime {
         }
 
         private boolean validEntity(Entity entity) {
-            return !entity.isRemoved() && entity.isAlive() && entity.level().dimension().identifier().equals(region.dimension())
+            return !entity.isRemoved() && entity.isAlive() && entity.level().dimension().location().equals(region.dimension())
                     && entity.getX() >= region.minimum().getX() && entity.getX() < region.maximum().getX() + 1.0
                     && entity.getY() >= region.minimum().getY() && entity.getY() < region.maximum().getY() + 1.0
                     && entity.getZ() >= region.minimum().getZ() && entity.getZ() < region.maximum().getZ() + 1.0;

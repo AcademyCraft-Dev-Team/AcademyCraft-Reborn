@@ -89,7 +89,7 @@ public final class AbilityDamageService {
         var health = target.getHealth();
         var absorption = target.getAbsorptionAmount();
         var applied = DamageComposition.withMaximumHealthPart(target, source,
-                request.maximumHealthPart(), () -> target.hurtServer(level, source, request.amount()));
+                request.maximumHealthPart(), () -> target.hurt(source, request.amount()));
         return new Result(applied, Math.max(0, health - target.getHealth()), Math.max(0, absorption - target.getAbsorptionAmount()));
     }
 
@@ -98,15 +98,15 @@ public final class AbilityDamageService {
         Objects.requireNonNull(target);
         Objects.requireNonNull(skill);
         Objects.requireNonNull(request);
-        if (!controller.level().getServer().isSameThread()) {
+        if (!controller.serverLevel().getServer().isSameThread()) {
             throw new IllegalStateException("Ability damage requires the server thread");
         }
-        if (controller.level() != target.level()) return new Result(false, 0, 0);
+        if (controller.serverLevel() != target.level()) return new Result(false, 0, 0);
         var type = request.damageType() != null ? request.damageType()
                 : request.damageProfile() != null ? AbilityDamageProfile.require(request.damageProfile()).damageType()
                 : SkillDamageTypeResolver.resolve(skill);
         if (type == null) type = DamageTypes.PLAYER_ATTACK;
-        controller.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type);
+        controller.serverLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type);
         var health = target.getHealth();
         var absorption = target.getAbsorptionAmount();
         var applied = SkillDamageUtil.apply(

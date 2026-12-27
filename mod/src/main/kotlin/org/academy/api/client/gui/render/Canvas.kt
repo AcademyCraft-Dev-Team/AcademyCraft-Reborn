@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.render
 
+import org.joml.Quaternionf
 import com.mojang.blaze3d.vertex.PoseStack
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
@@ -164,15 +165,15 @@ class Canvas {
 
     inner class PoseStack2D {
         fun translate(x: Float, y: Float) {
-            last().translate(x, y, 0f)
+            pose.translate(x, y, 0f)
         }
 
         fun scale(x: Float, y: Float) {
-            last().scale(x, y, 1f)
+            pose.scale(x, y, 1f)
         }
 
         fun mulPose(by: Quaternionfc) {
-            last().rotate(by)
+            pose.mulPose(Quaternionf(by))
         }
 
         fun pushPose() {

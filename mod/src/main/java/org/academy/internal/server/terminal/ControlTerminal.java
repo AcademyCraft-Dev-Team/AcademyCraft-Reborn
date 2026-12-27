@@ -4,7 +4,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +14,7 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -50,9 +50,9 @@ public final class ControlTerminal {
     static final int NORMAL_RATE = 100;
     static final int MAX_RATE = (int) (TemporalScale.DEFAULT_MAX_SCALE * NORMAL_RATE);
     private static final double RANGE = 48;
-    private static final Identifier STUPOR = AcademyCraft.academy("control_terminal_stupor");
-    private static final Identifier IMPRESSION = AcademyCraft.academy("control_terminal_impression");
-    private static final Identifier HOSTILITY = AcademyCraft.academy("control_terminal_hostility");
+    private static final ResourceLocation STUPOR = AcademyCraft.academy("control_terminal_stupor");
+    private static final ResourceLocation IMPRESSION = AcademyCraft.academy("control_terminal_impression");
+    private static final ResourceLocation HOSTILITY = AcademyCraft.academy("control_terminal_hostility");
     private static final Set<TemporalChannel> ENTITY_CHANNELS =
             Set.of(TemporalChannel.ENTITY, TemporalChannel.ACADEMY_SCHEDULER, TemporalChannel.CLIENT_VISUAL);
     private static final Map<MinecraftServer, RuntimeState> SERVERS = new IdentityHashMap<>();
@@ -68,12 +68,12 @@ public final class ControlTerminal {
     }
 
     private static boolean hasPermission(ServerPlayer player) {
-        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
+        return player.createCommandSourceStack().hasPermission(Commands.LEVEL_GAMEMASTERS);
     }
 
-    public static boolean bypassesMentalProtection(ServerPlayer actor, Identifier source) {
+    public static boolean bypassesMentalProtection(ServerPlayer actor, ResourceLocation source) {
         if (!STUPOR.equals(source) && !IMPRESSION.equals(source) && !HOSTILITY.equals(source)) return false;
-        var state = SERVERS.get(actor.level().getServer());
+        var state = SERVERS.get(actor.serverLevel().getServer());
         var setting = state == null ? null : state.players.get(actor.getUUID());
         return setting != null && setting.bypassProtection && hasPermission(actor);
     }
@@ -83,7 +83,7 @@ public final class ControlTerminal {
             message(player, "permission");
             return;
         }
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         var state = SERVERS.computeIfAbsent(server, RuntimeState::new);
         var setting = state.players.computeIfAbsent(player.getUUID(), id -> new Settings());
         switch (packet.action()) {
@@ -111,9 +111,9 @@ public final class ControlTerminal {
             }
             case RESET -> {
                 if (setting.mode == Mode.DIMENSION_TIME) {
-                    state.setDimension(player.level().dimension().identifier(), NORMAL_RATE);
+                    state.setDimension(player.serverLevel().dimension().location(), NORMAL_RATE);
                     send(player, setting, state, false);
-                    message(player, "rate", player.level().dimension().identifier().toString(), formatRate(NORMAL_RATE));
+                    message(player, "rate", player.serverLevel().dimension().location().toString(), formatRate(NORMAL_RATE));
                 }
             }
             case REMOVE -> {
@@ -139,7 +139,7 @@ public final class ControlTerminal {
 
     public static void handle(ServerPlayer player, RewindRequest packet) {
         if (!canUse(player)) return;
-        var state = SERVERS.get(player.level().getServer());
+        var state = SERVERS.get(player.serverLevel().getServer());
         var setting = state == null ? null : state.players.get(player.getUUID());
         if (setting != null && setting.mode == Mode.REWIND) setting.rewind.handle(player, packet);
     }
@@ -150,7 +150,7 @@ public final class ControlTerminal {
             return;
         }
         if (setting.mode == Mode.DIMENSION_TIME) {
-            var dimension = player.level().dimension().identifier();
+            var dimension = player.serverLevel().dimension().location();
             int rate = adjustedRate(state.data.rate(dimension), setting.dimensionStep, left);
             state.setDimension(dimension, rate);
             message(player, "rate", dimension.toString(), formatRate(rate));
@@ -205,7 +205,7 @@ public final class ControlTerminal {
     }
 
     private static void control(ServerPlayer actor, LivingEntity subject, Settings setting, ControlTerminalData data) {
-        var server = actor.level().getServer();
+        var server = actor.serverLevel().getServer();
         switch (setting.ai) {
             case STUPOR -> reportControl(actor, subject, apply(actor, subject, STUPOR, new ControlDirective.FreezeAi()));
             case IMPRESSION -> reportControl(actor, subject,
@@ -229,14 +229,14 @@ public final class ControlTerminal {
                     message(actor, "first", subject.getDisplayName());
                     return;
                 }
-                var first = actor.level().getEntity(setting.first);
+                var first = actor.serverLevel().getEntity(setting.first);
                 setting.first = null;
                 if (!(first instanceof LivingEntity a) || !a.isAlive() || a == subject) {
                     message(actor, "missing");
                     return;
                 }
-                var left = group(actor.level(), a, setting.group, data);
-                var right = group(actor.level(), subject, setting.group, data);
+                var left = group(actor.serverLevel(), a, setting.group, data);
+                var right = group(actor.serverLevel(), subject, setting.group, data);
                 if (left.contains(subject) || right.contains(a)) {
                     message(actor, "same_faction");
                     return;
@@ -248,7 +248,7 @@ public final class ControlTerminal {
         }
     }
 
-    private static boolean apply(ServerPlayer actor, LivingEntity subject, Identifier source, ControlDirective directive) {
+    private static boolean apply(ServerPlayer actor, LivingEntity subject, ResourceLocation source, ControlDirective directive) {
         try {
             return MentalControlApi.apply(ControlRequest.permanent(actor, subject, source, Integer.MAX_VALUE, directive))
                     .isEffective();
@@ -299,7 +299,7 @@ public final class ControlTerminal {
         try {
             boolean reflected = target instanceof ServerPlayer player && VectorReflection.Server.isActive(player)
                     || target instanceof LivingEntity living && ActorVectorReflection.active(living);
-            attemptStage(target, () -> target.kill(level));
+            attemptStage(target, () -> target.kill());
             if (target instanceof LivingEntity living) {
                 attemptStage(target, () -> EntityControlApi.forceSetTrueHealth(living, 0));
                 if (reflected && target instanceof ImagineBreakerHealthAccess access) {
@@ -350,14 +350,14 @@ public final class ControlTerminal {
     }
 
     private static void teleport(ServerPlayer actor, Request request) {
-        var server = actor.level().getServer();
+        var server = actor.serverLevel().getServer();
         if (request.action() == Action.FOLLOW) {
             var destination = findTeleportTarget(server, request.target());
             if (destination == null) message(actor, "missing");
             else teleport(actor, actor, (ServerLevel) destination.level(), destination.position());
             return;
         }
-        var id = Identifier.tryParse(request.dimension());
+        var id = ResourceLocation.tryParse(request.dimension());
         var level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         var position = new Vec3(request.x(), request.y(), request.z());
         if (level == null || !validPosition(level, position)) {
@@ -377,14 +377,14 @@ public final class ControlTerminal {
     }
 
     private static void teleport(ServerPlayer actor, Entity entity, ServerLevel level, Vec3 pos) {
-        var moved = entity.teleport(new TeleportTransition(level, pos, Vec3.ZERO, entity.getYRot(),
-                entity.getXRot(), Set.of(), TeleportTransition.PLACE_PORTAL_TICKET));
+        var moved = entity.changeDimension(new DimensionTransition(level, pos, Vec3.ZERO, entity.getYRot(),
+                entity.getXRot(),  DimensionTransition.PLACE_PORTAL_TICKET));
         if (moved == null) message(actor, "teleport_failed");
-        else message(actor, "teleported", moved.getDisplayName(), level.dimension().identifier().toString());
+        else message(actor, "teleported", moved.getDisplayName(), level.dimension().location().toString());
     }
 
     static @Nullable IndexedTarget aimed(ServerPlayer player, boolean includeInactive) {
-        var level = player.level();
+        var level = player.serverLevel();
         var start = player.getEyePosition();
         var end = level.clip(new ClipContext(start, start.add(player.getLookAngle().scale(RANGE)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
@@ -456,13 +456,13 @@ public final class ControlTerminal {
     }
 
     private static void message(ServerPlayer player, String key, Object... arguments) {
-        player.sendOverlayMessage(Component.translatable("message.academy.control_terminal." + key, arguments));
+        player.displayClientMessage(Component.translatable("message.academy.control_terminal." + key, arguments), true);
     }
 
     private static void send(ServerPlayer player, Settings setting, RuntimeState state, boolean open) {
-        var server = player.level().getServer();
-        var dimensions = server.levelKeys().stream().map(ResourceKey::identifier).sorted().toList();
-        var dimension = player.level().dimension().identifier();
+        var server = player.serverLevel().getServer();
+        var dimensions = server.levelKeys().stream().map(ResourceKey::location).sorted().toList();
+        var dimension = player.serverLevel().dimension().location();
         PacketDistributor.sendToPlayer(player, new State(setting.mode, setting.ai, setting.dimensionStep,
                 setting.entityStep, setting.drops, setting.group, setting.bypassProtection, setting.faction, state.data.factions(),
                 dimensions, dimension, scale(state.data.rate(dimension)), player.getX(), player.getY(), player.getZ(), open));
@@ -477,7 +477,7 @@ public final class ControlTerminal {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            var state = SERVERS.get(player.level().getServer());
+            var state = SERVERS.get(player.serverLevel().getServer());
             if (state != null) state.players.remove(player.getUUID());
         }
     }
@@ -509,7 +509,7 @@ public final class ControlTerminal {
         private final ControlTerminalData data;
         private final Map<UUID, Settings> players = new HashMap<>();
         private final Map<UUID, RateLease> entityRates = new HashMap<>();
-        private final Map<Identifier, TemporalFieldLease> dimensionRates = new LinkedHashMap<>();
+        private final Map<ResourceLocation, TemporalFieldLease> dimensionRates = new LinkedHashMap<>();
 
         private RuntimeState(MinecraftServer server) {
             this.server = server;
@@ -517,12 +517,12 @@ public final class ControlTerminal {
             data.rates().forEach(this::replaceDimensionField);
         }
 
-        private void setDimension(Identifier id, int rate) {
+        private void setDimension(ResourceLocation id, int rate) {
             replaceDimensionField(id, rate);
             data.setRate(id, rate);
         }
 
-        private void replaceDimensionField(Identifier id, int rate) {
+        private void replaceDimensionField(ResourceLocation id, int rate) {
             var previous = dimensionRates.remove(id);
             if (previous != null) previous.close();
             if (rate == NORMAL_RATE) return;

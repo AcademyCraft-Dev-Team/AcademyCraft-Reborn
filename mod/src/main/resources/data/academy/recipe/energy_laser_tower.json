@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "C": "academy:imag_phase_circuit",
-    "G": "minecraft:glass",
-    "I": "academy:imag_phase_ingot",
-    "N": "academy:wireless_node"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "I": {
+      "item": "academy:imag_phase_ingot"
+    },
+    "N": {
+      "item": "academy:wireless_node"
+    }
   },
   "pattern": [
     "GAG",

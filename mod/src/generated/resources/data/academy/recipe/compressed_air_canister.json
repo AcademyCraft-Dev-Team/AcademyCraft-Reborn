@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "G": "minecraft:glass",
-    "I": "minecraft:iron_ingot",
-    "L": "minecraft:lever",
-    "P": "academy:imag_phase_plate"
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "minecraft:lever"
+    },
+    "P": {
+      "item": "academy:imag_phase_plate"
+    }
   },
   "pattern": [
     " L ",

@@ -1,9 +1,9 @@
 package org.academy.internal.client.ability.teleport;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.gui.screen.ChunkLeapLoadingScreen;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
@@ -13,7 +13,7 @@ public final class ChunkLeapTransition {
     private static final long ENTER_MS = 95;
     private static final long EXIT_MS = 155;
     private static final long MAX_HOLD_MS = 3500;
-    private static @Nullable Identifier destination;
+    private static @Nullable ResourceLocation destination;
     private static boolean awaitingRespawn;
     private static boolean awaitingTerrain;
     private static long startedAt;
@@ -33,7 +33,7 @@ public final class ChunkLeapTransition {
         var client = Minecraft.getInstance();
         clear();
         if (client.level == null || client.player == null) return;
-        boolean crossing = !client.level.dimension().identifier().equals(packet.destination());
+        boolean crossing = !client.level.dimension().location().equals(packet.destination());
         if (crossing && !ChunkLeapClientConfig.seamlessTransition()) return;
         if (!ChunkLeapBlur.capture()) return;
         destination = packet.destination();
@@ -46,7 +46,7 @@ public final class ChunkLeapTransition {
     public static boolean consume(@Nullable ResourceKey<Level> to, @Nullable ResourceKey<Level> from) {
         if (!awaitingRespawn) return false;
         awaitingRespawn = false;
-        if (to != null && from != null && !to.equals(from) && to.identifier().equals(destination)
+        if (to != null && from != null && !to.equals(from) && to.location().equals(destination)
                 && withinWindow(startedAt, Util.getMillis(), MAX_HOLD_MS)) return true;
         clear();
         return false;
@@ -65,8 +65,8 @@ public final class ChunkLeapTransition {
             clear();
             return;
         }
-        boolean ready = !awaitingRespawn && !awaitingTerrain && target.equals(client.level.dimension().identifier())
-                && !(client.gui.screen() instanceof ChunkLeapLoadingScreen)
+        boolean ready = !awaitingRespawn && !awaitingTerrain && target.equals(client.level.dimension().location())
+                && !(client.screen instanceof ChunkLeapLoadingScreen)
                 && client.level.hasChunkAt(client.player.blockPosition());
         if (revealAt == Long.MIN_VALUE && (ready || now - startedAt >= MAX_HOLD_MS)) {
             revealAt = Math.max(now, startedAt + ENTER_MS);

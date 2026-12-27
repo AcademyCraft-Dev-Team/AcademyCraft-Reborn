@@ -1,9 +1,9 @@
 package org.academy.internal.client.gui
 
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
-import net.minecraft.util.Util
+import net.minecraft.Util
 import org.academy.api.client.gui.chrome.SkillChromeDraw
 import org.academy.api.client.gui.chrome.SkillGuiTokens
 
@@ -16,7 +16,7 @@ class OperationGuideOverlay {
     }
 
     fun render(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         font: Font,
         mouseX: Int,
         mouseY: Int,
@@ -36,20 +36,20 @@ class OperationGuideOverlay {
         val textRows = minOf(lines.size, capacity)
         val height = textRows * lineHeight + PADDING * 2
         val x = (right - width).coerceIn(MARGIN, graphics.guiWidth() - MARGIN - width)
-        graphics.nextStratum()
+        graphics.flush()
         SkillChromeDraw.drawTerminalFrame(graphics, x, below, width, height, bgColor = SkillGuiTokens.SURFACE_POPUP)
         for (index in 0 until textRows) {
             val y = below + PADDING + index * lineHeight
             if (index == textRows - 1 && textRows < lines.size) {
-                graphics.text(font, Component.literal("…"), x + PADDING, y, WHITE, false)
+                graphics.drawString(font, Component.literal("…"), x + PADDING, y, WHITE, false)
             } else {
-                graphics.text(font, lines[index], x + PADDING, y, WHITE, false)
+                graphics.drawString(font, lines[index], x + PADDING, y, WHITE, false)
             }
         }
     }
 
     fun renderReference(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         font: Font,
         mouseX: Int,
         mouseY: Int,
@@ -61,7 +61,7 @@ class OperationGuideOverlay {
         val right = minOf(panelRight, graphics.guiWidth()) - MARGIN
         val left = right - referenceWidth(font) + MARGIN
         val hovered = mouseX in left until right && mouseY in labelY - 2 until labelY + 12
-        graphics.text(font, QUESTION, left + PADDING, labelY, if (hovered || referenceOpen) WHITE else DIM, false)
+        graphics.drawString(font, QUESTION, left + PADDING, labelY, if (hovered || referenceOpen) WHITE else DIM, false)
         if (!hovered) reset()
         val now = Util.getMillis()
         val first = if (hovered) enteredAt ?: now.also { enteredAt = it } else now
@@ -80,19 +80,19 @@ class OperationGuideOverlay {
         val scale = minOf(1f, availableHeight.toFloat() / (rows * lineStride))
         val height = kotlin.math.ceil(rows * lineStride * scale).toInt() + PADDING * 2
         val x = (right - width).coerceIn(MARGIN, graphics.guiWidth() - MARGIN - width)
-        graphics.nextStratum()
+        graphics.flush()
         SkillChromeDraw.drawTerminalFrame(graphics, x, top, width, height, bgColor = SkillGuiTokens.SURFACE_POPUP)
         val divider = x + PADDING + columnWidth + PADDING / 2
         graphics.fill(divider, top + PADDING, divider + 1, top + height - PADDING, 0x40FFFFFF)
         val pose = graphics.pose()
         for ((index, lines) in columns.withIndex()) {
-            pose.pushMatrix()
-            pose.translate((x + PADDING + index * (columnWidth + PADDING)).toFloat(), (top + PADDING).toFloat())
-            pose.scale(scale, scale)
+            pose.pushPose()
+            pose.translate((x + PADDING + index * (columnWidth + PADDING)).toFloat(), (top + PADDING).toFloat(), 0f)
+            pose.scale(scale, scale, 1f)
             for ((row, line) in lines.withIndex()) {
-                graphics.text(font, line, 0, row * lineStride, if (row == 0) WHITE else DIM, false)
+                graphics.drawString(font, line, 0, row * lineStride, if (row == 0) WHITE else DIM, false)
             }
-            pose.popMatrix()
+            pose.popPose()
         }
     }
 
@@ -113,13 +113,13 @@ class OperationGuideOverlay {
     }
 
     private fun hoveredRight(
-        graphics: GuiGraphicsExtractor, font: Font, mouseX: Int, mouseY: Int, panelRight: Int, labelY: Int
+        graphics: GuiGraphics, font: Font, mouseX: Int, mouseY: Int, panelRight: Int, labelY: Int
     ): Int? {
         val label = label(graphics.guiWidth())
         val right = minOf(panelRight, graphics.guiWidth()) - MARGIN
         val left = right - font.width(label) - PADDING * 2
         val hovered = mouseX in left until right && mouseY in labelY - 2 until labelY + 12
-        graphics.text(font, label, left + PADDING, labelY, if (hovered) WHITE else DIM, false)
+        graphics.drawString(font, label, left + PADDING, labelY, if (hovered) WHITE else DIM, false)
         if (!hovered) {
             reset()
             return null

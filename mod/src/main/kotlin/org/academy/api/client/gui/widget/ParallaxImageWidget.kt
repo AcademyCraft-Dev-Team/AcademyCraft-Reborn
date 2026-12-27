@@ -1,13 +1,13 @@
 package org.academy.api.client.gui.widget
 
 import net.minecraft.client.Minecraft
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 
-open class ParallaxImageWidget(texture: Identifier) : ImageWidget(IdentifierTextureSource(texture)) {
+open class ParallaxImageWidget(texture: ResourceLocation) : ImageWidget(IdentifierTextureSource(texture)) {
     private var parallaxFactorX: Float = 0.5f
     private var parallaxFactorY: Float = 0.5f
 
@@ -32,8 +32,8 @@ open class ParallaxImageWidget(texture: Identifier) : ImageWidget(IdentifierText
         val motionY: Float
         val mh = mc.mouseHandler
         val w = mc.window
-        val mouseX = mh.getScaledXPos(w)
-        val mouseY = mh.getScaledYPos(w)
+        val mouseX = mh.xpos() * w.guiScaledWidth / w.screenWidth
+        val mouseY = mh.ypos() * w.guiScaledHeight / w.screenHeight
 
         val deviationX = ((mouseX - anchorX) / anchorX).toFloat()
         val deviationY = ((mouseY - anchorY) / anchorY).toFloat()

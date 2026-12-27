@@ -1,31 +1,19 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -42,22 +30,20 @@ import java.util.UUID;
 /**
  * Live server motion regression: packet aggregation must preserve every former directional push.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class WingFlightNetworkGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("wing_network_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(WingFlightNetworkGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("wing_network"), new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("wing_network"));
         event.registerTest(AcademyCraft.academy("wing_network_motion"), new Instance(GameTestData.of(environment,
-                Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16), "motion"));
+                ResourceLocation.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16), "motion"));
         event.registerTest(AcademyCraft.academy("wing_maintenance_exchange"), new Instance(GameTestData.of(environment,
-                Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16), "exchange"));
+                ResourceLocation.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16), "exchange"));
     }
 
     private static void runScenario(GameTestHelper helper, String scenario) {
@@ -65,11 +51,10 @@ public final class WingFlightNetworkGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         var players = helper.getLevel().getServer().getPlayerList();
         players.placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         try {
             var system = AbilitySystemServer.getSystem(player);
             system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
@@ -131,8 +116,8 @@ public final class WingFlightNetworkGameTests {
 
         helper.assertValueEqual(abyss.getIterationTicks(player), 80, "Separation iteration points");
         helper.assertValueEqual(Skills.ZERO_DIMENSION_POINT.get().getIterationTicks(player), 50, "Zero dimension iteration points");
-        var target = helper.spawn(net.minecraft.world.entity.EntityTypes.COW, 2, 3, 2);
-        player.snapTo(target.getX() + 1, target.getY(), target.getZ());
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 2, 3, 2);
+        player.moveTo(target.getX() + 1, target.getY(), target.getZ());
         var cast = CrossingTheAbyss.Server.tryProgramSeparation(player, target, 1);
         helper.assertTrue(cast != null && !abyss.isEnabled(player), "Precision cast must not require maintenance mode");
         var paid = data.getCpOccupations().stream().filter(entry -> !entry.isPermanent()).findFirst().orElseThrow();
@@ -161,13 +146,10 @@ public final class WingFlightNetworkGameTests {
                 "Wing exchange must preserve independent attacks");
     }
 
-    private static final class Instance extends GameTestInstance {
-        static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info), Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         final String scenario;
 
-        Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -177,14 +159,5 @@ public final class WingFlightNetworkGameTests {
             runScenario(helper, scenario);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Wing input aggregation regression");
-        }
     }
 }

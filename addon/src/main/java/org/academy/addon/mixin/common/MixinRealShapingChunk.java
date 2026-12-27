@@ -14,7 +14,7 @@ import static org.academy.AcademyServices.WORLD_ACTIONS;
 @Mixin(LevelChunk.class)
 abstract class MixinRealShapingChunk {
     @Inject(method = "setBlockState", at = @At("RETURN"))
-    private void academy$removeShapingOrigin(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> callback) {
+    private void academy$removeShapingOrigin(BlockPos pos, BlockState state, boolean moving, CallbackInfoReturnable<BlockState> callback) {
         var previous = callback.getReturnValue();
         if (previous != null && previous != state)
             WORLD_ACTIONS.blockChanged((LevelChunk)(Object)this, pos, state);

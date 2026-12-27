@@ -1,14 +1,13 @@
 package org.academy.internal.server.time;
 
-import org.academy.internal.server.entity.EntityExecutionRuntime;
-import org.academy.internal.server.entity.EntityDeathRuntime;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
+import org.academy.internal.server.entity.EntityDeathRuntime;
+import org.academy.internal.server.entity.EntityExecutionRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -19,11 +18,11 @@ import java.util.UUID;
 final class TemporalLifecycle {
     private static final int MAX_EVENTS = 128;
     private static final Set<EntityType<?>> SUPPORTED = Set.of(
-            EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.RABBIT,
-            EntityTypes.HUSK, EntityTypes.ZOMBIE, EntityTypes.DROWNED, EntityTypes.SKELETON, EntityTypes.STRAY,
-            EntityTypes.SPIDER, EntityTypes.CAVE_SPIDER, EntityTypes.CREEPER);
-    private static final Set<EntitySpawnReason> FRESH = Set.of(EntitySpawnReason.NATURAL,
-            EntitySpawnReason.BREEDING, EntitySpawnReason.SPAWNER, EntitySpawnReason.COMMAND);
+            EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT,
+            EntityType.HUSK, EntityType.ZOMBIE, EntityType.DROWNED, EntityType.SKELETON, EntityType.STRAY,
+            EntityType.SPIDER, EntityType.CAVE_SPIDER, EntityType.CREEPER);
+    private static final Set<MobSpawnType> FRESH = Set.of(MobSpawnType.NATURAL,
+            MobSpawnType.BREEDING, MobSpawnType.SPAWNER, MobSpawnType.COMMAND);
     private final TemporalRuntime runtime;
     private final ServerLevel level;
     private final TemporalScope scope;

@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.server.ability.program.PrecisionTarget;
 
 import java.util.Optional;
@@ -15,7 +15,7 @@ public interface ProgramExecutionContext {
         throw new IllegalStateException("This context does not accept world actions");
     }
 
-    Identifier nodeType();
+    ResourceLocation nodeType();
 
     default Optional<ProgramTargetResolver> targetResolver() {
         return Optional.empty();

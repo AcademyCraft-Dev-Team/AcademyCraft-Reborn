@@ -1,7 +1,6 @@
 package org.academy.internal.server.ability.gametest;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -66,7 +65,7 @@ final class LaminarCombatScenarios {
         for (var player : java.util.List.of(caster, victim)) {
             player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80);
             player.setHealth(80);
-            player.setInvulnerableTime(0);
+            player.spawnInvulnerableTime = 0;
         }
         var precision = scenario.startsWith("cut_program");
         var reflection = scenario.endsWith("reflection");
@@ -125,14 +124,14 @@ final class LaminarCombatScenarios {
         for (int i = 0; i < 8; i++) {
             var lane = base.above(i * 2);
             for (int x = 2; x <= 9; x++) {
-                caster.level().setBlockAndUpdate(lane.east(x), Blocks.DIRT.defaultBlockState());
+                caster.serverLevel().setBlockAndUpdate(lane.east(x), Blocks.DIRT.defaultBlockState());
             }
             sequence.thenExecuteAfter(staggered ? 2 : 0, () -> {
                 var pos = Vec3.atCenterOf(lane);
-                var origin = new ProgramWorldPosition(caster.level().dimension().identifier(), pos.x, pos.y, pos.z);
+                var origin = new ProgramWorldPosition(caster.serverLevel().dimension().location(), pos.x, pos.y, pos.z);
                 program(caster, origin, 0.5f);
                 for (int x = 2; x <= 9; x++) {
-                    check(helper, caster.level().isEmptyBlock(lane.east(x)), "Missed cut at " + lane.east(x));
+                    check(helper, caster.serverLevel().isEmptyBlock(lane.east(x)), "Missed cut at " + lane.east(x));
                 }
             });
         }

@@ -2,7 +2,7 @@ package org.academy.api.client.ability;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.locale.Language;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.AbilityDescriptionFormatter;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.attribute.PlayerAttributes;
@@ -48,7 +48,7 @@ public final class AbilityDescriptionResolver {
         return AbilityDescriptionFormatter.format(raw, contextForSkill(skill));
     }
 
-    public static String resolveProgramNodeDescription(@Nullable Identifier category, String translationKey) {
+    public static String resolveProgramNodeDescription(@Nullable ResourceLocation category, String translationKey) {
         if (translationKey == null || translationKey.isEmpty()) return "";
         String raw = Language.getInstance().getOrDefault(translationKey);
         return AbilityDescriptionFormatter.format(raw, contextForProgram(category));
@@ -85,7 +85,7 @@ public final class AbilityDescriptionResolver {
         );
     }
 
-    private static AbilityDescriptionFormatter.Context contextForProgram(@Nullable Identifier category) {
+    private static AbilityDescriptionFormatter.Context contextForProgram(@Nullable ResourceLocation category) {
         return new AbilityDescriptionFormatter.Context(
                 null,
                 SkillTuning.clientGlobalDamageMultiplier(),

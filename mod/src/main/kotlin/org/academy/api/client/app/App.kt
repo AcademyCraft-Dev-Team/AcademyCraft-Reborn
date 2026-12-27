@@ -1,6 +1,6 @@
 package org.academy.api.client.app
 
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.widget.WidgetContext
 
 interface App {
@@ -8,13 +8,13 @@ interface App {
 
     fun name(): String
 
-    fun icon(): Identifier
+    fun icon(): ResourceLocation
 
     interface Conditional : App {
         fun isAvailable(): Boolean
     }
 
     interface Targeted : App {
-        fun createContext(target: Identifier): WidgetContext
+        fun createContext(target: ResourceLocation): WidgetContext
     }
 }

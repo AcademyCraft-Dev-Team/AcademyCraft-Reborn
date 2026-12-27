@@ -1,27 +1,14 @@
 package org.academy.internal.common.world.level.levelgen.structure;
 
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeSource;
-import net.minecraft.world.level.biome.Climate;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.StructureType;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 import java.util.Optional;
-import java.util.function.Predicate;
 
 final class ImaginaryDistrictFragmentStructure extends Structure {
     static final MapCodec<ImaginaryDistrictFragmentStructure> CODEC =
@@ -35,20 +22,12 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
     }
 
     @Override
-    public StructureStart generate(
-            Holder<Structure> selected, ResourceKey<Level> dimension, RegistryAccess registries,
-            ChunkGenerator generator, BiomeSource biomeSource, Climate.Sampler sampler, RandomState randomState,
-            StructureTemplateManager templates, long seed, ChunkPos start, int references,
-            LevelHeightAccessor height, Predicate<Holder<Biome>> validBiome
-    ) {
-        if (!dimension.equals(Level.OVERWORLD)) return StructureStart.INVALID_START;
-        return super.generate(selected, dimension, registries, generator, biomeSource, sampler, randomState,
-                templates, seed, start, references, height, validBiome);
-    }
-
-    @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         if (context.chunkGenerator() instanceof FlatLevelSource) return Optional.empty();
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null && context.chunkGenerator() != server.overworld().getChunkSource().getGenerator()) {
+            return Optional.empty();
+        }
         var start = context.chunkPos();
         int x = start.getMinBlockX();
         int z = start.getMinBlockZ();
@@ -56,8 +35,8 @@ final class ImaginaryDistrictFragmentStructure extends Structure {
         long layoutSeed = context.random().nextLong();
         var prototype = ImaginaryDistrictLayout.complex(zeroOrigin.offset(8, 0, 8), layoutSeed);
         var bounds = ImaginaryDistrictTemplatePiece.bounds(prototype);
-        int minimum = Math.max(context.heightAccessor().getMinY() + 12 - bounds.minY(), PREFERRED_MIN_Y);
-        int maximum = Math.min(context.heightAccessor().getMaxY() - bounds.maxY() - 1, PREFERRED_MAX_Y);
+        int minimum = Math.max(context.heightAccessor().getMinBuildHeight() + 12 - bounds.minY(), PREFERRED_MIN_Y);
+        int maximum = Math.min((context.heightAccessor().getMaxBuildHeight() - 1) - bounds.maxY() - 1, PREFERRED_MAX_Y);
         for (int sampleZ : new int[]{bounds.minZ(), z + 8, bounds.maxZ()}) {
             for (int sampleX : new int[]{bounds.minX(), x + 8, bounds.maxX()}) {
                 int surface = context.chunkGenerator().getBaseHeight(sampleX, sampleZ, Heightmap.Types.WORLD_SURFACE_WG,

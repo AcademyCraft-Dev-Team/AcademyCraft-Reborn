@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -174,16 +175,16 @@ public class MagnetManipulation extends Skill {
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, 0),
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N, InputConstants.PRESS, 0),
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_X, InputConstants.PRESS, 0)),
-                _ -> Client.onMoveStart(PullMode.TARGET_TO_PLAYER),
-                _ -> Client.onMoveStop(PullMode.TARGET_TO_PLAYER),
+                unused -> Client.onMoveStart(PullMode.TARGET_TO_PLAYER),
+                unused -> Client.onMoveStop(PullMode.TARGET_TO_PLAYER),
 
-                _ -> { if (Client.activeMode != null) MisakaNetworkClient.send(MoveStartPacket.TARGET_TO_PLAYER); },
+                unused -> { if (Client.activeMode != null) MisakaNetworkClient.send(MoveStartPacket.TARGET_TO_PLAYER); },
                 () -> AbilitySystemClient.canUseSkill(this) && Minecraft.getInstance().player != null
-                        && Minecraft.getInstance().player.isAlive() && Minecraft.getInstance().gui.screen() == null);
+                        && Minecraft.getInstance().player.isAlive() && Minecraft.getInstance().screen == null);
         InputSystem.addKeyBinding(Client.KEY_NAME_LEVITATION,
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_LEVITATION,
-                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_SHIFT)),
-                _ -> { if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(MoveStartPacket.PLAYER_TO_TARGET); });
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT)),
+                unused -> { if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(MoveStartPacket.PLAYER_TO_TARGET); });
         ToggleStatusHud.Companion.registerStateProvider(this,
                 () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getData(AttachmentTypes.MAGNETIC_LEVITATION_REQUESTED));
         ToggleStatusHud.Companion.registerDetailProvider(this, () -> {
@@ -225,7 +226,7 @@ public class MagnetManipulation extends Skill {
                     return;
                 }
                 resetWorld();
-                if (world == null || !world.dimension().identifier().equals(packet.dimension)) return;
+                if (world == null || !world.dimension().location().equals(packet.dimension)) return;
                 if (!packet.active) {
                     remove(packet.entityId);
                     return;
@@ -245,7 +246,7 @@ public class MagnetManipulation extends Skill {
                         return;
                     }
                 }
-                current.point = packet.point.add(Vec3.atLowerCornerOf(packet.face.getUnitVec3i()).scale(0.015));
+                current.point = packet.point.add(Vec3.atLowerCornerOf(packet.face.getNormal()).scale(0.015));
                 current.updated = world.getGameTime();
             }
 
@@ -386,7 +387,7 @@ public class MagnetManipulation extends Skill {
         public static void onMoveStart(PullMode mode) {
             if (!AbilitySystemClient.canUseSkill(Skills.MAGNET_MANIPULATION.get())) return;
             var player = Minecraft.getInstance().player;
-            if (player == null || Minecraft.getInstance().gui.screen() != null) return;
+            if (player == null || Minecraft.getInstance().screen != null) return;
             if (activeMode != null && activeMode != mode) {
                 MisakaNetworkClient.send(MoveStopPacket.INSTANCE);
             }
@@ -459,7 +460,7 @@ public class MagnetManipulation extends Skill {
             if (!Skills.MAGNET_MANIPULATION.get().isEnabled(player)) return false;
             var previous = ACTIVE_MOVEMENT.get(player);
             if (previous != null) {
-                previous.heartbeat = player.level().getServer().getTickCount();
+                previous.heartbeat = player.serverLevel().getServer().getTickCount();
                 return true;
             }
             if (!SkillAvailability.requestExecution(
@@ -515,7 +516,7 @@ public class MagnetManipulation extends Skill {
 
         private static void requireThread(ServerPlayer player) {
             Objects.requireNonNull(player, "player");
-            if (!player.level().getServer().isSameThread()) {
+            if (!player.serverLevel().getServer().isSameThread()) {
                 throw new IllegalStateException("Magnetic manipulation requires the owning server thread");
             }
         }
@@ -532,20 +533,20 @@ public class MagnetManipulation extends Skill {
 
         private MoveContext(ServerPlayer player) {
             super(player);
-            dimension = player.level().dimension();
-            heartbeat = player.level().getServer().getTickCount();
+            dimension = player.serverLevel().dimension();
+            heartbeat = player.serverLevel().getServer().getTickCount();
         }
 
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
             if (ended) return;
-            if (player.level().getServer().getTickCount() - heartbeat > 40) { end(); return; }
+            if (player.serverLevel().getServer().getTickCount() - heartbeat > 40) { end(); return; }
             var skill = Skills.MAGNET_MANIPULATION.get();
             if (player.hasDisconnected()
                     || !player.isAlive()
                     || player.isSpectator()
                     || player.isPassenger()
-                    || !player.level().dimension().equals(dimension)
+                    || !player.serverLevel().dimension().equals(dimension)
                     || !skill.isEnabled(player)
                     || !SkillAvailability.requestExecution(player, skill, true)) {
                 end();
@@ -610,7 +611,7 @@ public class MagnetManipulation extends Skill {
             );
             EntityMotionGuard.runWithMotionSource(player,
                     () -> controlledTarget.setDeltaMovement(velocity));
-            controlledTarget.syncVelocity = true;
+            controlledTarget.hurtMarked = true;
             controlledTarget.resetFallDistance();
             if (controlledTarget instanceof ServerPlayer targetPlayer) {
                 targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
@@ -762,7 +763,7 @@ public class MagnetManipulation extends Skill {
             if (Client.activeMode == null) return;
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;
-            if (player == null || !player.isAlive() || minecraft.gui.screen() != null
+            if (player == null || !player.isAlive() || minecraft.screen != null
                     || (++Client.activeTicks > 10
                     && !player.getData(AttachmentTypes.MAGNET_MANIPULATION_ACTIVE.get()))) {
                 Client.onMoveStop(Client.activeMode);
@@ -774,7 +775,7 @@ public class MagnetManipulation extends Skill {
             if (event.yOffset == 0) return;
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;
-            if (player == null || !player.isAlive() || minecraft.gui.screen() != null
+            if (player == null || !player.isAlive() || minecraft.screen != null
                     || !player.getData(AttachmentTypes.MAGNET_MANIPULATION_ACTIVE)
                     || !AbilitySystemClient.canUseSkill(Skills.MAGNET_MANIPULATION.get())) return;
 

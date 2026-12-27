@@ -1,7 +1,7 @@
 package org.academy.addon.registry;
 
 import org.academy.api.common.ability.AbilityExtensions;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.api.common.ability.SkillProficiencyProfile;
@@ -15,7 +15,7 @@ public final class AddonAbilityProfiles {
     public static final String AUTO_REPAIR = "darkmatter_shaping.auto_repair";
     public static final String DARKMATTER = "darkmatter";
     public static final String MENTALOUT = "mentalout";
-    public static final Identifier DARKMATTER_STATE = AcademyCraft.academy("darkmatter_state");
+    public static final ResourceLocation DARKMATTER_STATE = AcademyCraft.academy("darkmatter_state");
     public static final AbilityFactorProfile MATTER_PROFILE = new AbilityFactorProfile(5, 1, 3, 0, 3);
     public static final AbilityFactorProfile CONTROL_PROFILE = new AbilityFactorProfile(4, 1, 1, 1, 5);
     private static final Map<String, String> CUSTOM = Map.ofEntries(

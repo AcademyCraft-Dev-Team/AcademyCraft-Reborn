@@ -6,7 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.ability.AbilityDescriptionFormatter;
@@ -26,7 +26,7 @@ public interface Abilities {
 
     ServerAbilities system(Entity entity);
 
-    void registerSubsystem(AbilitySubsystem subsystem, Identifier syncType);
+    void registerSubsystem(AbilitySubsystem subsystem, ResourceLocation syncType);
 
     IntegerArgumentType abilityLevelArgument();
 

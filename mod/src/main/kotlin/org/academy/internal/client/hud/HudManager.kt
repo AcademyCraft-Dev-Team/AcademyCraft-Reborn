@@ -1,9 +1,9 @@
 package org.academy.internal.client.hud
 
-import com.mojang.blaze3d.resource.RenderTargetDescriptor
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.textures.FilterMode
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.RenderTargetDescriptor
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.neoforged.api.distmarker.Dist
@@ -77,9 +77,9 @@ object HudManager {
         val mc = Minecraft.getInstance()
         val w = mc.window
         val m = mc.mouseHandler
-        val mouseX = m.getScaledXPos(w)
-        val mouseY = m.getScaledYPos(w)
-        val deltaPartialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(false)
+        val mouseX = m.xpos() * w.guiScaledWidth / w.screenWidth
+        val mouseY = m.ypos() * w.guiScaledHeight / w.screenHeight
+        val deltaPartialTick = mc.timer.getGameTimeDeltaPartialTick(false)
         TerminalHud.INSTANCE.perform(mouseX, mouseY, deltaPartialTick)
         AbilityInfoHud.instance.perform(mouseX, mouseY, deltaPartialTick)
         ToggleStatusHud.instance.perform(mouseX, mouseY, deltaPartialTick)
@@ -95,7 +95,7 @@ object HudManager {
         ImGuiUtilApi.beginFrame()
 
         val mc = Minecraft.getInstance()
-        val main = mc.gameRenderer.mainRenderTarget()
+        val main = mc.mainRenderTarget
         val width = main.width
         val height = main.height
 
@@ -117,16 +117,16 @@ object HudManager {
         val blur = pool.acquire(descBlur)
 
         try {
-            val mainColor = main.colorTextureView
-            val uiColor = ui.colorTextureView
-            val uiDepth = ui.depthTextureView
-            val blurColor = blur.colorTextureView
-            if (mainColor == null || uiColor == null || uiDepth == null || blurColor == null) return
+            val mainColor = Graphics.colorView(main)
+            val uiColor = Graphics.colorView(ui)
+            val uiDepth = Graphics.depthView(ui)
+            val blurColor = Graphics.colorView(blur)
+            if (uiDepth == null) return
 
             val drewStencil = AtomicBoolean()
 
             AcademyProfiler.push("academy.hud.terminal")
-            if (!mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden) {
+            if (!mc.options.hideGui) {
                 AcademyProfiler.popPush("academy.hud.ability")
                 AbilityInfoHud.instance.render(main)
                 AcademyProfiler.popPush("academy.hud.toggle")
@@ -153,7 +153,7 @@ object HudManager {
                     listOf(
                         TextureBinding(
                             "Sampler0", blurColor,
-                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                            Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                         )
                     ), mutableListOf(),
                     false
@@ -166,7 +166,7 @@ object HudManager {
                 listOf(
                     TextureBinding(
                         "Sampler0", uiColor,
-                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                        Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                     )
                 ), mutableListOf(),
                 false

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -95,11 +96,11 @@ public final class DefensiveTeleport extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                        InputConstants.PRESS, 0)), _ -> Client.start());
+                        InputConstants.PRESS, 0)), unused -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                        InputConstants.RELEASE, 0)), _ -> Client.end());
+                        InputConstants.RELEASE, 0)), unused -> Client.end());
     }
 
     @Override
@@ -161,11 +162,11 @@ public final class DefensiveTeleport extends Skill {
                     return;
                 }
                 var partialTick = event.getPartialTick();
-                var camera = minecraft.gameRenderer.mainCamera();
+                var camera = minecraft.gameRenderer.getMainCamera();
                 var selectionOffset = selectionOffset(
                         player.getViewVector(partialTick),
-                        new Vec3(camera.forwardVector()),
-                        camera.yRot(),
+                        new Vec3(camera.getLookVector()),
+                        camera.getYRot(),
                         minecraft.options.getCameraType().isFirstPerson(),
                         distance
                 );
@@ -272,7 +273,7 @@ public final class DefensiveTeleport extends Skill {
             var mark = LocationTeleport.Server.getDefensiveMark(player);
             if (mark == null) return;
             var destinationLevel = LocationTeleport.Server.resolveLevel(player, mark);
-            if (destinationLevel == null || !player.level().isLoaded(BlockPos.containing(center))) {
+            if (destinationLevel == null || !player.serverLevel().isLoaded(BlockPos.containing(center))) {
                 return;
             }
             LocationTeleport.Server.forceDestinationChunk(destinationLevel, mark.x(), mark.z(),
@@ -285,7 +286,7 @@ public final class DefensiveTeleport extends Skill {
             var half = size / 2.0;
             var selection = new AABB(center.x - half, center.y - half, center.z - half,
                     center.x + half, center.y + half, center.z + half);
-            var selected = player.level().getEntities(player, selection,
+            var selected = player.serverLevel().getEntities(player, selection,
                             entity -> isSelectedThreat(
                                     player, MultipartEntityTargeting.resolve(entity)))
                     .stream()
@@ -295,7 +296,7 @@ public final class DefensiveTeleport extends Skill {
                     .toList();
             final List<OrientationBackendAccess.Body> structures;
             try {
-                structures = TeleportStructures.intersecting(player.level(), selection).stream()
+                structures = TeleportStructures.intersecting(player.serverLevel(), selection).stream()
                         .filter(body -> body.linearVelocity().lengthSqr() >= 1.0
                                 && body.linearVelocity().dot(player.position().subtract(body.motion().pose()
                                 .localToWorldPoint(body.motion().localCenterOfMass()))) > 0)
@@ -306,7 +307,7 @@ public final class DefensiveTeleport extends Skill {
             }
             if (selected.isEmpty() && structures.isEmpty()) return;
 
-            skill.executeActive(player, (ctx, _) -> {
+            skill.executeActive(player, (ctx, unused) -> {
                 var index = 0;
                 var moved = false;
                 for (var entity : selected) {
@@ -323,15 +324,15 @@ public final class DefensiveTeleport extends Skill {
                             projectile.setOwner(null);
                             projectile.setDeltaMovement(projectile.getDeltaMovement().scale(0.5));
                         } else if (entity instanceof LivingEntity living) {
-                            living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 0));
+                            living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0));
                         }
                     }
                     index++;
                 }
-                if (destinationLevel == player.level()) {
+                if (destinationLevel == player.serverLevel()) {
                     for (var body : structures) {
                         var centerOfMass = body.motion().pose().localToWorldPoint(body.motion().localCenterOfMass());
-                        moved |= StructureTeleports.teleport(player.level(), player, new StructureTeleports.Request(
+                        moved |= StructureTeleports.teleport(player.serverLevel(), player, new StructureTeleports.Request(
                                 body.reference(), body.runtimeId(), destination.add(centerOfMass.subtract(center)), null))
                                 == StructureTeleports.Result.TELEPORTED;
                     }
@@ -343,11 +344,11 @@ public final class DefensiveTeleport extends Skill {
 
         private static boolean friendlyStructure(ServerPlayer player, StructureRef reference) {
             var metadata = LiveStructureProvenance
-                    .metadata(player.level().getServer(), reference).orElse(null);
+                    .metadata(player.serverLevel().getServer(), reference).orElse(null);
             if (metadata == null || metadata.ownerId().isEmpty()) return false;
             var ownerId = metadata.ownerId().orElseThrow();
             if (ownerId.equals(player.getUUID())) return true;
-            var owner = player.level().getServer().getPlayerList().getPlayer(ownerId);
+            var owner = player.serverLevel().getServer().getPlayerList().getPlayer(ownerId);
             return owner != null && TeamRelations.areAllied(player, owner);
         }
 
@@ -383,7 +384,7 @@ public final class DefensiveTeleport extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
-        public static final StreamCodec<ByteBuf, TogglePacket> CODEC = Vec3.STREAM_CODEC
+        public static final StreamCodec<ByteBuf, TogglePacket> CODEC = AcademyStreamCodecs.VEC3
                 .map(TogglePacket::new, packet -> packet.center);
         private final Vec3 center;
 

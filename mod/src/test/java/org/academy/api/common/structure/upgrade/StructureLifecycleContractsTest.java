@@ -1,7 +1,7 @@
 package org.academy.api.common.structure.upgrade;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -18,7 +18,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureLifecycleContractsTest {
-    private static final Identifier POLICY = Identifier.fromNamespaceAndPath("academy", "marked_rest");
+    private static final ResourceLocation POLICY = ResourceLocation.fromNamespaceAndPath("academy", "marked_rest");
 
     @Test
     void policySnapshotCannotBeChangedAfterPreparation() {
@@ -123,7 +123,7 @@ class StructureLifecycleContractsTest {
     private static StructureProvenance.Metadata metadata(StructureProvenance.CreationKind source,
                                                          Optional<StructureRef> parent) {
         return new StructureProvenance.Metadata(source, UUID.randomUUID(), UUID.randomUUID(), parent,
-                Optional.empty(), Identifier.fromNamespaceAndPath("academy", "kinetic_throw"),
+                Optional.empty(), ResourceLocation.fromNamespaceAndPath("academy", "kinetic_throw"),
                 new StructureProvenance.GridRotation(0, 0, 0, 1),
                 new StructureProvenance.RestorePolicy(POLICY, 1, Map.of()), 0);
     }
@@ -134,7 +134,7 @@ class StructureLifecycleContractsTest {
     }
 
     private static StructureRef reference() {
-        return new StructureRef(UUID.randomUUID(), Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                Identifier.fromNamespaceAndPath("academy", "sublevel"), 0);
+        return new StructureRef(UUID.randomUUID(), ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "sublevel"), 0);
     }
 }

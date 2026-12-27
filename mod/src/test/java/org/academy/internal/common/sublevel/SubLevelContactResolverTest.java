@@ -1,6 +1,6 @@
 package org.academy.internal.common.sublevel;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SubLevelContactResolverTest {
     private static SubLevelContactResolver.Obstacle obstacle(AABB bounds) {
-        var reference = new StructureRef(new UUID(0, 1), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:sublevel"), 0);
+        var reference = new StructureRef(new UUID(0, 1), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:sublevel"), 0);
         return new SubLevelContactResolver.Obstacle(
                 SubLevelOrientedCollision.Box.of(bounds, StructurePose.identity(Vec3.ZERO)),
                 reference, 1, 1, bounds.getCenter());

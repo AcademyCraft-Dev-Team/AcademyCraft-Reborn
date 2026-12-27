@@ -1,29 +1,17 @@
 package org.academy.internal.server.ability.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.data.AbilityData;
@@ -36,22 +24,19 @@ import org.academy.internal.server.ability.PlayerCPManager;
 import java.util.List;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class NativeCpRecoveryGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("native_cp_recovery_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(NativeCpRecoveryGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of("category_return", "occupation_recovery", "overload_recovery", "missing_category")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("native_cp/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("native_cp/" + scenario));
             event.registerTest(AcademyCraft.academy("native_cp_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -62,8 +47,7 @@ public final class NativeCpRecoveryGameTests {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile,
                 cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         return player;
     }
@@ -150,14 +134,10 @@ public final class NativeCpRecoveryGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -167,14 +147,5 @@ public final class NativeCpRecoveryGameTests {
             runScenario(helper, scenario);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Native CP recovery regression");
-        }
     }
 }

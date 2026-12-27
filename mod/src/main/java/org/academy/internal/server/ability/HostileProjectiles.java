@@ -1,9 +1,9 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.internal.server.team.TeamRelations;
@@ -34,18 +34,18 @@ public final class HostileProjectiles {
 
     public static boolean isThreatTo(LivingEntity actor, Projectile projectile) {
         if (!projectile.isAlive() || projectile.isRemoved() || projectile.level() != actor.level()) return false;
-        if (projectile instanceof AbstractArrow arrow && arrow.isInGround()) return false;
+        if (projectile instanceof AbstractArrow arrow && arrow.inGround) return false;
         var owner = projectile.getOwner();
         if (owner == actor || owner != null && TeamRelations.areAllied(actor, owner)) return false;
         if (owner instanceof LivingEntity living) return HostileTargets.isHostile(actor, living);
 
         var type = projectile.getType();
         return projectile instanceof AbstractArrow
-                || type == EntityTypes.FIREBALL
-                || type == EntityTypes.SMALL_FIREBALL
-                || type == EntityTypes.DRAGON_FIREBALL
-                || type == EntityTypes.WITHER_SKULL
-                || type == EntityTypes.BREEZE_WIND_CHARGE;
+                || type == EntityType.FIREBALL
+                || type == EntityType.SMALL_FIREBALL
+                || type == EntityType.DRAGON_FIREBALL
+                || type == EntityType.WITHER_SKULL
+                || type == EntityType.BREEZE_WIND_CHARGE;
     }
 
     public static boolean tryDestroy(LivingEntity actor, Projectile projectile, AbilityResourceAccount resource,

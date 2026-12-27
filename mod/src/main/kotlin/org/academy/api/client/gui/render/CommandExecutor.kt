@@ -1,13 +1,13 @@
 package org.academy.api.client.gui.render
 
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.commands.GpuFence
-import com.mojang.renderpearl.api.commands.RenderPass
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.GpuBuffer
+import org.academy.api.client.render.gpu.GpuBufferSlice
+import org.academy.api.client.render.gpu.GpuFence
+import org.academy.api.client.render.gpu.RenderPass
+import com.mojang.blaze3d.vertex.VertexFormat.Mode as PrimitiveTopology
+import org.academy.api.client.render.gpu.RenderPipeline
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.render.TextureBinding
@@ -170,11 +170,11 @@ class CommandExecutor : AutoCloseable {
         dynamicTransformsUbo: GpuBuffer,
         guiScale: Float
     ) {
-        val sequentialIndexBuffer = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS)
+        val sequentialIndexBuffer = Graphics.getSequentialBuffer(PrimitiveTopology.QUADS)
         val indexBuffer = sequentialIndexBuffer.getBuffer(drawCalls.maxOf { it.indexCount })
         val indexType = sequentialIndexBuffer.type()
 
-        val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
+        val commandEncoder = Graphics.getDevice().createCommandEncoder()
         commandEncoder.createRenderPass(
             { "UIRender" }, color, Optional.empty()
         ).use { renderPass ->
@@ -207,7 +207,7 @@ class CommandExecutor : AutoCloseable {
         dynamicTransformsUbo: GpuBuffer,
         guiScale: Float
     ): Boolean {
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(drawCall.pipeline))
+        renderPass.setPipeline(Graphics.getCompiledPipeline(drawCall.pipeline))
 
         val bindings = drawCall.pipeline.vertexFormatBindings
         for (i in bindings.indices) {
@@ -270,7 +270,7 @@ class CommandExecutor : AutoCloseable {
     }
 
     private fun recordFence(allocation: AllocationResult) {
-        val fence = RenderSystem.getDevice().createCommandEncoder().createFence()
+        val fence = Graphics.getDevice().createCommandEncoder().createFence()
         activeRegions.addLast(FrameRegion(allocation.start, allocation.end, fence))
         writeOffset = allocation.end
     }
@@ -316,7 +316,7 @@ class CommandExecutor : AutoCloseable {
             newSize = max(retiredBuffers.last.buffer.size(), newSize)
         }
         val usage = GpuBuffer.USAGE_VERTEX or GpuBuffer.USAGE_COPY_DST or GpuBuffer.USAGE_MAP_WRITE
-        globalBuffer = RenderSystem.getDevice().createBuffer(
+        globalBuffer = Graphics.getDevice().createBuffer(
             { "AC UI StreamingBuffer" }, usage, newSize
         )
         writeOffset = 0L

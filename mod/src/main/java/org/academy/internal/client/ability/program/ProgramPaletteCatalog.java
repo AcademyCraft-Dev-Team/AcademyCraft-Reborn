@@ -1,7 +1,7 @@
 package org.academy.internal.client.ability.program;
 
 import org.academy.api.client.ability.program.ProgramEditors.Layer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.AcademyCraft;
@@ -27,21 +27,21 @@ public final class ProgramPaletteCatalog {
     private static final String FAMILY_PREFIX = "screen.academy.program.palette.family.";
     private static final List<String> STRUCTURE_CATEGORIES =
             List.of("accelerator", "electromaster", "aeromanip");
-    private static final List<Identifier> TARGETS = List.of(
+    private static final List<ResourceLocation> TARGETS = List.of(
             ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
             core("query/factor_raycast"), core("query/factor_nearby"), core("query/latest_owned_projectile"),
             CommonProgramNodeIds.VECTOR_CONSTRUCT);
-    private static final List<Identifier> VALUES = List.of(
+    private static final List<ResourceLocation> VALUES = List.of(
             CommonProgramNodeIds.FLOAT_CONSTANT, CommonProgramNodeIds.BOOLEAN_CONSTANT, core("value/random_factor_number"),
             CommonProgramNodeIds.TEXT_CONSTANT, core("value/pi"), core("value/e"));
-    private static final List<Identifier> FLOW = List.of(
+    private static final List<ResourceLocation> FLOW = List.of(
             core("flow/end_run"), core("collection/factor_foreach"),
             CommonProgramNodeIds.BRANCH, ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT));
-    private static final List<Identifier> COLLECTIONS = List.of(
+    private static final List<ResourceLocation> COLLECTIONS = List.of(
             core("collection/factor_empty"), core("collection/factor_single"), core("collection/factor_union"),
             core("collection/factor_intersection"), core("collection/factor_difference"),
             core("collection/factor_at"));
-    private static final Set<Identifier> COMMON_ACTIONS = Set.of(core("action/cast_skill"), core("action/chat_text"));
+    private static final Set<ResourceLocation> COMMON_ACTIONS = Set.of(core("action/cast_skill"), core("action/chat_text"));
 
     private ProgramPaletteCatalog() {
     }
@@ -66,7 +66,7 @@ public final class ProgramPaletteCatalog {
 
     public static List<Card> cards(
             List<Entry> entries,
-            Set<Identifier> capabilities,
+            Set<ResourceLocation> capabilities,
             boolean hasEntry,
             Layer layer,
             String query,
@@ -79,7 +79,7 @@ public final class ProgramPaletteCatalog {
 
     public static List<Card> cards(
             List<Entry> entries,
-            Set<Identifier> capabilities,
+            Set<ResourceLocation> capabilities,
             boolean hasEntry,
             Layer layer,
             String query,
@@ -185,7 +185,7 @@ public final class ProgramPaletteCatalog {
             var key = extension.paletteFamilyTranslationKey();
             if (key.isEmpty() || key.get().isBlank()) continue;
             var family = new Family(entry.id().getNamespace(), entry.group(), key.get());
-            families.computeIfAbsent(family, _ -> new ArrayList<>()).add(entry);
+            families.computeIfAbsent(family, unused -> new ArrayList<>()).add(entry);
         }
         families.forEach((family, members) -> result.add(new Card(
                 "family.extension:" + family.namespace() + ":" + family.group().name() + ":" + family.key(),
@@ -222,7 +222,7 @@ public final class ProgramPaletteCatalog {
                 entry.id().equals(core("action/" + category + "_center_motion")));
     }
 
-    private static Identifier core(String path) {
+    private static ResourceLocation core(String path) {
         return AcademyCraft.academy("program/core/" + path);
     }
 }

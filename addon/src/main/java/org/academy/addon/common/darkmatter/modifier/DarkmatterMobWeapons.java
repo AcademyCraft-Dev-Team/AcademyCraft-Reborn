@@ -6,7 +6,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Explosion;
@@ -40,8 +40,7 @@ public final class DarkmatterMobWeapons {
             return DarkmatterModifierRuntime.projectileSource(arrow);
         }
         if (direct != attacker || !(source.is(DamageTypes.MOB_ATTACK)
-                || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || source.is(DamageTypes.SPEAR)
-                || source.is(DamageTypes.MACE_SMASH))) return ItemStack.EMPTY;
+                || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO))) return ItemStack.EMPTY;
         var held = attacker.getWeaponItem();
         if (held.isEmpty() || !DarkmatterItemUtil.isOperational(held)) return ItemStack.EMPTY;
         return DarkmatterItemUtil.hasShapingEffects(held)
@@ -81,14 +80,14 @@ public final class DarkmatterMobWeapons {
     @SubscribeEvent
     public static void onDamageApplied(LivingDamageEvent.Post event) {
         var source = event.getSource();
-        if (!(event.getInflictedDamage() > 0) || !(source.getEntity() instanceof LivingEntity attacker)) return;
+        if (!(event.getNewDamage() + event.getReduction(DamageContainer.Reduction.ABSORPTION) > 0) || !(source.getEntity() instanceof LivingEntity attacker)) return;
         var weapon = weapon(source, attacker);
         var target = event.getEntity();
         if (!DarkmatterItemUtil.hasShapingEffects(weapon)
                 || !DarkmatterTargeting.allowsMobWeaponHit(attacker, target)) return;
         if (!target.isAlive()) {
 
-            if (event.getHealthDamage() > 0 && target.deathTime == 0 && target.getLastDamageSource() == source) {
+            if (event.getNewDamage() > 0 && target.deathTime == 0 && target.getLastDamageSource() == source) {
                 DarkmatterModifierRuntime.applyImpactEffects(attacker, target, weapon);
             }
             return;

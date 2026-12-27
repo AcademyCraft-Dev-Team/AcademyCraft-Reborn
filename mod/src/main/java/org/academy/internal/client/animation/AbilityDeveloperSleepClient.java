@@ -2,12 +2,12 @@ package org.academy.internal.client.animation;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.AvatarRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.context.ContextKey;
-import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -19,14 +19,14 @@ import org.jspecify.annotations.Nullable;
 import static org.academy.AcademyCraft.academy;
 
 public final class AbilityDeveloperSleepClient {
-    public static final ContextKey<PodPose> CONTEXT_KEY =
-            new ContextKey<>(academy("ability_developer_sleep_pose"));
+    public static final LootContextParam<PodPose> CONTEXT_KEY =
+            new LootContextParam<>(academy("ability_developer_sleep_pose"));
     private static final double SLEEPING_HEIGHT = 0.6875;
 
     private AbilityDeveloperSleepClient() {
     }
 
-    public static void extract(Avatar avatar, AvatarRenderState renderState) {
+    public static void extract(Player avatar, AvatarRenderState renderState) {
         var podPose = sample(avatar, renderState.partialTick);
         renderState.setRenderData(CONTEXT_KEY, podPose);
         if (podPose == null) return;
@@ -45,19 +45,19 @@ public final class AbilityDeveloperSleepClient {
                 .relative(podPose.facing(), renderState.eyeHeight - 0.1f);
         var offset = podPose.hinge().subtract(feet).scale(1.0 / renderState.scale);
         poseStack.translate(offset.x, offset.y, offset.z);
-        poseStack.rotate(rotation(podPose));
+        poseStack.mulPose(rotation(podPose));
         poseStack.translate(-podPose.facing().getStepX() * 0.25, 0, -podPose.facing().getStepZ() * 0.25);
     }
 
     @Nullable
     public static CameraAdjustment cameraAdjustment(Camera camera, float partialTick) {
-        if (!(camera.entity() instanceof LivingEntity livingEntity)) return null;
+        if (!(camera.getEntity() instanceof LivingEntity livingEntity)) return null;
         var podPose = sample(livingEntity, partialTick);
         if (podPose == null) return null;
 
         var pivot = Vec3.upFromBottomCenterOf(podPose.sleepingPosition(), SLEEPING_HEIGHT)
                 .relative(podPose.facing(), livingEntity.getEyeHeight(Pose.STANDING) - 0.1 + 0.25);
-        var rotatedOffset = camera.position().subtract(pivot).toVector3f();
+        var rotatedOffset = camera.getPosition().subtract(pivot).toVector3f();
         rotation(podPose).transform(rotatedOffset);
         return new CameraAdjustment(
                 podPose.hinge().add(rotatedOffset.x, rotatedOffset.y, rotatedOffset.z),
@@ -66,7 +66,7 @@ public final class AbilityDeveloperSleepClient {
     }
 
     public static void stabilizeCamera(Camera camera, CameraRenderState renderState) {
-        if (!(camera.entity() instanceof LivingEntity livingEntity)
+        if (!(camera.getEntity() instanceof LivingEntity livingEntity)
                 || !AbilityDeveloperSleep.isSleepingAtDeveloper(livingEntity)) {
             return;
         }

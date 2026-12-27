@@ -27,6 +27,7 @@ java {
 }
 
 evaluationDependsOn(":mod")
+val nativeMainSourceSet = project(":native").extensions.getByType<SourceSetContainer>().main
 val academyMainSourceSet = project(":mod").extensions.getByType(SourceSetContainer::class.java).main
 
 val generateModMetadata = tasks.register("generateModMetadata") {
@@ -83,9 +84,8 @@ neoForge {
             type.set("gameTestServer")
             environment("IS_DEV", "true")
             gameDirectory.set(rootProject.file("run/academy-addon-gametest"))
-            programArguments.addAll("--packs", rootProject.file("mod/src/test/gametest_packs").absolutePath)
             providers.gradleProperty("academyGameTests").orNull?.let {
-                programArguments.addAll("--tests", it)
+                systemProperty("academy.gameTests", it)
             }
         }
         register("client") {
@@ -112,6 +112,7 @@ neoForge {
     mods {
         create(academyModId) {
             sourceSet(academyMainSourceSet.get())
+            sourceSet(nativeMainSourceSet.get())
         }
         create(modId) {
             sourceSet(sourceSets.main.get())
@@ -147,8 +148,9 @@ dependencies {
     compileOnly(project(":mod"))
     compileOnly(libs.jade)
     testImplementation(academyMainSourceSet.get().output)
+    testImplementation(nativeMainSourceSet.get().output)
     implementation(libs.kotlinforforge)
-    implementation(libs.misaka)
+    implementation(project(":misaka-network"))
     implementation(libs.geckolib)
 
     runtimeOnly(libs.jflac)
@@ -162,7 +164,6 @@ dependencies {
     runtimeOnly(libs.imgui.windows)
     if ((System.getProperty("isCompat") ?: System.getenv("IS_COMPAT")).toBoolean()) {
         runtimeOnly(libs.sodium)
-        runtimeOnly(libs.vitrail)
         runtimeOnly(libs.jei)
         runtimeOnly(libs.jade)
     }

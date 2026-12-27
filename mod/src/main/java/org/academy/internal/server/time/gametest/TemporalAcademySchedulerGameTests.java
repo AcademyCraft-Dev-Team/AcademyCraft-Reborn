@@ -1,26 +1,18 @@
 package org.academy.internal.server.time.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.server.time.*;
@@ -39,13 +31,11 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * End-to-end validation for owner-local Academy scheduler time.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalAcademySchedulerGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE =
-            AcademyCraft.academy("temporal_academy_scheduler_function");
-    private static final Identifier CATEGORY =
+    private static final ResourceLocation CATEGORY =
             AcademyCraft.academy("temporal_scheduler_test");
-    private static final Identifier ENTRY_NODE =
+    private static final ResourceLocation ENTRY_NODE =
             AcademyCraft.academy("temporal_scheduler_test_entry");
     private static final ProgramNodeType<Unit> ENTRY_TYPE = entryType();
     private static final CompiledProgram IMMEDIATE_PROGRAM = immediateProgram();
@@ -53,24 +43,17 @@ public final class TemporalAcademySchedulerGameTests {
     private TemporalAcademySchedulerGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> TemporalAcademySchedulerTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalAcademySchedulerGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/academy_scheduler_owner_pause"),
-                new TestEnvironmentDefinition.AllOf(List.of())
-        );
+                AcademyCraft.academy("time/academy_scheduler_owner_pause"));
         var data = GameTestData.of(
                 environment,
-                Identifier.withDefaultNamespace("empty"),
+                ResourceLocation.withDefaultNamespace("empty"),
                 20,
                 0,
                 true,
@@ -90,8 +73,8 @@ public final class TemporalAcademySchedulerGameTests {
     private static void runOwnerPauseTest(GameTestHelper helper) {
         var level = helper.getLevel();
         var server = level.getServer();
-        var pausedOwner = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-        var normalOwner = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
+        var pausedOwner = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+        var normalOwner = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
         var pausedKey = new ServerProgramScheduler.SessionKey(
                 pausedOwner.getUUID(),
                 CATEGORY,
@@ -211,7 +194,7 @@ public final class TemporalAcademySchedulerGameTests {
                 null,
                 2,
                 20L,
-                (_, result) -> termination.set(result.kind())
+                (unused, result) -> termination.set(result.kind())
         );
     }
 
@@ -294,16 +277,10 @@ public final class TemporalAcademySchedulerGameTests {
     }
 
     private static final class TemporalAcademySchedulerTestInstance
-            extends GameTestInstance {
-        private static final MapCodec<TemporalAcademySchedulerTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        TestData.CODEC.forGetter(
-                                TemporalAcademySchedulerTestInstance::info
-                        )
-                ).apply(instance, TemporalAcademySchedulerTestInstance::new));
+            extends GameTestData.Instance {
 
         private TemporalAcademySchedulerTestInstance(
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
         }
@@ -313,14 +290,5 @@ public final class TemporalAcademySchedulerGameTests {
             runOwnerPauseTest(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporal Academy scheduler owner pause");
-        }
     }
 }

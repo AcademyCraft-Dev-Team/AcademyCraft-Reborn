@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.client.render.vfx.ElectromasterWeaponVfx;
@@ -12,7 +13,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -91,25 +92,25 @@ public class IronSandArsenal extends Skill {
     }
 
     private boolean whip(ServerPlayer player) {
-        return executeActiveWithResource(player, _ -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
-                (_, _) -> {
+        return executeActiveWithResource(player, unused -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
+                (unused, unused2) -> {
                     IronSandActions.whip(Server.actor(player), scaledRange(player,
                             IronSandTuning.whipRange(getEffectiveProficiencyMilestone(player))));
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 9);
                     SkillSounds.IRON_SAND_ARSENAL_WHIP.play(player);
-                    Server.SWING_UNTIL.put(player, player.level().getServer().getTickCount() + 10L);
-                    Server.COOLDOWN_UNTIL.put(player, (long) player.level().getServer().getTickCount() + IronSandTuning.HIT_INTERVAL_TICKS);
+                    Server.SWING_UNTIL.put(player, player.serverLevel().getServer().getTickCount() + 10L);
+                    Server.COOLDOWN_UNTIL.put(player, (long) player.serverLevel().getServer().getTickCount() + IronSandTuning.HIT_INTERVAL_TICKS);
                     Server.syncData(player);
                     var packet = new SweepVisualPacket(player.getId());
-                    for (var observer : player.level().players()) {
+                    for (var observer : player.serverLevel().players()) {
                         if (observer.distanceToSqr(player) <= 128 * 128) MisakaNetworkServer.send(observer, packet);
                     }
                 });
     }
 
     private boolean cloudTick(ServerPlayer player, Context context) {
-        return executeContinuousWithResource(player, _ -> 0,
-                ctx -> (float) IronSandTuning.massCost(0.5, ctx.milestone()), (_, _) -> {
+        return executeContinuousWithResource(player, unused -> 0,
+                ctx -> (float) IronSandTuning.massCost(0.5, ctx.milestone()), (unused, unused2) -> {
                     if (++context.paidTicks == 1) {
                         reportTrigger(player);
                         AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
@@ -180,9 +181,9 @@ public class IronSandArsenal extends Skill {
                 for (var player : level.players()) {
                     if (!player.isAlive() || player.isRemoved()) continue;
                     var state = player.getData(AttachmentTypes.IRON_SAND_DATA.get());
-                    if (state.defense()) RINGS.computeIfAbsent(player.getId(), _ -> attached("defense", player, false));
+                    if (state.defense()) RINGS.computeIfAbsent(player.getId(), unused -> attached("defense", player, false));
                     if (state.cloudRadius() > 0)
-                        CLOUDS.computeIfAbsent(player.getId(), _ -> attached("cloud", player, true));
+                        CLOUDS.computeIfAbsent(player.getId(), unused -> attached("cloud", player, true));
                 }
             }
 
@@ -313,29 +314,29 @@ public class IronSandArsenal extends Skill {
             ElectromagneticShield.Client.Config legacy = AcademyCraftClient.Config.INSTANCE.getConfig(Skills.ELECTROMAGNETIC_SHIELD.get().getKey());
             var oldShield = legacy.getKeyBinding(ElectromagneticShield.Client.KEY_NAME_TOGGLE);
             var oldSand = CONFIG.getKeyBinding(KEY_TOGGLE);
-            var oldSandDefault = InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, InputConstants.MOD_ALT);
-            var oldShieldDefault = InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.RELEASE, InputConstants.MOD_SHIFT);
+            var oldSandDefault = InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
+            var oldShieldDefault = InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.RELEASE, GLFW.GLFW_MOD_SHIFT);
             if (oldShield != null && !oldShield.equals(oldShieldDefault) && (oldSand == null || oldSand.equals(oldSandDefault))) {
                 CONFIG.setKeyBinding(KEY_TOGGLE, InputSystem.withAction(oldShield, InputConstants.PRESS));
             }
             legacy.removeKeyBinding(ElectromagneticShield.Client.KEY_NAME_TOGGLE);
             InputSystem.addKeyBinding(KEY_TOGGLE, CONFIG.getKeyBindingMigratingDefaults(KEY_TOGGLE,
-                            InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, InputConstants.MOD_SHIFT),
-                            InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, InputConstants.MOD_ALT)),
-                    _ -> {
+                            InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT),
+                            InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, GLFW.GLFW_MOD_ALT)),
+                    unused -> {
                         if (AbilitySystemClient.canUseSkill(skill)) MisakaNetworkClient.send(TogglePacket.INSTANCE);
                     });
             InputSystem.addMaintainedKeyBinding(KEY_USE, CONFIG.getKeyBinding(KEY_USE,
-                            InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, InputConstants.MOD_ALT)),
-                    _ -> {
-                        if (!AbilitySystemClient.canUseSkill(skill) || Minecraft.getInstance().gui.screen() != null)
+                            InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.PRESS, GLFW.GLFW_MOD_ALT)),
+                    unused -> {
+                        if (!AbilitySystemClient.canUseSkill(skill) || Minecraft.getInstance().screen != null)
                             return;
                         activeSequence = ++sequence;
                         MisakaNetworkClient.send(new ActionPacket(activeSequence, 0));
-                    }, _ -> stop(false), _ -> {
+                    }, unused -> stop(false), unused -> {
                         if (activeSequence != 0) MisakaNetworkClient.send(new ActionPacket(activeSequence, 3));
                     }, () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.isAlive()
-                            && Minecraft.getInstance().gui.screen() == null && AbilitySystemClient.canUseSkill(skill));
+                            && Minecraft.getInstance().screen == null && AbilitySystemClient.canUseSkill(skill));
             ToggleStatusHud.Companion.registerStateProvider(skill, () -> Minecraft.getInstance().player != null
                     && Minecraft.getInstance().player.getData(AttachmentTypes.IRON_SAND_DATA.get()).defense());
             ToggleStatusHud.Companion.registerDetailProvider(skill, () -> String.format(Locale.ROOT, "%.1f / %.1f MP",
@@ -347,7 +348,7 @@ public class IronSandArsenal extends Skill {
             if (activeSequence == 0) return;
             var mc = Minecraft.getInstance();
             if (mc.player != null) MisakaNetworkClient.send(new ActionPacket(activeSequence,
-                    cancel || mc.gui.screen() != null || !mc.isWindowActive() || !mc.player.isAlive() ? 2 : 1));
+                    cancel || mc.screen != null || !mc.isWindowActive() || !mc.player.isAlive() ? 2 : 1));
             activeSequence = 0;
         }
 
@@ -366,7 +367,7 @@ public class IronSandArsenal extends Skill {
         public static void onClientTick(ClientTickEvent.Post event) {
             IronSandArsenal.Client.IronSandVfxClient.tick();
             ElectromasterWeaponVfx.clientTick();
-            if (activeSequence != 0 && (Minecraft.getInstance().player == null || Minecraft.getInstance().gui.screen() != null))
+            if (activeSequence != 0 && (Minecraft.getInstance().player == null || Minecraft.getInstance().screen != null))
                 stop(true);
         }
 
@@ -435,7 +436,7 @@ public class IronSandArsenal extends Skill {
         @SubscribePacket
         public static void handleAction(ActionPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            var now = player.level().getServer().getTickCount();
+            var now = player.serverLevel().getServer().getTickCount();
             var existing = CONTEXTS.get(player);
             if (packet.action == 0) {
                 if (existing != null || packet.sequence <= LAST_SEQUENCE.getOrDefault(player, 0)) return;
@@ -459,7 +460,7 @@ public class IronSandArsenal extends Skill {
         public static void syncData(ServerPlayer player) {
             var context = CONTEXTS.get(player);
             var defense = Electromaster.resourceService().isDefenseActive(player);
-            var swing = Math.max(0, (int) (SWING_UNTIL.getOrDefault(player, 0L) - player.level().getServer().getTickCount()));
+            var swing = Math.max(0, (int) (SWING_UNTIL.getOrDefault(player, 0L) - player.serverLevel().getServer().getTickCount()));
             var cloud = context != null && context.cloud;
             var milestone = Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player);
             var skill = Skills.IRON_SAND_ARSENAL.get();
@@ -498,13 +499,13 @@ public class IronSandArsenal extends Skill {
         }
 
         private static void broadcast(ServerPlayer player, DefenseVisualPacket packet) {
-            for (var observer : player.level().players()) {
+            for (var observer : player.serverLevel().players()) {
                 if (observer.distanceToSqr(player) <= 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
         }
 
         public static void interceptNearby(ServerPlayer player) {
-            for (var projectile : player.level().getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(2)))
+            for (var projectile : player.serverLevel().getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(2)))
                 intercept(player, projectile);
         }
     }
@@ -521,17 +522,17 @@ public class IronSandArsenal extends Skill {
         private Context(ServerPlayer player, int sequence) {
             super(player);
             this.sequence = sequence;
-            started = heartbeat = player.level().getServer().getTickCount();
-            dimension = player.level().dimension();
+            started = heartbeat = player.serverLevel().getServer().getTickCount();
+            dimension = player.serverLevel().dimension();
         }
 
         @SubscribeEvent
         public void tick(ServerTickEvent.Pre event) {
             if (ended) return;
-            var now = player.level().getServer().getTickCount();
+            var now = player.serverLevel().getServer().getTickCount();
             var skill = Skills.IRON_SAND_ARSENAL.get();
             if (!player.isAlive() || player.hasDisconnected() || player.isSpectator() || !skill.isEnabled(player)
-                    || !player.level().dimension().equals(dimension) || now - heartbeat > 40) {
+                    || !player.serverLevel().dimension().equals(dimension) || now - heartbeat > 40) {
                 unregister();
                 return;
             }

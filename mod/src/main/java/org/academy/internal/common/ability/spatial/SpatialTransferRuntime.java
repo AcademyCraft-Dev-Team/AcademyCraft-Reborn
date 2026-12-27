@@ -51,7 +51,7 @@ public final class SpatialTransferRuntime {
                 || request.followCasterDestination() && destination != level) return null;
         if (!validAddress(source, request.source().position()) || !validAddress(destination, request.destination().position())) return null;
         if (request.blocks().stream().anyMatch(position -> !source.getWorldBorder().isWithinBounds(position)
-                || position.getY() < source.getMinY() || position.getY() >= source.getMaxY())) return null;
+                || position.getY() < source.getMinBuildHeight() || position.getY() >= (source.getMaxBuildHeight() - 1))) return null;
         if (request.kind() == Kind.BLOCKS && !withinSpan(request.blocks(), authority.maximumBlockSpan())) return null;
         if (residentOnly && !Operation.loadedEndpoints(request, source, destination)) return null;
         var fee = authority.charge().debit(20, 5);
@@ -67,7 +67,7 @@ public final class SpatialTransferRuntime {
 
     private static boolean validAddress(ServerLevel level, Vec3 position) {
         return Math.abs(position.x) <= 30_000_000 && Math.abs(position.z) <= 30_000_000
-                && position.y >= level.getMinY() && position.y < level.getMaxY()
+                && position.y >= level.getMinBuildHeight() && position.y < (level.getMaxBuildHeight() - 1)
                 && level.getWorldBorder().isWithinBounds(BlockPos.containing(position));
     }
 
@@ -298,7 +298,7 @@ public final class SpatialTransferRuntime {
             preview = new Preview(new EntitySpatialTransfers.Address(source.dimension(), pinned), arrival(), entity.getUUID(),
                     List.of(), List.of(), List.of(), quote);
             if (entity instanceof ServerPlayer player && player != caster) {
-                player.sendOverlayMessage(Component.translatable("message.academy.zero_transfer.targeted"));
+                player.displayClientMessage(Component.translatable("message.academy.zero_transfer.targeted"), true);
             }
             beginCharge();
         }
@@ -457,7 +457,7 @@ public final class SpatialTransferRuntime {
             var maximum = region.getLast();
             for (int x = minimum.getX() >> 4; x <= maximum.getX() >> 4; x++) {
                 for (int z = minimum.getZ() >> 4; z <= maximum.getZ() >> 4; z++) {
-                    if (!level.areEntitiesLoaded(ChunkPos.pack(x, z))) return false;
+                    if (!level.areEntitiesLoaded(ChunkPos.asLong(x, z))) return false;
                 }
             }
             return true;

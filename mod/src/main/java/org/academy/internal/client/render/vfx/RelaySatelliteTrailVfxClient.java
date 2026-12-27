@@ -7,7 +7,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -29,13 +29,13 @@ import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class RelaySatelliteTrailVfxClient {
-    private static final Identifier FIRE = AcademyCraft.academy("vfxgraph/demo_fire");
-    private static final Identifier ENGINE_SMOKE = AcademyCraft.academy("vfxgraph/entity_smoke");
-    private static final Identifier MIST_STREAM = AcademyCraft.academy("vfxgraph/aeromanip_mist_stream");
-    private static final Identifier MIST_BURST = AcademyCraft.academy("vfxgraph/aeromanip_mist_burst");
-    private static final Identifier MIST_RING = AcademyCraft.academy("vfxgraph/aeromanip_mist_ring");
-    private static final Identifier MIST_VORTEX = AcademyCraft.academy("vfxgraph/aeromanip_mist_vortex");
-    private static final Identifier MIST_FIELD = AcademyCraft.academy("vfxgraph/aeromanip_mist_field");
+    private static final ResourceLocation FIRE = AcademyCraft.academy("vfxgraph/demo_fire");
+    private static final ResourceLocation ENGINE_SMOKE = AcademyCraft.academy("vfxgraph/entity_smoke");
+    private static final ResourceLocation MIST_STREAM = AcademyCraft.academy("vfxgraph/aeromanip_mist_stream");
+    private static final ResourceLocation MIST_BURST = AcademyCraft.academy("vfxgraph/aeromanip_mist_burst");
+    private static final ResourceLocation MIST_RING = AcademyCraft.academy("vfxgraph/aeromanip_mist_ring");
+    private static final ResourceLocation MIST_VORTEX = AcademyCraft.academy("vfxgraph/aeromanip_mist_vortex");
+    private static final ResourceLocation MIST_FIELD = AcademyCraft.academy("vfxgraph/aeromanip_mist_field");
 
     private static final float RENDER_Y_LIFT = 0.15f;
 
@@ -208,7 +208,7 @@ public final class RelaySatelliteTrailVfxClient {
         double y = satellite.getY();
         double z = satellite.getZ();
         var cursor = BlockPos.containing(x, y, z).mutable();
-        int minY = level.getMinY();
+        int minY = level.getMinBuildHeight();
         for (int i = 0; i < 12 && cursor.getY() >= minY; i++) {
             var state = level.getBlockState(cursor);
             var shape = state.getShape(level, cursor, CollisionContext.empty());
@@ -349,7 +349,7 @@ public final class RelaySatelliteTrailVfxClient {
         smoke.bind("smoke_frame", () -> Value.of((float) params.frame));
     }
 
-    private static ActiveEffect spawnOriented(Identifier asset, Vector3f pos, Quaternionf rotation, float scale) {
+    private static ActiveEffect spawnOriented(ResourceLocation asset, Vector3f pos, Quaternionf rotation, float scale) {
         var effect = VfxGraphManager.INSTANCE.spawn(asset, pos);
         effect.setScale(scale);
         effect.setAlwaysVisible(true);
@@ -358,7 +358,7 @@ public final class RelaySatelliteTrailVfxClient {
         return effect;
     }
 
-    private static void spawnTimed(Identifier asset, Vector3f pos, Quaternionf rotation,
+    private static void spawnTimed(ResourceLocation asset, Vector3f pos, Quaternionf rotation,
             float scale, float lifetimeSeconds) {
         var effect = VfxGraphManager.INSTANCE.spawn(asset, pos);
         effect.setScale(scale);

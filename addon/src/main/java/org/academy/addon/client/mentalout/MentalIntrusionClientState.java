@@ -184,9 +184,9 @@ public final class MentalIntrusionClientState {
     private static void clearInteractionTarget(Minecraft minecraft) {
         minecraft.crosshairPickEntity = null;
         minecraft.hitResult = BlockHitResult.miss(
-                minecraft.gameRenderer.mainCamera().position(),
+                minecraft.gameRenderer.getMainCamera().getPosition(),
                 Direction.UP,
-                BlockPos.containing(minecraft.gameRenderer.mainCamera().position())
+                BlockPos.containing(minecraft.gameRenderer.getMainCamera().getPosition())
         );
     }
 

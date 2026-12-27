@@ -24,7 +24,7 @@ public final class SubLevelOrientationAccess implements OrientationBackendAccess
         requireServerThread(host);
         Objects.requireNonNull(reference, "reference");
         if (!SubLevelStructureRefs.isSubLevel(reference)
-                || !host.dimension().identifier().equals(reference.dimension())) return Optional.empty();
+                || !host.dimension().location().equals(reference.dimension())) return Optional.empty();
         var runtime = SubLevelServer.runtime(host).orElse(null);
         if (runtime == null || runtime.host() != host) return Optional.empty();
         var id = new SubLevelId(reference.id());
@@ -66,7 +66,7 @@ public final class SubLevelOrientationAccess implements OrientationBackendAccess
             if (!worldBounds.intersects(bounds)) continue;
             var activation = SubLevelActivationRegistry.find(subLevel.id()).orElse(null);
             if (activation == null || bodies.size() >= maximumBodies) return new Nearby(bodies, false);
-            var reference = SubLevelStructureRefs.of(subLevel, host.dimension().identifier(), activation.generation());
+            var reference = SubLevelStructureRefs.of(subLevel, host.dimension().location(), activation.generation());
             var body = observe(host, reference).orElse(null);
 
             if (body == null) return new Nearby(bodies, false);

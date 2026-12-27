@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import org.academy.api.server.damage.HealthDamageObservations;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -35,7 +36,7 @@ public final class VectorExternalInterceptionService {
         }
 
         var result = VectorReflection.Server.hurtServer(
-                defender, defender.level(), event.getSource(), amount);
+                defender, defender.serverLevel(), event.getSource(), amount);
         var remaining = result.getRight();
         if (VectorReflection.Server.usesFullInstanceProtection(defender)) {
             event.setCanceled(true);
@@ -89,7 +90,7 @@ public final class VectorExternalInterceptionService {
                 || VectorDeviation.Server.canMaintain(defender)) {
             var reflection = VectorReflection.Server.hurtServer(
                     defender,
-                    defender.level(),
+                    defender.serverLevel(),
                     event.getSource(),
                     event.getAmount()
             );
@@ -236,7 +237,7 @@ public final class VectorExternalInterceptionService {
         if (!(event.getEntity() instanceof ServerPlayer defender)
                 || !VectorReflection.Server.usesFullInstanceProtection(defender)) return;
         event.setNewDamage(0.0f);
-        event.getContainer().setShouldCauseSideEffects(false);
+        HealthDamageObservations.suppressSideEffects(event.getEntity(), event.getSource());
         VectorReflection.Server.maintainProtection(defender);
     }
 

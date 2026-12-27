@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,8 +65,8 @@ class StructureTransactionJournalTest {
         assertThrows(UnsupportedOperationException.class,() -> original.records().add(second));
     }
 
-    private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "native_level");
-    private static final Identifier DIMENSION = Identifier.fromNamespaceAndPath("minecraft", "overworld");
+    private static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "native_level");
+    private static final ResourceLocation DIMENSION = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
 
     @TempDir
     Path directory;
@@ -139,15 +139,15 @@ class StructureTransactionJournalTest {
         assertEquals(record.targetStructure(), decoded.targetStructure());
         assertEquals(new BlockPos(1, 2, 3), decoded.origin());
         assertEquals(2, decoded.cells().size());
-        assertEquals("minecraft:stone", decoded.cells().getFirst().payload().getString("state").orElseThrow());
-        assertEquals("rollback_blocked", decoded.failureEvidence().getString("reason").orElseThrow());
+        assertEquals("minecraft:stone", decoded.cells().getFirst().payload().getString("state"));
+        assertEquals("rollback_blocked", decoded.failureEvidence().getString("reason"));
     }
 
     @Test
     void captureProvenanceSurvivesEveryStageRecoveryEvidenceAndRestart() throws IOException {
         var id = UUID.randomUUID();
         var metadata = StructureProvenance.SkillCreation.resting(UUID.randomUUID(),
-                Identifier.parse("academy:high_speed_jet")).capture(id, 140);
+                ResourceLocation.parse("academy:high_speed_jet")).capture(id, 140);
         var record = new StructureTransactionJournal.Record(id, BACKEND, DIMENSION, BlockPos.ZERO,
                 StructureTransactionJournal.Stage.PREPARED, null,
                 List.of(cell(0, 0, 0, "minecraft:stone")), null, metadata);
@@ -183,7 +183,7 @@ class StructureTransactionJournalTest {
     @Test
     void foreignOperationMetadataCannotEnterCaptureJournal() {
         var metadata = StructureProvenance.SkillCreation.resting(UUID.randomUUID(),
-                Identifier.parse("academy:magnet_manipulation")).capture(UUID.randomUUID(), 1);
+                ResourceLocation.parse("academy:magnet_manipulation")).capture(UUID.randomUUID(), 1);
         assertThrows(IllegalArgumentException.class, () -> new StructureTransactionJournal.Record(
                 UUID.randomUUID(), BACKEND, DIMENSION, BlockPos.ZERO,
                 StructureTransactionJournal.Stage.PREPARED, null,
@@ -194,7 +194,7 @@ class StructureTransactionJournalTest {
     void preparedMetadataCannotBeDroppedByALaterJournalWrite() throws IOException {
         var id = UUID.randomUUID();
         var metadata = StructureProvenance.SkillCreation.resting(UUID.randomUUID(),
-                Identifier.parse("academy:kinetic_throw")).capture(id, 1);
+                ResourceLocation.parse("academy:kinetic_throw")).capture(id, 1);
         var record = new StructureTransactionJournal.Record(id, BACKEND, DIMENSION, BlockPos.ZERO,
                 StructureTransactionJournal.Stage.PREPARED, null,
                 List.of(cell(0, 0, 0, "minecraft:stone")), null, metadata);
@@ -256,9 +256,9 @@ class StructureTransactionJournalTest {
         payload.putString("state", "minecraft:stone");
         var cell = new StructureTransactionJournal.Cell(new BlockPos(0, 0, 0), payload);
         payload.putString("state", "changed");
-        assertEquals("minecraft:stone", cell.payload().getString("state").orElseThrow());
+        assertEquals("minecraft:stone", cell.payload().getString("state"));
         cell.payload().putString("state", "mutated");
-        assertEquals("minecraft:stone", cell.payload().getString("state").orElseThrow());
+        assertEquals("minecraft:stone", cell.payload().getString("state"));
     }
 
     @Test

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.junit.jupiter.api.Test;
 
@@ -13,12 +13,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramRunStatusCodecTest {
     private static final ProgramRunStatus.Target TARGET = new ProgramRunStatus.Target(
-            Identifier.parse("minecraft:overworld"), Identifier.parse("academy:accelerator"), 9, UUID.randomUUID(), 42);
+            ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:accelerator"), 9, UUID.randomUUID(), 42);
 
     @Test void allPhasesAndClocksRoundTripWithoutInventingAnEta() {
         for (var phase : ProgramRunStatus.Phase.values()) for (var wait : ProgramRunStatus.WaitKind.values()) {
             var original = new ProgramRunStatus(UUID.randomUUID(), TARGET, 19, 72, phase, wait,
-                    4, 2, Identifier.parse("academy:program/control/wait"), 7, 107, 60_000, 900,
+                    4, 2, ResourceLocation.parse("academy:program/control/wait"), 7, 107, 60_000, 900,
                     "TARGET_INVALID", "structure", "retry_action_pending", true);
             var buffer = Unpooled.buffer();
             try {
@@ -31,7 +31,7 @@ class ProgramRunStatusCodecTest {
     }
 
     @Test void maximumBoundedUtf8StatusFitsOneKilobyte() {
-        var id = Identifier.parse("academy:" + "x".repeat(120));
+        var id = ResourceLocation.parse("academy:" + "x".repeat(120));
         var target = new ProgramRunStatus.Target(id, id, 0, UUID.randomUUID(), Long.MAX_VALUE);
         var status = new ProgramRunStatus(UUID.randomUUID(), target, Long.MAX_VALUE, Long.MAX_VALUE,
                 ProgramRunStatus.Phase.FAILED, ProgramRunStatus.WaitKind.NONE, Integer.MAX_VALUE, -1, id,

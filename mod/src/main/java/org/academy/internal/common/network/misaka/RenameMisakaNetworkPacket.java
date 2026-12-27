@@ -52,7 +52,7 @@ public final class RenameMisakaNetworkPacket extends Packet<ServerGamePacketList
         public static void handle(RenameMisakaNetworkPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             if (!SatelliteEnergyService.canRename(player, packet.networkId)
-                    || !MisakaNetworkRegistry.get(player.level().getServer()).rename(packet.networkId, packet.name)) {
+                    || !MisakaNetworkRegistry.get(player.serverLevel().getServer()).rename(packet.networkId, packet.name)) {
                 player.sendSystemMessage(Component.translatable("app.academy.misaka_energy.rename_failed"));
             }
             MisakaEquipmentCharging.sync(player);

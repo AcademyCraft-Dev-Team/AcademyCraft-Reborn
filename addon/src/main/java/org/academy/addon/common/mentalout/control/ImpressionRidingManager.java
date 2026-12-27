@@ -1,16 +1,14 @@
 package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,6 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.network.PlayerInput;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -26,13 +25,12 @@ import static org.academy.AcademyServices.COMBAT;
 
 @EventBusSubscriber
 public final class ImpressionRidingManager {
-    private static final Identifier SOURCE = AcademyCraft.academy("impression_riding");
+    private static final ResourceLocation SOURCE = AcademyCraft.academy("impression_riding");
     private static final int CONTROL_PRIORITY = 275;
     private static final int RELEASE_SHIFT_TIMEOUT_TICKS = 40;
     private static final double MAX_PENDING_DISTANCE_SQUARED = 36.0;
     private static final Map<UUID, RideSession> BY_RIDER = new HashMap<>();
     private static final Map<UUID, RideSession> BY_MOUNT = new HashMap<>();
-    private static final ThreadLocal<@Nullable MountAttempt> MOUNT_ATTEMPT = new ThreadLocal<>();
 
     private ImpressionRidingManager() {
     }
@@ -104,7 +102,7 @@ public final class ImpressionRidingManager {
                 feedback(session.rider, MountResult.SHIFT_TIMEOUT.feedbackKey);
                 continue;
             }
-            var input = Optional.ofNullable(session.rider.getLastClientInput()).orElse(Input.EMPTY);
+            var input = PlayerInput.from(session.rider);
             if (input.shift()) continue;
             activate(session);
         }
@@ -134,7 +132,7 @@ public final class ImpressionRidingManager {
         COMBAT.runInternalCorrection(player, () -> player.connection.teleport(
                 position.x, position.y, position.z, frame.yaw(), frame.pitch()
         ));
-        player.syncVelocity = true;
+        player.hurtMarked = true;
         return true;
     }
 
@@ -142,11 +140,6 @@ public final class ImpressionRidingManager {
         if (player == null) return false;
         var session = BY_MOUNT.get(player.getUUID());
         return session != null && session.active && session.mount == player && isRetained(session);
-    }
-
-    public static boolean permitsNonSerializableVehicle(Entity rider, Entity vehicle) {
-        var attempt = MOUNT_ATTEMPT.get();
-        return attempt != null && attempt.rider == rider && attempt.mount == vehicle;
     }
 
     public static void releaseEntity(UUID entityId) {
@@ -160,7 +153,6 @@ public final class ImpressionRidingManager {
         List.copyOf(BY_RIDER.values()).forEach(session -> stop(session, false));
         BY_RIDER.clear();
         BY_MOUNT.clear();
-        MOUNT_ATTEMPT.remove();
     }
 
     private static void activate(RideSession session) {
@@ -173,7 +165,7 @@ public final class ImpressionRidingManager {
                     CONTROL_PRIORITY,
                     List.of(new ControlDirective.DirectControl())
             ));
-            if (!session.handle.isEffective() || !startRiding(session)) {
+            if (!session.handle.isEffective() || !session.rider.startRiding(session.mount, true)) {
                 stop(session, false);
                 feedback(session.rider, MountResult.BUSY.feedbackKey);
                 return;
@@ -185,20 +177,11 @@ public final class ImpressionRidingManager {
             AcademyCraft.LOGGER.debug(
                     "Impression riding could not control {} for {}",
                     session.mount.getUUID(),
-                    session.rider.getGameProfile().name(),
+                    session.rider.getGameProfile().getName(),
                     exception
             );
             stop(session, false);
             feedback(session.rider, MountResult.UNSUPPORTED.feedbackKey);
-        }
-    }
-
-    private static boolean startRiding(RideSession session) {
-        MOUNT_ATTEMPT.set(new MountAttempt(session.rider, session.mount));
-        try {
-            return session.rider.startRiding(session.mount, true, true);
-        } finally {
-            MOUNT_ATTEMPT.remove();
         }
     }
 
@@ -224,7 +207,7 @@ public final class ImpressionRidingManager {
     private static PlayerControlFrame controlFrame(RideSession session) {
         var rider = session.rider;
         var mount = session.mount;
-        var input = Optional.ofNullable(rider.getLastClientInput()).orElse(Input.EMPTY);
+        var input = PlayerInput.from(rider);
         var forward = (input.forward() ? 1.0f : 0.0f) - (input.backward() ? 1.0f : 0.0f);
         var strafe = (input.left() ? 1.0f : 0.0f) - (input.right() ? 1.0f : 0.0f);
         var mode = movementMode(mount, input);
@@ -242,7 +225,7 @@ public final class ImpressionRidingManager {
         );
     }
 
-    private static PlayerMovementMode movementMode(LivingEntity mount, Input input) {
+    private static PlayerMovementMode movementMode(LivingEntity mount, PlayerInput input) {
         if (mount instanceof Mob mob && MobDirectControlBinding.isFreeFlying(mob)) {
             return PlayerMovementMode.FLY;
         }
@@ -280,7 +263,7 @@ public final class ImpressionRidingManager {
                 player.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
             });
             session.lastGoodPosition = player.position();
-            player.syncVelocity = true;
+            player.hurtMarked = true;
 
             if (oldPosition.distanceToSqr(player.position()) > 1.0e-8
                     || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
@@ -293,7 +276,7 @@ public final class ImpressionRidingManager {
         } catch (RuntimeException exception) {
             AcademyCraft.LOGGER.error(
                     "Failed to apply impression-riding input to player {}",
-                    player.getGameProfile().name(),
+                    player.getGameProfile().getName(),
                     exception
             );
             stop(session, true);
@@ -335,7 +318,7 @@ public final class ImpressionRidingManager {
 
     private static void feedback(ServerPlayer player, String key) {
         if (player != null && key != null && !key.isBlank()) {
-            player.sendOverlayMessage(Component.translatable(key));
+            player.displayClientMessage(Component.translatable(key), true);
         }
     }
 
@@ -375,6 +358,4 @@ public final class ImpressionRidingManager {
         }
     }
 
-    private record MountAttempt(ServerPlayer rider, LivingEntity mount) {
-    }
 }

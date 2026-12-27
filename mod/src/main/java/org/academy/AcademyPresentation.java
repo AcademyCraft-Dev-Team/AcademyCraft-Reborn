@@ -1,6 +1,6 @@
 package org.academy;
 
-import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.ability.AbilityPresentation;
@@ -33,7 +33,7 @@ public final class AcademyPresentation {
         }
 
         @Override
-        public WingFlightAnimationTimeline.Playback sample(Avatar avatar, float partialTick) {
+        public WingFlightAnimationTimeline.Playback sample(Player avatar, float partialTick) {
             return WingFlightAnimationClient.sample(avatar, partialTick);
         }
 

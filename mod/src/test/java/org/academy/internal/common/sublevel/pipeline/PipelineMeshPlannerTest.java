@@ -1,6 +1,6 @@
 package org.academy.internal.common.sublevel.pipeline;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructurePipeline;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PipelineMeshPlannerTest {
     private static final StructureRef REF = new StructureRef(UUID.randomUUID(),
-            Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-            Identifier.fromNamespaceAndPath("academy", "sublevel"), 1);
+            ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+            ResourceLocation.fromNamespaceAndPath("academy", "sublevel"), 1);
     private static final StructurePipeline.Epoch EPOCH = new StructurePipeline.Epoch(REF, UUID.randomUUID(), 1);
     private final PipelineMeshPlanner planner = new PipelineMeshPlanner();
 

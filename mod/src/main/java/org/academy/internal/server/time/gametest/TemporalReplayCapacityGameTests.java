@@ -1,45 +1,39 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 
 import java.util.ArrayList;
-import java.util.List;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalReplayCapacityGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_replay_capacity");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("temporal_replay_capacity");
 
     private TemporalReplayCapacityGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalReplayCapacityGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("time_replay_capacity"), new Instance(org.academy.api.common.gametest.GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("time_replay_capacity"), new Instance(GameTestData.of(
+                environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
     private static void verify(GameTestHelper helper) {
         var markers = new ArrayList<Entity>();
-        var first = helper.spawn(EntityTypes.MARKER, 2, 2, 2);
+        var first = helper.spawn(EntityType.MARKER, 2, 2, 2);
         markers.add(first);
         var origin = first.position();
         var key = helper.getLevel().dimension();
@@ -57,7 +51,7 @@ public final class TemporalReplayCapacityGameTests {
                 .thenExecuteAfter(1, () -> {
                     helper.assertTrue(area.mode() == TemporalTimeline.Mode.PAUSED, "Area did not hold");
                     for (int i = 0; i < TemporalTimeline.MAX_REGION_ENTITIES; i++) {
-                        markers.add(helper.spawn(EntityTypes.MARKER, 2, 2, 2));
+                        markers.add(helper.spawn(EntityType.MARKER, 2, 2, 2));
                     }
                     try {
                         area.resume();
@@ -83,11 +77,8 @@ public final class TemporalReplayCapacityGameTests {
                 .thenSucceed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal recording capacity"); }
     }
 }

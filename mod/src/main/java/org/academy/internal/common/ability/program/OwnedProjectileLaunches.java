@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.data.TagValues;
+import org.academy.api.common.util.ScopedBinding;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,10 +32,10 @@ public final class OwnedProjectileLaunches {
     private static final String LAUNCH_ORDER = "academy_projectile_launch_order";
     private static long launchOrder;
     private static final Map<Projectile, WeakReference<ServerPlayer>> PENDING = new WeakHashMap<>();
-    private static final ScopedValue<OwnedProjectileLaunchEvent> NOTIFYING = ScopedValue.newInstance();
+    private static final ScopedBinding<OwnedProjectileLaunchEvent> NOTIFYING = ScopedBinding.newInstance();
     private static final Comparator<Projectile> RECENCY = Comparator
-            .comparingLong((Projectile shot) -> shot.getPersistentData().getLongOr(LAUNCHED_AT, Long.MIN_VALUE))
-            .thenComparingLong(shot -> shot.getPersistentData().getLongOr(LAUNCH_ORDER, 0))
+            .comparingLong((Projectile shot) -> TagValues.getLong(shot.getPersistentData(), LAUNCHED_AT).orElse(Long.MIN_VALUE))
+            .thenComparingLong(shot -> TagValues.getLong(shot.getPersistentData(), LAUNCH_ORDER).orElse(0L))
             .thenComparingInt(Projectile::getId);
 
     private OwnedProjectileLaunches() {}
@@ -64,7 +66,7 @@ public final class OwnedProjectileLaunches {
         var player = pending.get();
         if (player == null || !VectorSpaceEffects.ownedProjectile(player, shot)) return;
         var launch = new OwnedProjectileLaunchEvent(player, shot);
-        ScopedValue.where(NOTIFYING, launch).run(() -> NeoForge.EVENT_BUS.post(launch));
+        ScopedBinding.where(NOTIFYING, launch).run(() -> NeoForge.EVENT_BUS.post(launch));
         if (VectorSpaceEffects.ownedProjectile(player, shot)) {
             AbilityProgramTriggerRuntime.launch(player, shot);
         }
@@ -80,12 +82,12 @@ public final class OwnedProjectileLaunches {
     }
 
     public static boolean launchedThisTick(Projectile shot) {
-        return shot.tickCount == 0 && shot.getPersistentData().getLongOr(LAUNCHED_AT, Long.MIN_VALUE)
+        return shot.tickCount == 0 && TagValues.getLong(shot.getPersistentData(), LAUNCHED_AT).orElse(Long.MIN_VALUE)
                 == shot.level().getGameTime();
     }
 
     public static Optional<Projectile> latest(LivingEntity owner) {
-        return latest(owner, _ -> true);
+        return latest(owner, unused -> true);
     }
 
     static Optional<Projectile> latest(LivingEntity owner, Predicate<Projectile> inScope) {

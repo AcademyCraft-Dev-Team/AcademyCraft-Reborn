@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.Connection;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.client.ClientHooks;
 import org.academy.internal.common.network.NativeStructureUsePacket;
 import org.academy.internal.common.network.NativeStructureUseResultPacket;
@@ -34,7 +33,7 @@ public final class NativeStructureClientInteraction {
         var input = StructureInput.capture(minecraft);
         if (input == null) return false;
         var player = input.player();
-        if (minecraft.gui.screen() != null
+        if (minecraft.screen != null
                 || minecraft.getCameraEntity() != player || player.isSpectator() || !player.getAbilities().mayBuild
                 || player.isHandsBusy() || player.isUsingItem() || input.gameMode().isDestroying()) return false;
         var picked = NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1.0F).orElse(null);
@@ -50,11 +49,10 @@ public final class NativeStructureClientInteraction {
         lastLevel = new WeakReference<>(input.level());
         lastUseTick = tick;
         for (var hand : InteractionHand.values()) {
-            var swingAnimation = player.getItemInHand(hand).getInteractAnimation();
             var inputEvent = ClientHooks.onClickInput(1, minecraft.options.keyUse, hand);
             if (!input.current()) return true;
             if (inputEvent.isCanceled()) {
-                if (inputEvent.shouldSwingHand()) player.swing(hand, swingAnimation, false);
+                if (inputEvent.shouldSwingHand()) player.swing(hand);
                 return true;
             }
             var held = player.getItemInHand(hand);
@@ -66,24 +64,24 @@ public final class NativeStructureClientInteraction {
             if (selection != null) {
                 if (hand != selection.hand()) continue;
                 if (selection.action() == NativeStructurePlacementPolicy.Action.PLACE
-                        && player.getCooldowns().isOnCooldown(held)) return true;
+                        && player.getCooldowns().isOnCooldown(held.getItem())) return true;
 
                 var latest = NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1.0F).orElse(null);
                 if (!input.current() || latest == null || !latest.structureHit().block().equals(picked.structureHit().block())
                         || latest.projection().view().getBlockState(latest.localPosition()) != state
                         || requests.highest() == Long.MAX_VALUE || !NativeStructureInputSync.send(minecraft)) return true;
                 MisakaNetworkClient.send(new NativeStructureUsePacket(requests.next(), latest.structureHit(), hand));
-                if (inputEvent.shouldSwingHand()) player.swing(hand, swingAnimation, false);
+                if (inputEvent.shouldSwingHand()) player.swing(hand);
                 return true;
             }
             if (!held.isEmpty()) {
 
                 var result = input.gameMode().useItem(player, hand);
-                if (result instanceof InteractionResult.Success success) {
-                    if (success.swingSource() == InteractionResult.SwingSource.PREDICTED && inputEvent.shouldSwingHand()) {
-                        player.swing(hand, swingAnimation, false);
+                if (result.consumesAction()) {
+                    if (result.shouldSwing() && inputEvent.shouldSwingHand()) {
+                        player.swing(hand);
                     }
-                    player.itemUsed(hand);
+                    minecraft.gameRenderer.itemInHandRenderer.itemUsed(hand);
                     return true;
                 }
             }

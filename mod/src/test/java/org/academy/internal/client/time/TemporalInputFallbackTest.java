@@ -1,8 +1,6 @@
 package org.academy.internal.client.time;
 
-import net.minecraft.client.player.ClientInput;
-import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.phys.Vec2;
+import net.minecraft.client.player.Input;
 import org.academy.api.client.input.InputSystem;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
 import org.junit.jupiter.api.AfterEach;
@@ -63,21 +61,23 @@ class TemporalInputFallbackTest {
 
     @Test
     void movementIsRestoredForImmunePlayersOnlyWhileFallbackOwnsIt() {
-        var input = new ClientInput();
-        var keys = new Input(true, false, false, false, true, false, false);
-        var motion = new Vec2(1, 0);
+        var input = new Input();
         Runnable change = () -> {
-            input.keyPresses = keys;
-            input.moveVector = motion;
+            input.up = true;
+            input.jumping = true;
+            input.leftImpulse = 1;
         };
         TemporalClientRuntime.guardMovementUpdate(input, true, change);
-        assertSame(Input.EMPTY, input.keyPresses);
-        assertSame(Vec2.ZERO, input.getMoveVector());
+        assertFalse(input.up);
+        assertFalse(input.jumping);
+        assertEquals(0, input.leftImpulse);
         TemporalClientRuntime.guardMovementUpdate(input, false, change);
-        assertSame(keys, input.keyPresses);
+        assertTrue(input.up);
+        assertTrue(input.jumping);
+        assertEquals(1, input.leftImpulse);
         TemporalClientRuntime.markInputHookActive();
-        TemporalClientRuntime.guardMovementUpdate(input, true, () -> input.moveVector = Vec2.ZERO);
-        assertSame(Vec2.ZERO, input.getMoveVector());
+        TemporalClientRuntime.guardMovementUpdate(input, true, () -> input.leftImpulse = 0);
+        assertEquals(0, input.leftImpulse);
     }
 
     @Test

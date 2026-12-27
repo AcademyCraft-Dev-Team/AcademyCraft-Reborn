@@ -3,7 +3,7 @@ package org.academy.internal.common.structure.space;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,9 +25,9 @@ public final class NativeStructureChestMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slot, int button, ContainerInput input, Player player) {
+    public void clicked(int slot, int button, ClickType input, Player player) {
         session.mutate(player, () -> {
-            dispatchingQuickMove = input == ContainerInput.QUICK_MOVE;
+            dispatchingQuickMove = input == ClickType.QUICK_MOVE;
             try {
                 super.clicked(slot, button, input, player);
                 return Boolean.TRUE;
@@ -43,15 +43,6 @@ public final class NativeStructureChestMenu extends ChestMenu {
 
         if (dispatchingQuickMove) return moveStack(player, index);
         return session.mutate(player, () -> moveStack(player, index), ItemStack.EMPTY);
-    }
-
-    @Override
-    public void setSelectedBundleItemIndex(int slotIndex, int selectedItemIndex) {
-
-        session.mutate(session.player, () -> {
-            super.setSelectedBundleItemIndex(slotIndex, selectedItemIndex);
-            return Boolean.TRUE;
-        }, Boolean.FALSE);
     }
 
     private ItemStack moveStack(Player player, int index) {

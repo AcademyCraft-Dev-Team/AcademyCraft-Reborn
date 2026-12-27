@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
@@ -207,7 +207,7 @@ class MeltdownerProgramExecutionBridgeTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         var nodeType = DeclaredProgramDefinitionFixture.require(
@@ -218,7 +218,7 @@ class MeltdownerProgramExecutionBridgeTest {
 
     private static ProgramGraph.Node powerNode(
             int id,
-            Identifier type,
+            ResourceLocation type,
             int power
     ) {
         var configuration = new JsonObject();

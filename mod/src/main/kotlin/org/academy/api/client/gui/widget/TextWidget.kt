@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.widget
 
-import net.minecraft.resources.Identifier
-import net.minecraft.util.ARGB
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.FastColor.ARGB32
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.layout.Gravity
@@ -33,7 +33,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
             }
         }
 
-    var typeface: Identifier? = null
+    var typeface: ResourceLocation? = null
         set(value) {
             if (field != value) {
                 field = value
@@ -262,9 +262,9 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
             }
         }
 
-    private val redF: Float get() = ARGB.red(textColor) / 255.0f
-    private val greenF: Float get() = ARGB.green(textColor) / 255.0f
-    private val blueF: Float get() = ARGB.blue(textColor) / 255.0f
+    private val redF: Float get() = ARGB32.red(textColor) / 255.0f
+    private val greenF: Float get() = ARGB32.green(textColor) / 255.0f
+    private val blueF: Float get() = ARGB32.blue(textColor) / 255.0f
 
     protected val painter: TextPainter = TextPainter()
 

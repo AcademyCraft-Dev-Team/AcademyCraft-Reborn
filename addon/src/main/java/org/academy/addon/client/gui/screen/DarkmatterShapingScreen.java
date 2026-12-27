@@ -1,7 +1,7 @@
 package org.academy.addon.client.gui.screen;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -225,7 +225,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
             var button = textButton(unlocked ? name : Component.translatable(
                     "screen.academy.darkmatter_shaping.locked.entry", name,
                     shape.requiredAbilityLevel()).getString(), btnW, 18);
-            button.setOnClickListener(_ -> selectShape(shape));
+            button.setOnClickListener(unused -> selectShape(shape));
             button.setEnabled(unlocked);
             button.setAlpha(unlocked ? 1.0f : 0.34f);
             button.setTooltipText((unlocked
@@ -435,7 +435,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 .size(rightColW, 18).gravity(Gravity.TOP_LEFT).margin(rightColX, behaviorY, 0, 0));
         behaviorButton.setTooltipText(Component.translatable(
                 "screen.academy.darkmatter_shaping.block_behavior.open_hint").getString());
-        behaviorButton.setOnClickListener(_ -> Minecraft.getInstance().gui.setScreen(
+        behaviorButton.setOnClickListener(unused -> Minecraft.getInstance().setScreen(
                 new DarkmatterBlockBehaviorScreen(this, blockBehavior, blockGravity, (value, gravity) -> {
                     blockBehavior = value;
                     blockGravity = gravity;
@@ -475,7 +475,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         var button = textButton(Component.translatable("screen.academy.darkmatter_shaping.form." + key).getString(), w, 18);
         button.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(w, 18).gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
-        button.setOnClickListener(_ -> {
+        button.setOnClickListener(unused -> {
             blockLiquid = liquid;
             refreshSummary();
         });
@@ -509,7 +509,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         panel.addChild("status", statusLabel);
         createButton = textButton(Component.translatable(
                 "screen.academy.darkmatter_shaping.create").getString(), createW, 18, true);
-        createButton.setOnClickListener(_ -> submit());
+        createButton.setOnClickListener(unused -> submit());
         createButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(createW, 18).gravity(Gravity.TOP_LEFT).margin(panelW - pad - createW, footerY, 0, 0));
         panel.addChild("create", createButton);
@@ -567,7 +567,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         var minus = textButton("−", stepW, 16);
         minus.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(stepW, 16).gravity(Gravity.CENTER_LEFT).marginLeft(1));
-        minus.setOnClickListener(_ -> changeModifier(type, -1));
+        minus.setOnClickListener(unused -> changeModifier(type, -1));
         row.addChild("minus", minus);
         var level = modifiers.getOrDefault(type.id(), 0);
         var name = Component.translatable(type.nameKey()).getString();
@@ -585,7 +585,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         var plus = textButton("+", stepW, 16);
         plus.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(stepW, 16).gravity(Gravity.CENTER_RIGHT).marginRight(1));
-        plus.setOnClickListener(_ -> changeModifier(type, 1));
+        plus.setOnClickListener(unused -> changeModifier(type, 1));
         minus.setEnabled(unlocked);
         plus.setEnabled(unlocked);
         minus.setAlpha(unlocked ? 1.0f : 0.34f);
@@ -597,18 +597,18 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     @Override
-    public void extractRenderState(
-            GuiGraphicsExtractor graphics,
+    public void render(
+            GuiGraphics graphics,
             int mouseX,
             int mouseY,
             float partialTick
     ) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
         extractModifierTooltip(graphics, mouseX, mouseY);
     }
 
     private void extractModifierTooltip(
-            GuiGraphicsExtractor graphics,
+            GuiGraphics graphics,
             int mouseX,
             int mouseY
     ) {
@@ -634,7 +634,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
                             type.requiredAbilityLevel()).getString(),
                     maxWidth, 0xFF966C);
         }
-        graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+        graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
     }
 
     static int modifierTooltipTextWidth(int screenWidth) {
@@ -714,7 +714,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private void updateModifierHover(double mouseX, double mouseY) {
         var selected = modifierAt(mouseX, mouseY);
         var selectedRow = rowFor(selected);
-        modifierRows.forEach((row, _) -> modifierRowFills.get(row).setColor(
+        modifierRows.forEach((row, unused) -> modifierRowFills.get(row).setColor(
                 row == selectedRow ? 0x507680DE : 0x28000000));
     }
 
@@ -959,10 +959,10 @@ public final class DarkmatterShapingScreen extends UiScreen {
         requestPending = false;
         if (result == DarkmatterShaping.Result.SHAPED) {
             if (Minecraft.getInstance().player != null) {
-                Minecraft.getInstance().player.sendOverlayMessage(
-                        Component.translatable(result.translationKey()));
+                Minecraft.getInstance().player.displayClientMessage(
+                        Component.translatable(result.translationKey()), true);
             }
-            Minecraft.getInstance().gui.setScreen(null);
+            Minecraft.getInstance().setScreen(null);
             return;
         }
         refreshSummary();

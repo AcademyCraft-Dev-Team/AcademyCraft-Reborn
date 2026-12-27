@@ -19,7 +19,7 @@ final class ExternalVitalRestrictionTransformer {
     private static final Logger LOGGER = LoggerFactory.getLogger(ExternalVitalRestrictionTransformer.class);
     private static final String SCOPE = "org/academy/internal/common/ability/accelerator/reflection/VectorAttackScope";
     private static final String CLIENT = "org/academy/internal/client/ability/VectorReflectionClientRuntime";
-    private static final String GRAPHICS = "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;";
+    private static final String GRAPHICS = "(Lnet/minecraft/client/gui/GuiGraphics;";
 
     private ExternalVitalRestrictionTransformer() {}
 

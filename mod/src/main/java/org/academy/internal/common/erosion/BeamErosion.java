@@ -48,7 +48,7 @@ public final class BeamErosion {
 
     public static boolean hasMaterialModel(BlockState state) {
         return !state.hasBlockEntity() && !state.getBlock().hasDynamicShape()
-                && (standardSlab(state) || standardStair(state) || state.isSolidRender() && state.getFluidState().isEmpty());
+                && (standardSlab(state) || standardStair(state) || state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && state.getFluidState().isEmpty());
     }
 
     public static boolean supports(ServerLevel level, BlockPos pos, BlockState state) {
@@ -86,7 +86,7 @@ public final class BeamErosion {
             level.setBlock(pos, next.state().getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
         else ErodedBlocks.put(level, pos, retained);
         if (debris.count() != 0) {
-            var packet = new BlockDebrisPacket(level.dimension().identifier(), pos,
+            var packet = new BlockDebrisPacket(level.dimension().location(), pos,
                     Block.getId(next.state()), debris.withHeat(next.solid().heat()));
             for (var observer : level.players()) {
                 if (observer.distanceToSqr(Vec3.atCenterOf(pos)) <= 48 * 48)

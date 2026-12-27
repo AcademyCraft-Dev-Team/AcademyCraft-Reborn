@@ -34,7 +34,7 @@ public final class ProgramChatHistory {
     }
 
     private static void append(Map<UUID, ArrayDeque<String>> entries, UUID player, String text) {
-        var history = entries.computeIfAbsent(player, _ -> new ArrayDeque<>());
+        var history = entries.computeIfAbsent(player, unused -> new ArrayDeque<>());
         history.addFirst(text);
         while (history.size() > MAX_MESSAGES) history.removeLast();
     }

@@ -1,7 +1,7 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -13,8 +13,8 @@ class StructureCaptureResultTest {
     void keepsExplicitRejectionsAndRecoveryApartFromSuccess() {
         var transactionId = UUID.randomUUID();
         var reference = new StructureRef(UUID.randomUUID(),
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 0);
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "native_level"), 0);
         var pending = StructureCaptureResult.pending(transactionId, reference, "awaiting_target_activation");
         assertTrue(pending.pending());
         assertFalse(pending.succeeded());

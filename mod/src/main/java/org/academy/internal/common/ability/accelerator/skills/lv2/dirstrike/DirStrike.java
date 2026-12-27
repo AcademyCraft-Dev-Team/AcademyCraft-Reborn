@@ -1,29 +1,27 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike;
 
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockQuadOutput;
-import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.ModelBlockRenderer;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import org.academy.api.client.render.state.MovingBlockRenderState;
+import org.academy.api.client.render.state.ChunkSectionLayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,7 +33,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.model.quad.BakedNormals;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
@@ -100,7 +97,7 @@ public class DirStrike extends Skill {
     private static final int EFFECT_MAX_Y_OFFSET = 5;
     private static final float BASE_DAMAGE = 12.0f;
     private static final double DIVE_SPEED = 2.5;
-    private static final double GROUND_SECTOR_COS = Mth.cos((45.0) * Mth.DEG_TO_RAD);
+    private static final double GROUND_SECTOR_COS = Math.cos((45.0) * Mth.DEG_TO_RAD);
 
     public DirStrike() {
         super(Builder
@@ -204,7 +201,7 @@ public class DirStrike extends Skill {
             private static final float BASE_PEAK = 0.38f;
             private static final float RISE_TICKS = 6.0f;
             private static final float DEG_TO_RAD = (float) (Mth.PI / 180.0);
-            private static final double GROUND_SECTOR_COS = Mth.cos((45.0) * Mth.DEG_TO_RAD);
+            private static final double GROUND_SECTOR_COS = Math.cos((45.0) * Mth.DEG_TO_RAD);
             private static final int INITIAL_VERTICES = 65536;
             private static final int VERTEX_STRIDE = (3 + 2 + 4) * Float.BYTES + 2 * Short.BYTES + 4 * Byte.BYTES;
             private static final List<Timeline> ACTIVE = new ArrayList<>();
@@ -225,10 +222,6 @@ public class DirStrike extends Skill {
                 if (level == null || radius <= 0) return;
                 DirStrikeGroundVfxClient.register();
 
-                var modelRenderer = new ModelBlockRenderer(
-                        minecraft.options.ambientOcclusion().get(), false, minecraft.getBlockColors());
-                var modelSet = minecraft.getModelManager().getBlockStateModelSet();
-                var cutoutLeaves = minecraft.options.cutoutLeaves().get();
                 var samples = sampleSurface(
                         level,
                         center,
@@ -237,9 +230,7 @@ public class DirStrike extends Skill {
                         airborne,
                         normalizedLook(lookX, lookZ),
                         seed,
-                        modelRenderer,
-                        modelSet,
-                        cutoutLeaves
+                        minecraft.getBlockRenderer()
                 );
                 if (samples.isEmpty()) return;
 
@@ -316,7 +307,7 @@ public class DirStrike extends Skill {
                         timelines.add(timeline.frame);
                     }
                 }
-                if (recording) HISTORY.replay(minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), timelines::add);
+                if (recording) HISTORY.replay(minecraft.getTimer().getGameTimeDeltaPartialTick(false), timelines::add);
                 if (timelines.isEmpty()) return null;
 
                 var requiredVertices = countLayerVertices(timelines);
@@ -407,12 +398,12 @@ public class DirStrike extends Skill {
                                 amount * sample.peakHeight * 1.12f + 0.03f + amount * sample.cornerLift,
                                 0.0
                         );
-                        poseStack.rotate(rotation.rotationY(sample.yRotRadians));
+                        poseStack.mulPose(rotation.rotationY(sample.yRotRadians));
                         poseStack.translate(0.0, 0.0, amount * 0.1f);
-                        poseStack.rotate(rotation.rotationX(-amount * 12.0f * DEG_TO_RAD));
-                        poseStack.rotate(rotation.rotationZ(amount * 4.2f * DEG_TO_RAD));
-                        poseStack.rotate(rotation.rotationX(amount * sample.cornerPitchRadians));
-                        poseStack.rotate(rotation.rotationZ(amount * sample.cornerRollRadians));
+                        poseStack.mulPose(rotation.rotationX(-amount * 12.0f * DEG_TO_RAD));
+                        poseStack.mulPose(rotation.rotationZ(amount * 4.2f * DEG_TO_RAD));
+                        poseStack.mulPose(rotation.rotationX(amount * sample.cornerPitchRadians));
+                        poseStack.mulPose(rotation.rotationZ(amount * sample.cornerRollRadians));
                         poseStack.scale(0.98f, 0.98f, 0.98f);
                         poseStack.translate(-0.5, 0.0, -0.5);
                         var count = putVertices(
@@ -432,10 +423,10 @@ public class DirStrike extends Skill {
                 var count = 0;
                 for (var vertex : vertices) {
                     positionMatrix.transformPosition(vertex.x, vertex.y, vertex.z, position);
-                    var r = (float) ARGB.red(vertex.color) / 255.0f;
-                    var g = (float) ARGB.green(vertex.color) / 255.0f;
-                    var b = (float) ARGB.blue(vertex.color) / 255.0f;
-                    var a = (float) ARGB.alpha(vertex.color) / 255.0f;
+                    var r = (float) ARGB32.red(vertex.color) / 255.0f;
+                    var g = (float) ARGB32.green(vertex.color) / 255.0f;
+                    var b = (float) ARGB32.blue(vertex.color) / 255.0f;
+                    var a = (float) ARGB32.alpha(vertex.color) / 255.0f;
                     target.putFloat(position.x);
                     target.putFloat(position.y);
                     target.putFloat(position.z);
@@ -477,9 +468,7 @@ public class DirStrike extends Skill {
                     boolean airborne,
                     Vec3 look,
                     long seed,
-                    ModelBlockRenderer modelRenderer,
-                    BlockStateModelSet modelSet,
-                    boolean cutoutLeaves
+                    BlockRenderDispatcher dispatcher
             ) {
                 var candidates = new ArrayList<BlockPos>();
                 for (var xOffset = -radius; xOffset <= radius; xOffset++) {
@@ -505,8 +494,7 @@ public class DirStrike extends Skill {
                 for (var pos : candidates) {
                     var state = level.getBlockState(pos);
                     if (state.getRenderShape() != RenderShape.MODEL) continue;
-                    var mesh = bakeMesh(
-                            level, pos, state, modelRenderer, modelSet, cutoutLeaves);
+                    var mesh = bakeMesh(level, pos, state, dispatcher);
                     if (mesh.isEmpty()) continue;
 
                     var random = RandomSource.create(seed ^ pos.asLong());
@@ -537,40 +525,39 @@ public class DirStrike extends Skill {
             }
 
             private static CachedMesh bakeMesh(ClientLevel level, BlockPos pos, BlockState state,
-                                               ModelBlockRenderer modelRenderer, BlockStateModelSet modelSet,
-                                               boolean cutoutLeaves) {
+                                               BlockRenderDispatcher dispatcher) {
                 var renderState = new MovingBlockRenderState() {
                     @Override
                     public int getBlockTint(BlockPos sample, ColorResolver resolver) {
                         return level.getBlockTint(pos, resolver);
                     }
+
+                    @Override
+                    public BlockState getBlockState(BlockPos sample) {
+                        return sample.equals(blockPos) ? state : Blocks.AIR.defaultBlockState();
+                    }
+
+                    @Override
+                    public FluidState getFluidState(BlockPos sample) {
+                        return getBlockState(sample).getFluidState();
+                    }
                 };
                 renderState.randomSeedPos = pos;
                 renderState.blockPos = liftedLightPosition(pos);
                 renderState.blockState = state;
-                renderState.modelData = level.getModelData(pos);
-                renderState.cardinalLighting = level.cardinalLighting();
-                renderState.lightEngine = level.getLightEngine();
+                renderState.useLevel(level);
 
                 var vertices = new EnumMap<ChunkSectionLayer, List<CachedVertex>>(ChunkSectionLayer.class);
                 for (var layer : ChunkSectionLayer.values()) vertices.put(layer, new ArrayList<>());
-                var forcedLayer = ModelBlockRenderer.forceOpaque(cutoutLeaves, state)
-                        ? ChunkSectionLayer.SOLID
-                        : null;
-                BlockQuadOutput output = (x, y, z, quad, instance) -> appendQuad(
-                        vertices.get(forcedLayer == null ? quad.materialInfo().layer() : forcedLayer),
-                        x, y, z, quad, instance);
-                modelRenderer.tesselateBlock(
-                        output,
-                        0.0f,
-                        0.0f,
-                        0.0f,
-                        renderState,
-                        renderState.blockPos,
-                        state,
-                        modelSet.get(state),
-                        state.getSeed(pos)
-                );
+                var model = dispatcher.getBlockModel(state);
+                var data = model.getModelData(level, pos, state, level.getModelData(pos));
+                long seed = state.getSeed(pos);
+                var random = RandomSource.create(seed);
+                for (var layer : model.getRenderTypes(state, random, data)) {
+                    var output = new MeshCapture(vertices.get(ChunkSectionLayer.of(layer)));
+                    dispatcher.getModelRenderer().tesselateBlock(renderState, model, state, renderState.blockPos,
+                            new PoseStack(), output, false, random, seed, OverlayTexture.NO_OVERLAY, data, layer);
+                }
                 return new CachedMesh(
                         List.copyOf(vertices.get(ChunkSectionLayer.SOLID)),
                         List.copyOf(vertices.get(ChunkSectionLayer.CUTOUT)),
@@ -578,36 +565,52 @@ public class DirStrike extends Skill {
                 );
             }
 
-            private static void appendQuad(List<CachedVertex> output, float x, float y, float z,
-                                           BakedQuad quad, QuadInstance instance) {
-                var faceNormal = quad.direction().getUnitVec3f();
-                var lightEmission = quad.materialInfo().lightEmission();
-                for (var vertexIndex = 0; vertexIndex < BakedQuad.VERTEX_COUNT; vertexIndex++) {
-                    var position = quad.position(vertexIndex);
-                    var packedUv = quad.packedUV(vertexIndex);
-                    var packedNormal = quad.bakedNormals().normal(vertexIndex);
-                    var normalX = faceNormal.x();
-                    var normalY = faceNormal.y();
-                    var normalZ = faceNormal.z();
-                    if (!BakedNormals.isUnspecified(packedNormal)) {
-                        normalX = BakedNormals.unpackX(packedNormal);
-                        normalY = BakedNormals.unpackY(packedNormal);
-                        normalZ = BakedNormals.unpackZ(packedNormal);
-                    }
-                    output.add(new CachedVertex(
-                            position.x() + x,
-                            position.y() + y,
-                            position.z() + z,
-                            ARGB.multiply(instance.getColor(vertexIndex), quad.bakedColors().color(vertexIndex)),
-                            UVPair.unpackU(packedUv),
-                            UVPair.unpackV(packedUv),
-                            instance.overlayCoords(),
-                            LightCoordsUtil.lightCoordsWithEmission(
-                                    instance.getLightCoords(vertexIndex), lightEmission),
-                            normalX,
-                            normalY,
-                            normalZ
-                    ));
+            static final class MeshCapture implements VertexConsumer {
+                private final List<CachedVertex> output;
+                private float x, y, z, u, v;
+                private int color, overlay, light;
+
+                MeshCapture(List<CachedVertex> output) {
+                    this.output = output;
+                }
+
+                @Override
+                public VertexConsumer addVertex(float x, float y, float z) {
+                    this.x = x;
+                    this.y = y;
+                    this.z = z;
+                    return this;
+                }
+
+                @Override
+                public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+                    color = ARGB32.color(alpha, red, green, blue);
+                    return this;
+                }
+
+                @Override
+                public VertexConsumer setUv(float u, float v) {
+                    this.u = u;
+                    this.v = v;
+                    return this;
+                }
+
+                @Override
+                public VertexConsumer setUv1(int u, int v) {
+                    overlay = u | v << 16;
+                    return this;
+                }
+
+                @Override
+                public VertexConsumer setUv2(int u, int v) {
+                    light = u | v << 16;
+                    return this;
+                }
+
+                @Override
+                public VertexConsumer setNormal(float x, float y, float z) {
+                    output.add(new CachedVertex(this.x, this.y, this.z, color, u, v, overlay, light, x, y, z));
+                    return this;
                 }
             }
 
@@ -783,7 +786,7 @@ public class DirStrike extends Skill {
         }
 
         public static final class DirStrikeGroundVfxClient {
-            private static final Identifier ASSET = Identifier.fromNamespaceAndPath(
+            private static final ResourceLocation ASSET = ResourceLocation.fromNamespaceAndPath(
                     AcademyCraft.MOD_ID, "vfxgraph/dir_strike_ground");
             private static @Nullable ActiveEffect effect;
 
@@ -870,7 +873,7 @@ public class DirStrike extends Skill {
                     var centerTarget = milestone >= 3
                             && target.distanceToSqr(center) <= 16.0;
                     target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
-                    target.needsSync = true;
+                    target.hasImpulse = true;
                     if (centerTarget) {
                         TimedSkillEffectRuntime.schedule(player, 6, () -> {
                             if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
@@ -894,8 +897,8 @@ public class DirStrike extends Skill {
                             player,
                             () -> player.setDeltaMovement(Vec3.ZERO)
                     );
-                    player.syncVelocity = true;
-                    player.fallDistance = 0.0;
+                    player.hurtMarked = true;
+                    player.fallDistance = 0.0f;
                 }
                 return;
             }
@@ -921,8 +924,8 @@ public class DirStrike extends Skill {
                         player,
                         () -> player.setDeltaMovement(Vec3.ZERO)
                 );
-                player.syncVelocity = true;
-                player.fallDistance = 0.0;
+                player.hurtMarked = true;
+                player.fallDistance = 0.0f;
                 executeStrike(player, true);
                 return;
             }
@@ -935,14 +938,14 @@ public class DirStrike extends Skill {
                     player,
                     () -> player.setDeltaMovement(0.0, -DIVE_SPEED, 0.0)
             );
-            player.syncVelocity = true;
-            player.fallDistance = 0.0;
+            player.hurtMarked = true;
+            player.fallDistance = 0.0f;
         }
 
         private static void executeStrike(ServerPlayer player, boolean airborne) {
             var skill = Skills.DIR_STRIKE.get();
             skill.executeActive(player, (ctx, actualCost) -> {
-                var level = player.level();
+                var level = player.serverLevel();
                 var playerPos = player.blockPosition();
                 var baseRadius = skill.hasProficiencyMilestone(player, 2) ? 14 : ATTACK_RADIUS;
                 var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
@@ -990,7 +993,7 @@ public class DirStrike extends Skill {
                     var centerTarget = skill.hasProficiencyMilestone(player, 3)
                             && target.distanceToSqr(center) <= 16.0;
                     target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
-                    target.syncVelocity = true;
+                    target.hurtMarked = true;
                     if (centerTarget) {
                         TimedSkillEffectRuntime.schedule(player, 6, () -> {
                             if (!target.isAlive() || target.level() != level) return;

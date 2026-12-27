@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.upgrade.damage;
 
+import org.academy.api.common.util.ScopedBinding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -65,7 +66,7 @@ public final class LiveStructureDamage implements StructureDamage {
     public static void fragmentCreated(ServerLevel host, StructureRef parent, StructureRef child) {
         requireThread(host);
         if (parent.id().equals(child.id()) || !parent.backend().equals(child.backend())
-                || !parent.dimension().equals(child.dimension()) || !host.dimension().identifier().equals(parent.dimension())) return;
+                || !parent.dimension().equals(child.dimension()) || !host.dimension().location().equals(parent.dimension())) return;
         var operations = SERVERS.get(host.getServer());
         if (operations == null) return;
         for (var operation : operations.values()) {
@@ -116,7 +117,7 @@ public final class LiveStructureDamage implements StructureDamage {
             ProgramProjection projection) {
         if (actor.context().host() != projection.level() || !projection.origin().equals(request.start()))
             throw new IllegalArgumentException("Projection must match the cut origin");
-        ScopedValue.where(DamageAuthorization.PROJECTION, new DamageAuthorization.Projected(actor, projection))
+        ScopedBinding.where(DamageAuthorization.PROJECTION, new DamageAuthorization.Projected(actor, projection))
                 .run(() -> service.cut(actor, request));
     }
 
@@ -188,7 +189,7 @@ public final class LiveStructureDamage implements StructureDamage {
                         path.radius(), domain.localBounds(), null);
             }
             if (path.targets().host()) addPathCursor(cursors, null, path.start(), path.end(), path.radius(),
-                    new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000), op.cutRegion);
+                    new AABB(-30_000_000, host.getMinBuildHeight(), -30_000_000, 30_000_000, (host.getMaxBuildHeight() - 1), 30_000_000), op.cutRegion);
             var selected = new ArrayList<PathTarget>();
             int pendingGeometry = 0;
             while (!cursors.isEmpty() && cursors.peek().cells.frontier() < limit) {
@@ -381,7 +382,7 @@ public final class LiveStructureDamage implements StructureDamage {
             Request request, ProgramProjection projection) {
         if (!projection.origin().equals(request.center()) || actor.context().host() != projection.level())
             throw new IllegalArgumentException("Projection must match the impact origin");
-        return ScopedValue.where(DamageAuthorization.PROJECTION, new DamageAuthorization.Projected(actor, projection))
+        return ScopedBinding.where(DamageAuthorization.PROJECTION, new DamageAuthorization.Projected(actor, projection))
                 .call(() -> service.query(actor, request));
     }
 
@@ -774,7 +775,7 @@ public final class LiveStructureDamage implements StructureDamage {
                 cursors.add(cursor(domain));
             }
             if (request.targets().host()) cursors.add(new Cursor(null, DamageRegion.cells(request.center(), request.radius(),
-                    new AABB(-30_000_000, context.host().getMinY(), -30_000_000, 30_000_000, context.host().getMaxY(), 30_000_000))));
+                    new AABB(-30_000_000, context.host().getMinBuildHeight(), -30_000_000, 30_000_000, (context.host().getMaxBuildHeight() - 1), 30_000_000))));
         }
         boolean accepts(DamageDomain domain) {
             var reference = domain.handle().reference();

@@ -1,5 +1,6 @@
 package org.academy.mixin.common;
 
+import org.academy.internal.common.attachment.AttachmentTypes;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -17,8 +18,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
@@ -60,14 +59,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.function.Predicate;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     @Unique private int academy$previousHurtTime;
 
     @Inject(method = "startSleeping", at = @At("HEAD"), cancellable = true)
-    private void academy$enterDeveloper(BlockPos position, CallbackInfoReturnable<Boolean> cir) {
+    private void academy$enterDeveloper(BlockPos position, CallbackInfo ci) {
         if (!((Object) this instanceof Player player)
                 || AbilityDeveloperSleep.getDeveloperAt(player.level(), position) == null) return;
         if (player.isPassenger()) player.stopRiding();
@@ -75,15 +73,15 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         player.setPose(Pose.SLEEPING);
         player.setSleepingPos(position);
         player.setDeltaMovement(Vec3.ZERO);
-        player.needsSync = true;
-        cir.setReturnValue(true);
+        player.hasImpulse = true;
+        ci.cancel();
     }
 
-    @Inject(method = "setPosToBed(Lnet/minecraft/core/BlockPos;)Z", at = @At("HEAD"), cancellable = true)
-    private void academy$restoreDeveloperPosition(BlockPos position, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "setPosToBed(Lnet/minecraft/core/BlockPos;)V", at = @At("HEAD"), cancellable = true)
+    private void academy$restoreDeveloperPosition(BlockPos position, CallbackInfo ci) {
         if ((Object) this instanceof Player player && AbilityDeveloperSleep.getDeveloperAt(player.level(), position) != null) {
             player.setPos(Vec3.upFromBottomCenterOf(position, 0.6875));
-            cir.setReturnValue(true);
+            ci.cancel();
         }
     }
 
@@ -104,10 +102,8 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         if (EntityMotionGuard.externalReset((LivingEntity) (Object) this))
             ci.cancel();
     }
-    @Inject(method = "randomTeleport(DDDZLjava/util/function/Predicate;Lnet/minecraft/world/item/ItemStack;)Z", at = @At("HEAD"), cancellable = true)
-    private void academy$guardRandomTeleport(double x, double y, double z, boolean showParticles,
-            Predicate<BlockState> allowed,
-            ItemStack consumedStack, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "randomTeleport(DDDZ)Z", at = @At("HEAD"), cancellable = true)
+    private void academy$guardRandomTeleport(double x, double y, double z, boolean showParticles, CallbackInfoReturnable<Boolean> cir) {
         if (SpatialInterference.blocksTeleport((LivingEntity) (Object) this)) {
             cir.setReturnValue(false);
         }
@@ -125,32 +121,57 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     public void academy$setVectorHealth(VectorHealthLedger.@Nullable Entry entry) {
         academy$vectorHealth = entry;
     }
-    @WrapMethod(method = "hurtServer")
-    private boolean academy$observeDamage(ServerLevel level, DamageSource source, float amount,
+    @WrapMethod(method = "hurt")
+    private boolean academy$observeDamage(DamageSource source, float amount,
                                            Operation<Boolean> original) {
         var entity = (LivingEntity) (Object) this;
+        if (entity.level().isClientSide()) return original.call(source, amount);
+        if (amount > 0 && entity.getData(AttachmentTypes.QUANTUM_DATA.get()).active()) {
+            amount *= 1.15F;
+        }
         if (!TrueDamageCompatibility.isHurtNotification(entity)
                 && ActorVectorReflection.active(entity)) {
             amount = ActorVectorReflection.intercept(entity, source, amount);
             if (!(amount > 0)) return false;
         }
         float remaining = amount;
-        return HealthDamageObservations.observe(
-                entity, source, remaining, () -> original.call(level, source, remaining));
+        int depth = entity.damageContainers.size();
+        int cooldown = entity.invulnerableTime;
+        float previousDamage = entity.lastHurt;
+        return HealthDamageObservations.observe(entity, source, remaining, () -> {
+            try {
+                return original.call(source, remaining);
+            } finally {
+                if (HealthDamageObservations.suppressesSideEffects(entity, source)) {
+                    entity.invulnerableTime = cooldown;
+                    entity.lastHurt = previousDamage;
+                }
+                while (entity.damageContainers.size() > depth) entity.damageContainers.pop();
+            }
+        });
+    }
+
+    @Inject(method = "hurt", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V",
+            shift = At.Shift.AFTER), cancellable = true)
+    private void academy$skipSuppressedDamageFeedback(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        if (HealthDamageObservations.suppressesSideEffects((LivingEntity) (Object) this, source)) {
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(
-            method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+            method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z",
             at = @At("HEAD"),
             cancellable = true
     )
     private void academy$routeDirectSkillDamage(
-            ServerLevel level,
             DamageSource source,
             float damage,
             CallbackInfoReturnable<Boolean> cir
     ) {
         var victim = (LivingEntity) (Object) this;
+        if (!(victim.level() instanceof ServerLevel level)) return;
         if (CategoryDamageRuntime.blocksOutgoingDamage(source)) {
             cir.setReturnValue(false);
             return;
@@ -230,7 +251,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     }
 
     @WrapMethod(method = "actuallyHurt")
-    private void academy$blockElectricalHurt(ServerLevel level, DamageSource source, float amount,
+    private void academy$blockElectricalHurt(DamageSource source, float amount,
                                              Operation<Void> original) {
         var entity = (LivingEntity) (Object) this;
         if (ActorVectorReflection.active(entity)) {
@@ -240,29 +261,29 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         float remaining = amount;
         if (!CategoryDamageRuntime.blocksOutgoingDamage(source)) {
             HealthDamageObservations.observe(
-                    entity, source, remaining, () -> original.call(level, source, remaining));
+                    entity, source, remaining, () -> original.call(source, remaining));
         }
     }
 
     @Inject(
-            method = "actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V",
+            method = "actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V",
             at = @At("HEAD"),
             cancellable = true
     )
-    private void academy$beginDamageContext(ServerLevel level, DamageSource source, float damage, CallbackInfo ci) {
+    private void academy$beginDamageContext(DamageSource source, float damage, CallbackInfo ci) {
         if ((Object) this instanceof Player player && DamageTypes.isImmunePlayer(player, source)) {
             ci.cancel();
             return;
         }
         if ((Object) this instanceof ServerPlayer player) {
             if (VectorReflection.Server.usesFullInstanceProtection(player)) {
-                var reflection = VectorReflection.Server.hurtServer(player, level, source, damage);
+                var reflection = VectorReflection.Server.hurtServer(player, player.serverLevel(), source, damage);
                 if (reflection.getLeft()) {
                     ci.cancel();
                     var remaining = reflection.getRight();
                     if (!VectorReflection.Server.usesFullInstanceProtection(player)
                             && remaining > 0.0f && Float.isFinite(remaining)) {
-                        ((LivingEntity) (Object) this).actuallyHurt(level, source, remaining);
+                        ((LivingEntity) (Object) this).actuallyHurt(source, remaining);
                     }
                     return;
                 }
@@ -278,10 +299,10 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     }
 
     @Inject(
-            method = "actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V",
+            method = "actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V",
             at = @At("RETURN")
     )
-    private void academy$endDamageContext(ServerLevel level, DamageSource source, float damage, CallbackInfo ci) {
+    private void academy$endDamageContext(DamageSource source, float damage, CallbackInfo ci) {
         OutputControl.popDamageContext();
         PlayerAttributeRuntime.popDamageContext();
         if ((Object) this instanceof ServerPlayer player) {
@@ -380,7 +401,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     }
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionLivingKill(ServerLevel level, CallbackInfo ci) {
+    private void academy$protectVectorReflectionLivingKill(CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
         if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) {
@@ -474,9 +495,6 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             double power,
             double x,
             double z,
-            DamageSource source,
-            float damage,
-            boolean comesFromEffect,
             CallbackInfo ci
     ) {
         if ((Object) this instanceof ServerPlayer player
@@ -519,7 +537,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
                 && (VectorReflection.Server.usesFullInstanceProtection(player) || DefenseFeedbackSuppression.isSuppressed(player))) {
             entity.hurtTime = 0;
             entity.hurtDuration = 0;
-            entity.needsSync = false;
+            entity.hasImpulse = false;
             ci.cancel();
         } else if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed(entity)) {
             ci.cancel();
@@ -538,7 +556,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         }
     }
 
-    @Inject(method = {"playHurtSound", "playSecondaryHurtSound"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "playHurtSound", at = @At("HEAD"), cancellable = true)
     private void academy$suppressDefenseHurtSound(DamageSource source, CallbackInfo ci) {
         if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed((LivingEntity) (Object) this)) {
             ci.cancel();
@@ -546,11 +564,10 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     }
 
     @Inject(
-            method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+            method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z",
             at = @At("TAIL")
     )
     private void academy$clearSuppressedHurtState(
-            ServerLevel level,
             DamageSource source,
             float damage,
             CallbackInfoReturnable<Boolean> cir
@@ -559,11 +576,11 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed(entity)) {
             entity.hurtTime = 0;
             entity.hurtDuration = 0;
-            if (DefenseFeedbackSuppression.isSuppressed(entity)) entity.needsSync = false;
+            if (DefenseFeedbackSuppression.isSuppressed(entity)) entity.hasImpulse = false;
         }
     }
 
-    @WrapOperation(method = "hurtServer", at = @At(value = "INVOKE",
+    @WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;onDamageTaken(Lnet/neoforged/neoforge/common/damagesource/DamageContainer;)V"))
     private void academy$deferDamageReceipt(LivingEntity entity,
             DamageContainer completion, Operation<Void> original) {

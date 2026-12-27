@@ -34,12 +34,12 @@ public final class TargetedChunkDurability {
         if (!(level.getChunkSource() instanceof ServerChunkCache cache)) return false;
         try {
             for (var pos : chunks) {
-                LevelChunk chunk = cache.getChunkNow(pos.x(), pos.z());
+                LevelChunk chunk = cache.getChunkNow(pos.x, pos.z);
                 if (chunk == null) return false;
                 cache.chunkMap.save(chunk);
             }
 
-            cache.chunkMap.synchronize(true).join();
+            cache.chunkMap.flushWorker();
             return !NativeStructureStorageErrors.failed(level);
         } catch (RuntimeException failure) {
             AcademyCraft.LOGGER.error("Could not durably save capture chunks {}", chunks, failure);

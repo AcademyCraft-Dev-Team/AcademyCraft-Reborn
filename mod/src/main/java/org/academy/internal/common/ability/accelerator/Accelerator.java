@@ -1,13 +1,12 @@
 package org.academy.internal.common.ability.accelerator;
 
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -52,7 +51,7 @@ public final class Accelerator extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return R.textures.ability.accelerator.icon;
     }
 
@@ -185,7 +184,7 @@ public final class Accelerator extends AbilityCategory {
                     new EnumMap<>(WingKind.class);
             private static final Map<Integer, Long> BLACK_TO_WHITE_TRANSITIONS = new HashMap<>();
             private static @Nullable ClientLevel animationLevel;
-            private static final Identifier BLACK_GRAPH = Identifier.fromNamespaceAndPath("academy", "vfxgraph/black_wings");
+            private static final ResourceLocation BLACK_GRAPH = ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/black_wings");
             private static final Map<Integer, ActiveEffect> BLACK_GRAPHS = new HashMap<>();
             private static final Map<Integer, BlackPlayback> BLACK_ATTACKS = new HashMap<>();
             private static final Map<Integer, BlackVisual> BLACK_VISUALS = new HashMap<>();
@@ -422,7 +421,7 @@ public final class Accelerator extends AbilityCategory {
                     var pose = transition == null ? null : transition.blackWing();
                     if (pose != null && !pose.visible()) continue;
                     retained.add(player.getId());
-                    var visual = BLACK_VISUALS.computeIfAbsent(player.getId(), _ -> new BlackVisual());
+                    var visual = BLACK_VISUALS.computeIfAbsent(player.getId(), unused -> new BlackVisual());
                     var position = player.getPosition(ctx.partialTick());
                     var yaw = Mth.rotLerp(ctx.partialTick(), player.yBodyRotO, player.yBodyRot);
                     var captured = capturedRoots.get(player.getId());
@@ -827,7 +826,7 @@ public final class Accelerator extends AbilityCategory {
                     {
                         poseStack.translate(actualDx, actualY, actualDz);
                         tempRotQuat.identity().rotateY((float) rotationAngle).mul(tempTiltQuat);
-                        poseStack.rotate(tempRotQuat);
+                        poseStack.mulPose(tempRotQuat);
 
                         poseStack.pushPose();
                         {
@@ -894,7 +893,8 @@ public final class Accelerator extends AbilityCategory {
             ) {
                 collector.submitCustomGeometry(poseStack, activeRenderType, (pose, buffer) -> {
                     var wingStack = new PoseStack();
-                    wingStack.last().set(pose);
+                    wingStack.last().pose().set(pose.pose());
+            wingStack.last().normal().set(pose.normal());
                     wingStack.mulPose(baseMatrix(kind));
                     renderPersistentWings(wingStack, buffer, kind, effectTime);
                     renderSweepAnimations(wingStack, buffer, kind, entityId, currentTick, effectTime);
@@ -960,7 +960,8 @@ public final class Accelerator extends AbilityCategory {
                 collector.submitCustomGeometry(poseStack, activeRenderType,
                         (pose, buffer) -> {
                             var projectionStack = new PoseStack();
-                            projectionStack.last().set(pose);
+                            projectionStack.last().pose().set(pose.pose());
+            projectionStack.last().normal().set(pose.normal());
                             renderFirstPersonSweeps(
                                     projectionStack, buffer, animations, kind, currentTick,
                                     player.tickCount + partialTick
@@ -971,14 +972,14 @@ public final class Accelerator extends AbilityCategory {
 
             private static void renderPersistentWings(PoseStack poseStack, VertexConsumer buffer, WingKind kind, float time) {
                 poseStack.pushPose();
-                poseStack.rotate(new Quaternionf()
+                poseStack.mulPose(new Quaternionf()
                         .rotateZ(30.0f * Mth.DEG_TO_RAD)
                         .rotateX(30.0f * Mth.DEG_TO_RAD));
                 renderSingleTornado(poseStack, buffer, time + TORNADO_OFFSET_LEFT, ringWidthScale(kind));
                 poseStack.popPose();
 
                 poseStack.pushPose();
-                poseStack.rotate(new Quaternionf()
+                poseStack.mulPose(new Quaternionf()
                         .rotateZ(-30.0f * Mth.DEG_TO_RAD)
                         .rotateX(30.0f * Mth.DEG_TO_RAD));
                 renderSingleTornado(poseStack, buffer, time + TORNADO_OFFSET_RIGHT, ringWidthScale(kind));
@@ -999,9 +1000,9 @@ public final class Accelerator extends AbilityCategory {
 
                     poseStack.pushPose();
                     poseStack.translate(side * SWEEP_PIVOT_SIDE, SWEEP_PIVOT_FORWARD, SWEEP_PIVOT_UPPER_Z);
-                    poseStack.rotate(new Quaternionf().rotateZ(-sweepYaw * Mth.DEG_TO_RAD));
-                    poseStack.rotate(new Quaternionf().rotateX(animation.pitchOffsetDeg * Mth.DEG_TO_RAD));
-                    poseStack.rotate(new Quaternionf()
+                    poseStack.mulPose(new Quaternionf().rotateZ(-sweepYaw * Mth.DEG_TO_RAD));
+                    poseStack.mulPose(new Quaternionf().rotateX(animation.pitchOffsetDeg * Mth.DEG_TO_RAD));
+                    poseStack.mulPose(new Quaternionf()
                             .rotateZ((animation.leftWing ? 30.0f : -30.0f) * Mth.DEG_TO_RAD)
                             .rotateX(30.0f * Mth.DEG_TO_RAD));
                     poseStack.scale(SWEEP_SCALE, SWEEP_SCALE, SWEEP_SCALE);
@@ -1027,7 +1028,7 @@ public final class Accelerator extends AbilityCategory {
 
                     poseStack.pushPose();
                     poseStack.translate(projection.rootX(), projection.rootY(), projection.rootZ());
-                    poseStack.rotate(new Quaternionf()
+                    poseStack.mulPose(new Quaternionf()
                             .rotateZ(projection.sweepDegrees() * Mth.DEG_TO_RAD)
                             .rotateX(projection.tiltDegrees() * Mth.DEG_TO_RAD));
                     poseStack.scale(projection.scale(), projection.scale(), projection.scale());
@@ -1144,7 +1145,7 @@ public final class Accelerator extends AbilityCategory {
                 ascensionGeometry.setCamera(cameraPos);
             }
 
-            private static Identifier stableAsset(WingKind kind) {
+            private static ResourceLocation stableAsset(WingKind kind) {
                 return switch (kind) {
                     case STORM -> AcademyCraft.academy("vfxgraph/wing_tornado_storm");
                     case WHITE -> AcademyCraft.academy("vfxgraph/wing_tornado_white");
@@ -1177,7 +1178,7 @@ public final class Accelerator extends AbilityCategory {
                     if (level == null) return null;
                     var roots = WingAvatarRegistry.bodyEntries();
                     if (roots.isEmpty()) return null;
-                    var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                    var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
                     var currentTick = level.getGameTime() + partialTick;
                     var required = 0;
                     for (var root : roots.entrySet()) {
@@ -1234,9 +1235,9 @@ public final class Accelerator extends AbilityCategory {
 
             private static ByteBuffer buildRingVertices() {
                 var ring = VertexUtil.Ring.getVerticalVertexBuffer(1.0f, 1.0f, RING_SEGMENTS);
-                try (var byteBufferBuilder = ByteBufferBuilder.exactlySized(
+                try (var byteBufferBuilder = new ByteBufferBuilder(
                         DefaultVertexFormat.POSITION_TEX.getVertexSize() * RING_SEGMENTS * 4)) {
-                    var builder = new BufferBuilder(byteBufferBuilder, PrimitiveTopology.QUADS,
+                    var builder = new BufferBuilder(byteBufferBuilder, VertexFormat.Mode.QUADS,
                             DefaultVertexFormat.POSITION_TEX);
                     for (var segment = 0; segment < RING_SEGMENTS; segment++) {
                         var v0 = ring[segment][0];

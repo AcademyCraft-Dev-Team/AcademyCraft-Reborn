@@ -1,5 +1,7 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -104,16 +106,16 @@ public final class MindDestruction extends Skill {
                         InputConstants.PRESS,
                         0
                 )
-        ), _ -> Client.use());
+        ), unused -> Client.use());
         InputSystem.addKeyBinding(Client.KEY_NAME_AREA_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_AREA_TOGGLE,
                 InputSystem.combo(
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_G,
                         InputConstants.PRESS,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.toggleAreaMode());
+        ), unused -> Client.toggleAreaMode());
     }
 
     @Override
@@ -308,8 +310,8 @@ public final class MindDestruction extends Skill {
             var player = Minecraft.getInstance().player;
             if (player == null) return;
             areaMode = !areaMode;
-            player.sendOverlayMessage(Component.literal(
-                    areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"));
+            player.displayClientMessage(Component.literal(
+                    areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"), true);
         }
 
         private static void use() {
@@ -363,7 +365,7 @@ public final class MindDestruction extends Skill {
                     return;
                 }
                 var roster = MentaloutControlContext.get(player);
-                if (!skill.executeActive(player, (_, _) -> {
+                if (!skill.executeActive(player, (unused, unused2) -> {
                     for (var victim : targets) {
                         var applyStupor = shouldApplyStupor(roster != null && roster.contains(victim.getUUID()));
                         start(player, victim, applyStupor);
@@ -386,7 +388,7 @@ public final class MindDestruction extends Skill {
             var roster = MentaloutControlContext.get(player);
             var applyStupor = shouldApplyStupor(
                     roster != null && roster.contains(target.getUUID()));
-            if (!skill.executeActive(player, (_, _) -> start(player, target, applyStupor))) {
+            if (!skill.executeActive(player, (unused, unused2) -> start(player, target, applyStupor))) {
                 feedback(player, "message.academy.mentalout.insufficient_cp");
             }
         }
@@ -442,14 +444,14 @@ public final class MindDestruction extends Skill {
         }
 
         private static void feedback(ServerPlayer player, String key) {
-            player.sendOverlayMessage(Component.translatable(key));
+            player.displayClientMessage(Component.translatable(key), true);
         }
     }
 
     @PacketTarget(ThreadType.SERVER)
     public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.composite(
-                ByteBufCodecs.LONG, packet -> packet.sequence,
+                AcademyStreamCodecs.LONG, packet -> packet.sequence,
                 ByteBufCodecs.BOOL, packet -> packet.areaMode,
                 UsePacket::new
         );

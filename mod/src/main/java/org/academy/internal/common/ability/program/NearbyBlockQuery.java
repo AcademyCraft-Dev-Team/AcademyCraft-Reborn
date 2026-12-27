@@ -41,8 +41,8 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
     private List<Section> sections(ServerLevel level) {
         var min = BlockPos.containing(center.x - radius, center.y - radius, center.z - radius);
         var max = BlockPos.containing(center.x + radius, center.y + radius, center.z + radius);
-        int minY = Math.max(min.getY(), level.getMinY());
-        int maxY = Math.min(max.getY(), level.getMaxY());
+        int minY = Math.max(min.getY(), level.getMinBuildHeight());
+        int maxY = Math.min(max.getY(), (level.getMaxBuildHeight() - 1));
         if (minY > maxY) return List.of();
 
         var sections = new ArrayList<Section>();
@@ -51,7 +51,7 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
                 var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
                 if (chunk == null) continue;
                 for (int y = minY & ~15; y <= maxY; y += 16) {
-                    var section = chunk.getSections()[(y - level.getMinY()) >> 4];
+                    var section = chunk.getSections()[(y - level.getMinBuildHeight()) >> 4];
                     if (section.hasOnlyAir()) continue;
                     double nearest = center.distanceToSqr(Math.clamp(center.x, x + .5, x + 15.5),
                             Math.clamp(center.y, y + .5, y + 15.5), Math.clamp(center.z, z + .5, z + 15.5));

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:network_relay_satellite"
+        "recipe": "academy:network_relay_satellite"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

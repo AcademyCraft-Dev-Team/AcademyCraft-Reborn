@@ -1,7 +1,7 @@
 package org.academy.api.server.ability;
 
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.AbilityActorProfile;
 import org.academy.api.common.ability.AbilityActorState;
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
@@ -12,10 +12,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityActorStateTest {
-    private static final Identifier ARC = Identifier.parse("academy:arc_generate");
+    private static final ResourceLocation ARC = ResourceLocation.parse("academy:arc_generate");
     private static AbilityActorState state() {
-        return new AbilityActorState(new AbilityActorProfile(Identifier.parse("academy:test"),
-                Identifier.parse("academy:electromaster"), 2, 100, 1, 1, List.of(ARC)));
+        return new AbilityActorState(new AbilityActorProfile(ResourceLocation.parse("academy:test"),
+                ResourceLocation.parse("academy:electromaster"), 2, 100, 1, 1, List.of(ARC)));
     }
 
     @Test

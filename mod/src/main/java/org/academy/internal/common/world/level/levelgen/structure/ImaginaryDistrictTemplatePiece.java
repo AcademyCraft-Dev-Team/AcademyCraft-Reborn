@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.level.levelgen.structure;
 
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
@@ -52,8 +55,8 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
 
     ImaginaryDistrictTemplatePiece(CompoundTag tag) {
         super(ImaginaryDistrictStructures.TEMPLATE_PIECE.get(), tag);
-        origin = tag.read("origin", BlockPos.CODEC).orElseThrow();
-        seed = tag.getLongOr("layout_seed", 0L);
+        origin = NbtUtils.readBlockPos(tag, "origin").orElseThrow();
+        seed = TagValues.getLong(tag, "layout_seed").orElse(0L);
         plan = ImaginaryDistrictLayout.complex(origin.offset(8, 0, 8), seed);
     }
 
@@ -73,7 +76,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
 
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
-        tag.store("origin", BlockPos.CODEC, origin);
+        tag.put("origin", NbtUtils.writeBlockPos(origin));
         tag.putLong("layout_seed", seed);
     }
 
@@ -88,7 +91,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
             BoundingBox chunkBounds, ChunkPos chunkPos, BlockPos reference
     ) {
         if (!level.getLevel().dimension().equals(Level.OVERWORLD)) return;
-        var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+        var chunk = level.getChunk(chunkPos.x, chunkPos.z);
         if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)
                 || chunk.hasData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT)) return;
         var slice = slices(level).map(all -> all.get(chunkPos)).orElse(null);
@@ -146,7 +149,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
 
     private Optional<Map<ChunkPos, Slice>> prepare(WorldGenLevel level) {
         var byChunk = new HashMap<ChunkPos, Slice>();
-        var manager = level.getLevel().getStructureTemplateManager();
+        var manager = level.getLevel().getServer().getStructureManager();
         for (var piece : plan.pieces()) {
             var module = piece.module();
             var template = manager.get(module.id).orElse(null);
@@ -155,11 +158,12 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
             }
             var columns = new HashMap<BlockPos, VerticalRange>();
             var start = piece.placementOrigin();
-            for (var block : template.save(new CompoundTag()).getListOrEmpty("blocks").compoundStream().toList()) {
-                var local = block.getListOrEmpty("pos");
-                int x = local.getIntOr(0, -1);
-                int y = local.getIntOr(1, -1);
-                int z = local.getIntOr(2, -1);
+            for (var block : template.save(new CompoundTag()).getList("blocks", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast).toList()) {
+                var local = block.getList("pos", Tag.TAG_INT);
+                if (local.size() != 3) continue;
+                int x = local.getInt(0);
+                int y = local.getInt(1);
+                int z = local.getInt(2);
                 if (x < 0 || x >= module.width || y < 0 || y >= module.height || z < 0 || z >= module.length) {
                     return Optional.empty();
                 }

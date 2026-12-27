@@ -5,9 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.PotentSulfurBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.PotentSulfurState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -20,6 +18,7 @@ public final class MisakaHotSpring {
     public static final int COOLDOWN_DAYS = 3;
 
     public static final double TOGETHER_RANGE = 6.0;
+    private static final int MAX_WATER_DEPTH = 4;
     private static final int SEARCH_XZ = 5;
     private static final int SEARCH_DOWN = 5;
     private static final int SEARCH_UP = 1;
@@ -36,19 +35,16 @@ public final class MisakaHotSpring {
         for (int dx = -SEARCH_XZ; dx <= SEARCH_XZ; dx++) {
             for (int dz = -SEARCH_XZ; dz <= SEARCH_XZ; dz++) {
                 for (int dy = -SEARCH_DOWN; dy <= SEARCH_UP; dy++) {
-                    BlockPos sulfurPos = origin.offset(dx, dy, dz);
-                    BlockState state = level.getBlockState(sulfurPos);
-                    if (!state.is(Blocks.POTENT_SULFUR)) {
+                    BlockPos heatSource = origin.offset(dx, dy, dz);
+                    BlockState state = level.getBlockState(heatSource);
+                    if (!state.is(Blocks.MAGMA_BLOCK) || !level.getFluidState(heatSource.above()).isSourceOfType(Fluids.WATER)) {
                         continue;
                     }
-                    if (state.getValue(PotentSulfurBlock.STATE) == PotentSulfurState.DRY) {
-                        continue;
-                    }
-                    BlockPos surface = findNoxiousGasSurface(level, sulfurPos);
+                    BlockPos surface = findWaterSurface(level, heatSource);
                     if (surface == null) {
                         continue;
                     }
-                    if (isEntityInSpringPool(entity, sulfurPos, surface)) {
+                    if (isEntityInSpringPool(entity, heatSource, surface)) {
                         return true;
                     }
                 }
@@ -57,7 +53,7 @@ public final class MisakaHotSpring {
         return false;
     }
 
-    private static boolean isEntityInSpringPool(LivingEntity entity, BlockPos sulfurPos, BlockPos surface) {
+    private static boolean isEntityInSpringPool(LivingEntity entity, BlockPos heatSource, BlockPos surface) {
         double dx = entity.getX() - (surface.getX() + 0.5);
         double dz = entity.getZ() - (surface.getZ() + 0.5);
         if (dx * dx + dz * dz > EFFECT_RANGE * EFFECT_RANGE) {
@@ -65,13 +61,13 @@ public final class MisakaHotSpring {
         }
         double midY = entity.getY() + entity.getBbHeight() * 0.5;
 
-        return midY >= sulfurPos.getY() && midY <= surface.getY() + 1.5;
+        return midY >= heatSource.getY() && midY <= surface.getY() + 1.5;
     }
 
-    private static @Nullable BlockPos findNoxiousGasSurface(Level level, BlockPos sulfurPos) {
-        int maxY = sulfurPos.getY() + PotentSulfurBlock.ALLOWED_WATER_BLOCKS_ABOVE + 1;
-        CollisionContext context = CollisionContext.positionContext(sulfurPos.getY());
-        BlockPos.MutableBlockPos pos = sulfurPos.above().mutable();
+    private static @Nullable BlockPos findWaterSurface(Level level, BlockPos heatSource) {
+        int maxY = heatSource.getY() + MAX_WATER_DEPTH + 1;
+        CollisionContext context = CollisionContext.empty();
+        BlockPos.MutableBlockPos pos = heatSource.above().mutable();
         while (pos.getY() <= maxY) {
             BlockState state = level.getBlockState(pos);
             boolean waterSource = level.getFluidState(pos).isSourceOfType(Fluids.WATER);

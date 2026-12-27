@@ -1,10 +1,11 @@
 package org.academy.internal.common.ability.electromaster;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -72,7 +73,7 @@ public final class Electromaster extends AbilityCategory {
     public static final int INTERRUPTION_MAX_TICKS = 20;
     public static final int CHARGE_TIMEOUT_TICKS = 100;
 
-    private static final Identifier PARALYSIS_SPEED = Identifier.fromNamespaceAndPath("academy", "electrical_paralysis");
+    private static final ResourceLocation PARALYSIS_SPEED = ResourceLocation.fromNamespaceAndPath("academy", "electrical_paralysis");
     private final Map<UUID, ChargeState> charges = new HashMap<>();
 
     public static long now(LivingEntity target) {
@@ -140,7 +141,7 @@ public final class Electromaster extends AbilityCategory {
     public int addCharge(LivingEntity target, int points, @Nullable DamageSource cause) {
         if (!(target.level() instanceof ServerLevel) || !target.isAlive() || points <= 0
                 || target instanceof Player player && DamageTypes.isImmunePlayer(player)) return 0;
-        var state = charges.computeIfAbsent(target.getUUID(), _ -> new ChargeState(target));
+        var state = charges.computeIfAbsent(target.getUUID(), unused -> new ChargeState(target));
         var now = now(target);
         if (now >= state.chargeExpires) state.points = 0;
         var sum = (long) state.points + points;
@@ -174,7 +175,7 @@ public final class Electromaster extends AbilityCategory {
                     cause == null ? null : cause.getDirectEntity(), cause == null ? null : cause.getEntity());
         }
         var before = CTAEntityActuallyHurt.readTrueHealth(target);
-        if (target.isInvulnerableTo(level, source)
+        if (target.isInvulnerableTo(source)
                 || SurvivalDefense.applyHealthReadGuard(target, 0.0f) >= before
                 || EntityControlApi.clampHealthWrite(target, 0.0f) >= before) return false;
         var settings = level.getServer().getAcademyCraftServer()
@@ -214,9 +215,9 @@ public final class Electromaster extends AbilityCategory {
                 var stack = player.getInventory().getItem(index);
                 if (stack.isEmpty()) continue;
                 var cooldowns = player.getCooldowns();
-                var group = cooldowns.getCooldownGroup(stack);
+                var group = stack.getItem();
                 var current = cooldowns.cooldowns.get(group);
-                var end = current == null ? cooldowns.tickCount : current.endTime();
+                var end = current == null ? cooldowns.tickCount : current.endTime;
                 var remaining = (int) Math.max(0L, state.interruptedUntil - now(target));
                 if (end - cooldowns.tickCount >= remaining) continue;
                 cooldowns.addCooldown(group, remaining);
@@ -236,7 +237,7 @@ public final class Electromaster extends AbilityCategory {
             var cooldowns = player.getCooldowns();
             state.cooldownEnds.forEach((group, ownEnd) -> {
                 var current = cooldowns.cooldowns.get(group);
-                if (current != null && current.endTime() == ownEnd) {
+                if (current != null && current.endTime == ownEnd) {
                     cooldowns.removeCooldown(group);
                 }
             });
@@ -295,7 +296,7 @@ public final class Electromaster extends AbilityCategory {
 
     private static final class ChargeState {
         final WeakReference<LivingEntity> target;
-        final Map<Identifier, Integer> cooldownEnds = new HashMap<>();
+        final Map<Item, Integer> cooldownEnds = new HashMap<>();
         int points;
         long chargeExpires;
         long paralyzedUntil;
@@ -335,7 +336,7 @@ public final class Electromaster extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return R.textures.ability.electromaster.icon;
     }
 
@@ -360,7 +361,7 @@ public final class Electromaster extends AbilityCategory {
             public static void spawn(Vec3 impact, long seed, SkyStrikeProfile profile) {
                 var minecraft = Minecraft.getInstance();
                 if (minecraft.level == null) return;
-                var cameraPos = minecraft.gameRenderer.mainCamera().position();
+                var cameraPos = minecraft.gameRenderer.getMainCamera().getPosition();
                 var distance = cameraPos.distanceTo(impact);
                 if (!Double.isFinite(distance) || distance > SkyStrikeVisualPacket.BROADCAST_RANGE + 1.0) return;
 
@@ -418,7 +419,7 @@ public final class Electromaster extends AbilityCategory {
         public static final class SkyStrikeEffect implements TickingVfx {
             private static final int MAX_DETAILED_EFFECTS = 12;
             private static final int FULL_SURFACE_BUDGET = 4;
-            private static final Identifier FLASH_ASSET = Identifier.fromNamespaceAndPath(
+            private static final ResourceLocation FLASH_ASSET = ResourceLocation.fromNamespaceAndPath(
                     AcademyCraft.MOD_ID, "vfxgraph/sky_strike_flash");
             private static int activeDetailedEffects;
             private static final Set<SkyStrikeEffect> ACTIVE = new HashSet<>();
@@ -440,7 +441,7 @@ public final class Electromaster extends AbilityCategory {
                 this.feedbackAttenuation = clamp01(feedbackAttenuation);
                 var detail = claimDetail(requestedDetail);
                 detailedSlot = detail != SkyStrikeDetail.COLUMN_ONLY;
-                var asset = Identifier.fromNamespaceAndPath(AcademyCraft.MOD_ID,
+                var asset = ResourceLocation.fromNamespaceAndPath(AcademyCraft.MOD_ID,
                         profile == SkyStrikeProfile.THUNDERCLAP
                                 ? "vfxgraph/sky_strike_thunderclap" : "vfxgraph/sky_strike_storm");
                 var position = new Vector3f((float) impact.x, (float) impact.y, (float) impact.z);

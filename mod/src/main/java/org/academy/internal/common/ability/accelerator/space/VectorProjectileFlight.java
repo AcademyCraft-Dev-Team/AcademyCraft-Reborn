@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.vector.EffectOperation;
@@ -35,7 +35,7 @@ final class VectorProjectileFlight {
     static boolean originalFlight(LivingEntity owner, Projectile shot) {
         return !shot.isRemoved() && !shot.isPassenger() && !shot.isVehicle() && !shot.noPhysics
                 && (!(shot instanceof AbstractArrow arrow) || !arrow.isNoPhysics()
-                && !arrow.isInGround())
+                && !arrow.inGround)
                 && shot.getOwner() == owner && !VectorProjectileRedirects.isRedirected(shot)
                 && owner.getUUID().equals(VectorAttackAttributionResolver.originalProjectileOwnerId(shot));
     }
@@ -60,7 +60,7 @@ final class VectorProjectileFlight {
         if (!ProgramProjection.loadedArea(level, shot.getBoundingBox())) return UNLOADED;
         if (!level.isPositionEntityTicking(shot.blockPosition())) {
             if (!OwnedProjectileLaunches.launchedThisTick(shot)
-                    || !level.areEntitiesLoaded(shot.chunkPosition().pack())) return UNLOADED;
+                    || !level.areEntitiesLoaded(shot.chunkPosition().toLong())) return UNLOADED;
         }
         if (!VectorSpaceRuntime.permitted(level, owner, shot.position())) return PROTECTED;
         if (EntityMotionGuard.wouldBlockTeleportFrom(owner, shot)) return IMMUNE;

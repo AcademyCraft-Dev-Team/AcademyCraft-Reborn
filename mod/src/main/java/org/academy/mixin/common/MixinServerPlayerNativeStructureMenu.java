@@ -29,7 +29,7 @@ public abstract class MixinServerPlayerNativeStructureMenu {
         }
     }
 
-    @Inject(method = {"openHorseInventory", "openNautilusInventory"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "openHorseInventory", at = @At("HEAD"), cancellable = true)
     private void academy$refuseReplacingMutatingNativeMenuWithMount(CallbackInfo callback) {
         var player = (ServerPlayer) (Object) this;
         if (player.containerMenu instanceof NativeStructureChestMenu menu && menu.deferCloseIfMutating()) {

@@ -1,7 +1,7 @@
 package org.academy.api.client.render.vfxgraph.shape;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -46,14 +46,14 @@ public final class ThirdPersonItemSurface {
         if (!hasOwner || quads.isEmpty()) return;
         var triangles = FirstPersonHandSurface.fromQuads(effectLocal(cameraRelativeTransform), quads);
         if (triangles.length == 0) return;
-        CAPTURES.computeIfAbsent(ownerId, _ -> new ArrayList<>()).add(triangles);
+        CAPTURES.computeIfAbsent(ownerId, unused -> new ArrayList<>()).add(triangles);
     }
 
     public static void addBox(Matrix4f cameraRelativeTransform,
                               float minX, float minY, float minZ,
                               float maxX, float maxY, float maxZ) {
         if (!hasOwner) return;
-        CAPTURES.computeIfAbsent(ownerId, _ -> new ArrayList<>()).add(
+        CAPTURES.computeIfAbsent(ownerId, unused -> new ArrayList<>()).add(
                 FirstPersonHandSurface.boxTriangles(
                         new Vector3f(minX, minY, minZ),
                         new Vector3f(maxX, maxY, maxZ),
@@ -67,7 +67,7 @@ public final class ThirdPersonItemSurface {
     }
 
     private static Matrix4f effectLocal(Matrix4f cameraRelative) {
-        var camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         var transform = new Matrix4f(cameraRelative);
         transform.m30(transform.m30() + (float) (camera.x - ownerX));
         transform.m31(transform.m31() + (float) (camera.y - ownerY));

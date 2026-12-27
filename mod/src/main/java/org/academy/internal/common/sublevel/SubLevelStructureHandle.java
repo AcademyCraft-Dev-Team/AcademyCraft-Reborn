@@ -2,7 +2,7 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
@@ -20,7 +20,7 @@ public final class SubLevelStructureHandle implements StructureHandle {
     private final StructureRef reference;
     private final UUID runtimeId;
 
-    public SubLevelStructureHandle(SubLevel subLevel, PlotStorage storage, Identifier dimension) {
+    public SubLevelStructureHandle(SubLevel subLevel, PlotStorage storage, ResourceLocation dimension) {
         this.subLevel = Objects.requireNonNull(subLevel, "subLevel");
         this.storage = Objects.requireNonNull(storage, "storage");
         var activation = SubLevelActivationRegistry.activation(subLevel.id());

@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.damagesource;
 
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,17 +29,19 @@ public final class DamageCompletionDeclaration {
                 || !isValid(originalAmount, inflictedAmount, healthDamage)) return;
 
         var snapshot = new DamageContainer(source, originalAmount);
-        snapshot.setNewDamage(inflictedAmount);
-        snapshot.captureInflictedDamage();
+        snapshot.setReduction(DamageContainer.Reduction.ABSORPTION, inflictedAmount - healthDamage);
         snapshot.setNewDamage(healthDamage);
         snapshot.setPostAttackInvulnerabilityTicks(0);
-        snapshot.setShouldCauseSideEffects(false);
         if (HealthDamageObservations.deferDamageCompletion(target, snapshot, false)) return;
         complete(target, snapshot, false);
     }
 
+    public static float inflicted(LivingDamageEvent.Post event) {
+        return event.getNewDamage() + event.getReduction(DamageContainer.Reduction.ABSORPTION);
+    }
+
     public static void complete(LivingEntity target, DamageContainer snapshot, boolean notifyTaken) {
-        float inflictedDamage = snapshot.getInflictedDamage();
+        float inflictedDamage = snapshot.getNewDamage() + snapshot.getReduction(DamageContainer.Reduction.ABSORPTION);
         float healthDamage = snapshot.getNewDamage();
         if (notifyTaken) {
             try {
@@ -47,8 +50,6 @@ public final class DamageCompletionDeclaration {
                 LOGGER.warn("Completed damage callback failed for {}", target.getUUID(), error);
             }
         }
-        snapshot.setNewDamage(inflictedDamage);
-        snapshot.captureInflictedDamage();
         snapshot.setNewDamage(healthDamage);
         try {
             CommonHooks.onLivingDamagePost(target, snapshot);
@@ -59,15 +60,15 @@ public final class DamageCompletionDeclaration {
                     error
             );
         }
-        if (notifyTaken && snapshot.getInflictedDamage() > 0) {
+        if (notifyTaken && inflictedDamage > 0) {
             try {
                 var source = snapshot.getSource();
                 if (MagneticWeaponAttackContext
-                        .onHurt(source, target, snapshot.getInflictedDamage())) return;
+                        .onHurt(source, target, inflictedDamage)) return;
                 if (source instanceof SkillDamageSource skillSource
                         && source.getEntity() instanceof ServerPlayer attacker) {
                     if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
-                    skillSource.getSkill().onHurt(attacker, target, snapshot.getInflictedDamage());
+                    skillSource.getSkill().onHurt(attacker, target, inflictedDamage);
                 }
             } catch (RuntimeException error) {
                 LOGGER.warn("Completed skill damage callback failed for {}", target.getUUID(), error);

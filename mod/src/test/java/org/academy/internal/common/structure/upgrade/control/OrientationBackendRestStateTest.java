@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.upgrade.control;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OrientationBackendRestStateTest {
     private static final StructureRef REFERENCE = new StructureRef(UUID.randomUUID(),
-            Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 0);
+            ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 0);
 
     @Test
     void compatibleAdapterPreservesMotionAndTerrainGatesRatherThanInventingRest() {

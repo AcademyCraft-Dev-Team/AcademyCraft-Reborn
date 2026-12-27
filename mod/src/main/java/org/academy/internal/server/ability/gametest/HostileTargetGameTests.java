@@ -1,16 +1,15 @@
 package org.academy.internal.server.ability.gametest;
 
+import org.academy.api.common.data.TagWriter;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.buffer.Unpooled;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.network.VarInt;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.network.SkillVfxPacket;
@@ -37,34 +36,21 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.misaka.api.common.network.NetworkSystem;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -101,17 +87,15 @@ import org.academy.internal.server.ability.HostileTargets;
 import java.util.List;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class HostileTargetGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("hostile_target_test_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(HostileTargetGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of(
                 "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection",
                 "erosion_fragments", "erosion_pulse", "erosion_cruise", "erosion_rejected", "erosion_removed",
@@ -119,10 +103,9 @@ public final class HostileTargetGameTests {
                 "cut_manual_open", "cut_manual_reflection", "cut_manual_deviation",
                 "cut_program_open", "cut_program_reflection", "cut_program_deviation", "cuts_burst", "cuts_staggered"
         )) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("hostile_target/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("hostile_target/" + scenario));
             event.registerTest(AcademyCraft.academy("hostile_target_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), scenario.equals("beam_reload") ? 1200 : 360, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), scenario.equals("beam_reload") ? 1200 : 360, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -136,33 +119,30 @@ public final class HostileTargetGameTests {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 profile, cookie.clientInformation());
         var server = helper.getLevel().getServer();
-        server.getPlayerList().loadPlayerData(player.nameAndId()).ifPresent(tag ->
-                player.load(net.minecraft.world.level.storage.TagValueInput.create(
-                        net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), tag)));
+        server.getPlayerList().load(player);
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override
             public boolean isMemoryConnection() {
                 return true;
             }
         };
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         player.setData(AttachmentTypes.PVP_ENABLED.get(), true);
         var position = helper.absoluteVec(new Vec3(x, 3, 5));
-        player.snapTo(position.x, position.y, position.z, 0, 0);
+        player.moveTo(position.x, position.y, position.z, 0, 0);
         player.setNoGravity(true);
         return player;
     }
 
     public static void check(GameTestHelper helper, boolean condition, String message) {
-        helper.assertTrue(condition, Component.literal(message));
+        helper.assertTrue(condition, message);
     }
 
     private static LivingEntity pig(GameTestHelper helper) {
-        var target = helper.spawn(EntityTypes.PIG, 5, 3, 5);
+        var target = helper.spawn(EntityType.PIG, 5, 3, 5);
         target.setNoAi(true);
         target.setNoGravity(true);
         return target;
@@ -173,20 +153,20 @@ public final class HostileTargetGameTests {
         attacker.attack(melee);
         check(helper, HostileTargets.isMarked(attacker, melee), "Melee must mark a neutral entity");
         check(helper, !HostileTargets.isMarked(other, melee), "Marks belong only to the attacking player");
-        var arrow = helper.spawn(EntityTypes.ARROW, 5, 4, 5);
+        var arrow = helper.spawn(EntityType.ARROW, 5, 4, 5);
         var ranged = pig(helper);
-        ranged.hurtServer(helper.getLevel(), attacker.damageSources().arrow(arrow, attacker), 0.5f);
+        ranged.hurt(attacker.damageSources().arrow(arrow, attacker), 0.5f);
         check(helper, HostileTargets.isMarked(attacker, ranged), "Owned projectiles must mark on hit");
         var skillTarget = pig(helper);
-        skillTarget.hurtServer(helper.getLevel(), SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get()), 0.5f);
+        skillTarget.hurt(SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get()), 0.5f);
         check(helper, HostileTargets.isMarked(attacker, skillTarget), "Direct category damage must mark on hit");
         var sweepTarget = pig(helper);
-        sweepTarget.hurtServer(helper.getLevel(), SkillDamageSource.of(attacker, Skills.IRON_SAND_ARSENAL.get()), 0.5f);
+        sweepTarget.hurt(SkillDamageSource.of(attacker, Skills.IRON_SAND_ARSENAL.get()), 0.5f);
         check(helper, HostileTargets.isMarked(attacker, sweepTarget), "Manual attacks of mixed-mode skills must mark");
         var zero = pig(helper);
-        zero.hurtServer(helper.getLevel(), SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get()), 0);
+        zero.hurt(SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get()), 0);
         check(helper, !HostileTargets.isMarked(attacker, zero), "Zero-damage skill calls must not mark");
-        other.hurtServer(helper.getLevel(), SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get()), 0.5f);
+        other.hurt(SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get()), 0.5f);
         check(helper, HostileTargets.isMarked(attacker, other), "Skill hits must mark another player");
         check(helper, !HostileTargets.isMarked(other, attacker), "A mark must not be shared in reverse");
     }
@@ -222,7 +202,7 @@ public final class HostileTargetGameTests {
     }
 
     private static void terrain(GameTestHelper helper, ServerPlayer owner) {
-        var level = owner.level();
+        var level = owner.serverLevel();
         var pos = owner.blockPosition().east(3).south(2);
         var leaves = pos.east();
         level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
@@ -249,7 +229,7 @@ public final class HostileTargetGameTests {
             check(helper, level.isEmptyBlock(cell), "Cut " + (i + 1) + " failed: " + result.detail());
         }
 
-        var target = helper.spawn(EntityTypes.SKELETON, 5, 3, 5);
+        var target = helper.spawn(EntityType.SKELETON, 5, 3, 5);
         target.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
                 new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
         target.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 4, 16));
@@ -273,7 +253,7 @@ public final class HostileTargetGameTests {
     }
 
     private static void beamBurst(GameTestHelper helper, ServerPlayer first, ServerPlayer second, Runnable finish) {
-        var level = first.level();
+        var level = first.serverLevel();
         var expected = new java.util.LinkedHashMap<BlockPos, Integer>();
         for (var owner : List.of(first, second)) {
             enableMeltdowner(owner, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
@@ -282,7 +262,7 @@ public final class HostileTargetGameTests {
             for (int i = 0; i < 16; i++) {
                 var base = owner.blockPosition().offset(i % 4, 4, i / 4);
                 var start = Vec3.atCenterOf(base);
-                var origin = new ProgramWorldPosition(level.dimension().identifier(), start.x, start.y, start.z);
+                var origin = new ProgramWorldPosition(level.dimension().location(), start.x, start.y, start.z);
                 var block = base.above(3);
                 level.setBlockAndUpdate(block, Blocks.DIRT.defaultBlockState());
                 var edit = BeamErosion.plan(level, block, level.getBlockState(block), start, start.add(0, 50, 0), .125);
@@ -309,7 +289,7 @@ public final class HostileTargetGameTests {
     }
 
     private static void beamReload(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
-        var level = owner.level();
+        var level = owner.serverLevel();
         var chunk = 2123;
         var base = new BlockPos(chunk * 16 + 6, 90, chunk * 16 + 3);
         var skills = new Skill[]{Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(), Skills.PARTICLE_WAVE_CANNON.get(),
@@ -317,8 +297,8 @@ public final class HostileTargetGameTests {
         enableMeltdowner(owner, skills);
         var profile = owner.getGameProfile();
         Runnable ready = () -> check(helper, level.isPositionEntityTicking(base)
-                && level.areEntitiesLoaded(ChunkPos.pack(chunk, chunk)), "Waiting for protected terrain: "
-                + level.isPositionEntityTicking(base) + "/" + level.areEntitiesLoaded(ChunkPos.pack(chunk, chunk))
+                && level.areEntitiesLoaded(ChunkPos.asLong(chunk, chunk)), "Waiting for protected terrain: "
+                + level.isPositionEntityTicking(base) + "/" + level.areEntitiesLoaded(ChunkPos.asLong(chunk, chunk))
                 + ", reloading=" + owner.isRemoved());
         Runnable verify = () -> {
             for (int i = 0; i < skills.length; i++) {
@@ -419,7 +399,7 @@ public final class HostileTargetGameTests {
         enableMeltdowner(owner, Skills.ZERO_DIMENSION_POINT.get());
         var allowed = request(owner, open);
         check(helper, allowed.enabled() && allowed.open(), "Zero dimension user could not open the screen");
-        var consent = new Command(Action.CONSENT, null, owner.getGameProfile().name(), -1, null, null);
+        var consent = new Command(Action.CONSENT, null, owner.getGameProfile().getName(), -1, null, null);
         var granted = request(guest, consent);
         check(helper, !granted.open() && granted.message().equals("consent_updated")
                 && ZeroDimensionTransferServer.cooperative(owner, guest), "Guest could not grant consent independently");
@@ -435,7 +415,7 @@ public final class HostileTargetGameTests {
     }
 
     private static LivingEntity cruiseTarget(GameTestHelper helper, int z, boolean armored) {
-        var target = helper.spawn(EntityTypes.SKELETON, 8, 3, z);
+        var target = helper.spawn(EntityType.SKELETON, 8, 3, z);
         target.setNoAi(true);
         target.setNoGravity(true);
         target.setPersistenceRequired();
@@ -461,11 +441,11 @@ public final class HostileTargetGameTests {
         var level = helper.getLevel();
         var origin = helper.absoluteVec(new Vec3(5, 3, 7));
         var fragment = fragment(helper, origin);
-        check(helper, !fragment.isPickable() && !fragment.isAttackable() && !fragment.canBeCollidedWith(null),
+        check(helper, !fragment.isPickable() && !fragment.isAttackable() && !fragment.canBeCollidedWith(),
                 "Visual fragment interferes with targeting or collision");
         check(helper, !fragment.shouldBeSaved() && !fragment.getType().canSerialize(), "Fragment can persist");
-        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        fragment.saveWithoutId(output);
+        var output = new TagWriter(level.registryAccess());
+        fragment.saveWithoutId(output.tag());
         fragment.tickCount = ErosionFragment.LIFETIME_TICKS - 1;
         fragment.setOnGround(true);
         fragment.tick();
@@ -475,11 +455,11 @@ public final class HostileTargetGameTests {
         check(helper, fragment.isRemoved(), "Grounded fragment outlived expiry");
 
         var legacy = new ErosionFragment(fragment.getType(), level);
-        legacy.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        legacy.load(output.tag());
         check(helper, !legacy.pieces().isEmpty() && level.addFreshEntity(legacy), "Old fragment did not load");
         check(helper, legacy.isRemoved() && level.getEntity(legacy.getUUID()) == null, "Old fragment survived reload");
         var killed = fragment(helper, origin);
-        killed.kill(level);
+        killed.kill();
         check(helper, killed.isRemoved() && level.getEntity(killed.getUUID()) == null, "Kill left a fragment");
         for (int i = 0; i < 70; i++) fragment(helper, origin);
         var nearby = level.getEntitiesOfClass(ErosionFragment.class, new AABB(origin, origin.add(1, 1, 1)));
@@ -503,14 +483,14 @@ public final class HostileTargetGameTests {
     }
 
     private static LivingEntity mountedTarget(GameTestHelper helper) {
-        var horse = helper.spawn(EntityTypes.SKELETON_HORSE, 6, 3, 7);
+        var horse = helper.spawn(EntityType.SKELETON_HORSE, 6, 3, 7);
         horse.setNoAi(true);
         horse.setNoGravity(true);
         horse.setPersistenceRequired();
         var rider = cruiseTarget(helper, 7, true);
         rider.setHealth(90);
         rider.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.EMPTY);
-        check(helper, rider.startRiding(horse, true, false), "Skeleton failed to mount");
+        check(helper, rider.startRiding(horse, true), "Skeleton failed to mount");
         horse.positionRider(rider);
         helper.getLevel().setBlockAndUpdate(horse.blockPosition().above(5), Blocks.STONE.defaultBlockState());
         return rider;
@@ -531,16 +511,16 @@ public final class HostileTargetGameTests {
         MeltdownerBeamActions.firePulse(level, owner, path, pulse);
         check(helper, rider.getHealth() < 90 && horse.getHealth() == health, "Fragment, erosion or mount stole rider hit");
         var after = rider.getHealth();
-        rider.setInvulnerableTime(0);
+        rider.invulnerableTime = 0;
         rider.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 2, 16));
         center = rider.getBoundingBox().getCenter();
         MeltdownerBeamActions.damageAlong(level, owner, Skills.PARTICLE_WAVE_CANNON.get(),
                 center.add(-4, 0, 0), center.add(3, 0, 0), .125f, 4, 0, 1, 1, false);
         check(helper, rider.getHealth() < after, "Carved material blocked cannon damage");
-        rider.setPermanentlyInvulnerable(true);
+        rider.setInvulnerable(true);
         MeltdownerBeamActions.firePulse(level, owner, path, pulse);
         check(helper, horse.getHealth() < health, "Rejected damage consumed first hit");
-        horse.setInvulnerableTime(0);
+        horse.invulnerableTime = 0;
         health = horse.getHealth();
         center = horse.position().add(0, .4, 0);
         MeltdownerBeamActions.firePulse(level, owner, new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0)), pulse);
@@ -575,7 +555,7 @@ public final class HostileTargetGameTests {
         helper.getLevel().setBlockAndUpdate(horse.blockPosition().above(5), Blocks.STONE.defaultBlockState());
         var reject = !scenario.equals("erosion_cruise");
         if (scenario.equals("erosion_removed")) target.discard();
-        else if (reject) target.setPermanentlyInvulnerable(true);
+        else if (reject) target.setInvulnerable(true);
         for (int i = 1; i <= delay + 1; i++) {
             helper.runAfterDelay(i, () -> {
                 owner.doTick();
@@ -643,7 +623,7 @@ public final class HostileTargetGameTests {
     private static void precision(GameTestHelper helper, ServerPlayer owner) {
         enableTeleport(owner);
         var pos = owner.blockPosition().east(3);
-        var point = new ProgramBlockPosition(owner.level().dimension().identifier(), pos.getX(), pos.getY(), pos.getZ());
+        var point = new ProgramBlockPosition(owner.serverLevel().dimension().location(), pos.getX(), pos.getY(), pos.getZ());
         var runtime = new ServerTeleportProgramRuntime(owner);
         owner.getInventory().setItem(8, new ItemStack(Items.NEEDLE.get(), 6));
         try {
@@ -653,13 +633,13 @@ public final class HostileTargetGameTests {
         } catch (Exception failure) {
             throw new IllegalStateException("Repeated needle transfer failed", failure);
         }
-        var drops = owner.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos));
+        var drops = owner.serverLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos));
         int count = drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.NEEDLE.get()))
                 .mapToInt(ItemStack::getCount).sum();
         check(helper, owner.getInventory().getItem(8).isEmpty() && count == 6, "Expected six needles, found " + count);
 
         var fragment = helper.spawn(org.academy.internal.common.world.entity.EntityTypes.EROSION_FRAGMENT.get(), 5, 3, 5);
-        var orb = helper.spawn(EntityTypes.EXPERIENCE_ORB, 5, 3, 5);
+        var orb = helper.spawn(EntityType.EXPERIENCE_ORB, 5, 3, 5);
         var query = new ServerProgramTargetResolver(owner, 16, 16);
         var all = query.entitiesAround(point.center(), 2);
         check(helper, all.contains(orb) && all.containsAll(drops) && !all.contains(fragment),
@@ -671,23 +651,23 @@ public final class HostileTargetGameTests {
     }
 
     private static void endPrecision(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
-        var end = java.util.Objects.requireNonNull(owner.level().getServer().getLevel(Level.END));
+        var end = java.util.Objects.requireNonNull(owner.serverLevel().getServer().getLevel(Level.END));
         end.setChunkForced(2, 2, true);
         helper.startSequence().thenWaitUntil(() -> check(helper,
                 end.isPositionEntityTicking(new net.minecraft.core.BlockPos(40, 160, 40))
-                        && end.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(2, 2)),
+                        && end.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(2, 2)),
                 "Waiting for End entities")).thenExecute(() -> {
             var spawned = new java.util.ArrayList<Entity>();
             try {
                 check(helper, TeleportSync.teleportInstantly(owner, end, new Vec3(36.5, 160, 40.5)),
                         "Cannot reach the End");
-                owner.connection.markClientLoaded();
+                owner.spawnInvulnerableTime = 0;
                 enableTeleport(owner);
-                var origin = new ProgramBlockPosition(end.dimension().identifier(), 40, 160, 40);
-                var destination = new ProgramBlockPosition(end.dimension().identifier(), 39, 160, 43);
+                var origin = new ProgramBlockPosition(end.dimension().location(), 40, 160, 40);
+                var destination = new ProgramBlockPosition(end.dimension().location(), 39, 160, 43);
                 var fragment = org.academy.internal.common.world.entity.EntityTypes.EROSION_FRAGMENT.get()
-                        .create(end, EntitySpawnReason.COMMAND);
-                var orb = EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND);
+                        .create(end);
+                var orb = EntityType.EXPERIENCE_ORB.create(end);
                 var drop = new ItemEntity(end, 40.5, 160, 40.5, new ItemStack(Items.NEEDLE.get(), 3));
                 for (var entity : List.of(fragment, orb, drop)) {
                     entity.setPos(40.5, 160, 40.5);
@@ -708,14 +688,14 @@ public final class HostileTargetGameTests {
                                 && drop.getBlockX() == 39 && drop.getItem().getCount() == 3 && fragment.getBlockZ() == 40,
                         "Mixed End transfer failed or moved the fragment");
                 for (int i = 0; i < 72; i++) {
-                    var entity = i < 64 ? EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND)
-                            : EntityTypes.ENDERMAN.create(end, EntitySpawnReason.COMMAND);
+                    var entity = i < 64 ? EntityType.EXPERIENCE_ORB.create(end)
+                            : EntityType.ENDERMAN.create(end);
                     entity.setPos(40.5, 160, 40.5);
                     check(helper, end.addFreshEntity(entity), "Could not fill query");
                     spawned.add(entity);
                 }
                 check(helper, query.entitiesAround(origin.center(), 2).size() == 64
-                                && query.entitiesAround(origin.center(), 2, e -> e.getType() == EntityTypes.ENDERMAN).size() == 8,
+                                && query.entitiesAround(origin.center(), 2, e -> e.getType() == EntityType.ENDERMAN).size() == 8,
                         "XP consumed filtered Enderman slots");
             } catch (Exception failure) {
                 throw new IllegalStateException("End precision: " + failure, failure);
@@ -731,15 +711,15 @@ public final class HostileTargetGameTests {
         for (var skill : List.of(Skills.AUTO_CRUISE_BEAM_CANNON.get(), Skills.ELECTRICAL_CONTACT.get(),
                 Skills.LIGHT_SHIELD.get())) {
             var target = pig(helper);
-            target.hurtServer(helper.getLevel(), SkillDamageSource.of(attacker, skill), 0.1f);
+            target.hurt(SkillDamageSource.of(attacker, skill), 0.1f);
             check(helper, !HostileTargets.isMarked(attacker, target), "Automatic skill must not mark: " + skill.getKey());
         }
-        var pet = helper.spawn(EntityTypes.WOLF, 5, 3, 5);
+        var pet = helper.spawn(EntityType.WOLF, 5, 3, 5);
         pet.tame(attacker);
         pet.setNoAi(true);
         pet.setNoGravity(true);
         var petTarget = pig(helper);
-        petTarget.hurtServer(helper.getLevel(), pet.damageSources().mobAttack(pet), 0.1f);
+        petTarget.hurt(pet.damageSources().mobAttack(pet), 0.1f);
         check(helper, !HostileTargets.isMarked(attacker, petTarget), "Pet attacks must not create their owner's marks");
         var suppressed = pig(helper);
         var source = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get())
@@ -747,10 +727,10 @@ public final class HostileTargetGameTests {
         check(helper, !source.canMarkHostility(), "Charge copies must retain automatic-hit attribution");
         check(helper, !SkillDamageSource.from(source, source.getSkill()).canMarkHostility(),
                 "Converted secondary hits must preserve the automatic flag");
-        suppressed.hurtServer(helper.getLevel(), source, 0.1f);
+        suppressed.hurt(source, 0.1f);
         check(helper, !HostileTargets.isMarked(attacker, suppressed), "Explicit automatic hits must not mark");
         var reflected = pig(helper);
-        reflected.hurtServer(helper.getLevel(), ReflectedSkillDamageSource.from(
+        reflected.hurt(ReflectedSkillDamageSource.from(
                 SkillDamageSource.of(other, Skills.ARC_GENERATE.get()), attacker, Skills.ARC_GENERATE.get(), other), 0.1f);
         check(helper, !HostileTargets.isMarked(attacker, reflected), "Reflected damage must not mark");
         var magnetic = pig(helper);
@@ -773,8 +753,7 @@ public final class HostileTargetGameTests {
         HostileTargets.mark(attacker, automaticTarget);
         HostileTargets.mark(attacker, refreshedTarget);
         helper.runAfterDelay(100, () -> {
-            automaticTarget.hurtServer(helper.getLevel(),
-                    SkillDamageSource.of(attacker, Skills.AUTO_CRUISE_BEAM_CANNON.get()), 0.1f);
+            automaticTarget.hurt(SkillDamageSource.of(attacker, Skills.AUTO_CRUISE_BEAM_CANNON.get()), 0.1f);
             NeoForge.EVENT_BUS.post(new AttackEntityEvent(attacker, refreshedTarget));
         });
         helper.runAfterDelay(199, () -> check(helper, HostileTargets.isMarked(attacker, automaticTarget),
@@ -822,7 +801,7 @@ public final class HostileTargetGameTests {
     }
 
     private static void ctaFriendlyFire(GameTestHelper helper, ServerPlayer attacker, ServerPlayer other) {
-        var pet = helper.spawn(EntityTypes.WOLF, 5, 3, 5);
+        var pet = helper.spawn(EntityType.WOLF, 5, 3, 5);
         pet.tame(attacker);
         pet.setNoAi(true);
         pet.setNoGravity(true);
@@ -859,14 +838,10 @@ public final class HostileTargetGameTests {
         check(helper, !HostileTargets.isMarked(attacker, beforeLogout), "Logout must clear actor marks");
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -936,14 +911,5 @@ public final class HostileTargetGameTests {
             }
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporary hostile target regression");
-        }
     }
 }

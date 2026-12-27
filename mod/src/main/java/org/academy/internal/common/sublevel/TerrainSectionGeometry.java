@@ -26,14 +26,14 @@ public final class TerrainSectionGeometry {
             throw new IllegalStateException("Terrain section chunk is not loaded");
         }
         int minX = sectionX << 4, minY = sectionY << 4, minZ = sectionZ << 4;
-        int maxY = Math.min(host.getMaxY(), minY + 16);
+        int maxY = Math.min((host.getMaxBuildHeight() - 1), minY + 16);
         var boxes = new ArrayList<PhysicsBox>();
         var context = CollisionContext.empty();
         var position = new BlockPos.MutableBlockPos();
         int blocks = 0;
         for (int x = minX; x < minX + 16; x++) {
             for (int z = minZ; z < minZ + 16; z++) {
-                for (int y = Math.max(host.getMinY(), minY); y < maxY; y++) {
+                for (int y = Math.max(host.getMinBuildHeight(), minY); y < maxY; y++) {
                     position.set(x, y, z);
                     var state = host.getBlockState(position);
                     if (state.isAir()) continue;

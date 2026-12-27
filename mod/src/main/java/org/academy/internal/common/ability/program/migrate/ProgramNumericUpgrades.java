@@ -7,7 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.internal.LazilyParsedNumber;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 
 public final class ProgramNumericUpgrades {
-    private static final Map<Identifier, Mapping> MAPPINGS = mappings();
+    private static final Map<ResourceLocation, Mapping> MAPPINGS = mappings();
 
     private ProgramNumericUpgrades() {
     }
@@ -40,7 +40,7 @@ public final class ProgramNumericUpgrades {
         INVALID_CONFIGURATION
     }
 
-    public record Change(int nodeId, Identifier sourceType, Identifier targetType, JsonElement configuration) {
+    public record Change(int nodeId, ResourceLocation sourceType, ResourceLocation targetType, JsonElement configuration) {
         public Change {
             Objects.requireNonNull(sourceType, "sourceType");
             Objects.requireNonNull(targetType, "targetType");
@@ -53,7 +53,7 @@ public final class ProgramNumericUpgrades {
         }
     }
 
-    public record Retained(int nodeId, Identifier type, Reason reason) {
+    public record Retained(int nodeId, ResourceLocation type, Reason reason) {
         public Retained {
             Objects.requireNonNull(type, "type");
             Objects.requireNonNull(reason, "reason");
@@ -76,7 +76,7 @@ public final class ProgramNumericUpgrades {
     }
 
     public static Plan preview(AbilityProgram source, AbilityProgramDefinition definition,
-                               Set<Identifier> capabilities) {
+                               Set<ResourceLocation> capabilities) {
         Objects.requireNonNull(definition, "definition");
         var entitlements = Set.copyOf(capabilities);
         var original = snapshot(Objects.requireNonNull(source, "source"));
@@ -149,8 +149,8 @@ public final class ProgramNumericUpgrades {
         return type.resolvedSchema(decoded);
     }
 
-    private static Map<Identifier, Mapping> mappings() {
-        var result = new LinkedHashMap<Identifier, Mapping>();
+    private static Map<ResourceLocation, Mapping> mappings() {
+        var result = new LinkedHashMap<ResourceLocation, Mapping>();
         for (var kind : List.of("integer", "big_integer", "float")) {
             for (var operator : List.of("add", "subtract", "multiply", "divide", "modulo")) {
                 if (kind.equals("integer") && operator.equals("divide")) continue;
@@ -163,11 +163,11 @@ public final class ProgramNumericUpgrades {
         return Map.copyOf(result);
     }
 
-    private static Identifier legacy(String kind, String operation) {
+    private static ResourceLocation legacy(String kind, String operation) {
         return AcademyCraft.academy("program/core/logic/" + kind + "/" + operation);
     }
 
-    private record Mapping(Identifier target, String kind, String operator) {
+    private record Mapping(ResourceLocation target, String kind, String operator) {
         JsonObject configuration() {
             var result = new JsonObject();
             result.addProperty("type", kind);

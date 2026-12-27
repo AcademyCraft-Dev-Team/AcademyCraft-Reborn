@@ -1,0 +1,33 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "textures": {
+    "particle": "academy:item/darkmatter_trident"
+  },
+  "base": {
+    "parent": "minecraft:item/trident_throwing",
+    "textures": {
+      "particle": "academy:item/darkmatter_trident"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "academy:item/darkmatter_trident"
+      }
+    },
+    "ground": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "academy:item/darkmatter_trident"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "academy:item/darkmatter_trident"
+      }
+    }
+  }
+}

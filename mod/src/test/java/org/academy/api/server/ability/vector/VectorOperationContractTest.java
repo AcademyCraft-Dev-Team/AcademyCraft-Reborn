@@ -1,7 +1,7 @@
 package org.academy.api.server.ability.vector;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.vector.EffectDescriptor;
 import org.academy.api.common.ability.vector.EffectFidelity;
@@ -32,8 +32,8 @@ class VectorOperationContractTest {
         assertFalse(copy.contains("academy_vector_original_owner"));
         assertFalse(copy.contains("academy_vector_original_owner_pickup"));
         assertFalse(copy.contains("academy_vector_provider_controlled"));
-        assertEquals("preserved", copy.getString("academy_vector_addon_state").orElseThrow());
-        var copiedPayload = copy.getCompound("foreign_payload").orElseThrow();
+        assertEquals("preserved", copy.getString("academy_vector_addon_state"));
+        var copiedPayload = copy.getCompound("foreign_payload");
         assertEquals(payload, copiedPayload);
         assertNotSame(payload, copiedPayload);
         copiedPayload.putString("effect", "changed copy");
@@ -55,7 +55,7 @@ class VectorOperationContractTest {
 
     @Test
     void descriptorSnapshotsEvidenceAndCannotPromoteObservationToControl() {
-        var id = Identifier.fromNamespaceAndPath("test", "effect");
+        var id = ResourceLocation.fromNamespaceAndPath("test", "effect");
         var operations = EnumSet.of(EffectOperation.OBSERVE);
         var description = new EffectDescriptor(id, id, operations, EffectFidelity.OBSERVATION_ONLY, "unknown_guidance");
         operations.add(EffectOperation.CONTROL_EXISTING);

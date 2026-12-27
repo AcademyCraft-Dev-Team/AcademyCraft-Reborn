@@ -1,10 +1,10 @@
 package org.academy.desktop.grapheditor.preview
 
+import org.academy.api.client.render.gpu.Graphics
 import com.google.gson.JsonParser
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
 import net.minecraft.client.Screenshot
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.gui.widget.WidgetContainer
@@ -56,7 +56,7 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
     }
 
     override fun onFrame(partialTick: Float) {
-        RenderSystem.executePendingTasks()
+        RenderSystem.replayQueue()
     }
 
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
@@ -65,7 +65,7 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
     override fun renderBackground(target: RenderTarget) {
         if (++warmup < 5 || waiting || quitRequested()) return
         if (this.target == null) this.target =
-            TextureTarget("Electric arcs capture", 1280, 720, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
+            Graphics.target("Electric arcs capture", 1280, 720, true)
         if (renderer == null) {
             renderer = VfxGraphRenderer(); glow = EditorGlow(renderer!!)
         }
@@ -107,11 +107,11 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
             Matrix4f().setOrtho(-halfHeight * 16 / 9, halfHeight * 16 / 9, -halfHeight, halfHeight, 250f, 0.01f, true)
         )
         val world = WorldTransform.identity()
-        val color = outputTarget.getColorTextureView() ?: return
+        val color = Graphics.colorView(outputTarget)
         renderer!!.setArcBuffer(sim.arcBuffer())
-        renderer!!.render(color, outputTarget.getDepthTextureView(), sim.buffer(), camera, true, specs, world, false)
+        renderer!!.render(color, Graphics.depthView(outputTarget), sim.buffer(), camera, true, specs, world, false)
         glow!!.render(
-            color, outputTarget.getDepthTextureView(), sim.buffer(), sim.arcBuffer(), camera,
+            color, Graphics.depthView(outputTarget), sim.buffer(), sim.arcBuffer(), camera,
             specs, outputTarget.width, outputTarget.height
         )
         val name = "preview_${shot.asset}" + if (shot.surface) "_surface" else ""
@@ -119,8 +119,8 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
         else root.resolve("docs/vfx/electromaster_arcs/$name.png")
         Files.createDirectories(output.parent)
         waiting = true
-        Screenshot.takeScreenshot(outputTarget) { image ->
-            image.use { it.writeToFile(output) }
+        Screenshot.takeScreenshot(outputTarget).use { image ->
+            image.writeToFile(output)
             println("[electric-capture] $output arcs=${sim.arcBuffer().count()}")
             index++
             waiting = false

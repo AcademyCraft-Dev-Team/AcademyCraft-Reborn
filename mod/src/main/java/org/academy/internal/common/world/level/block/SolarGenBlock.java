@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +30,22 @@ import org.jspecify.annotations.Nullable;
 
 public class SolarGenBlock extends BaseEntityBlock {
     public static final String SOLAR_GEN_SCREEN = "solar_gen_screen";
+
+    @Override
+    protected MapCodec<SolarGenBlock> codec() {
+        return simpleCodec(SolarGenBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                Containers.dropContents(level, pos, container);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
 
     public SolarGenBlock(Properties properties) {
         super(properties

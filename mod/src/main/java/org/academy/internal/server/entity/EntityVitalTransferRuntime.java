@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -94,8 +94,8 @@ public final class EntityVitalTransferRuntime {
         LivingEntity subject;
         @Nullable LivingEntity previous;
         final @Nullable VitalSuppressionState health;
-        final Map<Identifier, VitalSuppressionState> shields;
-        Retained(LivingEntity subject, @Nullable VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
+        final Map<ResourceLocation, VitalSuppressionState> shields;
+        Retained(LivingEntity subject, @Nullable VitalSuppressionState health, Map<ResourceLocation, VitalSuppressionState> shields) {
             this.subject = subject;
             this.health = health;
             this.shields = shields;
@@ -126,7 +126,7 @@ public final class EntityVitalTransferRuntime {
         private final LivingEntity original;
         private final ServerLevel source, destination;
         private final @Nullable VitalSuppressionState health;
-        private final Map<Identifier, VitalSuppressionState> shields;
+        private final Map<ResourceLocation, VitalSuppressionState> shields;
         private long clock;
         private boolean closed;
 

@@ -206,7 +206,7 @@ public final class MentaloutTargeting {
         if (living != null) {
             return new ControlDestination.Entity(living.getUUID());
         }
-        return destination == null ? null : new ControlDestination.Position(level.dimension().identifier(), destination);
+        return destination == null ? null : new ControlDestination.Position(level.dimension().location(), destination);
     }
 
     private static boolean isTargetableHitEntity(

@@ -14,7 +14,6 @@ final class SovereigntyTransformer {
     static final String MOTION = "org/academy/internal/common/entitycontrol/EntityMotionGuard";
     static final String INPUT = "org/academy/internal/client/ability/InputSovereignty";
     private static final String CALLBACK = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
-    private static final String CLIENT_INPUT = "net/minecraft/client/player/ClientInput";
     private static final String KEY = "net/minecraft/client/KeyMapping";
     private static final String ENTITY = "net/minecraft/world/entity/Entity";
     private static final String LIVING = "net/minecraft/world/entity/LivingEntity";
@@ -95,9 +94,15 @@ final class SovereigntyTransformer {
     }
 
     private static int guardField(ClassNode owner, MethodNode method, FieldInsnNode field, InputFieldOwnership fields) {
+        if (TemporalInputTransformer.inputField(field.name, field.desc)) {
+            if (!fields.isInputField(owner, field)) return 0;
+            if (field.getPrevious() instanceof MethodInsnNode call && call.owner.equals(INPUT) && call.name.equals("filterWrite"))
+                return 0;
+            method.instructions.insertBefore(field, TemporalInputTransformer.guardInputField(field, INPUT, "filterWrite"));
+            return 1;
+        }
         String target;
         switch (field.name + ":" + field.desc) {
-            case "keyPresses:Lnet/minecraft/world/entity/player/Input;", "moveVector:Lnet/minecraft/world/phys/Vec2;" -> target = CLIENT_INPUT;
             case "clickCount:I", "isDown:Z" -> target = KEY;
             case "hurtTime:I" -> target = LIVING;
             default -> { return 0; }

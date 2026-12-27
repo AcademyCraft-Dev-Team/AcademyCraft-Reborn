@@ -106,7 +106,7 @@ public class Thunderclap extends Skill {
         InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
                                 InputConstants.RELEASE, 0))
-                , _ -> Client.onUse());
+                , unused -> Client.onUse());
     }
 
     @Override
@@ -223,12 +223,12 @@ public class Thunderclap extends Skill {
         @SubscribePacket
         public static void handle(UsePacket p) {
             var player = p.getPacketListener().getPlayer();
-            var level = player.level();
+            var level = player.serverLevel();
             var skill = Skills.THUNDERCLAP.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var targetPos = resolveTarget(player, level, milestone);
             if (targetPos == null) return;
-            skill.executeActive(player, (context, _) -> {
+            skill.executeActive(player, (context, unused) -> {
                 strike(player, level, targetPos, context.milestone(), p.ignite);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 13);
             });
@@ -284,7 +284,7 @@ public class Thunderclap extends Skill {
                 if (milestone >= 3) {
                     var duration = target instanceof Player || target instanceof EnderDragon || target instanceof WitherBoss
                             ? 30 : 60;
-                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, 3));
+                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 3));
                     target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 1));
                 }
             }

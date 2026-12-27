@@ -1,13 +1,14 @@
 package org.academy.internal.client.model;
 
-import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.RenderType;
+import org.academy.api.client.render.state.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import org.academy.internal.client.renderer.blockentity.state.WindGenTopRenderState;
 
 
@@ -18,7 +19,7 @@ public class WindGenTopModel extends Model<WindGenTopRenderState> {
     private final ModelPart all;
 
     public WindGenTopModel(ModelPart root) {
-        super(root, RenderTypes::entityCutout);
+        super(root, RenderType::entityCutoutNoCull);
         all = root.getChild("all");
     }
 

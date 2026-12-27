@@ -1,11 +1,11 @@
 package org.academy.internal.common.structure.space;
 
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
@@ -38,7 +38,7 @@ public final class NativeStructurePlacement {
         Objects.requireNonNull(trustedHit, "trustedHit");
         Objects.requireNonNull(hand, "hand");
         Objects.requireNonNull(revalidate, "revalidate");
-        var host = player.level();
+        var host = player.serverLevel();
         var server = host.getServer();
         if (!server.isSameThread()) throw new IllegalStateException("Structure placement requires the server thread");
         var runtime = NativeStructureRuntime.backend(server);
@@ -118,7 +118,7 @@ public final class NativeStructurePlacement {
                             && inventorySlot(player, hand) == handSlot && player.getItemInHand(hand) == actualStack
                             && ItemStack.matches(actualStack, remaining) && ItemStack.matches(escrow, receipt)
                             && player.getItemInHand(otherHand) == otherStack && ItemStack.matches(otherStack, expectedOtherStack)
-                            && !player.getCooldowns().isOnCooldown(receipt) && runtime.isPresented(handle.reference())
+                            && !player.getCooldowns().isOnCooldown(receipt.getItem()) && runtime.isPresented(handle.reference())
                             && checked.before.equals(handle.world().read(checked.position))
                             && hostMayPlace(player, host, handle, checked.position)
                             && checked.collision.stillValid();
@@ -155,7 +155,8 @@ public final class NativeStructurePlacement {
                         outcome.stage, outcome.placed, hand, trustedHit.block().localPosition());
             }
             if (outcome.inventorySlot >= 0 && player.connection != null) {
-                player.connection.send(player.getInventory().createInventoryUpdatePacket(outcome.inventorySlot));
+                player.connection.send(new ClientboundContainerSetSlotPacket(
+                        ClientboundContainerSetSlotPacket.PLAYER_INVENTORY, 0, outcome.inventorySlot, player.getInventory().getItem(outcome.inventorySlot)));
 
                 player.inventoryMenu.broadcastChanges();
             }
@@ -166,7 +167,7 @@ public final class NativeStructurePlacement {
     private static @Nullable Candidate prepare(ServerPlayer player, ServerLevel host, ServerLevel storage,
                                                NativeStructureRuntime runtime, StructureHandle handle,
                                                StructureHit hit, InteractionHand hand, ItemStack stack) {
-        if (!canPlace(stack) || player.getCooldowns().isOnCooldown(stack)
+        if (!canPlace(stack) || player.getCooldowns().isOnCooldown(stack.getItem())
                 || !stack.getItem().isEnabled(host.enabledFeatures())
                 || !stack.getItem().isEnabled(storage.enabledFeatures())
                 || !runtime.isPresented(handle.reference()) || !handle.runtimeId().equals(hit.runtimeId())) return null;
@@ -191,14 +192,14 @@ public final class NativeStructurePlacement {
         if (proposed == null || !auditedPlacementBlock(proposed) || !NativeStructureView.isSupportedState(proposed)
                 || !survivalCoordinatesAvailable(storage, position, proposed)
                 || !proposed.canSurvive(storage, position)
-                || !storage.isUnobstructed(proposed, position, CollisionContext.placementContext(player))
+                || !storage.isUnobstructed(proposed, position, CollisionContext.of(player))
                 || !hostMayPlace(player, host, handle, position)) return null;
         var collision = NativeStructurePlacementCollision.preflight(host, handle, storage, position, proposed);
         return collision == null ? null : new Candidate(position, before, proposed, collision);
     }
 
     private static boolean allowedActor(ServerPlayer player, ServerLevel host) {
-        return player.level() == host && NativeStructureInteraction.canUseMenu(player)
+        return player.serverLevel() == host && NativeStructureInteraction.canUseMenu(player)
                 && !player.isUsingItem() && player.containerMenu == player.inventoryMenu;
     }
 
@@ -253,7 +254,7 @@ public final class NativeStructurePlacement {
     }
 
     private static int inventorySlot(ServerPlayer player, InteractionHand hand) {
-        return hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
+        return hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND;
     }
 
     private static void refund(ServerPlayer player, InteractionHand hand, ItemStack reserved) {
@@ -264,7 +265,7 @@ public final class NativeStructurePlacement {
             current.grow(1);
         } else {
 
-            player.getInventory().placeItemBackInInventory(reserved, Prediction.SERVER_ONLY);
+            player.getInventory().placeItemBackInInventory(reserved);
         }
     }
 

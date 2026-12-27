@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -90,7 +91,7 @@ class HighSpeedJetTest {
 
         assertEquals(InputSystem.InputType.KEYBOARD, binding.type());
         assertEquals(InputConstants.RELEASE, binding.action());
-        assertEquals(InputConstants.MOD_SHIFT, binding.modifiers());
+        assertEquals(GLFW.GLFW_MOD_SHIFT, binding.modifiers());
         assertEquals(Set.of(InputConstants.KEY_H), binding.keys());
     }
 }

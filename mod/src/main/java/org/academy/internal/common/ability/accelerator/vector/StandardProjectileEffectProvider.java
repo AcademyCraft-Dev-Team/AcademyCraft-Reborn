@@ -1,15 +1,14 @@
 package org.academy.internal.common.ability.accelerator.vector;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.vector.EffectDescriptor;
 import org.academy.api.common.ability.vector.EffectFidelity;
@@ -25,7 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 
 final class StandardProjectileEffectProvider implements ExternalEffectProvider {
-    static final Identifier ID = Identifier.fromNamespaceAndPath("academy", "standard_projectile");
+    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("academy", "standard_projectile");
     private static final Set<EffectOperation> OBSERVE = Set.of(EffectOperation.OBSERVE);
     private static final Set<EffectOperation> OPERATIONS = Set.of(
             EffectOperation.OBSERVE, EffectOperation.REDIRECT_EXISTING, EffectOperation.CONTROL_EXISTING);
@@ -36,7 +35,6 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
                 return vanilla(type.getMethod("tick"))
                         && type.getMethod("getOwner").getDeclaringClass() == Projectile.class
                         && standardOwnerSetter(type.getMethod("setOwner", Entity.class))
-                        && firstDeclaration(type, "setOwner", EntityReference.class) == Projectile.class
                         && type.getMethod("getDeltaMovement").getDeclaringClass() == Entity.class
                         && type.getMethod("setDeltaMovement", Vec3.class).getDeclaringClass() == Entity.class
                         && vanillaDeclared(type, "canHitEntity", Entity.class);
@@ -73,7 +71,7 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
     }
 
     @Override
-    public Identifier id() { return ID; }
+    public ResourceLocation id() { return ID; }
 
     @Override
     public int priority() { return Integer.MIN_VALUE; }

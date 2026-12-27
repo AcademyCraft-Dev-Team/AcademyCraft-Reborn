@@ -2,7 +2,7 @@ package org.academy.internal.common.network;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.time.TemporalTimeline.Mode;
 import org.academy.api.server.time.TemporalTimeline.Profile;
@@ -13,7 +13,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemporalReplayStateTest {
-    private static final Identifier DIMENSION = Identifier.withDefaultNamespace("overworld");
+    private static final ResourceLocation DIMENSION = ResourceLocation.withDefaultNamespace("overworld");
 
     @Test
     void roundTripsAllScopesAndModesWithoutLosingFractionalTime() {

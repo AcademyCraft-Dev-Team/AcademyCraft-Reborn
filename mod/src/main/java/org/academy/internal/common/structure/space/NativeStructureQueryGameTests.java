@@ -1,23 +1,23 @@
 package org.academy.internal.common.structure.space;
 
+import org.academy.api.common.util.BlockUpdateFlags;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.Block;
@@ -27,12 +27,8 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBackend;
@@ -55,27 +51,26 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class NativeStructureQueryGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("native_structure_query_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("native_structure_query_function");
     private static final BlockPos CELL = new BlockPos(-8, 80, -8);
     private static final int QUIET_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_ON_PLACE;
+            | Block.UPDATE_SUPPRESS_DROPS | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE;
 
     private NativeStructureQueryGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> QueryTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(NativeStructureQueryGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         if (!Boolean.getBoolean("academy.nativeStructureQueryTests")) return;
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("native_structure_query"),
-                new QueryTest(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+                new QueryTest(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                         1000, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -94,7 +89,7 @@ public final class NativeStructureQueryGameTests {
             host = helper.getLevel();
             backend = StructureSpaces.backend(host.getServer());
             var origin = helper.absolutePos(new BlockPos(4, 0, 4));
-            center = new Vec3(origin.getX() + 0.5, host.getMaxY() - 20.5, origin.getZ() + 0.5);
+            center = new Vec3(origin.getX() + 0.5, (host.getMaxBuildHeight() - 1) - 20.5, origin.getZ() + 0.5);
         }
 
         private void start() {
@@ -102,7 +97,7 @@ public final class NativeStructureQueryGameTests {
                 throw new AssertionError("Native structure query did not finish before its deadline");
             }));
             guarded(() -> {
-                var fixtures = host.getServer().overworld().getDataStorage().computeIfAbsent(FixtureIndex.TYPE);
+                var fixtures = FixtureIndex.TYPE.get(host.getServer().overworld().getDataStorage());
                 a = fixture(fixtures, 0);
                 b = fixture(fixtures, 1);
                 await(() -> active(a) && active(b), 200, this::verifyShapesAndRevisions);
@@ -578,14 +573,19 @@ public final class NativeStructureQueryGameTests {
     private static final class FixtureIndex extends SavedData {
         private static final Codec<StructureRef> REF_CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("id").forGetter(StructureRef::id),
-                Identifier.CODEC.fieldOf("dimension").forGetter(StructureRef::dimension),
-                Identifier.CODEC.fieldOf("backend").forGetter(StructureRef::backend),
+                ResourceLocation.CODEC.fieldOf("dimension").forGetter(StructureRef::dimension),
+                ResourceLocation.CODEC.fieldOf("backend").forGetter(StructureRef::backend),
                 Codec.LONG.fieldOf("generation").forGetter(StructureRef::generation)
         ).apply(instance, StructureRef::new));
         private static final Codec<FixtureIndex> CODEC = REF_CODEC.listOf()
                 .xmap(FixtureIndex::new, index -> List.copyOf(index.references));
         private static final SavedDataType<FixtureIndex> TYPE = new SavedDataType<>(
                 AcademyCraft.academy("native_structure_query_fixtures"), FixtureIndex::new, CODEC);
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            return TYPE.save(this, tag, registries);
+        }
         private final List<StructureRef> references;
 
         private FixtureIndex() {
@@ -597,17 +597,12 @@ public final class NativeStructureQueryGameTests {
         }
     }
 
-    private static final class QueryTest extends GameTestInstance {
-        private static final MapCodec<QueryTest> CODEC = TestData.CODEC.xmap(QueryTest::new, QueryTest::info);
+    private static final class QueryTest extends GameTestData.Instance {
 
-        private QueryTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private QueryTest(GameTestData info) {
             super(info);
         }
 
         @Override public void run(GameTestHelper helper) { new Scenario(helper).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() {
-            return Component.literal("Native structure host rays, real shapes, occlusion and stale-hit rejection");
-        }
     }
 }

@@ -25,9 +25,9 @@ class ProgramAutomaticMetricsTest {
             ProgramAutomaticMetrics.start(Set.of(outer, inner));
             originalCpu = cpuField.get(null); originalAllocation = allocationField.get(null);
             cpuField.set(null, java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{java.lang.management.ThreadMXBean.class}, (_, _, _) -> { throw new SecurityException("unavailable clock"); }));
+                    new Class<?>[]{java.lang.management.ThreadMXBean.class}, (unused, unused2, unused3) -> { throw new SecurityException("unavailable clock"); }));
             allocationField.set(null, java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{com.sun.management.ThreadMXBean.class}, (_, _, _) -> { throw new UnsupportedOperationException("unavailable allocation"); }));
+                    new Class<?>[]{com.sun.management.ThreadMXBean.class}, (unused, unused2, unused3) -> { throw new UnsupportedOperationException("unavailable allocation"); }));
             var expected = new IllegalStateException("business failure");
             try (var ignored = ProgramAutomaticMetrics.dispatch(outer, ProgramTriggers.Type.LOOP)) {
                 var actual = assertThrows(IllegalStateException.class, () -> {

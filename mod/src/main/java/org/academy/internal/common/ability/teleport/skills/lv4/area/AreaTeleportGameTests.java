@@ -1,18 +1,14 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -21,38 +17,32 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.api.common.gametest.GameTestData;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
  * Live-world regressions for Area Teleport's block transaction.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class AreaTeleportGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("area_teleport_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("area_teleport_function");
 
     private AreaTeleportGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(AreaTeleportGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("area_teleport_preserves_blocks_without_drops"),
-                new Instance(GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+                new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                         100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -108,10 +98,9 @@ public final class AreaTeleportGameTests {
         helper.succeed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) {
+        private Instance(GameTestData data) {
             super(data);
         }
 
@@ -120,14 +109,5 @@ public final class AreaTeleportGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Area Teleport transaction regression");
-        }
     }
 }

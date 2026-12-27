@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.jspecify.annotations.Nullable;
@@ -27,7 +27,7 @@ final class ExternalFieldSnapshots {
                 (key, prior) -> new Snapshot(prior.type, prior.field, baseline));
     }
 
-    void tick(IAttachmentHolder player, List<String> rules, Function<Identifier, @Nullable AttachmentType<?>> resolve) {
+    void tick(IAttachmentHolder player, List<String> rules, Function<ResourceLocation, @Nullable AttachmentType<?>> resolve) {
         if (rules.isEmpty()) {
             forget(player);
             return;
@@ -56,9 +56,9 @@ final class ExternalFieldSnapshots {
     }
 
     private static @Nullable Snapshot capture(IAttachmentHolder player, String id,
-                                              Function<Identifier, @Nullable AttachmentType<?>> resolve)
+                                              Function<ResourceLocation, @Nullable AttachmentType<?>> resolve)
             throws IllegalAccessException {
-        var parsed = Identifier.tryParse(id);
+        var parsed = ResourceLocation.tryParse(id);
         if (parsed == null) return null;
         var attachment = ExternalAttachmentFields.attachmentIdOf(parsed);
         if (attachment == null) return null;

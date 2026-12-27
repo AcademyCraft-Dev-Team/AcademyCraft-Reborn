@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -72,7 +73,7 @@ public class LightningNova extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
                         Client.KEY_NAME_USE,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                                InputConstants.PRESS, InputConstants.MOD_SHIFT))
+                                InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT))
                 , ctx -> Client.onUse());
     }
 
@@ -88,7 +89,7 @@ public class LightningNova extends Skill {
 
         public static void onUse() {
             var minecraft = Minecraft.getInstance();
-            if (minecraft.gui.screen() != null
+            if (minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.LIGHTNING_NOVA.get())) return;
             MisakaNetworkClient.send(ActivatePacket.INSTANCE);
         }
@@ -155,7 +156,7 @@ public class LightningNova extends Skill {
         private Context(ServerPlayer player, int milestone) {
             super(player);
             this.milestone = milestone;
-            castLevel = player.level();
+            castLevel = player.serverLevel();
             visualSeed = castLevel.getRandom().nextLong();
             outwardSource = SkillDamageSource.of(player, Skills.LIGHTNING_NOVA.get(),
                     DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(2);
@@ -224,7 +225,7 @@ public class LightningNova extends Skill {
                 for (var target : targets) {
                     phaseHits.add(target.getUUID());
                     SkillSounds.LIGHTNING_NOVA_HIT.pulse(player, target.position(), 3);
-                    target.hurtServer(castLevel, source, damage * (echo ? 0.5f : 1.0f));
+                    target.hurt(source, damage * (echo ? 0.5f : 1.0f));
                 }
             }
         }

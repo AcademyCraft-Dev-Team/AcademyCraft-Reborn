@@ -64,8 +64,8 @@ record SovereigntySettings(Set<String> methods, Set<String> trusted) {
             if (name.equals(prefix) || name.startsWith(prefix + ".")) return true;
             if (prefix.indexOf('.') >= 0) continue;
             try {
-                var mod = FMLLoader.getCurrent().getLoadingModList().getModFileById(prefix);
-                if (mod != null && mod.getFile().getContents().containsFile(name.replace('.', '/') + ".class")) return true;
+                var mod = FMLLoader.getLoadingModList().getModFileById(prefix);
+                if (mod != null && Files.isRegularFile(mod.getFile().findResource(name.replace('.', '/') + ".class"))) return true;
             } catch (RuntimeException | LinkageError unavailable) {
                 LoggerFactory.getLogger(SovereigntySettings.class).debug("Cannot resolve mod id {}", prefix);
             }

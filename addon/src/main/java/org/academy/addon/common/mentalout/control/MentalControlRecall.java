@@ -26,7 +26,7 @@ public final class MentalControlRecall {
 
     static void suppressUntilExit(UUID controllerId, UUID subjectId) {
         if (controllerId == null || subjectId == null) return;
-        SUPPRESSED_UNTIL_EXIT.computeIfAbsent(controllerId, _ -> new HashSet<>()).add(subjectId);
+        SUPPRESSED_UNTIL_EXIT.computeIfAbsent(controllerId, unused -> new HashSet<>()).add(subjectId);
     }
 
     public static void allow(ServerPlayer controller, Mob subject) {
@@ -91,7 +91,7 @@ public final class MentalControlRecall {
         var suppressed = SUPPRESSED_UNTIL_EXIT.get(player.getUUID());
         if (suppressed == null) return;
         suppressed.removeIf(subjectId -> {
-            var entity = player.level().getEntity(subjectId);
+            var entity = player.serverLevel().getEntity(subjectId);
             return !(entity instanceof Mob mob)
                     || !mob.isAlive()
                     || mob.isRemoved()

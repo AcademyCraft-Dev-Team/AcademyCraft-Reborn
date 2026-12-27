@@ -1,36 +1,26 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
+import org.academy.api.common.data.TagValues;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
@@ -40,27 +30,24 @@ import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.MisakaDiningTableBlockEntity;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaDiningTableGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_dining_table_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("misaka_dining_table_function");
 
     private MisakaDiningTableGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaDiningTableGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("misaka_dining_table"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 140, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("misaka_dining_table"), new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 140, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -80,20 +67,18 @@ public final class MisakaDiningTableGameTests {
         var pos = table.getBlockPos();
         var promax = new ItemStack(Items.MISAKA_TOWER_PROMAX.get());
         var bread = new ItemStack(net.minecraft.world.item.Items.BREAD);
-        var food = ItemResource.of(meal(1));
+        var food = meal(1);
         for (var side : Direction.values()) {
             helper.assertFalse(HopperBlockEntity.addItem(null, table, promax.copy(), side).isEmpty(), "Promax " + side);
             helper.assertFalse(HopperBlockEntity.addItem(null, table, bread.copy(), side).isEmpty(), "Bread " + side);
             helper.assertTrue(HopperBlockEntity.addItem(null, table, meal(1), side).isEmpty(), "Hopper " + side);
-            var pipe = level.getCapability(Capabilities.Item.BLOCK, pos, side);
-            helper.assertTrue(pipe != null && pipe.size() == 9, "Pipe missing on " + side);
-            try (var tx = Transaction.openRoot()) {
-                helper.assertTrue(pipe.insert(ItemResource.of(promax), 1, tx) == 0
-                        && pipe.insert(ItemResource.of(bread), 1, tx) == 0, "Pipe filter " + side);
-                helper.assertTrue(pipe.extract(food, 1, tx) == 1, "Pipe extraction " + side);
-            }
+            var pipe = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+            helper.assertTrue(pipe != null && pipe.getSlots() == 9, "Pipe missing on " + side);
+            helper.assertTrue(pipe.insertItem(0, promax.copy(), true).getCount() == 1
+                    && pipe.insertItem(0, bread.copy(), true).getCount() == 1, "Pipe filter " + side);
+            helper.assertTrue(pipe.extractItem(0, 1, true).is(food.getItem()), "Pipe extraction " + side);
         }
-        helper.assertTrue(table.getItem(0).getCount() == 6 && table.hasFood(), "Rolled back pipe extractions");
+        helper.assertTrue(table.getItem(0).getCount() == 6 && table.hasFood(), "Simulated pipe extractions");
         helper.setBlock(relative.above(), net.minecraft.world.level.block.Blocks.HOPPER.defaultBlockState()
                 .setValue(HopperBlock.FACING, Direction.DOWN));
         var feeder = (HopperBlockEntity) level.getBlockEntity(pos.above());
@@ -105,12 +90,9 @@ public final class MisakaDiningTableGameTests {
                 "Hopper above must skip rejected food and insert one serving");
         feeder.clearContent();
         helper.setBlock(relative.above(), net.minecraft.world.level.block.Blocks.AIR);
-        var pipe = level.getCapability(Capabilities.Item.BLOCK, pos, null);
+        var pipe = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
         helper.assertTrue(pipe != null, "Unsided capability missing");
-        try (var tx = Transaction.openRoot()) {
-            helper.assertTrue(pipe.insert(food, 1, tx) == 1, "Committed pipe insertion");
-            tx.commit();
-        }
+        helper.assertTrue(pipe.insertItem(0, food, false).isEmpty(), "Committed pipe insertion");
         helper.setBlock(relative.below(), net.minecraft.world.level.block.Blocks.HOPPER);
         var hopper = (HopperBlockEntity) level.getBlockEntity(pos.below());
         helper.assertTrue(HopperBlockEntity.suckInItems(level, hopper) && hopper.getItem(0).getCount() == 1
@@ -132,9 +114,9 @@ public final class MisakaDiningTableGameTests {
         helper.assertTrue(!table.hasFood() && player.getInventory().countItem(Items.MISAKA_TOWER.get()) == 10,
                 "Shift-click returns all servings");
         player.getInventory().clearContent();
-        table.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        table.loadWithComponents(saved, level.registryAccess());
         var visible = table.getUpdateTag(level.registryAccess());
-        helper.assertTrue(table.getItem(0).getCount() == 10 && visible.getBooleanOr("food_visible", false)
+        helper.assertTrue(table.getItem(0).getCount() == 10 && TagValues.getBoolean(visible, "food_visible").orElse(false)
                 && !visible.contains("Items"), "Save persists inventory; render sync only sends presence");
         level.destroyBlock(pos, true);
         var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1));
@@ -167,7 +149,7 @@ public final class MisakaDiningTableGameTests {
         var full = sister(helper, 3, 3, 20, true);
         var asleep = sister(helper, 2, 3, 5, false);
         var downed = sister(helper, 3, 2, 4, true);
-        downed.hurtServer(helper.getLevel(), downed.damageSources().generic(), 100);
+        downed.hurt(downed.damageSources().generic(), 100);
         helper.assertTrue(downed.isIncapacitated() && hungry.isStarving(), "Initial sister states");
         var record = hungry.rosterRecord().orElseThrow();
         var favor = Map.copyOf(record.favorByPlayerName);
@@ -225,10 +207,9 @@ public final class MisakaDiningTableGameTests {
                 }).thenSucceed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -238,7 +219,5 @@ public final class MisakaDiningTableGameTests {
             serve(helper);
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka dining table"); }
     }
 }

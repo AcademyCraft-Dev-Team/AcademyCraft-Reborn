@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.upgrade.control;
 
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -71,7 +72,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         }
         long now = host.getGameTime();
         var planId = UUID.randomUUID();
-        var preview = new CapturePlan(planId, actor.getUUID(), host.dimension().identifier(),
+        var preview = new CapturePlan(planId, actor.getUUID(), host.dimension().location(),
                 source.source().digest(), outcome.terrainRevision(), now + PLAN_TTL_TICKS,
                 request, outcome.worldPath(), outcome.blockedCells());
         if (registry(host.getServer()).register(preview, source.source(), now)
@@ -92,7 +93,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         var host = context.host();
         var actor = context.actor();
         if (!actorAvailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
-        if (!context.reference().dimension().equals(host.dimension().identifier())) {
+        if (!context.reference().dimension().equals(host.dimension().location())) {
             return failure(StructureOperation.Status.DENIED, "capture_reference_dimension_mismatch");
         }
         var registry = registry(host.getServer());
@@ -112,7 +113,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
             }
         }
         var entry = Objects.requireNonNull(lookup.entry(), "entry");
-        if (!entry.preview().hostDimension().equals(host.dimension().identifier())) {
+        if (!entry.preview().hostDimension().equals(host.dimension().location())) {
             return failure(StructureOperation.Status.DENIED, "capture_preview_dimension_mismatch");
         }
         if (!entry.preview().request().controlId().equals(request.controlId())) {
@@ -143,7 +144,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         var evidence = StructureCaptureCoordinator.completedEvidence(host.getServer(), request.captureOperationId())
                 .orElse(null);
         if (evidence == null) return failure(StructureOperation.Status.DENIED, "capture_source_evidence_unavailable");
-        if (!evidence.matches(host.dimension().identifier(), context.reference(), entry.preview().request().capture())) {
+        if (!evidence.matches(host.dimension().location(), context.reference(), entry.preview().request().capture())) {
             return failure(StructureOperation.Status.DENIED, "capture_submission_mismatch");
         }
         var committedSource = CaptureSourceSnapshot.of(evidence.cells().stream()
@@ -388,7 +389,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
                 return failure(StructureOperation.Status.TERRAIN_PENDING, "capture_source_chunk_unloaded");
             }
             try {
-                if (!actor.mayInteract(host, position) || !host.mayInteract(actor, position)
+                if (!actor.mayInteract(host, position) || (actor instanceof Player actingPlayer && !host.mayInteract(actingPlayer, position))
                         || !request.permission().test(host, position)) {
                     return failure(StructureOperation.Status.DENIED, "capture_source_permission_denied");
                 }

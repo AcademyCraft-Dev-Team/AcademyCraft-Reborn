@@ -3,10 +3,10 @@ package org.academy.internal.client.renderer.entity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import org.academy.internal.client.renderer.entity.state.BlockStructureRenderState;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 
@@ -29,7 +29,7 @@ public final class BlockStructureRenderer
     ) {
         poseStack.pushPose();
         poseStack.translate(state.pivotX, 0.0, state.pivotZ);
-        poseStack.rotate(Axis.YN.rotationDegrees(state.yawDegrees));
+        poseStack.mulPose(Axis.YN.rotationDegrees(state.yawDegrees));
         poseStack.translate(-state.pivotX, 0.0, -state.pivotZ);
         for (var block : state.blocks) {
             var position = block.relativePosition();
@@ -53,7 +53,7 @@ public final class BlockStructureRenderer
             float partialTick
     ) {
         super.extractRenderState(entity, state, partialTick);
-        state.yawDegrees = entity.getYRot(partialTick);
+        state.yawDegrees = state.yRot;
         var snapshot = entity.snapshot();
         state.pivotX = snapshot.pivotX();
         state.pivotZ = snapshot.pivotZ();

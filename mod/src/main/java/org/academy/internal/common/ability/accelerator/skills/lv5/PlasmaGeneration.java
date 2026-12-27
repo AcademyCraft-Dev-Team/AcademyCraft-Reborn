@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -7,7 +8,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -120,11 +121,11 @@ public class PlasmaGeneration extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
 
         InputSystem.addKeyBinding(Client.KEY_NAME_CHARGE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_CHARGE,
-                        InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_4, InputConstants.PRESS, 0)),
-                _ -> Client.onChargeStart());
+                        InputSystem.combo(InputSystem.InputType.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4, InputConstants.PRESS, 0)),
+                unused -> Client.onChargeStart());
         InputSystem.addKeyBinding(Client.KEY_NAME_RELEASE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_RELEASE,
-                        InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_4, InputConstants.RELEASE, 0)),
-                _ -> Client.onFire());
+                        InputSystem.combo(InputSystem.InputType.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4, InputConstants.RELEASE, 0)),
+                unused -> Client.onFire());
     }
 
     @Override
@@ -224,16 +225,16 @@ public class PlasmaGeneration extends Skill {
         @EventBusSubscriber(Dist.CLIENT)
         public static final class PlasmaVfxClient {
             private static final Logger LOGGER = AcademyCraft.getLogger();
-            private static final Identifier CHARGE_ASSET = Identifier.fromNamespaceAndPath(
+            private static final ResourceLocation CHARGE_ASSET = ResourceLocation.fromNamespaceAndPath(
                     AcademyCraft.MOD_ID, "vfxgraph/plasma_cannon_charge"
             );
-            private static final Identifier FOCUS_ASSET = Identifier.fromNamespaceAndPath(
+            private static final ResourceLocation FOCUS_ASSET = ResourceLocation.fromNamespaceAndPath(
                     AcademyCraft.MOD_ID, "vfxgraph/plasma_cannon_focus"
             );
-            private static final Identifier PROJECTILE_ASSET = Identifier.fromNamespaceAndPath(
+            private static final ResourceLocation PROJECTILE_ASSET = ResourceLocation.fromNamespaceAndPath(
                     AcademyCraft.MOD_ID, "vfxgraph/plasma_cannon_projectile"
             );
-            private static final Identifier IMPACT_ASSET = Identifier.fromNamespaceAndPath(
+            private static final ResourceLocation IMPACT_ASSET = ResourceLocation.fromNamespaceAndPath(
                     AcademyCraft.MOD_ID, "vfxgraph/plasma_cannon_impact"
             );
             private static final float FOCUS_START = PlasmaChargeVisuals.FOCUS_START;
@@ -519,7 +520,7 @@ public class PlasmaGeneration extends Skill {
         }
 
         public static void onChargeStart() {
-            if (charging || Minecraft.getInstance().gui.screen() != null
+            if (charging || Minecraft.getInstance().screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.PLASMA_GENERATION.get())) return;
             charging = true;
             MisakaNetworkClient.send(StartPacket.INSTANCE);
@@ -567,7 +568,7 @@ public class PlasmaGeneration extends Skill {
             var skill = Skills.PLASMA_GENERATION.get();
             if (!player.isAlive() || player.hasDisconnected() || !skill.isEnabled(player)
                     || TemporalApi.get(player).effectiveScale(player, TemporalChannel.ENTITY) <= 0.0
-                    || !(player.level() instanceof ServerLevel level)) return false;
+                    || !(player.serverLevel() instanceof ServerLevel level)) return false;
             clearCharge(player);
             var plasma = new Plasma(EntityTypes.PLASMA.get(), level);
             var focus = chargeFocus(player, level);
@@ -642,7 +643,7 @@ public class PlasmaGeneration extends Skill {
             end = WorldBlockTargets.clip(player, start, end, ClipContext.Block.OUTLINE).position();
             var searchBox = player.getBoundingBox().expandTowards(end.subtract(start)).inflate(1.0);
             var entityHit = ProjectileUtil.getEntityHitResult(
-                    player.level(), player, start, end, searchBox,
+                    player.serverLevel(), player, start, end, searchBox,
                     entity -> entity != player && !entity.isSpectator()
                             && entity.isAlive() && entity.isPickable()
                             && !PvpSetting.shouldPrevent(player, entity),
@@ -659,12 +660,12 @@ public class PlasmaGeneration extends Skill {
             if (state == null) return;
             var skill = Skills.PLASMA_GENERATION.get();
             if (!player.isAlive() || player.hasDisconnected()
-                    || !state.dimension.equals(player.level().dimension())
+                    || !state.dimension.equals(player.serverLevel().dimension())
                     || !skill.isEnabled(player)) {
                 clearCharge(player);
                 return;
             }
-            if (!(player.level() instanceof ServerLevel level)
+            if (!(player.serverLevel() instanceof ServerLevel level)
                     || !(level.getEntity(state.plasmaEntityId) instanceof Plasma plasma)) {
                 clearCharge(player);
                 return;
@@ -684,7 +685,7 @@ public class PlasmaGeneration extends Skill {
             }
             skill.reportActivity(player, true);
             if (state.chargeTicks % 20 == 0) {
-                var paid = skill.executeContinuous(player, (_, _) -> {
+                var paid = skill.executeContinuous(player, (unused, unused2) -> {
                 }, true);
                 if (!paid) {
                     clearCharge(player);
@@ -721,7 +722,7 @@ public class PlasmaGeneration extends Skill {
             } else {
                 horizontal = horizontal.normalize();
             }
-            var y = Mth.clamp(player.getY() + 31.0, level.getMinY() + 1.0, level.getMaxY() - 1.0);
+            var y = Mth.clamp(player.getY() + 31.0, level.getMinBuildHeight() + 1.0, (level.getMaxBuildHeight() - 1) - 1.0);
             return new Vec3(
                     player.getX() + horizontal.x * 6.0,
                     y,
@@ -734,7 +735,7 @@ public class PlasmaGeneration extends Skill {
             endChargePose(player);
             if (state == null) return;
             if (player.isAlive() && !player.hasDisconnected()) SkillSounds.PLASMA_GENERATION_ABORT.play(player);
-            var level = player.level().getServer().getLevel(state.dimension);
+            var level = player.serverLevel().getServer().getLevel(state.dimension);
             if (level != null && level.getEntity(state.plasmaEntityId) instanceof Plasma plasma) {
                 plasma.discard();
             }

@@ -6,7 +6,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +37,7 @@ class ProgramTriggersTest {
     @Test
     void ownLaunchIsAnAutomaticEntryWithTheSameEntityFactorAsTheSelector() {
         var id = CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE;
-        var selector = Identifier.parse("academy:program/core/query/latest_owned_projectile");
+        var selector = ResourceLocation.parse("academy:program/core/query/latest_owned_projectile");
         for (var definition : AbilityProgramDefinitions.all()) {
             var catalog = definition.editorCatalog();
             var entry = catalog.entry(id);
@@ -228,7 +228,7 @@ class ProgramTriggersTest {
     }
 
     private static CompiledProgram compiled(
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         var result = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator"))
@@ -238,7 +238,7 @@ class ProgramTriggersTest {
     }
 
     private static AbilityProgram program(
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         return new AbilityProgram(
@@ -253,7 +253,7 @@ class ProgramTriggersTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         return new ProgramGraph.Node(id, type, 1, configuration);

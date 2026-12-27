@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:wind_gen_fan"
+        "recipe": "academy:wind_gen_fan"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -22,14 +22,14 @@ public abstract class AeromanipChargeContext extends ServerContext {
     private boolean released;
 
     protected AeromanipChargeContext(ServerPlayer player, Skill skill) {
-        this(player, skill, player.level().getGameTime());
+        this(player, skill, player.serverLevel().getGameTime());
     }
 
     protected AeromanipChargeContext(ServerPlayer player, Skill skill, long startGameTime) {
         super(player);
         this.skill = skill;
         gesture = AeromanipChargeSync.takeGesture(player, skill);
-        initialLevel = player.level();
+        initialLevel = player.serverLevel();
         this.startGameTime = Math.min(startGameTime, initialLevel.getGameTime());
         usageLease = Aeromanip.resourceService()
                 .beginUse(player);
@@ -37,7 +37,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
     }
 
     public final long chargeTicks() {
-        return elapsedTicks(startGameTime, player.level().getGameTime());
+        return elapsedTicks(startGameTime, player.serverLevel().getGameTime());
     }
 
     public final AeromanipChargeTier chargeTier() {
@@ -47,7 +47,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     public final void release() {
         if (ended) return;
-        if (player.hasDisconnected() || !player.isAlive() || player.level() != initialLevel || !skill.isEnabled(player)) {
+        if (player.hasDisconnected() || !player.isAlive() || player.serverLevel() != initialLevel || !skill.isEnabled(player)) {
             cancel();
             return;
         }
@@ -71,7 +71,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     private void onChargeTick() {
         if (ended || player.hasDisconnected() || !player.isAlive()
-                || player.level() != initialLevel || !skill.isEnabled(player)) {
+                || player.serverLevel() != initialLevel || !skill.isEnabled(player)) {
             cancel();
             return;
         }

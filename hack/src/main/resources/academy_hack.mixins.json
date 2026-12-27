@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.academy.hack.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "org.academy.hack.coremod.transform.AcademyMixinPlugin"
+}

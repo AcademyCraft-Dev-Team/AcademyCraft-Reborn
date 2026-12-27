@@ -1,12 +1,14 @@
 package org.academy.internal.server.ability;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.upgrade.lifecycle.StructureProvenanceLedger;
@@ -18,13 +20,18 @@ import java.util.Set;
 public final class MagneticStructureData extends SavedData {
     private static final Codec<StructureRef> REFERENCE = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.CODEC.fieldOf("id").forGetter(StructureRef::id),
-            Identifier.CODEC.fieldOf("dimension").forGetter(StructureRef::dimension),
-            Identifier.CODEC.fieldOf("backend").forGetter(StructureRef::backend),
+            ResourceLocation.CODEC.fieldOf("dimension").forGetter(StructureRef::dimension),
+            ResourceLocation.CODEC.fieldOf("backend").forGetter(StructureRef::backend),
             Codec.LONG.fieldOf("generation").forGetter(StructureRef::generation)
     ).apply(instance, StructureRef::new));
     private static final SavedDataType<MagneticStructureData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("magnetic_structures"), () -> new MagneticStructureData(List.of()),
             REFERENCE.listOf().xmap(MagneticStructureData::new, data -> List.copyOf(data.magnetized)));
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
 
     private final Set<StructureRef> magnetized;
 
@@ -34,7 +41,7 @@ public final class MagneticStructureData extends SavedData {
     }
 
     public static MagneticStructureData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     public boolean contains(StructureRef reference) {

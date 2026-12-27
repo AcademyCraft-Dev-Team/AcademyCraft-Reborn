@@ -34,8 +34,9 @@ public final class NeedleDamage extends SkillDamageSource {
     }
 
     public static float ironSwordBonus() {
-        return (float) Items.IRON_SWORD.getDefaultInstance().getAttributeModifiers()
-                .compute(Attributes.ATTACK_DAMAGE, 0.0, EquipmentSlot.MAINHAND);
+        return (float) Items.IRON_SWORD.getDefaultInstance().getAttributeModifiers().modifiers().stream()
+                .filter(entry -> entry.attribute().equals(Attributes.ATTACK_DAMAGE) && entry.slot().test(EquipmentSlot.MAINHAND))
+                .mapToDouble(entry -> entry.modifier().amount()).sum();
     }
 
     public static float finalDamage(float damage) {
@@ -101,7 +102,7 @@ public final class NeedleDamage extends SkillDamageSource {
     public static void onUse(PlayerInteractEvent.RightClickItem event) {
         if (!isPinned(event.getEntity())) return;
         switch (event.getItemStack().getUseAnimation()) {
-            case BOW, CROSSBOW, TRIDENT, SPEAR -> event.setCanceled(true);
+            case BOW, CROSSBOW, SPEAR -> event.setCanceled(true);
         }
     }
 }

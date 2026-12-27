@@ -1,9 +1,10 @@
 package org.academy.addon.common.mentalout.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -55,7 +56,7 @@ public final class PainSuppression extends Skill {
     public static final float MAX_DAMAGE_CP = 20.0f;
     public static final float NODE_X = 205.5f;
     public static final float NODE_Y = 90.0f;
-    private static final Identifier RESISTANCE_ID = AcademyCraft.academy("pain_suppression_true_resistance");
+    private static final ResourceLocation RESISTANCE_ID = AcademyCraft.academy("pain_suppression_true_resistance");
 
     public PainSuppression() {
         super(Builder.of(AddonAbilityCategories.MENTALOUT.get())
@@ -81,7 +82,7 @@ public final class PainSuppression extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(getKey());
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE, InputSystem.combo(InputSystem.InputType.KEYBOARD,
-                        InputConstants.KEY_J, InputConstants.RELEASE, InputConstants.MOD_ALT)), _ -> Client.toggle());
+                        InputConstants.KEY_J, InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)), unused -> Client.toggle());
     }
 
     @Override

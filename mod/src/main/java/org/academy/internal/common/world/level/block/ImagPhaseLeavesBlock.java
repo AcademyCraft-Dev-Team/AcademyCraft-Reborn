@@ -1,35 +1,38 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.FallingParticlesLeavesBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.sounds.AmbientLeavesBlockSoundPlayer;
 import net.minecraft.world.level.material.PushReaction;
 import org.academy.internal.common.core.particles.ParticleTypes;
 
-public final class ImagPhaseLeavesBlock extends FallingParticlesLeavesBlock {
+public final class ImagPhaseLeavesBlock extends LeavesBlock {
 
     public ImagPhaseLeavesBlock(Properties properties) {
-        super(0.5F, AmbientLeavesBlockSoundPlayer.noAmbientSound(), properties
+        super(properties
                 .strength(0.2F)
                 .randomTicks()
                 .noOcclusion()
                 .sound(SoundType.CHAIN)
                 .isValidSpawn((state, level, pos, entityType)
-                        -> entityType == EntityTypes.OCELOT || entityType == EntityTypes.PARROT)
+                        -> entityType == EntityType.OCELOT || entityType == EntityType.PARROT)
                 .isSuffocating((state, level, pos) -> false)
-                .isViewBlocking((state, level, pos, nearPlaneBox) -> false)
+                .isViewBlocking((state, level, pos) -> false)
                 .ignitedByLava()
-                .pushReaction(PushReaction.POPPED)
+                .pushReaction(PushReaction.DESTROY)
                 .isRedstoneConductor((state, level, pos) -> false));
     }
 
 
     @Override
-    protected void spawnFallingLeavesParticle(Level level, BlockPos pos, RandomSource random) {
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        super.animateTick(state, level, pos, random);
+        if (random.nextFloat() >= 0.5F || level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) return;
         level.addParticle(
                 ParticleTypes.IMAG_PHASE_FLUID.get(),
                 pos.getX() + random.nextDouble(),

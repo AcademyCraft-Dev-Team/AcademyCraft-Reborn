@@ -1,7 +1,7 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.sublevel.SubLevelId;
@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SubLevelPosePacketTest {
     @Test
     void compactPoseDeltaRetainsDimensionAndRotationWithoutViewPayload() {
-        var packet = new SubLevelPosePacket(Identifier.parse("minecraft:the_nether"), SubLevelId.random(),
+        var packet = new SubLevelPosePacket(ResourceLocation.parse("minecraft:the_nether"), SubLevelId.random(),
                 new StructurePose(new Vec3(125.25, 80.5, -24), new Quaterniond().rotateXYZ(0.2, 1.5, -0.4)));
         var bytes = Unpooled.buffer();
         try {

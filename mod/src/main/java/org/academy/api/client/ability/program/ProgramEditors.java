@@ -3,7 +3,7 @@ package org.academy.api.client.ability.program;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramCatalogs.*;
@@ -37,8 +37,8 @@ public interface ProgramEditors {
         AEROMANIP_VORTEX_COMPRESSION("aeromanip", "adiabatic_compression", Shape.VORTEX_COMPRESSION),
         CONSTRUCTION_CUT_INTERFERENCE(ProgramBindings.CONSTRUCTION, ProgramBindings.node("field").substring(ProgramBindings.node("field").lastIndexOf('/') + 1), Shape.CUT_INTERFERENCE);
 
-        private final Identifier category;
-        private final Identifier action;
+        private final ResourceLocation category;
+        private final ResourceLocation action;
         private final Shape shape;
 
         Kind(String category, String action, Shape shape) {
@@ -51,8 +51,8 @@ public interface ProgramEditors {
             this.shape = shape;
         }
 
-        public Identifier category() { return category; }
-        public Identifier action() { return action; }
+        public ResourceLocation category() { return category; }
+        public ResourceLocation action() { return action; }
         public Shape shape() { return shape; }
         public boolean advanced() { return shape.ordinal() >= Shape.OWNED_STRUCTURE_SET.ordinal(); }
         public String translationKey() {
@@ -83,7 +83,7 @@ public interface ProgramEditors {
 
     ProgramWindow open(ModularProgramEditorSession<ProgramWindow> session);
 
-    boolean isSupportedCategoryId(Identifier category);
+    boolean isSupportedCategoryId(ResourceLocation category);
 
     boolean isDeleteKey(int key);
 
@@ -91,21 +91,21 @@ public interface ProgramEditors {
 
     int expandedConfigurationRowHeight(int detailLineCount);
 
-    int categoryAccent(Identifier category);
+    int categoryAccent(ResourceLocation category);
 
     int portColor(ProgramValueType type);
 
     List<Option> options(Entry entry, String field, JsonElement currentValue);
 
-    List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate);
+    List<Card> cards(List<? extends Entry> entries, Set<ResourceLocation> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate);
 
-    List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate, Function<Entry, String> entrySearchText);
+    List<Card> cards(List<? extends Entry> entries, Set<ResourceLocation> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate, Function<Entry, String> entrySearchText);
 
     List<Kind> forCategory(Definition definition);
 
-    List<Kind> available(Definition definition, Set<Identifier> capabilities);
+    List<Kind> available(Definition definition, Set<ResourceLocation> capabilities);
 
-    Set<Identifier> requiredCapabilities(Definition definition, Kind kind);
+    Set<ResourceLocation> requiredCapabilities(Definition definition, Kind kind);
 
-    AbilityProgram create(AbilityProgram empty, Definition definition, Set<Identifier> capabilities, Kind kind);
+    AbilityProgram create(AbilityProgram empty, Definition definition, Set<ResourceLocation> capabilities, Kind kind);
 }

@@ -1,6 +1,5 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.neoforgespi.transformation.BytecodeProvider;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -10,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class InputFieldOwnership {
-    private static final String INPUT = "net/minecraft/client/player/ClientInput";
+    private static final String INPUT = "net/minecraft/client/player/Input";
     private final BytecodeProvider bytecode;
     private final Map<String, Boolean> cache = new ConcurrentHashMap<>();
 

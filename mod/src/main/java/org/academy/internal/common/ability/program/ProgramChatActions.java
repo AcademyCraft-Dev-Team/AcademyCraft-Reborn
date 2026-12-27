@@ -25,7 +25,7 @@ final class ProgramChatActions {
         }
         var message = AcademyTextStyle.apply(Component.literal(text));
         if (publicly) {
-            var players = player.level().getServer().getPlayerList();
+            var players = player.serverLevel().getServer().getPlayerList();
             players.broadcastSystemMessage(message, false);
             for (var recipient : players.getPlayers()) ProgramChatHistory.record(recipient, text);
         } else {

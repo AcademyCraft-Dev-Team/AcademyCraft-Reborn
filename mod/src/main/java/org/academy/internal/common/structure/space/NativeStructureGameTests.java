@@ -1,26 +1,24 @@
 package org.academy.internal.common.structure.space;
 
+import org.academy.api.common.util.BlockUpdateFlags;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -36,14 +34,10 @@ import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBackend;
 import org.academy.api.common.structure.StructureBlockData;
@@ -61,9 +55,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class NativeStructureGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("native_structure_space_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("native_structure_space_function");
     private static final BlockPos CHEST = new BlockPos(-8, 80, -8);
     private static final BlockPos OUTPUT = new BlockPos(-12, 80, -12);
     private static final BlockPos HOPPER = OUTPUT.above();
@@ -74,22 +68,21 @@ public final class NativeStructureGameTests {
     private static final List<BlockPos> FIXTURE_CELLS = List.of(
             CHEST, FURNACE, HOPPER, OUTPUT, POWER, REPEATER, LAMP, REPEATER.below());
     private static final int QUIET_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_ON_PLACE;
+            | Block.UPDATE_SUPPRESS_DROPS | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE;
 
     private NativeStructureGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> NativeSpaceTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(NativeStructureGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("native_structure_space"),
-                new NativeSpaceTest(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD,
-                        Identifier.withDefaultNamespace("empty"), 6000, 0, true,
+                new NativeSpaceTest(GameTestData.of(environment,
+                        ResourceLocation.withDefaultNamespace("empty"), 6000, 0, true,
                         Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -115,7 +108,7 @@ public final class NativeStructureGameTests {
                 throw new AssertionError("Native structure scenario did not finish before its deadline");
             }));
             guarded(() -> {
-                var fixtures = host.getServer().overworld().getDataStorage().computeIfAbsent(FixtureIndex.TYPE);
+                var fixtures = FixtureIndex.TYPE.get(host.getServer().overworld().getDataStorage());
                 var pose = StructurePose.identity(Vec3.atLowerCornerOf(hostDecoy.subtract(CHEST)));
                 a = fixture(fixtures, 0, pose);
                 b = fixture(fixtures, 1, pose);
@@ -141,7 +134,7 @@ public final class NativeStructureGameTests {
             var levelB = storage(b);
             check(levelA != levelB && levelA != host && levelB != host,
                     "Each structure must have its own ServerLevel separate from the visible host");
-            check(a.reference().dimension().equals(host.dimension().identifier()),
+            check(a.reference().dimension().equals(host.dimension().location()),
                     "Public reference must identify the host, not the storage dimension");
             check(!a.reference().equals(b.reference()), "Spaces must have distinct identities");
             for (var position : FIXTURE_CELLS) {
@@ -235,10 +228,10 @@ public final class NativeStructureGameTests {
         private void verifyReferences() {
             var ref = a.reference();
             var forgedBackend = new StructureRef(ref.id(), ref.dimension(),
-                    Identifier.fromNamespaceAndPath("academy", "not_native_space"), ref.generation());
+                    ResourceLocation.fromNamespaceAndPath("academy", "not_native_space"), ref.generation());
             var forgedGeneration = new StructureRef(ref.id(), ref.dimension(), ref.backend(), ref.generation() + 1);
-            var otherDimension = ref.dimension().equals(Identifier.withDefaultNamespace("overworld"))
-                    ? Identifier.withDefaultNamespace("the_nether") : Identifier.withDefaultNamespace("overworld");
+            var otherDimension = ref.dimension().equals(ResourceLocation.withDefaultNamespace("overworld"))
+                    ? ResourceLocation.withDefaultNamespace("the_nether") : ResourceLocation.withDefaultNamespace("overworld");
             var forgedDimension = new StructureRef(ref.id(), otherDimension, ref.backend(), ref.generation());
             for (var forged : List.of(forgedBackend, forgedGeneration, forgedDimension)) {
                 check(backend.resolve(forged).isEmpty() && backend.load(forged).isEmpty()
@@ -250,8 +243,8 @@ public final class NativeStructureGameTests {
         }
 
         private void verifyBoundaries(ServerLevel level) {
-            for (var inside : List.of(new BlockPos(-32, level.getMinY(), -32),
-                    new BlockPos(31, level.getMaxY(), 31))) {
+            for (var inside : List.of(new BlockPos(-32, level.getMinBuildHeight(), -32),
+                    new BlockPos(31, (level.getMaxBuildHeight() - 1), 31))) {
                 var previous = a.world().read(inside);
                 put(a, inside, new StructureBlockData(Blocks.DIAMOND_BLOCK.defaultBlockState()));
                 check(level.getBlockState(inside).is(Blocks.DIAMOND_BLOCK),
@@ -260,7 +253,7 @@ public final class NativeStructureGameTests {
             }
             var outside = List.of(new BlockPos(-33, 80, 0), new BlockPos(32, 80, 0),
                     new BlockPos(0, 80, -33), new BlockPos(0, 80, 32),
-                    new BlockPos(0, level.getMinY() - 1, 0), new BlockPos(0, level.getMaxY() + 1, 0));
+                    new BlockPos(0, level.getMinBuildHeight() - 1, 0), new BlockPos(0, (level.getMaxBuildHeight() - 1) + 1, 0));
             for (var position : outside) {
                 check(level.getBlockState(position).is(Blocks.BARRIER)
                                 && level.getFluidState(position).is(Fluids.EMPTY)
@@ -274,7 +267,7 @@ public final class NativeStructureGameTests {
                         "Public CAS must enforce the same XZ and build-height bounds");
             }
 
-            var position = new BlockPos(32, host.getMaxY(), 32);
+            var position = new BlockPos(32, (host.getMaxBuildHeight() - 1), 32);
             var original = host.getBlockState(position);
             check(host.getBlockEntity(position) == null, "Host boundary control must not replace a block entity");
             try {
@@ -292,7 +285,7 @@ public final class NativeStructureGameTests {
         }
 
         private void verifyTravelRestriction() {
-            var entity = EntityTypes.ARMOR_STAND.create(host, EntitySpawnReason.COMMAND);
+            var entity = EntityType.ARMOR_STAND.create(host);
             check(entity != null, "Travel fixture must create a vanilla entity");
             entity.setNoGravity(true);
             entity.setPos(Vec3.atCenterOf(hostDecoy.above(3)));
@@ -303,27 +296,27 @@ public final class NativeStructureGameTests {
                     var target = host.getServer().getLevel(NativeStructureDimensions.slotKey(slot));
                     check(target != null, "Every reserved storage dimension must be registered");
                     var before = entity.position();
-                    check(entity.teleport(new TeleportTransition(target, new Vec3(0.5, 80, 0.5),
-                                    Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING)) == null,
-                            "Vanilla TeleportTransition must reject all reserved storage dimensions");
+                    check(entity.changeDimension(new DimensionTransition(target, new Vec3(0.5, 80, 0.5),
+                                    Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING)) == null,
+                            "Vanilla DimensionTransition must reject all reserved storage dimensions");
                     check(entity.level() == host && !entity.isRemoved()
                                     && entity.position().equals(before) && host.getEntity(id) == entity
                                     && target.getEntity(id) == null,
                             "Rejected travel must preserve the original entity and leave no destination copy");
                     var callbacks = new int[1];
                     var source = host.getServer().createCommandSourceStack().withLevel(host)
-                            .withPermission(PermissionSet.ALL_PERMISSIONS).withSuppressedOutput()
+                            .withPermission(4).withSuppressedOutput()
                             .withCallback((success, result) -> callbacks[0]++);
                     host.getServer().getCommands().performPrefixedCommand(source,
-                            "execute in " + target.dimension().identifier() + " run tp " + id + " 0.5 80 0.5");
+                            "execute in " + target.dimension().location() + " run tp " + id + " 0.5 80 0.5");
                     check(callbacks[0] > 0 && entity.level() == host && !entity.isRemoved()
                                     && entity.position().equals(before) && host.getEntity(id) == entity
                                     && target.getEntity(id) == null,
                             "Executed dimension-qualified /tp must also preserve the rejected source entity");
                 }
                 var destination = entity.position().add(1, 0, 0);
-                check(entity.teleport(new TeleportTransition(host, destination, Vec3.ZERO,
-                                0, 0, TeleportTransition.DO_NOTHING)) == entity
+                check(entity.changeDimension(new DimensionTransition(host, destination, Vec3.ZERO,
+                                0, 0, DimensionTransition.DO_NOTHING)) == entity
                                 && entity.position().distanceToSqr(destination) < 1.0E-12,
                         "Ordinary same-host vanilla teleport must remain functional");
             } finally {
@@ -381,7 +374,7 @@ public final class NativeStructureGameTests {
             var level = storage(a);
             var furnace = (FurnaceBlockEntity) level.getBlockEntity(FURNACE);
             var cookingBeforePause = furnace.saveWithFullMetadata(level.registryAccess())
-                    .getInt("cooking_time_spent").orElseThrow();
+                    .getShort("CookTime");
             check(cookingBeforePause > 0, "The paused fixture must have an actively cooking furnace");
             put(a, POWER, new StructureBlockData(Blocks.REDSTONE_BLOCK.defaultBlockState()));
             check(level.getBlockTicks().hasScheduledTick(REPEATER, Blocks.REPEATER)
@@ -425,7 +418,7 @@ public final class NativeStructureGameTests {
                         check(level.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT),
                                 "Reloading must resume the pending vanilla repeater tick");
                         check(level.getBlockEntity(FURNACE).saveWithFullMetadata(level.registryAccess())
-                                        .getInt("cooking_time_spent").orElseThrow() > cookingBeforePause,
+                                        .getShort("CookTime") > cookingBeforePause,
                                 "Reloading must resume the real furnace ticker");
                         verifyStorageFailureReports();
                     });
@@ -505,7 +498,7 @@ public final class NativeStructureGameTests {
         private void verifyTicking(ServerLevel level) {
             var chunk = level.getChunkSource().getChunkNow(CHEST.getX() >> 4, CHEST.getZ() >> 4);
             check(chunk != null && chunk.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING)
-                            && level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(CHEST)),
+                            && level.isPositionTickingWithEntitiesLoaded(ChunkPos.asLong(CHEST)),
                     "An ACTIVE native space must retain a real block-ticking chunk with loaded entities");
         }
 
@@ -605,14 +598,19 @@ public final class NativeStructureGameTests {
     private static final class FixtureIndex extends SavedData {
         private static final Codec<StructureRef> REF_CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("id").forGetter(StructureRef::id),
-                Identifier.CODEC.fieldOf("dimension").forGetter(StructureRef::dimension),
-                Identifier.CODEC.fieldOf("backend").forGetter(StructureRef::backend),
+                ResourceLocation.CODEC.fieldOf("dimension").forGetter(StructureRef::dimension),
+                ResourceLocation.CODEC.fieldOf("backend").forGetter(StructureRef::backend),
                 Codec.LONG.fieldOf("generation").forGetter(StructureRef::generation)
         ).apply(instance, StructureRef::new));
         private static final Codec<FixtureIndex> CODEC = REF_CODEC.listOf()
                 .xmap(FixtureIndex::new, index -> List.copyOf(index.references));
         private static final SavedDataType<FixtureIndex> TYPE = new SavedDataType<>(
                 AcademyCraft.academy("native_structure_gametest_fixtures"), FixtureIndex::new, CODEC);
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            return TYPE.save(this, tag, registries);
+        }
         private final List<StructureRef> references;
 
         private FixtureIndex() {
@@ -624,11 +622,9 @@ public final class NativeStructureGameTests {
         }
     }
 
-    private static final class NativeSpaceTest extends GameTestInstance {
-        private static final MapCodec<NativeSpaceTest> CODEC =
-                TestData.CODEC.xmap(NativeSpaceTest::new, NativeSpaceTest::info);
+    private static final class NativeSpaceTest extends GameTestData.Instance {
 
-        private NativeSpaceTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private NativeSpaceTest(GameTestData info) {
             super(info);
         }
 
@@ -637,14 +633,5 @@ public final class NativeStructureGameTests {
             new Scenario(helper).start();
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Independent native structure chunks, ticks, isolation and save lifecycle");
-        }
     }
 }

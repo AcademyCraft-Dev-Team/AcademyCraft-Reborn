@@ -68,7 +68,7 @@ public final class SetMisakaWanderAnchorPacket
             if (!session.inRange(MisakaSisterEntity.PANEL_RANGE_SQR)) {
                 return;
             }
-            ChunkPos anchor = ChunkPos.containing(session.player().blockPosition());
+            ChunkPos anchor = new ChunkPos(session.player().blockPosition());
             MisakaSisterRoster.get(session.level().getServer()).modify(session.record().misakaUuid, sisterRecord -> {
                 sisterRecord.wanderAnchorChunk = anchor;
             });

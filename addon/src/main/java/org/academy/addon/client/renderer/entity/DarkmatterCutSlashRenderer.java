@@ -1,24 +1,25 @@
 package org.academy.addon.client.renderer.entity;
 
-import org.academy.addon.client.AddonResources;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCutSlashRenderState;
 import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
 import org.joml.Matrix4f;
 
 public final class DarkmatterCutSlashRenderer
-        extends EntityRenderer<DarkmatterCutSlash, DarkmatterCutSlashRenderState> {
-    private static final Identifier[] FRAMES = {
+        extends EntityRenderer<DarkmatterCutSlash> {
+    private final DarkmatterCutSlashRenderState state = new DarkmatterCutSlashRenderState();
+    private static final ResourceLocation[] FRAMES = {
             AddonResources.textures.darkmatter_cut_slash_effect_1,
             AddonResources.textures.darkmatter_cut_slash_effect_2,
             AddonResources.textures.darkmatter_cut_slash_effect_3,
@@ -56,8 +57,9 @@ public final class DarkmatterCutSlashRenderer
     }
 
     @Override
-    public void submit(DarkmatterCutSlashRenderState state, PoseStack poseStack,
-                       SubmitNodeCollector collector, CameraRenderState cameraState) {
+    public void render(DarkmatterCutSlash entity, float yaw, float partialTick, PoseStack poseStack,
+                       MultiBufferSource buffers, int light) {
+        state.update(entity, partialTick);
         var swingProgress = Mth.clamp(state.progress * 1.7f, 0.0f, 1.0f);
         var life = Mth.sin(state.progress * Mth.PI);
         var alpha = life * 0.92f;
@@ -69,36 +71,22 @@ public final class DarkmatterCutSlashRenderer
         var mirrored = state.direction < 0;
 
         poseStack.pushPose();
-        poseStack.rotate(Axis.YP.rotationDegrees(270 - state.yRot));
-        poseStack.rotate(Axis.XP.rotationDegrees(-state.xRot));
-        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(FRAMES[frame]),
-                (pose, consumer) -> {
-                    renderSlash(consumer, pose.pose(), state.lightCoords, alpha,
-                            width, height, mirrored);
-                    renderSlash(consumer, pose.pose(), state.lightCoords, alpha * 0.52f,
-                            width * 0.76f, height * 0.76f, !mirrored);
-                });
+        poseStack.mulPose(Axis.YP.rotationDegrees(270 - state.yRot));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-state.xRot));
+        var consumer = buffers.getBuffer(RenderType.entityTranslucent(FRAMES[frame]));
+        var pose = poseStack.last().pose();
+        renderSlash(consumer, pose, light, alpha, width, height, mirrored);
+        renderSlash(consumer, pose, light, alpha * 0.52f, width * 0.76f, height * 0.76f, !mirrored);
         poseStack.popPose();
     }
 
     @Override
-    public DarkmatterCutSlashRenderState createRenderState() {
-        return new DarkmatterCutSlashRenderState();
+    public ResourceLocation getTextureLocation(DarkmatterCutSlash entity) {
+        return FRAMES[Mth.clamp(entity.tickCount * FRAMES.length / entity.getDuration(), 0, FRAMES.length - 1)];
     }
 
     @Override
-    public void extractRenderState(DarkmatterCutSlash entity,
-                                   DarkmatterCutSlashRenderState state, float partialTick) {
-        super.extractRenderState(entity, state, partialTick);
-        state.progress = Mth.clamp((entity.tickCount + partialTick) / entity.getDuration(), 0, 1);
-        state.scale = entity.getScale();
-        state.xRot = entity.getXRot();
-        state.yRot = entity.getYRot();
-        state.direction = entity.getSwingDirection();
-    }
-
-    @Override
-    protected boolean affectedByCulling(DarkmatterCutSlash entity) {
-        return false;
+    public boolean shouldRender(DarkmatterCutSlash entity, Frustum frustum, double x, double y, double z) {
+        return entity.shouldRender(x, y, z);
     }
 }

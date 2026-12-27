@@ -1,7 +1,7 @@
 package org.academy.addon.common.mentalout.precision;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.addon.common.mentalout.precision.PrecisionProgramExecutionBridge;
 import org.academy.addon.common.mentalout.precision.PrecisionProgramRuntimeView;
 import org.academy.addon.program.AddonProgramFixture;
@@ -24,7 +24,7 @@ class PrecisionProgramExecutionBridgeTest {
         org.academy.addon.AddonProgramTestSetup.setup();
     }
 
-    private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
 
     @Test
     void replaysDataDependenciesAndSelectedFlowThroughSharedVm() {
@@ -43,7 +43,7 @@ class PrecisionProgramExecutionBridgeTest {
                 100L,
                 view,
                 transaction,
-                (nodeId, _) -> {
+                (nodeId, unused) -> {
                     staged.add(nodeId);
                     return () -> ProgramActionTransaction.Undo.NONE;
                 }
@@ -71,7 +71,7 @@ class PrecisionProgramExecutionBridgeTest {
                 100L,
                 view,
                 transaction,
-                (_, _) -> () -> ProgramActionTransaction.Undo.NONE
+                (unused, unused2) -> () -> ProgramActionTransaction.Undo.NONE
         );
 
         assertFalse(replay.valid());
@@ -96,7 +96,7 @@ class PrecisionProgramExecutionBridgeTest {
                 100L,
                 view,
                 transaction,
-                (_, _) -> null
+                (unused, unused2) -> null
         );
 
         assertFalse(replay.valid());
@@ -124,7 +124,7 @@ class PrecisionProgramExecutionBridgeTest {
                 100L,
                 view,
                 transaction,
-                (_, inputs) -> {
+                (unused, inputs) -> {
                     var value = inputs.requireCompatible(
                             "subjects", ProgramValueTypes.ENTITY_SET).value();
                     subjects.addAll((List<?>) value);
@@ -165,7 +165,7 @@ class PrecisionProgramExecutionBridgeTest {
                 100L,
                 view,
                 transaction,
-                (_, _) -> () -> ProgramActionTransaction.Undo.NONE
+                (unused, unused2) -> () -> ProgramActionTransaction.Undo.NONE
         );
 
         assertTrue(replay.valid());
@@ -222,7 +222,7 @@ class PrecisionProgramExecutionBridgeTest {
                 new FakeView(caster),
                 resolver,
                 transaction,
-                (_, _) -> () -> ProgramActionTransaction.Undo.NONE
+                (unused, unused2) -> () -> ProgramActionTransaction.Undo.NONE
         );
 
         assertTrue(replay.valid(), () -> replay.toString());
@@ -264,7 +264,7 @@ class PrecisionProgramExecutionBridgeTest {
                 new FakeView(caster),
                 new FakeTargetResolver(caster),
                 transaction,
-                (context, kind, _, _) -> {
+                (context, kind, unused, unused2) -> {
                     assertEquals(PrecisionGraph.NodeKind.END_INTRUSION, kind);
                     visited.add(context.nodeId());
                     context.attachment(Frame.class).orElseThrow().stage(
@@ -342,7 +342,7 @@ class PrecisionProgramExecutionBridgeTest {
                 100L,
                 view,
                 new ProgramActionTransaction(),
-                (_, _) -> () -> ProgramActionTransaction.Undo.NONE
+                (unused, unused2) -> () -> ProgramActionTransaction.Undo.NONE
         );
     }
 
@@ -380,7 +380,7 @@ class PrecisionProgramExecutionBridgeTest {
         );
     }
 
-    private static ProgramGraph.Node genericNode(int id, Identifier type) {
+    private static ProgramGraph.Node genericNode(int id, ResourceLocation type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 

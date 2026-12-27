@@ -29,7 +29,7 @@ public final class PortableAbilityResourcesBinding implements Provider {
 
     @Override
     public float fill(ServerPlayer player, ItemStack stack, float limit) {
-        if (!player.level().getServer().isSameThread()) throw new IllegalStateException("Resource filling requires the server thread");
+        if (!player.serverLevel().getServer().isSameThread()) throw new IllegalStateException("Resource filling requires the server thread");
         if (!Float.isFinite(limit) || limit <= 0 || !canFill(player, stack)) return 0;
         var item = (AbilityResourceItem) stack.getItem();
         var system = AbilitySystemServer.getSystem(player);

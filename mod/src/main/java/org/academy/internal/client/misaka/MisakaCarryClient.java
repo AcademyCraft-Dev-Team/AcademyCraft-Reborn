@@ -60,13 +60,13 @@ public final class MisakaCarryClient {
         boolean right = arm != HumanoidArm.LEFT;
         float invert = right ? 1.0F : -1.0F;
         poseStack.translate(invert * 0.22F, -0.42F + inverseArmHeight * -0.35F, -0.48F);
-        poseStack.rotate(Axis.YP.rotationDegrees(invert * 18.0F));
-        poseStack.rotate(Axis.XP.rotationDegrees(48.0F));
-        poseStack.rotate(Axis.ZP.rotationDegrees(invert * -28.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(invert * 18.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(48.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(invert * -28.0F));
         poseStack.translate(invert * -1.0F, 3.6F, 3.5F);
-        poseStack.rotate(Axis.ZP.rotationDegrees(invert * 120.0F));
-        poseStack.rotate(Axis.XP.rotationDegrees(200.0F));
-        poseStack.rotate(Axis.YP.rotationDegrees(invert * -135.0F));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(invert * 120.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(200.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(invert * -135.0F));
         poseStack.translate(invert * 5.6F, 0.0F, 0.0F);
     }
 }

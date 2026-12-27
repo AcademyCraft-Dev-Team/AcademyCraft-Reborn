@@ -4,9 +4,8 @@ import org.academy.api.client.hud.HudLayout
 import org.academy.api.client.hud.HudLayoutConfig
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import org.academy.api.client.util.ClientUtil
 import org.academy.internal.client.gui.AcademyGuiFont
@@ -14,7 +13,7 @@ import org.academy.api.client.gui.chrome.SkillChromeDraw
 import kotlin.math.roundToInt
 
 class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
-    Minecraft.getInstance(), AcademyGuiFont.get(), Component.translatable("hud.academy.layout.title")
+    Component.translatable("hud.academy.layout.title")
 ) {
     private val regions = HudLayout.availableRegions()
     private var grabbed: HudLayout.Region? = null
@@ -26,13 +25,18 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
     private val resetX get() = width / 2 - BUTTON_WIDTH - BUTTON_GAP / 2
     private val doneX get() = width / 2 + BUTTON_GAP / 2
 
+    override fun init() {
+        font = AcademyGuiFont.get()
+    }
+
     override fun isPauseScreen(): Boolean = false
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun renderBackground(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
         graphics.fill(0, 0, width, height, DIM)
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
+        renderBackground(graphics, mouseX, mouseY, partialTick)
         val hiddenLabel = Component.translatable("hud.academy.layout.hidden").string
         for (region in regions) {
             val rect = region.rect()
@@ -56,9 +60,9 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
             val label = Component.translatable(region.nameKey).string + "  " + (region.scaleXY * 100f).roundToInt() +
                     "%" + if (region.hidden) "  $hiddenLabel" else ""
             val shown = fit(label, available)
-            graphics.text(font, shown, labelX, labelY, if (region.hidden) TEXT_DIM else TEXT, false)
+            graphics.drawString(font, shown, labelX, labelY, if (region.hidden) TEXT_DIM else TEXT, false)
             if (shown != label && mouseX in labelX..labelX + available && mouseY in labelY..labelY + font.lineHeight) {
-                graphics.setTooltipForNextFrame(font, Component.literal(label), mouseX, mouseY)
+                graphics.renderTooltip(font, Component.literal(label), mouseX, mouseY)
             }
         }
 
@@ -67,7 +71,7 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
         drawButton(graphics, doneX, Component.translatable("hud.academy.layout.done"), mouseX, mouseY)
     }
 
-    private fun drawInstructions(graphics: GuiGraphicsExtractor) {
+    private fun drawInstructions(graphics: GuiGraphics) {
         val hint = Component.translatable("hud.academy.layout.hint")
         val textWidth = minOf(width - 24, maxOf(font.width(title), font.width(hint)))
         if (textWidth <= 0) return
@@ -77,9 +81,9 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
         val left = (width - textWidth) / 2 - 5
         graphics.fill(left, top - 3, left + textWidth + 10, buttonY - 3, 0xD0141414.toInt())
         val titleText = fit(title.string, textWidth)
-        graphics.text(font, titleText, (width - font.width(titleText)) / 2, top, TEXT, false)
+        graphics.drawString(font, titleText, (width - font.width(titleText)) / 2, top, TEXT, false)
         for ((i, line) in lines.withIndex()) {
-            graphics.text(font, line, (width - font.width(line)) / 2, top + (i + 1) * stride, TEXT_DIM, false)
+            graphics.drawString(font, line, (width - font.width(line)) / 2, top + (i + 1) * stride, TEXT_DIM, false)
         }
     }
 
@@ -92,20 +96,18 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
     private fun overButton(x: Int, mouseX: Double, mouseY: Double): Boolean =
         mouseX >= x && mouseX <= x + BUTTON_WIDTH && mouseY >= buttonY && mouseY <= buttonY + BUTTON_HEIGHT
 
-    private fun drawButton(graphics: GuiGraphicsExtractor, x: Int, label: Component, mouseX: Int, mouseY: Int) {
+    private fun drawButton(graphics: GuiGraphics, x: Int, label: Component, mouseX: Int, mouseY: Int) {
         val hovered = overButton(x, mouseX.toDouble(), mouseY.toDouble())
         graphics.fill(x, buttonY, x + BUTTON_WIDTH, buttonY + BUTTON_HEIGHT, if (hovered) 0x40FFFFFF else 0x20FFFFFF)
         SkillChromeDraw.strokeRectExact(graphics, x, buttonY, BUTTON_WIDTH, BUTTON_HEIGHT, TEXT)
         val shown = fit(label.string, BUTTON_WIDTH - 8)
-        graphics.text(font, shown, x + (BUTTON_WIDTH - font.width(shown)) / 2, buttonY + 6, TEXT, false)
+        graphics.drawString(font, shown, x + (BUTTON_WIDTH - font.width(shown)) / 2, buttonY + 6, TEXT, false)
     }
 
     private fun regionAt(x: Double, y: Double) = regions.lastOrNull { it.rect().contains(x, y) }
 
-    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
-        val x = event.x()
-        val y = event.y()
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+    override fun mouseClicked(x: Double, y: Double, button: Int): Boolean {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             if (overButton(resetX, x, y)) {
                 ClientUtil.playDownSound()
                 HudLayout.resetAll()
@@ -119,7 +121,7 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
             }
         }
         val region = regionAt(x, y) ?: return true
-        when (event.button()) {
+        when (button) {
             InputConstants.MOUSE_BUTTON_RIGHT -> {
                 ClientUtil.playDownSound()
                 region.toggleHidden()
@@ -136,20 +138,20 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
         return true
     }
 
-    override fun mouseDragged(event: MouseButtonEvent, dragX: Double, dragY: Double): Boolean {
+    override fun mouseDragged(x: Double, y: Double, button: Int, dragX: Double, dragY: Double): Boolean {
         val region = grabbed
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || region == null) {
-            return super.mouseDragged(event, dragX, dragY)
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || region == null) {
+            return super.mouseDragged(x, y, button, dragX, dragY)
         }
         region.setTranslate(
-            initialTranslateX + (event.x() - grabStartX).toFloat(),
-            initialTranslateY + (event.y() - grabStartY).toFloat()
+            initialTranslateX + (x - grabStartX).toFloat(),
+            initialTranslateY + (y - grabStartY).toFloat()
         )
         return true
     }
 
-    override fun mouseReleased(event: MouseButtonEvent): Boolean {
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || grabbed == null) return super.mouseReleased(event)
+    override fun mouseReleased(x: Double, y: Double, button: Int): Boolean {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || grabbed == null) return super.mouseReleased(x, y, button)
         grabbed = null
         saveAndRebuild()
         return true
@@ -165,7 +167,7 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
 
     override fun onClose() {
         saveAndRebuild()
-        minecraft.gui.setScreen(previousScreen)
+        Minecraft.getInstance().setScreen(previousScreen)
     }
 
     private fun saveAndRebuild() {

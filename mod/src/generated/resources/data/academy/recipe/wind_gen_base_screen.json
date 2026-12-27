@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "G": "minecraft:gray_stained_glass_pane",
-    "I": "academy:imag_phase_ingot",
-    "P": "academy:imag_phase_polymer",
-    "R": "minecraft:redstone"
+    "G": {
+      "item": "minecraft:gray_stained_glass_pane"
+    },
+    "I": {
+      "item": "academy:imag_phase_ingot"
+    },
+    "P": {
+      "item": "academy:imag_phase_polymer"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     "GGG",

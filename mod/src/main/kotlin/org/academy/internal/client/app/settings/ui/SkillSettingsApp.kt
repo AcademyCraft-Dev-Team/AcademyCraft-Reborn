@@ -1,9 +1,9 @@
 package org.academy.internal.client.app.settings.ui
 
 import com.mojang.blaze3d.platform.InputConstants
-import com.mojang.renderpearl.api.textures.FilterMode
+import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.client.Minecraft
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.AcademyCraftClient
 import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.AbilitySystemClient
@@ -30,13 +30,13 @@ import kotlin.math.roundToInt
 
 object SkillSettingsApp : App.Targeted {
     override fun createContext(): WidgetContext = Context()
-    override fun createContext(target: Identifier): WidgetContext = Context(target)
+    override fun createContext(target: ResourceLocation): WidgetContext = Context(target)
 
     override fun name(): String {
         return translate("app.academy.skill_settings.name")
     }
 
-    override fun icon(): Identifier {
+    override fun icon(): ResourceLocation {
         return R.textures.gui.app.ability_settings.ability_settings
     }
 
@@ -44,7 +44,7 @@ object SkillSettingsApp : App.Targeted {
         return L10n[key]
     }
 
-    private class Context(private val targetSkill: Identifier? = null) : WidgetContext, CaptureHost {
+    private class Context(private val targetSkill: ResourceLocation? = null) : WidgetContext, CaptureHost {
         companion object {
             private const val TOOLTIP_WIDTH = 190f
             private const val TOOLTIP_PADDING = 5f
@@ -879,11 +879,11 @@ object SkillSettingsApp : App.Targeted {
             }.getOrNull()
         }
 
-        private fun resolveSkillIcon(info: AbilitySystemClient.SkillInfo): Identifier {
+        private fun resolveSkillIcon(info: AbilitySystemClient.SkillInfo): ResourceLocation {
             val skill = info.skill
             val placeholder = R.textures.gui.icon.close
             val categoryIcon = skill.category.icon
-            val inferred = Identifier.fromNamespaceAndPath(
+            val inferred = ResourceLocation.fromNamespaceAndPath(
                 skill.key.namespace,
                 "textures/ability/${skill.category.key.path}/skill/${skill.key.path}/icon.png"
             )

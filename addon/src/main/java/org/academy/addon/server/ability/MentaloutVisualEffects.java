@@ -42,7 +42,7 @@ public final class MentaloutVisualEffects {
                              Kind kind, Vec3 position, int durationTicks) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
                 || target != null && target.level() != level) return;
-        AbilityVisualBroadcast.send(level, position, new MentaloutVisualPacket(level.dimension().identifier(),
+        AbilityVisualBroadcast.send(level, position, new MentaloutVisualPacket(level.dimension().location(),
                 kind, actor.getId(), target == null ? -1 : target.getId(), position, true, durationTicks));
     }
 }

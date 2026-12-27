@@ -1,5 +1,9 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
@@ -13,8 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.wireless.WirelessUser;
@@ -111,7 +113,9 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
             isDisplayActive = false;
         }
 
-        var elapsedMillis = currentAnimationState.getTimeInMillis(ticks);
+        currentAnimationState.updateTime(ticks, 1.0f);
+
+        var elapsedMillis = currentAnimationState.getAccumulatedTime();
         currentAnimationState.stop();
 
         if (elapsedMillis > 0) {
@@ -133,11 +137,11 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
             var p = getBlockPos();
             var calculatedCompleteness = Completeness.BASE_ONLY;
 
-            for (var y = p.getY() + 2; y < level.getMaxY(); ++y) {
+            for (var y = p.getY() + 2; y < (level.getMaxBuildHeight() - 1); ++y) {
                 var pos = new BlockPos(p.getX(), y, p.getZ());
                 var currentState = level.getBlockState(pos);
                 if (currentState.isAir()) {
-                    y = level.getMaxY();
+                    y = (level.getMaxBuildHeight() - 1);
                 }
                 var block = currentState.getBlock();
 
@@ -180,10 +184,11 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
         output.putString(NBT_COMPLETENESS, completeness.name());
-        ContainerHelper.saveAllItems(output, items);
+        ContainerHelper.saveAllItems(tag, items, registries);
         if (isMain()) {
             output.putInt("energy_stored", energyStored);
             if (connectedNodePos != null) {
@@ -194,10 +199,11 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         completeness = Completeness.valueOf(input.getString(NBT_COMPLETENESS).orElse(Completeness.BASE_ONLY.name()));
 
         if (isMain()) {

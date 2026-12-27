@@ -106,6 +106,6 @@ class MaterialGridTest {
         assertFalse(parts.getFirst().touches(MaterialGrid.FULL, Direction.EAST));
         assertEquals(6,parts.getFirst().faces().size());
         for (var face : grid.faces()) assertTrue(face.b().subtract(face.a()).cross(face.d().subtract(face.a()))
-                .dot(Vec3.atLowerCornerOf(face.normal().getUnitVec3i())) > 0);
+                .dot(Vec3.atLowerCornerOf(face.normal().getNormal())) > 0);
     }
 }

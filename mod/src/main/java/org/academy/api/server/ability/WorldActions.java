@@ -5,7 +5,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -21,7 +20,7 @@ public interface WorldActions {
 
     boolean withBlockDrops(ServerPlayer player, BooleanSupplier action);
 
-    boolean harvestBlock(ServerLevel level, BlockPos pos, ServerPlayer controller, Entity breaker, ItemInstance tool, Consumer<List<ItemStack>> onDrops);
+    boolean harvestBlock(ServerLevel level, BlockPos pos, ServerPlayer controller, Entity breaker, ItemStack tool, Consumer<List<ItemStack>> onDrops);
 
     void blockChanged(LevelChunk chunk, BlockPos pos, BlockState after);
 

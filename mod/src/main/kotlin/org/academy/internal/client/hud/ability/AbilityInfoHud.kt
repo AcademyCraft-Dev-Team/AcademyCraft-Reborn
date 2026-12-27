@@ -1,10 +1,11 @@
 package org.academy.internal.client.hud.ability
 
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.client.Minecraft
 import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
@@ -72,8 +73,8 @@ private const val CATEGORY_BADGE_WIDTH = 92f
 private const val CATEGORY_BADGE_HEIGHT = 8f
 private const val CATEGORY_BADGE_OFFSET_Y = 100f
 
-private fun isAltDown() = InputConstants.isKeyDown(InputConstants.KEY_LALT)
-        || InputConstants.isKeyDown(InputConstants.KEY_RALT)
+private fun isAltDown() = InputConstants.isKeyDown(Minecraft.getInstance().window.window, InputConstants.KEY_LALT)
+        || InputConstants.isKeyDown(Minecraft.getInstance().window.window, InputConstants.KEY_RALT)
 
 internal fun shouldShowAbilityResource(category: AbilityCategory, maximum: Float): Boolean {
     return category.resourceSpec.isPresent && maximum.isFinite() && maximum > 0f
@@ -212,7 +213,7 @@ class AbilityInfoHud private constructor() {
             return try {
                 Minecraft.getInstance().textureManager
                     .getTexture(R.textures.hud.cp_bar_value)
-                    .getTextureView()
+                    .let(Graphics::textureView)
                     .also { textureView = it }
             } catch (_: Exception) {
                 null
@@ -298,7 +299,7 @@ class AbilityInfoHud private constructor() {
             return try {
                 Minecraft.getInstance().textureManager
                     .getTexture(R.textures.SP_BAR_VALUE)
-                    .getTextureView()
+                    .let(Graphics::textureView)
                     .also { textureView = it }
             } catch (_: Exception) {
                 null

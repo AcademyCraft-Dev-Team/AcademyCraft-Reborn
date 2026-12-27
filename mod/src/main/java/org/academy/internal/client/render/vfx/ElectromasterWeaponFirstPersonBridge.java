@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.world.entity.HumanoidArm;
 import org.academy.internal.client.animation.SweepAnimationTimeline;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
@@ -28,7 +28,7 @@ public final class ElectromasterWeaponFirstPersonBridge {
 
             poseStack.pushPose();
             poseStack.translate(point.x(), point.y(), point.z());
-            poseStack.rotate(Axis.ZP.rotationDegrees(-18.0f
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-18.0f
                     + i / (float) (IronSandArsenal.Client.IRON_SAND_PARTICLES - 1) * 36.0f));
             poseStack.scale(scale, scale, scale);
             submitFirstPersonSandQuad(poseStack, collector, alpha);

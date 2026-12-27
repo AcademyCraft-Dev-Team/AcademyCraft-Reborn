@@ -3,16 +3,14 @@ package org.academy.internal.client.time;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec2;
 import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.input.KeyEvent;
+import org.academy.api.client.input.MouseButtonInfo;
 import org.academy.api.client.input.TemporalInputAccess;
 import org.academy.api.client.input.UiInputContext;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
@@ -138,7 +136,7 @@ public final class TemporalClientRuntime {
             CallbackInfo callback) {
         var minecraft = Minecraft.getInstance();
         return TemporalBoundaryProtection.protectCallback(
-                callback, minecraft != null && minecraft.gui.screen() == null && isExternallyImmune(minecraft.player),
+                callback, minecraft != null && minecraft.screen == null && isExternallyImmune(minecraft.player),
                 UiInputContext::isActive);
     }
 
@@ -173,64 +171,82 @@ public final class TemporalClientRuntime {
                 && isPlayerSimulationPaused(minecraft.player);
     }
 
-    public static void guardMovementUpdate(ClientInput input, boolean immune, Runnable update) {
+    public static void guardMovementUpdate(Input input, boolean immune, Runnable update) {
         if (!useMixinInput() || !immune || UiInputContext.isActive()) {
             update.run();
             return;
         }
-        var keys = input.keyPresses;
-        var movement = input.getMoveVector();
+        var snapshot = new Input();
+        copyInput(input, snapshot);
         try {
             update.run();
         } finally {
-            input.keyPresses = keys;
-            input.moveVector = movement;
+            copyInput(snapshot, input);
         }
+    }
+
+    private static void copyInput(Input source, Input destination) {
+        destination.up = source.up;
+        destination.down = source.down;
+        destination.left = source.left;
+        destination.right = source.right;
+        destination.jumping = source.jumping;
+        destination.shiftKeyDown = source.shiftKeyDown;
+        destination.leftImpulse = source.leftImpulse;
+        destination.forwardImpulse = source.forwardImpulse;
+    }
+
+    public static InputBoundaryScope beginKeyboardInput(long handle, int key, int scancode, int action, int modifiers) {
+        return beginKeyboardInput(handle, action, new KeyEvent(key, scancode, modifiers));
+    }
+
+    public static InputBoundaryScope beginMouseInput(long handle, int button, int action, int modifiers) {
+        return beginMouseInput(handle, new MouseButtonInfo(button, modifiers), action);
     }
 
     public static InputBoundaryScope beginKeyboardInput(long handle, int action, KeyEvent event) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+        if (minecraft == null || handle != minecraft.getWindow().getWindow() || !minecraft.isWindowActive()) {
             return InputBoundaryScope.EMPTY;
         }
-        AbilityAttackInput.observeInput(minecraft, InputConstants.getKey(event), action);
+        AbilityAttackInput.observeInput(minecraft, InputConstants.getKey(event.key(), event.scancode()), action);
         var scope = new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
                 InputSystem.InputType.KEYBOARD, event.key(), action, event.modifiers(),
-                minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null,
+                minecraft.player != null && minecraft.screen == null && minecraft.getOverlay() == null,
                 worldInputFrozen(minecraft)));
         return scope.route(callback -> InputSystem.handleKey(action, event, callback));
     }
 
     public static InputBoundaryScope beginMouseInput(long handle, MouseButtonInfo button, int action) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+        if (minecraft == null || handle != minecraft.getWindow().getWindow() || !minecraft.isWindowActive()) {
             return InputBoundaryScope.EMPTY;
         }
         AbilityAttackInput.observeInput(minecraft, InputConstants.Type.MOUSE.getOrCreate(button.button()), action);
         var scope = new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
                 InputSystem.InputType.MOUSE, button.button(), action, button.modifiers(),
-                minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null,
+                minecraft.player != null && minecraft.screen == null && minecraft.getOverlay() == null,
                 worldInputFrozen(minecraft)));
         return scope.route(callback -> InputSystem.handleMouseButton(button.button(), action, button.modifiers(), callback));
     }
 
-    public static Input guardInputWrite(ClientInput input, Input requested) {
-        if (frozenInput(input)) return Input.EMPTY;
-        return shouldProtectInput(input) ? input.keyPresses : requested;
+    public static boolean guardInputWrite(Input input, boolean current, boolean requested) {
+        if (frozenInput(input)) return false;
+        return shouldProtectInput(input) ? current : requested;
     }
 
-    public static Vec2 guardMoveVectorWrite(ClientInput input, Vec2 requested) {
-        if (frozenInput(input)) return Vec2.ZERO;
-        return shouldProtectInput(input) ? input.getMoveVector() : requested;
+    public static float guardInputWrite(Input input, float current, float requested) {
+        if (frozenInput(input)) return 0;
+        return shouldProtectInput(input) ? current : requested;
     }
 
-    private static boolean frozenInput(ClientInput input) {
+    private static boolean frozenInput(Input input) {
         var minecraft = Minecraft.getInstance();
         return minecraft != null && minecraft.player != null && minecraft.player.input == input
                 && worldInputFrozen(minecraft);
     }
 
-    private static boolean shouldProtectInput(ClientInput input) {
+    private static boolean shouldProtectInput(Input input) {
         var minecraft = Minecraft.getInstance();
         return minecraft != null && minecraft.player != null && minecraft.player.input == input
                 && isExternallyImmune(minecraft.player) && !UiInputContext.isActive()
@@ -238,7 +254,7 @@ public final class TemporalClientRuntime {
     }
 
     public static float cameraPhase(float phase, Camera camera) {
-        var entity = camera.entity();
+        var entity = camera.getEntity();
         if (entity != null && TemporalEntityPresentation.hold(entity)) return 1.0F;
         return entity instanceof LocalPlayer player ? sampleLocalPlayerPhase(player, phase) : phase;
     }
@@ -254,7 +270,7 @@ public final class TemporalClientRuntime {
     public static boolean protectsCamera(Camera camera) {
         var minecraft = Minecraft.getInstance();
         return minecraft != null && minecraft.gameRenderer != null && minecraft.player != null
-                && minecraft.gameRenderer.mainCamera() == camera && protectsView(minecraft.player);
+                && minecraft.gameRenderer.getMainCamera() == camera && protectsView(minecraft.player);
     }
 
     public static boolean shouldBlockCameraMutation(Camera camera) {
@@ -430,15 +446,14 @@ public final class TemporalClientRuntime {
         if (minecraft.isPaused()) return;
         frameNanos = now;
 
-        var tracker = TemporalClientClocks.simulationTracker(minecraft.getDeltaTracker());
+        var tracker = TemporalClientClocks.simulationTracker(minecraft.getTimer());
         var elapsed = Math.clamp(tracker.getGameTimeDeltaTicks(), 0.0F, MAX_BASE_TICKS_PER_FRAME);
         var scale = effectiveScale(player);
         if (scale == 0.0D) {
-            player.input.keyPresses = Input.EMPTY;
-            player.input.moveVector = Vec2.ZERO;
+            copyInput(new Input(), player.input);
         }
         if (usesLocalPlayerClock(player)) {
-            if (scale > 0.0D && level.isTickingEntity(player) && !level.tickRateManager().isEntityFrozen(player)) {
+            if (scale > 0.0D && level.tickingEntities.contains(player) && !level.tickRateManager().isEntityFrozen(player)) {
 
                 var ticks = LOCAL_PLAYER_CLOCK.advance(elapsed * scale, MAX_LOCAL_TICKS_PER_FRAME);
                 dispatchingLocalTicks = true;
@@ -475,7 +490,7 @@ public final class TemporalClientRuntime {
 
     private static void tickLocalPlayer(Minecraft minecraft, ClientLevel level, LocalPlayer player) {
         var renderer = minecraft.gameRenderer;
-        if (renderer.mainCamera().entity() == player) renderer.mainCamera().tick();
+        if (renderer.getMainCamera().getEntity() == player) renderer.getMainCamera().tick();
         level.guardEntityTick(level::tickNonPassenger, player);
     }
 
@@ -521,7 +536,7 @@ public final class TemporalClientRuntime {
             LocalPlayer player,
             long now
     ) {
-        if (player.isRemoved() || player.isPassenger() || !level.isTickingEntity(player)
+        if (player.isRemoved() || player.isPassenger() || !level.tickingEntities.contains(player)
                 || compensatingLocal) {
             return;
         }

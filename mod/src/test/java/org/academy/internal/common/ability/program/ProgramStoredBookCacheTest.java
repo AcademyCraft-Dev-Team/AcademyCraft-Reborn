@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStoredBookCacheTest {
-    private static final Identifier CATEGORY = AcceleratorProgramNodeCatalog.ACCELERATOR;
+    private static final ResourceLocation CATEGORY = AcceleratorProgramNodeCatalog.ACCELERATOR;
 
     @Test void exactStoredContentHitsAcrossStringInstancesAndChangedRevisionOrConfigurationMisses() {
         var cache = new ProgramStoredBookCache();
@@ -94,7 +94,7 @@ class ProgramStoredBookCacheTest {
             var second = AbilityProgramManager.decodeStoredBook(CATEGORY, source);
             assertEquals(CommonProgramNodeIds.INTEGER_CONSTANT, first.slot(0).program().graph().nodes().getFirst().type());
             assertEquals(first, second); assertTrue(AbilityProgramManager.storedBookCacheStats().hits() > 0);
-            var foreign = AbilityProgramManager.decodeStoredBook(Identifier.fromNamespaceAndPath("academy", "teleport"), source);
+            var foreign = AbilityProgramManager.decodeStoredBook(ResourceLocation.fromNamespaceAndPath("academy", "teleport"), source);
             assertTrue(foreign.slots().stream().allMatch(ProgramBook.Slot::empty));
             var future = new ProgramBook(ProgramBook.CURRENT_SCHEMA_VERSION + 1, 99, legacy.selectedSlot(), legacy.slots());
             for (int i = 0; i < 2; i++) assertEquals(0, AbilityProgramManager.decodeStoredBook(CATEGORY, encoded(future)).revision());
@@ -108,7 +108,7 @@ class ProgramStoredBookCacheTest {
         var field = ProgramNodeExtensionIndex.class.getDeclaredField("frozenSnapshots"); field.setAccessible(true);
         Object original = field.get(null);
         var version = new AtomicInteger(1); var reads = new AtomicInteger();
-        var id = Identifier.fromNamespaceAndPath("book_cache_fixture", "dynamic");
+        var id = ResourceLocation.fromNamespaceAndPath("book_cache_fixture", "dynamic");
         var extension = new DynamicExtension(version, reads);
         var snapshot = ProgramNodeExtensionIndex.build(CATEGORY, Map.of(id, extension));
         var node = new ProgramGraph.Node(1, id, 1, JsonParser.parseString("{\"value\":\"x\"}"));
@@ -182,7 +182,7 @@ class ProgramStoredBookCacheTest {
         @Override public ProgramNodeRole role() { return ProgramNodeRole.QUERY; }
         @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
         @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(CATEGORY); }
-        @Override public ProgramNodeExecution<String> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
+        @Override public ProgramNodeExecution<String> execution() { return (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of()); }
         @Override public ProgramNodeEditorMetadata editorMetadata() {
             return new ProgramNodeEditorMetadata(JsonParser.parseString("{\"value\":\"x\"}"), ProgramNodeEditorMetadata.Group.VALUE,
                     "fixture.book_cache", "fixture.book_cache.port.");

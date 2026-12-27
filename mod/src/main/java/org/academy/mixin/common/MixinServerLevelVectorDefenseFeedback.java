@@ -39,10 +39,7 @@ public abstract class MixinServerLevelVectorDefenseFeedback {
 
     @Inject(method = "broadcastEntityEvent", at = @At("HEAD"), cancellable = true)
     private void academy$suppressConfirmedVectorHurtState(Entity entity, byte state, CallbackInfo ci) {
-        if (state == EntityEvent.KINETIC_HIT && entity instanceof LivingEntity living
-                && DefenseFeedbackSuppression.isHurtFeedbackSuppressed(living)) {
-            ci.cancel();
-        } else if ((state == EntityEvent.KINETIC_HIT || state == EntityEvent.DEATH)
+        if (state == EntityEvent.DEATH
                 && entity instanceof ServerPlayer player
                 && (VectorReflection.Server.usesFullInstanceProtection(player)
                 || DefenseFeedbackSuppression.isSuppressed(player)

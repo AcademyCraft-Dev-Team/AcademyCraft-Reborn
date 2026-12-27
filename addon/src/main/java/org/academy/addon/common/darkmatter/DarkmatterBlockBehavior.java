@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramFactor;
 
 import java.util.Optional;
@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
 
-public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+public record DarkmatterBlockBehavior(Optional<ResourceLocation> template, int range, Optional<String> packageName,
                                       int triggers, int delayTicks, Effect effect, AccessRule passage,
                                       AccessRule visibility, Funding funding, boolean glint, boolean jadeDisguise,
                                       boolean realShaping) {
@@ -22,7 +22,7 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
             new DarkmatterBlockBehavior(Optional.empty(), 1, Optional.empty(), 0, 20);
 
     public static final Codec<DarkmatterBlockBehavior> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Identifier.CODEC.optionalFieldOf("template").forGetter(DarkmatterBlockBehavior::template),
+            ResourceLocation.CODEC.optionalFieldOf("template").forGetter(DarkmatterBlockBehavior::template),
             Codec.intRange(1, MAX_RANGE).optionalFieldOf("range", 1).forGetter(DarkmatterBlockBehavior::range),
             Codec.STRING.validate(DarkmatterBlockBehavior::validPackage)
                     .optionalFieldOf("package").forGetter(DarkmatterBlockBehavior::packageName),
@@ -42,30 +42,30 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
             new DarkmatterBlockBehavior(template, range, name, triggers, delay, effect, passage, visibility, funding,
                     glint.orElse(template.isPresent()), jade, real)));
 
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+    public DarkmatterBlockBehavior(Optional<ResourceLocation> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility,
                                    Funding funding, boolean glint, boolean jadeDisguise) {
         this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding, glint, jadeDisguise, false);
     }
 
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+    public DarkmatterBlockBehavior(Optional<ResourceLocation> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks, Effect effect, AccessRule passage,
                                    AccessRule visibility, Funding funding) {
         this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding,
                 template.isPresent(), true);
     }
 
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+    public DarkmatterBlockBehavior(Optional<ResourceLocation> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks) {
         this(template, range, packageName, triggers, delayTicks, Effect.NONE);
     }
 
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+    public DarkmatterBlockBehavior(Optional<ResourceLocation> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks, Effect effect) {
         this(template, range, packageName, triggers, delayTicks, effect, AccessRule.NONE, AccessRule.ALL);
     }
 
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+    public DarkmatterBlockBehavior(Optional<ResourceLocation> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility) {
         this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, Funding.CASTER);
     }

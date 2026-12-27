@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:dark_matter_leggings"
+        "recipe": "academy:dark_matter_leggings"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -2,7 +2,7 @@ package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -235,10 +235,10 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
         int clearSoftObstacles(ServerLevel host, Entity actor, StructureCaptureRequest capture,
                                              double liftHeight);
 
-        void registerPolicy(MinecraftServer server, Identifier id, int version, StructureLaunches.Policy policy);
+        void registerPolicy(MinecraftServer server, ResourceLocation id, int version, StructureLaunches.Policy policy);
 
         StructureOperation.Result<StructureImpactFeed.LaunchAuthority> issue(
-                StructureOperation.ActorContext actor, Identifier policy, Optional<UUID> owner,
+                StructureOperation.ActorContext actor, ResourceLocation policy, Optional<UUID> owner,
                 int lifetimeTicks, Optional<StructureRef> source);
 
         boolean revoke(ServerLevel host, UUID launchId);

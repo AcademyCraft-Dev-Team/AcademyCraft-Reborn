@@ -1,17 +1,19 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import com.geckolib.animatable.GeoBlockEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.util.GeckoLibUtil;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.world.level.block.EnergyLaserTowerBlock;
@@ -371,8 +373,9 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
         if (!isMain()) {
             return;
         }
@@ -395,8 +398,9 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         energyStored = input.getIntOr("energy_stored", 0);
         beamActive = input.getBooleanOr("beam_active", false);
         orbiting = input.getBooleanOr("orbiting", false);
@@ -435,9 +439,7 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
         setChanged();
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
+    public void onBlockRemoved(BlockPos pos) {
         if (isMain() && level instanceof ServerLevel serverLevel) {
             var server = serverLevel.getServer();
             MisakaRelayRegistry.get(server).onLaserRemoved(server, serverLevel.dimension(), pos);

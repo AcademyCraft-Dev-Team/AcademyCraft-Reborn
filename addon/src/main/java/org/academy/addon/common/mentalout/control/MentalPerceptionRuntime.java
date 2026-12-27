@@ -1,18 +1,16 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.registry.AddonSkills;
-
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
-import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.entitycontrol.PerceptionDecision;
 
 import java.util.*;
 
@@ -29,7 +27,7 @@ public final class MentalPerceptionRuntime {
             ServerPlayer controller,
             LivingEntity observer,
             LivingEntity hidden,
-            Identifier source,
+            ResourceLocation source,
             int priority,
             long expiresAt
     ) {
@@ -46,7 +44,7 @@ public final class MentalPerceptionRuntime {
 
         var id = UUID.randomUUID();
         var key = new PairKey(observer.getUUID(), hidden.getUUID());
-        var relation = RELATIONS.computeIfAbsent(key, _ -> new Relation(observer, hidden));
+        var relation = RELATIONS.computeIfAbsent(key, unused -> new Relation(observer, hidden));
         var wasHidden = relation.isHidden();
         var suppressedAmbient = relation.suppressesAmbient();
         var lease = new Lease(
@@ -193,23 +191,14 @@ public final class MentalPerceptionRuntime {
             brain.eraseMemory(MemoryModuleType.NEAREST_VISIBLE_NEMESIS);
         }
         var visible = brain.getMemoryInternal(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
-        if (visible != null && visible.isPresent() && visible.get().contains(hidden)
-                && mob.level() instanceof ServerLevel level) {
-            var filtered = visible.get().nearbyEntities().stream()
-                    .filter(entity -> entity != hidden)
+        if (visible != null && visible.isPresent() && visible.get().contains(hidden)) {
+            var filtered = visible.get().find(entity -> entity != hidden)
                     .toList();
             brain.setMemory(
                     MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES,
                     filtered.isEmpty()
                             ? NearestVisibleLivingEntities.empty()
-                            : new NearestVisibleLivingEntities(level, mob, filtered)
-            );
-        }
-        var players = brain.getMemoryInternal(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS);
-        if (players != null && players.isPresent() && players.get().contains(hidden)) {
-            brain.setMemory(
-                    MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS,
-                    players.get().stream().filter(entity -> entity != hidden).toList()
+                            : new NearestVisibleLivingEntities(mob, filtered)
             );
         }
     }
@@ -224,7 +213,7 @@ public final class MentalPerceptionRuntime {
     }
 
     private static void index(Map<UUID, Set<UUID>> index, UUID key, UUID id) {
-        index.computeIfAbsent(key, _ -> new HashSet<>()).add(id);
+        index.computeIfAbsent(key, unused -> new HashSet<>()).add(id);
     }
 
     private static void unindex(Map<UUID, Set<UUID>> index, UUID key, UUID id) {
@@ -262,7 +251,7 @@ public final class MentalPerceptionRuntime {
             UUID id,
             UUID controllerId,
             PairKey key,
-            Identifier source,
+            ResourceLocation source,
             int priority,
             long expiresAt,
             long order,

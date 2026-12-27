@@ -2,7 +2,7 @@ package org.academy.api.common.ability.data;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 
@@ -23,7 +23,7 @@ public final class CodecSkillData<T> extends SkillData {
     }
 
     @Override
-    public Identifier getType() {
+    public ResourceLocation getType() {
         return type.id();
     }
 

@@ -20,7 +20,7 @@ public final class VectorProjectileRedirects {
     private static final WeakHashMap<ServerLevel, LinkedHashMap<UUID, Reflection>> RECENT = new WeakHashMap<>();
 
     public static List<UUID> recentBy(ServerPlayer player) {
-        var level = player.level();
+        var level = player.serverLevel();
         var history = RECENT.get(level);
         if (history == null) return List.of();
         var cutoff = level.getGameTime() - HISTORY_TICKS;
@@ -78,8 +78,7 @@ public final class VectorProjectileRedirects {
         var data = get(projectile);
         var redirected = data.isRedirected()
                 || projectile.getPersistentData()
-                .getBoolean(ORIGINAL_OWNER_PICKUP_TAG)
-                .orElse(false);
+                .getBoolean(ORIGINAL_OWNER_PICKUP_TAG);
         var originalOwnerId = data.originalOwnerId() != null
                 ? data.originalOwnerId()
                 : VectorAttackAttributionResolver.originalProjectileOwnerId(projectile);

@@ -1,14 +1,15 @@
 package org.academy.internal.client.app.music.ui
 
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.client.Minecraft
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent
 import com.mojang.blaze3d.platform.InputConstants
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
@@ -59,10 +60,12 @@ import kotlin.math.roundToInt
 @EventBusSubscriber(Dist.CLIENT)
 object MusicApp : App {
     @SubscribeEvent
-    fun registerSearchTextures(event: AddClientReloadListenersEvent) {
-        val textures = Minecraft.getInstance().textureManager
-        textures.registerForNextReload(MusicIcons.play)
-        textures.registerForNextReload(Icons.add)
+    fun registerSearchTextures(event: RegisterClientReloadListenersEvent) {
+        event.registerReloadListener(ResourceManagerReloadListener {
+            val textures = Minecraft.getInstance().textureManager
+            textures.getTexture(MusicIcons.play)
+            textures.getTexture(Icons.add)
+        })
     }
 
     override fun createContext(): WidgetContext {
@@ -73,7 +76,7 @@ object MusicApp : App {
         return L10n["app.academy.music_player.name"]
     }
 
-    override fun icon(): Identifier {
+    override fun icon(): ResourceLocation {
         return R.textures.gui.app.music.icon
     }
 
@@ -119,7 +122,7 @@ object MusicApp : App {
         private fun label(key: String) = L10n["app.academy.music_player.$key"]
 
         private fun WidgetContainer.tool(
-            name: String, texture: Identifier, hint: String, width: Float = 22f, action: () -> Unit
+            name: String, texture: ResourceLocation, hint: String, width: Float = 22f, action: () -> Unit
         ) = add(name, controls.icon(texture, hint, width, action))
 
         private fun WidgetContainer.line(
@@ -135,7 +138,7 @@ object MusicApp : App {
             }
 
         private val vinyl = createVinyl()
-        private var lastVinylArtwork: Identifier? = null
+        private var lastVinylArtwork: ResourceLocation? = null
         private val rot: ObjectAnimator = ObjectAnimator
             .ofFloat(
                 { vinyl.rotation },
@@ -914,7 +917,7 @@ object MusicApp : App {
         private class AvatarWidget(private val provider: OnlineMusicManager.Provider) :
             ImageWidget(IdentifierTextureSource(R.textures.gui.app.music.icon)) {
             private var lastUrl: String? = null
-            private var lastTexture: Identifier? = null
+            private var lastTexture: ResourceLocation? = null
 
             init {
                 setSampler(FilterMode.LINEAR, false)
@@ -1155,7 +1158,7 @@ object MusicApp : App {
         val isPlaying: Boolean
             get() = sharedTimeline()?.playing() ?: backend.isPlaying
 
-        fun getPlaybackModeIcon(): Identifier {
+        fun getPlaybackModeIcon(): ResourceLocation {
             val musicPlayerBackend = MusicPlayerBackend.getInstance()
             return when (musicPlayerBackend.playbackMode) {
                 PlaybackMode.REPEAT_LIST -> R.textures.gui.app.music.cycle
@@ -1446,7 +1449,7 @@ object MusicApp : App {
             }
         }
 
-        private fun WidgetContainer.track(art: Identifier, title: String, author: String) {
+        private fun WidgetContainer.track(art: ResourceLocation, title: String, author: String) {
             image(art, "icon") {
                 lp { size(12f, 12f); gravity(Gravity.CENTER_VERTICAL) }
                 sampler(FilterMode.LINEAR, false)
@@ -1520,7 +1523,7 @@ object MusicApp : App {
             }
         }
 
-        private fun WidgetContainer.confirmTools(key: String, icon: Identifier, hint: String, action: () -> Unit) {
+        private fun WidgetContainer.confirmTools(key: String, icon: ResourceLocation, hint: String, action: () -> Unit) {
             if (confirmation == key) {
                 tool("confirm", icon, label("confirm") + " " + hint, 24f) {
                     confirmation = null
@@ -1772,7 +1775,7 @@ object MusicApp : App {
                     artworkUrl
                 )
             }
-            val location = source.path as? Identifier ?: return null
+            val location = source.path as? ResourceLocation ?: return null
             return SharedTrackEntry(
                 "local",
                 location.toString(),

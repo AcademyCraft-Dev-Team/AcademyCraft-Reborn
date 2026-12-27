@@ -1,9 +1,9 @@
 package org.academy.internal.gui.map;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-public final class ChunkMapRenderer {
+public final class ChunkMapRenderer implements AutoCloseable {
     private static final int PLACEHOLDER = 0xFF0E0E12;
     private static final int GRID_MINOR = 0x14FFFFFF;
     private static final int GRID_MAJOR = 0x28FFFFFF;
@@ -34,6 +34,11 @@ public final class ChunkMapRenderer {
 
     public ChunkMapRenderer(ChunkMapTexture texture) {
         this.texture = texture;
+    }
+
+    @Override
+    public void close() {
+        entityThumbnails.close();
     }
 
     public record Geometry(int left, int top, int width, int height,
@@ -79,9 +84,9 @@ public final class ChunkMapRenderer {
         if (dimension == null) return;
         var patches = ChunkMapClientState.drainTilePatches();
         if (patches.isEmpty()) return;
-        var map = ChunkMapClientState.map(dimension.identifier().toString());
+        var map = ChunkMapClientState.map(dimension.location().toString());
         for (var patch : patches) {
-            if (!patch.dimensionId().equals(dimension.identifier().toString())) continue;
+            if (!patch.dimensionId().equals(dimension.location().toString())) continue;
             for (var tile : patch.tiles()) {
                 var texels = map.tile(tile.chunkX(), tile.chunkZ());
                 if (texels == null) continue;
@@ -92,7 +97,7 @@ public final class ChunkMapRenderer {
 
     public void resyncAll(@Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return;
-        var map = ChunkMapClientState.map(dimension.identifier().toString());
+        var map = ChunkMapClientState.map(dimension.location().toString());
         for (var z = 0; z < ChunkMapTexture.WINDOW_CHUNKS; z++) {
             for (var x = 0; x < ChunkMapTexture.WINDOW_CHUNKS; x++) {
                 var chunkX = texture.originChunkX() + x;
@@ -104,7 +109,7 @@ public final class ChunkMapRenderer {
         }
     }
 
-    public void renderMap(GuiGraphicsExtractor graphics, Geometry g) {
+    public void renderMap(GuiGraphics graphics, Geometry g) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         graphics.fill(g.left(), g.top(), g.right(), g.bottom(), PLACEHOLDER);
 
@@ -117,17 +122,16 @@ public final class ChunkMapRenderer {
             var top = (int) Math.round(g.screenZ(z0));
             var right = (int) Math.round(g.screenX(x1 + 1));
             var bottom = (int) Math.round(g.screenZ(z1 + 1));
-            var detail = (float) MapTileBuilder.DETAIL;
-            var u0 = (x0 - texture.originChunkX()) * detail / ChunkMapTexture.SIZE;
-            var u1 = (x1 + 1 - texture.originChunkX()) * detail / ChunkMapTexture.SIZE;
-            var v0 = (z0 - texture.originChunkZ()) * detail / ChunkMapTexture.SIZE;
-            var v1 = (z1 + 1 - texture.originChunkZ()) * detail / ChunkMapTexture.SIZE;
-            graphics.blit(texture.textureId(), left, top, right, bottom, u0, u1, v0, v1);
+            var detail = MapTileBuilder.DETAIL;
+            var u = (x0 - texture.originChunkX()) * detail;
+            var v = (z0 - texture.originChunkZ()) * detail;
+            graphics.blit(texture.textureId(), left, top, right - left, bottom - top, u, v,
+                    (x1 + 1 - x0) * detail, (z1 + 1 - z0) * detail, ChunkMapTexture.SIZE, ChunkMapTexture.SIZE);
         }
         graphics.disableScissor();
     }
 
-    public void renderGrid(GuiGraphicsExtractor graphics, Geometry g) {
+    public void renderGrid(GuiGraphics graphics, Geometry g) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
         if (size >= 4) {
@@ -145,7 +149,7 @@ public final class ChunkMapRenderer {
         graphics.disableScissor();
     }
 
-    public void renderSelection(GuiGraphicsExtractor graphics, Geometry g,
+    public void renderSelection(GuiGraphics graphics, Geometry g,
                                 Set<ChunkPos> sourceChunks, Set<ChunkPos> targetChunks, boolean clamped) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         renderContour(graphics, g, sourceChunks, SOURCE_FILL, clamped ? DANGER_BORDER : SOURCE_BORDER, false);
@@ -153,17 +157,17 @@ public final class ChunkMapRenderer {
         graphics.disableScissor();
     }
 
-    public void renderTargetPreview(GuiGraphicsExtractor graphics, Geometry g, List<ChunkPos> chunks) {
+    public void renderTargetPreview(GuiGraphics graphics, Geometry g, List<ChunkPos> chunks) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         renderContour(graphics, g, Set.copyOf(chunks), 0x16D1BBF4, 0xBFD1BBF4, true);
         graphics.disableScissor();
     }
 
-    private static void renderContour(GuiGraphicsExtractor graphics, Geometry g, Set<ChunkPos> chunks,
+    private static void renderContour(GuiGraphics graphics, Geometry g, Set<ChunkPos> chunks,
                                       int fill, int stroke, boolean dashed) {
         for (var chunk : chunks) {
-            var cx = chunk.x();
-            var cz = chunk.z();
+            var cx = chunk.x;
+            var cz = chunk.z;
             var x0 = (int) Math.round(g.screenX(cx));
             var y0 = (int) Math.round(g.screenZ(cz));
             var x1 = (int) Math.round(g.screenX(cx + 1));
@@ -177,7 +181,7 @@ public final class ChunkMapRenderer {
         }
     }
 
-    private static void edge(GuiGraphicsExtractor graphics, int start, int end, int fixed, int color,
+    private static void edge(GuiGraphics graphics, int start, int end, int fixed, int color,
                              boolean vertical, boolean dashed) {
         if (!dashed) {
             if (vertical) graphics.fill(fixed, start, fixed + 1, end, color);
@@ -193,11 +197,11 @@ public final class ChunkMapRenderer {
         }
     }
 
-    public void renderMarkers(GuiGraphicsExtractor graphics, Geometry g, @Nullable ResourceKey<Level> dimension,
+    public void renderMarkers(GuiGraphics graphics, Geometry g, @Nullable ResourceKey<Level> dimension,
                               int selectedEntityId, int hoveredEntityId,
                               @Nullable UUID localPlayerId) {
         if (dimension == null) return;
-        var markers = ChunkMapClientState.map(dimension.identifier().toString()).markers();
+        var markers = ChunkMapClientState.map(dimension.location().toString()).markers();
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
         var radius = Math.max(3, Math.min(6, (int) Math.round(size / 7.0)));
@@ -215,8 +219,7 @@ public final class ChunkMapRenderer {
             var portrait = portraitFor(marker);
             if (portrait != null) {
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
-                blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, false);
-                blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, true);
+                blitFace(graphics, portrait, x, z, diameter);
             } else {
                 var color = markerColor(marker.category());
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
@@ -246,29 +249,28 @@ public final class ChunkMapRenderer {
         graphics.disableScissor();
     }
 
-    private static @Nullable Identifier portraitFor(ChunkLeapPackets.Marker marker) {
+    private static @Nullable ResourceLocation portraitFor(ChunkLeapPackets.Marker marker) {
         if (marker.playerId() == null) return null;
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) return null;
         var info = connection.getPlayerInfo(marker.playerId());
         if (info == null) return null;
         var skin = info.getSkin();
-        return skin == null ? null : skin.body().texturePath();
+        return skin == null ? null : skin.texture();
     }
 
-    private static void blitFace(GuiGraphicsExtractor graphics, Identifier skin,
-                                 int centreX, int centreZ, int diameter, int tint, boolean hatLayer) {
-        var half = diameter / 2;
-        var u = hatLayer ? 40 : 8;
-        var v = 8;
-        var size = 8;
-        var textureSize = 64f;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, skin,
-                centreX - half, centreZ - half,
-                u, v, diameter, diameter, size, size, (int) textureSize, (int) textureSize, tint);
+    private static void blitFace(GuiGraphics graphics, ResourceLocation skin,
+                                 int centreX, int centreZ, int diameter) {
+        var left = centreX - diameter / 2;
+        var top = centreZ - diameter / 2;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(skin, left, top, diameter, diameter, 8, 8, 8, 8, 64, 64);
+        graphics.blit(skin, left, top, diameter, diameter, 40, 8, 8, 8, 64, 64);
+        RenderSystem.disableBlend();
     }
 
-    private static void fillSquare(GuiGraphicsExtractor graphics, int centreX, int centreZ, int diameter,
+    private static void fillSquare(GuiGraphics graphics, int centreX, int centreZ, int diameter,
                                    int color) {
         var half = diameter / 2;
         var left = centreX - half;
@@ -276,7 +278,7 @@ public final class ChunkMapRenderer {
         graphics.fill(left, top, left + diameter, top + diameter, color);
     }
 
-    private static void bracket(GuiGraphicsExtractor graphics, int centreX, int centreZ, int size,
+    private static void bracket(GuiGraphics graphics, int centreX, int centreZ, int size,
                                 int color) {
         var half = size / 2;
         var left = centreX - half;
@@ -297,7 +299,7 @@ public final class ChunkMapRenderer {
     public ChunkLeapPackets.@Nullable Marker pickMarker(Geometry g, double mouseX, double mouseY,
                                                         @Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return null;
-        var markers = ChunkMapClientState.map(dimension.identifier().toString()).markers();
+        var markers = ChunkMapClientState.map(dimension.location().toString()).markers();
         ChunkLeapPackets.Marker best = null;
         var bestDistance = MAX_MARKER_HIT * MAX_MARKER_HIT * 4.0;
         for (var marker : markers) {

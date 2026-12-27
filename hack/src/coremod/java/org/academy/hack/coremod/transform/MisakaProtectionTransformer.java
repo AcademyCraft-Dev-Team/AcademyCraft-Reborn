@@ -55,7 +55,7 @@ public final class MisakaProtectionTransformer {
         }
         changed(dying, 2);
         protectRemoval(method(owner, "remove", "(" + REASON + ")V"));
-        protectDeathEntry(method(owner, "kill", "(Lnet/minecraft/server/level/ServerLevel;)V"));
+        protectDeathEntry(method(owner, "kill", "()V"));
         protectDeathEntry(method(owner, "die", "(Lnet/minecraft/world/damagesource/DamageSource;)V"));
         replaceFallback(owner);
     }
@@ -64,9 +64,9 @@ public final class MisakaProtectionTransformer {
         protectRemoval(method(owner, "remove", "(" + REASON + ")V"));
         protectRemoval(method(owner, "setRemoved", "(" + REASON + ")V"));
         protectDimensionExit(method(owner, "removeAfterChangingDimensions", "()V"));
-        protectDeathEntry(method(owner, "kill", "(Lnet/minecraft/server/level/ServerLevel;)V"));
+        protectDeathEntry(method(owner, "kill", "()V"));
         protectSaveReason(method(owner, "shouldBeSaved", "()Z"));
-        protectSaveReason(method(owner, "saveAsPassenger", "(Lnet/minecraft/world/level/storage/ValueOutput;)Z"));
+        protectSaveReason(method(owner, "saveAsPassenger", "(Lnet/minecraft/nbt/CompoundTag;)Z"));
         protectBoolean(method(owner, "isRemoved", "()Z"), "isRemoved");
         protectBoolean(method(owner, "isAlive", "()Z"), "isAlive");
         var reason = method(owner, "getRemovalReason", "()" + REASON);

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -73,7 +73,7 @@ public final class ProgramProjectionNodes {
 
     record Node(String path, ProgramNodeSchema schema, ProgramNodeExecution<Boolean> execution)
             implements ProgramNodeExtension<Boolean> {
-        Identifier id() { return AcademyCraft.academy("program/core/" + path); }
+        ResourceLocation id() { return AcademyCraft.academy("program/core/" + path); }
         @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
         @Override public int schemaVersion() { return 1; }
         @Override public ProgramNodeSchema schema(Boolean ignored) { return schema; }
@@ -100,7 +100,7 @@ public final class ProgramProjectionNodes {
     }
 
     private static @Nullable ProgramWorldPosition address(ProgramInputView inputs) {
-        var dimension = Identifier.tryParse((String) inputs.requireCompatible("dimension", TEXT).value());
+        var dimension = ResourceLocation.tryParse((String) inputs.requireCompatible("dimension", TEXT).value());
         var point = (ProgramVector) inputs.requireCompatible("position", VECTOR).value();
         return dimension == null ? null : new ProgramWorldPosition(dimension, point.x(), point.y(), point.z());
     }
@@ -159,10 +159,10 @@ public final class ProgramProjectionNodes {
                 "cursor", new ProgramValue<>(TEXT, page.cursor())));
     }
 
-    private static @Nullable Identifier identifier(ProgramInputView inputs, String port) {
+    private static @Nullable ResourceLocation identifier(ProgramInputView inputs, String port) {
         var text = inputs.first(port).map(input -> (String) input.value()).orElse("");
         if (text.isEmpty()) return null;
-        var id = Identifier.tryParse(text);
+        var id = ResourceLocation.tryParse(text);
         if (id == null) throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, port);
         return id;
     }
@@ -183,7 +183,7 @@ public final class ProgramProjectionNodes {
                 ProgramWorldPosition resolvedDestination = null;
                 if (destination.isEntityProjection() && destination.available(actor, false)) {
                     var entity = destination.requireEntity(actor);
-                    resolvedDestination = new ProgramWorldPosition(entity.level().dimension().identifier(),
+                    resolvedDestination = new ProgramWorldPosition(entity.level().dimension().location(),
                             entity.getX(), entity.getY(), entity.getZ());
                 } else if (destination.blockAvailable(actor, false)) {
                     resolvedDestination = point.address();

@@ -23,7 +23,7 @@ public final class VectorCompatibilityEffectLimiter {
             VectorRedirectKind kind
     ) {
         if (defender == null || direction == null || position == null) return;
-        var now = defender.level().getGameTime();
+        var now = defender.serverLevel().getGameTime();
         var key = new Key(defender.getUUID(), attackKey);
         var previous = LAST_EFFECT_TICKS.get(key);
         if (previous != null && now - previous < EFFECT_COOLDOWN_TICKS) return;

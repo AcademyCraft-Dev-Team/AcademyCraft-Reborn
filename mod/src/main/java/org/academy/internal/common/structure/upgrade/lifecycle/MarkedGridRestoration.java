@@ -1,23 +1,23 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import org.academy.api.common.data.TagValues;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -46,7 +46,7 @@ import java.util.function.Consumer;
 @EventBusSubscriber
 public final class MarkedGridRestoration implements StructureGridRestoration {
     public static final MarkedGridRestoration INSTANCE = new MarkedGridRestoration();
-    public static final Identifier POLICY_ID = Identifier.fromNamespaceAndPath("academy", "marked_rest");
+    public static final ResourceLocation POLICY_ID = ResourceLocation.fromNamespaceAndPath("academy", "marked_rest");
     private static final Map<MinecraftServer, @Nullable Registry> SERVERS = new IdentityHashMap<>();
     private static final Map<MinecraftServer, Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
     private static final int PREVIEW_TICKS = 20;
@@ -104,9 +104,9 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             ServerLevel host, StructureRef reference) {
         requireThread(host);
         if (source.getServer() != host.getServer()
-                || !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)
+                || !source.hasPermission(Commands.LEVEL_GAMEMASTERS)
                 || !SubLevelStructureRefs.isSubLevel(reference)
-                || !reference.dimension().equals(host.dimension().identifier())
+                || !reference.dimension().equals(host.dimension().location())
                 || !LiveStructureProvenance.healthy(host.getServer())) {
             return failure(StructureOperation.Status.DENIED, "restoration_administrator_required");
         }
@@ -214,7 +214,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             var record = registry.records.get(operationId);
             if (record == null || record.stage() == StructureTransactionJournal.Stage.PUBLISHED) continue;
             registry.recoveryOrder.addLast(operationId);
-            if (!record.hostDimension().equals(host.dimension().identifier())) continue;
+            if (!record.hostDimension().equals(host.dimension().location())) continue;
             try {
                 registry.isolate(record);
                 var cells = decodeCells(host, record);
@@ -258,12 +258,12 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         return registry == null || !registry.pending.isEmpty();
     }
 
-    public static List<CompoundTag> sourceReservations(MinecraftServer server, Identifier backend, Identifier dimension) {
+    public static List<CompoundTag> sourceReservations(MinecraftServer server, ResourceLocation backend, ResourceLocation dimension) {
         var registry = registry(server);
         if (registry == null || registry.pending.isEmpty()) return List.of();
         return registry.records.values().stream().filter(record -> record.stage() != StructureTransactionJournal.Stage.PUBLISHED
                 && record.backend().equals(backend) && record.hostDimension().equals(dimension))
-                .flatMap(record -> record.cells().getFirst().payload().getCompound("source_evidence").stream()).toList();
+                .flatMap(record -> TagValues.getCompound(record.cells().getFirst().payload(), "source_evidence").stream()).toList();
     }
 
     @Override
@@ -272,8 +272,8 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         var registry = registry(host.getServer());
         var record = registry == null ? null : registry.records.get(operationId);
         if (record == null || !actor.policyId().equals(POLICY_ID) || actor.ownerId().isEmpty()
-                || !record.hostDimension().equals(host.dimension().identifier())
-                || !actor.ownerId().get().toString().equals(record.cells().getFirst().payload().getString("owner").orElse(""))) {
+                || !record.hostDimension().equals(host.dimension().location())
+                || !actor.ownerId().get().toString().equals(TagValues.getString(record.cells().getFirst().payload(), "owner").orElse(""))) {
             return failure(StructureOperation.Status.DENIED, "restoration_receipt_unavailable");
         }
         return record.stage() == StructureTransactionJournal.Stage.PUBLISHED
@@ -349,7 +349,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     }
 
     private static Optional<StructureProvenance.Metadata> authorized(Access access) {
-        if (!access.actor().policyId().equals(POLICY_ID) || !access.reference().dimension().equals(access.host().dimension().identifier())
+        if (!access.actor().policyId().equals(POLICY_ID) || !access.reference().dimension().equals(access.host().dimension().location())
                 || !LiveStructureProvenance.healthy(access.host().getServer())) return Optional.empty();
         var metadata = LiveStructureProvenance.metadata(access.host().getServer(), access.reference())
                 .filter(value -> value.ownerId().isPresent() && value.ownerId().equals(access.actor().ownerId())
@@ -438,7 +438,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             if (!loaded(host, cell.target()) || !host.getWorldBorder().isWithinBounds(cell.target())
                     || owner != null && !host.mayInteract(owner, cell.target())) return false;
             var box = new AABB(cell.target()).deflate(1e-5);
-            long chunk = new ChunkPos(cell.target().getX() >> 4, cell.target().getZ() >> 4).pack();
+            long chunk = new ChunkPos(cell.target().getX() >> 4, cell.target().getZ() >> 4).toLong();
             if (!entityManager.areEntitiesLoaded(chunk)) {
                 entityManager.ensureChunkQueuedForLoad(chunk);
                 return false;
@@ -478,11 +478,11 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         var reference = reference(record);
         var target = target(host, reference).orElse(null);
         if (!matchesTargets(host, decodeCells(host, record))) return progress(record, Phase.RECOVERY_REQUIRED, StructureOperation.Status.RUNNING, "restoration_target_image_changed");
-        if (target == null || !target.retireRestored(reference, record.cells().getFirst().payload().getCompound("source_evidence").orElseThrow())) {
+        if (target == null || !target.retireRestored(reference, TagValues.getCompound(record.cells().getFirst().payload(), "source_evidence").orElseThrow())) {
             return progress(record, Phase.RECOVERY_REQUIRED, StructureOperation.Status.RUNNING, "restoration_source_cleanup_pending");
         }
         var metadata = LiveStructureProvenance.metadata(host.getServer(), reference);
-        var creation = record.cells().getFirst().payload().getString("creation_operation").map(UUID::fromString).orElse(null);
+        var creation = TagValues.getString(record.cells().getFirst().payload(), "creation_operation").map(UUID::fromString).orElse(null);
         if (!LiveStructureProvenance.healthy(host.getServer()) || metadata.isPresent()
                 && (!metadata.get().creationOperationId().equals(creation)
                 || !LiveStructureProvenance.remove(host.getServer(), reference, creation))) {
@@ -504,10 +504,10 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     private static StructureTransactionJournal.Record record(Access access, StructureProvenance.@Nullable Metadata metadata, Plan plan, CompoundTag sourceEvidence) {
         var cells = new ArrayList<StructureTransactionJournal.Cell>();
         for (var cell : plan.cells()) {
-            var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, access.host().registryAccess());
+            var output = new TagWriter(access.host().registryAccess());
             output.store("source_state", BlockState.CODEC, cell.sourceData().state());
             output.store("state", BlockState.CODEC, cell.placed());
-            var payload = output.buildResult();
+            var payload = output.tag();
             if (cell.sourceData().blockEntityData() != null) payload.put("source_block_entity", cell.sourceData().blockEntityData());
             if (cell.placedData().blockEntityData() != null) payload.put("block_entity", cell.placedData().blockEntityData());
             payload.putInt("local_x", cell.local().getX()); payload.putInt("local_y", cell.local().getY()); payload.putInt("local_z", cell.local().getZ());
@@ -524,10 +524,10 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     private static List<Cell> decodeCells(ServerLevel host, StructureTransactionJournal.Record record) {
         return record.cells().stream().map(entry -> {
             var payload = entry.payload();
-            var input = TagValueInput.create(ProblemReporter.DISCARDING, host.registryAccess(), payload);
-            return new Cell(new BlockPos(payload.getInt("local_x").orElseThrow(), payload.getInt("local_y").orElseThrow(), payload.getInt("local_z").orElseThrow()),
+            var input = new TagReader(host.registryAccess(), payload);
+            return new Cell(new BlockPos(TagValues.getInt(payload, "local_x").orElseThrow(), TagValues.getInt(payload, "local_y").orElseThrow(), TagValues.getInt(payload, "local_z").orElseThrow()),
                     entry.position(), StructureCellPayload.normalize(new StructureBlockData(input.read("source_state", SavedBlockState.CODEC).orElseThrow(),
-                            payload.getCompound("source_block_entity").orElse(null))), StructureCellPayload.decode(host, payload));
+                            TagValues.getCompound(payload, "source_block_entity").orElse(null))), StructureCellPayload.decode(host, payload));
         }).toList();
     }
 
@@ -568,7 +568,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
 
     private static StructureRef reference(StructureTransactionJournal.Record record) {
         return new StructureRef(record.targetStructure(), record.hostDimension(), record.backend(),
-                record.cells().getFirst().payload().getLong("generation").orElseThrow());
+                TagValues.getLong(record.cells().getFirst().payload(), "generation").orElseThrow());
     }
 
     private static boolean sameStructure(StructureRef first, StructureRef second) {
@@ -633,7 +633,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     }
     private record Prepared(Access access, Preview preview, Plan plan, long tick, boolean administrative) {}
     private record Held(StructureOperation.Context context, Hold hold) {}
-    private record Key(Identifier backend, Identifier dimension, UUID id) {
+    private record Key(ResourceLocation backend, ResourceLocation dimension, UUID id) {
         static Key of(StructureRef reference) { return new Key(reference.backend(), reference.dimension(), reference.id()); }
         static Key of(StructureTransactionJournal.Record record) { return new Key(record.backend(), record.hostDimension(), record.targetStructure()); }
     }

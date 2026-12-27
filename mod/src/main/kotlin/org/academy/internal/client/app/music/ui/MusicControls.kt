@@ -1,7 +1,7 @@
 package org.academy.internal.client.app.music.ui
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.drawable.ColorDrawable
@@ -69,7 +69,7 @@ internal class MusicControls(private val playClick: () -> Unit = ClientUtil::pla
     fun button(label: String? = null, action: () -> Unit): ButtonWidget =
         MusicButton(action).apply { tooltipText = label }
 
-    fun icon(texture: Identifier, label: String, width: Float = 22f, action: () -> Unit) =
+    fun icon(texture: ResourceLocation, label: String, width: Float = 22f, action: () -> Unit) =
         MusicButton(action).apply {
             tooltipText = label
             lp { size(width, 20f) }
@@ -110,7 +110,7 @@ internal class MusicControls(private val playClick: () -> Unit = ClientUtil::pla
                 animateGlyph()
             }
 
-        fun changeIcon(texture: Identifier, label: String) {
+        fun changeIcon(texture: ResourceLocation, label: String) {
             if (tooltipText == label) return
             glyph?.setTexture(texture)
             tooltipText = label

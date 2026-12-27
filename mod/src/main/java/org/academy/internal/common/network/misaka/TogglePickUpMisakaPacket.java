@@ -81,7 +81,7 @@ public final class TogglePickUpMisakaPacket
             }
             session.touch();
             MisakaSisterRoster.get(session.level().getServer()).setDirty();
-            if (!session.sister().startRiding(player, true, true)) {
+            if (!session.sister().startRiding(player, true)) {
                 MisakaInteractionFeedback.pickupDenied(player);
                 return;
             }
@@ -98,7 +98,7 @@ public final class TogglePickUpMisakaPacket
             var packet = new ClientboundSetPassengersPacket(player);
 
             player.connection.send(packet);
-            var level = (ServerLevel) player.level();
+            var level = (ServerLevel) player.serverLevel();
             for (ServerPlayer viewer : level.players()) {
                 if (viewer != player && viewer.distanceToSqr(player) <= 64.0 * 64.0) {
                     viewer.connection.send(packet);

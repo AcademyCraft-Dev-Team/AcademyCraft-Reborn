@@ -1,7 +1,6 @@
 package org.academy.internal.common.compatibility;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
-import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.placement.HorizontalAlignment;
 import mezz.jei.api.gui.placement.VerticalAlignment;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
@@ -9,10 +8,9 @@ import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
-import mezz.jei.api.recipe.types.IRecipeType;
-import mezz.jei.common.gui.elements.OffsetDrawable;
+import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.material.Fluids;
@@ -20,12 +18,10 @@ import org.academy.internal.common.world.level.material.ImagPhaseItemFusion;
 
 public final class ImagPhaseFusionRecipeCategory
         extends AbstractRecipeCategory<ImagPhaseItemFusion.DisplayRecipe> {
-    public static final IRecipeType<ImagPhaseItemFusion.DisplayRecipe> TYPE = IRecipeType.create(
+    public static final RecipeType<ImagPhaseItemFusion.DisplayRecipe> TYPE = new RecipeType<>(
             AcademyCraft.academy("imag_phase_fusion"),
             ImagPhaseItemFusion.DisplayRecipe.class
     );
-
-    private final IDrawable arrow;
 
     public ImagPhaseFusionRecipeCategory(IGuiHelper guiHelper) {
         super(
@@ -35,7 +31,6 @@ public final class ImagPhaseFusionRecipeCategory
                 130,
                 44
         );
-        arrow = guiHelper.getRecipeArrow();
     }
 
     @Override
@@ -46,14 +41,14 @@ public final class ImagPhaseFusionRecipeCategory
     ) {
         builder.addInputSlot(3, 7)
                 .setStandardSlotBackground()
-                .add(recipe.input());
-        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 36, 7)
+                .addItemStack(recipe.input());
+        builder.addSlot(RecipeIngredientRole.CATALYST, 36, 7)
                 .setStandardSlotBackground()
                 .setFluidRenderer(1_000, true, 16, 16)
-                .add(Fluids.IMAG_PHASE.get(), 1_000);
+                .addFluidStack(Fluids.IMAG_PHASE.get(), 1_000);
         builder.addOutputSlot(108, 7)
                 .setOutputSlotBackground()
-                .add(recipe.output());
+                .addItemStack(recipe.output());
     }
 
     @Override
@@ -62,7 +57,7 @@ public final class ImagPhaseFusionRecipeCategory
             ImagPhaseItemFusion.DisplayRecipe recipe,
             IFocusGroup focuses
     ) {
-        builder.addDrawableWidget(OffsetDrawable.create(arrow, 73, 7));
+        builder.addRecipeArrowWidget().setPosition(73, 7);
         builder.addText(
                         Component.translatable(
                                 "jei.academy.imag_phase_fusion.time",
@@ -78,7 +73,7 @@ public final class ImagPhaseFusionRecipeCategory
     }
 
     @Override
-    public Identifier getIdentifier(ImagPhaseItemFusion.DisplayRecipe recipe) {
+    public ResourceLocation getRegistryName(ImagPhaseItemFusion.DisplayRecipe recipe) {
         return recipe.id();
     }
 }

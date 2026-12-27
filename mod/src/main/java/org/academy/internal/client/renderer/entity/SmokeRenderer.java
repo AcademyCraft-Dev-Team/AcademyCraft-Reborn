@@ -1,6 +1,6 @@
 package org.academy.internal.client.renderer.entity;
 
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;

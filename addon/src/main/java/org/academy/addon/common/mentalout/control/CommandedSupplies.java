@@ -1,12 +1,12 @@
 package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
@@ -63,8 +63,8 @@ final class CommandedSupplies {
         if (slot != EquipmentSlot.MAINHAND) return 0;
         if (stack.is(ItemTags.PICKAXES)) return 4;
         if (stack.is(ItemTags.SWORDS)) return 3;
-        if (!automatic && (stack.has(DataComponents.WEAPON) || stack.has(DataComponents.PIERCING_WEAPON)
-                || stack.has(DataComponents.KINETIC_WEAPON)
+        if (!automatic && (stack.getAttributeModifiers().modifiers().stream()
+                .anyMatch(entry -> entry.attribute().equals(Attributes.ATTACK_DAMAGE))
                 || stack.getItem() instanceof ProjectileWeaponItem)) return 2;
         return 0;
     }

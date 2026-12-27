@@ -1,8 +1,9 @@
 package org.academy.addon.mixin.client;
 
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.FluidRenderer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.block.LiquidBlockRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.academy.addon.client.mentalout.WideAreaInterferenceClientState;
@@ -11,13 +12,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(FluidRenderer.class)
+@Mixin(LiquidBlockRenderer.class)
 public abstract class MixinFluidRenderer {
     @Inject(method = "tesselate", at = @At("HEAD"), cancellable = true)
     private void academy$hideWideAreaFluid(
             BlockAndTintGetter level,
             BlockPos pos,
-            FluidRenderer.Output output,
+            VertexConsumer output,
             BlockState blockState,
             FluidState fluidState,
             CallbackInfo ci

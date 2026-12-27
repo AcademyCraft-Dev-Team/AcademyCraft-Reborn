@@ -1,11 +1,12 @@
 package org.academy.internal.common.erosion;
 
+import net.minecraft.nbt.CompoundTag;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.damagesource.DamageSource;
@@ -16,8 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.geometry.MaterialGrid;
@@ -31,16 +30,16 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class ErosionFragment extends Entity {
-    public record Source(UUID entity, Identifier type) {
+    public record Source(UUID entity, ResourceLocation type) {
         static final Codec<Source> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("entity").forGetter(Source::entity),
-                Identifier.CODEC.fieldOf("type").forGetter(Source::type)).apply(i, Source::new));
+                ResourceLocation.CODEC.fieldOf("type").forGetter(Source::type)).apply(i, Source::new));
     }
     public record Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid,
                         Optional<Source> source) {
         public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Vec3.CODEC.fieldOf("offset").forGetter(Piece::offset), Vec3.CODEC.fieldOf("size").forGetter(Piece::size),
-                ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(Piece::rotation),
+                ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(piece -> new Quaternionf(piece.rotation())),
                 SavedBlockState.CODEC.fieldOf("material").forGetter(Piece::material),
                 Codec.INT.fieldOf("part").forGetter(Piece::bodyPart), MaterialGrid.CODEC.fieldOf("grid").forGetter(Piece::grid),
                 Source.CODEC.optionalFieldOf("source").forGetter(Piece::source)
@@ -96,14 +95,15 @@ public final class ErosionFragment extends Entity {
     }
 
     public List<Piece> pieces() { return getData(AttachmentTypes.FRAGMENT_PIECES); }
-    @Override protected AABB makeBoundingBox(Vec3 position) {
-        if (!hasData(AttachmentTypes.FRAGMENT_PIECES)) return super.makeBoundingBox(position);
+    @Override protected AABB makeBoundingBox() {
+        var position = position();
+        if (!hasData(AttachmentTypes.FRAGMENT_PIECES)) return super.makeBoundingBox();
         var pieces = pieces();
         if (cached != pieces) {
             cached = pieces;
             localBounds = pieces.stream().map(Piece::bounds).reduce(AABB::minmax).orElse(null);
         }
-        return localBounds == null ? super.makeBoundingBox(position) : localBounds.move(position);
+        return localBounds == null ? super.makeBoundingBox() : localBounds.move(position);
     }
     @Override public void onAddedToLevel() {
         super.onAddedToLevel();
@@ -126,7 +126,7 @@ public final class ErosionFragment extends Entity {
             return;
         }
         super.tick();
-        if (level().isClientSide()) { setBoundingBox(makeBoundingBox(position())); return; }
+        if (level().isClientSide()) { setBoundingBox(makeBoundingBox()); return; }
         if (tickCount >= LIFETIME_TICKS) {
             discard();
             return;
@@ -143,9 +143,9 @@ public final class ErosionFragment extends Entity {
     @Override public boolean isPickable() { return false; }
     @Override public boolean isAttackable() { return false; }
     @Override public boolean shouldBeSaved() { return false; }
-    @Override public boolean canBeCollidedWith(@Nullable Entity other) { return false; }
-    @Override public boolean hurtServer(ServerLevel level, DamageSource damage, float amount) { return false; }
+    @Override public boolean canBeCollidedWith() { return false; }
+    @Override public boolean hurt(DamageSource damage, float amount) { return false; }
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-    @Override protected void readAdditionalSaveData(ValueInput input) { loadedFromSave = true; }
-    @Override protected void addAdditionalSaveData(ValueOutput output) {}
+    @Override protected void readAdditionalSaveData(CompoundTag tag) { loadedFromSave = true; }
+    @Override protected void addAdditionalSaveData(CompoundTag tag) {}
 }

@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,7 +26,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
 
     public record Configuration<C>(C action, boolean enabled) {}
 
-    public static ProgramNodeType<?> forNode(Identifier id, ProgramNodeType<?> original) {
+    public static ProgramNodeType<?> forNode(ResourceLocation id, ProgramNodeType<?> original) {
         var path = ProgramFactorCatalog.source(id).getPath();
         if (path.equals(ProgramBindings.path("thrust"))) return scalar(original, "entity");
         if (path.equals(ProgramBindings.path("construct"))) return scalar(original, "position", "block", "entity");
@@ -238,7 +238,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                 var player = (ServerPlayer) context.targetResolver().orElseThrow().caster();
                 var subject = ProgramProjection.resolve(context, phase).requireLiving(player);
                 arguments.put("entity", List.of(new ProgramValue<>(FACTOR, phase)));
-                arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, subject.level().dimension().identifier().toString())));
+                arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, subject.level().dimension().location().toString())));
                 member = vectorFactor(subject.position());
             }
         }
@@ -247,7 +247,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             if (id.equals("program/meltdowner/action/entity_transfer")) {
                 var target = (Entity) ProgramFactorNodes.BridgeKind.ENTITY.unpack(context, entity);
                 arguments.put("entity", List.of(new ProgramValue<>(FACTOR, entity)));
-                arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, target.level().dimension().identifier().toString())));
+                arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, target.level().dimension().location().toString())));
                 member = vectorFactor(target.position());
             } else if (!id.equals("program/meltdowner/action/mining_beam") && isAimedTarget(port.name())) {
                 var target = (LivingEntity) ProgramFactorNodes.BridgeKind.LIVING.unpack(context, entity);

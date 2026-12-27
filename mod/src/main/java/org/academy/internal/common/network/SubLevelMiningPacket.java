@@ -114,9 +114,9 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
         @SubscribePacket public static void handle(SubLevelMiningPacket packet) {
             ServerPlayer player = packet.getPacketListener().getPlayer();
             if (player == null || player.isSpectator()) return;
-            var server = player.level().getServer();
+            var server = player.serverLevel().getServer();
             if (server == null || !server.isSameThread()) return;
-            var runtime = SubLevelServer.runtime(player.level()).orElse(null);
+            var runtime = SubLevelServer.runtime(player.serverLevel()).orElse(null);
             if (runtime == null) return;
             var subLevel = runtime.get(packet.id()).orElse(null);
             if (subLevel == null) return;
@@ -124,7 +124,7 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
             if (packet.action() != Action.ABORT) {
                 var activation = SubLevelActivationRegistry.find(packet.id()).orElse(null);
                 if (activation == null) return;
-                var reference = SubLevelStructureRefs.of(subLevel, player.level().dimension().identifier(),
+                var reference = SubLevelStructureRefs.of(subLevel, player.serverLevel().dimension().location(),
                         activation.generation());
                 var localPoint = subLevel.pose().worldToLocalPoint(packet.point());
                 observation = new StructureHit(new SpaceBlockRef(reference, packet.local()), activation.runtimeId(),

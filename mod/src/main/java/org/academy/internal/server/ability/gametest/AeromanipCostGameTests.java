@@ -1,28 +1,19 @@
 package org.academy.internal.server.ability.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -44,23 +35,22 @@ import java.util.UUID;
 /**
  * Verifies real, atomic CP/air payments for shared casts and Precision Operation nodes.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class AeromanipCostGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("aeromanip_cost_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("aeromanip_cost_function");
 
     private AeromanipCostGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(AeromanipCostGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("aeromanip_output_cost"), new Instance(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                environment, ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -70,9 +60,9 @@ public final class AeromanipCostGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         try {
             var system = AbilitySystemServer.getSystem(player);
@@ -132,7 +122,7 @@ public final class AeromanipCostGameTests {
             output.setAbilityOutput(0.01f);
             system.setPlayerCurrMP(player.getUUID(), capacity);
             helper.assertTrue(system.castContinuousCpAndMpIfPossible(player, Skills.ADIABATIC_COMPRESSION.get(),
-                    _ -> 0, _ -> 10, (_, _) -> {
+                    unused -> 0, unused -> 10, (unused, unused2) -> {
                     }, true), "Continuous damage payment must succeed");
             closeTo(helper, capacity - Aeromanip.resourceService().getCurrent(player), 1,
                     "Continuous damage skills receive the same output air reduction");
@@ -141,7 +131,7 @@ public final class AeromanipCostGameTests {
             helper.assertTrue(!Skills.BREATHING_BUBBLE.get().isOutputAdjustableDamage(),
                     "Non-damage control must remain a utility skill");
             helper.assertTrue(system.castContinuousCpAndMpIfPossible(player, Skills.BREATHING_BUBBLE.get(),
-                    _ -> 0, _ -> 10, (_, _) -> {
+                    unused -> 0, unused -> 10, (unused, unused2) -> {
                     }, true), "Utility payment must succeed");
             closeTo(helper, capacity - Aeromanip.resourceService().getCurrent(player), 10,
                     "Utility air costs must not receive damage-skill output reduction");
@@ -184,10 +174,9 @@ public final class AeromanipCostGameTests {
                 message + ": expected " + expected + ", got " + actual);
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -196,14 +185,5 @@ public final class AeromanipCostGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Compressed-air costs and output scaling");
-        }
     }
 }

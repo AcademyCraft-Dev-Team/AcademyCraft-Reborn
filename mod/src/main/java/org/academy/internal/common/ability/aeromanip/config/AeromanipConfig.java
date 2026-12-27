@@ -11,7 +11,7 @@ public final class AeromanipConfig {
     }
 
     public static AbilityConfig.AeromanipSettings settings(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (!(server instanceof MinecraftServerContext context)) {
             return new AbilityConfig.AeromanipSettings();
         }
@@ -47,7 +47,7 @@ public final class AeromanipConfig {
     }
 
     private static @Nullable AbilityConfig abilityConfig(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         return server instanceof MinecraftServerContext context
                 ? context.getAcademyCraftServer().getAbilityConfig()
                 : null;

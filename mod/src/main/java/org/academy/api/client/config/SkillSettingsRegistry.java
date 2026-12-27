@@ -1,6 +1,6 @@
 package org.academy.api.client.config;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.Skill;
 import org.jspecify.annotations.Nullable;
 
@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.function.*;
 
 public final class SkillSettingsRegistry {
-    private static final Map<Identifier, Map<String, Module>> MODULES_BY_SKILL = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, Map<String, Module>> MODULES_BY_SKILL = new LinkedHashMap<>();
 
     private SkillSettingsRegistry() {
     }
@@ -20,7 +20,7 @@ public final class SkillSettingsRegistry {
         register(skill.getKey(), module);
     }
 
-    public static void register(Identifier skillId, Module module) {
+    public static void register(ResourceLocation skillId, Module module) {
         var modules = MODULES_BY_SKILL.computeIfAbsent(skillId, ignored -> new LinkedHashMap<>());
         if (modules.putIfAbsent(module.id(), module) != null) {
             throw new IllegalStateException(
@@ -28,7 +28,7 @@ public final class SkillSettingsRegistry {
         }
     }
 
-    public static void unregister(Identifier skillId, String moduleId) {
+    public static void unregister(ResourceLocation skillId, String moduleId) {
         var modules = MODULES_BY_SKILL.get(skillId);
         if (modules == null) return;
         modules.remove(moduleId);

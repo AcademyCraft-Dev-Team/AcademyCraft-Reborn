@@ -2,19 +2,19 @@ package org.academy.api.common.ability;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
-public record AbilityActorProfile(Identifier id, Identifier category, int level, double capacity,
-                                  double abilityPower, double damageMultiplier, List<Identifier> skills) {
+public record AbilityActorProfile(ResourceLocation id, ResourceLocation category, int level, double capacity,
+                                  double abilityPower, double damageMultiplier, List<ResourceLocation> skills) {
     public static final Codec<AbilityActorProfile> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Identifier.CODEC.fieldOf("id").forGetter(AbilityActorProfile::id),
-            Identifier.CODEC.fieldOf("category").forGetter(AbilityActorProfile::category),
+            ResourceLocation.CODEC.fieldOf("id").forGetter(AbilityActorProfile::id),
+            ResourceLocation.CODEC.fieldOf("category").forGetter(AbilityActorProfile::category),
             Codec.intRange(0, 6).fieldOf("level").forGetter(AbilityActorProfile::level),
             Codec.doubleRange(0, 1000000).fieldOf("capacity").forGetter(AbilityActorProfile::capacity),
             Codec.doubleRange(0, 1000).fieldOf("power").forGetter(AbilityActorProfile::abilityPower),
             Codec.doubleRange(0, 1000).fieldOf("damage").forGetter(AbilityActorProfile::damageMultiplier),
-            Identifier.CODEC.listOf().fieldOf("skills").forGetter(AbilityActorProfile::skills)
+            ResourceLocation.CODEC.listOf().fieldOf("skills").forGetter(AbilityActorProfile::skills)
     ).apply(i, AbilityActorProfile::new));
     public AbilityActorProfile {
         skills = List.copyOf(skills);

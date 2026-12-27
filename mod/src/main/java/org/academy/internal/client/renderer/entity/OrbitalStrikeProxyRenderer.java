@@ -1,10 +1,10 @@
 package org.academy.internal.client.renderer.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import org.academy.internal.client.renderer.entity.state.OrbitalStrikeProxyRenderState;
 import org.academy.internal.common.world.entity.misaka.OrbitalStrikeProxyEntity;
 

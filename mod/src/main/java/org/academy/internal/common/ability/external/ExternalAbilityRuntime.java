@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.external;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.external.*;
@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class ExternalAbilityRuntime {
-    private static final Map<Identifier, ExternalAbilityProvider> PROVIDERS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, ExternalAbilityProvider> PROVIDERS = new ConcurrentHashMap<>();
 
     private ExternalAbilityRuntime() { }
 

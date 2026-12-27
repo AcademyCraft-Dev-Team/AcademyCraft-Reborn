@@ -1,7 +1,7 @@
 package org.academy.internal.client.renderer.blockentity.state;
 
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 public class WindGenPillarRenderState extends BlockEntityRenderState {

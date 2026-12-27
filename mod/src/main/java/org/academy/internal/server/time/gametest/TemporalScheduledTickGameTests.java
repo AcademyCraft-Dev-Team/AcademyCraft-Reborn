@@ -1,17 +1,12 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -20,50 +15,35 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
 import net.minecraft.world.ticks.TickPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 import org.academy.api.common.gametest.GameTestData;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
  * End-to-end validation for scheduled-tick pause and resume rebasing.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalScheduledTickGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE =
-            AcademyCraft.academy("temporal_scheduled_tick_function");
     private static final long ORIGINAL_DELAY = 40L;
     private static final long SUB_TICK_ORDER = -23L;
 
     private TemporalScheduledTickGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> TemporalScheduledTickTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalScheduledTickGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/scheduled_tick_pause_resume"),
-                new TestEnvironmentDefinition.AllOf(List.of())
-        );
+                AcademyCraft.academy("time/scheduled_tick_pause_resume"));
         var data = GameTestData.of(
                 environment,
-                Identifier.withDefaultNamespace("empty"),
+                ResourceLocation.withDefaultNamespace("empty"),
                 30,
                 0,
                 true,
@@ -251,14 +231,10 @@ public final class TemporalScheduledTickGameTests {
     }
 
     private static final class TemporalScheduledTickTestInstance
-            extends GameTestInstance {
-        private static final MapCodec<TemporalScheduledTickTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        TestData.CODEC.forGetter(TemporalScheduledTickTestInstance::info)
-                ).apply(instance, TemporalScheduledTickTestInstance::new));
+            extends GameTestData.Instance {
 
         private TemporalScheduledTickTestInstance(
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
         }
@@ -268,15 +244,5 @@ public final class TemporalScheduledTickGameTests {
             runPauseResumeTest(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporal scheduled tick pause resume"
-                    .toLowerCase(Locale.ROOT));
-        }
     }
 }

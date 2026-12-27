@@ -1,22 +1,13 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.ability.*;
@@ -26,19 +17,16 @@ import org.academy.internal.common.world.entity.misaka.*;
 import org.academy.internal.server.ability.EntityAbilityRuntime;
 import java.util.*;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaAbilityGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_ability_function");
-    @SubscribeEvent
-    private static void type(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> AbilityTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaAbilityGameTests::tests);
     }
-    @SubscribeEvent
-    private static void tests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("misaka/abilities"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("misaka_abilities"), new AbilityTest(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true, Rotation.NONE, false, 1, 1, false, 32)));
+
+    private static void tests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("misaka/abilities"));
+        event.registerTest(AcademyCraft.academy("misaka_abilities"), new AbilityTest(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 160, 0, true, Rotation.NONE, false, 1, 1, false, 32)));
     }
 
     public static void verifyApi(ServerLevel level, Vec3 position) {
@@ -63,7 +51,7 @@ public final class MisakaAbilityGameTests {
             require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.DISABLED, "Disabled skill cannot cast");
 
             EntityAbilityService.assign(actor, EntityAbilityRuntime.sisterProfile());
-            target.damageCooldownTime = 0;
+            target.invulnerableTime = 0;
             health = target.getHealth();
             require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(Skills.THUNDER_LANCE.get().getKey(), target)) == AbilityCastResult.ACCEPTED, "Lance casts");
             require(target.getHealth() < health, "Lance damages");
@@ -72,8 +60,8 @@ public final class MisakaAbilityGameTests {
             var contact = Skills.ELECTRICAL_CONTACT.get().getKey();
             require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(contact, null)) == AbilityCastResult.ACCEPTED, "Contact starts");
             require(EntityAbilityService.inspect(actor).orElseThrow().cp().current() == 90, "Contact occupies ten CP");
-            target.snapTo(position.x + 1, position.y, position.z, 0, 0);
-            target.damageCooldownTime = 0;
+            target.moveTo(position.x + 1, position.y, position.z, 0, 0);
+            target.invulnerableTime = 0;
             health = target.getHealth();
             for (int i = 0; i < 20; i++) EntityAbilityService.tick(actor);
             require(target.getHealth() < health, "Contact pulses: before=" + health + ", after=" + target.getHealth()
@@ -83,8 +71,8 @@ public final class MisakaAbilityGameTests {
             require(EntityAbilityService.inspect(actor).orElseThrow().cp().current() == 100, "Stop releases maintenance");
 
             EntityAbilityService.assign(actor, EntityAbilityRuntime.sisterProfile());
-            target.snapTo(position.x + 3, position.y, position.z, 0, 0);
-            target.damageCooldownTime = 0;
+            target.moveTo(position.x + 3, position.y, position.z, 0, 0);
+            target.invulnerableTime = 0;
             health = target.getHealth();
             var nova = Skills.LIGHTNING_NOVA.get().getKey();
             require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(nova, null)) == AbilityCastResult.ACCEPTED, "Nova starts");
@@ -101,8 +89,8 @@ public final class MisakaAbilityGameTests {
                 try { require(!EntityAbilityService.mayTarget(sister, other), "Sisters are protected"); }
                 finally { parkUntilWorldUnload(other); }
                 var record = sister.rosterRecord().orElseThrow();
-                sister.damageCooldownTime = 0;
-                require(sister.hurtServer(level, sister.damageSources().generic(), 100.0f), "Fixture receives real damage");
+                sister.invulnerableTime = 0;
+                require(sister.hurt(sister.damageSources().generic(), 100.0f), "Fixture receives real damage");
                 require(sister.getHealth() == 1.0f && sister.isIncapacitated(), "Legal damage enters downed state");
                 require(EntityAbilityService.tryCast(sister, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.INACTIVE, "Downed actors cannot cast");
                 sister.heal(sister.getMaxHealth());
@@ -126,7 +114,7 @@ public final class MisakaAbilityGameTests {
             var center = new net.minecraft.world.level.ChunkPos((int) Math.floor(position.x) >> 4, (int) Math.floor(position.z) >> 4);
             var forced = new ArrayList<net.minecraft.world.level.ChunkPos>();
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-                var chunk = new net.minecraft.world.level.ChunkPos(center.x() + x, center.z() + z);
+                var chunk = new net.minecraft.world.level.ChunkPos(center.x + x, center.z + z);
                 if (GameTestData.forceTickingChunk(level, chunk)) {
                     forced.add(chunk);
                 }
@@ -152,12 +140,12 @@ public final class MisakaAbilityGameTests {
         } finally { for (var scenario : scenarios) {
             var level = (ServerLevel) scenario.sister().level();
             parkUntilWorldUnload(scenario.sister()); scenario.aggressor().discard();
-            for (var chunk : scenario.forcedChunks()) level.setChunkForced(chunk.x(), chunk.z(), false);
+            for (var chunk : scenario.forcedChunks()) level.setChunkForced(chunk.x, chunk.z, false);
         } }
     }
     public static MisakaSisterEntity sister(ServerLevel level, Vec3 position, MisakaPersonality personality) {
-        var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.COMMAND);
-        sister.snapTo(position.x, position.y, position.z, 0, 0);
+        var sister = EntityTypes.MISAKA_SISTER.get().create(level);
+        sister.moveTo(position.x, position.y, position.z, 0, 0);
         level.addFreshEntity(sister);
         var record = sister.rosterRecord().orElseThrow();
         record.awakened = true;
@@ -168,8 +156,8 @@ public final class MisakaAbilityGameTests {
         return sister;
     }
     private static IronGolem golem(ServerLevel level, Vec3 position) {
-        var golem = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
-        golem.snapTo(position.x, position.y, position.z, 0, 0);
+        var golem = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(level);
+        golem.moveTo(position.x, position.y, position.z, 0, 0);
         golem.setNoAi(true);
         level.addFreshEntity(golem);
         return golem;
@@ -181,16 +169,14 @@ public final class MisakaAbilityGameTests {
         sister.getNavigation().stop();
     }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
-    private static final class AbilityTest extends GameTestInstance {
-        private static final MapCodec<AbilityTest> CODEC = TestData.CODEC.xmap(AbilityTest::new, AbilityTest::info);
-        private AbilityTest(TestData<Holder<TestEnvironmentDefinition<?>>> data) { super(data); }
+    private static final class AbilityTest extends GameTestData.Instance {
+        private AbilityTest(GameTestData data) { super(data); }
+        @Override
         public void run(GameTestHelper helper) {
             var origin = helper.absoluteVec(new Vec3(2, 2, 2));
             verifyApi(helper.getLevel(), origin);
             var scenarios = spawnRetaliation(helper.getLevel(), origin);
             helper.runAfterDelay(70, () -> { finishRetaliation(scenarios); helper.succeed(); });
         }
-        public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        protected MutableComponent typeDescription() { return Component.literal("Living actor abilities and sister retaliation"); }
     }
 }

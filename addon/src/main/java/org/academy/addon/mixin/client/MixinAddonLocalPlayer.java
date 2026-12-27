@@ -19,7 +19,7 @@ public abstract class MixinAddonLocalPlayer extends AbstractClientPlayer {
             method = "aiStep",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/neoforged/neoforge/client/ClientHooks;onMovementInputUpdate(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/player/ClientInput;)V",
+                    target = "Lnet/neoforged/neoforge/client/ClientHooks;onMovementInputUpdate(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/player/Input;)V",
                     shift = At.Shift.AFTER
             )
     )
@@ -31,7 +31,7 @@ public abstract class MixinAddonLocalPlayer extends AbstractClientPlayer {
         }
     }
 
-    @Inject(method = "applyInput", at = @At("HEAD"))
+    @Inject(method = "serverAiStep", at = @At("HEAD"))
     private void academy$applyAuthorizedPlayerControlInput(CallbackInfo ci) {
         PlayerControlClientState.applyAuthorizedInput((LocalPlayer) (Object) this);
     }

@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -100,7 +100,7 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
     }
 
     private static @Nullable ProgramProjection point(ServerPlayer actor, ProgramWorldPosition address, boolean report) {
-        var level = actor.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
+        var level = actor.serverLevel().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
         var origin = new Vec3(address.x(), address.y(), address.z());
         var pos = BlockPos.containing(origin);
         var chunk = level == null ? null : loaded(level, pos);
@@ -117,10 +117,10 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
     }
 
     static boolean remote(ServerPlayer actor, ProgramWorldPosition address, ProgramReach.Area area) {
-        return remote(actor.level().dimension().identifier(), address, area);
+        return remote(actor.serverLevel().dimension().location(), address, area);
     }
 
-    static boolean remote(Identifier dimension, ProgramWorldPosition address, ProgramReach.Area area) {
+    static boolean remote(ResourceLocation dimension, ProgramWorldPosition address, ProgramReach.Area area) {
         return !address.dimension().equals(dimension)
                 || !area.contains(new Vec3(address.x(), address.y(), address.z()));
     }
@@ -165,7 +165,7 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
     }
 
     static boolean acceptsEntity(ServerPlayer actor, ServerLevel level, Entity entity, boolean requireAlive) {
-        return entity != actor && entity.level() == level && actor.level().getServer() == level.getServer()
+        return entity != actor && entity.level() == level && actor.serverLevel().getServer() == level.getServer()
                 && !entity.isRemoved() && !entity.isSpectator() && (!requireAlive || entity.isAlive())
                 && level.getEntity(entity.getUUID()) == entity && loaded(level, entity.blockPosition()) != null
                 && (!(entity instanceof LivingEntity living)
@@ -182,7 +182,7 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
 
     public boolean validOrigin(ServerPlayer player) {
         if (player != owner || !ProgramSpacePolicy.canProject(player)
-                || player.level().getServer().getLevel(level.dimension()) != level) return false;
+                || player.serverLevel().getServer().getLevel(level.dimension()) != level) return false;
         var chunk = loaded(level, pos);
         return chunk != null && GENERATIONS.get(chunk) == generation && level.mayInteract(player, pos);
     }
@@ -238,7 +238,7 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
 
     public static boolean loadedArea(ServerLevel level, AABB box) {
         if (!level.getWorldBorder().isWithinBounds(box)
-                || box.minY < level.getMinY() || box.maxY >= level.getMaxY()) return false;
+                || box.minY < level.getMinBuildHeight() || box.maxY >= (level.getMaxBuildHeight() - 1)) return false;
         var min = BlockPos.containing(box.minX, box.minY, box.minZ);
         var max = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
         int x0 = min.getX() >> 4, x1 = max.getX() >> 4, z0 = min.getZ() >> 4, z1 = max.getZ() >> 4;
@@ -312,7 +312,7 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
 
         ProgramFactor.Projection issue(ProgramProjection target) {
             var point = target.origin;
-            var address = new ProgramWorldPosition(target.level.dimension().identifier(), point.x, point.y, point.z);
+            var address = new ProgramWorldPosition(target.level.dimension().location(), point.x, point.y, point.z);
             var handle = new ProgramFactor.Projection(UUID.randomUUID(), address, Optional.ofNullable(target.entityId));
             if (values.size() == 4 * ProgramProjectionIndex.RESULT_LIMIT) values.pollFirstEntry();
             values.put(handle, target);

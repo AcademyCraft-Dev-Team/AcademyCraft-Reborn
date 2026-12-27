@@ -1,20 +1,14 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 
@@ -22,22 +16,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalReplayCoordinationGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_replay_coordination_function");
     private static final Set<TemporalChannel> CHANNELS = Set.of(TemporalChannel.ENTITY, TemporalChannel.ACADEMY_SCHEDULER);
     private static final TemporalPauseSource SOURCE = TemporalPauseSource.ACADEMY_PAUSE;
 
     private TemporalReplayCoordinationGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalReplayCoordinationGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("time/replay_coordination"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("time/replay_coordination"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_replay_coordination"), new Instance(data));
     }
@@ -69,7 +62,7 @@ public final class TemporalReplayCoordinationGameTests {
         }
 
         private Mob spawn(int x, int z) {
-            var mob = helper.spawn(EntityTypes.HUSK, x, 3, z);
+            var mob = helper.spawn(EntityType.HUSK, x, 3, z);
             mob.setNoAi(true);
             mob.setNoGravity(true);
             mob.setHealth(18);
@@ -220,11 +213,8 @@ public final class TemporalReplayCoordinationGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { new Scenario(helper).run(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal replay coordination"); }
     }
 }

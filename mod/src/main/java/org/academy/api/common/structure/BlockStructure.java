@@ -8,7 +8,7 @@ public interface BlockStructure {
 
     default StructureRef reference() {
         var entity = asEntity();
-        return new StructureRef(entity.getUUID(), entity.level().dimension().identifier(),
+        return new StructureRef(entity.getUUID(), entity.level().dimension().location(),
                 StructureRef.LEGACY_ENTITY_BACKEND, 0L);
     }
 

@@ -10,8 +10,8 @@ import org.objectweb.asm.tree.FieldNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InputFieldOwnershipTest {
-    private static final String INPUT = "net/minecraft/client/player/ClientInput";
-    private static final String DESC = "Lnet/minecraft/world/entity/player/Input;";
+    private static final String INPUT = "net/minecraft/client/player/Input";
+    private static final String DESC = "Z";
 
     @Test void resolvesCustomInheritedOwnerWithoutTreatingShadowedStorageAsVanillaInput() {
         var base = type("fixture/Base", INPUT);
@@ -24,7 +24,7 @@ class InputFieldOwnershipTest {
         var subclass = type("fixture/CustomInput", base.name);
         assertTrue(resolver.isInputField(subclass, write(subclass.name)));
         var shadowed = type("fixture/ShadowedInput", INPUT);
-        shadowed.fields.add(new FieldNode(Opcodes.ACC_PUBLIC, "keyPresses", DESC, null, null));
+        shadowed.fields.add(new FieldNode(Opcodes.ACC_PUBLIC, "jumping", DESC, null, null));
         assertFalse(resolver.isInputField(shadowed, write(shadowed.name)));
         assertTrue(resolver.isInputField(shadowed, write(INPUT)));
     }
@@ -34,7 +34,7 @@ class InputFieldOwnershipTest {
         assertFalse(resolver.isInputField(type("fixture/Other", "java/lang/Object"), write("missing/Input")));
     }
 
-    private static FieldInsnNode write(String owner) { return new FieldInsnNode(Opcodes.PUTFIELD, owner, "keyPresses", DESC); }
+    private static FieldInsnNode write(String owner) { return new FieldInsnNode(Opcodes.PUTFIELD, owner, "jumping", DESC); }
     private static ClassNode type(String name, String parent) {
         var node = new ClassNode();
         node.version = Opcodes.V17;

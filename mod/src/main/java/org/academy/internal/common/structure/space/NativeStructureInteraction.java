@@ -42,7 +42,7 @@ public final class NativeStructureInteraction {
     }
 
     private static Result use(ServerPlayer player, StructureHit proposed, InteractionHand hand, boolean leverOnly) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (!server.isSameThread()) throw new IllegalStateException("Structure interaction requires server thread");
         if (!canUseMenu(player) || leverOnly && !emptyHands(player)) return Result.DENIED;
         synchronized (LAST_USE) {
@@ -89,7 +89,7 @@ public final class NativeStructureInteraction {
                 return ran && opened[0] ? Result.APPLIED : Result.DENIED;
             }
             if (!state.is(Blocks.LEVER)) return Result.UNSUPPORTED;
-            var host = player.level();
+            var host = player.serverLevel();
             if (!runtime.runInteraction(current.block().structure(), () -> StructureContexts.run(handle,
                     context -> ((LeverBlock) Blocks.LEVER).pull(state, storage, position, null)))) return Result.DENIED;
             var point = current.worldPoint();
@@ -108,7 +108,7 @@ public final class NativeStructureInteraction {
     public static boolean canMaintainMenu(ServerPlayer player) {
 
         if (!player.isAlive() || player.isRemoved() || player.isSpectator() || player.isPassenger() || !player.getAbilities().mayBuild
-                || player.connection == null || !player.connection.hasClientLoaded()
+                || player.connection == null || !player.connection.isAcceptingMessages()
                 || player.connection.awaitingPositionFromClient != null
                 || ServerAddonHooks.blocksPlayerWorldAction(player) || AbilityHitEffects.isParalyzed(player)) return false;
         return true;
@@ -116,7 +116,7 @@ public final class NativeStructureInteraction {
 
     public static boolean canUseMenu(ServerPlayer player) {
         if (!canMaintainMenu(player)) return false;
-        var context = (MinecraftServerContext) player.level().getServer();
+        var context = (MinecraftServerContext) player.serverLevel().getServer();
         return !context.hasAcademyCraftServer() || ((TemporalRuntime) context.getAcademyCraftServer()
                 .getTemporalService()).isPlayerActionTick(player);
     }

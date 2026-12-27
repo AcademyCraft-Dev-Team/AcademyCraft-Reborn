@@ -1,13 +1,13 @@
 package org.academy.api.client.gui.widget
 
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.ImageCircleDrawCommand
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 
-class CircleImageWidget(texture: Identifier) : ImageWidget(IdentifierTextureSource(texture)) {
+class CircleImageWidget(texture: ResourceLocation) : ImageWidget(IdentifierTextureSource(texture)) {
     override fun generateDrawCommand(
         texture: GpuTextureView, sampler: GpuSampler,
         width: Float, height: Float,

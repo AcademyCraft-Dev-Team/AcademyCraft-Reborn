@@ -1,14 +1,10 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -20,18 +16,15 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.*;
 
-import java.util.List;
+import java.util.Collection;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalBlockReplayGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_block_replay_function");
     private static final BlockPos CENTER = new BlockPos(3, 3, 3);
     private static final BlockPos TRACKED = CENTER.west();
     private static final BlockPos LOST = CENTER.east();
@@ -44,14 +37,14 @@ public final class TemporalBlockReplayGameTests {
 
     private TemporalBlockReplayGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalBlockReplayGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("time/block_replay"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("time/block_replay"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_block_replay"), new Instance(data));
     }
@@ -60,7 +53,7 @@ public final class TemporalBlockReplayGameTests {
         var level = helper.getLevel();
         var absolute = helper.absolutePos(pos);
         helper.assertTrue(level.destroyBlock(absolute, true), "Block was not destroyed");
-        var drops = level.getEntities(EntityTypes.ITEM, new AABB(absolute).inflate(0.4),
+        var drops = level.getEntities(EntityType.ITEM, new AABB(absolute).inflate(0.4),
                 item -> item.isAlive() && item.getItem().is(expected.asItem()));
         helper.assertValueEqual(drops.size(), 1, "Expected exactly one original drop for " + expected);
         var item = drops.getFirst();
@@ -81,9 +74,8 @@ public final class TemporalBlockReplayGameTests {
         helper.setBlock(EXPORTED, Blocks.IRON_BLOCK);
         helper.setBlock(DISPLAY.below(), Blocks.STONE);
         helper.setBlock(DISPLAY, Blocks.OAK_SIGN);
-        var sign = helper.getBlockEntity(DISPLAY, SignBlockEntity.class);
-        var front = net.minecraft.world.level.block.entity.SignTextSlot.FRONT;
-        sign.setText(sign.getText(front).asMutable().setLine(0, Component.literal("recorded")).asImmutable(), front);
+        var sign = (SignBlockEntity) helper.getBlockEntity(DISPLAY);
+        sign.setText(sign.getFrontText().setMessage(0, Component.literal("recorded")), true);
         helper.setBlock(CONTAINER, Blocks.AIR);
         helper.setBlock(EXTERNAL, Blocks.STONE);
         helper.setBlock(OUTSIDE, Blocks.STONE);
@@ -104,7 +96,7 @@ public final class TemporalBlockReplayGameTests {
                     helper.setBlock(EXTERNAL, Blocks.GOLD_BLOCK);
                     helper.setBlock(DISPLAY, Blocks.AIR);
                     helper.setBlock(CONTAINER, Blocks.CHEST);
-                    helper.getBlockEntity(CONTAINER, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 3));
+                    ((ChestBlockEntity) helper.getBlockEntity(CONTAINER)).setItem(0, new ItemStack(Items.DIAMOND, 3));
                     drops[0] = breakForDrop(helper, TRACKED, Blocks.DIRT);
                     breakForDrop(helper, LOST, Blocks.OAK_PLANKS).discard();
                     drops[1] = breakForDrop(helper, IMMUNE, Blocks.BIRCH_PLANKS);
@@ -132,11 +124,11 @@ public final class TemporalBlockReplayGameTests {
                     helper.assertBlockPresent(Blocks.AIR, IMMUNE);
                     helper.assertBlockPresent(Blocks.AIR, EXPORTED);
                     helper.assertTrue(!drops[0].isAlive() && drops[1].isAlive(), "Wrong resource reclaimed");
-                    var chest = helper.getBlockEntity(CONTAINER, ChestBlockEntity.class);
+                    var chest = (ChestBlockEntity) helper.getBlockEntity(CONTAINER);
                     helper.assertTrue(ItemStack.matches(chest.getItem(0), new ItemStack(Items.DIAMOND, 3)),
                             "Container contents changed");
-                    var restored = helper.getBlockEntity(DISPLAY, SignBlockEntity.class);
-                    helper.assertTrue(restored.getText(front).getMessages(false).get(0).getString().equals("recorded"),
+                    var restored = (SignBlockEntity) helper.getBlockEntity(DISPLAY);
+                    helper.assertTrue(restored.getFrontText().getMessage(0, false).getString().equals("recorded"),
                             "Sign data was not restored");
                     helper.assertTrue(timeline.skippedChanges() >= 5, "Missing conflict count");
                     timeline.resume();
@@ -157,11 +149,8 @@ public final class TemporalBlockReplayGameTests {
                 .thenSucceed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Regional block time replay"); }
     }
 }

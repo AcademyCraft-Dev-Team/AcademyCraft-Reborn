@@ -1,7 +1,7 @@
 package org.academy.internal.client.structure;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.network.NativeStructureMiningProgressPacket;
 import org.junit.jupiter.api.Test;
@@ -86,8 +86,8 @@ class NativeStructureMiningUpdatesTest {
     }
 
     private static NativeStructureMiningProgressPacket packet(int breaker, long request, long sequence, int stage, boolean terminal) {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 0);
+        var reference = new StructureRef(new UUID(1, 2), ResourceLocation.withDefaultNamespace("overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "native_level"), 0);
         return new NativeStructureMiningProgressPacket(request, sequence, breaker, reference, new UUID(3, 4),
                 new BlockPos(0, 80, 0), 1, stage, terminal ? NativeStructureMiningProgressPacket.Status.ABORTED
                 : NativeStructureMiningProgressPacket.Status.PROGRESS);

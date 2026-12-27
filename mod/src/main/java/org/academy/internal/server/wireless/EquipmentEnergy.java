@@ -4,7 +4,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
 import org.academy.api.common.energy.AcademyEnergyItem;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.util.EnergyChargeHelper;
@@ -30,10 +29,10 @@ public final class EquipmentEnergy {
                 result.add(new StoredEnergy(slot.name(), stack.getItem().getDescriptionId(),
                         item.getEnergyStored(stack), item.getMaxEnergyStored(stack)));
             } else {
-                var handler = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
+                var handler = stack.getCapability(Capabilities.EnergyStorage.ITEM);
                 if (handler != null) {
                     result.add(new StoredEnergy(slot.name(), stack.getItem().getDescriptionId(),
-                            handler.getAmountAsInt(), handler.getCapacityAsInt()));
+                            handler.getEnergyStored(), handler.getMaxEnergyStored()));
                 }
             }
         }

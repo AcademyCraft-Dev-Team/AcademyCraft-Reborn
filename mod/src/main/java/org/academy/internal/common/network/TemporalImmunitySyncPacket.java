@@ -144,7 +144,7 @@ public final class TemporalImmunitySyncPacket
         @SubscribeEvent
         public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            var server = player.level().getServer();
+            var server = player.serverLevel().getServer();
             var context = (MinecraftServerContext) server;
             if (!context.hasAcademyCraftServer()) return;
             var runtime = (TemporalRuntime) context.getAcademyCraftServer()

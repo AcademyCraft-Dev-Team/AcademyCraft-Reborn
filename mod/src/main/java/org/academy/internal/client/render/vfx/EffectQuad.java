@@ -2,10 +2,10 @@ package org.academy.internal.client.render.vfx;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.gpu.RenderSetup;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.render.Render;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -13,8 +13,8 @@ import org.joml.Vector4f;
 import java.util.List;
 
 record EffectQuad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, Vector4f color) {
-    static RenderType textured(String name, Identifier texture) {
-        return RenderType.create(name, RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
+    static RenderType textured(String name, ResourceLocation texture) {
+        return RenderSetup.create(name, RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                 .withTexture("Sampler0", texture).sortOnUpload().createRenderSetup());
     }
 

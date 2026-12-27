@@ -1,10 +1,11 @@
 package org.academy.internal.common.sublevel;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -25,12 +26,12 @@ import java.io.IOException;
 import java.util.*;
 
 public final class SubLevelFractures {
-    private static final Identifier BACKEND = Identifier.parse("academy:sublevel_fracture");
+    private static final ResourceLocation BACKEND = ResourceLocation.parse("academy:sublevel_fracture");
     private static final Map<MinecraftServer, StructureTransactionJournal> JOURNALS = new WeakHashMap<>();
     private static final Map<MinecraftServer, Observation> OBSERVATIONS = new WeakHashMap<>();
     private static final Map<SubLevelRuntime, LinkedHashSet<SubLevelId>> QUEUES = new WeakHashMap<>();
     private record Observation(long tick, StructureTransactionJournal.Snapshot snapshot,
-                               Map<Identifier, Set<SubLevelId>> pending, boolean uncertain) {}
+                               Map<ResourceLocation, Set<SubLevelId>> pending, boolean uncertain) {}
     private static StructureBlockData air() { return new StructureBlockData(Blocks.AIR.defaultBlockState(), null); }
     private static boolean injected;
 
@@ -43,7 +44,7 @@ public final class SubLevelFractures {
     public static boolean topologyPending(ServerLevel host, StructureRef reference) {
         var id = SubLevelStructureRefs.id(reference).orElse(null);
         var runtime = SubLevelServer.runtime(host).orElse(null);
-        if (id == null || runtime == null || !host.dimension().identifier().equals(reference.dimension())) return false;
+        if (id == null || runtime == null || !host.dimension().location().equals(reference.dimension())) return false;
         var queue = QUEUES.get(runtime);
         return queue != null && queue.contains(id) || pending(host, id);
     }
@@ -68,7 +69,7 @@ public final class SubLevelFractures {
 
     public static boolean pending(ServerLevel host, SubLevelId id) {
         var observation = observation(host.getServer());
-        return observation.uncertain() || observation.pending().getOrDefault(host.dimension().identifier(), Set.of()).contains(id);
+        return observation.uncertain() || observation.pending().getOrDefault(host.dimension().location(), Set.of()).contains(id);
     }
 
     public static boolean splitDisconnected(SubLevelRuntime runtime, SubLevelId id) {
@@ -114,7 +115,7 @@ public final class SubLevelFractures {
         images.set(0, new StructureTransactionJournal.Cell(images.getFirst().position(), metadata));
         if (!runtime.flushPlotChunks(id)) return false;
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
-                runtime.host().dimension().identifier(), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
+                runtime.host().dimension().location(), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 id.value(), envelope(images), null);
         var journal = journal(runtime.host().getServer());
         try {
@@ -152,7 +153,7 @@ public final class SubLevelFractures {
         var snapshot = observed.snapshot();
         if (observed.uncertain()) return;
         for (var record : snapshot.records()) {
-            if (!record.hostDimension().equals(runtime.host().dimension().identifier())) continue;
+            if (!record.hostDimension().equals(runtime.host().dimension().location())) continue;
             try {
                 if (!BACKEND.equals(record.backend())) throw new IllegalStateException("Unexpected fracture journal backend");
                 if (record.stage() == StructureTransactionJournal.Stage.PUBLISHED) {
@@ -269,7 +270,7 @@ public final class SubLevelFractures {
     private static Map<SubLevelId, List<StructureTransactionJournal.Cell>> groups(StructureTransactionJournal.Record record) {
         var result = new LinkedHashMap<SubLevelId, List<StructureTransactionJournal.Cell>>();
         for (var cell : cells(record)) {
-            var child = new SubLevelId(UUID.fromString(cell.payload().getString("child").orElseThrow()));
+            var child = new SubLevelId(UUID.fromString(TagValues.getString(cell.payload(), "child").orElseThrow()));
             if (child.value().equals(record.targetStructure())) throw new IllegalStateException("Fragment cannot replace its source identity");
             result.computeIfAbsent(child, ignored -> new ArrayList<>()).add(cell);
         }
@@ -297,16 +298,16 @@ public final class SubLevelFractures {
     static List<StructureTransactionJournal.Cell> cells(StructureTransactionJournal.Record record) {
         if (record.cells().size() != 1) throw new IllegalStateException("Invalid fracture image envelope");
         var payload = record.cells().getFirst().payload();
-        int format = payload.getInt("format").orElse(1);
+        int format = TagValues.getInt(payload, "format").orElse(1);
         if (format == 2) return paletteCells(payload);
         if (format != 1) throw new IllegalStateException("Unknown fracture image format");
-        var images = payload.getList("images").orElseThrow();
+        var images = TagValues.getList(payload, "images").orElseThrow();
         if (images.isEmpty() || images.size() > SubLevelConnectedComponents.MAX_CELLS) throw new IllegalStateException("Invalid fracture image count");
         var result = new ArrayList<StructureTransactionJournal.Cell>(images.size());
         var positions = new HashSet<BlockPos>();
         for (var image : images) {
             if (!(image instanceof CompoundTag tag)) throw new IllegalStateException("Invalid fracture image");
-            var position = new BlockPos(tag.getInt("cellX").orElseThrow(), tag.getInt("cellY").orElseThrow(), tag.getInt("cellZ").orElseThrow());
+            var position = new BlockPos(TagValues.getInt(tag, "cellX").orElseThrow(), TagValues.getInt(tag, "cellY").orElseThrow(), TagValues.getInt(tag, "cellZ").orElseThrow());
             if (!positions.add(position)) throw new IllegalStateException("Duplicate fracture cell ownership");
             result.add(new StructureTransactionJournal.Cell(position, tag));
         }
@@ -321,7 +322,7 @@ public final class SubLevelFractures {
         var x = xs.getAsIntArray(); var y = ys.getAsIntArray(); var z = zs.getAsIntArray(); var indices = ids.getAsIntArray();
         if (x.length < 1 || x.length > SubLevelConnectedComponents.MAX_CELLS || x.length != y.length
                 || x.length != z.length || x.length != indices.length) throw new IllegalStateException("Invalid fracture coordinate count");
-        var palette = payload.getList("palette").orElseThrow();
+        var palette = TagValues.getList(payload, "palette").orElseThrow();
         if (palette.isEmpty() || palette.size() > x.length) throw new IllegalStateException("Invalid fracture palette");
         var result = new ArrayList<StructureTransactionJournal.Cell>(x.length);
         var positions = new HashSet<BlockPos>();
@@ -345,7 +346,7 @@ public final class SubLevelFractures {
         return StructureCellPayload.decode(runtime.storage().level(), cell.payload());
     }
     private static StructureRef reference(SubLevelRuntime runtime, SubLevelId id) {
-        return new StructureRef(id.value(), runtime.host().dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
+        return new StructureRef(id.value(), runtime.host().dimension().location(), SubLevelStructureRefs.BACKEND, 0);
     }
     private static Vec3 vector(PhysicsVector vector) { return new Vec3(vector.x(), vector.y(), vector.z()); }
     private static PhysicsVector physics(Vec3 vector) { return new PhysicsVector(vector.x, vector.y, vector.z); }
@@ -353,7 +354,7 @@ public final class SubLevelFractures {
         tag.putDouble(key + "X", vector.x); tag.putDouble(key + "Y", vector.y); tag.putDouble(key + "Z", vector.z);
     }
     private static Vec3 getVector(CompoundTag tag, String key) {
-        return new Vec3(tag.getDouble(key + "X").orElseThrow(), tag.getDouble(key + "Y").orElseThrow(), tag.getDouble(key + "Z").orElseThrow());
+        return new Vec3(TagValues.getDouble(tag, key + "X").orElseThrow(), TagValues.getDouble(tag, key + "Y").orElseThrow(), TagValues.getDouble(tag, key + "Z").orElseThrow());
     }
     private static void fault(String stage) {
         if (!injected && Boolean.getBoolean("academy.structureFractureSmoke")
@@ -368,7 +369,7 @@ public final class SubLevelFractures {
         var cached = OBSERVATIONS.get(server);
         if (cached == null || tick < cached.tick() || tick - cached.tick() >= 20) {
             var snapshot = journal(server).readSnapshot();
-            var pending = new LinkedHashMap<Identifier, Set<SubLevelId>>();
+            var pending = new LinkedHashMap<ResourceLocation, Set<SubLevelId>>();
             boolean uncertain = !snapshot.readable() || !snapshot.corruptFiles().isEmpty();
             try {
                 for (var record : snapshot.records()) {

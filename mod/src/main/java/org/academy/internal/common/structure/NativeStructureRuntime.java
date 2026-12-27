@@ -1,20 +1,20 @@
 package org.academy.internal.common.structure;
 
+import org.academy.api.common.util.BlockUpdateFlags;
+import org.academy.api.common.data.TagWriter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,9 +41,9 @@ import java.util.function.Supplier;
 
 @EventBusSubscriber
 public final class NativeStructureRuntime implements StructureBackend {
-    public static final Identifier ID = AcademyCraft.academy("native_level");
+    public static final ResourceLocation ID = AcademyCraft.academy("native_level");
     private static final int WRITE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
+            | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE | BlockUpdateFlags.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
             | Block.UPDATE_SUPPRESS_DROPS;
 
     private static final int MAX_BLOCK_ENTITY_BYTES = 262_144;
@@ -107,7 +107,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     @Override
-    public Identifier id() {
+    public ResourceLocation id() {
         return ID;
     }
 
@@ -144,7 +144,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             var level = server.getLevel(NativeStructureDimensions.slotKey(slot));
             if (level == null || NativeStructureStorageErrors.failed(level) || !emptyContainer(level)
                     || NativeStructureStorageErrors.failed(level)) continue;
-            var reference = new StructureRef(UUID.randomUUID(), hostLevel.dimension().identifier(), ID, 0);
+            var reference = new StructureRef(UUID.randomUUID(), hostLevel.dimension().location(), ID, 0);
             var entry = new Entry(reference, slot, pose, true, false);
             try {
 
@@ -208,7 +208,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             for (var chunk : CHUNKS) {
                 NativeStructureTickets.acquire(level, chunk);
                 handle.tickets.add(chunk);
-                level.getChunk(chunk.x(), chunk.z());
+                level.getChunk(chunk.x, chunk.z);
             }
             return Optional.of(handle);
         } catch (RuntimeException failure) {
@@ -274,8 +274,8 @@ public final class NativeStructureRuntime implements StructureBackend {
         if (level == null || NativeStructureStorageErrors.failed(level)) return false;
         try {
             if (!emptyContainer(level)) return false;
-            var area = new BoundingBox(-32, level.getMinY(), -32,
-                    31, level.getMaxY(), 31);
+            var area = new BoundingBox(-32, level.getMinBuildHeight(), -32,
+                    31, (level.getMaxBuildHeight() - 1), 31);
             level.getBlockTicks().clearArea(area);
             level.getFluidTicks().clearArea(area);
             level.save(null, true, false);
@@ -433,7 +433,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             throw new IllegalArgumentException("Physics requires a live non-storage host");
         }
         return manifest.entries().stream().filter(entry -> entry.physicsAttachment() != null
-                && entry.reference().dimension().equals(host.dimension().identifier())).toList();
+                && entry.reference().dimension().equals(host.dimension().location())).toList();
     }
 
     public List<Entry> savedPhysicsEntries(ServerLevel host, UUID regionId) {
@@ -586,7 +586,7 @@ public final class NativeStructureRuntime implements StructureBackend {
         for (var handle : loaded.values()) {
             handle.refresh();
             if (handle.state == StructureLifecycle.ACTIVE
-                    && handle.reference.dimension().equals(host.dimension().identifier())) result.add(handle);
+                    && handle.reference.dimension().equals(host.dimension().location())) result.add(handle);
         }
         return List.copyOf(result);
     }
@@ -688,7 +688,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     private static boolean emptyContainer(ServerLevel level) {
         if (level.getAllEntities().iterator().hasNext()) return false;
         for (var position : CHUNKS) {
-            var chunk = level.getChunk(position.x(), position.z());
+            var chunk = level.getChunk(position.x, position.z);
             if (!chunk.getBlockEntities().isEmpty()) return false;
             for (var section : chunk.getSections()) if (!section.hasOnlyAir()) return false;
         }
@@ -815,7 +815,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             if (state != StructureLifecycle.LOADING) return;
             if (tickets.size() != CHUNKS.size()) return;
             for (var chunk : CHUNKS) {
-                if (!level.isPositionTickingWithEntitiesLoaded(chunk.pack())) return;
+                if (!level.isPositionTickingWithEntitiesLoaded(chunk.toLong())) return;
             }
             if (freshAllocation && !emptyContainer(level)) {
                 quarantine(new BlockStructureTransferState(false),
@@ -944,9 +944,9 @@ public final class NativeStructureRuntime implements StructureBackend {
             dirty = true;
 
             try {
-                var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+                var output = new TagWriter(level.registryAccess());
                 transfer.save(output);
-                pendingRecovery.put(slot, output.buildResult());
+                pendingRecovery.put(slot, output.tag());
                 flushRecovery();
             } catch (IOException | RuntimeException | AssertionError | LinkageError saveFailure) { failure.addSuppressed(saveFailure); }
             try { manifest.persist(); }
@@ -998,11 +998,11 @@ public final class NativeStructureRuntime implements StructureBackend {
                 if (alreadyOpenOrUnavailable.getMessage() != null
                         && alreadyOpenOrUnavailable.getMessage().contains("already open")) continue;
                 AcademyCraft.LOGGER.warn("Could not resume saved physics region {} in {}",
-                        saved.id(), host.dimension().identifier(), alreadyOpenOrUnavailable);
+                        saved.id(), host.dimension().location(), alreadyOpenOrUnavailable);
             }
         }
         if (resumed > 0) AcademyCraft.LOGGER.info("Resumed {} saved physics region(s) in {}", resumed,
-                host.dimension().identifier());
+                host.dimension().location());
         return resumed;
     }
 
@@ -1026,7 +1026,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             pendingPhysicsRecovery.remove(id);
             if (result.status() == NativeStructurePhysics.RecoveryStatus.RECOVERED) {
                 AcademyCraft.LOGGER.info("Recovered failed physics region {} in {} with zero velocity",
-                        id, pending.host().dimension().identifier());
+                        id, pending.host().dimension().location());
             } else {
                 AcademyCraft.LOGGER.warn("Failed physics region {} retained after startup recovery: {} ({})",
                         id, result.status(), result.diagnostic());
@@ -1114,7 +1114,7 @@ public final class NativeStructureRuntime implements StructureBackend {
         if (velocity.y < 0.0) entity.setDeltaMovement(velocity.x, 0.0, velocity.z);
         entity.setOnGroundWithMovement(true, carriedMovement);
         entity.resetFallDistance();
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
     }
 
     private void persistIndex() {

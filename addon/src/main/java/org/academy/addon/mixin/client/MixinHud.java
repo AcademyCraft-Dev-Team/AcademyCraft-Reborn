@@ -1,8 +1,9 @@
 package org.academy.addon.mixin.client;
 
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import org.academy.addon.client.mentalout.ControlledPlayerHudRenderer;
 import org.academy.addon.client.mentalout.MentalIntrusionClientState;
@@ -13,63 +14,24 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Hud.class)
+@Mixin(Gui.class)
 public abstract class MixinHud {
-    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void academyAddon$extractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()
-                || PlayerControlClientState.isSubject()) ci.cancel();
-    }
-
-    @Inject(method = "extractHotbar", at = @At("HEAD"), cancellable = true)
-    private void academyAddon$replaceControlledHotbar(
-            GuiGraphicsExtractor graphics,
+    @Inject(method = "render", at = @At("TAIL"))
+    private void academyAddon$renderMentalPerceptionOverlay(
+            GuiGraphics graphics,
             DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
-        if (PlayerControlClientState.isController()
-                && PlayerControlClientState.targetViewState() != null) ci.cancel();
-    }
-
-    @Inject(method = {
-            "extractContextualInfoBarBackground",
-            "extractExperienceLevel",
-            "extractContextualInfoBar",
-            "maybeExtractSelectedItemName"
-    }, at = @At("HEAD"), cancellable = true)
-    private void academyAddon$replaceControlledStatus(
-            GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
-            CallbackInfo ci
-    ) {
-        if (PlayerControlClientState.isController()
-                && PlayerControlClientState.targetViewState() != null) ci.cancel();
-    }
-
-    @Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
-    private void academyAddon$replaceControlledPlayerHealth(
-            GuiGraphicsExtractor graphics,
-            CallbackInfo ci
-    ) {
-        if (PlayerControlClientState.isController()
-                && PlayerControlClientState.targetViewState() != null) ci.cancel();
-    }
-
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void academyAddon$extractMentalPerceptionOverlay(
-            GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
-            CallbackInfo ci
-    ) {
+        if (Minecraft.getInstance().options.hideGui) return;
         if (PlayerControlClientState.isController()) {
-            ControlledPlayerHudRenderer.extract(graphics, deltaTracker);
+            ControlledPlayerHudRenderer.render(graphics, deltaTracker);
         }
         if (!MentalIntrusionClientState.isActive() && !MentalIntrusionClientState.hasFilters()
                 && !PlayerControlClientState.isActive()
                 && !MentalResistanceClientState.isActive()) return;
         var width = graphics.guiWidth();
         var height = graphics.guiHeight();
-        var pulse = (int) (32 + (Mth.sin(System.nanoTime() * 0.000000003) + 1.0) * 20);
+        var pulse = (int) (32 + (Math.sin(System.nanoTime() * 0.000000003) + 1.0) * 20);
         var color = (pulse << 24) | (MentalIntrusionClientState.hasFilters() ? 0xFF9A1F : 0xFFE066);
         var accent = (Math.min(255, pulse + 34) << 24) | 0xFFF2A6;
         graphics.fill(0, 0, width, 3, color);

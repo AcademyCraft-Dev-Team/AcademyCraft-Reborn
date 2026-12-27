@@ -1,15 +1,25 @@
 package org.academy.addon.common.world.item.crafting;
 
-import org.academy.addon.registry.AddonRecipeSerializers;
-
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonRecipeSerializers;
 
 public final class DarkmatterDuplicationRecipe extends CustomRecipe {
+    public DarkmatterDuplicationRecipe() {
+        super(CraftingBookCategory.MISC);
+    }
+
+    @Override
+    public boolean canCraftInDimensions(int width, int height) {
+        return width * height >= 2;
+    }
+
     @Override
     public boolean matches(CraftingInput input, Level level) {
         var darkmatterFound = false;
@@ -31,7 +41,7 @@ public final class DarkmatterDuplicationRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input) {
+    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         for (var slot = 0; slot < input.size(); slot++) {
             var stack = input.getItem(slot);
             if (DarkmatterItemUtil.isDuplicableMaterial(stack)) {

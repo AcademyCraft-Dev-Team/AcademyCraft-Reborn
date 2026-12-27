@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.common.ability.program.PrecisionPerformanceGraphs;
@@ -29,8 +29,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramCompilationCacheTest {
-    private static final Identifier CATEGORY = Identifier.parse("academy:accelerator");
-    private static final Identifier CUSTOM = Identifier.parse("test:custom_control");
+    private static final ResourceLocation CATEGORY = ResourceLocation.parse("academy:accelerator");
+    private static final ResourceLocation CUSTOM = ResourceLocation.parse("test:custom_control");
     private static final AbilityProgramDefinition DEFINITION = AbilityProgramDefinitions.require(CATEGORY);
 
     @AfterEach
@@ -83,7 +83,7 @@ class ProgramCompilationCacheTest {
         assertFalse(DEFINITION.compile(new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION + 1,
                 original.id(), original.name(), CATEGORY, original.graph(), original.editorLayout()), capabilities).valid());
         assertFalse(DEFINITION.compile(new AbilityProgram(original.schemaVersion(), original.id(), original.name(),
-                Identifier.parse("academy:teleport"), original.graph(), original.editorLayout()), capabilities).valid());
+                ResourceLocation.parse("academy:teleport"), original.graph(), original.editorLayout()), capabilities).valid());
         var invalidNodes = new ArrayList<>(original.graph().nodes());
         var node = invalidNodes.getLast();
         invalidNodes.set(invalidNodes.size() - 1, new ProgramGraph.Node(node.id(), node.type(),
@@ -154,7 +154,7 @@ class ProgramCompilationCacheTest {
         var type = new MutableType();
         var configuration = new JsonObject(); configuration.addProperty("value", "original");
         var graph = graph(CUSTOM, configuration);
-        var types = Map.<Identifier, ProgramNodeType<?>>of(
+        var types = Map.<ResourceLocation, ProgramNodeType<?>>of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), DEFINITION.categoryNodeTypes().get(BaseAbilityProgramDefinition.entryId(CATEGORY)),
                 CUSTOM, type);
         var context = new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT);
@@ -172,7 +172,7 @@ class ProgramCompilationCacheTest {
         assertEquals(0, cache.stats().entries());
 
         var extension = new ExtensionType();
-        var extensionTypes = Map.<Identifier, ProgramNodeType<?>>of(
+        var extensionTypes = Map.<ResourceLocation, ProgramNodeType<?>>of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), types.get(BaseAbilityProgramDefinition.entryId(CATEGORY)), CUSTOM, extension);
         var extensionLookup = ProgramNodeLookup.firstOf(extensionTypes::get, CommonProgramNodeCatalog.INSTANCE);
         var extensionConfiguration = new JsonObject(); extensionConfiguration.addProperty("value", 1);
@@ -242,7 +242,7 @@ class ProgramCompilationCacheTest {
         var configuration = new JsonObject(); configuration.addProperty("value", 1);
         configuration.addProperty("unused", "x".repeat(8192));
         assertTrue(compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, configuration), Set.of(), calls).valid());
-        var longCapability = Identifier.parse("test:" + "a".repeat(4096));
+        var longCapability = ResourceLocation.parse("test:" + "a".repeat(4096));
         assertTrue(compile(cache, integerGraph(1), Set.of(longCapability), calls).valid());
         assertEquals(0, cache.stats().entries());
         assertEquals(0, cache.stats().weight());
@@ -277,7 +277,7 @@ class ProgramCompilationCacheTest {
         var customFirst = custom.compile(integerGraph(1), Set.of());
         assertTrue(customFirst.valid());
         assertNotSame(customFirst, custom.compile(integerGraph(1), Set.of()), "Custom definitions always bypass");
-        var limited = new AbilityProgramDefinition(CATEGORY, custom.categoryNodeTypes(), _ -> null,
+        var limited = new AbilityProgramDefinition(CATEGORY, custom.categoryNodeTypes(), unused -> null,
                 custom.editorCatalog(), new ProgramLimits(1, 1));
         var rejectedByLimit = limited.compile(graph.graph(), capabilities);
         assertFalse(rejectedByLimit.valid());
@@ -304,7 +304,7 @@ class ProgramCompilationCacheTest {
     }
 
     private static ProgramCompileResult compile(ProgramCompilationCache cache, ProgramGraph graph,
-                                                Set<Identifier> capabilities, AtomicInteger calls) {
+                                                Set<ResourceLocation> capabilities, AtomicInteger calls) {
         var context = new ProgramCompileContext(CATEGORY, capabilities, ProgramLimits.DEFAULT);
         return cache.compile(graph, context, DEFINITION.categoryNodeTypes(), () -> {
             calls.incrementAndGet();
@@ -317,7 +317,7 @@ class ProgramCompilationCacheTest {
         return graph(CommonProgramNodeIds.INTEGER_CONSTANT, configuration);
     }
 
-    private static ProgramGraph graph(Identifier type, JsonObject configuration) {
+    private static ProgramGraph graph(ResourceLocation type, JsonObject configuration) {
         var entry = BaseAbilityProgramDefinition.entryId(CATEGORY);
         var known = DEFINITION.nodeLookup().find(type);
         boolean flow = known == null || known.role().requiresFlow();
@@ -362,7 +362,7 @@ class ProgramCompilationCacheTest {
         @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
         @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(CATEGORY); }
         @Override public ProgramNodeExecution<CommonProgramNodeCatalog.IntegerConfiguration> execution() {
-            return (_, _, _) -> ProgramNodeStep.data(Map.of());
+            return (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of());
         }
         @Override public ProgramNodeEditorMetadata editorMetadata() {
             var value = new JsonObject(); value.addProperty("value", 1);

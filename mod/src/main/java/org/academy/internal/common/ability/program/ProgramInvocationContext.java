@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
@@ -36,8 +36,8 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
     private @Nullable UUID attentionTarget;
     private @Nullable CasterSight casterSight;
     private @Nullable Consumer<ProgramVmResult> runCompletionListener;
-    @Nullable Identifier observationDimension;
-    @Nullable Identifier observationCategory;
+    @Nullable ResourceLocation observationDimension;
+    @Nullable ResourceLocation observationCategory;
     long observationBookRevision = -1;
     ProgramRunObservations.@Nullable Binding observation;
 
@@ -47,7 +47,7 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
             return new CasterSight(new ProgramWorldPosition(
-                    player.level().dimension().identifier(), eye.x, eye.y, eye.z),
+                    player.serverLevel().dimension().location(), eye.x, eye.y, eye.z),
                     new ProgramDirection(look.x, look.y, look.z));
         }
     }
@@ -161,8 +161,8 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
         return errorsSilenced;
     }
 
-    void bindPackages(Identifier category, Map<String, ProgramPackage> library,
-                      Set<Identifier> capabilities) {
+    void bindPackages(ResourceLocation category, Map<String, ProgramPackage> library,
+                      Set<ResourceLocation> capabilities) {
         if (!library.isEmpty()) packages = new PackageLibrary(category, library, capabilities);
     }
 
@@ -202,8 +202,8 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
         return loopStopRequested;
     }
 
-    record PackageLibrary(Identifier category, Map<String, ProgramPackage> entries,
-                          Set<Identifier> capabilities) {
+    record PackageLibrary(ResourceLocation category, Map<String, ProgramPackage> entries,
+                          Set<ResourceLocation> capabilities) {
         PackageLibrary {
             entries = Map.copyOf(entries);
             capabilities = Set.copyOf(capabilities);

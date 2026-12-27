@@ -1,14 +1,15 @@
 package org.academy.internal.client.model;
 
-import net.minecraft.client.animation.KeyframeAnimation;
-import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.RenderType;
+import org.academy.api.client.render.state.KeyframeAnimation;
+import org.academy.api.client.render.state.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import org.academy.internal.client.definitions.AbilityDeveloperAnimation;
 import org.academy.internal.client.renderer.blockentity.state.AbilityDeveloperRenderState;
 
@@ -24,11 +25,11 @@ public class AbilityDeveloperModel extends Model<AbilityDeveloperRenderState> {
     private final KeyframeAnimation lyingDown;
 
     public AbilityDeveloperModel(ModelPart root) {
-        super(root, RenderTypes::entityTranslucent);
-        opening = AbilityDeveloperAnimation.OPENING.bake(root);
-        closing = AbilityDeveloperAnimation.CLOSING.bake(root);
-        standing = AbilityDeveloperAnimation.STANDING.bake(root);
-        lyingDown = AbilityDeveloperAnimation.LYING_DOWN.bake(root);
+        super(root, RenderType::entityTranslucent);
+        opening = bake(AbilityDeveloperAnimation.OPENING);
+        closing = bake(AbilityDeveloperAnimation.CLOSING);
+        standing = bake(AbilityDeveloperAnimation.STANDING);
+        lyingDown = bake(AbilityDeveloperAnimation.LYING_DOWN);
     }
 
     public static LayerDefinition createBodyLayer() {

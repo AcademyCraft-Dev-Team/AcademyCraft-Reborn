@@ -84,7 +84,7 @@ public final class DarkmatterEntanglement {
         var id = block.ensureEndpoint();
         if (owner == null || id == null) return;
         var data = DarkmatterEntanglementData.get(level.getServer());
-        var address = new DarkmatterEntanglementData.Location(level.dimension().identifier(), block.getBlockPos());
+        var address = new DarkmatterEntanglementData.Location(level.dimension().location(), block.getBlockPos());
         if (data.connected(owner, id)) data.move(owner, id, address);
         if (block.profile().behavior().effect() != DarkmatterBlockBehavior.Effect.FRACTAL) return;
         if (!data.connected(owner, id)) data.connect(owner, id, data.frequency(owner), address);
@@ -96,7 +96,7 @@ public final class DarkmatterEntanglement {
         var id = block.ensureEndpoint();
         if (owner == null || id == null || block.profile().behavior().effect() != DarkmatterBlockBehavior.Effect.FRACTAL) return;
         var data = DarkmatterEntanglementData.get(level.getServer());
-        var address = new DarkmatterEntanglementData.Location(level.dimension().identifier(), block.getBlockPos());
+        var address = new DarkmatterEntanglementData.Location(level.dimension().location(), block.getBlockPos());
         if (data.connected(owner, id)) data.move(owner, id, address);
         else data.connect(owner, id, data.frequency(owner), address);
     }
@@ -164,7 +164,7 @@ public final class DarkmatterEntanglement {
 
     private static DarkmatterEntanglementData.@Nullable Location location(ServerPlayer owner, Object target) {
         if (target instanceof BlockPos pos) {
-            return new DarkmatterEntanglementData.Location(owner.level().dimension().identifier(), pos);
+            return new DarkmatterEntanglementData.Location(owner.level().dimension().location(), pos);
         }
         if (target instanceof ProgramBlockPosition location) {
             return new DarkmatterEntanglementData.Location(location.dimension(),

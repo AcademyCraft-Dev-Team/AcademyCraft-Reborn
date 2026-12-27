@@ -1,6 +1,6 @@
 package org.academy.addon.common.darkmatter;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public record DarkmatterCreatureModuleType(
-        Identifier id,
+        ResourceLocation id,
         int budgetCost,
         @Nullable ModuleHandler handler
 ) {
@@ -28,7 +28,7 @@ public record DarkmatterCreatureModuleType(
 
     @FunctionalInterface
     public interface ModuleHandler {
-        ModuleHandler NONE = (_, _, _) -> {
+        ModuleHandler NONE = (unused, unused2, unused3) -> {
         };
 
         void tick(Mob creature,

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -159,7 +160,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
     }
 
     public static int getConfiguredAttackDelayTicks(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         var settings = server.getAcademyCraftServer().getAbilityConfig()
                 .skillSettings(SkillNames.SINGLE_HIGH_SPEED_ELECTRON_BEAM);
         var configuredDelay = settings == null ? null : settings.floatMap.get(CONFIG_ATTACK_DELAY_TICKS);
@@ -176,7 +177,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_SHOOT, skillKeyConfig.getKeyBinding(
                 Client.KEY_NAME_SHOOT,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.handleKey());
     }
 
@@ -231,8 +232,8 @@ public final class SingleHighSpeedElectronBeam extends Skill {
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
-            return Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get().executeActive(player, (context, _) -> {
-                var level = player.level();
+            return Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get().executeActive(player, (context, unused) -> {
+                var level = player.serverLevel();
                 var beam = new HighSpeedElectronBeam(EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
                 var viewOrigin = player.getEyePosition();
                 var eyePos = viewOrigin.add(0, -0.5, 0);
@@ -295,7 +296,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
         }
 
         private static Vec3 findAimPoint(ServerPlayer player, float range) {
-            var level = player.level();
+            var level = player.serverLevel();
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
             if (!isFiniteDirection(look)) return eye;

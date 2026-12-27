@@ -1,7 +1,7 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
@@ -33,7 +33,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     public Sweep scan(ServerLevel host, StructureRef reference, StructurePose previousPose,
                       StructurePose currentPose, List<AABB> localCollisionBoxes, Limits limits) {
         requireHost(host);
-        requireReference(host.dimension().identifier(), reference);
+        requireReference(host.dimension().location(), reference);
         var checked = requireLimits(limits);
         if (localCollisionBoxes == null || localCollisionBoxes.isEmpty() || previousPose == null
                 || currentPose == null || previousPose.equals(currentPose)) {
@@ -47,8 +47,8 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         double maxX = Math.min(swept.maxX, border.getMaxX());
         double minZ = Math.max(swept.minZ, border.getMinZ());
         double maxZ = Math.min(swept.maxZ, border.getMaxZ());
-        double minY = Math.max(swept.minY, host.getMinY());
-        double maxY = Math.min(swept.maxY, host.getMaxY());
+        double minY = Math.max(swept.minY, host.getMinBuildHeight());
+        double maxY = Math.min(swept.maxY, (host.getMaxBuildHeight() - 1));
         if (!(minX <= maxX && minY <= maxY && minZ <= maxZ)) {
             return new Sweep(reference, reference.generation(), host.getGameTime(),
                     previousPose, currentPose, List.of(), true);
@@ -100,7 +100,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         var checked = requireLimits(limits);
         var permitted = new ArrayList<Candidate>();
         if (sweep == null || actor == null || !SubLevelTerrainBreaker.actorAllowed(host, actor)
-                || !host.dimension().identifier().equals(sweep.reference().dimension())) {
+                || !host.dimension().location().equals(sweep.reference().dimension())) {
             return new BreakPlan(sweep, actor == null ? null : actor.getUUID(), List.of(), dropItems);
         }
         for (var candidate : sweep.candidates()) {
@@ -121,7 +121,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         var checked = requireLimits(limits);
         if (plan == null || actor == null || plan.sweep() == null
                 || !actor.getUUID().equals(plan.actorId())
-                || !host.dimension().identifier().equals(plan.sweep().reference().dimension())
+                || !host.dimension().location().equals(plan.sweep().reference().dimension())
                 || !SubLevelTerrainBreaker.actorAllowed(host, actor)) {
             return new BreakResult(List.of(), List.of(), false);
         }
@@ -162,7 +162,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 continue;
             }
             if (player != null) {
-                var event = new BreakBlockEvent(host, position, state, player);
+                var event = new BreakEvent(host, position, state, player);
                 NeoForge.EVENT_BUS.post(event);
                 if (event.isCanceled()) {
                     rejected.add(position);
@@ -199,7 +199,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     private static boolean mayBreak(ServerLevel host, Entity actor, BlockPos position) {
         if (!SubLevelTerrainBreaker.actorAllowed(host, actor) || !host.isInWorldBounds(position)
                 || !host.getWorldBorder().isWithinBounds(position) || !actor.mayInteract(host, position)
-                || !host.mayInteract(actor, position)) return false;
+                || (actor instanceof Player actingPlayer && !host.mayInteract(actingPlayer, position))) return false;
         return !(actor instanceof ServerPlayer player)
                 || !player.isSpectator() && player.getAbilities().mayBuild;
     }
@@ -211,10 +211,6 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 || state.getBlock() instanceof SaplingBlock
                 || state.is(Blocks.SHORT_GRASS)
                 || state.is(Blocks.TALL_GRASS)
-                || state.is(Blocks.SHORT_DRY_GRASS)
-                || state.is(Blocks.TALL_DRY_GRASS)
-                || state.is(Blocks.BUSH)
-                || state.is(Blocks.LEAF_LITTER)
                 || state.is(Blocks.BROWN_MUSHROOM)
                 || state.is(Blocks.RED_MUSHROOM)
                 || state.is(Blocks.HANGING_ROOTS)
@@ -287,7 +283,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         return limits;
     }
 
-    static void requireReference(Identifier dimension, StructureRef reference) {
+    static void requireReference(ResourceLocation dimension, StructureRef reference) {
 
         if (reference == null || !reference.dimension().equals(dimension)) {
             throw new IllegalArgumentException("Terrain sweep requires a structure reference in this host");

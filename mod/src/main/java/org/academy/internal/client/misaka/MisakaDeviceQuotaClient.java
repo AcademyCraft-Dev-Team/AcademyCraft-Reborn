@@ -1,6 +1,6 @@
 package org.academy.internal.client.misaka;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket;
 import org.jspecify.annotations.Nullable;
 
@@ -11,7 +11,7 @@ import java.util.Map;
 public final class MisakaDeviceQuotaClient {
     private static float playerBudgetMskPerSec;
     private static int remainingPercentSlots = 100;
-    private static Map<Identifier, MisakaDeviceQuotaSyncPacket.DeviceQuotaRow> rows = Map.of();
+    private static Map<ResourceLocation, MisakaDeviceQuotaSyncPacket.DeviceQuotaRow> rows = Map.of();
 
     private MisakaDeviceQuotaClient() {
     }
@@ -22,7 +22,7 @@ public final class MisakaDeviceQuotaClient {
         }
         playerBudgetMskPerSec = packet.playerBudgetMskPerSec();
         remainingPercentSlots = packet.remainingPercentSlots();
-        var next = new HashMap<Identifier, MisakaDeviceQuotaSyncPacket.DeviceQuotaRow>();
+        var next = new HashMap<ResourceLocation, MisakaDeviceQuotaSyncPacket.DeviceQuotaRow>();
         for (var row : packet.rows()) {
             next.put(row.id(), row);
         }
@@ -37,7 +37,7 @@ public final class MisakaDeviceQuotaClient {
         return remainingPercentSlots;
     }
 
-    public static MisakaDeviceQuotaSyncPacket.@Nullable DeviceQuotaRow row(Identifier id) {
+    public static MisakaDeviceQuotaSyncPacket.@Nullable DeviceQuotaRow row(ResourceLocation id) {
         return id == null ? null : rows.get(id);
     }
 

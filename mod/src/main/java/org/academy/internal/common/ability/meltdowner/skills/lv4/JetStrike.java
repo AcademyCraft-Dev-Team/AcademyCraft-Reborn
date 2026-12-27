@@ -102,7 +102,7 @@ public final class JetStrike extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_USE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, 0)
-        ), _ -> Client.onUse());
+        ), unused -> Client.onUse());
     }
 
     @Override
@@ -162,11 +162,11 @@ public final class JetStrike extends Skill {
             var base = player.position().add(direction.scale(milestone >= 2 ? 10.0 : DISTANCE));
             var safe = findSafe(player, base);
             var delta = safe == null ? Vec3.ZERO : safe.subtract(player.position());
-            skill.executeActive(player, (context, _) -> dash(player, delta, context.milestone()));
+            skill.executeActive(player, (context, unused) -> dash(player, delta, context.milestone()));
         }
 
         private static void dash(ServerPlayer player, Vec3 delta, int milestone) {
-            var level = player.level();
+            var level = player.serverLevel();
             var velocity = calculateDashVelocity(delta);
             if (delta.lengthSqr() > 1.0e-8) {
                 player.resetFallDistance();
@@ -195,7 +195,7 @@ public final class JetStrike extends Skill {
                     target -> target.isAlive()
                             && MeltdownerTargeting.canAffectNegatively(player, target)
             );
-            for (var target : targets) target.hurtServer(level, source, damage);
+            for (var target : targets) target.hurt(source, damage);
             if (delta.lengthSqr() > 1.0e-8) {
                 AbilitySystemServer.registerContext(new TrailContext(player, milestone, damage));
             }
@@ -208,7 +208,7 @@ public final class JetStrike extends Skill {
                 int milestone,
                 AbilitySystemServer system
         ) {
-            var level = player.level();
+            var level = player.serverLevel();
             var beam = new HighSpeedElectronBeam(
                     EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
             beam.configure(
@@ -248,7 +248,7 @@ public final class JetStrike extends Skill {
                             candidate.y - player.getY(),
                             candidate.z - player.getZ()
                     );
-                    if (player.level().noCollision(player, moved)) return candidate;
+                    if (player.serverLevel().noCollision(player, moved)) return candidate;
                 }
             }
             return null;
@@ -264,14 +264,14 @@ public final class JetStrike extends Skill {
 
         private TrailContext(ServerPlayer player, int proficiencyMilestone, float damage) {
             super(player);
-            initialLevel = player.level();
+            initialLevel = player.serverLevel();
             this.proficiencyMilestone = proficiencyMilestone;
             this.damage = damage;
         }
 
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
-            if (player.level() != initialLevel || player.hasDisconnected() || !player.isAlive() || ticks-- <= 0) {
+            if (player.serverLevel() != initialLevel || player.hasDisconnected() || !player.isAlive() || ticks-- <= 0) {
                 unregister();
                 return;
             }
@@ -284,7 +284,7 @@ public final class JetStrike extends Skill {
                                 && MeltdownerTargeting.canAffectNegatively(player, target)
                                 && !hitTargets.contains(target.getUUID()))) {
                     hitTargets.add(target.getUUID());
-                    target.hurtServer(initialLevel, source, damage * 0.4f);
+                    target.hurt(source, damage * 0.4f);
                 }
             }
         }

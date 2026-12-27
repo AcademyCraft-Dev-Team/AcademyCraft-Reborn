@@ -5,7 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -61,16 +61,16 @@ public final class NativeStructureDimensions {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
-                || !isStorageLevel(player.level().dimension())) return;
+                || !isStorageLevel(player.serverLevel().dimension())) return;
 
         try {
-            var overworld = player.level().getServer().overworld();
-            var respawn = overworld.getRespawnData();
-            var position = Vec3.atBottomCenterOf(player.adjustSpawnLocation(overworld, respawn.pos()));
+            var overworld = player.serverLevel().getServer().overworld();
+            var respawn = overworld.getSharedSpawnPos();
+            var position = Vec3.atBottomCenterOf(player.adjustSpawnLocation(overworld, respawn));
 
-            if (player.isRemoved() || !isStorageLevel(player.level().dimension())) return;
-            if (player.teleport(new TeleportTransition(overworld, position, Vec3.ZERO,
-                    respawn.yaw(), respawn.pitch(), TeleportTransition.PLACE_PORTAL_TICKET)) == null) {
+            if (player.isRemoved() || !isStorageLevel(player.serverLevel().dimension())) return;
+            if (player.changeDimension(new DimensionTransition(overworld, position, Vec3.ZERO,
+                    overworld.getSharedSpawnAngle(), 0.0F, DimensionTransition.PLACE_PORTAL_TICKET)) == null) {
                 AcademyCraft.LOGGER.error("Could not recover player {} from a reserved structure dimension",
                         player.getUUID());
             }

@@ -4,7 +4,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
@@ -17,6 +16,7 @@ import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.UUID;
 
 import static org.academy.AcademyServices.COMBAT;
@@ -61,10 +61,10 @@ public final class DarkmatterTargeting {
                 || target.isRemoved() || isNetworkMember(target)
                 || areAllied(attacker, target)) return false;
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
-        var ownerRef = attacker instanceof OwnableEntity owned ? owned.getOwnerReference() : null;
-        var targetRef = target instanceof OwnableEntity owned ? owned.getOwnerReference() : null;
-        if (ownerRef != null && (ownerRef.matches(target)
-                || targetRef != null && ownerRef.getUUID().equals(targetRef.getUUID()))) return false;
+        var ownerRef = attacker instanceof OwnableEntity owned ? owned.getOwnerUUID() : null;
+        var targetRef = target instanceof OwnableEntity owned ? owned.getOwnerUUID() : null;
+        if (ownerRef != null && (ownerRef.equals(target.getUUID())
+                || targetRef != null && ownerRef.equals(targetRef))) return false;
         var owner = friendlyFireOwner(attacker);
         var targetOwner = friendlyFireOwner(target);
         if (areAllied(owner, target) || areAllied(attacker, targetOwner)
@@ -79,9 +79,15 @@ public final class DarkmatterTargeting {
 
     private static @Nullable LivingEntity friendlyFireOwner(LivingEntity entity) {
         if (!(entity instanceof OwnableEntity owned)) return null;
-        var root = owned.getRootOwner();
-
-        return root != null ? root : EntityReference.getLivingEntity(owned.getOwnerReference(), entity.level());
+        var owner = owned.getOwner();
+        if (!(owner instanceof OwnableEntity)) return owner;
+        var seen = new HashSet<LivingEntity>();
+        seen.add(entity);
+        while (owner instanceof OwnableEntity parent) {
+            if (!seen.add(owner)) return owned.getOwner();
+            owner = parent.getOwner();
+        }
+        return owner != null ? owner : owned.getOwner();
     }
 
     public static boolean isEnemyTarget(ServerPlayer owner, LivingEntity target) {
@@ -103,11 +109,11 @@ public final class DarkmatterTargeting {
             DamageSource source,
             float amount
     ) {
-        if (!isDarkmatterDamage(source)) return target.hurtServer(level, source, amount);
+        if (!isDarkmatterDamage(source)) return target.hurt(source, amount);
         if (isNetworkMember(target)) return false;
         if (source instanceof SkillDamageSource equipment && equipment.getSkill() == AddonSkills.DARKMATTER_SHAPING.get()
                 && source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof Player)) {
-            return isAttackableBy(attacker, target) && target.hurtServer(level, source, amount);
+            return isAttackableBy(attacker, target) && target.hurt(source, amount);
         }
         if (!(source instanceof SkillDamageSource skillSource)
                 || !(source.getEntity() instanceof ServerPlayer owner)
@@ -116,13 +122,13 @@ public final class DarkmatterTargeting {
             var previous = PVP_BYPASS.get();
             PVP_BYPASS.set(new PvpBypass(player.getUUID(), owner.getUUID()));
             try {
-                return target.hurtServer(level, skillSource, amount);
+                return target.hurt(skillSource, amount);
             } finally {
                 if (previous == null) PVP_BYPASS.remove();
                 else PVP_BYPASS.set(previous);
             }
         }
-        return target.hurtServer(level, source, amount);
+        return target.hurt(source, amount);
     }
 
     public static boolean shouldBypassPvpCheck(ServerPlayer victim, Player attacker) {

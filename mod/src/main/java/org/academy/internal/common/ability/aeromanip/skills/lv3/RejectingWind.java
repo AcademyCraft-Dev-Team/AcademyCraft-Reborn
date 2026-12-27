@@ -111,7 +111,7 @@ public final class RejectingWind extends Skill {
             AcademyCraftClient.Config.INSTANCE.save();
         }
         InputSystem.addMaintainedKeyBinding(
-                Client.KEY_NAME_CAST, binding, _ -> Client.start(), _ -> Client.stop());
+                Client.KEY_NAME_CAST, binding, unused -> Client.start(), unused -> Client.stop());
     }
 
     @Override
@@ -194,9 +194,9 @@ public final class RejectingWind extends Skill {
             var skill = Skills.REJECTING_WIND.get();
             return skill.executeActiveWithResource(
                     player,
-                    _ -> 25.0f,
-                    _ -> 24.0f,
-                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT));
+                    unused -> 25.0f,
+                    unused -> 24.0f,
+                    (unused, unused2) -> cast(player, skill, AeromanipChargeTier.INSTANT));
         }
 
         private static final class ChargeContext extends AeromanipChargeContext {
@@ -220,15 +220,15 @@ public final class RejectingWind extends Skill {
                 };
                 skill.executeActiveWithResource(
                         player,
-                        _ -> cp,
-                        _ -> air,
-                        (_, _) -> cast(player, skill, tier));
+                        unused -> cp,
+                        unused -> air,
+                        (unused, unused2) -> cast(player, skill, tier));
             }
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
                 (tier == AeromanipChargeTier.FULL ? SkillSounds.REJECTING_WIND_FULL : SkillSounds.REJECTING_WIND_HALF).play(player);
-                AeromanipVfx.burst(player.level(),
+                AeromanipVfx.burst(player.serverLevel(),
                         player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.35 : 0.82);
             }
@@ -241,7 +241,7 @@ public final class RejectingWind extends Skill {
         }
 
         private static void cast(ServerPlayer player, RejectingWind skill, AeromanipChargeTier tier) {
-            if (!(player.level() instanceof ServerLevel level)) return;
+            if (!(player.serverLevel() instanceof ServerLevel level)) return;
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_PALM_PUSH, 11);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = BASE_RADIUS * (milestone >= 1 ? 1.25 : 1.0)
@@ -268,7 +268,7 @@ public final class RejectingWind extends Skill {
             for (var target : targets) {
                 if (handled++ >= cap) break;
                 if (target instanceof LivingEntity living) {
-                    if (!living.hurtServer(level, source, damage)) continue;
+                    if (!living.hurt(source, damage)) continue;
                     skill.onHurt(player, living, damage);
                 }
                 var radial = target.getBoundingBox().getCenter().subtract(center);
@@ -286,7 +286,7 @@ public final class RejectingWind extends Skill {
                 if (target instanceof LivingEntity living) {
                     var slowDuration = Math.max(1, Math.round(
                             (tier == AeromanipChargeTier.INSTANT ? 40 : 60) * durationScale));
-                    living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, slowDuration,
+                    living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slowDuration,
                             tier == AeromanipChargeTier.INSTANT ? 0 : 1));
                     if (tier == AeromanipChargeTier.FULL) {
                         var liftDuration = Math.max(1, Math.round(50 * durationScale));
@@ -329,7 +329,7 @@ public final class RejectingWind extends Skill {
             @SubscribeEvent
             public void onTick(ServerTickEvent.Pre event) {
                 if (ended || ++age >= duration || !target.isAlive()
-                        || target.level() != player.level() || player.hasDisconnected()) {
+                        || target.level() != player.serverLevel() || player.hasDisconnected()) {
                     end();
                     return;
                 }

@@ -1,9 +1,10 @@
 package org.academy.internal.common.structure.upgrade.launch;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.upgrade.StructureLaunches;
 import org.academy.internal.common.structure.DurableFile;
 import org.academy.internal.common.structure.upgrade.lifecycle.StructureProvenanceCodec;
@@ -99,15 +100,15 @@ public final class StructureLaunchLedger {
         return tag;
     }
     private static Entry decode(CompoundTag tag) {
-        if (tag.getInt("version").orElse(-1) != 1) throw new IllegalArgumentException("Unknown launch version");
+        if (TagValues.getInt(tag, "version").orElse(-1) != 1) throw new IllegalArgumentException("Unknown launch version");
         var source = tag.contains("source") ? Optional.of(new StructureLaunches.Source(
-                StructureProvenanceCodec.decodeReference(tag.getCompound("source").orElseThrow()), uuid(tag,"creation"))) : Optional.<StructureLaunches.Source>empty();
+                StructureProvenanceCodec.decodeReference(TagValues.getCompound(tag, "source").orElseThrow()), uuid(tag,"creation"))) : Optional.<StructureLaunches.Source>empty();
         var grant = new StructureLaunches.Grant(uuid(tag,"id"), id(tag,"dimension"), uuid(tag,"actor"), id(tag,"actor_type"),
-                optionalUuid(tag,"owner"), id(tag,"policy"), tag.getInt("policy_version").orElseThrow(),
-                tag.getLong("created").orElseThrow(), tag.getLong("expires").orElseThrow(), source);
-        return new Entry(grant, tag.getBoolean("revoked").orElseThrow(), optionalUuid(tag,"effect"));
+                optionalUuid(tag,"owner"), id(tag,"policy"), TagValues.getInt(tag, "policy_version").orElseThrow(),
+                TagValues.getLong(tag, "created").orElseThrow(), TagValues.getLong(tag, "expires").orElseThrow(), source);
+        return new Entry(grant, TagValues.getBoolean(tag, "revoked").orElseThrow(), optionalUuid(tag,"effect"));
     }
-    private static UUID uuid(CompoundTag tag, String key) { return UUID.fromString(tag.getString(key).orElseThrow()); }
-    private static Identifier id(CompoundTag tag, String key) { return Identifier.parse(tag.getString(key).orElseThrow()); }
+    private static UUID uuid(CompoundTag tag, String key) { return UUID.fromString(TagValues.getString(tag, key).orElseThrow()); }
+    private static ResourceLocation id(CompoundTag tag, String key) { return ResourceLocation.parse(TagValues.getString(tag, key).orElseThrow()); }
     private static Optional<UUID> optionalUuid(CompoundTag tag, String key) { return tag.contains(key) ? Optional.of(uuid(tag,key)) : Optional.empty(); }
 }

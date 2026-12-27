@@ -228,7 +228,7 @@ public final class MisakaSisterRosterSync {
             var server = sister.level().getServer();
             for (ServerPlayer player : ((ServerLevel) sister.level()).getPlayers(
                     player -> player.hasLineOfSight(sister) && sister.distanceToSqr(player) <= 16.0 * 16.0)) {
-                String name = player.getGameProfile().name();
+                String name = player.getGameProfile().getName();
                 if (!record.awakeSpottedNames.add(name)) {
                     continue;
                 }

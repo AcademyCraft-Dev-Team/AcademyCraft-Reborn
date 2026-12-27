@@ -48,7 +48,7 @@ public final class SpaceFoldingTheorem extends Skill {
         var skill = Skills.SPACE_FOLDING_THEOREM.get();
         if (!skill.isEnabled(player) || !skill.hasProficiencyMilestone(player, 3)
                 || !(actualCost > 0.0f) || !Float.isFinite(actualCost)) return;
-        var now = player.level().getGameTime();
+        var now = player.serverLevel().getGameTime();
         if (TimedSkillEffectRuntime.get(player.getUUID(), player.getUUID(), skill,
                 "kill_refund_cooldown", now).isPresent()) return;
         TimedSkillEffectRuntime.put(player, player.getUUID(), skill,

@@ -1,8 +1,8 @@
 package org.academy.api.client.gui.text.record
 
-import com.mojang.blaze3d.systems.RenderSystem.getSamplerCache
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics.getSamplerCache
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.gui.text.model.GlyphKind
 import org.academy.api.client.render.MsdfUniformData
 import org.academy.api.client.render.Render

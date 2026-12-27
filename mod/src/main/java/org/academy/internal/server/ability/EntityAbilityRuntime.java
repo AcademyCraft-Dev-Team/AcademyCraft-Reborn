@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -37,7 +37,7 @@ public final class EntityAbilityRuntime {
     private EntityAbilityRuntime() {}
 
     public static AbilityActorProfile sisterProfile() {
-        return new AbilityActorProfile(Identifier.fromNamespaceAndPath("academy", "misaka_lv2"),
+        return new AbilityActorProfile(ResourceLocation.fromNamespaceAndPath("academy", "misaka_lv2"),
                 Skills.ARC_GENERATE.get().getCategory().getKey(), 2, 100, 1, 1,
                 List.of(Skills.ELECTRICAL_CONTACT.get().getKey(), Skills.ARC_GENERATE.get().getKey(),
                         Skills.THUNDER_LANCE.get().getKey(), Skills.LIGHTNING_NOVA.get().getKey()));
@@ -66,7 +66,7 @@ public final class EntityAbilityRuntime {
             public boolean mayTarget(LivingEntity actor, LivingEntity target) {
                 if (target instanceof MisakaSisterEntity) return false;
                 if (target instanceof Player player) return ((MisakaSisterEntity) actor).rosterRecord().map(record -> {
-                    var relation = FavorService.relation(record, player.getGameProfile().name());
+                    var relation = FavorService.relation(record, player.getGameProfile().getName());
                     return relation == MobRelation.HOSTILE || relation == MobRelation.DEADLY_ENEMY;
                 }).orElse(false);
                 return HostileTargets.isHostile(actor, target);

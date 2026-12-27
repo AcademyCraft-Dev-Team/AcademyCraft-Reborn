@@ -1,10 +1,10 @@
 package org.academy.internal.client.render.erosion;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.ARGB;
+import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.world.level.block.Blocks;
 import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.common.geometry.MaterialGrid.Finish;
@@ -14,8 +14,7 @@ final class ThermalFinish {
 
     static TextureAtlasSprite sprite(Finish finish, BlockAndTintGetter level, BlockPos pos) {
         var state = (finish == Finish.MOLTEN ? Blocks.MAGMA_BLOCK : Blocks.COAL_BLOCK).defaultBlockState();
-        return Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state)
-                .particleMaterial(level, pos, state).sprite();
+        return Minecraft.getInstance().getBlockRenderer().getBlockModel(state).getParticleIcon();
     }
 
     static int emission(Finish finish, float heat) {
@@ -31,8 +30,8 @@ final class ThermalFinish {
         int cold = finish == Finish.MOLTEN ? 0xff302a29 : 0xff463935;
         int ember = finish == Finish.MOLTEN ? 0xffad3615 : 0xff782c18;
         int bright = finish == Finish.MOLTEN ? 0xffffb545 : 0xffff7b25;
-        int tint = heat < .5f ? ARGB.srgbLerp(heat * 2, cold, ember) : ARGB.srgbLerp(heat * 2 - 1, ember, bright);
-        return ARGB.multiply(color, tint);
+        int tint = heat < .5f ? ARGB32.lerp(heat * 2, cold, ember) : ARGB32.lerp(heat * 2 - 1, ember, bright);
+        return ARGB32.multiply(color, tint);
     }
 
     static CutVertex shade(CutVertex vertex, Finish finish, float heat) {

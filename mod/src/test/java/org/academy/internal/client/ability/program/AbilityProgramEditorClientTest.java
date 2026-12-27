@@ -1,5 +1,6 @@
 package org.academy.internal.client.ability.program;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.academy.AcademyCraft;
 import org.academy.api.client.input.InputSystem;
@@ -53,7 +54,7 @@ class AbilityProgramEditorClientTest {
         assertFalse(state.hasRunGraph(3, ownSlotChanged.revision() + 1));
     }
 
-    private static AbilityProgram runtimeGraph(net.minecraft.resources.Identifier category, UUID id, int value) {
+    private static AbilityProgram runtimeGraph(net.minecraft.resources.ResourceLocation category, UUID id, int value) {
         var configuration = new com.google.gson.JsonObject();
         configuration.addProperty("value", value);
         return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, id, "Graph", category, new ProgramGraph(
@@ -99,7 +100,7 @@ class AbilityProgramEditorClientTest {
             assertEquals(InputSystem.InputType.KEYBOARD, key.type());
             assertEquals(Set.of(keyCode), key.keys());
             assertEquals(InputConstants.PRESS, key.action());
-            assertEquals(InputConstants.MOD_ALT, key.modifiers());
+            assertEquals(GLFW.GLFW_MOD_ALT, key.modifiers());
             assertFalse(key.availableWhenScreen());
             assertFalse(key.unbound());
         }

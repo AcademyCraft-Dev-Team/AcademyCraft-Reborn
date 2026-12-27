@@ -1,6 +1,6 @@
 package org.academy.internal.client.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramRunStatusSelectionTest {
     private static final UUID TOKEN = UUID.randomUUID(), PROGRAM = UUID.randomUUID();
     private static ProgramRunStatus.Target target(String dimension, int slot, long revision) {
-        return new ProgramRunStatus.Target(Identifier.parse(dimension), Identifier.parse("academy:accelerator"), slot, PROGRAM, revision);
+        return new ProgramRunStatus.Target(ResourceLocation.parse(dimension), ResourceLocation.parse("academy:accelerator"), slot, PROGRAM, revision);
     }
     private static ProgramRunStatus value(UUID token, ProgramRunStatus.Target target, long run, long update, ProgramRunStatus.Phase phase) {
         return new ProgramRunStatus(token, target, run, update, phase, ProgramRunStatus.WaitKind.NONE,

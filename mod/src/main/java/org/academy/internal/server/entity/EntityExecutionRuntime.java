@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -45,7 +45,7 @@ public final class EntityExecutionRuntime {
     private static final Map<Entity, Session> PREPARING = Collections.synchronizedMap(new IdentityHashMap<>());
     private static final WeakIdentitySet<Entity> TERMINAL = new WeakIdentitySet<>();
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
-    private static final Map<Identifier, EntityExecutionProvider> PROVIDERS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, EntityExecutionProvider> PROVIDERS = new ConcurrentHashMap<>();
     private static final AtomicLong GENERATIONS = new AtomicLong();
     private static final ThreadLocal<@Nullable Session> DEATH_SCOPE = new ThreadLocal<>();
     private static volatile Predicate<Entity> clientTerminal = entity -> false;
@@ -54,19 +54,19 @@ public final class EntityExecutionRuntime {
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks) {
+            DamageSource source, ResourceLocation reason, int delayTicks) {
         double maximumDistance = Math.min(128.0, actor.distanceTo(target) + 4.0);
         return authorize(actor, target, source, reason, delayTicks,
                 () -> actor.distanceToSqr(target) <= maximumDistance * maximumDistance);
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+            DamageSource source, ResourceLocation reason, int delayTicks, BooleanSupplier authorizationStillValid) {
         return prepare(actor, target, source, reason, delayTicks, authorizationStillValid, false);
     }
 
     public static @Nullable EntityExecutionHandle prepare(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid, boolean stalledDeath) {
+            DamageSource source, ResourceLocation reason, int delayTicks, BooleanSupplier authorizationStillValid, boolean stalledDeath) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(source, "source");
@@ -106,14 +106,14 @@ public final class EntityExecutionRuntime {
     public static final int ABYSS_DEATH_GRACE_TICKS = 20;
 
     public static void completeAbyss(ServerPlayer actor, LivingEntity target, DamageSource source,
-                                     Identifier reason, BooleanSupplier stillValid) {
+                                     ResourceLocation reason, BooleanSupplier stillValid) {
         if (!CallerAuthority.after(EntityExecutionRuntime.class, "completeAbyss")
                 .isOriginalClass(ProgramDamage.class)) return;
         scheduleAbyssExecution(actor, target, source, reason, stillValid, ABYSS_DEATH_GRACE_TICKS);
     }
 
     public static @Nullable EntityExecutionHandle scheduleAbyssExecution(ServerPlayer actor, LivingEntity target,
-            DamageSource source, Identifier reason, BooleanSupplier stillValid, int graceTicks) {
+            DamageSource source, ResourceLocation reason, BooleanSupplier stillValid, int graceTicks) {
         if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return null;
         if (actor == target || isTerminal(target)) return null;
         if (target.isRemoved() || target.dead || EntityDeathRuntime.hasCompletedDeath(target)) return null;
@@ -131,7 +131,7 @@ public final class EntityExecutionRuntime {
     }
 
     private static @Nullable EntityExecutionHandle completeLethal(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, BooleanSupplier stillValid, boolean deathCompleted) {
+            DamageSource source, ResourceLocation reason, BooleanSupplier stillValid, boolean deathCompleted) {
         try {
             if (actor == target || isTerminal(target) || !(target.level() instanceof ServerLevel level)) return null;
             if (source.getEntity() != actor && PvpSetting.resolveAttacker(source) != actor) return null;
@@ -176,7 +176,7 @@ public final class EntityExecutionRuntime {
     public static boolean completeTerminalRemoval(ServerPlayer actor, LivingEntity target, DamageSource source,
                                                    UUID indexedId) {
         if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
-                || actor.level().getServer() != level.getServer()
+                || actor.serverLevel().getServer() != level.getServer()
                 || !ControlTerminal.authorizesRemoval(actor, target)) return false;
         if (isTerminal(target)) {
             return target instanceof ServerPlayer || EntityExecutionWorldCleanup.clean(level, target, indexedId);
@@ -426,7 +426,10 @@ public final class EntityExecutionRuntime {
                 } else {
                     target.setHealth(0.0f);
                     target.setLastHurtByMob(context.actor());
-                    if (context.actor() instanceof Player player) target.setLastHurtByPlayer(player, 100);
+                    if (context.actor() instanceof Player player) {
+                        target.setLastHurtByPlayer(player);
+                        target.lastHurtByPlayerTime = 100;
+                    }
                     target.getCombatTracker().recordDamage(context.source(), Math.max(1.0f, target.getMaxHealth()));
                     target.lastDamageSource = context.source();
                     deathSettled = EntityDeathService.completeLethalDamage(level, target, context.source());
@@ -490,7 +493,7 @@ public final class EntityExecutionRuntime {
             }
             waitingClients.removeIf(id -> {
                 var observer = level.getServer().getPlayerList().getPlayer(id);
-                return observer == null || observer.level() != level;
+                return observer == null || observer.serverLevel() != level;
             });
             if (!(target instanceof ServerPlayer)) broadcast(EntityExecutionStatePacket.REMOVED, 0);
             var residual = target instanceof ServerPlayer

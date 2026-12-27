@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:dark_matter_boots"
+        "recipe": "academy:dark_matter_boots"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

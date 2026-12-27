@@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BlockItem;
@@ -167,7 +167,7 @@ public final class ProgramFactorAbilityNodes {
                         var parameter = redstone ? integer(inputs, "ticks", 10, 1, 1200)
                                 : integer(inputs, "power", 1000, 1, Integer.MAX_VALUE);
                         var actor = caster(context);
-                        var local = actor.level().dimension().identifier();
+                        var local = actor.serverLevel().dimension().location();
                         var area = ProgramReach.action(actor).resolve();
                         if (factors.values().stream().anyMatch(f -> f instanceof ProgramFactor.Projection
                                 || f instanceof ProgramFactor.Vector v && ProgramProjection.remote(actor, v.value().position(local), area))) {
@@ -186,15 +186,15 @@ public final class ProgramFactorAbilityNodes {
     private ProgramFactorAbilityNodes() {
     }
 
-    public static void registerTypes(Map<Identifier, ProgramNodeType<?>> types) {
+    public static void registerTypes(Map<ResourceLocation, ProgramNodeType<?>> types) {
         for (var entry : ENTRIES) types.put(entry.id(), entry);
     }
 
-    static void registerExecutors(Map<Identifier, ProgramNodeExecutor<?>> executors) {
+    static void registerExecutors(Map<ResourceLocation, ProgramNodeExecutor<?>> executors) {
         for (var entry : ENTRIES) executors.put(entry.id(), entry.executor());
     }
 
-    public static JsonObject defaultConfiguration(Identifier id) {
+    public static JsonObject defaultConfiguration(ResourceLocation id) {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
@@ -336,7 +336,7 @@ public final class ProgramFactorAbilityNodes {
 
     private static Vec3 point(ProgramVmContext context, ProgramInputView inputs, String port) {
         var position = (ProgramVector) inputs.requireCompatible(port, VECTOR).value();
-        if (position.dimension() != null && !position.dimension().equals(caster(context).level().dimension().identifier())) {
+        if (position.dimension() != null && !position.dimension().equals(caster(context).serverLevel().dimension().location())) {
             throw ProgramProjection.unavailable();
         }
         return new Vec3(position.x(), position.y(), position.z());

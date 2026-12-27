@@ -63,7 +63,7 @@ public final class VectorBlockThrow implements AutoCloseable {
                              Vec3 origin, Vec3 aim, boolean directional, boolean damage, boolean breakBlocks,
                              int maxFlightTicks) {
         this.player = player;
-        this.level = player.level();
+        this.level = player.serverLevel();
         this.body = body;
         this.reserved = reserved;
         this.consumed = consumed;
@@ -80,7 +80,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     public static boolean canTarget(ServerPlayer player, BlockPos target, boolean directional) {
-        var level = player.level();
+        var level = player.serverLevel();
         return available(level, target) && (directional || canModify(player, target)
                 && (level.getBlockState(target).isAir() || canBreak(player, target)));
     }
@@ -118,14 +118,14 @@ public final class VectorBlockThrow implements AutoCloseable {
         var withinRange = Double.isFinite(range)
                 ? origin.distanceToSqr(target) <= range * range + 1E-8
                 : origin.distanceToSqr(target) <= MAX_PROJECTED_RANGE * MAX_PROJECTED_RANGE + 1E-8
-                        && player.level().mayInteract(player, destination);
+                        && player.serverLevel().mayInteract(player, destination);
         if (!(slot.getItem() instanceof BlockItem item) || !player.isAlive() || !player.mayBuild()
                 || !withinRange
                 || !canTarget(player, destination, directional)) throw new IllegalArgumentException("Invalid vector block launch");
         var reserved = slot.copyWithCount(1);
         var block = reserved.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY)
                 .apply(item.getBlock().defaultBlockState());
-        var body = AcademyVectorDelivery.spawn(player.level(), origin, block);
+        var body = AcademyVectorDelivery.spawn(player.serverLevel(), origin, block);
         var consumed = !player.isCreative();
         if (consumed) {
             slot.shrink(1);
@@ -142,7 +142,7 @@ public final class VectorBlockThrow implements AutoCloseable {
 
     public State tick() {
         if (state != State.FLYING) return state;
-        if (player.level() != level || !player.isAlive() || player.hasDisconnected() || !player.mayBuild()) {
+        if (player.serverLevel() != level || !player.isAlive() || player.hasDisconnected() || !player.mayBuild()) {
             close();
             return state;
         }
@@ -203,7 +203,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     private static boolean canModify(ServerPlayer player, BlockPos pos) {
-        var level = player.level();
+        var level = player.serverLevel();
         return player.mayBuild() && level.mayInteract(player, pos)
                 && !player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer());
     }
@@ -213,7 +213,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     private static boolean canBreak(ServerPlayer player, BlockPos pos) {
-        return mayBreak(player) && player.level().getBlockState(pos).getDestroySpeed(player.level(), pos) >= 0;
+        return mayBreak(player) && player.serverLevel().getBlockState(pos).getDestroySpeed(player.serverLevel(), pos) >= 0;
     }
 
     private void place(BlockPos pos, boolean replace) {
@@ -242,7 +242,7 @@ public final class VectorBlockThrow implements AutoCloseable {
 
     public static final class DeliveryPlacement extends BlockPlaceContext {
         private DeliveryPlacement(ServerPlayer player, ItemStack stack, BlockHitResult hit) {
-            super(player.level(), player, InteractionHand.MAIN_HAND, stack, hit);
+            super(player.serverLevel(), player, InteractionHand.MAIN_HAND, stack, hit);
         }
     }
 
@@ -263,7 +263,7 @@ public final class VectorBlockThrow implements AutoCloseable {
         state = State.FAILED;
         if ((!retired && !body.retire()) || !consumed) return;
         var remainder = reserved.copy();
-        if (player.level() == level && player.isAlive() && !player.hasDisconnected()) player.getInventory().add(remainder);
+        if (player.serverLevel() == level && player.isAlive() && !player.hasDisconnected()) player.getInventory().add(remainder);
         if (!remainder.isEmpty()) Block.popResource(level, BlockPos.containing(center), remainder);
     }
 

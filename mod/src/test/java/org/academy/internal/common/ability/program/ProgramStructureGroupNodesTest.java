@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
@@ -17,12 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramStructureGroupNodesTest {
     private static final List<String> CATEGORIES = List.of("accelerator", "electromaster", "aeromanip");
     private static final ProgramStructureReference TARGET = new ProgramStructureReference(new StructureRef(UUID.randomUUID(),
-            Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1), UUID.randomUUID());
+            ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 1), UUID.randomUUID());
 
     @Test void eachRegisteredActionSnapshotsOnceAndPollsWithoutReacquiringOrRetargeting() {
         for (var category : CATEGORIES) for (var action : List.of("rotate_group", "reset_group", "spin_group", "move_group")) {
             var runtime = new Runtime();
-            var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
+            var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:" + category));
             var id = action(category, action);
             var type = definition.nodeLookup().find(id);
             var config = type.configurationCodec().parse(JsonOps.INSTANCE, definition.editorCatalog().entry(id).defaultConfiguration()).getOrThrow();
@@ -45,13 +45,13 @@ class ProgramStructureGroupNodesTest {
 
     @Test void basicActionsNeedOnlyTheTriggerAndOneActionAndSingleSelectionsConnectDirectly() {
         for (var category : CATEGORIES) for (var action : List.of("move_group", "rotate_group", "reset_group", "spin_group")) {
-            var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
+            var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:" + category));
             var id = action(category,action);
             var graph = new ProgramGraph(List.of(
                     new ProgramGraph.Node(0,BaseAbilityProgramDefinition.entryId(definition.category()),1,new JsonObject()),
                     new ProgramGraph.Node(1,id,1,definition.editorCatalog().entry(id).defaultConfiguration())),
                     List.of(edge(0,"flow",1,"flow")));
-            var skill = Identifier.parse("academy:" + switch(category) {
+            var skill = ResourceLocation.parse("academy:" + switch(category) {
                 case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
             });
             var compiled = definition.compile(graph,Set.of(skill));
@@ -120,7 +120,7 @@ class ProgramStructureGroupNodesTest {
 
     @Test void allThreeCategoryGraphsSaveRoundTripAndRunTheRealVmWithBoundedGroupInputs() {
         for (var category : CATEGORIES) {
-            var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
+            var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:" + category));
             var setId = CommonProgramNodeCatalog.CollectionDomain.STRUCTURE.id("empty");
             var set = new JsonObject(); set.addProperty("inputs", 0);
             var graph = new ProgramGraph(List.of(
@@ -131,7 +131,7 @@ class ProgramStructureGroupNodesTest {
             var program = new AbilityProgram(1, UUID.randomUUID(), "groups", definition.category(), graph, ProgramEditorLayout.EMPTY);
             var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(program));
             assertTrue(decoded.valid()); assertEquals(program, decoded.program());
-            var skill = Identifier.parse("academy:" + switch (category) {
+            var skill = ResourceLocation.parse("academy:" + switch (category) {
                 case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
             });
             assertFalse(definition.compile(graph, Set.of()).valid(), "group actions must retain the skill capability gate");
@@ -151,7 +151,7 @@ class ProgramStructureGroupNodesTest {
                 "axis", List.of(new ProgramValue<>(ProgramValueTypes.DIRECTION, new ProgramDirection(0, 1, 0))),
                 "pose", List.of(new ProgramValue<>(ProgramValueTypes.STRUCTURE_POSE, new ProgramStructurePose(new ProgramDirection(0, 1, 0), 0.5)))));
     }
-    private static Identifier action(String category, String action) { return Identifier.parse("academy:program/" + category + "/action/structure/" + action); }
+    private static ResourceLocation action(String category, String action) { return ResourceLocation.parse("academy:program/" + category + "/action/structure/" + action); }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }

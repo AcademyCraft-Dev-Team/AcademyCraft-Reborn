@@ -62,8 +62,6 @@ val supportedPlatform = family in setOf("windows", "linux", "macos", "android")
 
 dependencies {
     api(libs.lwjgl.freetype)
-    compileOnly(libs.jspecify)
-    testCompileOnly(libs.jspecify)
     testFixturesCompileOnly(libs.jspecify)
 
     testImplementation(platform(libs.junit.bom))

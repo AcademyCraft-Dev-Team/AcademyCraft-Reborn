@@ -90,7 +90,7 @@ interface PrecisionProgramRuntimeView {
                 return entitySet(area.entities(player, type, range,
                         entity -> entity.isAlive() && !entity.isRemoved() && !COMBAT.preventsPvp(player, entity)));
             }
-            var level = player.level();
+            var level = player.serverLevel();
             var origin = player.position();
             var localRadius = Math.min(range, Math.max(128.0, area.maximumRadius()));
             var localSq = localRadius * localRadius;
@@ -143,12 +143,12 @@ interface PrecisionProgramRuntimeView {
         @Override
         public boolean withinDistance(Object value, double range) {
             var limit = requireRange(range);
-            if (!(value instanceof Entity entity) || entity.level() != player.level()) return false;
+            if (!(value instanceof Entity entity) || entity.level() != player.serverLevel()) return false;
             if (ProgramSpacePolicy.canProject(player)) {
                 var pos = entity.blockPosition();
                 return entity.position().distanceToSqr(player.position()) <= limit * limit
-                        && PROGRAM_RUNTIME.loaded(player.level(), pos) != null
-                        && player.level().mayInteract(player, pos);
+                        && PROGRAM_RUNTIME.loaded(player.serverLevel(), pos) != null
+                        && player.serverLevel().mayInteract(player, pos);
             }
             return queryArea().contains(entity.position(), limit);
         }

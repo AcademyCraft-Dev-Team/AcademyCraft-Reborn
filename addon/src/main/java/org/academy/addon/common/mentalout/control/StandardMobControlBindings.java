@@ -14,7 +14,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Vex;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -93,7 +92,7 @@ final class StandardMobControlBindings {
                         : new ResolvedDestination(target.position(), target);
             }
             case ControlDestination.Position position ->
-                    mob.level().dimension().identifier().equals(position.dimension())
+                    mob.level().dimension().location().equals(position.dimension())
                             ? new ResolvedDestination(position.value(), null)
                             : null;
         };
@@ -238,11 +237,11 @@ final class StandardMobControlBindings {
                 }
             }
             if (!attacked && mob.isWithinMeleeAttackRange(target)) {
-                mob.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+                mob.swing(InteractionHand.MAIN_HAND, true);
                 if (MentalControlApi.hasAiTakeover(mob) && mob.getMainHandItem().isEmpty()
                         && mob.getAttribute(Attributes.ATTACK_DAMAGE) == null) {
                     ControlledEquipment.attackWithoutAttribute(mob, level, target);
-                } else mob.doHurtTarget(level, target);
+                } else mob.doHurtTarget(target);
                 attacked = true;
             }
             lastObservedAttackTimestamp = mob.getLastHurtMobTimestamp();

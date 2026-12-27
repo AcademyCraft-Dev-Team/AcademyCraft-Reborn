@@ -6,7 +6,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ class ProgramNetworkPacketBoundsTest {
     }
 
     @Test void programAndBookPayloadBudgetsArePreservedByMetricsWrappers() {
-        var category = Identifier.parse("academy:accelerator");
+        var category = ResourceLocation.parse("academy:accelerator");
         var buffer = Unpooled.buffer();
         try {
             ProgramNetworkMetrics.resetCapture(true);

@@ -146,7 +146,7 @@ final class MisakaRelayPowerTicker {
             registry.recordLaserFeed(entry.satelliteId, false);
             return false;
         }
-        return !level.getChunkSource().isPositionTicking(ChunkPos.pack(pos));
+        return !level.getChunkSource().isPositionTicking(ChunkPos.asLong(pos));
     }
 
     boolean scheduleForceCrash(MinecraftServer server, UUID satelliteId, int ticks, @Nullable UUID initiator) {

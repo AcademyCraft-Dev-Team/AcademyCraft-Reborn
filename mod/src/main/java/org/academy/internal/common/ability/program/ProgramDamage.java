@@ -1,7 +1,8 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.util.ScopedBinding;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -38,14 +39,14 @@ import java.util.function.BooleanSupplier;
 
 @EventBusSubscriber
 public final class ProgramDamage {
-    private static final ScopedValue<Origin> ACTION = ScopedValue.newInstance();
+    private static final ScopedBinding<Origin> ACTION = ScopedBinding.newInstance();
     private static final int MAX_SUPPRESSIONS = 4096;
     private static final Map<Key, Suppression> SUPPRESSIONS = new HashMap<>();
 
     private ProgramDamage() {}
 
     static ProgramActionTransaction.ProgramAction bind(ProgramActionTransaction.ProgramAction action,
-            ServerPlayer actor, UUID invocation, int node, Identifier nodeType) {
+            ServerPlayer actor, UUID invocation, int node, ResourceLocation nodeType) {
         var mode = ProgramSpacePolicy.capture(actor);
         if (mode == null) return action;
         var origin = new Origin(actor, invocation, node, nodeType, mode);
@@ -55,7 +56,7 @@ public final class ProgramDamage {
             }
 
             @Override public ProgramActionTransaction.Undo apply() throws Exception {
-                return ScopedValue.where(ACTION, origin).call(action::apply);
+                return ScopedBinding.where(ACTION, origin).call(action::apply);
             }
         };
     }
@@ -70,7 +71,7 @@ public final class ProgramDamage {
         if (!(original.getEntity() instanceof ServerPlayer actor)) return projection == null && ordinary.getAsBoolean();
         if (projection != null) {
             if (origin == null || origin.actor != actor || !projection.permits(actor, target, true)) return false;
-        } else if (actor.level() != target.level()) return false;
+        } else if (actor.serverLevel() != target.level()) return false;
         if (origin == null || origin.actor != actor || !origin.mode.stillEnabled(actor)) return ordinary.getAsBoolean();
         return DamageComposition.withMaximumHealthPart(target, original, percentage,
                 () -> reduce(actor, origin.mode, target, original, amount, projection));
@@ -117,7 +118,8 @@ public final class ProgramDamage {
         NeoForge.EVENT_BUS.post(intentEvent);
         float inflicted = Math.max(0.0f, beforeHealth - remaining);
         target.getCombatTracker().recordDamage(source, inflicted);
-        target.setLastHurtByPlayer(actor, 100);
+        target.setLastHurtByPlayer(actor);
+        target.lastHurtByPlayerTime = 100;
         target.setLastHurtByMob(actor);
         target.lastHurt = attackAmount;
         target.lastDamageSource = source;
@@ -160,7 +162,7 @@ public final class ProgramDamage {
                                   SkillDamageSource original, float amount, @Nullable ProgramProjection projection) {
         if (!(amount > 0) || !Float.isFinite(amount) || original.getDirectEntity() == target
                 || !(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
-                || projection == null && actor.level() != level
+                || projection == null && actor.serverLevel() != level
                 || !ProgramProjection.accepts(actor, level, target, true)
                 || FriendlyFireSetting.shouldPrevent(actor, target)) return false;
         amount = OutputControl.adjustDamage(original, amount);
@@ -192,7 +194,8 @@ public final class ProgramDamage {
         NeoForge.EVENT_BUS.post(intentEvent);
         float inflicted = Math.max(0.0f, before - remaining);
         target.getCombatTracker().recordDamage(original, inflicted);
-        target.setLastHurtByPlayer(actor, 100);
+        target.setLastHurtByPlayer(actor);
+        target.lastHurtByPlayerTime = 100;
         target.setLastHurtByMob(actor);
         target.lastHurt = amount;
         target.lastDamageSource = original;
@@ -261,10 +264,10 @@ public final class ProgramDamage {
         private final ServerPlayer actor;
         private final UUID invocation;
         private final int node;
-        private final Identifier nodeType;
+        private final ResourceLocation nodeType;
         private final ProgramSpacePolicy.Mode mode;
 
-        private Origin(ServerPlayer actor, UUID invocation, int node, Identifier nodeType, ProgramSpacePolicy.Mode mode) {
+        private Origin(ServerPlayer actor, UUID invocation, int node, ResourceLocation nodeType, ProgramSpacePolicy.Mode mode) {
             this.actor = actor;
             this.invocation = invocation;
             this.node = node;

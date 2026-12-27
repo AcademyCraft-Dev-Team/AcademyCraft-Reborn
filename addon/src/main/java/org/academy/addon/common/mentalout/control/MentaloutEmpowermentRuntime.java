@@ -1,7 +1,7 @@
 package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.core.Holder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,15 +38,15 @@ public final class MentaloutEmpowermentRuntime {
     private static final int MIRRORED_EFFECT_TICKS = 35;
     private static final double MAX_LINK_RANGE = 128.0;
 
-    private static final Identifier ATTACK_MOD_ID = AcademyCraft.academy("mentalout_empowerment_attack");
-    private static final Identifier MUSCLE_MOD_ID = AcademyCraft.academy("mentalout_empowerment_muscle");
-    private static final Identifier RESISTANCE_MOD_ID = AcademyCraft.academy("mentalout_empowerment_true_resistance");
+    private static final ResourceLocation ATTACK_MOD_ID = AcademyCraft.academy("mentalout_empowerment_attack");
+    private static final ResourceLocation MUSCLE_MOD_ID = AcademyCraft.academy("mentalout_empowerment_muscle");
+    private static final ResourceLocation RESISTANCE_MOD_ID = AcademyCraft.academy("mentalout_empowerment_true_resistance");
 
     private static final Set<Holder<MobEffect>> WIDE_AREA_EFFECTS = Set.of(
-            MobEffects.STRENGTH,
-            MobEffects.SPEED,
-            MobEffects.JUMP_BOOST,
-            MobEffects.RESISTANCE
+            MobEffects.DAMAGE_BOOST,
+            MobEffects.MOVEMENT_SPEED,
+            MobEffects.JUMP,
+            MobEffects.DAMAGE_RESISTANCE
     );
 
     private static final Map<UUID, Session> BY_CONTROLLER = new HashMap<>();
@@ -250,7 +250,7 @@ public final class MentaloutEmpowermentRuntime {
     }
 
     private static void syncAddModifier(@Nullable AttributeInstance instance,
-                                        Identifier id, double value) {
+                                        ResourceLocation id, double value) {
         if (instance == null) return;
         if (!Double.isFinite(value) || value <= 0.0) {
             instance.removeModifier(id);
@@ -263,7 +263,7 @@ public final class MentaloutEmpowermentRuntime {
     }
 
     private static void removeModifier(@Nullable AttributeInstance instance,
-                                       Identifier id) {
+                                       ResourceLocation id) {
         if (instance != null) instance.removeModifier(id);
     }
 

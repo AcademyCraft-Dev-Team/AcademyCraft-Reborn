@@ -1,7 +1,7 @@
 package org.academy.mixin.common.item;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
@@ -18,44 +18,44 @@ public abstract class MixinMaceItemAirflowMomentum {
             method = "getKnockbackPower",
             at = @At(
                     value = "FIELD",
-                    target = "Lnet/minecraft/world/entity/Entity;fallDistance:D"
+                    target = "Lnet/minecraft/world/entity/player/Player;fallDistance:F"
             )
     )
-    private static double academy$useAirflowMomentumForKnockback(Entity attacker) {
-        return AirflowJet.Server.getEffectiveMaceFallDistance(attacker);
+    private static float academy$useAirflowMomentumForKnockback(Player attacker) {
+        return (float) AirflowJet.Server.getEffectiveMaceFallDistance(attacker);
     }
 
     @Redirect(
             method = "canSmashAttack",
             at = @At(
                     value = "FIELD",
-                    target = "Lnet/minecraft/world/entity/LivingEntity;fallDistance:D"
+                    target = "Lnet/minecraft/world/entity/LivingEntity;fallDistance:F"
             )
     )
-    private static double academy$useAirflowMomentumForSmashCheck(LivingEntity entity) {
-        return AirflowJet.Server.getEffectiveMaceFallDistance(entity);
+    private static float academy$useAirflowMomentumForSmashCheck(LivingEntity entity) {
+        return (float) AirflowJet.Server.getEffectiveMaceFallDistance(entity);
     }
 
     @Redirect(
             method = "hurtEnemy",
             at = @At(
                     value = "FIELD",
-                    target = "Lnet/minecraft/world/entity/LivingEntity;fallDistance:D"
+                    target = "Lnet/minecraft/server/level/ServerPlayer;fallDistance:F"
             )
     )
-    private double academy$useAirflowMomentumForSmashSound(LivingEntity attacker) {
-        return AirflowJet.Server.getEffectiveMaceFallDistance(attacker);
+    private float academy$useAirflowMomentumForSmashSound(ServerPlayer attacker) {
+        return (float) AirflowJet.Server.getEffectiveMaceFallDistance(attacker);
     }
 
     @Redirect(
             method = "getAttackDamageBonus",
             at = @At(
                     value = "FIELD",
-                    target = "Lnet/minecraft/world/entity/LivingEntity;fallDistance:D"
+                    target = "Lnet/minecraft/world/entity/LivingEntity;fallDistance:F"
             )
     )
-    private double academy$useAirflowMomentumForDamage(LivingEntity entity) {
-        return AirflowJet.Server.getEffectiveMaceFallDistance(entity);
+    private float academy$useAirflowMomentumForDamage(LivingEntity entity) {
+        return (float) AirflowJet.Server.getEffectiveMaceFallDistance(entity);
     }
 
     @Inject(method = "postHurtEnemy", at = @At("TAIL"))

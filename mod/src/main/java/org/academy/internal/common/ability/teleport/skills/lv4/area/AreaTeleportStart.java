@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
+import org.academy.api.common.util.BlockUpdateFlags;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,7 +24,7 @@ import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
 import net.minecraft.world.ticks.TickPriority;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
@@ -58,7 +59,7 @@ public final class AreaTeleportStart {
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
     private static final int BLOCK_FLAGS = Block.UPDATE_CLIENTS
-            | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+            | BlockUpdateFlags.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
     private AreaTeleportStart() {
     }
@@ -91,8 +92,8 @@ public final class AreaTeleportStart {
             if (source == null || destination == null || !source.withinLimit(maxAxis) || !destination.withinLimit(maxAxis)
                     || source.volume() != destination.volume()
                     || !source.dimension().equals(destination.dimension())
-                    || !source.dimension().equals(player.level().dimension())
-                    || !(player.level() instanceof ServerLevel level)
+                    || !source.dimension().equals(player.serverLevel().dimension())
+                    || !(player.serverLevel() instanceof ServerLevel level)
                     || !validate(level, player, source, destination, transform, swap)) return;
 
             var devices = prepareDevices(level, player, source, destination, transform, swap);
@@ -113,7 +114,7 @@ public final class AreaTeleportStart {
                                         AreaTeleportState.Region destination,
                                         AreaTeleportState.Transform transform,
                                         boolean swap) {
-            if (destination.min().getY() < level.getMinY() || destination.max().getY() >= level.getMaxY()) return false;
+            if (destination.min().getY() < level.getMinBuildHeight() || destination.max().getY() >= (level.getMaxBuildHeight() - 1)) return false;
             if (regionsOverlap(source, destination)) return false;
             var entityCap = ProficiencyPolicy.server(player).maxBonusEntitiesPerTick();
             var entityCount = level.getEntities(player, source.box(), entity ->
@@ -162,7 +163,7 @@ public final class AreaTeleportStart {
                                        BlockPos pos, BlockState state) {
             var restricted = player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())
                     || state.getBlock() instanceof GameMasterBlock && !player.canUseGameMasterBlocks();
-            var event = new BreakBlockEvent(level, pos.immutable(), state, player);
+            var event = new BreakEvent(level, pos.immutable(), state, player);
             event.setCanceled(restricted);
             NeoForge.EVENT_BUS.post(event);
             return !event.isCanceled();
@@ -188,7 +189,7 @@ public final class AreaTeleportStart {
                 devices.validate();
                 return devices;
             } catch (TeleportDevices.Refusal refused) {
-                player.sendOverlayMessage(Component.translatable(refused.getMessage()));
+                player.displayClientMessage(Component.translatable(refused.getMessage()), true);
                 return null;
             }
         }
@@ -383,7 +384,7 @@ public final class AreaTeleportStart {
             entities.forEach(frozen -> included.add(frozen.entity));
             for (var frozen : entities) {
                 if (frozen.vehicle != null && included.contains(frozen.vehicle)) {
-                    frozen.entity.startRiding(frozen.vehicle, true, true);
+                    frozen.entity.startRiding(frozen.vehicle, true);
                 }
             }
         }

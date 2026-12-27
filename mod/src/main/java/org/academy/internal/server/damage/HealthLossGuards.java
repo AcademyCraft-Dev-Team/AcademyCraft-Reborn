@@ -1,6 +1,6 @@
 package org.academy.internal.server.damage;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.entity.EntityExecutionService;
@@ -16,7 +16,7 @@ import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
 
 public final class HealthLossGuards {
-    private static final WeakIdentityMap<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakIdentityMap<>();
+    private static final WeakIdentityMap<LivingEntity, Map<ResourceLocation, Protection>> PROTECTIONS = new WeakIdentityMap<>();
     private static final ThreadLocal<Set<LivingEntity>> WRITING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
     private static final ThreadLocal<Map<LivingEntity, List<DeathProtection>>> DEATH_PROTECTIONS =
@@ -47,7 +47,7 @@ public final class HealthLossGuards {
             throw new IllegalArgumentException("Remaining health must be positive and finite");
         }
         var protection = new DeathProtection(remainingHealth);
-        var scopes = DEATH_PROTECTIONS.get().computeIfAbsent(subject, _ -> new ArrayList<>());
+        var scopes = DEATH_PROTECTIONS.get().computeIfAbsent(subject, unused -> new ArrayList<>());
         scopes.add(protection);
         try {
             return new ProtectedResult<>(action.get(), protection.prevented);
@@ -69,17 +69,17 @@ public final class HealthLossGuards {
                 loss > 0 && absorbed + 1.0E-6 >= loss);
     }
 
-    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+    public static void set(LivingEntity subject, ResourceLocation source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled) {
-        set(subject, source, account, costPerHealth, enabled, _ -> {});
+        set(subject, source, account, costPerHealth, enabled, unused -> {});
     }
 
-    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+    public static void set(LivingEntity subject, ResourceLocation source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed) {
         set(subject, source, account, costPerHealth, enabled, onAbsorbed, () -> true);
     }
 
-    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+    public static void set(LivingEntity subject, ResourceLocation source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed,
                            BooleanSupplier active) {
         if (!enabled) {
@@ -91,14 +91,14 @@ public final class HealthLossGuards {
                 resolve(current, requested, available, costPerHealth), onAbsorbed, active);
     }
 
-    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+    public static void set(LivingEntity subject, ResourceLocation source, AbilityResourceAccount account,
                            LossPolicy policy, Consumer<Resolution> onAbsorbed, BooleanSupplier active) {
         if (subject.level().isClientSide()) return;
-        PROTECTIONS.computeIfAbsent(subject, _ -> new LinkedHashMap<>())
+        PROTECTIONS.computeIfAbsent(subject, unused -> new LinkedHashMap<>())
                 .put(source, new Protection(account, policy, onAbsorbed, active));
     }
 
-    public static void remove(LivingEntity subject, Identifier source) {
+    public static void remove(LivingEntity subject, ResourceLocation source) {
         var protections = PROTECTIONS.get(subject);
         if (protections != null) {
             protections.remove(source);

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramCapabilities;
@@ -76,16 +76,16 @@ class ProgramSpatialTransferExecutorsTest {
         var transaction = ProgramActionTransaction.sequential();
         var context = context(transaction);
         var handle = new Handle();
-        ProgramSpatialTransferExecutors.run(context, _ -> handle);
+        ProgramSpatialTransferExecutors.run(context, unused -> handle);
         handle.status = SpatialTransferOperations.Status.READY;
-        ProgramSpatialTransferExecutors.run(context, _ -> fail("Prepared a second handle"));
+        ProgramSpatialTransferExecutors.run(context, unused -> fail("Prepared a second handle"));
         assertEquals(1, handle.commits);
         assertTrue(transaction.commit().successful());
         transaction.release();
         var ambiguous = new Handle();
         ambiguous.status = SpatialTransferOperations.Status.SELECTING;
         var conflict = assertThrows(ProgramActionFailure.class, () ->
-                ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), _ -> ambiguous));
+                ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), unused -> ambiguous));
         assertEquals(ProgramVmDiagnostic.ACTION_INPUT_CONFLICT, conflict.diagnostic());
         assertEquals("entity", conflict.port());
         assertEquals(1, ambiguous.cancels);
@@ -94,14 +94,14 @@ class ProgramSpatialTransferExecutorsTest {
         blocked.status = SpatialTransferOperations.Status.FAILED;
         blocked.detail = "blocked";
         var obstacle = assertThrows(ProgramActionFailure.class, () ->
-                ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), _ -> blocked));
+                ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), unused -> blocked));
         assertEquals(ProgramVmDiagnostic.DESTINATION_BLOCKED, obstacle.diagnostic());
         assertEquals("target_position", obstacle.port());
     }
 
     private static ProgramVmContext context(ProgramActionTransaction transaction) {
         var context = new ProgramVmContext(10, new HashMap<>(), new HashMap<>(), new ProgramExecutionFrame(transaction, null));
-        context.enterNode(1, Identifier.parse("academy:program/meltdowner/action/entity_transfer"));
+        context.enterNode(1, ResourceLocation.parse("academy:program/meltdowner/action/entity_transfer"));
         return context;
     }
 

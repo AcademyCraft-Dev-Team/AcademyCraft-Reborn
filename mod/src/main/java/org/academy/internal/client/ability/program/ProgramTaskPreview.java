@@ -3,7 +3,7 @@ package org.academy.internal.client.ability.program;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
@@ -24,7 +24,7 @@ public final class ProgramTaskPreview {
                                List<ProgramGraph.Endpoint> from, String literal, String defaultKey) {
         public InputPreview { from = List.copyOf(from); }
     }
-    public record NodePreview(int nodeId, Identifier nodeType, String titleKey, ProgramNodeRole role,
+    public record NodePreview(int nodeId, ResourceLocation nodeType, String titleKey, ProgramNodeRole role,
                               List<InputPreview> inputs, List<Parameter> configuration) {
         public NodePreview { inputs = List.copyOf(inputs); configuration = List.copyOf(configuration); }
     }
@@ -36,7 +36,7 @@ public final class ProgramTaskPreview {
     }
 
     public static Preview inspect(AbilityProgram program, AbilityProgramDefinition definition,
-                                  Set<Identifier> capabilities) {
+                                  Set<ResourceLocation> capabilities) {
         Objects.requireNonNull(program, "program"); Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(capabilities, "capabilities");
         var graph = program.graph();
@@ -52,7 +52,7 @@ public final class ProgramTaskPreview {
         var inputs = new HashMap<ProgramGraph.Endpoint, List<ProgramGraph.Endpoint>>();
         for (int index = 0; index < Math.min(graph.edges().size(), MAX_EDGES); index++) {
             var edge = graph.edges().get(index);
-            inputs.computeIfAbsent(edge.to(), _ -> new ArrayList<>()).add(edge.from());
+            inputs.computeIfAbsent(edge.to(), unused -> new ArrayList<>()).add(edge.from());
             if (!nodes.containsKey(edge.from().nodeId()) || !nodes.containsKey(edge.to().nodeId())) {
                 notice(notices, "dangling_edge", edge.to().nodeId());
             }
@@ -166,8 +166,8 @@ public final class ProgramTaskPreview {
     }
 
     private static Fallback defaultValue(String suffix, String literal) { return new Fallback(PREFIX + "default." + suffix, literal); }
-    private static boolean exactPath(Identifier id, String path) { return id.getNamespace().equals("academy") && id.getPath().equals(path); }
-    private static boolean structureAction(Identifier id) {
+    private static boolean exactPath(ResourceLocation id, String path) { return id.getNamespace().equals("academy") && id.getPath().equals(path); }
+    private static boolean structureAction(ResourceLocation id) {
         return id.getNamespace().equals("academy") && (id.getPath().startsWith("program/accelerator/action/structure/")
                 || id.getPath().startsWith("program/electromaster/action/structure/")
                 || id.getPath().startsWith("program/aeromanip/action/structure/"));

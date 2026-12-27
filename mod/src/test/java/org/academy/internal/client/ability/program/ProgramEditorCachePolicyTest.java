@@ -2,7 +2,7 @@ package org.academy.internal.client.ability.program;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +34,6 @@ class ProgramEditorCachePolicyTest {
     }
 
     private static ProgramGraph graph(JsonObject encoded) {
-        return new ProgramGraph(List.of(new ProgramGraph.Node(0, Identifier.parse("academy:test"), 1, encoded)), List.of());
+        return new ProgramGraph(List.of(new ProgramGraph.Node(0, ResourceLocation.parse("academy:test"), 1, encoded)), List.of());
     }
 }

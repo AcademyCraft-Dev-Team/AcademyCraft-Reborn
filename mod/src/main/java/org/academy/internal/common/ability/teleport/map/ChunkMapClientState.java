@@ -33,11 +33,11 @@ public final class ChunkMapClientState {
         private int total;
 
         public synchronized int @Nullable [] tile(int chunkX, int chunkZ) {
-            return tiles.get(ChunkPos.pack(chunkX, chunkZ));
+            return tiles.get(ChunkPos.asLong(chunkX, chunkZ));
         }
 
         public synchronized boolean hasTile(int chunkX, int chunkZ) {
-            return tiles.containsKey(ChunkPos.pack(chunkX, chunkZ));
+            return tiles.containsKey(ChunkPos.asLong(chunkX, chunkZ));
         }
 
         public synchronized int loaded() {
@@ -101,7 +101,7 @@ public final class ChunkMapClientState {
         var map = map(packet.dimensionId());
         synchronized (map) {
             for (var tile : packet.tiles()) {
-                map.tiles.put(ChunkPos.pack(tile.chunkX(), tile.chunkZ()), tile.texels());
+                map.tiles.put(ChunkPos.asLong(tile.chunkX(), tile.chunkZ()), tile.texels());
             }
         }
         synchronized (TILE_PATCHES) {
@@ -182,11 +182,11 @@ public final class ChunkMapClientState {
     public static void handleSwapResult(ChunkLeapPackets.SwapResultPacket packet) {
         if (packet.success()) {
             for (var region : packet.affected()) {
-                var affectedMap = map(region.dimension().identifier().toString());
+                var affectedMap = map(region.dimension().location().toString());
                 synchronized (affectedMap) {
                     for (var x = region.minChunkX(); x <= region.maxChunkX(); x++) {
                         for (var z = region.minChunkZ(); z <= region.maxChunkZ(); z++) {
-                            affectedMap.tiles.remove(ChunkPos.pack(x, z));
+                            affectedMap.tiles.remove(ChunkPos.asLong(x, z));
                         }
                     }
                 }
@@ -253,7 +253,7 @@ public final class ChunkMapClientState {
     }
 
     public static int missingTileCount(ResourceKey<Level> dimension, ChunkLeapRegion region) {
-        var map = map(dimension.identifier().toString());
+        var map = map(dimension.location().toString());
         var missing = 0;
         synchronized (map) {
             for (var x = region.minChunkX(); x <= region.maxChunkX(); x++) {

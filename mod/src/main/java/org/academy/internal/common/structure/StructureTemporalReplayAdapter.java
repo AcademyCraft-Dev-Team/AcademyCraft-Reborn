@@ -33,7 +33,7 @@ public final class StructureTemporalReplayAdapter implements TemporalReplayAdapt
         if (!(entity instanceof NativeStructureProjectionEntity projection)
                 || !(entity.level() instanceof ServerLevel host) || entity.isRemoved()) return Optional.empty();
         var state = projection.viewState();
-        if (!state.reference().dimension().equals(host.dimension().identifier())) return Optional.empty();
+        if (!state.reference().dimension().equals(host.dimension().location())) return Optional.empty();
         return NativeStructureRuntime.existing(host.getServer())
                 .flatMap(runtime -> runtime.replayHandle(state.reference(), state.runtimeId()))
                 .filter(handle -> handle.lifecycle() == StructureLifecycle.ACTIVE);

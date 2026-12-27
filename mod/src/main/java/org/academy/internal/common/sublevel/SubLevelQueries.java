@@ -29,7 +29,7 @@ public final class SubLevelQueries {
         var runtime = host == null ? null : SubLevelServer.runtime(host).orElse(null);
         var id = SubLevelStructureRefs.id(reference).orElse(null);
         if (runtime == null || id == null
-                || !runtime.host().dimension().identifier().equals(reference.dimension())) return Optional.empty();
+                || !runtime.host().dimension().location().equals(reference.dimension())) return Optional.empty();
         var subLevel = runtime.get(id).orElse(null);
         var activation = SubLevelActivationRegistry.find(id).orElse(null);
         if (subLevel == null || activation == null || activation.generation() != reference.generation()
@@ -70,7 +70,7 @@ public final class SubLevelQueries {
             double distance = from.distanceToSqr(world);
             if (distance >= nearestDistance - 1.0E-7) continue;
             var activation = SubLevelActivationRegistry.activation(subLevel.id());
-            var ref = SubLevelStructureRefs.of(subLevel, host.dimension().identifier(), activation.generation());
+            var ref = SubLevelStructureRefs.of(subLevel, host.dimension().location(), activation.generation());
             nearest = new StructureHit(new SpaceBlockRef(ref, hit.getBlockPos()), activation.runtimeId(),
                     subLevel.geometryRevision(), pose, hit.getDirection(), hit.getLocation(), world, hit.isInside());
             nearestDistance = distance;
@@ -84,7 +84,7 @@ public final class SubLevelQueries {
 
     public static StructureHitValidation validate(ServerLevel host, Vec3 from, Vec3 to, StructureHit proposed,
                                                    ClipContext.Block shape) {
-        if (!host.dimension().identifier().equals(proposed.block().structure().dimension())) {
+        if (!host.dimension().location().equals(proposed.block().structure().dimension())) {
             return StructureHitValidation.failure(StructureHitValidation.Status.NOT_AVAILABLE);
         }
         var handle = resolve(host.getServer(), proposed.block().structure()).orElse(null);
@@ -109,7 +109,7 @@ public final class SubLevelQueries {
 
     private record HostBlocks(ServerLevel host) implements BlockGetter {
         @Override public BlockState getBlockState(BlockPos pos) {
-            if (pos.getY() < getMinY() || pos.getY() >= getMinY() + getHeight()) return Blocks.AIR.defaultBlockState();
+            if (pos.getY() < getMinBuildHeight() || pos.getY() >= getMinBuildHeight() + getHeight()) return Blocks.AIR.defaultBlockState();
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? Blocks.BARRIER.defaultBlockState() : chunk.getBlockState(pos);
         }
@@ -119,6 +119,6 @@ public final class SubLevelQueries {
         }
         @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
         @Override public int getHeight() { return host.getHeight(); }
-        @Override public int getMinY() { return host.getMinY(); }
+        @Override public int getMinBuildHeight() { return host.getMinBuildHeight(); }
     }
 }

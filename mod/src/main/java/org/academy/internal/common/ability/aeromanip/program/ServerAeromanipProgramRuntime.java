@@ -444,14 +444,14 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                     .map(state -> state.reference()).orElse(null);
             pendingCaptureOperation = HighSpeedJetStructureService.pendingProgramCapture(player).orElse(null);
             captureMonitor.track(Optional.ofNullable(pendingCaptureOperation));
-            extractionHost = (ServerLevel) player.level();
-            extractionDeadline = player.level().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
+            extractionHost = (ServerLevel) player.serverLevel();
+            extractionDeadline = player.serverLevel().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
             if (pendingExtraction == null && pendingCaptureOperation == null) {
                 clearPendingExtraction(true);
                 return StructureOperation.rejected("capture_session_unavailable");
             }
         }
-        if (extractionHost != player.level()) {
+        if (extractionHost != player.serverLevel()) {
             clearPendingExtraction(true);
             return StructureOperation.rejected("capture_host_changed");
         }
@@ -462,7 +462,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         }
         var state = HighSpeedJetStructureService.diagnostic(player).orElse(null);
         if (state == null || pendingExtraction != null && !pendingExtraction.equals(state.reference())
-                || player.level().getGameTime() > extractionDeadline) {
+                || player.serverLevel().getGameTime() > extractionDeadline) {
             clearPendingExtraction(true);
             return StructureOperation.rejected("capture_session_ended");
         }
@@ -475,7 +475,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var reference = pendingExtraction;
         if (state.stage() == HighSpeedJetStructureService.Stage.CAPTURING
                 || StructureDynamics.motion(
-                        (ServerLevel) player.level(), reference).isEmpty()) {
+                        (ServerLevel) player.serverLevel(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -733,7 +733,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         if (entityReference instanceof ProgramProjection handle) {
             var pos = handle.requireEntity(player).position();
-            return Optional.of(new ProgramWorldPosition(handle.level().dimension().identifier(), pos.x, pos.y, pos.z));
+            return Optional.of(new ProgramWorldPosition(handle.level().dimension().location(), pos.x, pos.y, pos.z));
         }
         return targets.positionOf(entityReference);
     }
@@ -882,7 +882,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 entity,
                 () -> entity.setDeltaMovement(velocity)
         );
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
         if (entity instanceof ServerPlayer targetPlayer) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
         }

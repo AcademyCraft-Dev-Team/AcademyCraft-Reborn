@@ -1,5 +1,7 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -8,7 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
@@ -94,7 +96,7 @@ public final class MisakaRelayRegistry {
     }
 
     public static MisakaRelayRegistry get(MinecraftServer server) {
-        var registry = server.overworld().getDataStorage().computeIfAbsent(Persistence.TYPE).registry;
+        var registry = Persistence.TYPE.get(server.overworld().getDataStorage()).registry;
         registry.owningServer = server;
         registry.migrateLegacyNetworkIds(server);
         return registry;
@@ -140,6 +142,11 @@ public final class MisakaRelayRegistry {
                 CODEC
         );
 
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            return TYPE.save(this, tag, registries);
+        }
+
         private final MisakaRelayRegistry registry;
 
         private Persistence() {
@@ -153,12 +160,12 @@ public final class MisakaRelayRegistry {
     }
 
     public static long laserKey(ResourceKey<Level> dimension, BlockPos pos) {
-        long dimHash = dimension == null ? 0L : dimension.identifier().hashCode();
+        long dimHash = dimension == null ? 0L : dimension.location().hashCode();
         return (dimHash << 32) ^ (pos == null ? 0L : pos.asLong());
     }
 
     static long netDimKey(UUID networkId, ResourceKey<Level> dimension) {
-        long dimHash = dimension == null ? 0L : (long) dimension.identifier().hashCode();
+        long dimHash = dimension == null ? 0L : (long) dimension.location().hashCode();
         long netHash = networkId == null
                 ? 0L
                 : networkId.getMostSignificantBits() ^ networkId.getLeastSignificantBits();

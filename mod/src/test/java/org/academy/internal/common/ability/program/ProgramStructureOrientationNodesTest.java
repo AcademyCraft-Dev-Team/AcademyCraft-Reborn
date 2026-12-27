@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramStructureOrientationNodesTest {
     private static final List<String> CATEGORIES = List.of("accelerator", "electromaster", "aeromanip");
     private static final ProgramStructureControl CONTROL = new ProgramStructureControl(new StructureRef(
-            UUID.randomUUID(), Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1),
+            UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 1),
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
 
     @Test
@@ -82,7 +82,7 @@ class ProgramStructureOrientationNodesTest {
             for (boolean extended : List.of(false, true)) {
                 var graph = graph(category, extended);
                 var program = new AbilityProgram(1, UUID.randomUUID(), "orientation compatibility",
-                        Identifier.parse("academy:" + category), graph, ProgramEditorLayout.EMPTY);
+                        ResourceLocation.parse("academy:" + category), graph, ProgramEditorLayout.EMPTY);
                 var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(program));
                 assertTrue(decoded.valid());
                 assertEquals(program, decoded.program());
@@ -155,11 +155,11 @@ class ProgramStructureOrientationNodesTest {
             var frame = new ProgramExecutionFrame(new ProgramActionTransaction(), runtime);
             var session = new ProgramVm.Session(compiled.program());
             ProgramExecutorLookup lookup = nodeId -> {
-                if (nodeId.equals(id(category, "extract"))) return (_, _, _) -> ProgramNodeStep.next("flow", Map.of(
+                if (nodeId.equals(id(category, "extract"))) return (unused, unused2, unused3) -> ProgramNodeStep.next("flow", Map.of(
                         "structure", new ProgramValue<>(ProgramValueTypes.STRUCTURE_REFERENCE,
                                 new ProgramStructureReference(CONTROL.reference(), CONTROL.structureRuntimeId())),
                         "result", result()));
-                if (nodeId.equals(id(category, "control"))) return (_, _, _) -> ProgramNodeStep.next("flow",
+                if (nodeId.equals(id(category, "control"))) return (unused, unused2, unused3) -> ProgramNodeStep.next("flow",
                         Map.of("control", new ProgramValue<>(ProgramValueTypes.STRUCTURE_CONTROL, CONTROL), "result", result()));
                 return definition.executors().find(nodeId);
             };
@@ -258,7 +258,7 @@ class ProgramStructureOrientationNodesTest {
         host.addProperty("dimension", "minecraft:overworld");
         host.addProperty("x", 10); host.addProperty("y", 64); host.addProperty("z", 10);
         var nodes = new ArrayList<>(List.of(
-                new ProgramGraph.Node(0, BaseAbilityProgramDefinition.entryId(Identifier.parse("academy:" + category)), 1, new JsonObject()),
+                new ProgramGraph.Node(0, BaseAbilityProgramDefinition.entryId(ResourceLocation.parse("academy:" + category)), 1, new JsonObject()),
                 new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, host),
                 new ProgramGraph.Node(2, id(category, "extract"), 1, new JsonObject()),
                 new ProgramGraph.Node(3, id(category, "control"), 1, new JsonObject()),
@@ -294,11 +294,11 @@ class ProgramStructureOrientationNodesTest {
         return new ProgramValue<>(ProgramValueTypes.STRUCTURE_OPERATION_RESULT, ProgramStructureOperationResult.completed("fixture"));
     }
 
-    private static Identifier id(String category, String action) {
-        return Identifier.parse("academy:program/" + category + "/action/structure/" + action);
+    private static ResourceLocation id(String category, String action) {
+        return ResourceLocation.parse("academy:program/" + category + "/action/structure/" + action);
     }
 
-    private static Identifier capability(String category) {
+    private static ResourceLocation capability(String category) {
         return switch (category) {
             case "accelerator" -> AcceleratorProgramCapabilities.STRUCTURE;
             case "electromaster" -> ElectromasterProgramCapabilities.STRUCTURE;
@@ -307,22 +307,22 @@ class ProgramStructureOrientationNodesTest {
     }
 
     private static AbilityProgramDefinition definition(String category) {
-        return DeclaredProgramDefinitionFixture.require(Identifier.parse("academy:" + category));
+        return DeclaredProgramDefinitionFixture.require(ResourceLocation.parse("academy:" + category));
     }
 
-    private static Object configuration(String category, Identifier nodeId) {
+    private static Object configuration(String category, ResourceLocation nodeId) {
         var definition = definition(category);
         return type(definition, nodeId).configurationCodec().parse(JsonOps.INSTANCE,
                 definition.editorCatalog().entry(nodeId).defaultConfiguration()).getOrThrow();
     }
 
     @SuppressWarnings("unchecked")
-    private static ProgramNodeType<Object> type(AbilityProgramDefinition definition, Identifier nodeId) {
+    private static ProgramNodeType<Object> type(AbilityProgramDefinition definition, ResourceLocation nodeId) {
         return (ProgramNodeType<Object>) definition.nodeLookup().find(nodeId);
     }
 
     @SuppressWarnings("unchecked")
-    private static ProgramNodeExecutor<Object> executor(AbilityProgramDefinition definition, Identifier nodeId) {
+    private static ProgramNodeExecutor<Object> executor(AbilityProgramDefinition definition, ResourceLocation nodeId) {
         return (ProgramNodeExecutor<Object>) definition.executors().find(nodeId);
     }
 

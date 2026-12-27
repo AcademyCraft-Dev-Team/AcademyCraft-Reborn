@@ -4,7 +4,7 @@ import org.academy.addon.common.mentalout.control.CubeMobMoveControlAccess;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(targets = "net.minecraft.world.entity.monster.cubemob.AbstractCubeMob$CubeMobMoveControl")
+@Mixin(targets = "net.minecraft.world.entity.monster.Slime$SlimeMoveControl")
 public abstract class MixinCubeMobMoveControl implements CubeMobMoveControlAccess {
     @Shadow
     public abstract void setDirection(float yRot, boolean aggressive);

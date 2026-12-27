@@ -1,11 +1,13 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
@@ -39,6 +41,11 @@ public final class MisakaSisterRoster extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     private final Map<UUID, MisakaSisterRecord> byUuid = new HashMap<>();
 
     private final ArrayList<Integer> freeSerials = new ArrayList<>();
@@ -55,7 +62,7 @@ public final class MisakaSisterRoster extends SavedData {
     }
 
     public static MisakaSisterRoster get(MinecraftServer server) {
-        var roster = server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        var roster = SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
         roster.owningServer = server;
         return roster;
     }

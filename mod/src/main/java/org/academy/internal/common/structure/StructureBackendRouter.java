@@ -90,7 +90,7 @@ public final class StructureBackendRouter {
         Objects.requireNonNull(reference, "reference");
         requireThread(host.getServer());
         if (host.getServer().getLevel(host.dimension()) != host
-                || !host.dimension().identifier().equals(reference.dimension())) return Optional.empty();
+                || !host.dimension().location().equals(reference.dimension())) return Optional.empty();
         if (SubLevelStructureRefs.isSubLevel(reference)) return SubLevelQueries.motion(host, reference);
         return StructurePhysics.activeRegion(host, reference)
                 .filter(region -> region.status() == StructurePhysicsRegion.Status.READY)
@@ -169,7 +169,7 @@ public final class StructureBackendRouter {
         Objects.requireNonNull(reference, "reference");
         requireThread(host.getServer());
         if (host.getServer().getLevel(host.dimension()) != host
-                || !host.dimension().identifier().equals(reference.dimension())) return false;
+                || !host.dimension().location().equals(reference.dimension())) return false;
         boolean launched;
         if (SubLevelStructureRefs.isSubLevel(reference)) {
             launched = SubLevelQueries.resolve(host.getServer(), reference).isPresent()
@@ -210,7 +210,7 @@ public final class StructureBackendRouter {
         Objects.requireNonNull(reference, "reference");
         requireThread(host.getServer());
         if (host.getServer().getLevel(host.dimension()) != host
-                || !host.dimension().identifier().equals(reference.dimension())) {
+                || !host.dimension().location().equals(reference.dimension())) {
             return StructureDirectControl.Probe.unavailable("host_mismatch");
         }
         if (SubLevelStructureRefs.isSubLevel(reference)) return SubLevelDirectControl.probe(host, reference);

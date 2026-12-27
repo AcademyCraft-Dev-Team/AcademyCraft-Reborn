@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
@@ -27,11 +27,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramSamplingVmTest {
-    private static final Identifier CATEGORY = AcademyCraft.academy("precision");
-    private static final Identifier ENTRY = AcademyCraft.academy("test/sample/entry");
-    private static final Identifier SOURCE = AcademyCraft.academy("test/sample/source");
-    private static final Identifier CAPTURE = AcademyCraft.academy("test/sample/capture");
-    private static final Identifier LOOP_CAPTURE = AcademyCraft.academy("test/sample/loop_capture");
+    private static final ResourceLocation CATEGORY = AcademyCraft.academy("precision");
+    private static final ResourceLocation ENTRY = AcademyCraft.academy("test/sample/entry");
+    private static final ResourceLocation SOURCE = AcademyCraft.academy("test/sample/source");
+    private static final ResourceLocation CAPTURE = AcademyCraft.academy("test/sample/capture");
+    private static final ResourceLocation LOOP_CAPTURE = AcademyCraft.academy("test/sample/loop_capture");
 
     @Test
     void sampleSurvivesMultipleActionsAndWaitWithoutReevaluatingItsSource() {
@@ -64,7 +64,7 @@ class ProgramSamplingVmTest {
         fixture.types.put(LOOP_CAPTURE, type(ProgramNodeRole.CONTROL,
                 new ProgramNodeSchema(List.of(flowInput(), input("value", ProgramValueTypes.INTEGER)),
                         List.of(flowOutput("again"), flowOutput("done")))));
-        fixture.executors.put(LOOP_CAPTURE, (_, _, inputs) -> {
+        fixture.executors.put(LOOP_CAPTURE, (unused, unused2, inputs) -> {
             seen.add(inputs.require("value", ProgramValueTypes.INTEGER).value());
             return ProgramNodeStep.next(seen.size() < 2 ? "again" : "done");
         });
@@ -144,7 +144,7 @@ class ProgramSamplingVmTest {
         var fixture = new Fixture(ProgramValueTypes.ENTITY_SET, seen, queries);
         var identity = new AtomicInteger(1);
         var liveMembers = new ArrayList<>(List.of(identity));
-        fixture.executors.put(SOURCE, (_, _, _) -> {
+        fixture.executors.put(SOURCE, (unused, unused2, unused3) -> {
             queries.incrementAndGet();
             return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.ENTITY_SET, liveMembers)));
         });
@@ -168,7 +168,7 @@ class ProgramSamplingVmTest {
         fixture.types.put(LOOP_CAPTURE, type(ProgramNodeRole.CONTROL,
                 new ProgramNodeSchema(List.of(flowInput(), input("value", ProgramValueTypes.FLOAT)),
                         List.of(flowOutput("again"), flowOutput("done")))));
-        fixture.executors.put(LOOP_CAPTURE, (_, _, inputs) -> {
+        fixture.executors.put(LOOP_CAPTURE, (unused, unused2, inputs) -> {
             seen.add(inputs.require("value", ProgramValueTypes.FLOAT).value());
             return ProgramNodeStep.next(seen.size() < 2 ? "again" : "done");
         });
@@ -193,10 +193,10 @@ class ProgramSamplingVmTest {
         var queries = new AtomicInteger();
         var fixture = new Fixture(ProgramValueTypes.BOOLEAN, seen, queries);
         var reference = new ProgramStructureReference(new StructureRef(UUID.randomUUID(),
-                Identifier.parse("minecraft:overworld"), AcademyCraft.academy("native"), 0), UUID.randomUUID());
+                ResourceLocation.parse("minecraft:overworld"), AcademyCraft.academy("native"), 0), UUID.randomUUID());
         fixture.types.put(SOURCE, type(ProgramNodeRole.QUERY, new ProgramNodeSchema(List.of(),
                 List.of(ProgramPortDefinition.output("value", ProgramValueTypes.STRUCTURE_REFERENCE)))));
-        fixture.executors.put(SOURCE, (_, _, _) -> ProgramNodeStep.data(Map.of("value",
+        fixture.executors.put(SOURCE, (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of("value",
                 new ProgramValue<>(ProgramValueTypes.STRUCTURE_REFERENCE, reference))));
         var valid = new AtomicInteger(1);
         var validations = new AtomicInteger();
@@ -237,7 +237,7 @@ class ProgramSamplingVmTest {
                 edge(2, "value", 3, "value"), edge(6, "value", 4, "ticks")));
     }
 
-    private static ProgramGraph.Node node(int id, Identifier type) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 
@@ -283,8 +283,8 @@ class ProgramSamplingVmTest {
     }
 
     private static final class Fixture {
-        private final Map<Identifier, ProgramNodeType<?>> types = new HashMap<>();
-        private final Map<Identifier, ProgramNodeExecutor<?>> executors = new HashMap<>();
+        private final Map<ResourceLocation, ProgramNodeType<?>> types = new HashMap<>();
+        private final Map<ResourceLocation, ProgramNodeExecutor<?>> executors = new HashMap<>();
 
         private Fixture(ProgramValueType type, List<Object> seen, AtomicInteger queries) {
             types.put(ENTRY, type(ProgramNodeRole.ENTRY, new ProgramNodeSchema(List.of(), List.of(flowOutput("flow")))));
@@ -292,9 +292,9 @@ class ProgramSamplingVmTest {
                     List.of(ProgramPortDefinition.output("value", type)))));
             types.put(CAPTURE, type(ProgramNodeRole.CONTROL, new ProgramNodeSchema(
                     List.of(flowInput(), input("value", type)), List.of(flowOutput("flow")))));
-            executors.put(SOURCE, (_, _, _) -> ProgramNodeStep.data(Map.of("value",
+            executors.put(SOURCE, (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of("value",
                     new ProgramValue<>(type, queries.incrementAndGet()))));
-            executors.put(CAPTURE, (_, _, inputs) -> {
+            executors.put(CAPTURE, (unused, unused2, inputs) -> {
                 seen.add(inputs.require("value", type).value());
                 return ProgramNodeStep.next("flow");
             });
@@ -310,7 +310,7 @@ class ProgramSamplingVmTest {
             return compiled.program();
         }
 
-        private @Nullable ProgramNodeExecutor<?> executor(Identifier id) {
+        private @Nullable ProgramNodeExecutor<?> executor(ResourceLocation id) {
             var testExecutor = executors.get(id);
             return testExecutor == null ? CommonProgramExecutors.INSTANCE.find(id) : testExecutor;
         }

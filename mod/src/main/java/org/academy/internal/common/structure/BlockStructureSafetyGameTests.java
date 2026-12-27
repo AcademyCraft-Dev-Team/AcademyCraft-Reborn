@@ -1,22 +1,22 @@
 package org.academy.internal.common.structure;
 
-import com.mojang.serialization.MapCodec;
+import org.academy.api.common.util.BlockUpdateFlags;
+import org.academy.api.common.data.TagValues;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.entity.animal.golem.SnowGolem;
+import net.minecraft.world.entity.animal.SnowGolem;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -27,16 +27,10 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.common.structure.BlockStructureApi;
@@ -52,26 +46,25 @@ import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import java.util.List;
 import java.util.function.Consumer;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class BlockStructureSafetyGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("block_structure_safety_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("block_structure_safety_function");
     private static final int QUIET_UPDATE_FLAGS = Block.UPDATE_CLIENTS
             | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private BlockStructureSafetyGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> StructureSafetyTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(BlockStructureSafetyGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("block_structure_safety"),
-                new StructureSafetyTest(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD,
-                        Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                new StructureSafetyTest(GameTestData.of(environment,
+                        ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                         Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -423,13 +416,13 @@ public final class BlockStructureSafetyGameTests {
             structure.setPendingTransfer(transfer);
             clearCell(level, attempted);
 
-            var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-            structure.saveWithoutId(output);
-            var saved = output.buildResult();
+            var output = new TagWriter(level.registryAccess());
+            structure.saveWithoutId(output.tag());
+            var saved = output.tag();
             helper.assertTrue(saved.contains("academy_pending_transfer"),
                     "Pending recovery before-images must be present in the entity save data");
             structure.discard();
-            restored.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+            restored.load(saved);
             helper.assertTrue(restored.pendingTransfer() != null,
                     "Entity load must retain pending recovery state");
             assertSnapshotData(helper, restored, 0, sourceData,
@@ -441,16 +434,15 @@ public final class BlockStructureSafetyGameTests {
             helper.assertTrue(restored.pendingTransfer() != null && !restored.isRemoved(),
                     "Pending recovery must remain quarantined instead of replaying or deleting its payload");
             helper.assertTrue(restored.position().equals(position) && restored.velocity().lengthSqr() == 0.0
-                            && !restored.isPickable() && !restored.canBeCollidedWith(structure),
+                            && !restored.isPickable() && !restored.canBeCollidedWith(),
                     "Pending recovery must remain immobile, unpickable and non-colliding after load");
             helper.assertTrue(restored.restoreToGrid().status()
                             == BlockStructureRestoreResult.Status.RECOVERY_REQUIRED,
                     "A quarantined structure must refuse ordinary restore requests");
-            var resavedOutput = TagValueOutput.createWithContext(
-                    ProblemReporter.DISCARDING, level.registryAccess());
-            restored.saveWithoutId(resavedOutput);
-            helper.assertTrue(saved.getCompound("academy_pending_transfer").orElseThrow().equals(
-                            resavedOutput.buildResult().getCompound("academy_pending_transfer").orElseThrow()),
+            var resavedOutput = new TagWriter(level.registryAccess());
+            restored.saveWithoutId(resavedOutput.tag());
+            helper.assertTrue(TagValues.getCompound(saved, "academy_pending_transfer").orElseThrow().equals(
+                            TagValues.getCompound(resavedOutput.tag(), "academy_pending_transfer").orElseThrow()),
                     "Load, tick and rejected restore must preserve every pending before-image byte");
             helper.assertTrue(level.getBlockState(source).isAir() && level.getBlockState(attempted).isAir(),
                     "Quarantined data must not automatically recreate either container");
@@ -476,8 +468,8 @@ public final class BlockStructureSafetyGameTests {
         try {
             var transfer = new BlockStructureTransferState(false);
             structure.setPendingTransfer(transfer);
-            var flags = QUIET_UPDATE_FLAGS | Block.UPDATE_SKIP_ON_PLACE
-                    | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+            var flags = QUIET_UPDATE_FLAGS | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE
+                    | BlockUpdateFlags.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
             transfer.writeCell(level, attempted, Blocks.CHEST.defaultBlockState(), sourceData, flags);
             assertChestInventory(helper, attempted, Items.DIAMOND, 7);
             helper.assertTrue(transfer.matchesAfterImages(level),
@@ -511,12 +503,11 @@ public final class BlockStructureSafetyGameTests {
             assertSnapshotData(helper, structure, 0, sourceData,
                     "Rejected rollback must retain the complete original snapshot as recovery data");
 
-            var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-            structure.saveWithoutId(output);
-            var saved = output.buildResult();
-            var pendingData = saved.getCompound("academy_pending_transfer").orElseThrow();
-            var pendingInput = TagValueInput.create(ProblemReporter.DISCARDING,
-                    level.registryAccess(), pendingData);
+            var output = new TagWriter(level.registryAccess());
+            structure.saveWithoutId(output.tag());
+            var saved = output.tag();
+            var pendingData = TagValues.getCompound(saved, "academy_pending_transfer").orElseThrow();
+            var pendingInput = new TagReader(level.registryAccess(), pendingData);
             helper.assertTrue(pendingInput.getIntOr("image_version", 0) == 1
                             && pendingInput.getBooleanOr("rollback_blocked", false),
                     "Saved recovery data must retain its image format and blocked-rollback state");
@@ -535,22 +526,22 @@ public final class BlockStructureSafetyGameTests {
                     "The saved after-image must retain the completed seven-diamond write, not the empty callback result");
 
             structure.discard();
-            restored.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+            restored.load(saved);
             var position = restored.position();
             restored.setVelocity(new Vec3(1.0, 0.0, 0.0));
             restored.tick();
             helper.assertTrue(restored.pendingTransfer() != null && restored.isTransferPending()
                             && !restored.pendingTransfer().rollback(level, flags)
                             && restored.position().equals(position) && restored.velocity().lengthSqr() == 0.0
-                            && !restored.isPickable() && !restored.canBeCollidedWith(structure),
+                            && !restored.isPickable() && !restored.canBeCollidedWith(),
                     "Save/load must preserve rollback refusal and keep the obsolete inventory snapshot isolated");
             helper.assertTrue(restored.restoreToGrid().status()
                             == BlockStructureRestoreResult.Status.RECOVERY_REQUIRED,
                     "Loading pending images must not reopen ordinary restoration");
-            var resaved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-            restored.saveWithoutId(resaved);
+            var resaved = new TagWriter(level.registryAccess());
+            restored.saveWithoutId(resaved.tag());
             helper.assertTrue(pendingData.equals(
-                            resaved.buildResult().getCompound("academy_pending_transfer").orElseThrow()),
+                            TagValues.getCompound(resaved.tag(), "academy_pending_transfer").orElseThrow()),
                     "Blocked rollback, save/load and tick must preserve every before/after-image byte");
             helper.assertTrue(level.getBlockState(source).isAir() && level.getBlockEntity(attempted) == chest
                             && changedData.equals(chest.saveWithFullMetadata(level.registryAccess())),
@@ -628,11 +619,9 @@ public final class BlockStructureSafetyGameTests {
         level.setBlock(position, Blocks.AIR.defaultBlockState(), QUIET_UPDATE_FLAGS);
     }
 
-    private static final class StructureSafetyTest extends GameTestInstance {
-        private static final MapCodec<StructureSafetyTest> CODEC =
-                TestData.CODEC.xmap(StructureSafetyTest::new, StructureSafetyTest::info);
+    private static final class StructureSafetyTest extends GameTestData.Instance {
 
-        private StructureSafetyTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private StructureSafetyTest(GameTestData info) {
             super(info);
         }
 
@@ -641,14 +630,5 @@ public final class BlockStructureSafetyGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Block structure capture, settlement and inventory recovery safety");
-        }
     }
 }

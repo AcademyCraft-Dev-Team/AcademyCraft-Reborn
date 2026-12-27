@@ -50,9 +50,9 @@ public final class ArticulatedLimbDeformer {
             boolean canSubdivide = spanY >= 3.0f;
 
             for (ModelPart.Polygon polygon : cube.polygons) {
-                ModelPart.Vertex[] verts = polygon.vertices();
+                ModelPart.Vertex[] verts = polygon.vertices;
                 if (verts.length != 4) continue;
-                Vector3fc polyNorm = polygon.normal();
+                Vector3fc polyNorm = polygon.normal;
 
                 if (!canSubdivide || Math.abs(polyNorm.y()) > 0.5f) {
                     emitSingleQuad(verts, polyNorm, centerX, centerZ, field, pose, poseMat,
@@ -85,14 +85,14 @@ public final class ArticulatedLimbDeformer {
     ) {
         for (int i = 0; i < 4; i++) {
             ModelPart.Vertex v = verts[i];
-            field.deformPoint(v.x(), v.y(), v.z(), centerX, centerZ, tmpPos);
-            field.deformNormal(polyNorm.x(), polyNorm.y(), polyNorm.z(), v.y(), tmpNorm);
+            field.deformPoint(v.pos.x, v.pos.y, v.pos.z, centerX, centerZ, tmpPos);
+            field.deformNormal(polyNorm.x(), polyNorm.y(), polyNorm.z(), v.pos.y, tmpNorm);
             poseMat.transformPosition(tmpPos.x * INV_16, tmpPos.y * INV_16, tmpPos.z * INV_16, worldPos);
             pose.transformNormal(tmpNorm.x, tmpNorm.y, tmpNorm.z, worldNorm);
             consumer.addVertex(
                     worldPos.x, worldPos.y, worldPos.z,
                     color,
-                    v.u(), v.v(),
+                    v.u, v.v,
                     packedOverlay, packedLight,
                     worldNorm.x, worldNorm.y, worldNorm.z
             );
@@ -120,7 +120,7 @@ public final class ArticulatedLimbDeformer {
             Vector3f worldPos,
             Vector3f worldNorm
     ) {
-        boolean edge01Horizontal = Math.abs(verts[0].y() - verts[1].y()) <= Math.abs(verts[0].y() - verts[3].y());
+        boolean edge01Horizontal = Math.abs(verts[0].pos.y - verts[1].pos.y) <= Math.abs(verts[0].pos.y - verts[3].pos.y);
         ModelPart.Vertex a0, b0, a1, b1;
         boolean swapWinding;
         if (edge01Horizontal) {
@@ -146,30 +146,30 @@ public final class ArticulatedLimbDeformer {
             float midY;
             if (!swapWinding) {
                 deformLerp(a0, a1, t0, centerX, centerZ, field, p0);
-                u0 = lerp(a0.u(), a1.u(), t0); v0 = lerp(a0.v(), a1.v(), t0);
+                u0 = lerp(a0.u, a1.u, t0); v0 = lerp(a0.v, a1.v, t0);
 
                 deformLerp(b0, b1, t0, centerX, centerZ, field, p1);
-                u1 = lerp(b0.u(), b1.u(), t0); v1 = lerp(b0.v(), b1.v(), t0);
+                u1 = lerp(b0.u, b1.u, t0); v1 = lerp(b0.v, b1.v, t0);
 
                 deformLerp(b0, b1, t1, centerX, centerZ, field, p2);
-                u2 = lerp(b0.u(), b1.u(), t1); v2 = lerp(b0.v(), b1.v(), t1);
+                u2 = lerp(b0.u, b1.u, t1); v2 = lerp(b0.v, b1.v, t1);
 
                 deformLerp(a0, a1, t1, centerX, centerZ, field, p3);
-                u3 = lerp(a0.u(), a1.u(), t1); v3 = lerp(a0.v(), a1.v(), t1);
+                u3 = lerp(a0.u, a1.u, t1); v3 = lerp(a0.v, a1.v, t1);
             } else {
                 deformLerp(a0, a1, t0, centerX, centerZ, field, p0);
-                u0 = lerp(a0.u(), a1.u(), t0); v0 = lerp(a0.v(), a1.v(), t0);
+                u0 = lerp(a0.u, a1.u, t0); v0 = lerp(a0.v, a1.v, t0);
 
                 deformLerp(a0, a1, t1, centerX, centerZ, field, p1);
-                u1 = lerp(a0.u(), a1.u(), t1); v1 = lerp(a0.v(), a1.v(), t1);
+                u1 = lerp(a0.u, a1.u, t1); v1 = lerp(a0.v, a1.v, t1);
 
                 deformLerp(b0, b1, t1, centerX, centerZ, field, p2);
-                u2 = lerp(b0.u(), b1.u(), t1); v2 = lerp(b0.v(), b1.v(), t1);
+                u2 = lerp(b0.u, b1.u, t1); v2 = lerp(b0.v, b1.v, t1);
 
                 deformLerp(b0, b1, t0, centerX, centerZ, field, p3);
-                u3 = lerp(b0.u(), b1.u(), t0); v3 = lerp(b0.v(), b1.v(), t0);
+                u3 = lerp(b0.u, b1.u, t0); v3 = lerp(b0.v, b1.v, t0);
             }
-            midY = lerp(a0.y(), a1.y(), 0.5f * (t0 + t1));
+            midY = lerp(a0.pos.y, a1.pos.y, 0.5f * (t0 + t1));
 
             field.deformNormal(polyNorm.x(), polyNorm.y(), polyNorm.z(), midY, refNorm);
             computeAlignedQuadNormal(p0, p1, p2, p3, refNorm, geoNorm);
@@ -204,9 +204,9 @@ public final class ArticulatedLimbDeformer {
             ModelPart.Vertex start, ModelPart.Vertex end, float t,
             float centerX, float centerZ, JointBendField field, Vector3f out
     ) {
-        float x = lerp(start.x(), end.x(), t);
-        float y = lerp(start.y(), end.y(), t);
-        float z = lerp(start.z(), end.z(), t);
+        float x = lerp(start.pos.x, end.pos.x, t);
+        float y = lerp(start.pos.y, end.pos.y, t);
+        float z = lerp(start.pos.z, end.pos.z, t);
         field.deformPoint(x, y, z, centerX, centerZ, out);
     }
 

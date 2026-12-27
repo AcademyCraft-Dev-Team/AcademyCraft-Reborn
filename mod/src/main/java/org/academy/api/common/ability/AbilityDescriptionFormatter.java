@@ -1,6 +1,6 @@
 package org.academy.api.common.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramSpatialLimits;
 import org.academy.api.server.ability.SkillTuning;
@@ -18,7 +18,7 @@ public final class AbilityDescriptionFormatter {
     }
 
     public interface SkillLookup {
-        SkillLookup DEFAULT = _ -> SkillTuning.Entry.DEFAULT;
+        SkillLookup DEFAULT = unused -> SkillTuning.Entry.DEFAULT;
 
         SkillTuning.Entry entry(String skillPath);
 
@@ -39,7 +39,7 @@ public final class AbilityDescriptionFormatter {
             SkillTuning.CategoryTuningSnapshot categoryTuning,
             Policy proficiencyPolicy,
             double precisionRangeMultiplier,
-            @Nullable Identifier programCategory,
+            @Nullable ResourceLocation programCategory,
             SkillLookup skillLookup
     ) {
         public static final Context DEFAULT = new Context(
@@ -289,7 +289,7 @@ public final class AbilityDescriptionFormatter {
     }
 
     private static @Nullable String resolveOperationRange(
-            @Nullable Identifier category,
+            @Nullable ResourceLocation category,
             boolean query,
             double precisionRangeMultiplier
     ) {
@@ -301,9 +301,9 @@ public final class AbilityDescriptionFormatter {
         return formatNumber(Math.min(PrecisionOperationAreas.MAX_RADIUS, base * mult));
     }
 
-    private static @Nullable Identifier parseCategory(String arg) {
+    private static @Nullable ResourceLocation parseCategory(String arg) {
         if (arg == null || arg.isBlank()) return null;
-        return arg.indexOf(':') >= 0 ? Identifier.tryParse(arg) : AcademyCraft.academy(arg);
+        return arg.indexOf(':') >= 0 ? ResourceLocation.tryParse(arg) : AcademyCraft.academy(arg);
     }
 
     private static @Nullable Double parseFiniteDouble(String raw) {
@@ -326,7 +326,7 @@ public final class AbilityDescriptionFormatter {
     private record Limits(int maxAreaTeleportAxis, int maxCapturedProjectiles, int maxBonusEntitiesPerTick) implements Policy {}
 
     private static volatile Supplier<Policy> policy = () -> Policy.DEFAULT;
-    private static volatile Function<Identifier, ProgramSpatialLimits> ranges =
+    private static volatile Function<ResourceLocation, ProgramSpatialLimits> ranges =
             category -> ProgramSpatialLimits.uniform(switch (category.getPath()) {
                 case "teleport" -> 64;
                 case "accelerator" -> 24;
@@ -337,7 +337,7 @@ public final class AbilityDescriptionFormatter {
     public static Policy clientPolicy() { return policy.get(); }
 
     public static void install(Supplier<Policy> client,
-                               Function<Identifier, ProgramSpatialLimits> limits) {
+                               Function<ResourceLocation, ProgramSpatialLimits> limits) {
         policy = client;
         ranges = limits;
     }

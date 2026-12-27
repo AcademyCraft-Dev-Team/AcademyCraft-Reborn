@@ -24,14 +24,14 @@ final class ImaginaryDistrictFragments {
     }
 
     static @Nullable BlockPos findLoaded(ServerPlayer player, double radius) {
-        if (!player.level().dimension().equals(Level.OVERWORLD)) return null;
+        if (!player.serverLevel().dimension().equals(Level.OVERWORLD)) return null;
         var center = player.chunkPosition();
         int chunkRadius = (int) Math.ceil(radius / 16);
         double nearestDistance = radius * radius;
         BlockPos nearest = null;
-        for (int z = center.z() - chunkRadius; z <= center.z() + chunkRadius; z++) {
-            for (int x = center.x() - chunkRadius; x <= center.x() + chunkRadius; x++) {
-                var fragment = at(player.level(), new BlockPos(SectionPos.sectionToBlockCoord(x), 0,
+        for (int z = center.z - chunkRadius; z <= center.z + chunkRadius; z++) {
+            for (int x = center.x - chunkRadius; x <= center.x + chunkRadius; x++) {
+                var fragment = at(player.serverLevel(), new BlockPos(SectionPos.sectionToBlockCoord(x), 0,
                         SectionPos.sectionToBlockCoord(z)));
                 if (fragment == null || fragment.poolCells().isEmpty()) continue;
                 for (var candidate : fragment.poolCells()) {

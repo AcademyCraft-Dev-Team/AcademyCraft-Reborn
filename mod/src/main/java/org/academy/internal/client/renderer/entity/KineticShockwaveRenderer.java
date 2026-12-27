@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.util.Mth;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.PostEffect;
@@ -21,9 +21,9 @@ public final class KineticShockwaveRenderer
     private static void emitRing(PoseStack poseStack, float radius, float strength,
                                  float width, float blur, float xRot, float yRot, float zRot) {
         poseStack.pushPose();
-        if (yRot != 0.0f) poseStack.rotate(Axis.YP.rotationDegrees(yRot));
-        if (zRot != 0.0f) poseStack.rotate(Axis.ZP.rotationDegrees(zRot));
-        if (xRot != 0.0f) poseStack.rotate(Axis.XP.rotationDegrees(xRot));
+        if (yRot != 0.0f) poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
+        if (zRot != 0.0f) poseStack.mulPose(Axis.ZP.rotationDegrees(zRot));
+        if (xRot != 0.0f) poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
         var matrix = poseStack.last().pose();
         var consumer = PostEffect.getPre().getBuffer(Render.RenderTypes.DISTORTION_RING);
         consumer.addVertex(matrix, -radius, 0, -radius).setUv(0, 0).setNormal(strength, width, blur);

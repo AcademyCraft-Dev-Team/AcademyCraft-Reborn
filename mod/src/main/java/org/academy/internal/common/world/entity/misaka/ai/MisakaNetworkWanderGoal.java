@@ -69,28 +69,28 @@ public final class MisakaNetworkWanderGoal extends Goal {
         int chunkZ;
 
         boolean farFromCore = record.networkNodePos == null
-                || chebyshevDistance(sister.chunkPosition(), ChunkPos.containing(record.networkNodePos))
+                || chebyshevDistance(sister.chunkPosition(), new ChunkPos(record.networkNodePos))
                 > INNER_RADIUS_CHUNKS;
         if (farFromCore) {
             var fallback = record.networkNodePos != null
-                    ? ChunkPos.containing(record.networkNodePos)
+                    ? new ChunkPos(record.networkNodePos)
                     : sister.chunkPosition();
             if (record.wanderAnchorChunk == null) {
                 record.wanderAnchorChunk = fallback;
                 MisakaSisterRoster.get(level.getServer()).setDirty();
             }
-            chunkX = record.wanderAnchorChunk.x();
-            chunkZ = record.wanderAnchorChunk.z();
+            chunkX = record.wanderAnchorChunk.x;
+            chunkZ = record.wanderAnchorChunk.z;
         } else {
-            var core = ChunkPos.containing(record.networkNodePos);
+            var core = new ChunkPos(record.networkNodePos);
             List<ChunkPos> bedChunks = findBedChunks(level, core);
             if (!bedChunks.isEmpty()) {
                 ChunkPos bedChunk = bedChunks.get(sister.getRandom().nextInt(bedChunks.size()));
-                chunkX = bedChunk.x();
-                chunkZ = bedChunk.z();
+                chunkX = bedChunk.x;
+                chunkZ = bedChunk.z;
             } else {
-                chunkX = core.x() + sister.getRandom().nextInt(INNER_RADIUS_CHUNKS * 2 + 1) - INNER_RADIUS_CHUNKS;
-                chunkZ = core.z() + sister.getRandom().nextInt(INNER_RADIUS_CHUNKS * 2 + 1) - INNER_RADIUS_CHUNKS;
+                chunkX = core.x + sister.getRandom().nextInt(INNER_RADIUS_CHUNKS * 2 + 1) - INNER_RADIUS_CHUNKS;
+                chunkZ = core.z + sister.getRandom().nextInt(INNER_RADIUS_CHUNKS * 2 + 1) - INNER_RADIUS_CHUNKS;
             }
         }
 
@@ -115,7 +115,7 @@ public final class MisakaNetworkWanderGoal extends Goal {
         var beds = new ArrayList<ChunkPos>();
         for (int dx = -INNER_RADIUS_CHUNKS; dx <= INNER_RADIUS_CHUNKS; dx++) {
             for (int dz = -INNER_RADIUS_CHUNKS; dz <= INNER_RADIUS_CHUNKS; dz++) {
-                var chunk = level.getChunkSource().getChunkNow(core.x() + dx, core.z() + dz);
+                var chunk = level.getChunkSource().getChunkNow(core.x + dx, core.z + dz);
                 if (chunk == null) continue;
                 for (var entity : chunk.getBlockEntities().values()) {
                     if (entity.getBlockState().is(BlockTags.BEDS) && level.isPositionEntityTicking(entity.getBlockPos())) {
@@ -129,6 +129,6 @@ public final class MisakaNetworkWanderGoal extends Goal {
     }
 
     private static int chebyshevDistance(ChunkPos a, ChunkPos b) {
-        return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.z() - b.z()));
+        return Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
     }
 }

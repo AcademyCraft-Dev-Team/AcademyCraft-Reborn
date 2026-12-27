@@ -1,22 +1,17 @@
 package org.academy.internal.server.misaka.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.data.AbilityData;
@@ -27,31 +22,27 @@ import org.academy.internal.common.world.item.MisakaEquipmentItem;
 import org.academy.internal.server.misaka.MisakaDevicePresence;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaEquipmentGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_equipment_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("misaka_equipment_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaEquipmentGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("misaka_equipment"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("misaka_equipment"), new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    public static final class Instance extends GameTestInstance {
-        static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    public static final class Instance extends GameTestData.Instance {
 
-        public Instance(TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>> data) {
+        public Instance(GameTestData data) {
             super(data);
         }
 
@@ -124,7 +115,7 @@ public final class MisakaEquipmentGameTests {
         }
 
         private static void verifyOccupiedCp(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
-            var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
+            var ability = player.serverLevel().getServer().getAcademyCraftServer().getAbilitySystemServer();
             var source = AcademyCraft.academy("equipment_test");
             float base = ability.getPlayerMaxCP(player.getUUID());
             EquipmentEffects.setCpCapacity(player, source, 200);
@@ -152,7 +143,5 @@ public final class MisakaEquipmentGameTests {
             data.getMutableCpOccupations().clear();
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka equipment runtime and CP lifecycle"); }
     }
 }

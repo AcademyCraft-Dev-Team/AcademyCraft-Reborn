@@ -39,9 +39,9 @@ val modId = project.property("mod_id").toString()
 val renderDocVersion = libs.versions.renderdoc.get()
 
 evaluationDependsOn(":native")
-val nativeMainOutput = project(":native").extensions.getByType<SourceSetContainer>().main.get().output
+val nativeMainSourceSet = project(":native").extensions.getByType<SourceSetContainer>().main
 tasks.named<Jar>("jar") {
-    from(nativeMainOutput)
+    from(nativeMainSourceSet.get().output)
 }
 
 val renderDocDownloadDir = layout.buildDirectory.dir("renderdoc/download")
@@ -150,7 +150,7 @@ neoForge {
             environment("LD_PRELOAD", renderDocLibraryFile.absolutePath)
         }
         register("clientData") {
-            clientData()
+            data()
             gameDirectory.set(rootProject.file("run"))
             programArguments.addAll(
                 "--mod",
@@ -166,14 +166,18 @@ neoForge {
             type.set("gameTestServer")
             environment("IS_DEV", "true")
             gameDirectory.set(rootProject.file(providers.gradleProperty("academyGameTestDirectory").orElse("run/gametest").get()))
-            programArguments.addAll("--packs", file("src/test/gametest_packs").absolutePath)
             providers.gradleProperty("academyGameTests").orNull?.let {
-                programArguments.addAll("--tests", it)
+                systemProperty("academy.gameTests", it)
                 when (it) {
                     "academy:native_structure_query" -> systemProperty("academy.nativeStructureQueryTests", "true")
                     "academy:structure_transactions" -> systemProperty("academy.structureTransactionTests", "true")
                 }
             }
+        }
+        register("server") {
+            server()
+            gameDirectory.set(rootProject.file("run/server"))
+            programArguments.add("--nogui")
         }
         register("serverCompat") {
             server()
@@ -189,8 +193,6 @@ neoForge {
                 jvmArgument("-Xcheck:jni")
             } else {
                 systemProperty("mixin.debug.export", "true")
-                jvmArgument("-XX:+AllowEnhancedClassRedefinition")
-                jvmArgument("-Xverify:none")
             }
         }
     }
@@ -198,6 +200,7 @@ neoForge {
     mods {
         create(modId) {
             sourceSet(sourceSets.main.get())
+            sourceSet(nativeMainSourceSet.get())
         }
     }
 }
@@ -273,12 +276,10 @@ dependencies {
     compileOnly(libs.beyonddimensions)
     compat(libs.sodium)
     compileOnly(libs.iris)
-    compat(libs.vitrail)
     compat(libs.jei)
 
-    apiAndJarJar(libs.misaka)
+    apiAndJarJar(project(":misaka-network"))
     apiAndJarJar(libs.geckolib)
-    interfaceInjectionData(libs.geckolib)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

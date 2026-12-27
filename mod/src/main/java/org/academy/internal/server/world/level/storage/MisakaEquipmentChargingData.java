@@ -1,10 +1,12 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 
@@ -30,6 +32,11 @@ public final class MisakaEquipmentChargingData extends SavedData {
     public static final SavedDataType<MisakaEquipmentChargingData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("misaka_equipment_charging"), MisakaEquipmentChargingData::new, CODEC);
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
+
     private final Map<UUID, Settings> players = new HashMap<>();
 
     public MisakaEquipmentChargingData() {
@@ -40,7 +47,7 @@ public final class MisakaEquipmentChargingData extends SavedData {
     }
 
     public static MisakaEquipmentChargingData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     public Settings settings(UUID player) {

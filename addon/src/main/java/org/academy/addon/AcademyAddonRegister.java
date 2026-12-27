@@ -16,6 +16,7 @@ import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv4.PainSuppression;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.addon.common.world.item.DarkmatterArmorMaterial;
 import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
 import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterBlockViews;
@@ -46,6 +47,7 @@ public final class AcademyAddonRegister {
                 DarkmatterBlockViews::forObserver);
         AddonBlocks.BLOCKS.register(bus);
         AddonItemDataComponents.DATA_COMPONENTS.register(bus);
+        DarkmatterArmorMaterial.MATERIALS.register(bus);
         AddonItems.ITEMS.register(bus);
         AddonRecipeSerializers.RECIPE_SERIALIZERS.register(bus);
         AddonBlockEntityTypes.BLOCK_ENTITY_TYPES.register(bus);
@@ -72,7 +74,7 @@ public final class AcademyAddonRegister {
     private static void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             registerControl();
-            Skill.registerCastCostModifier((player, skill, baseCost, cost, _) ->
+            Skill.registerCastCostModifier((player, skill, baseCost, cost, unused) ->
                     DarkmatterSixWings.Server.adjustCategoryCost(player, skill, baseCost, cost));
             DarkmatterStateStore.init();
             AddonPrograms.setup();

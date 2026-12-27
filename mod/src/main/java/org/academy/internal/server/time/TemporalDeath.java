@@ -3,13 +3,11 @@ package org.academy.internal.server.time;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.TagWriter;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
 import org.jspecify.annotations.Nullable;
@@ -33,9 +31,9 @@ final class TemporalDeath {
     TemporalDeath(long tick, Mob actor, ServerLevel level) {
         this.tick = tick;
         this.actor = actor;
-        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        actor.saveWithoutId(output);
-        snapshot = output.buildResult();
+        var output = new TagWriter(level.registryAccess());
+        actor.saveWithoutId(output.tag());
+        snapshot = output.tag();
         if (snapshot.sizeInBytes() > MAX_BYTES || snapshot.contains("Passengers")) {
             throw new IllegalArgumentException("Unsupported death snapshot");
         }
@@ -149,10 +147,10 @@ final class TemporalDeath {
         try {
             var living = state.living();
             if (living == null || !Float.isFinite(living.health()) || living.health() <= 0
-                    || !(actor.getType().create(level, EntitySpawnReason.LOAD) instanceof Mob replacement)) return null;
-            snapshot.putFloat(LivingEntity.TAG_HEALTH, living.health());
-            snapshot.putShort(LivingEntity.TAG_DEATH_TIME, (short) 0);
-            replacement.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), snapshot));
+                    || !(actor.getType().create(level) instanceof Mob replacement)) return null;
+            snapshot.putFloat("Health", living.health());
+            snapshot.putShort("DeathTime", (short) 0);
+            replacement.load(snapshot);
             if (!replacement.getUUID().equals(actor.getUUID()) || !replacement.isAlive()
                     || !state.motion().apply(level, replacement, state.motion().entityId())
                     || !level.noCollision(replacement, replacement.getBoundingBox())) return null;

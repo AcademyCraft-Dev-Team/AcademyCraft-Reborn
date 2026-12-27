@@ -1,7 +1,7 @@
 package org.academy.internal.server.ability;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,7 +89,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
 
         skillDataManager = new SkillDataManager(playerDataManager, syncManager);
         SubsystemRegistry.registerSubsystem(skillDataManager, SyncTypes.SKILL_DATA);
-        skillDataManager.setOnSkillLevelUp((uuid, _) ->
+        skillDataManager.setOnSkillLevelUp((uuid, unused) ->
                 playerCPManager.refreshCommonSkillBonuses(uuid));
         skillDataManager.setOnSkillSetChanged(playerCPManager::refreshCommonSkillBonuses);
         skillDataManager.setOnProficiencyGain((uuid, amount) -> {
@@ -148,14 +148,14 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         if (developer == null) {
             return new StartSkillDevPacket.Response(false, "Invalid developer");
         }
-        var level = player.level();
+        var level = player.serverLevel();
 
         var skillKey = payload.getSkillName();
-        var skillId = Identifier.tryParse(skillKey);
+        var skillId = ResourceLocation.tryParse(skillKey);
         if (skillId == null) {
             return new StartSkillDevPacket.Response(false, "Invalid skill id");
         }
-        var skillRef = Registries.SKILLS.get(skillId);
+        var skillRef = Registries.SKILLS.getHolder(skillId);
         if (skillRef.isEmpty()) {
             return new StartSkillDevPacket.Response(false, "Unknown skill");
         }
@@ -240,7 +240,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
             public void onComplete(ServerPlayer sp, WirelessUser dev) {
                 instance.addPlayerSkill(sp, skillKey);
             }
-        }, source, player.level().dimension());
+        }, source, player.serverLevel().dimension());
 
         return new StartSkillDevPacket.Response(started, started ? "Started" : "Already developing");
     }
@@ -253,7 +253,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         if (developer == null) {
             return new StartLevelDevPacket.Response(false, "Invalid developer");
         }
-        var level = player.level();
+        var level = player.serverLevel();
 
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
@@ -261,7 +261,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         if (instance.playerDataManager.hasMissingCategory(player.getUUID())) {
             return new StartLevelDevPacket.Response(false, "Ability category unavailable");
         }
-        var initialDevelopment = currentCategory == Registries.ABILITY_CATEGORIES.get(AcademyKeys.LEVEL0).orElseThrow().value();
+        var initialDevelopment = currentCategory == Registries.ABILITY_CATEGORIES.getHolder(AcademyKeys.LEVEL0).orElseThrow().value();
         var mode = payload.getMode();
         if (!initialDevelopment && mode != StartLevelDevPacket.Mode.DIRECT) {
             return new StartLevelDevPacket.Response(
@@ -318,9 +318,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
                     instance.initialAbilityRecommendations.put(
                             player.getUUID(),
                             recommendation,
-                            player.level().dimension().identifier(),
+                            player.serverLevel().dimension().location(),
                             source.cacheKey(),
-                            player.level().getGameTime()
+                            player.serverLevel().getGameTime()
                     );
                     return new StartLevelDevPacket.Response(
                             StartLevelDevPacket.Response.Status.CONFIRMATION_REQUIRED,
@@ -335,9 +335,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
                     || mode == StartLevelDevPacket.Mode.RANDOM) {
                 var recommendation = instance.initialAbilityRecommendations.consume(
                         player.getUUID(),
-                        player.level().dimension().identifier(),
+                        player.serverLevel().dimension().location(),
                         source.cacheKey(),
-                        player.level().getGameTime()
+                        player.serverLevel().getGameTime()
                 );
                 if (recommendation == null || !propsData.isStarted()) {
                     return new StartLevelDevPacket.Response(false, "P.R.O.P.S recommendation expired");
@@ -397,7 +397,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
                     }
                 }
             }
-        }, source, player.level().dimension());
+        }, source, player.serverLevel().dimension());
 
         return new StartLevelDevPacket.Response(started, started ? "Started" : "Already developing");
     }
@@ -445,7 +445,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         var instance = getSystem(player);
         var currentCategory = instance.getPlayerAbilityCategory(player.getUUID());
         if (initialDevelopment) {
-            return currentCategory == Registries.ABILITY_CATEGORIES.get(AcademyKeys.LEVEL0).orElseThrow().value()
+            return currentCategory == Registries.ABILITY_CATEGORIES.getHolder(AcademyKeys.LEVEL0).orElseThrow().value()
                     && LearningHelper.getEstimatedLevelUpConsumption(0) == expectedCost;
         }
         if (currentCategory != expectedCategory
@@ -466,7 +466,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         var candidates = new ArrayList<AbilityCategory>();
         var weightedRandom = new MathUtil.WeightedRandom<AbilityCategory>();
         for (var category : Registries.ABILITY_CATEGORIES) {
-            if (category == Registries.ABILITY_CATEGORIES.get(AcademyKeys.LEVEL0).orElseThrow().value()) continue;
+            if (category == Registries.ABILITY_CATEGORIES.getHolder(AcademyKeys.LEVEL0).orElseThrow().value()) continue;
             candidates.add(category);
             weightedRandom.addItem(category, category.getProbability());
         }
@@ -481,7 +481,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         var player = serverContext.player();
 
         var instance = getSystem(player);
-        instance.activeContexts.computeIfAbsent(player.getUUID(), _ -> ConcurrentHashMap.newKeySet())
+        instance.activeContexts.computeIfAbsent(player.getUUID(), unused -> ConcurrentHashMap.newKeySet())
                 .add(serverContext);
 
         NeoForge.EVENT_BUS.register(serverContext.busListener());
@@ -543,7 +543,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         serverContext.notifyUnregistered();
     }
 
-    public void schedulePlayerSync(UUID uuid, Identifier syncType) {
+    public void schedulePlayerSync(UUID uuid, ResourceLocation syncType) {
         syncManager.schedulePlayerSync(uuid, syncType);
     }
 
@@ -671,7 +671,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
 
         playerData.getSkillDataMap().forEach((skillId, data) -> {
             if (!data.isEnabled()) return;
-            Registries.SKILLS.get(Identifier.parse(skillId)).ifPresent(skillRef -> {
+            Registries.SKILLS.getHolder(ResourceLocation.parse(skillId)).ifPresent(skillRef -> {
                 var skill = skillRef.value();
                 var maintenanceCost = skill.getMaintenanceCost(player);
                 if (maintenanceCost > 0) {
@@ -732,9 +732,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         if (!clearCategorySkills) {
             playerData.getSkillDataMap().forEach((skillId, data) -> {
                 if (!data.isEnabled()) return;
-                var id = Identifier.tryParse(skillId);
+                var id = ResourceLocation.tryParse(skillId);
                 if (id == null) return;
-                Registries.SKILLS.get(id).ifPresent(skillReference -> {
+                Registries.SKILLS.getHolder(id).ifPresent(skillReference -> {
                     var skill = skillReference.value();
                     if (LearningHelper.isSkillAvailableForCategory(abilityCategory, skill)) return;
                     skillDataManager.toggleSkill(uuid, skillId);
@@ -767,7 +767,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     private void normalizePlayerLevelForCategory(UUID uuid, AbilityCategory category) {
         var currentLevel = playerCPManager.getLevel(uuid);
         var normalizedLevel = LevelDevelopmentPlan.normalizeLevelForCategory(
-                category == Registries.ABILITY_CATEGORIES.get(AcademyKeys.LEVEL0).orElseThrow().value(),
+                category == Registries.ABILITY_CATEGORIES.getHolder(AcademyKeys.LEVEL0).orElseThrow().value(),
                 currentLevel
         );
         if (normalizedLevel == currentLevel) return;
@@ -835,8 +835,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void removePlayerSkill(UUID uuid, String skillKey) {
-        var skillId = Identifier.tryParse(skillKey);
-        var skill = skillId == null ? null : Registries.SKILLS.get(skillId)
+        var skillId = ResourceLocation.tryParse(skillKey);
+        var skill = skillId == null ? null : Registries.SKILLS.getHolder(skillId)
                 .map(reference -> reference.value())
                 .orElse(null);
         if (skill == null
@@ -850,8 +850,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void toggleSkill(UUID uuid, String skillId) {
-        var id = Identifier.tryParse(skillId);
-        var skill = id == null ? null : Registries.SKILLS.get(id)
+        var id = ResourceLocation.tryParse(skillId);
+        var skill = id == null ? null : Registries.SKILLS.getHolder(id)
                 .map(reference -> reference.value())
                 .orElse(null);
         if (skill == null || !isStateMutationCallerAllowed("toggleSkill", skill.getClass())) return;
@@ -865,10 +865,10 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
 
     @Override
     public boolean enableSkillReplacingMaintenance(ServerPlayer player, Skill target, Collection<Skill> replacedSkills) {
-        if (target == null || replacedSkills == null || !minecraftServer.isSameThread() || player.level().getServer() != minecraftServer
+        if (target == null || replacedSkills == null || !minecraftServer.isSameThread() || player.serverLevel().getServer() != minecraftServer
                 || !player.isAlive() || player.isSpectator() || player.hasDisconnected()
                 || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", target.getClass())
-                || Registries.SKILLS.get(target.getKey()).map(reference -> reference.value() != target).orElse(true)) return false;
+                || Registries.SKILLS.getHolder(target.getKey()).map(reference -> reference.value() != target).orElse(true)) return false;
         var uuid = player.getUUID();
         var data = getPlayerData(uuid);
         var targetData = data.getSkillDataMap().get(target.getKeyString());
@@ -881,7 +881,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         for (var replaced : replacedSkills) {
             if (replaced == null || replaced == target
                     || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", replaced.getClass())
-                    || Registries.SKILLS.get(replaced.getKey()).map(reference -> reference.value() != replaced).orElse(true)) return false;
+                    || Registries.SKILLS.getHolder(replaced.getKey()).map(reference -> reference.value() != replaced).orElse(true)) return false;
             var runtime = data.getSkillDataMap().get(replaced.getKeyString());
             if (runtime == null) continue;
             originalStates.put(replaced, runtime.isEnabled());
@@ -914,8 +914,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void releaseMaintenanceOccupation(UUID uuid, String skillId) {
-        var id = Identifier.tryParse(skillId);
-        var skill = id == null ? null : Registries.SKILLS.get(id)
+        var id = ResourceLocation.tryParse(skillId);
+        var skill = id == null ? null : Registries.SKILLS.getHolder(id)
                 .map(reference -> reference.value())
                 .orElse(null);
         if (skill != null
@@ -1127,7 +1127,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     public boolean castCpIfPossible(ServerPlayer player, Skill skill,
                                     float cost,
                                     Skill.SkillAction action) {
-        return castCpIfPossible(player, skill, _ -> cost, action);
+        return castCpIfPossible(player, skill, unused -> cost, action);
     }
 
     public boolean castCpIfActionSucceeds(
@@ -1580,13 +1580,13 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public static final class SubsystemRegistry {
-        private static final Map<Identifier, AbilitySubsystem> SYNC_ROUTERS = new ConcurrentHashMap<>();
+        private static final Map<ResourceLocation, AbilitySubsystem> SYNC_ROUTERS = new ConcurrentHashMap<>();
 
-        public static void registerSubsystem(AbilitySubsystem subsystem, Identifier syncType) {
+        public static void registerSubsystem(AbilitySubsystem subsystem, ResourceLocation syncType) {
             SYNC_ROUTERS.put(syncType, subsystem);
         }
 
-        public static Optional<AbilitySubsystem> getHandler(Identifier type) {
+        public static Optional<AbilitySubsystem> getHandler(ResourceLocation type) {
             return Optional.ofNullable(SYNC_ROUTERS.get(type));
         }
 
@@ -1640,11 +1640,11 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         }
     }
 
-    public void setPlayerEquipmentMaxCpBonus(UUID uuid, Identifier source, float bonus) {
+    public void setPlayerEquipmentMaxCpBonus(UUID uuid, ResourceLocation source, float bonus) {
         playerCPManager.setEquipmentMaxCpBonus(uuid, source, bonus);
     }
 
-    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> bonuses) {
+    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<ResourceLocation, Float> bonuses) {
         playerCPManager.setEquipmentMaxCpBonuses(uuid, bonuses);
     }
 

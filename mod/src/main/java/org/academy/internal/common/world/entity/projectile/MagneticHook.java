@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.entity.projectile;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -12,12 +15,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -26,7 +27,6 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -104,7 +104,7 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
         holdStill();
         super.tick();
         var face = attachedFace();
-        setPos(Vec3.atCenterOf(blockPos).add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.52)));
+        setPos(Vec3.atCenterOf(blockPos).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.52)));
     }
 
     private void tickEntityAttachment() {
@@ -121,7 +121,7 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
     private void holdStill() {
         setNoPhysics(true);
         setNoGravity(true);
-        setInGround(false);
+        inGround = false;
         setDeltaMovement(Vec3.ZERO);
     }
 
@@ -151,7 +151,7 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
         entityData.set(ATTACHMENT_TYPE, ATTACHED_TO_BLOCK);
         entityData.set(ATTACHED_BLOCK, result.getBlockPos().immutable());
         entityData.set(ATTACHED_FACE, (byte) result.getDirection().get3DDataValue());
-        setPos(result.getLocation().add(Vec3.atLowerCornerOf(result.getDirection().getUnitVec3i()).scale(0.03)));
+        setPos(result.getLocation().add(Vec3.atLowerCornerOf(result.getDirection().getNormal()).scale(0.03)));
         holdStill();
     }
 
@@ -160,7 +160,7 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
         var attached = entityId < 0 ? null : level().getEntity(entityId);
         if (attached != null && !attached.isRemoved()) return attached;
         if (!(level() instanceof ServerLevel serverLevel) || attachedEntityUuid == null) return null;
-        attached = serverLevel.getEntityInAnyDimension(attachedEntityUuid);
+        attached = serverLevel.getEntity(attachedEntityUuid);
         if (attached != null && !attached.isRemoved() && attached.level() == level()) {
             entityData.set(ATTACHED_ENTITY_ID, attached.getId());
             return attached;
@@ -232,7 +232,7 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
         var stack = new ItemStack(Items.MAGNETIC_HOOK.get());
         if (isAttached()) {
             stack.set(DataComponents.CUSTOM_MODEL_DATA,
-                    new CustomModelData(List.of(), List.of(true), List.of(), List.of()));
+                    new CustomModelData(1));
         }
         return stack;
     }
@@ -243,8 +243,9 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
-        super.readAdditionalSaveData(input);
+    public void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
+        super.readAdditionalSaveData(tag);
         input.getString("academy_hook_owner").ifPresent(value -> hookOwnerUuid = parseUuid(value));
         input.getString("academy_attached_entity").ifPresent(value -> attachedEntityUuid = parseUuid(value));
         launchOrder = input.getLongOr("academy_launch_order", 0L);
@@ -260,8 +261,9 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
-        super.addAdditionalSaveData(output);
+    public void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
+        super.addAdditionalSaveData(tag);
         if (hookOwnerUuid != null) output.putString("academy_hook_owner", hookOwnerUuid.toString());
         if (attachedEntityUuid != null) output.putString("academy_attached_entity", attachedEntityUuid.toString());
         output.putLong("academy_launch_order", launchOrder);

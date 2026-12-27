@@ -1,6 +1,5 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.fml.jarcontents.JarResourceVisitor;
 import net.neoforged.fml.loading.FMLLoader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -8,6 +7,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -16,13 +16,27 @@ final class StartupClassIndexes {
     private static final Logger LOGGER = LoggerFactory.getLogger(StartupClassIndexes.class);
     private @Nullable Indexes indexes;
 
+    @FunctionalInterface
+    interface Resource {
+        byte[] readAllBytes() throws IOException;
+    }
+
+    @FunctionalInterface
+    interface Visitor {
+        void visit(String path, Resource resource);
+    }
+
     synchronized Indexes get() {
         if (indexes == null) {
             indexes = scan(visitor -> {
-                for (var file : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
-                    try {
-                        file.getFile().getContents().visitContent(visitor);
-                    } catch (RuntimeException | LinkageError failure) {
+                var mods = FMLLoader.getLoadingModList();
+                if (mods == null) return;
+                for (var file : mods.getModFiles()) {
+                    var root = file.getFile().getSecureJar().getRootPath();
+                    try (var entries = Files.walk(root)) {
+                        entries.filter(entry -> entry.toString().endsWith(".class")).forEach(entry ->
+                                visitor.visit(root.relativize(entry).toString().replace('\\', '/'), () -> Files.readAllBytes(entry)));
+                    } catch (IOException | RuntimeException | LinkageError failure) {
                         LOGGER.warn("Could not scan {} for Academy startup indexes", file, failure);
                     }
                 }
@@ -31,7 +45,7 @@ final class StartupClassIndexes {
         return indexes;
     }
 
-    static Indexes scan(Consumer<JarResourceVisitor> visitContent) {
+    static Indexes scan(Consumer<Visitor> visitContent) {
         var vitality = new VectorHealthFieldIndex();
         var flows = new ExternalVitalFlowIndex();
         var deathCallbacks = new HashSet<String>();

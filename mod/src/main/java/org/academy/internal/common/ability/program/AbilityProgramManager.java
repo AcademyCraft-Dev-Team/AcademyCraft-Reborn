@@ -6,7 +6,7 @@ import io.netty.handler.codec.EncoderException;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
@@ -75,7 +75,7 @@ public final class AbilityProgramManager {
     private static final Set<UUID> ACTIVE_BLOCK_EVENTS = new HashSet<>();
     private static final Map<UUID, Integer> NEXT_AUTOMATIC_SLOT = new HashMap<>();
     private static final ProgramStoredBookCache STORED_BOOKS = new ProgramStoredBookCache();
-    private static final Map<Identifier, CategoryExecutionAdapter> EXECUTION_ADAPTERS = new ConcurrentHashMap<>(Map.of(
+    private static final Map<ResourceLocation, CategoryExecutionAdapter> EXECUTION_ADAPTERS = new ConcurrentHashMap<>(Map.of(
             AcceleratorProgramNodeCatalog.ACCELERATOR,
             AbilityProgramManager::executeAccelerator,
             AeromanipProgramNodeCatalog.AEROMANIP,
@@ -88,7 +88,7 @@ public final class AbilityProgramManager {
             AbilityProgramManager::executeTeleport
     ));
 
-    public static void registerExecutionAdapter(Identifier category, CategoryExecutionAdapter adapter) {
+    public static void registerExecutionAdapter(ResourceLocation category, CategoryExecutionAdapter adapter) {
         EXECUTION_ADAPTERS.put(category, adapter);
     }
     private static boolean serverInitialized;
@@ -102,14 +102,14 @@ public final class AbilityProgramManager {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    public static boolean isSupportedCategory(@Nullable Identifier category) {
+    public static boolean isSupportedCategory(@Nullable ResourceLocation category) {
         return category != null
                 && !category.equals(AcademyCraft.academy(AbilityCategoryNames.LEVEL0))
                 && AbilityProgramDefinitions.find(category) != null;
     }
 
     static boolean compatibleExtensionFingerprint(
-            Identifier category,
+            ResourceLocation category,
             @Nullable String remoteFingerprint
     ) {
         var definition = AbilityProgramDefinitions.find(category);
@@ -117,7 +117,7 @@ public final class AbilityProgramManager {
                 && definition.extensionFingerprint().equals(remoteFingerprint);
     }
 
-    static boolean validBook(Identifier category, @Nullable ProgramBook book) {
+    static boolean validBook(ResourceLocation category, @Nullable ProgramBook book) {
         if (book == null
                 || book.schemaVersion() != ProgramBook.CURRENT_SCHEMA_VERSION
                 || book.slots().size() != SLOT_COUNT) {
@@ -126,7 +126,7 @@ public final class AbilityProgramManager {
         return book.hasCompatiblePrograms(category);
     }
 
-    static ProgramBook decodeStoredBook(Identifier category, @Nullable String encoded) {
+    static ProgramBook decodeStoredBook(ResourceLocation category, @Nullable String encoded) {
         if (encoded == null || encoded.isBlank() || encoded.length() > MAX_BOOK_BASE64_LENGTH) {
             return ProgramBook.empty(SLOT_COUNT);
         }
@@ -166,11 +166,11 @@ public final class AbilityProgramManager {
 
     static ProgramStoredBookCache.Stats storedBookCacheStats() { return STORED_BOOKS.stats(); }
 
-    public static Set<Identifier> learnedCapabilities(@Nullable PlayerData playerData) {
+    public static Set<ResourceLocation> learnedCapabilities(@Nullable PlayerData playerData) {
         if (playerData == null) return Set.of();
-        var capabilities = new HashSet<Identifier>();
+        var capabilities = new HashSet<ResourceLocation>();
         for (var skillId : playerData.getSkillDataMap().keySet()) {
-            var parsed = Identifier.tryParse(skillId);
+            var parsed = ResourceLocation.tryParse(skillId);
             if (parsed != null) capabilities.add(parsed);
         }
         return Set.copyOf(capabilities);
@@ -200,8 +200,8 @@ public final class AbilityProgramManager {
             var definition = AbilityProgramDefinitions.require(category);
             var adapter = executionAdapter(category);
             if (adapter == null) return;
-            var gameTime = player.level().getGameTime();
-            Set<Identifier> capabilities;
+            var gameTime = player.serverLevel().getGameTime();
+            Set<ResourceLocation> capabilities;
             try (var ignored = ProgramAutomaticMetrics.stage(ProgramAutomaticMetrics.Stage.CAPABILITIES)) {
                 capabilities = learnedCapabilities(playerData);
             }
@@ -237,7 +237,7 @@ public final class AbilityProgramManager {
                         player.getUUID(), category, program.id(), slot);
                 boolean alreadyRunning;
                 try (var ignored = ProgramAutomaticMetrics.stage(ProgramAutomaticMetrics.Stage.SESSION_LOOKUP)) {
-                    alreadyRunning = ServerProgramScheduler.contains(player.level().getServer(), sessionKey);
+                    alreadyRunning = ServerProgramScheduler.contains(player.serverLevel().getServer(), sessionKey);
                 }
                 if (alreadyRunning) {
                     ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.ALREADY_RUNNING); continue;
@@ -319,7 +319,7 @@ public final class AbilityProgramManager {
         }
     }
 
-    private static void deactivateCompletedLoop(ServerPlayer player, Identifier category, int slot, AbilityProgram original) {
+    private static void deactivateCompletedLoop(ServerPlayer player, ResourceLocation category, int slot, AbilityProgram original) {
         if (!ownsCategory(player, category)) return;
         var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
         var current = book(data, category, player.getUUID());
@@ -350,14 +350,14 @@ public final class AbilityProgramManager {
     }
 
     private static void sendRunTrace(
-            ServerPlayer player, Identifier category, int slot, long revision,
+            ServerPlayer player, ResourceLocation category, int slot, long revision,
             ProgramInvocationContext invocation, ProgramVmResult result
     ) {
         sendRunTrace(player, category, slot, revision, invocation, result, false);
     }
 
     private static void sendRunTrace(
-            ServerPlayer player, Identifier category, int slot, long revision,
+            ServerPlayer player, ResourceLocation category, int slot, long revision,
             ProgramInvocationContext invocation, ProgramVmResult result, boolean manual
     ) {
         var type = manual && result.status() == ProgramVmResult.Status.FAILED && !invocation.errorsSilenced()
@@ -396,7 +396,7 @@ public final class AbilityProgramManager {
         NEXT_AUTOMATIC_SLOT.remove(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player) {
             ProgramRunObservations.invalidate(player);
-            ServerProgramScheduler.cancelOwner(player.level().getServer(), player.getUUID());
+            ServerProgramScheduler.cancelOwner(player.serverLevel().getServer(), player.getUUID());
             ServerElectromasterProgramRuntime.releaseControlled(player);
         }
     }
@@ -407,7 +407,7 @@ public final class AbilityProgramManager {
                 ProgramNetworkMetrics.send(player, new RunStatusPacket(status)));
     }
 
-    private static ProgramBook book(PlayerData playerData, Identifier category, UUID ownerId) {
+    private static ProgramBook book(PlayerData playerData, ResourceLocation category, UUID ownerId) {
         var current = decodeStoredBook(
                 category, playerData.getAbilityProgramBook(category.toString()));
         var definition = AbilityProgramDefinitions.find(category);
@@ -450,9 +450,9 @@ public final class AbilityProgramManager {
         }
     }
 
-    private static final Map<Identifier, BookMigration<?>> BOOK_MIGRATIONS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, BookMigration<?>> BOOK_MIGRATIONS = new ConcurrentHashMap<>();
 
-    public static void registerBookMigration(Identifier category, BookMigration<?> migration) {
+    public static void registerBookMigration(ResourceLocation category, BookMigration<?> migration) {
         BOOK_MIGRATIONS.put(category, migration);
     }
 
@@ -461,18 +461,18 @@ public final class AbilityProgramManager {
                 && book.slots().stream().allMatch(ProgramBook.Slot::empty);
     }
 
-    private static void store(PlayerData playerData, Identifier category, ProgramBook book) {
+    private static void store(PlayerData playerData, ResourceLocation category, ProgramBook book) {
         playerData.setAbilityProgramBook(category.toString(), encodeStoredBook(book));
     }
 
-    private static @Nullable Identifier parseCategory(String raw) {
+    private static @Nullable ResourceLocation parseCategory(String raw) {
         if (raw == null || raw.isBlank() || raw.length() > MAX_CATEGORY_LENGTH) return null;
-        return Identifier.tryParse(raw);
+        return ResourceLocation.tryParse(raw);
     }
 
     private static void requireAddonThread(ServerPlayer player, int slot) {
         Objects.requireNonNull(player);
-        if (!player.level().getServer().isSameThread()) throw new IllegalStateException("Program API requires server thread");
+        if (!player.serverLevel().getServer().isSameThread()) throw new IllegalStateException("Program API requires server thread");
         if (slot < 0 || slot >= SLOT_COUNT) throw new IllegalArgumentException("Program slot is out of range");
     }
 
@@ -497,7 +497,7 @@ public final class AbilityProgramManager {
                 AbilityProgramService.Status.REJECTED, -1, "Invalid program", compiled.diagnostics());
         var current = book(data, program.category(), player.getUUID());
         var previous = current.slot(slot).program();
-        if (previous != null) ServerProgramScheduler.cancel(player.level().getServer(),
+        if (previous != null) ServerProgramScheduler.cancel(player.serverLevel().getServer(),
                 new ServerProgramScheduler.SessionKey(player.getUUID(), program.category(), previous.id(), slot));
         var changed = current.replaceSlot(slot, program).select(slot);
         store(data, program.category(), changed);
@@ -517,7 +517,7 @@ public final class AbilityProgramManager {
     public static void cancelForAddon(ServerPlayer player, int slot, UUID programId) {
         requireAddonThread(player, slot);
         var category = AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(player.getUUID()).getKey();
-        ServerProgramScheduler.cancel(player.level().getServer(),
+        ServerProgramScheduler.cancel(player.serverLevel().getServer(),
                 new ServerProgramScheduler.SessionKey(player.getUUID(), category, programId, slot));
     }
 
@@ -531,7 +531,7 @@ public final class AbilityProgramManager {
         if (!compiled.valid()) return new AbilityProgramService.Result(
                 AbilityProgramService.Status.REJECTED, -1, "Invalid program", compiled.diagnostics());
         if (!ProgramTriggers.acceptsManualExecution(compiled.program())) return addonRejected("Entry requires an automatic trigger");
-        if (ServerProgramScheduler.contains(player.level().getServer(),
+        if (ServerProgramScheduler.contains(player.serverLevel().getServer(),
                 new ServerProgramScheduler.SessionKey(player.getUUID(), program.category(), program.id(), slot))) {
             return addonRejected("Program is already running");
         }
@@ -552,13 +552,13 @@ public final class AbilityProgramManager {
                 status, result.nodeId, result.vmDiagnostic.name(), List.of());
     }
 
-    public static void executeBlockEvent(ServerPlayer owner, Identifier category, String name, ProgramBlockEvent event) {
+    public static void executeBlockEvent(ServerPlayer owner, ResourceLocation category, String name, ProgramBlockEvent event) {
         if (!ownsCategory(owner, category) || !unlocked(owner)) return;
         var data = AbilitySystemServer.getSystem(owner).getPlayerData(owner.getUUID());
         var library = book(data, category, owner.getUUID()).packages();
         var behavior = library.get(name);
         if (behavior == null) return;
-        var level = owner.level();
+        var level = owner.serverLevel();
         var keyText = event.dimension() + "/" + event.position().asLong();
         var key = UUID.nameUUIDFromBytes(keyText.getBytes(StandardCharsets.UTF_8));
         if (ServerProgramScheduler.contains(level.getServer(),
@@ -615,12 +615,12 @@ public final class AbilityProgramManager {
         }
     }
 
-    public static boolean admitBlockEffect(ServerPlayer owner, Identifier category, long gameTime) {
+    public static boolean admitBlockEffect(ServerPlayer owner, ResourceLocation category, long gameTime) {
         return ownsCategory(owner, category)
                 && consumeAutomaticRunBudget(owner.getUUID(), gameTime);
     }
 
-    private static boolean ownsCategory(ServerPlayer player, Identifier category) {
+    private static boolean ownsCategory(ServerPlayer player, ResourceLocation category) {
         var current = AbilitySystemServer.getSystem(player)
                 .getPlayerAbilityCategory(player.getUUID());
         return current != null && current.getKey().equals(category);
@@ -638,7 +638,7 @@ public final class AbilityProgramManager {
         return true;
     }
 
-    private static void sync(ServerPlayer player, Identifier category, ProgramBook book) {
+    private static void sync(ServerPlayer player, ResourceLocation category, ProgramBook book) {
         ProgramRunObservations.invalidate(player);
         ProgramNetworkMetrics.send(player, new SyncPacket(
                 category.toString(),
@@ -676,7 +676,7 @@ public final class AbilityProgramManager {
         return failureOutcome(execution.vmResult(), execution.transactionResult());
     }
 
-    private static @Nullable CategoryExecutionAdapter executionAdapter(Identifier category) {
+    private static @Nullable CategoryExecutionAdapter executionAdapter(ResourceLocation category) {
         var builtin = EXECUTION_ADAPTERS.get(category);
         if (builtin != null) return builtin;
         return AbilityProgramDefinitions.find(category) == null ? null : (program, player, costMultiplier, slot, invocation) -> {
@@ -684,7 +684,7 @@ public final class AbilityProgramManager {
             var transaction = ProgramActionTransaction.sequential();
             var targets = new ServerProgramTargetResolver(player, definition.category(),
                     ProgramFactor.Collection.MAX_MEMBERS);
-            var frame = new ProgramExecutionFrame(transaction, targets, invocation, player.level()::getGameTime);
+            var frame = new ProgramExecutionFrame(transaction, targets, invocation, player.serverLevel()::getGameTime);
             var execution = ServerProgramExecution.execute(program, player, category, 16384,
                     definition.executors(), frame, transaction, invocation);
             if (execution.accepted()) return ExecutionOutcome.success(
@@ -1018,7 +1018,7 @@ public final class AbilityProgramManager {
             var target = packet.target;
             if (!unlocked(player) || !player.isAlive() || player.isSpectator()
                     || !isSupportedCategory(target.category()) || !ownsCategory(player, target.category())
-                    || !player.level().dimension().identifier().equals(target.dimension())) return;
+                    || !player.serverLevel().dimension().location().equals(target.dimension())) return;
             var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
             var current = book(data, target.category(), player.getUUID());
             var program = current.slot(target.slot()).program();
@@ -1107,7 +1107,7 @@ public final class AbilityProgramManager {
                 LOOP_EXECUTION_COUNTS.remove(new LoopExecutionKey(
                         player.getUUID(), category, slot, previousProgram.id()));
                 ServerProgramScheduler.cancel(
-                        player.level().getServer(),
+                        player.serverLevel().getServer(),
                         new ServerProgramScheduler.SessionKey(
                                 player.getUUID(), category, previousProgram.id(), slot)
                 );
@@ -1213,7 +1213,7 @@ public final class AbilityProgramManager {
             sync(player, category, changed);
         }
 
-        private static void saveLibrary(ServerPlayer player, PlayerData playerData, Identifier category,
+        private static void saveLibrary(ServerPlayer player, PlayerData playerData, ResourceLocation category,
                                         ProgramBook current, SavePacket packet) {
             var resultCode = ResultCode.REVISION_CONFLICT;
             var stored = current;
@@ -1237,7 +1237,7 @@ public final class AbilityProgramManager {
             sync(player, category, stored);
         }
 
-        private static void cancelReplacedPrograms(ServerPlayer player, Identifier category, int editedSlot,
+        private static void cancelReplacedPrograms(ServerPlayer player, ResourceLocation category, int editedSlot,
                                                    ProgramBook current, ProgramBook changed, boolean libraryChanged) {
             var playerId = player.getUUID();
             for (int slot = 0; slot < current.slots().size(); slot++) {
@@ -1248,7 +1248,7 @@ public final class AbilityProgramManager {
                 LOOP_EXECUTION_COUNTS.remove(loopKey);
                 LAST_TRACE_TICK.remove(loopKey);
                 FAILED_LOOP_RETRY_AT.remove(loopKey);
-                ServerProgramScheduler.cancel(player.level().getServer(),
+                ServerProgramScheduler.cancel(player.serverLevel().getServer(),
                         new ServerProgramScheduler.SessionKey(playerId, category, old.id(), slot));
             }
             var replacement = changed.slot(editedSlot).program();
@@ -1304,7 +1304,7 @@ public final class AbilityProgramManager {
                 LOOP_EXECUTION_COUNTS.remove(new LoopExecutionKey(
                         player.getUUID(), category, packet.slot, program.id()));
                 ServerProgramScheduler.cancel(
-                        player.level().getServer(),
+                        player.serverLevel().getServer(),
                         new ServerProgramScheduler.SessionKey(
                                 player.getUUID(), category, program.id(), packet.slot)
                 );
@@ -1328,7 +1328,7 @@ public final class AbilityProgramManager {
             }
             if (!ProgramTriggers.acceptsManualExecution(compiled.program())) return;
             if (ServerProgramScheduler.contains(
-                    player.level().getServer(),
+                    player.serverLevel().getServer(),
                     new ServerProgramScheduler.SessionKey(
                             player.getUUID(), category, program.id(), packet.slot)
             )) {
@@ -1515,7 +1515,7 @@ public final class AbilityProgramManager {
                         ByteBufCodecs.STRING_UTF8.map(RequestPacket::new, packet -> packet.category));
         private final String category;
 
-        public RequestPacket(Identifier category) {
+        public RequestPacket(ResourceLocation category) {
             this(Objects.requireNonNull(category, "category").toString());
         }
 
@@ -1552,7 +1552,7 @@ public final class AbilityProgramManager {
         private final long expectedRevision;
         private final byte[] book;
 
-        public ImportPacket(Identifier category, long expectedRevision, byte[] book) {
+        public ImportPacket(ResourceLocation category, long expectedRevision, byte[] book) {
             this(Objects.requireNonNull(category, "category").toString(), expectedRevision, book);
         }
 
@@ -1614,7 +1614,7 @@ public final class AbilityProgramManager {
         }
 
         public SavePacket(
-                Identifier category,
+                ResourceLocation category,
                 int slot,
                 long expectedRevision,
                 byte[] program
@@ -1671,7 +1671,7 @@ public final class AbilityProgramManager {
         private final int slot;
         private final long sequence;
 
-        public ExecutePacket(Identifier category, int slot, long sequence) {
+        public ExecutePacket(ResourceLocation category, int slot, long sequence) {
             this(Objects.requireNonNull(category, "category").toString(), slot, sequence);
         }
 
@@ -1759,7 +1759,7 @@ public final class AbilityProgramManager {
         }
 
         private static String fingerprintFor(@Nullable String rawCategory) {
-            var category = rawCategory == null ? null : Identifier.tryParse(rawCategory);
+            var category = rawCategory == null ? null : ResourceLocation.tryParse(rawCategory);
             var definition = category == null ? null : AbilityProgramDefinitions.find(category);
             return definition == null ? "" : definition.extensionFingerprint();
         }
@@ -1945,7 +1945,7 @@ public final class AbilityProgramManager {
 
     private record LoopExecutionKey(
             UUID ownerId,
-            Identifier category,
+            ResourceLocation category,
             int slot,
             UUID programId
     ) {

@@ -68,7 +68,7 @@ public final class ZeroDimensionTransferClient {
             return;
         }
         var minecraft = Minecraft.getInstance();
-        if (!awaitingOpen && minecraft.player != null && minecraft.gui.screen() == null
+        if (!awaitingOpen && minecraft.player != null && minecraft.screen == null
                 && AbilitySystemClient.canToggleSkill(Skills.ZERO_DIMENSION_POINT.get())) {
             awaitingOpen = true;
             send(Command.action(Action.OPEN));
@@ -88,8 +88,8 @@ public final class ZeroDimensionTransferClient {
     public static void release() {
         if (pickGesture) { pickGesture = false; return; }
         var minecraft = Minecraft.getInstance();
-        if (picking() || minecraft.player == null || minecraft.gui.screen() instanceof ZeroDimensionTransferScreen) return;
-        send(Command.action(minecraft.gui.screen() == null ? Action.RELEASE : Action.CANCEL));
+        if (picking() || minecraft.player == null || minecraft.screen instanceof ZeroDimensionTransferScreen) return;
+        send(Command.action(minecraft.screen == null ? Action.RELEASE : Action.CANCEL));
     }
 
     @SubscribePacket public static void handle(Response packet) {
@@ -103,16 +103,16 @@ public final class ZeroDimensionTransferClient {
             ZeroDimensionWorldPick.finish(false);
             if (state == null) return;
         }
-        if (minecraft.gui.screen() instanceof ZeroDimensionTransferScreen screen) {
+        if (minecraft.screen instanceof ZeroDimensionTransferScreen screen) {
             screen.accept(state);
-        } else if (minecraft.gui.screen() == null && state.enabled()
+        } else if (minecraft.screen == null && state.enabled()
                 && AbilitySystemClient.canToggleSkill(Skills.ZERO_DIMENSION_POINT.get())
                 && (state.open() || state.session() != null && state.session().status() == Status.SELECTING)) {
-            minecraft.gui.setScreen(new ZeroDimensionTransferScreen(state));
+            minecraft.setScreen(new ZeroDimensionTransferScreen(state));
         }
         var current = state;
-        if (current != null && !current.message().isEmpty() && minecraft.player != null && minecraft.gui.screen() == null) {
-            minecraft.player.sendOverlayMessage(Component.translatable("message.academy.zero_transfer." + current.message()));
+        if (current != null && !current.message().isEmpty() && minecraft.player != null && minecraft.screen == null) {
+            minecraft.player.displayClientMessage(Component.translatable("message.academy.zero_transfer." + current.message()), true);
         }
     }
 
@@ -142,13 +142,13 @@ public final class ZeroDimensionTransferClient {
         var minecraft = Minecraft.getInstance();
         var session = activeSession();
         if (session == null || minecraft.level == null) return;
-        var dimension = minecraft.level.dimension().identifier().toString();
+        var dimension = minecraft.level.dimension().location().toString();
         var boxes = new ArrayList<AABB>();
         for (var point : session.sourceBlocks()) if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
         for (var point : session.destinationBlocks()) if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
         if (session.sourceBlocks().isEmpty() && session.source() != null && session.source().dimension().equals(dimension)) {
             var point = session.source();
-            var entity = session.target() == null ? null : minecraft.level.getEntity(session.target());
+            var entity = session.target() == null ? null : minecraft.level.entityStorage.getEntityGetter().get(session.target());
             var bounds = new AABB(point.x() - .4, point.y(), point.z() - .4, point.x() + .4, point.y() + 1.8, point.z() + .4);
             if (session.bounds() != null) bounds = session.bounds().bounds();
             if (entity != null) bounds = entity.getBoundingBox().inflate(.01);

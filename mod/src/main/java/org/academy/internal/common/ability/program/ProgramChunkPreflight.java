@@ -1,17 +1,18 @@
 package org.academy.internal.common.ability.program;
 
+import java.util.Optional;
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.visitors.CollectFields;
 import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.ChunkScanAccess;
-import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import org.academy.AcademyCraft;
@@ -32,10 +33,11 @@ final class ProgramChunkPreflight {
         var regions = new HashSet<String>();
         for (int x = -extent; x <= extent; x++) {
             for (int z = -extent; z <= extent; z++) {
-                var pos = new ChunkPos(center.x() + x, center.z() + z);
+                var pos = new ChunkPos(center.x + x, center.z + z);
                 int distance = Math.max(Math.abs(x), Math.abs(z)) - radius;
                 var needed = distance <= 0 ? ChunkStatus.FULL : dependencies.get(distance);
-                var resident = source.chunkMap.getLatestStatus(pos.pack());
+                var holder = source.chunkMap.getVisibleChunkIfPresent(pos.toLong());
+                var resident = holder == null ? null : holder.getLatestStatus();
                 if (resident != null && resident.isOrAfter(needed)) continue;
                 probes.add(new Probe(pos, needed));
                 regions.add("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
@@ -77,9 +79,9 @@ final class ProgramChunkPreflight {
                     new FieldSelector(IntTag.TYPE, "xPos"), new FieldSelector(IntTag.TYPE, "zPos"));
             return scanner.scanChunk(pos, fields).thenApply(ignored -> {
                 boolean ready = fields.getResult() instanceof CompoundTag tag
-                        && tag.getIntOr("xPos", Integer.MIN_VALUE) == pos.x()
-                        && tag.getIntOr("zPos", Integer.MIN_VALUE) == pos.z()
-                        && SerializableChunkData.getChunkStatusFromTag(tag).isOrAfter(needed);
+                        && TagValues.getInt(tag, "xPos").orElse(Integer.MIN_VALUE) == pos.x
+                        && TagValues.getInt(tag, "zPos").orElse(Integer.MIN_VALUE) == pos.z
+                        && Optional.ofNullable(ChunkStatus.byName(tag.getString("Status"))).filter(status -> status.isOrAfter(needed)).isPresent();
                 if (!ready) AcademyCraft.LOGGER.debug("Phase preflight: {} requires {}, got {}", pos, needed, fields.getResult());
                 return ready;
             });

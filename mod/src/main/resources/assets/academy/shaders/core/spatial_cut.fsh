@@ -79,12 +79,11 @@ bool isFiniteDepth(float depth) {
 }
 
 bool isValidCutDepth(float depth) {
-    return depth >= 0.0 && depth < 1.0 - DEPTH_EPSILON;
+    return depth > DEPTH_EPSILON && depth <= 1.0;
 }
 
-// Minecraft uses reversed Z: a larger depth is closer to the camera.
 bool isInFrontOfCut(float sceneDepth, float cutDepth) {
-    return sceneDepth > cutDepth + DEPTH_EPSILON;
+    return sceneDepth + DEPTH_EPSILON < cutDepth;
 }
 
 vec4 diagnosticFallback(vec4 scene, int reason) {
@@ -267,7 +266,7 @@ bool reconstructViewPosition(ivec2 pixel, float depth, ivec2 sizePixels,
 
 bool viewRayDirectionAtUv(vec2 uv, out vec3 rayDirection) {
     vec2 clipXY = uv * 2.0 - 1.0;
-    float farClipZ = Params.y > 0.5 ? 0.0 : -1.0;
+    float farClipZ = 1.0;
     vec4 farH = InverseProjection * vec4(clipXY, farClipZ, 1.0);
     if (!isFiniteVec4(farH)) return false;
     rayDirection = abs(farH.w) > 1.0e-6 ? farH.xyz / farH.w : farH.xyz;
@@ -288,7 +287,7 @@ bool clearDepthRayIsBehindPlane(ivec2 pixel, ivec2 sizePixels, vec4 plane) {
 bool sourceTexelIsBehindPlane(ivec2 pixel, ivec2 sizePixels, vec4 plane) {
     float sourceDepth = texelFetch(Sampler3, pixel, 0).r;
     if (!isFiniteDepth(sourceDepth)) return false;
-    if (sourceDepth <= DEPTH_EPSILON) {
+    if (sourceDepth >= 1.0 - DEPTH_EPSILON) {
         return clearDepthRayIsBehindPlane(pixel, sizePixels, plane);
     }
     vec3 viewPosition;
@@ -343,7 +342,7 @@ SafeSceneSample sampleSceneBehindOnly(vec2 sourceUv, vec4 sourcePlane) {
 // surface when finite geometry brackets the hole along at least one axis. This
 // proxy is used only for destination occlusion classification, never mapping.
 float resolveDestinationDepth(vec2 uv, float centerDepth) {
-    if (centerDepth > DEPTH_EPSILON) return centerDepth;
+    if (centerDepth < 1.0 - DEPTH_EPSILON) return centerDepth;
     ivec2 sizePixels = textureSize(Sampler3, 0);
     if (any(lessThan(sizePixels, ivec2(1)))) return centerDepth;
     ivec2 centerPixel = clamp(ivec2(floor(uv * vec2(sizePixels))),
@@ -363,7 +362,7 @@ float resolveDestinationDepth(vec2 uv, float centerDepth) {
             if (any(lessThan(samplePixel, ivec2(0)))
                     || any(greaterThanEqual(samplePixel, sizePixels))) continue;
             float sampleDepth = texelFetch(Sampler3, samplePixel, 0).r;
-            if (!isFiniteDepth(sampleDepth) || sampleDepth <= DEPTH_EPSILON) continue;
+            if (!isFiniteDepth(sampleDepth) || sampleDepth >= 1.0 - DEPTH_EPSILON) continue;
             hasLeft = hasLeft || x < 0;
             hasRight = hasRight || x > 0;
             hasUp = hasUp || y > 0;
@@ -371,7 +370,7 @@ float resolveDestinationDepth(vec2 uv, float centerDepth) {
             float distanceSquared = float(x * x + y * y);
             if (distanceSquared < nearestDistanceSquared
                     || (distanceSquared == nearestDistanceSquared
-                    && sampleDepth > nearestSurfaceDepth)) {
+                    && sampleDepth < nearestSurfaceDepth)) {
                 nearestDistanceSquared = distanceSquared;
                 nearestSurfaceDepth = sampleDepth;
             }
@@ -393,7 +392,7 @@ void main() {
 
     int selectedCount = int(clamp(Params.x, 0.0, 5.0) + 0.5);
     int selectedPlane = -1;
-    float selectedDepth = -1.0;
+    float selectedDepth = 2.0;
     if (selectedCount > 0) {
         float candidateDepth = texture(Sampler4, texCoord).r;
         if (isValidCutDepth(candidateDepth)
@@ -406,7 +405,7 @@ void main() {
         float candidateDepth = texture(Sampler5, texCoord).r;
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
-                && candidateDepth > selectedDepth) {
+                && candidateDepth < selectedDepth) {
             selectedPlane = 1;
             selectedDepth = candidateDepth;
         }
@@ -415,7 +414,7 @@ void main() {
         float candidateDepth = texture(Sampler6, texCoord).r;
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
-                && candidateDepth > selectedDepth) {
+                && candidateDepth < selectedDepth) {
             selectedPlane = 2;
             selectedDepth = candidateDepth;
         }
@@ -424,7 +423,7 @@ void main() {
         float candidateDepth = texture(Sampler7, texCoord).r;
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
-                && candidateDepth > selectedDepth) {
+                && candidateDepth < selectedDepth) {
             selectedPlane = 3;
             selectedDepth = candidateDepth;
         }
@@ -433,7 +432,7 @@ void main() {
         float candidateDepth = texture(Sampler8, texCoord).r;
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
-                && candidateDepth > selectedDepth) {
+                && candidateDepth < selectedDepth) {
             selectedPlane = 4;
             selectedDepth = candidateDepth;
         }
@@ -483,7 +482,7 @@ void main() {
     // Destination depth only classifies occlusion. It never changes the
     // cut-wide affine source offset selected for this physical half.
     float classificationDepth = resolveDestinationDepth(texCoord, sceneDepth);
-    if (classificationDepth > DEPTH_EPSILON
+    if (classificationDepth < 1.0 - DEPTH_EPSILON
             && isInFrontOfCut(classificationDepth, selectedDepth)) {
         fragColor = diagnosticFallback(scene, DEBUG_DESTINATION_IN_FRONT);
         return;

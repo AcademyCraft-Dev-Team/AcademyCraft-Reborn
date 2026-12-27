@@ -47,7 +47,7 @@ public final class VectorDefenseProtection {
     }
 
     private static boolean usesExternalFilter(ServerPlayer player) {
-        return player.level().getServer().isSameThread()
+        return player.serverLevel().getServer().isSameThread()
                 && Skills.REFLECTION_FILTER.get().isEnabled(player) && VectorReflection.Server.isActive(player);
     }
 

@@ -39,7 +39,7 @@ class ProgramVmObservationTest {
         var definition = AbilityProgramDefinitions.require(program.category());
         var vm = new ProgramVm.Session(definition.compile(program, Set.of()).program());
         var attempts = new AtomicInteger();
-        ProgramNodeExecutor<Object> retry = (_, _, _) -> { attempts.incrementAndGet(); return ProgramNodeStep.retry(3); };
+        ProgramNodeExecutor<Object> retry = (unused, unused2, unused3) -> { attempts.incrementAndGet(); return ProgramNodeStep.retry(3); };
         ProgramExecutorLookup executors = id -> id.equals(CommonProgramNodeIds.WAIT) ? retry : definition.executors().find(id);
         vm.run(100, 1000, executors, null);
         assertEquals(2, vm.currentNodeId()); assertEquals(2, vm.observationView().sourceNodeId());

@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Continuation;
+import net.minecraft.util.AbortableIterationConsumer.Continuation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
@@ -55,7 +55,7 @@ public final class KineticStructureFlight {
     }
 
     public static boolean observe(ServerPlayer actor, StructureRef reference, int tier) {
-        var host = actor.level();
+        var host = actor.serverLevel();
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Kinetic flight requires server thread");
         var access = StructureBackendRouter.orientationAccess(host, reference).orElse(null);
         var body = access == null ? null : access.observe(host, reference).orElse(null);
@@ -73,7 +73,7 @@ public final class KineticStructureFlight {
     }
 
     public static boolean canObserve(ServerPlayer actor, StructureRef reference) {
-        var host = actor.level();
+        var host = actor.serverLevel();
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Kinetic flight requires server thread");
         if (!actor.isAlive() || actor.hasDisconnected()) return false;
         var body = StructureBackendRouter.orientationAccess(host, reference).flatMap(value -> value.observe(host, reference)).orElse(null);
@@ -119,7 +119,7 @@ public final class KineticStructureFlight {
             var flight = flights.get(stable(relocation.reference()));
             if (flight == null || !relocationMatches(flight.source, flight.runtime, relocation)) continue;
             var owner = server.getPlayerList().getPlayer(flight.actor);
-            if (owner != null && owner.level() == flight.host) {
+            if (owner != null && owner.serverLevel() == flight.host) {
                 var authority = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(flight.host, owner));
                 for (var effect : List.copyOf(flight.effects)) StructureDamages.service().cancel(authority, effect);
             }
@@ -136,7 +136,7 @@ public final class KineticStructureFlight {
     private static void advance(Flight flight) {
         var host = flight.host;
         var actor = host.getServer().getPlayerList().getPlayer(flight.actor);
-        if (actor == null || actor.level() != host || !actor.isAlive() || actor.hasDisconnected()) {
+        if (actor == null || actor.serverLevel() != host || !actor.isAlive() || actor.hasDisconnected()) {
             flight.finished = true; return;
         }
         var authority = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(host, actor));
@@ -188,7 +188,7 @@ public final class KineticStructureFlight {
             if (!tested.complete()) { flight.finished = true; return; }
             if (!tested.intersects()) continue;
             var skill = Skills.KINETIC_THROW.get();
-            if (living.hurtServer(host, SkillDamageSource.of(actor, skill), KineticThrow.structureDamage(flight.cells))) {
+            if (living.hurt(SkillDamageSource.of(actor, skill), KineticThrow.structureDamage(flight.cells))) {
                 skill.onHurt(actor, living, KineticThrow.structureDamage(flight.cells));
                 flight.directHit = living.getUUID();
                 impact(flight, actor, access, body, center); return;
@@ -260,7 +260,7 @@ public final class KineticStructureFlight {
                     || !StructureQueries.clearSightline(flight.host, sightStart, living.getEyePosition())) continue;
             float damage = (float) (KineticThrow.structureDamage(flight.cells) * (1-distance/radius));
             var skill = Skills.KINETIC_THROW.get();
-            if (living.hurtServer(flight.host, SkillDamageSource.of(actor, skill), damage)) skill.onHurt(actor, living, damage);
+            if (living.hurt(SkillDamageSource.of(actor, skill), damage)) skill.onHurt(actor, living, damage);
         }
         submit(flight, authority, new StructureDamage.Request(UUID.randomUUID(), center, radius, 0,
                 4096, 128, StructureDamage.DropPolicy.EXISTING_SKILL_RULES, StructureDamage.Targets.excluding(flight.source)));

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:laboratory_light_bricks"
+        "recipe": "academy:laboratory_light_bricks"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

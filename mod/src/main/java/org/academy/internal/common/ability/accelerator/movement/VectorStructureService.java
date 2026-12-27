@@ -235,7 +235,7 @@ public final class VectorStructureService {
         for (var other : CAPTURES.values()) {
             if (reference.equals(other.reference)) return ProgramResult.rejected("structure_capturing");
         }
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         if (isIndependent(reference)) {
@@ -285,7 +285,7 @@ public final class VectorStructureService {
     }
 
     private static ProgramResult controlSubLevelExisting(ServerPlayer player, Session held, UUID runtimeId) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var handle = StructureSpaces.resolve(level.getServer(), held.reference).orElse(null);
@@ -383,7 +383,7 @@ public final class VectorStructureService {
             return ProgramResult.rejected("not_movable:" + held.stage.name().toLowerCase(Locale.ROOT));
         }
         if (!isFiniteVector(target)) return ProgramResult.rejected("invalid_target");
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var block = BlockPos.containing(target);
@@ -415,7 +415,7 @@ public final class VectorStructureService {
     public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId,
                                                List<PrecisionOperationAreas.Sphere> areas) {
         requireThread(player);
-        var level = player.level();
+        var level = player.serverLevel();
         var canProject = ProgramSpacePolicy.canProject(player);
         var permitted = canProject
                 ? StructureQueries.proximity(level, reference, player.position()).filter(hit ->
@@ -477,7 +477,7 @@ public final class VectorStructureService {
             return launchSubLevelDirect(player, held, direction.normalize(), speedScale);
         }
         if (held.traction != null) return ProgramResult.unavailable("sublevel_launch");
-        if (!(player.level() instanceof ServerLevel)) return ProgramResult.rejected("host_unavailable");
+        if (!(player.serverLevel() instanceof ServerLevel)) return ProgramResult.rejected("host_unavailable");
         if (!launchNative(player, held, direction.normalize(), speedScale)) {
             return ProgramResult.rejected("launch_rejected");
         }
@@ -487,7 +487,7 @@ public final class VectorStructureService {
     private static ProgramResult launchSubLevelDirect(ServerPlayer player, Session held, Vec3 direction,
                                                    double speedScale) {
         traceLiftProbeCommand("program_launch", player, held.reference);
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var status = StructureDirectControl.validate(level, held.reference, player, held.controllerId);
@@ -561,7 +561,7 @@ public final class VectorStructureService {
     public static PressResult press(ServerPlayer player) {
         traceLiftProbeCommand("press", player, null);
         requireThread(player);
-        if (!(player.level() instanceof ServerLevel level)) return PressResult.rejected("host_unavailable");
+        if (!(player.serverLevel() instanceof ServerLevel level)) return PressResult.rejected("host_unavailable");
         if (CAPTURES.containsKey(player.getUUID())) return new PressResult(PressStatus.PREPARING, "capture_preparing");
         var look = player.getLookAngle();
         if (look.lengthSqr() <= 1.0e-8) return PressResult.rejected("invalid_look");
@@ -705,7 +705,7 @@ public final class VectorStructureService {
 
     private static PlanOutcome planCaptureInternal(ServerPlayer player, BlockPos seed, int tier, int budgetOverride,
                                                     boolean liftedCapture) {
-        var level = player.level();
+        var level = player.serverLevel();
 
         var backendProblem = StructurePhysics.physicalBackendProblem(level.getServer());
         if (backendProblem.isPresent()) return new PlanOutcome(null, backendProblem.get());
@@ -716,8 +716,8 @@ public final class VectorStructureService {
         double depth = KineticThrow.verticalRadius(tier);
         int upper = KineticThrow.cylinderHeight(tier);
         if (plannedLift) {
-            depth = Math.max(0.5, Math.min(depth, seed.getY() - level.getMinY()));
-            upper = Math.max(1, Math.min(upper, level.getMaxY() - seed.getY()));
+            depth = Math.max(0.5, Math.min(depth, seed.getY() - level.getMinBuildHeight()));
+            upper = Math.max(1, Math.min(upper, (level.getMaxBuildHeight() - 1) - seed.getY()));
         }
         var selection = BlockStructureApi.selectLowerEllipsoidWithUpperCylinder(
                 level,
@@ -777,7 +777,7 @@ public final class VectorStructureService {
 
     private static StructureCaptureResult startCapture(ServerPlayer player, CapturePlan plan,
                                                        boolean report, boolean program) {
-        var level = player.level();
+        var level = player.serverLevel();
         var budget = cellBudget(level);
         var request = new StructureCaptureRequest(
                 plan.positions(), budget, StructureCaptureRequest.MAXIMUM_SPAN, capturePermission(player), true)
@@ -815,7 +815,7 @@ public final class VectorStructureService {
     private static boolean programControlUsable(ServerPlayer player, Session held, UUID runtimeId) {
         if (held.stage == Stage.CAPTURING) return false;
         if (!held.usableBy(player)) return false;
-        var handle = StructureSpaces.resolve(player.level().getServer(), held.reference).orElse(null);
+        var handle = StructureSpaces.resolve(player.serverLevel().getServer(), held.reference).orElse(null);
         return handle != null && handle.runtimeId().equals(runtimeId);
     }
 
@@ -834,11 +834,11 @@ public final class VectorStructureService {
         tickCapture(player);
         var held = SESSIONS.get(player.getUUID());
         if (held == null) return;
-        var expired = player.level().getGameTime() > held.expiresAt;
+        var expired = player.serverLevel().getGameTime() > held.expiresAt;
         var programAngular = !held.manualHover && held.directControl && held.stage == Stage.LIFTING;
-        var angularControl = held.angularHandoff.retain(player.level().getGameTime(), held.controllerId,
+        var angularControl = held.angularHandoff.retain(player.serverLevel().getGameTime(), held.controllerId,
                 programAngular, programAngular && directControlActive(player, held),
-                programAngular && StructureOrientations.controls(player.level(), held.reference, held.controllerId));
+                programAngular && StructureOrientations.controls(player.serverLevel(), held.reference, held.controllerId));
         if (!held.usableBy(player) || expired && !angularControl) {
 
             if (held.stage == Stage.LIFTING && held.lifted) {
@@ -878,14 +878,14 @@ public final class VectorStructureService {
         requireThread(player);
         var held = SESSIONS.get(player.getUUID());
         if (held == null || held.stage != Stage.LIFTING || !held.usableBy(player)
-                || player.level().getGameTime() > held.expiresAt) {
+                || player.serverLevel().getGameTime() > held.expiresAt) {
             return false;
         }
         return launchHeld(player, held);
     }
 
     private static boolean launchHeld(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level)) return false;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return false;
         if (held.plannedExtraction && !held.lifted) return false;
         var direction = KineticThrow.throwDirection(player.getLookAngle());
         if (direction.lengthSqr() <= 1.0e-8) return false;
@@ -917,7 +917,7 @@ public final class VectorStructureService {
         var source = StackWalker.getInstance().walk(frames ->
                 frames.skip(1).limit(12).map(StackWalker.StackFrame::toString).toList());
         AcademyCraft.LOGGER.info("SUBLEVEL_LIFT_COMMAND action={} tick={} player={} reference={} source={}",
-                action, player.level().getGameTime(), player.getUUID(), reference, source);
+                action, player.serverLevel().getGameTime(), player.getUUID(), reference, source);
     }
 
     private static void traceLiftProbeBaseline(ServerPlayer player, StructureRef reference,
@@ -927,7 +927,7 @@ public final class VectorStructureService {
         var actual = motion.pose().localToWorldPoint(motion.localCenterOfMass());
         AcademyCraft.LOGGER.info("SUBLEVEL_LIFT_ADOPT tick={} reference={} source_origin={} local_com={} "
                         + "source_com={} actual_com={} delta={} pose={} linear={} angular={}",
-                player.level().getGameTime(), reference, sourceOrigin, motion.localCenterOfMass(), sourceCenter,
+                player.serverLevel().getGameTime(), reference, sourceOrigin, motion.localCenterOfMass(), sourceCenter,
                 actual, actual.subtract(sourceCenter), motion.pose(), motion.linearVelocity(), motion.angularVelocity());
     }
 
@@ -970,16 +970,16 @@ public final class VectorStructureService {
             else beginSubLevelLift(player, reference, tier, positions);
             return;
         }
-        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return;
         var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
         if (handle == null) {
             rejectCapture(player, "captured_handle_unavailable", report);
             return;
         }
-        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
-                level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
+        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(), level.getWorldBorder().getMinZ(),
+                level.getWorldBorder().getMaxX(), (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
         var bounds = regionBounds(positions, KineticThrow.liftHeight(tier), INITIAL_GROUND_CLEARANCE,
-                level.getMinY(), level.getMaxY(), limits);
+                level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
         StructurePhysicsRegion region = StructurePhysics.attachedRegion(level, reference).orElse(null);
         if (region != null) {
 
@@ -1041,7 +1041,7 @@ public final class VectorStructureService {
     private static void beginPlannedLift(ServerPlayer player, StructureRef reference, CapturePlan capture) {
         int tier = capture.tier();
         var positions = capture.positions();
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var motion = StructureDynamics.motion(level, reference).orElse(null);
         if (motion == null) {
             StructureCaptureExtractions.release(player, reference);
@@ -1078,7 +1078,7 @@ public final class VectorStructureService {
     private static void beginSubLevelLift(ServerPlayer player, StructureRef reference, int tier,
                                          List<BlockPos> positions) {
         terminate(player.getUUID());
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var motion = StructureDynamics.motion(level, reference).orElse(null);
         if (motion == null) return;
         var held = new Session(reference, level.dimension(), tier, positions.size(), null, null);
@@ -1112,7 +1112,7 @@ public final class VectorStructureService {
 
     private static void beginIndependentProgramExtract(ServerPlayer player, StructureRef reference,
                                                        int tier, List<BlockPos> positions) {
-        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return;
         var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
             rejectCapture(player, "structure_unavailable", false);
@@ -1129,7 +1129,7 @@ public final class VectorStructureService {
     }
 
     private static boolean launchNative(ServerPlayer player, Session held, Vec3 direction, double speedScale) {
-        if (!(player.level() instanceof ServerLevel level) || held.region == null) return false;
+        if (!(player.serverLevel() instanceof ServerLevel level) || held.region == null) return false;
         if (!isFiniteVector(direction) || direction.lengthSqr() <= 1.0e-8) return false;
         var motion = held.region.motion(held.reference).orElse(null);
         if (motion == null) return false;
@@ -1160,8 +1160,8 @@ public final class VectorStructureService {
         var playerId = player.getUUID();
         var capture = CAPTURES.get(playerId);
         if (capture == null) return;
-        if (!(player.level() instanceof ServerLevel level)
-                || !capture.dimension.equals(player.level().dimension())
+        if (!(player.serverLevel() instanceof ServerLevel level)
+                || !capture.dimension.equals(player.serverLevel().dimension())
                 || !player.isAlive() || player.hasDisconnected()) {
             CAPTURES.remove(playerId);
             cancelCapture(player, capture);
@@ -1200,7 +1200,7 @@ public final class VectorStructureService {
     }
 
     private static void cancelCapture(ServerPlayer player, CaptureState capture) {
-        var host = player.level().getServer().getLevel(capture.dimension);
+        var host = player.serverLevel().getServer().getLevel(capture.dimension);
         if (host != null) StructureCaptureExtractions.cancel(host, player, capture.transactionId);
         if (capture.reference != null) StructureCaptureExtractions.release(player, capture.reference);
     }
@@ -1236,7 +1236,7 @@ public final class VectorStructureService {
             held.stage = Stage.FLYING;
             held.lifted = true;
             held.velocity = direction.scale(speed);
-            held.expiresAt = player.level().getGameTime() + KineticThrow.MAXIMUM_FLIGHT_TICKS;
+            held.expiresAt = player.serverLevel().getGameTime() + KineticThrow.MAXIMUM_FLIGHT_TICKS;
             observeLaunched(player, held);
             return;
         }
@@ -1286,7 +1286,7 @@ public final class VectorStructureService {
                 return;
             }
             if ((held.programMove || held.manualHover || SubLevelStructureRefs.isSubLevel(held.reference))
-                    && player.level() instanceof ServerLevel level) {
+                    && player.serverLevel() instanceof ServerLevel level) {
                 var motion = StructureDynamics.motion(level, held.reference).orElse(null);
                 if (motion == null) return;
                 var skill = Skills.KINETIC_THROW.get();
@@ -1319,7 +1319,7 @@ public final class VectorStructureService {
         }
         if (held.region == null && isIndependent(held.reference)) {
 
-            if (!(player.level() instanceof ServerLevel level)
+            if (!(player.serverLevel() instanceof ServerLevel level)
                     || StructureSpaces.resolve(level.getServer(), held.reference)
                     .filter(handle -> handle.lifecycle() == StructureLifecycle.ACTIVE).isEmpty()) {
                 terminate(player.getUUID());
@@ -1361,19 +1361,19 @@ public final class VectorStructureService {
             followRegion(player, held, motion);
         } else if (!held.lifted && settledAtLiftTarget(held, motion)) {
             held.lifted = true;
-            held.expiresAt = hoverDeadline(player.level().getGameTime());
+            held.expiresAt = hoverDeadline(player.serverLevel().getGameTime());
         }
         applyImpacts(player, held);
     }
 
     private static boolean directControlActive(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level)) return false;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return false;
         return StructureDirectControl.validate(level, held.reference, player, held.controllerId)
                 == StructureDirectControl.Status.ACTIVE;
     }
 
     private static void tickPlannedLift(ServerPlayer player, Session held) {
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var result = StructureCaptureExtractions.advance(level, player, held.reference);
         var snapshot = result.value().orElse(null);
         if (StructureCaptureExtractions.failed(result)
@@ -1402,10 +1402,10 @@ public final class VectorStructureService {
             return;
         }
         held.velocity = Vec3.ZERO;
-        var measured = StructureDynamics.motion(player.level(), held.reference).orElse(null);
+        var measured = StructureDynamics.motion(player.serverLevel(), held.reference).orElse(null);
         if (!held.lifted && measured != null && settledAtLiftTarget(held, motionState(measured))) {
             held.lifted = true;
-            held.expiresAt = hoverDeadline(player.level().getGameTime());
+            held.expiresAt = hoverDeadline(player.serverLevel().getGameTime());
         }
     }
 
@@ -1446,7 +1446,7 @@ public final class VectorStructureService {
     }
 
     private static void tickSubLevelFlight(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             terminate(player.getUUID());
             return;
         }
@@ -1461,7 +1461,7 @@ public final class VectorStructureService {
     }
 
     private static void applySubLevelImpacts(ServerPlayer player, Session held, StructureDynamics.State motion) {
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         if (held.enhancedFlight) return;
         var runtime = SubLevelServer.runtime(level).orElse(null);
         if (runtime == null) return;
@@ -1487,7 +1487,7 @@ public final class VectorStructureService {
     }
 
     private static void followRegion(ServerPlayer player, Session held, StructureMotionState motion) {
-        if (!(player.level() instanceof ServerLevel level) || held.region == null) return;
+        if (!(player.serverLevel() instanceof ServerLevel level) || held.region == null) return;
         var projection = projection(level, held.reference, held.region.bounds().inflate(16.0));
         if (projection == null) return;
         var occupied = union(projection.worldCollisionBoxes());
@@ -1499,14 +1499,14 @@ public final class VectorStructureService {
                 .inflate(motion.angularVelocity().length() * halfDiagonal * ANGULAR_MARGIN_SECONDS);
         var bounds = held.region.bounds();
         if (edgeDistance(bounds, predicted) >= FOLLOW_TRIGGER) return;
-        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
-                level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
+        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(), level.getWorldBorder().getMinZ(),
+                level.getWorldBorder().getMaxX(), (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
         var candidate = followBounds(bounds, predicted, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+                FOLLOW_TRAILING_MARGIN, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
         if (candidate == null || candidate.equals(bounds) || !tryRebind(held.region, candidate)) {
 
             var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                    FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+                    FOLLOW_TRAILING_MARGIN, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
             if (conservative == null || conservative.equals(bounds) || !tryRebind(held.region, conservative)) {
                 try {
 
@@ -1545,7 +1545,7 @@ public final class VectorStructureService {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
             return true;
         }
-        var level = player.level();
+        var level = player.serverLevel();
         var access = StructureBackendRouter.orientationAccess(level, held.reference).orElse(null);
         if (access != null) access.observeLinear(level, held.reference).ifPresent(body -> {
             if (!StructureDirectControl.occupied(held.reference, body.body().runtimeId()))
@@ -1556,7 +1556,7 @@ public final class VectorStructureService {
     }
 
     private static void applyImpacts(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level) || held.region == null) return;
+        if (!(player.serverLevel() instanceof ServerLevel level) || held.region == null) return;
         if (held.enhancedFlight) return;
         var projection = projection(level, held.reference, held.region.bounds().inflate(16.0));
         if (projection == null) return;
@@ -1584,14 +1584,14 @@ public final class VectorStructureService {
 
     private static void settleImpact(ServerPlayer player, Session held,
                                      @Nullable NativeStructureProjectionEntity direct, Entity target, Vec3 center) {
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var skill = Skills.KINETIC_THROW.get();
         var damage = KineticThrow.structureDamage(held.blockCount);
         if (target instanceof LivingEntity living && damage > 0.0f) {
             var before = living.getHealth();
             var source = direct == null ? SkillDamageSource.of(player, skill)
                     : SkillDamageSource.ofDirect(player, skill, direct);
-            var accepted = living.hurtServer(level, source, damage);
+            var accepted = living.hurt(source, damage);
             AcademyCraft.LOGGER.info(
                     "NATIVE_STRUCTURE_KINETIC_IMPACT tick={} target={} damage={} before={} after={} accepted={}",
                     level.getGameTime(), target.getStringUUID(), damage, before, living.getHealth(), accepted);
@@ -1606,7 +1606,7 @@ public final class VectorStructureService {
             var impulse = movement.normalize().scale(knockback).add(0.0, 0.15, 0.0);
             EntityMotionGuard.runWithMotionSource(player, () -> {
                 target.setDeltaMovement(target.getDeltaMovement().add(impulse));
-                target.syncVelocity = true;
+                target.hurtMarked = true;
             });
         }
         held.impactTicks.put(target.getUUID(), level.getGameTime());
@@ -1647,7 +1647,7 @@ public final class VectorStructureService {
     }
 
     private static @Nullable StructureHit lookedAtStructure(ServerPlayer player, StructureRef reference, double range) {
-        if (!(player.level() instanceof ServerLevel level)) return null;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return null;
         var look = player.getLookAngle();
         if (look.lengthSqr() <= 1.0e-8) return null;
         var eye = player.getEyePosition();
@@ -1674,7 +1674,7 @@ public final class VectorStructureService {
     }
 
     private static boolean viewerInsideStructure(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level) || held.region == null) return false;
+        if (!(player.serverLevel() instanceof ServerLevel level) || held.region == null) return false;
         var projection = projection(level, held.reference, held.region.bounds().inflate(16.0));
         if (projection == null) return false;
         for (var box : projection.worldCollisionBoxes()) {
@@ -1757,8 +1757,8 @@ public final class VectorStructureService {
     private static void rejectCapture(ServerPlayer player, String detail, boolean report) {
         AcademyCraft.LOGGER.info("Kinetic Throw capture rejected for {}: {}", player.getUUID(), detail);
         if (report) {
-            player.sendOverlayMessage(Component.translatable(
-                    "message.academy.kinetic_throw.capture_rejected"));
+            player.displayClientMessage(Component.translatable(
+                    "message.academy.kinetic_throw.capture_rejected"), true);
         }
     }
 
@@ -1771,7 +1771,7 @@ public final class VectorStructureService {
 
     private static void requireThread(ServerPlayer player) {
         Objects.requireNonNull(player, "player");
-        if (!player.level().getServer().isSameThread()) {
+        if (!player.serverLevel().getServer().isSameThread()) {
             throw new IllegalStateException("Kinetic Throw requires the owning server thread");
         }
     }
@@ -1993,8 +1993,8 @@ public final class VectorStructureService {
         }
 
         private boolean usableBy(ServerPlayer player) {
-            return dimension.equals(player.level().dimension())
-                    && StructureSpaces.resolve(player.level().getServer(), reference)
+            return dimension.equals(player.serverLevel().dimension())
+                    && StructureSpaces.resolve(player.serverLevel().getServer(), reference)
                     .map(handle -> handle.lifecycle() == StructureLifecycle.ACTIVE)
                     .orElse(false);
         }

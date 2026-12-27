@@ -1,12 +1,13 @@
 package org.academy.internal.common.structure.transaction;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 import org.academy.internal.common.structure.DurableFile;
@@ -78,8 +79,8 @@ public final class StructureTransactionJournal {
 
     public record Record(
             UUID transactionId,
-            Identifier backend,
-            Identifier hostDimension,
+            ResourceLocation backend,
+            ResourceLocation hostDimension,
             BlockPos origin,
             Stage stage,
             @Nullable UUID targetStructure,
@@ -88,7 +89,7 @@ public final class StructureTransactionJournal {
             StructureProvenance.@Nullable Metadata provenance
     ) {
 
-        public Record(UUID transactionId, Identifier backend, Identifier hostDimension, BlockPos origin,
+        public Record(UUID transactionId, ResourceLocation backend, ResourceLocation hostDimension, BlockPos origin,
                       Stage stage, @Nullable UUID targetStructure, List<Cell> cells,
                       @Nullable CompoundTag failureEvidence) {
             this(transactionId, backend, hostDimension, origin, stage, targetStructure, cells, failureEvidence, null);
@@ -305,7 +306,7 @@ public final class StructureTransactionJournal {
 
     private static Record decode(CompoundTag root) throws IOException {
         requireType(root, "version", Tag.TAG_INT);
-        int version = root.getInt("version").orElseThrow();
+        int version = TagValues.getInt(root, "version").orElseThrow();
         if (version != 1 && version != VERSION) {
             throw new IOException("Unknown structure transaction journal version");
         }
@@ -315,9 +316,9 @@ public final class StructureTransactionJournal {
         requireType(root, "stage", Tag.TAG_INT);
         requireType(root, "origin", Tag.TAG_COMPOUND);
         requireType(root, "cells", Tag.TAG_LIST);
-        var originTag = root.getCompound("origin").orElseThrow();
+        var originTag = TagValues.getCompound(root, "origin").orElseThrow();
         for (var key : List.of("x", "y", "z")) requireType(originTag, key, Tag.TAG_INT);
-        var cellsTag = root.getList("cells").orElseThrow();
+        var cellsTag = TagValues.getList(root, "cells").orElseThrow();
         if (cellsTag.size() < 1 || cellsTag.size() > MAX_CELLS) {
             throw new IOException("Invalid structure transaction cell count");
         }
@@ -328,32 +329,32 @@ public final class StructureTransactionJournal {
             }
             for (var key : List.of("x", "y", "z")) requireType(child, key, Tag.TAG_INT);
             requireType(child, "payload", Tag.TAG_COMPOUND);
-            cells.add(new Cell(new BlockPos(child.getInt("x").orElseThrow(),
-                    child.getInt("y").orElseThrow(), child.getInt("z").orElseThrow()),
-                    child.getCompound("payload").orElseThrow()));
+            cells.add(new Cell(new BlockPos(TagValues.getInt(child, "x").orElseThrow(),
+                    TagValues.getInt(child, "y").orElseThrow(), TagValues.getInt(child, "z").orElseThrow()),
+                    TagValues.getCompound(child, "payload").orElseThrow()));
         }
         UUID target = null;
         if (root.get("target_structure") != null) {
             requireType(root, "target_structure", Tag.TAG_STRING);
-            target = UUID.fromString(root.getString("target_structure").orElseThrow());
+            target = UUID.fromString(TagValues.getString(root, "target_structure").orElseThrow());
         }
         CompoundTag evidence = null;
         if (root.get("failure_evidence") != null) {
             requireType(root, "failure_evidence", Tag.TAG_COMPOUND);
-            evidence = root.getCompound("failure_evidence").orElseThrow();
+            evidence = TagValues.getCompound(root, "failure_evidence").orElseThrow();
         }
         try {
             StructureProvenance.Metadata provenance = null;
             if (root.contains("provenance")) {
                 requireType(root, "provenance", Tag.TAG_COMPOUND);
-                provenance = StructureProvenanceCodec.decode(root.getCompound("provenance").orElseThrow());
+                provenance = StructureProvenanceCodec.decode(TagValues.getCompound(root, "provenance").orElseThrow());
             }
-            return new Record(UUID.fromString(root.getString("transaction_id").orElseThrow()),
-                    Identifier.parse(root.getString("backend").orElseThrow()),
-                    Identifier.parse(root.getString("host_dimension").orElseThrow()),
-                    new BlockPos(originTag.getInt("x").orElseThrow(), originTag.getInt("y").orElseThrow(),
-                            originTag.getInt("z").orElseThrow()),
-                    Stage.fromValue(root.getInt("stage").orElseThrow()), target, cells, evidence, provenance);
+            return new Record(UUID.fromString(TagValues.getString(root, "transaction_id").orElseThrow()),
+                    ResourceLocation.parse(TagValues.getString(root, "backend").orElseThrow()),
+                    ResourceLocation.parse(TagValues.getString(root, "host_dimension").orElseThrow()),
+                    new BlockPos(TagValues.getInt(originTag, "x").orElseThrow(), TagValues.getInt(originTag, "y").orElseThrow(),
+                            TagValues.getInt(originTag, "z").orElseThrow()),
+                    Stage.fromValue(TagValues.getInt(root, "stage").orElseThrow()), target, cells, evidence, provenance);
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             throw new IOException("Invalid structure transaction identity", invalid);
         }

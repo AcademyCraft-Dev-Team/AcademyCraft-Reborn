@@ -9,7 +9,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.ability.AbilitySystemServer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramGraph;
@@ -24,8 +24,8 @@ public final class ProgramTriggers {
     public static final int DEFAULT_LOOP_INTERVAL = 40;
     private static final Map<HealthLatchKey, Boolean> HEALTH_LATCHES = new HashMap<>();
     private static final Map<HealthLatchKey, ThresholdSample> THRESHOLD_SAMPLES = new HashMap<>();
-    public static final Identifier RESOURCE_THRESHOLD = AcademyCraft.academy("program/core/flow/resource_threshold");
-    public static final Identifier SKILL_TRIGGER = AcademyCraft.academy("program/core/flow/skill_trigger");
+    public static final ResourceLocation RESOURCE_THRESHOLD = AcademyCraft.academy("program/core/flow/resource_threshold");
+    public static final ResourceLocation SKILL_TRIGGER = AcademyCraft.academy("program/core/flow/skill_trigger");
 
     private ProgramTriggers() {
     }
@@ -138,7 +138,7 @@ public final class ProgramTriggers {
     public static boolean matchesHealth(
             AbilityProgram program,
             ServerPlayer player,
-            Identifier category,
+            ResourceLocation category,
             int slot
     ) {
         var entry = triggerEntry(program);
@@ -183,7 +183,7 @@ public final class ProgramTriggers {
         THRESHOLD_SAMPLES.clear();
     }
 
-    public static boolean matchesSkill(AbilityProgram program, Identifier skill) {
+    public static boolean matchesSkill(AbilityProgram program, ResourceLocation skill) {
         var entry = triggerEntry(program);
         return entry != null && entry.type().equals(SKILL_TRIGGER)
                 && entry.configuration().isJsonObject()
@@ -199,7 +199,7 @@ public final class ProgramTriggers {
         return null;
     }
 
-    private static @Nullable Type type(Identifier id) {
+    private static @Nullable Type type(ResourceLocation id) {
         if (id.equals(CommonProgramNodeIds.TRIGGER_HURT)) return Type.HURT;
         if (id.equals(CommonProgramNodeIds.TRIGGER_LOOP)) return Type.LOOP;
         if (id.equals(CommonProgramNodeIds.TRIGGER_MELEE)) return Type.MELEE;
@@ -226,7 +226,7 @@ public final class ProgramTriggers {
     public record LoopToggle(AbilityProgram program, boolean enabled) {
     }
 
-    private record HealthLatchKey(UUID playerId, Identifier category, int slot) {
+    private record HealthLatchKey(UUID playerId, ResourceLocation category, int slot) {
     }
 
     private record ThresholdSample(UUID program, ThresholdConfiguration configuration, boolean matches) {

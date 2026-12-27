@@ -87,9 +87,9 @@ public class Plasma extends RenderOnlyEntity {
             var horizontal = Mth.sqrt((float) (Math.max(0.0, 1.0 - y * y)));
             var angle = index * goldenAngle;
             var direction = new Vec3(
-                    Mth.cos(angle) * horizontal,
+                    Math.cos(angle) * horizontal,
                     y,
-                    Mth.sin(angle) * horizontal
+                    Math.sin(angle) * horizontal
             );
             StructurePathDamage.Request ray;
             try {

@@ -1,13 +1,12 @@
 package org.academy.internal.common.ability.accelerator.vector;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityReference;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -39,7 +38,7 @@ class StandardProjectileEffectProviderTest {
     }
 
     private static class InheritedArrow extends Arrow {
-        InheritedArrow(Level level) { super(EntityTypes.ARROW, level); }
+        InheritedArrow(Level level) { super(EntityType.ARROW, level); }
     }
     private static final class GuidedArrow extends InheritedArrow {
         GuidedArrow(Level level) { super(level); }
@@ -55,6 +54,6 @@ class StandardProjectileEffectProviderTest {
     }
     private static final class CustomOwnerStorageArrow extends InheritedArrow {
         CustomOwnerStorageArrow(Level level) { super(level); }
-        @Override protected void setOwner(@Nullable EntityReference<Entity> owner) { super.setOwner(owner); }
+        @Override public @Nullable Entity getOwner() { return super.getOwner(); }
     }
 }

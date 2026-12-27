@@ -19,7 +19,7 @@ void main() {
             * (0.45 + billow * 0.4 + detail * 0.15) * (1.0 - cloudTime * 0.5);
     float shade = 0.68 + billow * 0.26 + detail * 0.06;
     float sceneDepth = texture(Sampler1, gl_FragCoord.xy / textureSize(Sampler1, 0)).r;
-    alpha *= smoothstep(0.0, 0.000015, gl_FragCoord.z - sceneDepth);
+    alpha *= smoothstep(0.0, 0.000015, sceneDepth - gl_FragCoord.z);
     if (alpha < 0.002) discard;
     fragColor = vec4(vertexColor.rgb * shade, alpha);
 }

@@ -38,7 +38,7 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
         int structures = 0;
         for (var item : work) {
             if (item == null) continue;
-            if (!host.dimension().identifier().equals(item.reference().dimension())) {
+            if (!host.dimension().location().equals(item.reference().dimension())) {
                 deferred.add(item);
                 continue;
             }
@@ -73,7 +73,7 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
         requireHost(host);
         Objects.requireNonNull(reference, "reference");
         Objects.requireNonNull(part, "part");
-        if (!host.dimension().identifier().equals(reference.dimension())) {
+        if (!host.dimension().location().equals(reference.dimension())) {
             throw new IllegalArgumentException("Structure reference belongs to another host dimension");
         }
         var state = state(host);

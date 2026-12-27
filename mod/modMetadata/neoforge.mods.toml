@@ -22,7 +22,7 @@ side = "BOTH"
 [[dependencies.${modId}]]
 modId = "minecraft"
 type = "required"
-versionRange = "${minecraftVersion}"
+versionRange = "[${minecraftVersion}]"
 ordering = "NONE"
 side = "BOTH"
 
@@ -43,7 +43,7 @@ side = "BOTH"
 [[dependencies.${modId}]]
 modId = "curios"
 type = "optional"
-versionRange = "[16.0.0,)"
+versionRange = "[9.5,10)"
 ordering = "NONE"
 side = "BOTH"
 

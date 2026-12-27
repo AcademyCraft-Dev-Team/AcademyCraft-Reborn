@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.physics;
 
 import org.academy.nativebridge.physics.*;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
 import org.jspecify.annotations.Nullable;
@@ -17,7 +17,7 @@ final class NativeStructureRecoveryBounds {
 
     private NativeStructureRecoveryBounds() {}
 
-    static AABB plan(UUID id, Identifier host, AABB previous, List<AABB> occupied,
+    static AABB plan(UUID id, ResourceLocation host, AABB previous, List<AABB> occupied,
                      Collection<NativeStructurePhysicsRegionLayout.Region> reservations, AABB limits) {
         Objects.requireNonNull(id);
         Objects.requireNonNull(host);

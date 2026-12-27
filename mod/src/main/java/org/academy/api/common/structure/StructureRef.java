@@ -1,13 +1,13 @@
 package org.academy.api.common.structure;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 import java.util.UUID;
 
-public record StructureRef(UUID id, Identifier dimension, Identifier backend, long generation) {
-    public static final Identifier LEGACY_ENTITY_BACKEND =
-            Identifier.fromNamespaceAndPath("academy", "legacy_entity");
+public record StructureRef(UUID id, ResourceLocation dimension, ResourceLocation backend, long generation) {
+    public static final ResourceLocation LEGACY_ENTITY_BACKEND =
+            ResourceLocation.fromNamespaceAndPath("academy", "legacy_entity");
 
     public StructureRef {
         Objects.requireNonNull(id, "id");

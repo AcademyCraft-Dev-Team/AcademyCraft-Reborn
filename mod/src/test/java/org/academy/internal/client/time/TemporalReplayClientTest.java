@@ -1,6 +1,6 @@
 package org.academy.internal.client.time;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.time.TemporalTimeline.Mode;
 import org.academy.api.server.time.TemporalTimeline.Profile;
@@ -14,7 +14,7 @@ import static org.academy.internal.common.network.TemporalVisualFields.PARTICLE;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemporalReplayClientTest {
-    private static final Identifier LEVEL = Identifier.withDefaultNamespace("overworld");
+    private static final ResourceLocation LEVEL = ResourceLocation.withDefaultNamespace("overworld");
     private final TemporalReplayClient.Tracks tracks = new TemporalReplayClient.Tracks();
     private final UUID first = UUID.randomUUID();
     private final UUID second = UUID.randomUUID();

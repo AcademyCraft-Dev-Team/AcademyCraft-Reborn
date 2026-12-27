@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
+import org.academy.api.common.util.ScopedBinding;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
@@ -12,7 +13,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class VectorAttackScope {
-    private static final ScopedValue<VectorAttackScope> ACTIVE = ScopedValue.newInstance();
+    private static final ScopedBinding<VectorAttackScope> ACTIVE = ScopedBinding.newInstance();
     private final ServerPlayer victim;
     private final DamageSource source;
     private final boolean query;
@@ -26,11 +27,11 @@ public final class VectorAttackScope {
     }
 
     public static boolean attack(ServerPlayer victim, DamageSource source, BooleanSupplier operation) {
-        return ScopedValue.where(ACTIVE, new VectorAttackScope(victim, source, false)).call(operation::getAsBoolean);
+        return ScopedBinding.where(ACTIVE, new VectorAttackScope(victim, source, false)).call(operation::getAsBoolean);
     }
 
     public static boolean query(ServerPlayer victim, DamageSource source, BooleanSupplier operation) {
-        return ScopedValue.where(ACTIVE, new VectorAttackScope(victim, source, true)).call(operation::getAsBoolean);
+        return ScopedBinding.where(ACTIVE, new VectorAttackScope(victim, source, true)).call(operation::getAsBoolean);
     }
 
     private static boolean matches(ServerPlayer victim, DamageSource source) {
@@ -39,13 +40,13 @@ public final class VectorAttackScope {
 
     public static boolean blockRejectedHit(ServerPlayer victim, ServerPlayer attacker, DamageSource source) {
         return matches(victim, source) && ACTIVE.get().query && victim != attacker && source.getEntity() == attacker
-                && victim.level().getServer().isSameThread() && !VectorRedirectedDamageSourceInfo.isRedirected(source)
+                && victim.serverLevel().getServer().isSameThread() && !VectorRedirectedDamageSourceInfo.isRedirected(source)
                 && VectorReflection.Server.shouldReflection(victim, source);
     }
 
     public static boolean blockExternalIncrease(ServerPlayer victim, int previous, int increment, int requested) {
         if (increment <= 0 || previous < 0 || requested <= 0 || requested < previous
-                || !victim.level().getServer().isSameThread()) return false;
+                || !victim.serverLevel().getServer().isSameThread()) return false;
         if (ACTIVE.isBound() && ACTIVE.get().victim == victim) {
             var frame = ACTIVE.get();
             if ((frame.result != null && frame.result.getRight() > 0)

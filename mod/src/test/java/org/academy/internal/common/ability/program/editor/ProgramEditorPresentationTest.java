@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program.editor;
 
 import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
@@ -62,7 +62,7 @@ class ProgramEditorPresentationTest {
         assertNotNull(entry);
         assertNotNull(entry.presentationStatus().titleTranslationKey());
         assertNotNull(entry.presentationStatus().descriptionTranslationKey());
-        var visible = copyWithId(entry, Identifier.parse("test:program/custom_value"), true);
+        var visible = copyWithId(entry, ResourceLocation.parse("test:program/custom_value"), true);
         assertEquals(ProgramCatalogs.PresentationStatus.AVAILABLE, visible.presentationStatus());
         assertNull(visible.presentationStatus().titleTranslationKey());
         assertNull(visible.presentationStatus().descriptionTranslationKey());
@@ -72,7 +72,7 @@ class ProgramEditorPresentationTest {
     }
 
     private static ProgramEditorNodeCatalog.Entry copyWithId(ProgramEditorNodeCatalog.Entry entry,
-                                                            Identifier id, boolean visible) {
+                                                            ResourceLocation id, boolean visible) {
         return new ProgramEditorNodeCatalog.Entry(id, entry.type(), entry.defaultConfiguration(), entry.defaultSchema(),
                 entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), visible, entry.metadata());
     }

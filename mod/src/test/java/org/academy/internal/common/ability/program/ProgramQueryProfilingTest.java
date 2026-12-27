@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.profiler.AcademyProfiler;
@@ -53,11 +53,11 @@ class ProgramQueryProfilingTest {
         AcademyProfiler.startZoneCapture();
         try {
             assertTrue(StructureBlockSummaries.scan(BlockPos.ZERO, new BlockPos(4096, 0, 0), 4096,
-                    _ -> { fail("Over-budget query must not read"); return Optional.empty(); }).isEmpty());
+                    unused -> { fail("Over-budget query must not read"); return Optional.empty(); }).isEmpty());
             assertTrue(StructureBlockSummaries.scan(BlockPos.ZERO, new BlockPos(1, 0, 0), 2,
-                    _ -> { reads.incrementAndGet(); return Optional.empty(); }).isEmpty());
+                    unused -> { reads.incrementAndGet(); return Optional.empty(); }).isEmpty());
             assertEquals(0, StructureBlockSummaries.scan(new BlockPos(1, 0, 0), BlockPos.ZERO, 1,
-                    _ -> { fail("Empty bounds must not read"); return Optional.empty(); }).orElseThrow().scannedCells());
+                    unused -> { fail("Empty bounds must not read"); return Optional.empty(); }).orElseThrow().scannedCells());
         } finally {
             AcademyProfiler.stopZoneCapture();
         }
@@ -75,7 +75,7 @@ class ProgramQueryProfilingTest {
         AcademyProfiler.startZoneCapture();
         try {
             assertThrows(IllegalArgumentException.class, () -> StructureBlockSummaries.scan(
-                    BlockPos.ZERO, BlockPos.ZERO, 0, _ -> Optional.empty()));
+                    BlockPos.ZERO, BlockPos.ZERO, 0, unused -> Optional.empty()));
             LoadedStructureProximity.measure(body(), Vec3.ZERO);
         } finally {
             AcademyProfiler.stopZoneCapture();
@@ -94,8 +94,8 @@ class ProgramQueryProfilingTest {
     }
 
     private static OrientationBackendAccess.Body body() {
-        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native"), 1), UUID.randomUUID(), 1, 1,
+        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:native"), 1), UUID.randomUUID(), 1, 1,
                 new OrientationController.State(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, 1),
                 Vec3.ZERO, Vec3.ZERO, List.of(new AABB(0, 0, 0, 1, 1, 1), new AABB(10, 0, 0, 11, 1, 1)),
                 new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);

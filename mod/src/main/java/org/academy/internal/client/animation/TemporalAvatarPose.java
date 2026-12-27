@@ -1,8 +1,8 @@
 package org.academy.internal.client.animation;
 
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import org.academy.api.client.render.state.AvatarRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
 import org.academy.api.client.animation.WingFlightAnimationTimeline.Phase;
 import org.academy.api.client.animation.WingFlightAnimationTimeline.Playback;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -17,7 +17,7 @@ public record TemporalAvatarPose(Playback flight,
     public static final TemporalAvatarPose IDLE = new TemporalAvatarPose(
             new Playback(Phase.IDLE, 0), null, false, false);
 
-    public static TemporalAvatarPose capture(Avatar avatar) {
+    public static TemporalAvatarPose capture(Player avatar) {
         var flight = WingFlightAnimationClient.sample(avatar, 1.0F);
         var cast = avatarPose.apply(avatar);
         if (flight.phase() == Phase.IDLE && cast == null) return IDLE;
@@ -25,7 +25,7 @@ public record TemporalAvatarPose(Playback flight,
         return new TemporalAvatarPose(flight, cast, WingFlightPose.usesCompactCollision(avatar), airborne);
     }
 
-    public void apply(Avatar avatar, AvatarRenderState state) {
+    public void apply(Player avatar, AvatarRenderState state) {
         WingFlightAnimationClient.apply(avatar, state, flight, compact);
         SkillCastAnimationClient.apply(state, cast, airborne);
     }
@@ -58,9 +58,9 @@ public record TemporalAvatarPose(Playback flight,
                 Mth.lerp(t, a.rollRadians(), b.rollRadians()), a.forwardX(), a.forwardY(), a.forwardZ());
     }
 
-    private static Function<Avatar, @Nullable FirstPersonSnapshot> avatarPose = actor -> null;
+    private static Function<Player, @Nullable FirstPersonSnapshot> avatarPose = actor -> null;
 
-    public static void registerCastSampler(Function<Avatar, @Nullable FirstPersonSnapshot> sampler) {
+    public static void registerCastSampler(Function<Player, @Nullable FirstPersonSnapshot> sampler) {
         avatarPose = Objects.requireNonNull(sampler);
     }
 

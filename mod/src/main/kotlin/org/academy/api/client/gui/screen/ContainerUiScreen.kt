@@ -1,16 +1,13 @@
 package org.academy.api.client.gui.screen
 
-import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.InputConstants
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.client.input.CharacterEvent
-import net.minecraft.client.input.KeyEvent
-import net.minecraft.client.input.MouseButtonEvent
+import org.academy.api.client.input.CharacterEvent
+import org.academy.api.client.input.KeyEvent
+import org.academy.api.client.gui.event.MouseButtonEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.Slot
@@ -28,7 +25,6 @@ import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
-import org.academy.api.client.render.Render
 import org.academy.api.client.resources.R
 
 abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructor(
@@ -36,6 +32,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     playerInventory: Inventory,
     title: Component
 ) : AbstractContainerScreen<T>(menu, playerInventory, title), RenderRoot {
+    private val screenInput = ScreenInput()
     override val root = standaloneFrame {
         name = "root"
     }
@@ -162,7 +159,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         pageInv: FrameLayoutWidget
     )
 
-    protected fun createButtonPage(textureLocation: Identifier): RadioButtonWidget {
+    protected fun createButtonPage(textureLocation: ResourceLocation): RadioButtonWidget {
         return RadioButtonWidget().apply {
             background = StateListDrawable().apply {
                 setDefault(TextureDrawable(textureLocation).apply {
@@ -181,33 +178,17 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         }
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        val renderTarget: RenderTarget = ScreenDispatcher.getRenderTarget()
-        val colorTextureView = renderTarget.getColorTextureView() ?: return
-
-        graphics.innerBlit(
-            Render.RenderPipelines.IMAGE_PREMULTIPLIED_ALPHA,
-            colorTextureView,
-            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
-            0, 0, graphics.guiWidth(), graphics.guiHeight(),
-            0f, 1f, 1f, 0f, -1
-        )
-
+    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
         if (isRenderInventory) {
-            val originHeight = 187f
-            val currentHeight = invHeight()
-            val scaleY = currentHeight / originHeight
-            graphics.pose().pushMatrix()
-            graphics.pose().translate(0f, topPos.toFloat())
-            graphics.pose().scale(1f, scaleY)
-            graphics.pose().translate(0f, -topPos + invTranslationY())
-
-            extractContents(graphics, mouseX, mouseY, a)
-            extractCarriedItem(graphics, mouseX, mouseY)
-
-            graphics.pose().popMatrix()
+            super.render(graphics, mouseX, mouseY, a)
+            renderTooltip(graphics, mouseX, mouseY)
+        } else {
+            renderBackground(graphics, mouseX, mouseY, a)
         }
-        extractTooltip(graphics, mouseX, mouseY)
+    }
+
+    override fun renderBg(graphics: GuiGraphics, partialTick: Float, mouseX: Int, mouseY: Int) {
+        ScreenDispatcher.draw(graphics)
     }
 
     override fun removed() {
@@ -218,35 +199,54 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     }
 
     override fun renderSlotContents(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         itemstack: ItemStack,
         slot: Slot,
         itemCount: String?
     ) {
         val pose = graphics.pose()
-        pose.pushMatrix()
-
-        pose.translate(slot.x.toFloat(), slot.y.toFloat())
-        pose.translate(8.0f, 8.0f)
-
-        pose.scale(2 / 3f)
-
-        pose.translate(-8.0f, -8.0f)
-        pose.translate(-slot.x.toFloat(), -slot.y.toFloat())
+        pose.pushPose()
+        pose.translate(0f, invTranslationY(), 0f)
+        pose.scale(1f, invHeight() / 187f, 1f)
+        pose.translate(slot.x + 8f, slot.y + 8f, 0f)
+        pose.scale(2 / 3f, 2 / 3f, 1f)
+        pose.translate(-slot.x - 8f, -slot.y - 8f, 0f)
 
         super.renderSlotContents(graphics, itemstack, slot, itemCount)
 
-        pose.popMatrix()
+        pose.popPose()
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        extractBlurredBackground(graphics)
-        extractTransparentBackground(graphics)
-        minecraft.gui.hud.extractDeferredSubtitles()
+    override fun renderBackground(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
+        renderBlurredBackground(a)
+        super.renderBackground(graphics, mouseX, mouseY, a)
     }
 
-    override fun extractLabels(graphics: GuiGraphicsExtractor, xm: Int, ym: Int) {
+    override fun renderLabels(graphics: GuiGraphics, xm: Int, ym: Int) {
     }
+
+    override fun mouseClicked(x: Double, y: Double, button: Int): Boolean {
+        val event = MouseButtonEvent(x, y, button)
+        return mouseClicked(event, screenInput.isDoubleClick(event))
+    }
+
+    override fun mouseReleased(x: Double, y: Double, button: Int): Boolean =
+        mouseReleased(MouseButtonEvent(x, y, button))
+
+    override fun mouseDragged(x: Double, y: Double, button: Int, dx: Double, dy: Double): Boolean =
+        mouseDragged(MouseButtonEvent(x, y, button), dx, dy)
+
+    override fun keyPressed(key: Int, scanCode: Int, modifiers: Int): Boolean =
+        keyPressed(KeyEvent(key, scanCode, modifiers))
+
+    override fun keyReleased(key: Int, scanCode: Int, modifiers: Int): Boolean =
+        keyReleased(KeyEvent(key, scanCode, modifiers))
+
+    open fun keyReleased(event: KeyEvent): Boolean =
+        super.keyReleased(event.key(), event.scancode(), event.modifiers())
+
+    override fun charTyped(char: Char, modifiers: Int): Boolean =
+        screenInput.charTyped(char, modifiers, ::charTyped)
 
     override fun mouseMoved(mouseX: Double, mouseY: Double) {
         if (ImGuiUtilApi.wantCaptureMouse()) return
@@ -269,7 +269,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         return rootResult || superResult
     }
 
-    override fun mouseReleased(e: MouseButtonEvent): Boolean {
+    open fun mouseReleased(e: MouseButtonEvent): Boolean {
         if (ImGuiUtilApi.wantCaptureMouse()) return true
 
         val event: MouseEvent = MouseEvent.createReleaseEvent(e.x(), e.y(), e.button())
@@ -277,12 +277,12 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         val rootResult = event.isConsumed
 
         var superResult = false
-        if (isHandleContainer) superResult = super.mouseReleased(e)
+        if (isHandleContainer) superResult = super.mouseReleased(e.x(), e.y(), e.button())
 
         return rootResult || superResult
     }
 
-    override fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean {
+    open fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean {
         if (ImGuiUtilApi.wantCaptureMouse()) return true
 
         val event: MouseEvent = MouseEvent.createDragEvent(
@@ -292,12 +292,12 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         val rootResult = event.isConsumed
 
         var superResult = false
-        if (isHandleContainer) superResult = super.mouseDragged(e, mouseX, mouseY)
+        if (isHandleContainer) superResult = super.mouseDragged(e.x(), e.y(), e.button(), mouseX, mouseY)
 
         return rootResult || superResult
     }
 
-    override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
+    open fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
         if (ImGuiUtilApi.wantCaptureMouse()) return true
 
         val event: MouseEvent = MouseEvent.createPressEvent(e.x(), e.y(), e.button())
@@ -305,12 +305,12 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         val rootResult = event.isConsumed
 
         var superResult = false
-        if (isHandleContainer) superResult = super.mouseClicked(e, isDoubleClick)
+        if (isHandleContainer) superResult = super.mouseClicked(e.x(), e.y(), e.button())
 
         return rootResult || superResult
     }
 
-    override fun keyPressed(e: KeyEvent): Boolean {
+    open fun keyPressed(e: KeyEvent): Boolean {
         if (ImGuiUtilApi.wantCaptureKeyboard()) return true
 
         if (e.key() == InputConstants.KEY_F12) {
@@ -327,18 +327,27 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
             onClose()
             return true
         }
-        return handleContainer && super.keyPressed(e)
+        return handleContainer && super.keyPressed(e.key(), e.scancode(), e.modifiers())
     }
 
-    override fun charTyped(e: CharacterEvent): Boolean {
+    open fun charTyped(e: CharacterEvent): Boolean {
         if (ImGuiUtilApi.wantCaptureKeyboard()) return true
 
         val event = CharTypedEvent(e.codepoint())
         root.dispatchEvent(event)
-        return event.isConsumed || handleContainer && super.charTyped(e)
+        if (event.isConsumed) return true
+        return handleContainer && dispatchVanillaCharacter(e)
     }
 
-    override fun hasClickedOutside(mouseX: Double, mouseY: Double, guiLeft: Int, guiTop: Int): Boolean {
+    private fun dispatchVanillaCharacter(e: CharacterEvent): Boolean {
+        var consumed = false
+        for (char in Character.toChars(e.codepoint())) {
+            consumed = super.charTyped(char, e.modifiers()) || consumed
+        }
+        return consumed
+    }
+
+    override fun hasClickedOutside(mouseX: Double, mouseY: Double, guiLeft: Int, guiTop: Int, button: Int): Boolean {
         return mouseX < guiLeft || mouseY < guiTop - 22 || mouseX >= guiLeft + imageWidth || mouseY >= guiTop + 187
     }
 }

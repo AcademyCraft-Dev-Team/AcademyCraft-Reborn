@@ -1,7 +1,7 @@
 package org.academy.internal.client.terminal
 
 import net.minecraft.network.chat.Component
-import net.neoforged.neoforge.client.network.ClientPacketDistributor
+import net.neoforged.neoforge.network.PacketDistributor
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
 import org.academy.api.client.gui.layout.Gravity
@@ -75,7 +75,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         super.tick()
         if (mode == Mode.REWIND && ++statusTicks >= 10) {
             statusTicks = 0
-            ClientPacketDistributor.sendToServer(RewindRequest(Operation.STATUS, Options.DEFAULT, null))
+            PacketDistributor.sendToServer(RewindRequest(Operation.STATUS, Options.DEFAULT, null))
         }
     }
 
@@ -199,7 +199,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         for (direction in listOf(-1, 1)) {
             val cycle = button(if (direction < 0) "<" else ">", false) {
                 val next = if (index < 0 && direction < 0) lines.lastIndex else (index + direction).mod(lines.size)
-                ClientPacketDistributor.sendToServer(RewindRequest(Operation.SELECT, state.options(), lines[next].id()))
+                PacketDistributor.sendToServer(RewindRequest(Operation.SELECT, state.options(), lines[next].id()))
             }
             cycle.available(lines.isNotEmpty() && (line == null || lines.size > 1))
             put(body, cycle, if (direction < 0) 0f else w - 18f, 73f, 18f, 18f)
@@ -247,7 +247,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             }
             values
         } else state.options()
-        ClientPacketDistributor.sendToServer(RewindRequest(action, options, state.selected()))
+        PacketDistributor.sendToServer(RewindRequest(action, options, state.selected()))
     }
 
     private fun timePage() {
@@ -455,14 +455,14 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             if (::feedback.isInitialized) feedback.text = label("invalid_step")
             return false
         }
-        ClientPacketDistributor.sendToServer(Request(Action.CONFIGURE, mode, ai, step.toInt(), drops, group, bypassProtection,
+        PacketDistributor.sendToServer(Request(Action.CONFIGURE, mode, ai, step.toInt(), drops, group, bypassProtection,
             faction, "", "", 0.0, 0.0, 0.0))
         return true
     }
 
     private fun request(action: Action, subject: String = "", factionName: String = "", position: List<Double> = listOf(0.0, 0.0, 0.0)) {
         if (!configure()) return
-        ClientPacketDistributor.sendToServer(Request(action, mode, ai, 1, drops, group, bypassProtection, factionName,
+        PacketDistributor.sendToServer(Request(action, mode, ai, 1, drops, group, bypassProtection, factionName,
             subject, dimension, position[0], position[1], position[2]))
     }
 

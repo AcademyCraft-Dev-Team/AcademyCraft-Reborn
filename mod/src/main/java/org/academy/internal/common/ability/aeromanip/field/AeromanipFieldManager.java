@@ -29,7 +29,7 @@ public final class AeromanipFieldManager {
             AirflowField field,
             FieldTicker ticker
     ) {
-        activate(player, skill, field, ticker, (_, _, _) -> {
+        activate(player, skill, field, ticker, (unused, unused2, unused3) -> {
         });
     }
 
@@ -60,7 +60,7 @@ public final class AeromanipFieldManager {
     ) {
         var previous = PERSONAL.get(player);
         if (previous != null) previous.end();
-        var context = new FieldContext(player, skill, field, ticker, (_, _, _) -> {
+        var context = new FieldContext(player, skill, field, ticker, (unused, unused2, unused3) -> {
         }, PERSONAL);
         PERSONAL.put(player, context);
         AbilitySystemServer.registerContext(context);
@@ -153,7 +153,7 @@ public final class AeromanipFieldManager {
             if (ended
                     || player.hasDisconnected()
                     || !player.isAlive()
-                    || !player.level().dimension().equals(field.dimension())
+                    || !player.serverLevel().dimension().equals(field.dimension())
                     || !skill.isEnabled(player)
                     || ageTicks >= field.durationTicks()) {
                 end();

@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.util.VertexUtil;
@@ -32,8 +32,8 @@ public final class HighSpeedJetNozzleRenderer
             CameraRenderState cameraRenderState
     ) {
         poseStack.pushPose();
-        poseStack.rotate(Axis.YN.rotationDegrees(state.yRot));
-        poseStack.rotate(Axis.XP.rotationDegrees(state.xRot));
+        poseStack.mulPose(Axis.YN.rotationDegrees(state.yRot));
+        poseStack.mulPose(Axis.XP.rotationDegrees(state.xRot));
         float size = state.active ? 0.16f : 0.125f;
         poseStack.translate(0, 0, size * 0.25f);
         poseStack.scale(size, size, size);

@@ -1,8 +1,8 @@
 package org.academy.api.client.gui.command
 
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.SkillProgressUniforms
 import org.academy.api.client.render.TextureBinding
@@ -36,6 +36,6 @@ class SkillProgressDrawCommand : PosTexColorRectDrawCommand {
     )
 
     companion object {
-        val SAMPLER = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+        val SAMPLER = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.addon.common.mentalout.skills.lv2;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
@@ -65,7 +66,7 @@ public final class MentalStupor extends Skill {
                         InputConstants.PRESS,
                         0
                 )
-        ), _ -> Client.use());
+        ), unused -> Client.use());
     }
 
     @Override
@@ -163,13 +164,13 @@ public final class MentalStupor extends Skill {
         }
 
         private static void feedback(ServerPlayer player, String key, Object... arguments) {
-            player.sendOverlayMessage(Component.translatable(key, arguments));
+            player.displayClientMessage(Component.translatable(key, arguments), true);
         }
     }
 
     @PacketTarget(ThreadType.SERVER)
     public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
-        public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
+        public static final StreamCodec<ByteBuf, UsePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 UsePacket::new,
                 UsePacket::getRequestSequence
         );

@@ -156,7 +156,7 @@ public final class AeromanipTargeting {
             AirMobility.prioritizePropulsion(living, 20);
         }
         entity.setDeltaMovement(appliedVelocity);
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
         if (entity instanceof ServerPlayer player) {
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
         }

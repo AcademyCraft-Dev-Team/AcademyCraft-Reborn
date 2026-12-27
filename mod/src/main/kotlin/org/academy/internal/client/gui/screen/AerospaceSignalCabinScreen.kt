@@ -29,7 +29,7 @@ class AerospaceSignalCabinScreen private constructor(
         get() = menu
 
     override val client: Minecraft
-        get() = minecraft
+        get() = Minecraft.getInstance()
 
     override fun onInit(
         buttonGroupPage: RadioGroupWidget,

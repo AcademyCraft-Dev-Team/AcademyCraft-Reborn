@@ -10,7 +10,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +31,7 @@ public final class MisakaCommands {
 
     public static LiteralArgumentBuilder<CommandSourceStack> register() {
         return Commands.literal("misaka")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("rescue")
                         .executes(ctx -> rescue(ctx, 1))
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 16))
@@ -79,7 +78,7 @@ public final class MisakaCommands {
 
     private static int rescue(CommandContext<CommandSourceStack> ctx, int count) throws CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         int day = MisakaDayTime.dayIndex(level);
         var roster = MisakaSisterRoster.get(level.getServer());
         int spawned = 0;
@@ -90,12 +89,12 @@ public final class MisakaCommands {
                 break;
             }
             var record = registered.get();
-            var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.MOB_SUMMONED);
+            var sister = EntityTypes.MISAKA_SISTER.get().create(level);
             if (sister == null) {
                 roster.release(record.misakaUuid);
                 continue;
             }
-            sister.snapTo(
+            sister.moveTo(
                     player.getX() + level.getRandom().nextDouble() * 2.0 - 1.0,
                     player.getY(),
                     player.getZ() + level.getRandom().nextDouble() * 2.0 - 1.0,
@@ -258,7 +257,7 @@ public final class MisakaCommands {
             return 0;
         }
 
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var sister = MisakaSisterMaterializer.materializeAt(
                 level, record, player.getX(), player.getY(), player.getZ(), player.getYRot()
         );
@@ -311,7 +310,7 @@ public final class MisakaCommands {
                 ctx.getSource().sendFailure(Component.literal("Teleport to #" + serial + " failed"));
                 return 0;
             }
-            var dim = level.dimension().identifier();
+            var dim = level.dimension().location();
             ctx.getSource().sendSuccess(
                     () -> Component.literal(
                             "Teleported to #" + serial
@@ -337,7 +336,7 @@ public final class MisakaCommands {
             level = server.overworld();
         }
         if (chunk != null) {
-            level.getChunk(chunk.x(), chunk.z());
+            level.getChunk(chunk.x, chunk.z);
         } else if (knownPos != null) {
             level.getChunk(knownPos);
         }
@@ -353,7 +352,7 @@ public final class MisakaCommands {
                 ctx.getSource().sendFailure(Component.literal("Teleport to #" + serial + " failed"));
                 return 0;
             }
-            var dim = destLevel.dimension().identifier();
+            var dim = destLevel.dimension().location();
             ctx.getSource().sendSuccess(
                     () -> Component.literal(
                             "Teleported to #" + serial
@@ -381,7 +380,7 @@ public final class MisakaCommands {
             ));
             return 0;
         }
-        var dim = destLevel.dimension().identifier();
+        var dim = destLevel.dimension().location();
         ctx.getSource().sendSuccess(
                 () -> Component.literal(
                         "Entity #" + serial + " not loaded; teleported to last-known "
@@ -526,14 +525,14 @@ public final class MisakaCommands {
 
     private static int activeNetwork(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        return reportActive(ctx, player.getUUID(), player.getGameProfile().name());
+        return reportActive(ctx, player.getUUID(), player.getGameProfile().getName());
     }
 
     private static int activeNetworkNamed(CommandContext<CommandSourceStack> ctx) {
         String name = StringArgumentType.getString(ctx, "player");
         var player = MisakaPlayers.findOnlineByName(ctx.getSource().getServer(), name);
         if (player != null) {
-            return reportActive(ctx, player.getUUID(), player.getGameProfile().name());
+            return reportActive(ctx, player.getUUID(), player.getGameProfile().getName());
         }
         ctx.getSource().sendFailure(Component.literal("Online player not found: " + name));
         return 0;

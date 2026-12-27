@@ -37,7 +37,7 @@ final class ZeroDimensionWorldPick {
 
     static void begin(Action action, Settings draft) {
         var mc = Minecraft.getInstance();
-        if (!(mc.gui.screen() instanceof ZeroDimensionTransferScreen screen)
+        if (!(mc.screen instanceof ZeroDimensionTransferScreen screen)
                 || mc.player == null || mc.level == null || ZeroDimensionTransferClient.active()) return;
         String label = switch (action) {
             case RECORD_AIM -> "address";
@@ -49,8 +49,8 @@ final class ZeroDimensionWorldPick {
                 InputSystem.formatKeyBinding(ZeroDimensionPoint.Client.KEY));
         var current = new Pick(screen, mc.level, mc.player, action, draft, hint);
         pick = current;
-        mc.gui.setScreen(null);
-        if (pick == current && current.matches(mc)) current.player.sendOverlayMessage(hint);
+        mc.setScreen(null);
+        if (pick == current && current.matches(mc)) current.player.displayClientMessage(hint, true);
     }
 
     static boolean active() { return pick != null; }
@@ -61,13 +61,13 @@ final class ZeroDimensionWorldPick {
         var mc = Minecraft.getInstance();
         if (current == null || !current.matches(mc) || !current.player.isAlive()) return;
         var player = current.player;
-        player.sendOverlayMessage(Component.empty());
-        if (mc.gui.screen() != null) return;
-        mc.gui.setScreen(current.screen);
+        player.displayClientMessage(Component.empty(), true);
+        if (mc.screen != null) return;
+        mc.setScreen(current.screen);
         if (confirm && current.matches(mc) && mc.isWindowActive()) {
 
             player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
-                    player.onGround(), player.horizontalCollision));
+                    player.onGround()));
             current.screen.submitWorldPick(current.action, current.draft);
         }
     }
@@ -76,9 +76,9 @@ final class ZeroDimensionWorldPick {
         if (pick == null) return;
         var mc = Minecraft.getInstance();
         if (!pick.matches(mc) || !pick.player.isAlive()
-                || mc.gui.screen() != null || !mc.isWindowActive()) {
+                || mc.screen != null || !mc.isWindowActive()) {
             finish(false);
-        } else if (pick.player.tickCount % 20 == 0) pick.player.sendOverlayMessage(pick.hint);
+        } else if (pick.player.tickCount % 20 == 0) pick.player.displayClientMessage(pick.hint, true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -97,7 +97,7 @@ final class ZeroDimensionWorldPick {
             if (action == InputConstants.RELEASE || action == InputConstants.PRESS) consumedType = null;
             if (action != InputConstants.PRESS) return true;
         }
-        if (pick == null || action != InputConstants.PRESS || Minecraft.getInstance().gui.screen() != null) return false;
+        if (pick == null || action != InputConstants.PRESS || Minecraft.getInstance().screen != null) return false;
         boolean cancel = type == InputSystem.InputType.KEYBOARD && key == InputConstants.KEY_ESCAPE;
         if (!cancel && !InputSystem.matchesKeyBinding(ZeroDimensionPoint.Client.KEY, type, key, action, modifiers)) return false;
         consumedType = type;

@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.space;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
@@ -35,15 +35,15 @@ class LoadedStructureProximityTest {
         assertEquals(2, hit.distance()); assertEquals(new Vec3(5.5, 71, 5.5), hit.closestPoint());
     }
     @Test void equalDistanceOrderingIsStableAcrossBackendEnumerationOrder() {
-        var left = new StructureProximity(new StructureRef(new UUID(0, 1), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native"), 1), UUID.randomUUID(), Vec3.ZERO, 2);
+        var left = new StructureProximity(new StructureRef(new UUID(0, 1), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:native"), 1), UUID.randomUUID(), Vec3.ZERO, 2);
         var right = new StructureProximity(new StructureRef(new UUID(0, 2), left.reference().dimension(),
                 left.reference().backend(), 1), UUID.randomUUID(), Vec3.ZERO, 2);
         assertEquals(List.of(left, right), List.of(right, left).stream().sorted(LoadedStructureProximity.ORDER).toList());
     }
     private static OrientationBackendAccess.Body body(StructurePose pose, List<AABB> boxes) {
-        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native"), 1), UUID.randomUUID(), 1, 1,
+        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:native"), 1), UUID.randomUUID(), 1, 1,
                 new OrientationController.State(pose, new Vec3(10, .5, .5), Vec3.ZERO, 1), Vec3.ZERO, Vec3.ZERO,
                 boxes, new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);
     }

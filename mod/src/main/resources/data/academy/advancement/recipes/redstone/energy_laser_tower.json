@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:energy_laser_tower"
+        "recipe": "academy:energy_laser_tower"
       },
       "trigger": "minecraft:recipe_unlocked"
     },

@@ -56,7 +56,7 @@ object GlyphRasterizer {
         phaseY: Int
     ): RawGlyph? {
         val permanent = quantizedRasterPx <= RasterPathPolicy.BITMAP_PX_THRESHOLD
-        val loadFlags = if (permanent) FreeType.FT_LOAD_TARGET_LIGHT else FreeType.FT_LOAD_NO_HINTING
+        val loadFlags = if (permanent) (FreeType.FT_RENDER_MODE_LIGHT shl 16) else FreeType.FT_LOAD_NO_HINTING
         val gammaLut = if (RasterPathPolicy.usesGamma(quantizedRasterPx)) buildGammaLut() else null
 
         return runOnRenderThread {

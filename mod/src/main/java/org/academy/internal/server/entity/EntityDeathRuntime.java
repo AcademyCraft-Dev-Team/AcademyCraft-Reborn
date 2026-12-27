@@ -14,7 +14,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Team;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
@@ -168,7 +168,10 @@ public final class EntityDeathRuntime {
 
     private static void prepareAttribution(ServerLevel level, LivingEntity target, DamageSource source) {
         var player = PvpSetting.resolveAttacker(source);
-        if (player != null) target.setLastHurtByPlayer(player, 100);
+        if (player != null) {
+            target.setLastHurtByPlayer(player);
+            target.lastHurtByPlayerTime = 100;
+        }
         if (source.getEntity() instanceof LivingEntity attacker) target.setLastHurtByMob(attacker);
         if (target.getLastDamageSource() != source) {
             target.getCombatTracker().recordDamage(source, Math.max(1, target.getMaxHealth()));
@@ -181,16 +184,16 @@ public final class EntityDeathRuntime {
     private static void simulateEntityDeath(ServerLevel level, LivingEntity target, Attempt attempt) {
         var source = attempt.source;
         var invoker = target;
-        if (attempt.credit != null) attempt.credit.awardKillScore(target, source);
+        if (attempt.credit != null) attempt.credit.awardKillScore(target, target.deathScore, source);
         if (target.isSleeping()) target.stopSleeping();
         target.stopUsingItem();
         if (target.hasCustomName()) {
             AcademyCraft.LOGGER.info("Named entity {} died: {}", target, attempt.message.getString());
         }
-        invoker.handleKillingBlow();
+        target.dead = true;
         target.getCombatTracker().recheckStatus();
         var killer = source.getEntity();
-        if (killer == null || killer.killedEntity(level, target, source)) {
+        if (killer == null || killer.killedEntity(level, target)) {
             target.gameEvent(GameEvent.ENTITY_DIE);
             if (!attempt.lootStarted) invoker.dropAllDeathLoot(level, source);
             invoker.createWitherRose(attempt.credit);
@@ -203,7 +206,7 @@ public final class EntityDeathRuntime {
         if (!attempt.playerGameEvent) player.gameEvent(GameEvent.ENTITY_DIE);
         sendPlayerDeathMessage(level, player, attempt.message);
         player.removeEntitiesOnShoulder();
-        if (level.getGameRules().get(GameRules.FORGIVE_DEAD_PLAYERS)) {
+        if (level.getGameRules().getBoolean(GameRules.RULE_FORGIVE_DEAD_PLAYERS)) {
             player.tellNeutralMobsThatIDied();
         }
         if (!player.isSpectator() && !attempt.lootStarted) {
@@ -212,7 +215,7 @@ public final class EntityDeathRuntime {
         level.getScoreboard().forAllObjectives(ObjectiveCriteria.DEATH_COUNT, player, ScoreAccess::increment);
         if (attempt.credit != null) {
             player.awardStat(Stats.ENTITY_KILLED_BY.get(attempt.credit.getType()));
-            attempt.credit.awardKillScore(player, attempt.source);
+            attempt.credit.awardKillScore(player, player.deathScore, attempt.source);
             player.createWitherRose(attempt.credit);
         }
         level.broadcastEntityEvent(player, (byte) 3);
@@ -224,12 +227,11 @@ public final class EntityDeathRuntime {
         player.setSharedFlagOnFire(false);
         player.getCombatTracker().recheckStatus();
         player.setLastDeathLocation(Optional.of(GlobalPos.of(level.dimension(), player.blockPosition())));
-        player.connection.markClientUnloadedAfterDeath();
     }
 
     private static void sendPlayerDeathMessage(ServerLevel level, ServerPlayer player, Component message) {
         VectorHealthSnapshot.endForDeath(player);
-        if (!level.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES)) {
             player.connection.send(new ClientboundPlayerCombatKillPacket(player.getId(), CommonComponents.EMPTY));
             return;
         }
@@ -238,7 +240,7 @@ public final class EntityDeathRuntime {
                     var explanation = Component.translatable("death.attack.message_too_long",
                             Component.literal(message.getString(256)).withStyle(ChatFormatting.YELLOW));
                     var fallback = Component.translatable("death.attack.even_more_magic", player.getDisplayName())
-                            .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(explanation)));
+                            .withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, explanation)));
                     return new ClientboundPlayerCombatKillPacket(player.getId(), fallback);
                 }));
         var players = level.getServer().getPlayerList();

@@ -1,7 +1,7 @@
 package org.academy.api.server.time;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -22,7 +22,7 @@ public interface TemporalService {
     }
 
     default TemporalReplayAdapter.Registration registerReplayAdapter(
-            Identifier id, EntityType<?> type, TemporalReplayAdapter adapter
+            ResourceLocation id, EntityType<?> type, TemporalReplayAdapter adapter
     ) {
         throw new UnsupportedOperationException("This temporal service does not support replay adapters.");
     }

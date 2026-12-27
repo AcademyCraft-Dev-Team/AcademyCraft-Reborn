@@ -1,6 +1,30 @@
 {
-  "parent": "minecraft:item/generated",
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
   "textures": {
-    "layer0": "academy:item/darkmatter_spear"
+    "particle": "academy:item/darkmatter_spear"
+  },
+  "base": {
+    "parent": "academy:item/darkmatter_spear_in_hand"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "academy:item/darkmatter_spear"
+      }
+    },
+    "ground": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "academy:item/darkmatter_spear"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "academy:item/darkmatter_spear"
+      }
+    }
   }
 }

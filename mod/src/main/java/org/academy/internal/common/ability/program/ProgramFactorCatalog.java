@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
@@ -79,7 +79,7 @@ public final class ProgramFactorCatalog {
 
     private ProgramFactorCatalog() {}
 
-    public static boolean retired(Identifier id, ProgramNodeType<?> type) {
+    public static boolean retired(ResourceLocation id, ProgramNodeType<?> type) {
         if (id.equals(CommonProgramNodeIds.DEBUG_OUTPUT)) return true;
 
         if (id.equals(ElectromasterProgramNodeIds.CURRENT_RECHARGE) && type instanceof Adapter<?>) return true;
@@ -93,7 +93,7 @@ public final class ProgramFactorCatalog {
                 && !CURRENT.contains(path.substring("program/".length()));
     }
 
-    public static boolean usesLegacyActionPorts(Identifier id, ProgramNodeType<?> type, ProgramNodeSchema schema) {
+    public static boolean usesLegacyActionPorts(ResourceLocation id, ProgramNodeType<?> type, ProgramNodeSchema schema) {
         var path = id.getPath();
         if (id.equals(CommonProgramNodeIds.DEBUG_OUTPUT) || !id.getNamespace().equals("academy")
                 || !path.startsWith("program/") || path.startsWith(PREFIX)
@@ -112,14 +112,14 @@ public final class ProgramFactorCatalog {
                 && !path.endsWith("/extract") && !path.endsWith("/staticize");
     }
 
-    public static @Nullable Identifier variant(Identifier id) {
+    public static @Nullable ResourceLocation variant(ResourceLocation id) {
         var path = id.getPath();
         if (!id.getNamespace().equals("academy") || !path.startsWith("program/")) return null;
         var suffix = path.substring("program/".length());
         return ADAPTED.contains(suffix) ? AcademyCraft.academy(PREFIX + suffix) : null;
     }
 
-    public static Identifier source(Identifier id) {
+    public static ResourceLocation source(ResourceLocation id) {
         if (!id.getNamespace().equals("academy") || !id.getPath().startsWith(PREFIX)) return id;
         return AcademyCraft.academy("program/" + id.getPath().substring(PREFIX.length()));
     }
@@ -129,7 +129,7 @@ public final class ProgramFactorCatalog {
         return underlying instanceof Adapter<?> adapter ? adapter : null;
     }
 
-    public record Adapter<C>(Identifier source, ProgramNodeType<C> original) implements ProgramNodeType<C> {
+    public record Adapter<C>(ResourceLocation source, ProgramNodeType<C> original) implements ProgramNodeType<C> {
         @Override public Codec<C> configurationCodec() { return original.configurationCodec(); }
         @Override public int schemaVersion() { return 1; }
         @Override public ProgramNodeRole role() { return original.role(); }
@@ -264,11 +264,11 @@ public final class ProgramFactorCatalog {
                         var dimensionPort = port.name().equals("target_position") || isSafeTeleport()
                                 ? "target_dimension" : "source_dimension";
                         var dimension = inputs.first(dimensionPort)
-                                .map(name -> Identifier.tryParse((String) name.value()));
+                                .map(name -> ResourceLocation.tryParse((String) name.value()));
                         if (dimension.isEmpty() && inputs.first(dimensionPort).isPresent()) {
                             throw new IllegalArgumentException("Invalid dimension identifier for " + dimensionPort);
                         }
-                        var level = dimension.orElseGet(() -> vector.position(BridgeKind.level(context).dimension().identifier()).dimension());
+                        var level = dimension.orElseGet(() -> vector.position(BridgeKind.level(context).dimension().location()).dimension());
                         values.add(new ProgramValue<>(WORLD_POSITION, new ProgramWorldPosition(
                                 level, vector.x(), vector.y(), vector.z())));
                     } else if (kind != null) {
@@ -326,7 +326,7 @@ public final class ProgramFactorCatalog {
                         case ControlDestination.Entity entity -> new ProgramFactor.Entity(entity.uuid());
                         case ControlDestination.Position position -> {
                             var point = position.value();
-                            if (!position.dimension().equals(BridgeKind.level(context).dimension().identifier())) {
+                            if (!position.dimension().equals(BridgeKind.level(context).dimension().location())) {
                                 var actor = ProgramFactorNodes.player(context);
                                 if (!ProgramSpacePolicy.canProject(actor)) {
                                     throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,

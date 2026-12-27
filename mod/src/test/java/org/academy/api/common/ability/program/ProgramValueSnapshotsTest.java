@@ -1,7 +1,7 @@
 package org.academy.api.common.ability.program;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramValueSnapshotsTest {
-    private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
 
     @Test
     void allSupportedValueDomainsHaveAConcreteSnapshotRepresentation() {
@@ -30,7 +30,7 @@ class ProgramValueSnapshotsTest {
                 Map.entry(ProgramValueTypes.BIG_INTEGER, BigInteger.TEN),
                 Map.entry(ProgramValueTypes.FLOAT, 1.25),
                 Map.entry(ProgramValueTypes.TEXT, "sample"),
-                Map.entry(ProgramValueTypes.TAG, new ProgramTag(Identifier.parse("minecraft:logs"))),
+                Map.entry(ProgramValueTypes.TAG, new ProgramTag(ResourceLocation.parse("minecraft:logs"))),
                 Map.entry(ProgramValueTypes.IDENTIFIER, OVERWORLD),
                 Map.entry(ProgramValueTypes.VECTOR, new ProgramVector(1, 0, 0)),
                 Map.entry(ProgramValueTypes.DIRECTION, direction),
@@ -108,7 +108,7 @@ class ProgramValueSnapshotsTest {
 
     @Test
     void onlyExistingCompatibleValueConversionsAreAllowed() {
-        var tag = new ProgramTag(Identifier.parse("minecraft:logs"));
+        var tag = new ProgramTag(ResourceLocation.parse("minecraft:logs"));
         assertEquals("#minecraft:logs", ProgramValueSnapshots.snapshot(
                 new ProgramValue<>(ProgramValueTypes.TAG, tag), ProgramValueTypes.TEXT).value());
         var identity = new Object();
@@ -127,7 +127,7 @@ class ProgramValueSnapshotsTest {
         for (var type : List.of(ProgramValueTypes.FLOW, ProgramValueTypes.DURATION,
                 ProgramValueTypes.CONTROL_DESTINATION, ProgramValueTypes.ACTION_RESULT,
                 ProgramValueTypes.STRUCTURE_CONTROL, ProgramValueTypes.STRUCTURE_OPERATION_RESULT,
-                new ProgramValueType(Identifier.parse("example:custom_value")))) {
+                new ProgramValueType(ResourceLocation.parse("example:custom_value")))) {
             assertFalse(ProgramValueSnapshots.supports(type));
             assertThrows(IllegalArgumentException.class, () -> ProgramValueSnapshots.requireType(type.id()));
             assertThrows(IllegalArgumentException.class, () -> ProgramValueSnapshots.snapshot(new ProgramValue<>(type, 1)));
@@ -152,6 +152,6 @@ class ProgramValueSnapshotsTest {
 
     private static ProgramStructureReference structure() {
         return new ProgramStructureReference(new StructureRef(UUID.randomUUID(), OVERWORLD,
-                Identifier.parse("academy:native"), 0), UUID.randomUUID());
+                ResourceLocation.parse("academy:native"), 0), UUID.randomUUID());
     }
 }

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureBlockSummary;
 import org.academy.api.common.structure.StructureRef;
@@ -18,8 +18,8 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureFilterNodesTest {
-    private static final Identifier WORLD = Identifier.parse("minecraft:overworld");
-    private static final Identifier SKILL = Identifier.parse("academy:kinetic_throw");
+    private static final ResourceLocation WORLD = ResourceLocation.parse("minecraft:overworld");
+    private static final ResourceLocation SKILL = ResourceLocation.parse("academy:kinetic_throw");
     private static final ProgramStructureReference OWN = reference(1), OTHER = reference(2), UNMARKED = reference(3), UNKNOWN = reference(4);
     private static final StructureProvenance.Metadata METADATA = StructureProvenance.SkillCreation
             .resting(new UUID(0, 1), SKILL).capture(new UUID(0, 2), 0);
@@ -82,7 +82,7 @@ class ProgramStructureFilterNodesTest {
 
     @Test void allCategoriesRoundTripFiltersAndEmptyLoopsWithoutBypassingRejectedControl() throws Exception {
         for (String category : List.of("accelerator", "electromaster", "aeromanip")) {
-            var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
+            var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:" + category));
             var runtimeClass = Class.forName("org.academy.internal.common.ability." + category + ".program."
                     + switch (category) { case "accelerator" -> "Accelerator"; case "electromaster" -> "Electromaster"; default -> "Aeromanip"; } + "ProgramRuntime");
             var calls = new ArrayList<ProgramStructureReference>();
@@ -106,14 +106,14 @@ class ProgramStructureFilterNodesTest {
                         node(3, CommonProgramNodeIds.STRUCTURES_AROUND, new JsonObject()),
                         node(4, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE, sourceConfig(mode)),
                         node(5, CommonProgramNodeCatalog.CollectionDomain.STRUCTURE.id("foreach"), new JsonObject()),
-                        node(6, Identifier.parse("academy:program/" + category + "/action/structure/control"), new JsonObject())), List.of(
+                        node(6, ResourceLocation.parse("academy:program/" + category + "/action/structure/control"), new JsonObject())), List.of(
                         edge(0, "flow", 5, "flow"), edge(1, "position", 3, "center"), edge(2, "value", 3, "radius"),
                         edge(3, "structures", 4, "structures"), edge(4, "structures", 5, "values"),
                         edge(5, "body", 6, "flow"), edge(5, "value", 6, "structure")));
                 var program = new AbilityProgram(1, UUID.randomUUID(), "filters", definition.category(), graph, ProgramEditorLayout.EMPTY);
                 var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(program));
                 assertTrue(decoded.valid()); assertEquals(program, decoded.program());
-                var capability = Identifier.parse("academy:" + switch (category) {
+                var capability = ResourceLocation.parse("academy:" + switch (category) {
                     case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
                 });
                 var compiled = definition.compile(decoded.program().graph(), Set.of(capability));
@@ -142,7 +142,7 @@ class ProgramStructureFilterNodesTest {
                 .outputs().get("structures").value();
     }
     private static JsonObject sourceConfig(String mode) { var config = new JsonObject(); config.addProperty("source_mode", mode); return config; }
-    private static ProgramNodeStep execute(Identifier id, JsonObject config, ProgramInputView inputs, Object resolver) {
+    private static ProgramNodeStep execute(ResourceLocation id, JsonObject config, ProgramInputView inputs, Object resolver) {
         var type = CommonProgramNodeCatalog.INSTANCE.find(id);
         var parsed = type.configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
         @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
@@ -153,9 +153,9 @@ class ProgramStructureFilterNodesTest {
                 : ProgramValueTypes.STRUCTURE_REFERENCE, value))));
     }
     private static ProgramStructureReference reference(int id) {
-        return new ProgramStructureReference(new StructureRef(new UUID(0, id), WORLD, Identifier.parse("academy:native_sublevel"), 1), new UUID(1, id));
+        return new ProgramStructureReference(new StructureRef(new UUID(0, id), WORLD, ResourceLocation.parse("academy:native_sublevel"), 1), new UUID(1, id));
     }
-    private static ProgramGraph.Node node(int id, Identifier type, JsonObject config) { return new ProgramGraph.Node(id, type, 1, config); }
+    private static ProgramGraph.Node node(int id, ResourceLocation type, JsonObject config) { return new ProgramGraph.Node(id, type, 1, config); }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }

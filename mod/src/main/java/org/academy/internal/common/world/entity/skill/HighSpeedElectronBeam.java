@@ -12,7 +12,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
@@ -27,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
-public class HighSpeedElectronBeam extends RenderOnlyEntity {
+public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
     public static final int MAX_CHARGE_TICKS = 40;
     public static final int MAX_RAY_LIFE_TICKS = 15;
     private static final int MAX_DEFERRED_TICKS = 40;
@@ -219,11 +218,6 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     }
 
     @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        return LinearInterpolationHandler.create(this);
-    }
-
-    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(BEAM_LENGTH, 50.0f);
         builder.define(DESTROYS_BLOCKS, true);
@@ -296,7 +290,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             if (shouldStopRay) {
                 if (currentRayLifeTicks <= 0) {
                     if (level() instanceof ServerLevel serverLevel) {
-                        kill(serverLevel);
+                        kill();
                     }
                 } else {
                     currentRayLifeTicks--;
@@ -315,7 +309,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         var owner = resolveOwner(serverLevel);
         if (owner == null || sourceSkill == null) {
             fired = true;
-            kill(serverLevel);
+            kill();
             return;
         }
         if (destroysBlocks() && MeltdownerBeamActions.hasMeltingSurface(sourceSkill)
@@ -359,7 +353,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         if (ownerId == null || sourceSkill == null) return null;
         var owner = level.getServer().getPlayerList().getPlayer(ownerId);
         if (owner == null
-                || owner.level() != level
+                || owner.serverLevel() != level
                 || !owner.isAlive()
                 || !sourceSkill.isEnabled(owner)) {
             return null;

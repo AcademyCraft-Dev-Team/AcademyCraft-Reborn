@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 
@@ -9,7 +9,7 @@ import java.util.*;
 import java.nio.charset.StandardCharsets;
 
 final class ProgramAutomaticTestGraphs {
-    private static final Identifier CATEGORY = Identifier.parse("academy:accelerator");
+    private static final ResourceLocation CATEGORY = ResourceLocation.parse("academy:accelerator");
     static AbilityProgram program(int slot, int waitTicks) {
         var nodes = new ArrayList<ProgramGraph.Node>();
         var edges = new ArrayList<ProgramGraph.Edge>();
@@ -42,7 +42,7 @@ final class ProgramAutomaticTestGraphs {
     private static String variable(String name) {
         return "{\"name\":\"" + name + "\",\"type\":\"" + ProgramValueTypes.INTEGER.id() + "\"}";
     }
-    private static void node(List<ProgramGraph.Node> nodes, int id, Identifier type, String json) {
+    private static void node(List<ProgramGraph.Node> nodes, int id, ResourceLocation type, String json) {
         nodes.add(new ProgramGraph.Node(id, type, 1, JsonParser.parseString(json)));
     }
     private static void edge(List<ProgramGraph.Edge> edges, int a, String out, int b, String in) {

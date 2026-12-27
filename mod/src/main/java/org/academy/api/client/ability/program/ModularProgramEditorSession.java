@@ -1,7 +1,7 @@
 package org.academy.api.client.ability.program;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.academy.api.common.ability.program.ProgramPackage;
@@ -28,7 +28,7 @@ public interface ModularProgramEditorSession<S extends ProgramWindow> {
 
     @Nullable AbilityProgram restoredProgram(int slot);
 
-    Set<Identifier> capabilities();
+    Set<ResourceLocation> capabilities();
 
     void updateLocalProgram(int slot, AbilityProgram program);
 

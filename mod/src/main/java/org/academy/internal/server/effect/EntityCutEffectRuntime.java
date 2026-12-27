@@ -81,7 +81,7 @@ public final class EntityCutEffectRuntime {
     }
 
     public static void playerDeathAccepted(ServerPlayer player) {
-        requireServerThread(player.level().getServer());
+        requireServerThread(player.serverLevel().getServer());
         for (var preparation : PENDING.values()) {
             if (preparation.target == player) preparation.playerDeathAccepted = true;
         }
@@ -157,12 +157,12 @@ public final class EntityCutEffectRuntime {
         }
 
         private void send(EntityCutEffectRequest.Phase phase, long expiry) {
-            var request = new EntityCutEffectRequest(sessionId, target.getUUID(), level.dimension().identifier(),
+            var request = new EntityCutEffectRequest(sessionId, target.getUUID(), level.dimension().location(),
                     target.getId(), phase, plane, expiry);
             var packet = new EntityCutEffectPacket(request);
             for (var observerId : observers) {
                 var observer = level.getServer().getPlayerList().getPlayer(observerId);
-                if (observer != null && observer.level() == level && !observer.hasDisconnected()) {
+                if (observer != null && observer.serverLevel() == level && !observer.hasDisconnected()) {
                     try {
                         MisakaNetworkServer.send(observer, packet);
                     } catch (RuntimeException error) {

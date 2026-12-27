@@ -1,17 +1,16 @@
 package org.academy.internal.common.ability.spatial;
 
+import net.minecraft.world.entity.player.Player;
+import org.academy.api.common.data.TagWriter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -127,9 +126,9 @@ public final class SingleEntityTransfer {
                 if (EntityMotionGuard.callWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
                     return result(Status.DENIED, entity);
                 }
-                var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, source.registryAccess());
-                entity.saveWithoutId(output);
-                var snapshot = output.buildResult();
+                var output = new TagWriter(source.registryAccess());
+                entity.saveWithoutId(output.tag());
+                var snapshot = output.tag();
                 try (var vitalState = EntityVitalTransfers.begin((LivingEntity) entity, targetLevel)) {
                     Entity arrived = null;
                     try {
@@ -168,7 +167,7 @@ public final class SingleEntityTransfer {
 
     private static @Nullable Status boundsRejection(LivingEntity caster, Entity entity, ServerLevel source,
                                                     ServerLevel destination, AABB bounds) {
-        if (bounds.minY < destination.getMinY() || bounds.maxY > destination.getMaxY()
+        if (bounds.minY < destination.getMinBuildHeight() || bounds.maxY > (destination.getMaxBuildHeight() - 1)
                 || !destination.getWorldBorder().isWithinBounds(bounds)) return Status.BLOCKED;
         if (!permitted(caster, source, entity.getBoundingBox()) || !permitted(caster, destination, bounds)) {
             return Status.DENIED;
@@ -185,7 +184,7 @@ public final class SingleEntityTransfer {
                 && !entity.isPassenger() && !entity.isVehicle() && (!(entity instanceof Mob mob) || !mob.isLeashed())
                 && (admission.modEntities() || entity.getClass().getName().startsWith("net.minecraft.")
                 && BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace().equals("minecraft"))
-                && entity.getType() != EntityTypes.ENDER_DRAGON && entity.getType() != EntityTypes.WITHER;
+                && entity.getType() != EntityType.ENDER_DRAGON && entity.getType() != EntityType.WITHER;
     }
 
     private static boolean permitted(LivingEntity caster, ServerLevel level, AABB bounds) {
@@ -195,7 +194,7 @@ public final class SingleEntityTransfer {
                 * (max.getZ() - min.getZ() + 1);
         if (cells <= 0 || cells > 512) return false;
         for (var position : BlockPos.betweenClosed(min, max)) {
-            if (!caster.mayInteract(level, position) || !level.mayInteract(caster, position)) return false;
+            if (!caster.mayInteract(level, position) || (caster instanceof Player actingPlayer && !level.mayInteract(actingPlayer, position))) return false;
         }
         return true;
     }
@@ -209,7 +208,7 @@ public final class SingleEntityTransfer {
                 || original.level() != source) return result(Status.RECOVERY_REQUIRED, original);
         try {
             EntityMotionGuard.runInternalCorrection(original, () -> {
-                original.load(TagValueInput.create(ProblemReporter.DISCARDING, source.registryAccess(), snapshot));
+                original.load(snapshot);
                 if (original.getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION) {
                     original.removalReason = null;
                 }

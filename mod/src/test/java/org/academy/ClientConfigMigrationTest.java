@@ -2,7 +2,9 @@ package org.academy;
 
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
+import org.academy.api.client.input.InputSystem;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -35,7 +37,7 @@ class ClientConfigMigrationTest {
         var pair = custom.getAsJsonObject("pair");
         assertEquals(InputConstants.KEY_A, pair.getAsJsonArray("keys").get(0).getAsInt());
         assertEquals(InputConstants.KEY_TAB, pair.getAsJsonArray("keys").get(1).getAsInt());
-        assertEquals(InputConstants.MOD_SHIFT | InputConstants.MOD_CONTROL | InputConstants.MOD_ALT, pair.get("modifiers").getAsInt());
+        assertEquals(GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT, pair.get("modifiers").getAsInt());
         var mouse = custom.getAsJsonObject("right");
         assertEquals(InputConstants.MOUSE_BUTTON_RIGHT, mouse.getAsJsonArray("keys").get(0).getAsInt());
         assertEquals(-1, mouse.get("modifiers").getAsInt());
@@ -48,7 +50,37 @@ class ClientConfigMigrationTest {
     }
 
     @Test
-    void keepsCurrentLayoutAndUnversionedSdlBindings() {
+    void restoresTaggedSdlBindingsAndDefaultFingerprints() {
+        var config = JsonParser.parseString("""
+                {
+                  "inputKeyFormat":"sdl",
+                  "custom":{"keyBindings":{
+                    "pair":{"type":"KEYBOARD","keys":[4,43,225,104],"modifiers":195},
+                    "left":{"type":"MOUSE","keys":[1],"modifiers":256},
+                    "mouse":{"type":"MOUSE","keys":[2,3,4],"modifiers":-1}
+                  }}
+                }
+                """).getAsJsonObject();
+        var section = config.getAsJsonObject("custom");
+        var keys = section.getAsJsonObject("keyBindings");
+        var fingerprints = new com.google.gson.JsonObject();
+        fingerprints.addProperty("pair", "[" + keys.get("pair") + "]");
+        section.add("defaultMigrations", fingerprints);
+        assertTrue(ClientConfigMigration.migrate(config));
+        assertEquals("glfw", config.get("inputKeyFormat").getAsString());
+        assertEquals("[65,258,340,302]", keys.getAsJsonObject("pair").getAsJsonArray("keys").toString());
+        assertEquals(GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL, keys.getAsJsonObject("pair").get("modifiers").getAsInt());
+        assertEquals("[0]", keys.getAsJsonObject("left").getAsJsonArray("keys").toString());
+        assertEquals(InputSystem.pinModifierSides(GLFW.GLFW_MOD_ALT, InputSystem.SIDE_LEFT),
+                keys.getAsJsonObject("left").get("modifiers").getAsInt());
+        assertEquals("[2,1,3]", keys.getAsJsonObject("mouse").getAsJsonArray("keys").toString());
+        assertEquals(-1, keys.getAsJsonObject("mouse").get("modifiers").getAsInt());
+        assertEquals("[" + keys.get("pair") + "]", fingerprints.get("pair").getAsString());
+        assertFalse(ClientConfigMigration.migrate(config));
+    }
+
+    @Test
+    void keepsCurrentLayoutAndUnversionedBindings() {
         var config = JsonParser.parseString("""
                 {
                   "ability_system":{"keyBindings":{

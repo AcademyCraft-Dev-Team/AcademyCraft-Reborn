@@ -60,7 +60,7 @@ public final class AeromanipDisplacementTracker {
             Vec3 appliedVelocity
     ) {
         if (owner == null || target == null || target == owner || target.isRemoved()
-                || !(target instanceof LivingEntity) || owner.level() != target.level()
+                || !(target instanceof LivingEntity) || owner.serverLevel() != target.level()
                 || !finite(previousVelocity) || !finite(appliedVelocity)
                 || !Skills.TURBULENT_CAVITATION.get().isEnabled(owner)
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return;
@@ -139,7 +139,7 @@ public final class AeromanipDisplacementTracker {
         }
         var owner = level.getServer().getPlayerList().getPlayer(ticket.ownerId);
         var skill = Skills.TURBULENT_CAVITATION.get();
-        if (owner == null || owner.level() != level || !owner.isAlive() || !skill.isEnabled(owner)
+        if (owner == null || owner.serverLevel() != level || !owner.isAlive() || !skill.isEnabled(owner)
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) {
             TICKETS.remove(target.getUUID(), ticket);
             return;
@@ -187,7 +187,7 @@ public final class AeromanipDisplacementTracker {
 
         private static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage,
                                         boolean collision, SkillSound sound) {
-        if (owner == null || target == null || owner.level() != target.level()
+        if (owner == null || target == null || owner.serverLevel() != target.level()
                 || !Float.isFinite(baseDamage) || baseDamage <= 0.0f
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return false;
         var skill = Skills.TURBULENT_CAVITATION.get();
@@ -195,11 +195,11 @@ public final class AeromanipDisplacementTracker {
         var damage = baseDamage
                 * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
         if (!Float.isFinite(damage) || damage <= 0.0f
-                || !SkillDamageUtil.applyDirect(owner.level(), target, SkillDamageSource.of(owner, skill), damage))
+                || !SkillDamageUtil.applyDirect(owner.serverLevel(), target, SkillDamageSource.of(owner, skill), damage))
             return false;
         var center = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
-        AeromanipVfx.burst(owner.level(), center, collision ? 1.2 : 0.65);
-        if (collision) AeromanipVfx.ring(owner.level(), center, 1.4);
+        AeromanipVfx.burst(owner.serverLevel(), center, collision ? 1.2 : 0.65);
+        if (collision) AeromanipVfx.ring(owner.serverLevel(), center, 1.4);
         sound.pulse(owner, center, 3);
         return true;
     }

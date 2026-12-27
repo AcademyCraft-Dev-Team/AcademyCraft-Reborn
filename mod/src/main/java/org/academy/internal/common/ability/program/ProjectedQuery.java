@@ -24,8 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-import static net.minecraft.util.Continuation.ABORT;
-import static net.minecraft.util.Continuation.CONTINUE;
+import static net.minecraft.util.AbortableIterationConsumer.Continuation.ABORT;
+import static net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINUE;
 
 final class ProjectedQuery {
     static final double SEARCH_LIMIT = 128;
@@ -35,7 +35,7 @@ final class ProjectedQuery {
 
     static ProgramFactor block(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
                                ProgramVector vector, ProgramReach.Area area) {
-        var address = vector.position(level.dimension().identifier());
+        var address = vector.position(level.dimension().location());
         if (!ProgramProjection.remote(actor, address, area)) return new ProgramFactor.Vector(vector);
         var point = ProgramProjection.at(actor, address);
         return point == null ? ProgramFactor.Empty.INSTANCE : ProgramProjection.handles(context).issue(point);
@@ -46,7 +46,7 @@ final class ProjectedQuery {
         if (entity == actor || !entity.isAlive() || entity.isRemoved() || entity.isSpectator()
                 || entity instanceof ErosionFragment
                 || ProgramProjection.loaded(level, entity.blockPosition()) == null) return ProgramFactor.Empty.INSTANCE;
-        if (level == actor.level() && area.contains(entity.position())) {
+        if (level == actor.serverLevel() && area.contains(entity.position())) {
             if (PvpSetting.shouldPrevent(actor, entity) || entity instanceof LivingEntity living
                     && MentalPerceptionApi.perceptionDecision(actor, living)
                     == PerceptionDecision.HIDDEN) return ProgramFactor.Empty.INSTANCE;
@@ -109,10 +109,10 @@ final class ProjectedQuery {
     static ProgramFactor ray(ProgramVmContext context, ServerPlayer actor, ProgramWorldPosition address,
                              ProgramDirection direction, double radius, String kind, ProgramReach.Area area,
                              boolean projected) {
-        var level = projected ? ProgramProjection.requirePoint(actor, address).level() : actor.level();
+        var level = projected ? ProgramProjection.requirePoint(actor, address).level() : actor.serverLevel();
         var start = new Vec3(address.x(), address.y(), address.z());
         var end = start.add(new Vec3(direction.x(), direction.y(), direction.z()).normalize().scale(radius));
-        var terrain = WorldBlockTargets.clip(level, actor.level() == level ? actor : null, start, end,
+        var terrain = WorldBlockTargets.clip(level, actor.serverLevel() == level ? actor : null, start, end,
                 kind.equals("block") ? ClipContext.Block.OUTLINE : ClipContext.Block.COLLIDER);
         if (kind.equals("block")) {
             BlockPos hit = terrain.terrainBlock();

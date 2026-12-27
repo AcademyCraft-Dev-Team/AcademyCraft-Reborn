@@ -2,7 +2,7 @@ package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ public record StructureCaptureRequest(
         this(positions, maximumBlocks, maximumSpan, permission, physical, Optional.empty());
     }
 
-    public StructureCaptureRequest withSkillCreation(UUID ownerId, Identifier skillId) {
+    public StructureCaptureRequest withSkillCreation(UUID ownerId, ResourceLocation skillId) {
         return new StructureCaptureRequest(positions, maximumBlocks, maximumSpan, permission, physical,
                 Optional.of(StructureProvenance.SkillCreation.resting(ownerId, skillId)));
     }

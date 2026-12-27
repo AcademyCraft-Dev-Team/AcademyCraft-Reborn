@@ -1,5 +1,6 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -75,7 +76,7 @@ public final class DarkmatterGeneration extends Skill {
                 Client.LEGACY_KEY_ERASE_PRESS,
                 Client.LEGACY_KEY_ERASE_RELEASE,
                 Mode.ERASE,
-                InputConstants.MOD_ALT
+                GLFW.GLFW_MOD_ALT
         );
         AcademyCraftClient.Config.INSTANCE.save();
     }
@@ -97,9 +98,9 @@ public final class DarkmatterGeneration extends Skill {
         InputSystem.addMaintainedKeyBinding(
                 keyName,
                 binding,
-                _ -> Client.control(mode, true),
-                _ -> Client.control(mode, false),
-                _ -> Client.heartbeat(mode),
+                unused -> Client.control(mode, true),
+                unused -> Client.control(mode, false),
+                unused -> Client.heartbeat(mode),
                 () -> AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_GENERATION.get())
         );
     }
@@ -246,7 +247,7 @@ public final class DarkmatterGeneration extends Skill {
 
         public static boolean beginGeneration(ServerPlayer player, Mode mode) {
             if (player == null || mode == null || !AddonSkills.DARKMATTER_GENERATION.get().isEnabled(player)) return false;
-            HOLDING.compute(player.getUUID(), (_, existing) -> {
+            HOLDING.compute(player.getUUID(), (unused, existing) -> {
                 var now = player.level().getGameTime();
                 if (existing != null && existing.mode == mode && existing.level == player.level()) {
                     existing.leaseExpiresAt = now + HoldState.LEASE_TICKS;

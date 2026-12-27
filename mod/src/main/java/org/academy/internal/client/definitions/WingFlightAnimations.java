@@ -1,60 +1,90 @@
 package org.academy.internal.client.definitions;
 
-import com.geckolib.animation.AnimationProcessor;
-import com.geckolib.animation.object.LoopType;
-import com.geckolib.animation.state.AnimationPoint;
-import com.geckolib.animation.state.BoneSnapshot;
-import com.geckolib.animation.state.ControllerState;
-import com.geckolib.cache.GeckoLibResources;
-import com.geckolib.cache.animation.Animation;
-import com.geckolib.cache.model.BakedGeoModel;
-import com.geckolib.renderer.base.GeoRenderState;
-import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animation.keyframe.AnimationPoint;
+import software.bernie.geckolib.animation.keyframe.Keyframe;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
+import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.loading.math.MathValue;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 public final class WingFlightAnimations {
-    public static final Identifier RESOURCE = Identifier.fromNamespaceAndPath("academy", "entity/wing_flight");
+    public static final ResourceLocation RESOURCE = ResourceLocation.fromNamespaceAndPath("academy", "geo/entity/wing_flight.geo.json");
+    private static final ResourceLocation ANIMATIONS = ResourceLocation.fromNamespaceAndPath("academy", "animations/entity/wing_flight.animation.json");
 
     private WingFlightAnimations() {
     }
 
-    public static @Nullable Map<String, BoneSnapshot> sample(
-            WingFlightAnimationTimeline.Playback playback,
-            GeoRenderState renderState
-    ) {
+    public static @Nullable Map<String, BoneSnapshot> sample(WingFlightAnimationTimeline.Playback playback) {
         var name = clipName(playback.phase());
         if (name == null) return null;
-        var model = GeckoLibResources.getBakedModels().cache().get(RESOURCE);
-        var animations = GeckoLibResources.getBakedAnimations().cache().get(RESOURCE);
-        if (model == null || animations == null) return null;
-        var animation = animations.getAnimation(name);
-        if (animation == null) return null;
-        return sample(model, animation, playback.clipTimeSeconds(), renderState);
+        return sample(ANIMATIONS, name, playback.clipTimeSeconds());
     }
 
-    public static Map<String, BoneSnapshot> sample(
-            BakedGeoModel model,
-            Animation animation,
-            double seconds,
-            GeoRenderState renderState
-    ) {
-        var time = Math.max(0.0, seconds);
-        if (animation.loopType() == LoopType.LOOP && animation.length() > 0.0) {
-            time %= animation.length();
+    static @Nullable Map<String, BoneSnapshot> sample(ResourceLocation resource, String name, double seconds) {
+        var model = GeckoLibCache.getBakedModels().get(RESOURCE);
+        var clips = GeckoLibCache.getBakedAnimations().get(resource);
+        if (model == null || clips == null) return null;
+        var animation = clips.getAnimation(name);
+        return animation == null ? null : sample(model, animation, seconds);
+    }
+
+    public static Map<String, BoneSnapshot> sample(BakedGeoModel model, Animation animation, double seconds) {
+        var ticks = Math.max(0, seconds * 20);
+        if (animation.loopType() == Animation.LoopType.LOOP && animation.length() > 0) {
+            ticks %= animation.length();
         }
         var snapshots = new HashMap<String, BoneSnapshot>();
-        model.boneLookup().get().forEach((name, bone) -> snapshots.put(name, BoneSnapshot.create(bone)));
-        var point = AnimationPoint.createFor(animation, null, animation.loopType(), time);
-        var state = new ControllerState(point, null, -1.0, 0, false, null,
-                renderState, Reference2DoubleMaps.emptyMap());
-        AnimationProcessor.createBoneSnapshots(state, name -> Optional.ofNullable(snapshots.get(name)));
+        for (var bone : model.topLevelBones()) collect(bone, snapshots);
+        for (var track : animation.boneAnimations()) {
+            var snapshot = snapshots.get(track.boneName());
+            if (snapshot == null) continue;
+            var bone = snapshot.getBone();
+            var rotation = track.rotationKeyFrames();
+            snapshot.updateRotation(
+                    bone.getRotX() + value(rotation.xKeyframes(), ticks, 0),
+                    bone.getRotY() + value(rotation.yKeyframes(), ticks, 0),
+                    bone.getRotZ() + value(rotation.zKeyframes(), ticks, 0)
+            );
+            var offset = track.positionKeyFrames();
+            snapshot.updateOffset(
+                    value(offset.xKeyframes(), ticks, 0),
+                    value(offset.yKeyframes(), ticks, 0),
+                    value(offset.zKeyframes(), ticks, 0)
+            );
+            var scale = track.scaleKeyFrames();
+            snapshot.updateScale(
+                    value(scale.xKeyframes(), ticks, 1),
+                    value(scale.yKeyframes(), ticks, 1),
+                    value(scale.zKeyframes(), ticks, 1)
+            );
+        }
         return snapshots;
+    }
+
+    private static void collect(GeoBone bone, Map<String, BoneSnapshot> snapshots) {
+        snapshots.put(bone.getName(), new BoneSnapshot(bone));
+        for (var child : bone.getChildBones()) collect(child, snapshots);
+    }
+
+    private static float value(List<Keyframe<MathValue>> frames, double ticks, float fallback) {
+        if (frames.isEmpty()) return fallback;
+        for (var frame : frames) {
+            if (ticks < frame.length()) {
+                var point = new AnimationPoint(frame, ticks, frame.length(), frame.startValue().get(), frame.endValue().get());
+                return (float) frame.easingType().apply(point);
+            }
+            ticks -= frame.length();
+        }
+        return (float) frames.getLast().endValue().get();
     }
 
     public static @Nullable String clipName(WingFlightAnimationTimeline.Phase phase) {

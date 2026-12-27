@@ -1,35 +1,27 @@
 package org.academy.internal.common.ability.program;
 
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
@@ -52,21 +44,20 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.*;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class SpatialSelectionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("spatial_selection");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("spatial_selection");
 
     private SpatialSelectionGameTests() {}
 
-    @SubscribeEvent
-    public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(SpatialSelectionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(TYPE, new Instance(GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(TYPE, new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 80, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -79,7 +70,7 @@ public final class SpatialSelectionGameTests {
         new EmbeddedChannel(connection);
         NetworkRegistry.configureMockConnection(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.snapTo(position);
+        player.moveTo(position);
         AbilitySystemServer.getSystem(player).setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
         return player;
     }
@@ -120,7 +111,7 @@ public final class SpatialSelectionGameTests {
             Arrays.sort(samples);
             var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), frame);
             var area = ProgramReach.query(actor).resolve();
-            var origin = new ProgramWorldPosition(level.dimension().identifier(), center.x, center.y, center.z);
+            var origin = new ProgramWorldPosition(level.dimension().location(), center.x, center.y, center.z);
             var items = new SpatialSelection(1);
             items.type("item");
             var start = System.nanoTime();
@@ -204,14 +195,14 @@ public final class SpatialSelectionGameTests {
         var inputs = new ProgramInputView(Map.of());
         java.util.function.Supplier<ProgramFactor> latest = () ->
                 projectileNode(context, "query/latest_owned_projectile", inputs);
-        var snowball = new Snowball(EntityTypes.SNOWBALL, level);
-        var arrow = new Arrow(EntityTypes.ARROW, level);
-        var foreign = new Snowball(EntityTypes.SNOWBALL, level);
+        var snowball = new Snowball(EntityType.SNOWBALL, level);
+        var arrow = new Arrow(EntityType.ARROW, level);
+        var foreign = new Snowball(EntityType.SNOWBALL, level);
         try {
             helper.assertTrue(latest.get() == ProgramFactor.Empty.INSTANCE, "Unexpected projectile before launch");
             for (var shot : List.of(arrow, snowball, foreign)) {
                 shot.setOwner(shot == foreign ? other : actor);
-                shot.snapTo(actor.position().add(0, 1, 2));
+                shot.moveTo(actor.position().add(0, 1, 2));
                 shot.setDeltaMovement(0, 0, 1);
                 helper.assertTrue(level.addFreshEntity(shot), "Failed to launch projectile");
             }
@@ -221,7 +212,7 @@ public final class SpatialSelectionGameTests {
             snowball.setDeltaMovement(Vec3.ZERO);
             helper.assertTrue(latest.get().equals(new ProgramFactor.Entity(arrow.getUUID())),
                     "A stationary shot hid the older in-flight arrow");
-            arrow.snapTo(actor.position().add(25, 0, 0));
+            arrow.moveTo(actor.position().add(25, 0, 0));
             helper.assertTrue(latest.get() == ProgramFactor.Empty.INSTANCE, "Selected foreign or out-of-range shot");
 
             var empty = new ProgramFactor.Collection(List.of());
@@ -353,11 +344,8 @@ public final class SpatialSelectionGameTests {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Spatial selection"); }
     }
 }

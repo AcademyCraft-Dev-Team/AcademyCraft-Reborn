@@ -61,7 +61,7 @@ public final class MisakaPanelSupport {
         } catch (RuntimeException ex) {
             AcademyCraft.LOGGER.error(
                     "Failed to open Misaka panel for {} on sister {}",
-                    player.getGameProfile().name(),
+                    player.getGameProfile().getName(),
                     record.misakaUuid,
                     ex
             );
@@ -73,10 +73,10 @@ public final class MisakaPanelSupport {
             MisakaSisterEntity sister,
             MisakaSisterRecord record
     ) {
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var server = level.getServer();
         var overworld = server != null ? server.overworld() : level;
-        String playerName = player.getGameProfile().name();
+        String playerName = player.getGameProfile().getName();
         var relation = FavorService.relation(record, playerName);
 
         boolean detailed = relation.ordinal() >= MobRelation.DEFAULT.ordinal();
@@ -137,7 +137,7 @@ public final class MisakaPanelSupport {
     }
 
     public static @Nullable SisterInteraction load(ServerPlayer player, UUID entityUuid) {
-        if (player == null || entityUuid == null || !(player.level() instanceof ServerLevel level)) {
+        if (player == null || entityUuid == null || !(player.serverLevel() instanceof ServerLevel level)) {
             return null;
         }
         var sister = findLoadedEntity(level, entityUuid).orElse(null);
@@ -148,7 +148,7 @@ public final class MisakaPanelSupport {
         if (record == null) {
             return null;
         }
-        return new SisterInteraction(player, level, sister, record, player.getGameProfile().name());
+        return new SisterInteraction(player, level, sister, record, player.getGameProfile().getName());
     }
 
     public record SisterInteraction(

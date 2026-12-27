@@ -8,7 +8,7 @@ import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
@@ -23,12 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChunkLeapPacketsCodecTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:overworld"));
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
 
     @Test
     void travelAndCancellationAreScopedToTheCarrierDestination() {
         for (var phase : ChunkLeapPackets.TravelPacket.Phase.values()) {
-            var travel = new ChunkLeapPackets.TravelPacket(Identifier.parse("academy:custom_dimension"), phase);
+            var travel = new ChunkLeapPackets.TravelPacket(ResourceLocation.parse("academy:custom_dimension"), phase);
             var decoded = roundTrip(travel, ChunkLeapPackets.TravelPacket.CODEC);
             assertEquals(travel.destination(), decoded.destination());
             assertEquals(phase, decoded.phase());
@@ -68,7 +68,7 @@ class ChunkLeapPacketsCodecTest {
 
     @Test
     void viewReleasePreservesDimension() {
-        var packet = new ChunkLeapPackets.ViewReleasePacket(Identifier.parse("minecraft:the_nether").toString());
+        var packet = new ChunkLeapPackets.ViewReleasePacket(ResourceLocation.parse("minecraft:the_nether").toString());
         var decoded = roundTrip(packet, ChunkLeapPackets.ViewReleasePacket.CODEC);
         assertEquals(packet.dimensionId(), decoded.dimensionId());
     }
@@ -130,8 +130,8 @@ class ChunkLeapPacketsCodecTest {
 
     @Test
     void structureMarkerAndTeleportPreserveWholeActivationAndDirectionFlag() {
-        var reference = new org.academy.api.common.structure.StructureRef(UUID.randomUUID(), OVERWORLD.identifier(),
-                Identifier.parse("academy:sublevel"), 12);
+        var reference = new org.academy.api.common.structure.StructureRef(UUID.randomUUID(), OVERWORLD.location(),
+                ResourceLocation.parse("academy:sublevel"), 12);
         var target = new org.academy.api.common.ability.program.ProgramStructureReference(reference, UUID.randomUUID());
         var marker = new ChunkLeapPackets.Marker(Integer.MAX_VALUE, ChunkLeapPackets.CAT_OTHER, -1, 30, -40, null, target);
         var markerDecoded = roundTrip(marker, ChunkLeapPackets.Marker.CODEC);

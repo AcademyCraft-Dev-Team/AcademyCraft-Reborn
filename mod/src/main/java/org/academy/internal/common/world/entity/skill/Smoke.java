@@ -50,7 +50,7 @@ public class Smoke extends RenderOnlyEntity {
 
         if (tickCount - initTick >= lifetimeTicks) {
             if (level() instanceof ServerLevel serverLevel) {
-                kill(serverLevel);
+                kill();
             }
         }
     }

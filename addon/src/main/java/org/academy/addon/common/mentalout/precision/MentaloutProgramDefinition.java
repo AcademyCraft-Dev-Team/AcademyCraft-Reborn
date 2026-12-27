@@ -1,7 +1,7 @@
 package org.academy.addon.common.mentalout.precision;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.addon.AddonFactorNodes;
 import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramLimits;
@@ -53,7 +53,7 @@ public final class MentaloutProgramDefinition {
     }
 
     private static ProgramCatalogs.Group group(
-            Identifier id,
+            ResourceLocation id,
             PrecisionGraph.@Nullable NodeKind kind
     ) {
         if (id.equals(PrecisionProgramNodeIds.ON_CAST)) return ProgramCatalogs.Group.FLOW;

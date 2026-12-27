@@ -111,12 +111,12 @@ public final class AirflowJet extends Skill {
 
     private static boolean isFullySubmerged(ServerPlayer player) {
         var eyePos = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
-        var eyeFluid = player.level().getFluidState(eyePos);
+        var eyeFluid = player.serverLevel().getFluidState(eyePos);
         if (eyeFluid.isEmpty()
-                || player.getEyeY() >= eyePos.getY() + eyeFluid.getHeight(player.level(), eyePos)) {
+                || player.getEyeY() >= eyePos.getY() + eyeFluid.getHeight(player.serverLevel(), eyePos)) {
             return false;
         }
-        return !player.level().getFluidState(player.blockPosition()).isEmpty();
+        return !player.serverLevel().getFluidState(player.blockPosition()).isEmpty();
     }
 
     @Override
@@ -156,8 +156,8 @@ public final class AirflowJet extends Skill {
         InputSystem.addMaintainedKeyBinding(
                 Client.KEY_NAME_CAST,
                 configuredBinding,
-                _ -> Client.start(),
-                _ -> Client.stop()
+                unused -> Client.start(),
+                unused -> Client.stop()
         );
     }
 
@@ -294,10 +294,10 @@ public final class AirflowJet extends Skill {
 
                 var releaseTier = tier == AeromanipChargeTier.FULL ? AeromanipChargeTier.HALF : tier;
                 var released = releaseTier == AeromanipChargeTier.INSTANT
-                        ? skill.executeActiveWithResource(player, _ -> INSTANT_CP_COST, _ -> INSTANT_AIR_COST,
-                                (_, _) -> castInstant(player, skill))
-                        : skill.executeActiveWithResource(player, _ -> HALF_CP_COST, _ -> HALF_AIR_COST,
-                                (_, _) -> castHalf(player, skill));
+                        ? skill.executeActiveWithResource(player, unused -> INSTANT_CP_COST, unused -> INSTANT_AIR_COST,
+                                (unused, unused2) -> castInstant(player, skill))
+                        : skill.executeActiveWithResource(player, unused -> HALF_CP_COST, unused -> HALF_AIR_COST,
+                                (unused, unused2) -> castHalf(player, skill));
                 if (released) {
                     releasePose();
                     acknowledgeRelease(releaseTier);
@@ -308,7 +308,7 @@ public final class AirflowJet extends Skill {
             protected void onTierReached(AeromanipChargeTier tier) {
                 (tier == AeromanipChargeTier.FULL ? SkillSounds.AIRFLOW_JET_FULL : SkillSounds.AIRFLOW_JET_HALF).play(player);
                 if (tier != AeromanipChargeTier.HALF) return;
-                AeromanipVfx.ring(player.level(), player.position().add(0.0, 0.15, 0.0), 0.7);
+                AeromanipVfx.ring(player.serverLevel(), player.position().add(0.0, 0.15, 0.0), 0.7);
             }
 
             @Override
@@ -325,8 +325,8 @@ public final class AirflowJet extends Skill {
                     return;
                 }
                 if (propulsionTicks == 0) {
-                    if (!skill.executeActiveWithResource(player, _ -> FULL_CP_COST, _ -> FULL_AIR_COST,
-                            (_, _) -> startFull(player))) {
+                    if (!skill.executeActiveWithResource(player, unused -> FULL_CP_COST, unused -> FULL_AIR_COST,
+                            (unused, unused2) -> startFull(player))) {
                         cancel();
                         return;
                     }
@@ -335,8 +335,8 @@ public final class AirflowJet extends Skill {
                     releasePose();
                     acknowledgeRelease(AeromanipChargeTier.FULL);
                 } else if (propulsionTicks % paymentInterval == 0
-                        && !skill.executeContinuousWithResource(player, _ -> FULL_CP_COST, _ -> FULL_AIR_COST,
-                        (_, _) -> { }, true)) {
+                        && !skill.executeContinuousWithResource(player, unused -> FULL_CP_COST, unused -> FULL_AIR_COST,
+                        (unused, unused2) -> { }, true)) {
                     cancel();
                     return;
                 }
@@ -349,7 +349,7 @@ public final class AirflowJet extends Skill {
                 skill.reportActivity(player, true);
                 SkillSounds.AIRFLOW_JET_THRUST.loop(player);
                 if (propulsionTicks % 6 == 0) {
-                    AeromanipVfx.stream(player.level(),
+                    AeromanipVfx.stream(player.serverLevel(),
                             player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
                             direction.scale(-1.0), 2.8);
                 }
@@ -376,9 +376,9 @@ public final class AirflowJet extends Skill {
         private static void castInstant(ServerPlayer player, AirflowJet skill) {
             var target = rayTarget(player);
             if (target instanceof PaperAirplane airplane && airplane.boost(player, player.getLookAngle())) {
-                player.level().playSound(null, airplane.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
+                player.serverLevel().playSound(null, airplane.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                         SoundSource.PLAYERS, 0.75f, 1.55f);
-                AeromanipVfx.stream(player.level(), airplane.position(),
+                AeromanipVfx.stream(player.serverLevel(), airplane.position(),
                         player.getLookAngle(), 2.0);
                 return;
             }
@@ -386,7 +386,7 @@ public final class AirflowJet extends Skill {
                 var damage = instantDamage(skill.hasProficiencyMilestone(player, 1))
                         * AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
                 var source = SkillDamageSource.of(player, skill);
-                living.hurtServer(player.level(), source, damage);
+                living.hurt(source, damage);
             }
             if (target instanceof LivingEntity || target instanceof BlockStructure) {
                 var force = AeromanipTargeting.forceMultiplier(player, target);
@@ -400,9 +400,9 @@ public final class AirflowJet extends Skill {
             }
             var eye = player.getEyePosition();
             var look = player.getLookAngle().normalize();
-            AeromanipVfx.stream(player.level(), eye.add(look.scale(0.35)), look,
+            AeromanipVfx.stream(player.serverLevel(), eye.add(look.scale(0.35)), look,
                     INSTANT_RANGE * AeromanipConfig.rangeMultiplier(player, SkillNames.AIRFLOW_JET));
-            player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
+            player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                     SoundSource.PLAYERS, 0.65f, 1.25f);
         }
 
@@ -412,11 +412,11 @@ public final class AirflowJet extends Skill {
             if (look.lengthSqr() <= 1.0e-8) return null;
             var end = eye.add(look.normalize().scale(INSTANT_RANGE
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.AIRFLOW_JET)));
-            var blockHit = player.level().clip(new ClipContext(
+            var blockHit = player.serverLevel().clip(new ClipContext(
                     eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             var rayEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
             var entityHit = ProjectileUtil.getEntityHitResult(
-                    player.level(), player, eye, rayEnd,
+                    player.serverLevel(), player, eye, rayEnd,
                     new AABB(eye, rayEnd).inflate(0.8),
                     entity -> entity instanceof PaperAirplane && !entity.isRemoved()
                             || entity instanceof BlockStructure && entity.isAlive()
@@ -437,7 +437,7 @@ public final class AirflowJet extends Skill {
                     halfLaunchSpeed(skill.hasProficiencyMilestone(player, 2)));
             recordMaceMomentum(player);
             player.resetFallDistance();
-            AeromanipVfx.stream(player.level(),
+            AeromanipVfx.stream(player.serverLevel(),
                     player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
                     direction, 4.5);
             SkillSounds.AIRFLOW_JET_JUMP.play(player);
@@ -445,7 +445,7 @@ public final class AirflowJet extends Skill {
 
         private static void startFull(ServerPlayer player) {
             AirMobility.prioritizePropulsion(player, 20);
-            var level = player.level();
+            var level = player.serverLevel();
             var center = player.position().add(0.0, player.getBbHeight() * 0.5, 0.0);
             var range = FULL_RADIUS * AeromanipConfig.rangeMultiplier(player, SkillNames.AIRFLOW_JET);
             var bounds = new AABB(center, center).inflate(range);

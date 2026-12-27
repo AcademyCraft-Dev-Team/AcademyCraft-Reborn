@@ -2,7 +2,7 @@ package org.academy.addon.common.mentalout.gametest;
 
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -33,7 +33,7 @@ import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 final class MindDestructionRegression {
-    private static final Identifier SOURCE = AcademyCraft.academy("test_mind_destruction");
+    private static final ResourceLocation SOURCE = AcademyCraft.academy("test_mind_destruction");
 
     private MindDestructionRegression() {
     }
@@ -103,7 +103,7 @@ final class MindDestructionRegression {
 
         MentalControlApi.restoreMentalProtection(immune);
         immune.setHealth(5);
-        immune.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 4));
+        immune.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4));
         try {
             effect = start(controller, immune, false);
             pulse(server, effect);
@@ -111,7 +111,7 @@ final class MindDestructionRegression {
             helper.assertTrue(!MentalImmunity.isSuppressed(immune) && effects().containsValue(effect),
                     "Cancelled damage must neither strip nor terminate the cast");
         } finally {
-            immune.removeEffect(MobEffects.RESISTANCE);
+            immune.removeEffect(MobEffects.DAMAGE_RESISTANCE);
             MindDestruction.releaseTarget(immune.getUUID());
         }
 
@@ -188,7 +188,7 @@ final class MindDestructionRegression {
             input(player, tick, MentalResistanceManager.INPUT_MASK);
         }
         helper.assertTrue(MentalResistanceManager.isManuallyResistant(player), "Manual resistance setup must break free");
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         COMBAT.trySetPvpEnabled(controller, true);
         COMBAT.trySetPvpEnabled(player, true);
@@ -209,7 +209,7 @@ final class MindDestructionRegression {
         var preview = COMBAT.protectDeath(target, 1, () -> COMBAT.previewHealth(target, 10, 0));
         helper.assertTrue(preview.value() == 1 && !preview.preventedDeath(), "Preview must not commit protection");
         var rejected = COMBAT.protectDeath(target, 1, () ->
-                COMBAT.commitHealth(target, 10, 0, _ -> false));
+                COMBAT.commitHealth(target, 10, 0, unused -> false));
         helper.assertTrue(!rejected.preventedDeath(), "A rejected health submission must not report a prevented death");
         var nested = COMBAT.protectDeath(target, 1, () -> COMBAT.protectDeath(target, 2, () -> {
             target.setHealth(0);

@@ -1,11 +1,14 @@
 package org.academy.internal.common.world.entity.skill;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -14,8 +17,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureLifecycle;
@@ -137,7 +138,7 @@ public final class HighSpeedJetNozzle extends Entity {
         entityData.set(OWNER_UUID, ownerUuid == null ? "" : ownerUuid.toString());
         entityData.set(SUPPORT_ENTITY_ID, -1);
         entityData.set(FACE, face.get3DDataValue());
-        setDirection(Vec3.atLowerCornerOf(face.getUnitVec3i()));
+        setDirection(Vec3.atLowerCornerOf(face.getNormal()));
         snapToSurface();
     }
 
@@ -257,7 +258,7 @@ public final class HighSpeedJetNozzle extends Entity {
             if (++missingSupportTicks > 100) discard();
             return;
         }
-        if (projection == null && owner != null && (owner.level() != serverLevel
+        if (projection == null && owner != null && (owner.serverLevel() != serverLevel
                 || HighSpeedJet.isOutsideNozzleRetentionRange(owner.position(), position()))) {
             discard();
             return;
@@ -310,7 +311,7 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     public boolean jetIntersects(AABB bounds, ServerPlayer owner) {
-        if (bounds == null || owner == null || owner.level() != level() && !projectedFor(owner)) return false;
+        if (bounds == null || owner == null || owner.serverLevel() != level() && !projectedFor(owner)) return false;
         var direction = direction();
         var rangeScale = AeromanipConfig.rangeMultiplier(owner, SkillNames.HIGH_SPEED_JET);
         var origin = position().add(direction.scale(0.18));
@@ -363,7 +364,7 @@ public final class HighSpeedJetNozzle extends Entity {
             var pose = structurePose();
             if (pose == null) return;
             var direction = pose.localToWorldDirection(
-                    Vec3.atLowerCornerOf(structureSupportFace.getUnitVec3i()));
+                    Vec3.atLowerCornerOf(structureSupportFace.getNormal()));
             if (!Double.isFinite(direction.x) || direction.lengthSqr() <= 1.0e-8) {
                 direction = new Vec3(0.0, 1.0, 0.0);
             }
@@ -442,7 +443,7 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
         if (source.getEntity() instanceof ServerPlayer player && isOwnedBy(player)) {
             discard();
             return true;
@@ -456,7 +457,8 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
         input.getString("academy_owner").ifPresent(value -> ownerUuid = parseUuid(value));
         supportPos = new BlockPos(
                 input.getIntOr("academy_support_x", 0),
@@ -493,7 +495,8 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
         if (ownerUuid != null) output.putString("academy_owner", ownerUuid.toString());
         output.putInt("academy_support_x", supportPos.getX());
         output.putInt("academy_support_y", supportPos.getY());
@@ -521,15 +524,15 @@ public final class HighSpeedJetNozzle extends Entity {
         output.putFloat("academy_direction_pitch", getXRot());
     }
 
-    private static @Nullable StructureRef readStructureSupport(ValueInput input) {
+    private static @Nullable StructureRef readStructureSupport(TagReader input) {
         var id = input.getString("academy_structure_support_id")
                 .map(HighSpeedJetNozzle::parseUuid)
                 .orElse(null);
         if (id == null) return null;
         var dimension = input.getString("academy_structure_support_dimension")
-                .map(Identifier::tryParse).orElse(null);
+                .map(ResourceLocation::tryParse).orElse(null);
         var backend = input.getString("academy_structure_support_backend")
-                .map(Identifier::tryParse).orElse(null);
+                .map(ResourceLocation::tryParse).orElse(null);
         if (dimension == null || backend == null) return null;
         var generation = input.getLongOr("academy_structure_support_generation", 0L);
         return generation < 0 ? null : new StructureRef(id, dimension, backend, generation);

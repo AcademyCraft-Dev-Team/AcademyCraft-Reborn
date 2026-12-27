@@ -35,7 +35,7 @@ public record FavorContext(
                 Kind.ATTACKED_BY_PLAYER,
                 record,
                 sister.getMisakaUuid(),
-                attacker.getGameProfile().name(),
+                attacker.getGameProfile().getName(),
                 attacker,
                 sister,
                 source,
@@ -45,7 +45,7 @@ public record FavorContext(
     }
 
     public static FavorContext killedSister(MisakaSisterEntity sister, MisakaSisterRecord record, @Nullable LivingEntity killer) {
-        var name = killer instanceof Player player ? player.getGameProfile().name() : "";
+        var name = killer instanceof Player player ? player.getGameProfile().getName() : "";
         return new FavorContext(
                 Kind.KILLED_BY_PLAYER,
                 record,
@@ -64,7 +64,7 @@ public record FavorContext(
                 Kind.FEED_FAVORITE_FOOD,
                 record,
                 misakaUuid,
-                feeder.getGameProfile().name(),
+                feeder.getGameProfile().getName(),
                 feeder,
                 null,
                 null,
@@ -78,7 +78,7 @@ public record FavorContext(
                 Kind.ANNIVERSARY_CAKE,
                 record,
                 misakaUuid,
-                feeder.getGameProfile().name(),
+                feeder.getGameProfile().getName(),
                 feeder,
                 null,
                 null,
@@ -92,7 +92,7 @@ public record FavorContext(
                 Kind.HOT_SPRING,
                 record,
                 misakaUuid,
-                player.getGameProfile().name(),
+                player.getGameProfile().getName(),
                 player,
                 null,
                 null,

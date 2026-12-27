@@ -25,5 +25,5 @@ final class DamageShapeView implements BlockGetter {
     public @Nullable BlockEntity getBlockEntity(BlockPos position) { return chunk(position).getBlockEntities().get(position); }
     public FluidState getFluidState(BlockPos position) { return getBlockState(position).getFluidState(); }
     public int getHeight() { return level.getHeight(); }
-    public int getMinY() { return level.getMinY(); }
+    public int getMinBuildHeight() { return level.getMinBuildHeight(); }
 }

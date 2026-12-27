@@ -1,9 +1,11 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import com.geckolib.animatable.GeoBlockEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.util.GeckoLibUtil;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -26,8 +28,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.common.wireless.WirelessUser;
@@ -211,7 +211,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         var current = HyperNetworkRelaySatelliteItem.targetDimension(updated);
         var keys = new ArrayList<>(serverLevel.getServer().levelKeys());
         keys.removeIf(Level.OVERWORLD::equals);
-        keys.sort(Comparator.comparing(key -> key.identifier().toString()));
+        keys.sort(Comparator.comparing(key -> key.location().toString()));
         if (keys.isEmpty()) {
             return;
         }
@@ -508,9 +508,10 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, items, registries);
         output.putInt("energy_stored", energyStored);
         output.putInt("water_mb", waterMb);
         output.putInt("coolant_drain_ticks", coolantDrainTicksRemaining);
@@ -530,10 +531,11 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         energyStored = input.getIntOr("energy_stored", 0);
         waterMb = Math.clamp(input.getIntOr("water_mb", 0), 0, WATER_CAPACITY_MB);
         coolantDrainTicksRemaining = Math.max(0, input.getIntOr("coolant_drain_ticks", 0));

@@ -13,60 +13,55 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TemporalInputTransformerTest {
-    private static final String INPUT = "net/minecraft/client/player/ClientInput";
+    private static final String INPUT = "net/minecraft/client/player/Input";
     private static final String CAMERA = "net/minecraft/client/Camera";
-    private static final String KEYS = "net/minecraft/world/entity/player/Input";
-    private static final String VECTOR = "net/minecraft/world/phys/Vec2";
-    private static final String KEY_EVENT = "net/minecraft/client/input/KeyEvent";
-    private static final String BUTTON = "net/minecraft/client/input/MouseButtonInfo";
     private static final String HOOKS = Type.getInternalName(Hooks.class);
 
     @BeforeEach void reset() { Hooks.block = false; Hooks.opened = 0; Hooks.closed = 0; Hooks.body = 0; }
 
     @Test void fieldWritesKeepTheReceiverAndUseTheGuardedValue() throws Exception {
         var node = owner("fixture/ForeignWriter");
-        write(node, "input", INPUT, "keyPresses", "L" + KEYS + ";");
-        write(node, "vector", INPUT, "moveVector", "L" + VECTOR + ";");
+        write(node, "input", INPUT, "jumping", "Z");
+        write(node, "vector", INPUT, "forwardImpulse", "F");
         write(node, "detached", CAMERA, "detached", "Z");
         assertEquals(3, TemporalInputTransformer.apply(node));
         assertEquals(0, TemporalInputTransformer.apply(node), "reprocessing must not stack guards");
         var type = define(node);
         var input = new InputBox();
         var camera = new CameraBox();
-        Object first = new Object(), second = new Object();
-        type.getMethod("input", InputBox.class, Object.class).invoke(null, input, first);
-        type.getMethod("vector", InputBox.class, Object.class).invoke(null, input, second);
+        type.getMethod("input", InputBox.class, boolean.class).invoke(null, input, true);
+        type.getMethod("vector", InputBox.class, float.class).invoke(null, input, 0.75f);
         type.getMethod("detached", CameraBox.class, boolean.class).invoke(null, camera, true);
-        assertSame(first, input.keyPresses);
-        assertSame(second, input.moveVector);
+        assertTrue(input.jumping);
+        assertEquals(0.75f, input.forwardImpulse);
         assertTrue(camera.detached);
         Hooks.block = true;
-        type.getMethod("input", InputBox.class, Object.class).invoke(null, input, second);
-        type.getMethod("vector", InputBox.class, Object.class).invoke(null, input, first);
+        type.getMethod("input", InputBox.class, boolean.class).invoke(null, input, false);
+        type.getMethod("vector", InputBox.class, float.class).invoke(null, input, -1f);
         type.getMethod("detached", CameraBox.class, boolean.class).invoke(null, camera, false);
-        assertSame(first, input.keyPresses);
-        assertSame(second, input.moveVector);
+        assertTrue(input.jumping);
+        assertEquals(0.75f, input.forwardImpulse);
         assertTrue(camera.detached);
     }
 
     @Test void keyboardScopeClosesOnEveryReturnAndPropagatesTheOriginalFailure() throws Exception {
-        verifyRaw("net/minecraft/client/KeyboardHandler", "keyPress", "(JIL" + KEY_EVENT + ";)V", 3, true);
+        verifyRaw("net/minecraft/client/KeyboardHandler", "keyPress", "(JIIII)V", 5, true);
     }
 
     @Test void mouseScopeClosesOnEveryReturnAndPropagatesTheOriginalFailure() throws Exception {
-        verifyRaw("net/minecraft/client/MouseHandler", "onButton", "(JL" + BUTTON + ";I)V", 4, false);
+        verifyRaw("net/minecraft/client/MouseHandler", "onPress", "(JIII)V", 4, false);
     }
 
     @Test void mouseScopeKeepsExistingHandlersAheadOfItsCatchAll() {
         var node = owner("net/minecraft/client/MouseHandler");
-        var method = new MethodNode(Opcodes.ACC_PUBLIC, "onButton", "(JL" + BUTTON + ";I)V", null, null);
+        var method = new MethodNode(Opcodes.ACC_PUBLIC, "onPress", "(JIII)V", null, null);
         var start = new LabelNode();
         var end = new LabelNode();
         method.instructions.add(start);
         method.instructions.add(new InsnNode(Opcodes.RETURN));
         method.instructions.add(end);
         method.instructions.add(new InsnNode(Opcodes.ATHROW));
-        method.maxLocals = 5;
+        method.maxLocals = 6;
         var original = new TryCatchBlockNode(start, end, end, "java/lang/RuntimeException");
         method.tryCatchBlocks.add(original);
         node.methods.add(method);
@@ -79,20 +74,37 @@ public class TemporalInputTransformerTest {
 
     @Test void gameClassesHaveAllProtectedRenderBoundaries() throws Exception {
         for (var name : java.util.List.of(CAMERA, "net/minecraft/client/renderer/entity/EntityRenderDispatcher",
-                "net/minecraft/client/renderer/extract/LevelExtractor")) {
+                "net/minecraft/client/renderer/GameRenderer", "net/minecraft/client/renderer/LevelRenderer")) {
             var baseline = new ClassNode();
             try (var stream = getClass().getResourceAsStream("/" + name + ".class")) {
                 assertNotNull(stream);
                 new ClassReader(stream).accept(baseline, 0);
             }
+            assertTrue(CameraIntegrity.targets(name));
             var woven = new ClassNode();
             baseline.accept(woven);
-            for (var source : java.util.List.of("MixinCamera", "MixinEntityRenderDispatcher")) {
-                try (var stream = getClass().getResourceAsStream("/org/academy/mixin/client/" + source + ".class")) {
+            if (name.equals(CAMERA)) {
+                try (var stream = getClass().getResourceAsStream("/org/academy/mixin/client/MixinCamera.class")) {
                     assertNotNull(stream);
                     var mixin = new ClassNode();
                     new ClassReader(stream).accept(mixin, 0);
                     woven.methods.addAll(mixin.methods.stream().filter(method -> method.name.startsWith("academy$")).toList());
+                }
+            } else {
+                var target = switch (name) {
+                    case "net/minecraft/client/renderer/GameRenderer" -> CAMERA + ".setup";
+                    case "net/minecraft/client/renderer/LevelRenderer" -> "net/minecraft/client/renderer/entity/EntityRenderDispatcher.render";
+                    default -> "net/minecraft/client/renderer/entity/EntityRenderer.render";
+                };
+                for (var method : baseline.methods) for (var instruction : method.instructions) {
+                    if (!(instruction instanceof MethodInsnNode call) || !target.equals(call.owner + "." + call.name)) continue;
+                    var descriptor = "(L" + call.owner + ";" + call.desc.substring(1);
+                    var redirect = new MethodNode(Opcodes.ACC_PRIVATE, "redirect$render", descriptor, null, null);
+                    var injector = redirect.visitAnnotation(MixinInjectorMetadata.REDIRECT, false);
+                    var at = injector.visitAnnotation("at", "Lorg/spongepowered/asm/mixin/injection/At;");
+                    at.visit("target", "L" + call.owner + ";" + call.name + call.desc);
+                    redirect.instructions.add(new InsnNode(Opcodes.RETURN));
+                    woven.methods.add(redirect);
                 }
             }
             assertTrue(CameraIntegrity.install(baseline, woven) > 0, name);
@@ -101,7 +113,6 @@ public class TemporalInputTransformerTest {
                 if (!method.name.startsWith("academy$baseline$")) continue;
                 for (var node : method.instructions) {
                     if (!(node instanceof MethodInsnNode call) || !call.owner.equals(name)) continue;
-                    assertNotEquals("alignWithEntity", call.name);
                     assertTrue(woven.methods.stream().anyMatch(candidate -> candidate.name.equals(call.name)
                             && candidate.desc.equals(call.desc)), call.name + call.desc);
                 }
@@ -109,17 +120,17 @@ public class TemporalInputTransformerTest {
         }
     }
 
-    @Test void cameraUpdateRedirectUsesOriginalReceiverOnlyDuringProtection() {
+    @Test void cameraSetupRedirectUsesOriginalReceiverOnlyDuringProtection() {
         var renderer = "net/minecraft/client/renderer/GameRenderer";
         var baseline = owner(renderer);
-        var update = new MethodNode(Opcodes.ACC_PUBLIC, "update", "(F)V", null, null);
-        update.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, CAMERA, "update", "(F)V", false));
+        var update = new MethodNode(Opcodes.ACC_PUBLIC, "setup", "(F)V", null, null);
+        update.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, CAMERA, "setup", "(F)V", false));
         baseline.methods.add(update);
         var woven = owner(renderer);
         var redirect = new MethodNode(Opcodes.ACC_PRIVATE, "redirect$camera", "(L" + CAMERA + ";FF)V", null, null);
         var injector = redirect.visitAnnotation(MixinInjectorMetadata.REDIRECT, false);
         var at = injector.visitAnnotation("at", "Lorg/spongepowered/asm/mixin/injection/At;");
-        at.visit("target", "L" + CAMERA + ";update(F)V");
+        at.visit("target", "L" + CAMERA + ";setup(F)V");
         redirect.instructions.add(new InsnNode(Opcodes.RETURN));
         woven.methods.add(redirect);
         assertEquals(1, CameraIntegrity.install(baseline, woven));
@@ -129,21 +140,18 @@ public class TemporalInputTransformerTest {
         assertEquals("protectsCamera", ((MethodInsnNode) code.get(1)).name);
         assertEquals(1, ((VarInsnNode) code.get(3)).var);
         assertEquals(2, ((VarInsnNode) code.get(4)).var);
-        assertEquals("update", ((MethodInsnNode) code.get(5)).name);
+        assertEquals("setup", ((MethodInsnNode) code.get(5)).name);
         assertSame(code.getLast(), ((JumpInsnNode) code.get(2)).label.getNext());
     }
 
     @Test void cameraBaselineSurvivesReplacementAndStillRejectsForeignWrites() throws Exception {
         var pristine = owner(CAMERA);
-        var update = new MethodNode(Opcodes.ACC_PUBLIC, "update", "(F)V", null, null);
-        update.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        update.instructions.add(new VarInsnNode(Opcodes.FLOAD, 1));
-        update.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, CAMERA, "alignWithEntity", "(F)V", false));
+        var update = new MethodNode(Opcodes.ACC_PUBLIC, "setup", "(F)V", null, null);
         update.instructions.add(new InsnNode(Opcodes.RETURN));
         pristine.methods.add(update);
         var woven = owner(CAMERA);
         woven.fields.add(new FieldNode(Opcodes.ACC_PUBLIC, "xRot", "F", null, null));
-        var cancelled = new MethodNode(Opcodes.ACC_PUBLIC, "update", "(F)V", null, null);
+        var cancelled = new MethodNode(Opcodes.ACC_PUBLIC, "setup", "(F)V", null, null);
         cancelled.instructions.add(new InsnNode(Opcodes.RETURN));
         woven.methods.add(cancelled);
         var trusted = new MethodNode(Opcodes.ACC_PRIVATE, "academy$alignProtected", "(F)V", null, null);
@@ -164,7 +172,7 @@ public class TemporalInputTransformerTest {
         var type = define(woven);
         Object camera = type.getConstructor().newInstance();
         var rotate = type.getMethod("redirect$foreign", float.class);
-        var render = type.getMethod("update", float.class);
+        var render = type.getMethod("setup", float.class);
         var pitch = type.getField("xRot");
         rotate.invoke(camera, 1F);
         render.invoke(camera, 5F);
@@ -224,17 +232,17 @@ public class TemporalInputTransformerTest {
         method.instructions.add(new VarInsnNode(Opcodes.ILOAD, actionLocal));
         method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOKS, "body", "(I)V", false));
         method.instructions.add(new InsnNode(Opcodes.RETURN));
-        method.maxLocals = 5;
+        method.maxLocals = keyboard ? 7 : 6;
         node.methods.add(method);
         assertEquals(1, TemporalInputTransformer.apply(node));
         assertEquals(0, TemporalInputTransformer.apply(node));
         assertEquals(1, method.tryCatchBlocks.size());
         var type = define(node);
         Object sample = type.getConstructor().newInstance();
-        var call = keyboard ? type.getMethod(methodName, long.class, int.class, Object.class)
-                : type.getMethod(methodName, long.class, Object.class, int.class);
+        var call = keyboard ? type.getMethod(methodName, long.class, int.class, int.class, int.class, int.class)
+                : type.getMethod(methodName, long.class, int.class, int.class, int.class);
         for (int action : new int[]{0, 1, -1}) {
-            Object[] args = keyboard ? new Object[]{9L, action, new Object()} : new Object[]{9L, new Object(), action};
+            Object[] args = keyboard ? new Object[]{9L, 32, 12, action, 0} : new Object[]{9L, 1, action, 0};
             if (action < 0) assertSame(Hooks.FAILURE,
                     assertThrows(InvocationTargetException.class, () -> call.invoke(sample, args)).getCause());
             else call.invoke(sample, args);
@@ -243,8 +251,8 @@ public class TemporalInputTransformerTest {
         assertEquals(3, Hooks.closed);
         assertEquals(2, Hooks.body);
         Hooks.block = true;
-        if (keyboard) call.invoke(sample, 9L, 1, new Object());
-        else call.invoke(sample, 9L, new Object(), 1);
+        if (keyboard) call.invoke(sample, 9L, 32, 12, 1, 0);
+        else call.invoke(sample, 9L, 1, 1, 0);
         assertEquals(4, Hooks.opened);
         assertEquals(4, Hooks.closed);
         assertEquals(2, Hooks.body, "UI consumption must skip the underlying input handler");
@@ -263,7 +271,7 @@ public class TemporalInputTransformerTest {
 
     private static ClassNode owner(String name) {
         var node = new ClassNode();
-        node.version = Opcodes.V25;
+        node.version = Opcodes.V21;
         node.access = Opcodes.ACC_PUBLIC;
         node.name = name;
         node.superName = "java/lang/Object";
@@ -280,8 +288,7 @@ public class TemporalInputTransformerTest {
         String generated = "fixture/GeneratedInputTest";
         Map<String, String> names = Map.of(INPUT, Type.getInternalName(InputBox.class),
                 CAMERA, node.name.equals(CAMERA) ? generated : Type.getInternalName(CameraBox.class),
-                KEYS, "java/lang/Object", VECTOR, "java/lang/Object", KEY_EVENT, "java/lang/Object",
-                BUTTON, "java/lang/Object", TemporalInputTransformer.RUNTIME, HOOKS,
+                TemporalInputTransformer.RUNTIME, HOOKS,
                 TemporalInputTransformer.RUNTIME + "$InputBoundaryScope", Type.getInternalName(Scope.class),
                 TemporalInputTransformer.ATTACK_INPUT, HOOKS);
         for (var method : node.methods) for (var instruction : method.instructions)
@@ -301,7 +308,7 @@ public class TemporalInputTransformerTest {
         }.define();
     }
 
-    public static final class InputBox { public Object keyPresses; public Object moveVector; }
+    public static final class InputBox { public boolean jumping; public float forwardImpulse; }
     public static final class CameraBox { public boolean detached; }
     public static final class Scope {
         public boolean consumed() { return Hooks.block; }
@@ -312,10 +319,10 @@ public class TemporalInputTransformerTest {
         static boolean block;
         static int opened, closed, body;
         static final RuntimeException FAILURE = new IllegalArgumentException("original failure");
-        public static Scope beginKeyboardInput(long handle, int action, Object event) { opened++; return new Scope(); }
-        public static Scope beginMouseInput(long handle, Object event, int action) { opened++; return new Scope(); }
-        public static Object guardInputWrite(InputBox input, Object value) { return block ? input.keyPresses : value; }
-        public static Object guardMoveVectorWrite(InputBox input, Object value) { return block ? input.moveVector : value; }
+        public static Scope beginKeyboardInput(long handle, int key, int scancode, int action, int modifiers) { opened++; return new Scope(); }
+        public static Scope beginMouseInput(long handle, int button, int action, int modifiers) { opened++; return new Scope(); }
+        public static boolean guardInputWrite(InputBox input, boolean current, boolean value) { return block ? current : value; }
+        public static float guardInputWrite(InputBox input, float current, float value) { return block ? current : value; }
         public static boolean guardCameraDetached(CameraBox camera, boolean value) { return block ? camera.detached : value; }
         public static boolean shouldBlockCameraMutation(Object camera) { return block; }
         public static boolean protectsCamera(Object camera) { return block; }

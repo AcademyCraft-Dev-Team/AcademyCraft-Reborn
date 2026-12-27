@@ -70,19 +70,19 @@ class VectorHealthFieldIndexTest {
     }
 
     @Test
-    void excludesOnlyTheVanillaClientLoadTimeoutFromDeathDependencies() {
-        var listener = "net/minecraft/server/network/ServerGamePacketListenerImpl";
-        var timer = "clientLoadedTimeoutTimer";
+    void excludesOnlyTheVanillaSpawnImmunityFromDeathDependencies() {
+        var player = "net/minecraft/server/level/ServerPlayer";
+        var timer = "spawnInvulnerableTime";
         var pool = "auxiliaryPool";
         var living = Type.getInternalName(LivingEntity.class);
-        var listenerClass = new ClassWriter(0);
-        listenerClass.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, listener, null, "java/lang/Object", null);
-        listenerClass.visitField(Opcodes.ACC_PRIVATE, timer, "I", null, null).visitEnd();
-        listenerClass.visitField(Opcodes.ACC_PRIVATE, pool, "I", null, null).visitEnd();
-        var ready = listenerClass.visitMethod(Opcodes.ACC_PUBLIC, "hasClientLoaded", "()Z", null, null);
+        var playerClass = new ClassWriter(0);
+        playerClass.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, player, null, "java/lang/Object", null);
+        playerClass.visitField(Opcodes.ACC_PRIVATE, timer, "I", null, null).visitEnd();
+        playerClass.visitField(Opcodes.ACC_PRIVATE, pool, "I", null, null).visitEnd();
+        var ready = playerClass.visitMethod(Opcodes.ACC_PUBLIC, "spawnImmunityExpired", "()Z", null, null);
         var pending = new Label();
         ready.visitVarInsn(Opcodes.ALOAD, 0);
-        ready.visitFieldInsn(Opcodes.GETFIELD, listener, timer, "I");
+        ready.visitFieldInsn(Opcodes.GETFIELD, player, timer, "I");
         ready.visitJumpInsn(Opcodes.IFNE, pending);
         ready.visitInsn(Opcodes.ICONST_1);
         ready.visitInsn(Opcodes.IRETURN);
@@ -91,13 +91,13 @@ class VectorHealthFieldIndexTest {
         ready.visitInsn(Opcodes.IRETURN);
         ready.visitMaxs(1, 1);
         ready.visitEnd();
-        var check = listenerClass.visitMethod(Opcodes.ACC_PUBLIC, "apply", "(L" + living + ";)V", null, null);
+        var check = playerClass.visitMethod(Opcodes.ACC_PUBLIC, "apply", "(L" + living + ";)V", null, null);
         var done = new Label();
         check.visitVarInsn(Opcodes.ALOAD, 0);
-        check.visitMethodInsn(Opcodes.INVOKEVIRTUAL, listener, "hasClientLoaded", "()Z", false);
+        check.visitMethodInsn(Opcodes.INVOKEVIRTUAL, player, "spawnImmunityExpired", "()Z", false);
         check.visitJumpInsn(Opcodes.IFEQ, done);
         check.visitVarInsn(Opcodes.ALOAD, 0);
-        check.visitFieldInsn(Opcodes.GETFIELD, listener, pool, "I");
+        check.visitFieldInsn(Opcodes.GETFIELD, player, pool, "I");
         check.visitJumpInsn(Opcodes.IFGT, done);
         check.visitVarInsn(Opcodes.ALOAD, 1);
         check.visitInsn(Opcodes.ACONST_NULL);
@@ -106,13 +106,13 @@ class VectorHealthFieldIndexTest {
         check.visitInsn(Opcodes.RETURN);
         check.visitMaxs(2, 2);
         check.visitEnd();
-        listenerClass.visitEnd();
+        playerClass.visitEnd();
 
         var index = new VectorHealthFieldIndex();
-        index.inspect(listenerClass.toByteArray());
+        index.inspect(playerClass.toByteArray());
         index.finish();
-        assertFalse(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, listener, timer, "I")));
-        assertTrue(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, listener, pool, "I")));
+        assertFalse(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, player, timer, "I")));
+        assertTrue(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, player, pool, "I")));
     }
 
     @Test
@@ -169,7 +169,7 @@ class VectorHealthFieldIndexTest {
     @Test
     void discoversNativeAliveOverridesBeforeAnyDeathCallOrWriteExists() {
         var bytes = new org.objectweb.asm.ClassWriter(0);
-        bytes.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, "fixture/NativeCounter", null,
+        bytes.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "fixture/NativeCounter", null,
                 "net/minecraft/world/entity/LivingEntity", null);
         bytes.visitField(Opcodes.ACC_PUBLIC, "state", "I", null, null).visitEnd();
         var alive = bytes.visitMethod(Opcodes.ACC_PUBLIC, "isAlive", "()Z", null, null);
@@ -225,7 +225,7 @@ class VectorHealthFieldIndexTest {
 
     private static byte[] emptyClass(Class<?> original) {
         var writer = new ClassWriter(0);
-        writer.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, Type.getInternalName(original), null, "java/lang/Object", null);
+        writer.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, Type.getInternalName(original), null, "java/lang/Object", null);
         writer.visitEnd();
         return writer.toByteArray();
     }

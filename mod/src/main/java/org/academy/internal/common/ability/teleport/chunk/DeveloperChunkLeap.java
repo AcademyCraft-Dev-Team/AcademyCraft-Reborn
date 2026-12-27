@@ -29,7 +29,7 @@ final class DeveloperChunkLeap {
     private DeveloperChunkLeap() {}
 
     static void place(ServerPlayer player, BlockPos pos) {
-        var level = player.level();
+        var level = player.serverLevel();
         var block = org.academy.internal.common.world.level.block.Blocks.ABILITY_DEVELOPER.get();
         var state = block.defaultBlockState().setValue(MultiBlock.TYPE, MultiBlock.MultiBlockType.MAIN)
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
@@ -59,14 +59,14 @@ final class DeveloperChunkLeap {
 
     static void verify(GameTestHelper helper, ServerPlayer player, BlockPos source, BlockPos dest,
                        Supplier<List<OpenScreenPacket>> screens) {
-        var level = player.level();
+        var level = player.serverLevel();
         var block = org.academy.internal.common.world.level.block.Blocks.ABILITY_DEVELOPER.get();
         var parts = new ArrayList<>(MultiBlock.getRotatedSubjectBlocks(dest, Direction.NORTH, block.getSubBlocks()));
         parts.add(dest);
         var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(dest);
         helper.assertTrue(main != null && main.isMain() && dest.equals(main.mainPos) && main.getEnergyStored() == 123,
                 "Developer main or stored energy did not move");
-        player.snapTo(dest.getX() + 1.5, dest.getY(), dest.getZ() + 1.5, 0, 0);
+        player.moveTo(dest.getX() + 1.5, dest.getY(), dest.getZ() + 1.5, 0, 0);
         for (var pos : parts) {
             helper.assertTrue(level.isEmptyBlock(pos.subtract(dest).offset(source)), "Source part remained at " + pos);
             helper.assertTrue(block.getMainBlockEntity(level, pos) == main, "Stale main at " + pos);

@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "C": "academy:imag_phase_circuit",
-    "L": "minecraft:leather",
-    "P": "academy:imag_phase_polymer",
-    "S": "minecraft:string"
+    "C": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "P": {
+      "item": "academy:imag_phase_polymer"
+    },
+    "S": {
+      "item": "minecraft:string"
+    }
   },
   "pattern": [
     "SPS",

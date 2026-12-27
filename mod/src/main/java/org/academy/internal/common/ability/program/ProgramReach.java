@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Predicate;
 
-public record ProgramReach(ServerPlayer player, Identifier category, Use use) implements ProgramRuntime.Reach {
-    public static ProgramReach query(ServerPlayer player, Identifier category) {
+public record ProgramReach(ServerPlayer player, ResourceLocation category, Use use) implements ProgramRuntime.Reach {
+    public static ProgramReach query(ServerPlayer player, ResourceLocation category) {
         return new ProgramReach(player, category, Use.QUERY);
     }
 
@@ -30,7 +30,7 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) im
         return query(player, AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(player.getUUID()).getKey());
     }
 
-    public static ProgramReach action(ServerPlayer player, Identifier category) {
+    public static ProgramReach action(ServerPlayer player, ResourceLocation category) {
         return new ProgramReach(player, category, Use.ACTION);
     }
 
@@ -56,7 +56,7 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) im
 
     public boolean permitsPoint(ServerLevel level, Vec3 point) {
         if (!Double.isFinite(point.lengthSqr())) return false;
-        if (level == player.level() && resolve().contains(point)) return true;
+        if (level == player.serverLevel() && resolve().contains(point)) return true;
         var pos = BlockPos.containing(point);
         return ProgramSpacePolicy.canProject(player)
                 && ProgramProjection.loaded(level, pos) != null
@@ -64,11 +64,11 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) im
     }
 
     public boolean permitsPoint(Vec3 point) {
-        return permitsPoint(player.level(), point);
+        return permitsPoint(player.serverLevel(), point);
     }
 
     public boolean permitsArea(ServerLevel level, AABB bounds) {
-        if (level == player.level() && resolve().intersects(bounds)) return true;
+        if (level == player.serverLevel() && resolve().intersects(bounds)) return true;
         var center = BlockPos.containing(bounds.getCenter());
         return ProgramSpacePolicy.canProject(player)
                 && ProgramProjection.loadedArea(level, bounds)
@@ -123,7 +123,7 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) im
             return spheres.stream().flatMap(sphere -> {
                 var center = sphere.center();
                 var distance = Math.min(sphere.radius(), radius);
-                return player.level().getEntitiesOfClass(type, new AABB(center, center).inflate(distance),
+                return player.serverLevel().getEntitiesOfClass(type, new AABB(center, center).inflate(distance),
                         entity -> entity != player && entity.position().distanceToSqr(center) <= distance * distance
                                 && filter.test(entity)).stream();
             }).distinct().toList();

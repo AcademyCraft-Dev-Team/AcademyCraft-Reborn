@@ -132,7 +132,7 @@ public final class QuickLocationTeleport extends Skill {
                     skill.hasProficiencyMilestone(player, 2) ? PICK_REACH * 1.5 : PICK_REACH);
             var picked = pickEntity(player, reach);
             var eye = player.getEyePosition();
-            var structure = StructureQueries.raycast(player.level(), eye, eye.add(player.getLookAngle().scale(reach))).orElse(null);
+            var structure = StructureQueries.raycast(player.serverLevel(), eye, eye.add(player.getLookAngle().scale(reach))).orElse(null);
             if (structure != null && (picked == null || eye.distanceToSqr(structure.worldPoint())
                     <= eye.distanceToSqr(picked.getBoundingBox().getCenter()))) {
                 teleportStructure(player, structure, level,
@@ -178,7 +178,7 @@ public final class QuickLocationTeleport extends Skill {
             var eye = player.getEyePosition();
             var look = player.getLookAngle().normalize();
             var selected = ViewTargetScanner.findFirst(
-                    player.level(),
+                    player.serverLevel(),
                     player,
                     Entity.class,
                     eye,
@@ -197,18 +197,18 @@ public final class QuickLocationTeleport extends Skill {
 
         public static boolean teleportStructure(ServerPlayer player, StructureHit target, ServerLevel destinationLevel,
                                                 Vec3 destination, boolean alignDirection) {
-            if (destinationLevel != player.level()) return false;
+            if (destinationLevel != player.serverLevel()) return false;
             var skill = Skills.QUICK_LOCATION_TELEPORT.get();
             var reach = skill.scaledRange(player,
                     skill.hasProficiencyMilestone(player, 2) ? PICK_REACH * 1.5 : PICK_REACH);
-            var proximity = StructureQueries.proximity(player.level(), target.block().structure(), player.getEyePosition()).orElse(null);
+            var proximity = StructureQueries.proximity(player.serverLevel(), target.block().structure(), player.getEyePosition()).orElse(null);
             if (proximity == null || !proximity.runtimeId().equals(target.runtimeId()) || proximity.distance() > reach) return false;
             var request = new StructureTeleports.Request(target.block().structure(), target.runtimeId(), destination,
                     alignDirection ? TeleportStructures.facing(player.getYRot(), player.getXRot()) : null);
-            if (StructureTeleports.check(player.level(), player, request) != StructureTeleports.Result.READY) return false;
+            if (StructureTeleports.check(player.serverLevel(), player, request) != StructureTeleports.Result.READY) return false;
             var moved = new boolean[1];
             skill.executeActive(player, (ctx, actualCost) -> moved[0] =
-                    StructureTeleports.teleport(player.level(), player, request) == StructureTeleports.Result.TELEPORTED);
+                    StructureTeleports.teleport(player.serverLevel(), player, request) == StructureTeleports.Result.TELEPORTED);
             if (moved[0]) SkillSounds.QUICK_LOCATION_TELEPORT_MASS.play(player);
             if (moved[0]) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
             return moved[0];

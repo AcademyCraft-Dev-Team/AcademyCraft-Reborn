@@ -1,9 +1,10 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.lwjgl.glfw.GLFW;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
@@ -79,14 +80,14 @@ public final class WhiteWing extends Skill {
         Client.CONFIG.register(this);
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_B, RELEASE, MOD_SHIFT)
-        ), _ -> Client.toggle());
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_B, RELEASE, GLFW.GLFW_MOD_SHIFT)
+        ), unused -> Client.toggle());
         InputSystem.addKeyBinding(Client.KEY_NAME_DASH, Client.CONFIG.getKeyBinding(Client.KEY_NAME_DASH,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_V, PRESS, MOD_SHIFT)),
-                _ -> Client.action(WhiteWingAction.DASH));
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_V, PRESS, GLFW.GLFW_MOD_SHIFT)),
+                unused -> Client.action(WhiteWingAction.DASH));
         InputSystem.addKeyBinding(Client.KEY_NAME_GUARD, Client.CONFIG.getKeyBinding(Client.KEY_NAME_GUARD,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_G, PRESS, MOD_SHIFT)),
-                _ -> Client.action(WhiteWingAction.GUARD));
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_G, PRESS, GLFW.GLFW_MOD_SHIFT)),
+                unused -> Client.action(WhiteWingAction.GUARD));
         ToggleStatusHud.Companion.registerStateProvider(Skills.WHITE_WING.get(), () -> {
             var player = Minecraft.getInstance().player;
             return player != null && player.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get());
@@ -117,7 +118,7 @@ public final class WhiteWing extends Skill {
                     public void stop() { WhiteWingActionsRuntime.stop(actor.subject()); }
                 };
             }
-            public AbilityCastResult tryAction(AbilityActorContext actor, Identifier id,
+            public AbilityCastResult tryAction(AbilityActorContext actor, ResourceLocation id,
                     AbilityCastRequest request, Predicate<LivingEntity> permitted) {
                 var action = WhiteWingAction.fromId(id);
                 if (action == null) return AbilityCastResult.UNSUPPORTED;

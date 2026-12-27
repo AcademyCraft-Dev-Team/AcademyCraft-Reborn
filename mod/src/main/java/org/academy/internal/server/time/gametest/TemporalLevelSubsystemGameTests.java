@@ -1,64 +1,45 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
-import org.academy.api.server.time.*;
 import org.academy.api.common.gametest.GameTestData;
+import org.academy.api.server.time.*;
 
-import java.util.List;
-import java.util.Locale;
+import java.util.Collection;
 import java.util.Set;
 
 /**
  * End-to-end validation for level-wide and spatial one-shot channels.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalLevelSubsystemGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE =
-            AcademyCraft.academy("temporal_level_subsystem_function");
 
     private TemporalLevelSubsystemGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> TemporalLevelSubsystemTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalLevelSubsystemGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/level_subsystem_pause_resume"),
-                new TestEnvironmentDefinition.AllOf(List.of())
-        );
+                AcademyCraft.academy("time/level_subsystem_pause_resume"));
         var data = GameTestData.of(
                 environment,
-                Identifier.withDefaultNamespace("empty"),
+                ResourceLocation.withDefaultNamespace("empty"),
                 40,
                 0,
                 true,
@@ -83,9 +64,9 @@ public final class TemporalLevelSubsystemGameTests {
         helper.setBlock(6, 1, 1, Blocks.SHULKER_BOX);
         var insideBox = shulkerBox(helper, inside, "inside");
         var outsideBox = shulkerBox(helper, outside, "outside");
-        var weatherData = level.getWeatherData();
+        var weatherData = (ServerLevelData) level.getLevelData();
         var weatherSnapshot = WeatherSnapshot.capture(level);
-        level.getGameRules().set(GameRules.ADVANCE_WEATHER, true, level.getServer());
+        level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(true, level.getServer());
         weatherData.setClearWeatherTime(100);
         weatherData.setRainTime(1);
         weatherData.setThunderTime(1);
@@ -165,7 +146,7 @@ public final class TemporalLevelSubsystemGameTests {
             TemporalFieldLease blockEventLease
     ) {
         var level = helper.getLevel();
-        var weatherData = level.getWeatherData();
+        var weatherData = (ServerLevelData) level.getLevelData();
         try {
             helper.assertTrue(
                     weatherData.getClearWeatherTime() < resumedWeatherTime,
@@ -198,22 +179,22 @@ public final class TemporalLevelSubsystemGameTests {
                         TemporalPauseSource.ACADEMY_PAUSE
                 )
         );
-        var pausedAt = level.getDefaultClockTime();
+        var pausedAt = level.getDayTime();
         helper.runAfterDelay(3L, () -> {
             try {
                 helper.assertValueEqual(
-                        level.getDefaultClockTime(),
+                        level.getDayTime(),
                         pausedAt,
                         "Save clock advanced while its temporal channel was paused"
                 );
             } finally {
                 if (lease.isActive()) lease.close();
             }
-            var resumedAt = level.getDefaultClockTime();
+            var resumedAt = level.getDayTime();
             helper.runAfterDelay(3L, () -> {
                 try {
                     helper.assertTrue(
-                            level.getDefaultClockTime() > resumedAt,
+                            level.getDayTime() > resumedAt,
                             "Save clock did not resume after its field closed"
                     );
                 } finally {
@@ -238,23 +219,22 @@ public final class TemporalLevelSubsystemGameTests {
         border.lerpSizeBetween(
                 originalSize,
                 originalSize - 32.0D,
-                20L,
-                level.getGameTime()
+                1_000L
         );
-        var pausedRemaining = border.getLerpTime();
+        var pausedRemaining = border.getLerpRemainingTime();
         helper.runAfterDelay(3L, () -> {
             try {
                 helper.assertValueEqual(
-                        border.getLerpTime(),
+                        border.getLerpRemainingTime(),
                         pausedRemaining,
                         "World border interpolation advanced during dimension pause"
                 );
                 lease.close();
-                var resumedRemaining = border.getLerpTime();
+                var resumedRemaining = border.getLerpRemainingTime();
                 helper.runAfterDelay(3L, () -> {
                     try {
                         helper.assertTrue(
-                                border.getLerpTime() < resumedRemaining,
+                                border.getLerpRemainingTime() < resumedRemaining,
                                 "World border did not resume after its field closed"
                         );
                         helper.succeed();
@@ -310,41 +290,33 @@ public final class TemporalLevelSubsystemGameTests {
         private static WeatherSnapshot capture(
                 ServerLevel level
         ) {
-            var data = level.getWeatherData();
+            var data = (ServerLevelData) level.getLevelData();
             return new WeatherSnapshot(
                     data.getClearWeatherTime(),
                     data.getRainTime(),
                     data.getThunderTime(),
                     data.isRaining(),
                     data.isThundering(),
-                    level.getGameRules().get(GameRules.ADVANCE_WEATHER)
+                    level.getGameRules().getBoolean(GameRules.RULE_WEATHER_CYCLE)
             );
         }
 
         private void restore(ServerLevel level) {
-            var data = level.getWeatherData();
+            var data = (ServerLevelData) level.getLevelData();
             data.setClearWeatherTime(clearWeatherTime);
             data.setRainTime(rainTime);
             data.setThunderTime(thunderTime);
             data.setRaining(raining);
             data.setThundering(thundering);
-            level.getGameRules().set(
-                    GameRules.ADVANCE_WEATHER,
-                    advanceWeather,
-                    level.getServer()
-            );
+            level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(advanceWeather, level.getServer());
         }
     }
 
     private static final class TemporalLevelSubsystemTestInstance
-            extends GameTestInstance {
-        private static final MapCodec<TemporalLevelSubsystemTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        TestData.CODEC.forGetter(TemporalLevelSubsystemTestInstance::info)
-                ).apply(instance, TemporalLevelSubsystemTestInstance::new));
+            extends GameTestData.Instance {
 
         private TemporalLevelSubsystemTestInstance(
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
         }
@@ -354,15 +326,5 @@ public final class TemporalLevelSubsystemGameTests {
             runPauseResumeTest(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporal level subsystem pause resume"
-                    .toLowerCase(Locale.ROOT));
-        }
     }
 }

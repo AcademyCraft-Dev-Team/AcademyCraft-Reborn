@@ -61,7 +61,7 @@ internal fun isModifierKey(key: Int): Boolean {
     return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
             || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
             || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT
-            || key == InputConstants.KEY_LGUI || key == InputConstants.KEY_RGUI
+            || key == InputConstants.KEY_LWIN || key == InputConstants.KEY_RWIN
 }
 
 internal fun sidePinLabel(pin: Int): String = when (pin) {

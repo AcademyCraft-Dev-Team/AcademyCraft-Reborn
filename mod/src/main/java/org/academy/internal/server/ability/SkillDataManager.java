@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.*;
@@ -30,11 +30,11 @@ public class SkillDataManager implements AbilitySubsystem {
     private final PlayerDataManager playerDataManager;
     private final Map<UUID, Map<String, SkillActivity>> pendingActivities = new ConcurrentHashMap<>();
 
-    private BiConsumer<UUID, Integer> onSkillLevelUp = (_, _) -> {
+    private BiConsumer<UUID, Integer> onSkillLevelUp = (unused, unused2) -> {
     };
     private Consumer<UUID> onSkillSetChanged = uuid -> {
     };
-    private BiConsumer<UUID, Float> onProficiencyGain = (_, _) -> {
+    private BiConsumer<UUID, Float> onProficiencyGain = (unused, unused2) -> {
     };
 
     public SkillDataManager(PlayerDataManager playerDataManager, SyncManager syncManager) {
@@ -71,9 +71,9 @@ public class SkillDataManager implements AbilitySubsystem {
     }
 
     private static @Nullable SkillScope resolveSkillScope(String skillId) {
-        var identifier = Identifier.tryParse(skillId);
+        var identifier = ResourceLocation.tryParse(skillId);
         if (identifier == null) return null;
-        return Registries.SKILLS.get(identifier)
+        return Registries.SKILLS.getHolder(identifier)
                 .map(reference -> reference.value().getScope())
                 .orElse(null);
     }
@@ -107,9 +107,9 @@ public class SkillDataManager implements AbilitySubsystem {
         var crossedThreshold = false;
 
         for (var entry : playerData.getSkillDataMap().entrySet()) {
-            var id = Identifier.tryParse(entry.getKey());
+            var id = ResourceLocation.tryParse(entry.getKey());
             if (id == null) continue;
-            var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.getHolder(id).map(reference -> reference.value()).orElse(null);
             if (skill == null) continue;
             var data = entry.getValue();
             if (!data.isEnabled() || overload || !LearningHelper.isSkillAvailableForCategory(category, skill)) continue;
@@ -174,9 +174,9 @@ public class SkillDataManager implements AbilitySubsystem {
     }
 
     public int getSkillLevel(UUID uuid, String skillKey) {
-        var id = Identifier.tryParse(skillKey);
+        var id = ResourceLocation.tryParse(skillKey);
         if (id == null) return 0;
-        var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.getHolder(id).map(reference -> reference.value()).orElse(null);
         if (skill == null) return 0;
         var result = new int[]{0};
         query(uuid, skillKey, data -> result[0] = skill.getLevelForProficiency(data.getProficiency()));
@@ -226,7 +226,7 @@ public class SkillDataManager implements AbilitySubsystem {
     }
 
     public void reportSkillActivity(UUID uuid, Skill skill, SkillActivity activity) {
-        pendingActivities.computeIfAbsent(uuid, _ -> new ConcurrentHashMap<>())
+        pendingActivities.computeIfAbsent(uuid, unused -> new ConcurrentHashMap<>())
                 .merge(skill.getKeyString(), activity, SkillDataManager::strongestActivity);
     }
 
@@ -251,7 +251,7 @@ public class SkillDataManager implements AbilitySubsystem {
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null || playerDataManager.hasMissingCategory(uuid)) return;
 
-        Registries.SKILLS.get(Identifier.parse(skillKey)).ifPresent(skillReference -> {
+        Registries.SKILLS.getHolder(ResourceLocation.parse(skillKey)).ifPresent(skillReference -> {
             if (!skillReference.value().isAccessible(serverPlayer)) return;
             var skillData = playerData.getMutableSkillDataMap().putIfAbsent(
                     skillKey,
@@ -269,8 +269,8 @@ public class SkillDataManager implements AbilitySubsystem {
     }
 
     public void removeSkill(UUID uuid, String skillKey) {
-        var skillId = Identifier.tryParse(skillKey);
-        var skill = skillId == null ? null : Registries.SKILLS.get(skillId)
+        var skillId = ResourceLocation.tryParse(skillKey);
+        var skill = skillId == null ? null : Registries.SKILLS.getHolder(skillId)
                 .map(reference -> reference.value())
                 .orElse(null);
         if (skill == null) return;
@@ -350,8 +350,8 @@ public class SkillDataManager implements AbilitySubsystem {
 
     public void toggleSkill(UUID uuid, String skillId) {
         if (playerDataManager.hasMissingCategory(uuid)) return;
-        var id = Identifier.tryParse(skillId);
-        var skill = id == null ? null : Registries.SKILLS.get(id)
+        var id = ResourceLocation.tryParse(skillId);
+        var skill = id == null ? null : Registries.SKILLS.getHolder(id)
                 .map(reference -> reference.value())
                 .orElse(null);
         if (skill == null) return;
@@ -396,9 +396,9 @@ public class SkillDataManager implements AbilitySubsystem {
             String skillId,
             SkillData data
     ) {
-        var id = Identifier.tryParse(skillId);
+        var id = ResourceLocation.tryParse(skillId);
         if (id == null) return false;
-        var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.getHolder(id).map(reference -> reference.value()).orElse(null);
         if (skill == null) return false;
 
         if (!data.isActivationProtectedFor(skill.getClass())) {

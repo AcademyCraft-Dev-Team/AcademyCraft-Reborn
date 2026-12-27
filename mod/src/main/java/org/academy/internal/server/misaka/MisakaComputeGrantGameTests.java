@@ -1,22 +1,18 @@
 package org.academy.internal.server.misaka;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.academy.api.common.misaka.MisakaComputeDevices;
@@ -29,28 +25,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaComputeGrantGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_compute_grants_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("misaka_compute_grants_function");
     private static final UUID PLAYER = UUID.randomUUID();
-    private static final Identifier A = AcademyCraft.academy("test_compute_first");
-    private static final Identifier B = AcademyCraft.academy("test_compute_second");
-    private static final Map<Identifier, List<MisakaComputeAccess.FinalGrant>> RECEIPTS = new HashMap<>();
+    private static final ResourceLocation A = AcademyCraft.academy("test_compute_first");
+    private static final ResourceLocation B = AcademyCraft.academy("test_compute_second");
+    private static final Map<ResourceLocation, List<MisakaComputeAccess.FinalGrant>> RECEIPTS = new HashMap<>();
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaComputeGrantGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("misaka_compute_grants"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("misaka_compute_grants"), new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    private static void install(Identifier id, Item item) {
+    private static void install(ResourceLocation id, Item item) {
         if (MisakaComputeDevices.get(id) != null) return;
         MisakaComputeDevices.register(MisakaComputeDevices.builder(id)
                 .displayName(Component.literal(id.toString()))
@@ -62,10 +56,9 @@ public final class MisakaComputeGrantGameTests {
                 .build());
     }
 
-    public static final class Instance extends GameTestInstance {
-        static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    public static final class Instance extends GameTestData.Instance {
 
-        public Instance(TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>> data) {
+        public Instance(GameTestData data) {
             super(data);
         }
 
@@ -142,7 +135,5 @@ public final class MisakaComputeGrantGameTests {
             helper.succeed();
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka ACTUAL final grants"); }
     }
 }

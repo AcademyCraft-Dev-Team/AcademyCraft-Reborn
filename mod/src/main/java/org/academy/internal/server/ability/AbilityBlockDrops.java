@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -38,7 +37,7 @@ public final class AbilityBlockDrops {
     }
 
     public static boolean run(ServerPlayer player, BooleanSupplier action) {
-        return run(player.level(), player, action);
+        return run(player.serverLevel(), player, action);
     }
 
     public static boolean run(Level level, ServerPlayer player, BooleanSupplier action) {
@@ -50,7 +49,7 @@ public final class AbilityBlockDrops {
 
     public static List<ItemStack> getDrops(ServerPlayer player, BlockState state, ServerLevel level,
                                            BlockPos pos, @Nullable BlockEntity blockEntity,
-                                           @Nullable Entity breaker, ItemInstance tool) {
+                                           @Nullable Entity breaker, ItemStack tool) {
         try (var ignored = capture(player)) {
             return Block.getDrops(state, level, pos, blockEntity, breaker, tool);
         }
@@ -62,7 +61,7 @@ public final class AbilityBlockDrops {
     }
 
     public static boolean harvestBlock(ServerLevel level, BlockPos pos, ServerPlayer controller,
-                                       Entity breaker, ItemInstance tool, Consumer<List<ItemStack>> onDrops) {
+                                       Entity breaker, ItemStack tool, Consumer<List<ItemStack>> onDrops) {
         var state = level.getBlockState(pos);
         if (state.isAir()) return false;
         var drops = getDrops(controller, state, level, pos, level.getBlockEntity(pos), breaker, tool);

@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.item;
 
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -28,19 +29,19 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 
         var aimed = MisakaSisterEntity.findAimedSister(player);
         if (aimed.isPresent()) {
             if (level.isClientSide()) {
                 MisakaNetworkClient.send(new RequestMisakaPanelPacket(aimed.get().getUUID()));
             }
-            return InteractionResult.SUCCESS.withoutItem();
+            return InteractionResultHolder.success(player.getItemInHand(hand));
         }
         if (player instanceof ServerPlayer serverPlayer) {
             AbilityDeveloperBlock.openScreen(serverPlayer, DevelopmentSource.tablet(hand));
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
     @Override
@@ -51,7 +52,7 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
             InteractionHand hand
     ) {
         if (player.level().isClientSide()) {
-            return InteractionResult.SUCCESS.withoutItem();
+            return InteractionResult.SUCCESS;
         }
         if (!(player instanceof ServerPlayer serverPlayer) || !(target instanceof MisakaSisterEntity sister)) {
             return InteractionResult.PASS;
@@ -60,18 +61,18 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
         if (record == null) {
             return InteractionResult.PASS;
         }
-        String name = serverPlayer.getGameProfile().name();
+        String name = serverPlayer.getGameProfile().getName();
         if (!InteractionGate.allow(record, name, InteractionGate.Intent.PANEL)) {
             MisakaInteractionFeedback.refuse(sister, serverPlayer);
-            return InteractionResult.SUCCESS_SERVER.withoutItem();
+            return InteractionResult.CONSUME;
         }
         MisakaPanelSupport.sendPanel(serverPlayer, sister);
         InteractionGate.scheduleAfterInteract(
-                ((ServerLevel) serverPlayer.level()).getServer(),
+                ((ServerLevel) serverPlayer.serverLevel()).getServer(),
                 record,
                 name
         );
-        return InteractionResult.SUCCESS_SERVER.withoutItem();
+        return InteractionResult.CONSUME;
     }
 
     public static int storedEnergy(ItemStack stack) {

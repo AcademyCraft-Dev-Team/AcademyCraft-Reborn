@@ -7,7 +7,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -74,7 +74,7 @@ public final class AddonFactorNodes {
                         if (config.mode().equals("liquid")) {
                             return stage(context, runtime.constructLiquid(position, config.liquid()));
                         }
-                        var template = text(inputs, "template").map(Identifier::parse);
+                        var template = text(inputs, "template").map(ResourceLocation::parse);
                         var behavior = new DarkmatterBlockBehavior(
                                 template,
                                 integer(inputs, "range", 1, 1, DarkmatterBlockBehavior.MAX_RANGE),
@@ -94,7 +94,7 @@ public final class AddonFactorNodes {
                                 inputs.first("gravity").map(value -> Boolean.TRUE.equals(value.value())).orElse(false), behavior);
                         if (!DarkmatterBlocks.validProfile(profile)) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.CONSTRUCTION_TEMPLATE_INVALID,
-                                    behavior.template().map(Identifier::toString).orElse(""));
+                                    behavior.template().map(ResourceLocation::toString).orElse(""));
                         }
                         var face = text(inputs, "placement_face");
                         if (face.isEmpty()) return stage(context, runtime.constructBlock(position, profile));
@@ -203,9 +203,9 @@ public final class AddonFactorNodes {
                     (context, ignored, inputs) -> {
                         var player = caster(context);
                         var start = (ProgramVector) inputs.require("region_start", VECTOR).value();
-                        var address = start.position(player.level().dimension().identifier());
+                        var address = start.position(player.serverLevel().dimension().location());
                         var projection = PROGRAM_RUNTIME.action(player).projection(address);
-                        var world = projection == null ? player.level() : projection.level();
+                        var world = projection == null ? player.serverLevel() : projection.level();
                         var bounds = new AABB(new Vec3(start.x(), start.y(), start.z()),
                                 combatPoint(inputs, "region_end", address.dimension())).inflate(0.51);
                         var rally = inputs.first("rally_point").isPresent() ? combatPoint(inputs, "rally_point", address.dimension())
@@ -261,9 +261,9 @@ public final class AddonFactorNodes {
     private AddonFactorNodes() {
     }
 
-    public static Handlers include(Identifier category, Map<Identifier, ProgramNodeType<?>> types,
+    public static Handlers include(ResourceLocation category, Map<ResourceLocation, ProgramNodeType<?>> types,
             ProgramCatalogs.Builder editor, Handlers fallback) {
-        var executors = new HashMap<Identifier, NodeHandler<?>>();
+        var executors = new HashMap<ResourceLocation, NodeHandler<?>>();
         for (var entry : ENTRIES) {
             if (!entry.scope().allowsCategory(category)) continue;
             types.put(entry.id(), entry);
@@ -272,7 +272,7 @@ public final class AddonFactorNodes {
         }
         return Handlers.firstOf(executors::get, fallback);
     }
-    public static JsonObject defaultConfiguration(Identifier id) {
+    public static JsonObject defaultConfiguration(ResourceLocation id) {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
@@ -377,7 +377,7 @@ public final class AddonFactorNodes {
                             (ProgramFactor) bindFactor(value, FACTOR).value()));
                     var crop = text(inputs, "work_crop").map(String::strip);
                     if (crop.filter(value -> value.length() > 128
-                            || Identifier.tryParse(value.startsWith("#") ? value.substring(1) : value) == null).isPresent()) {
+                            || ResourceLocation.tryParse(value.startsWith("#") ? value.substring(1) : value) == null).isPresent()) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "work_crop");
                     }
                     var workers = subjects(context, inputs);
@@ -414,7 +414,7 @@ public final class AddonFactorNodes {
                 (context, config, inputs) -> {
                     var selector = text(inputs, "work_item").orElse(config.selector()).strip();
                     if (!selector.isEmpty() && (selector.length() > 128
-                            || Identifier.tryParse(selector.startsWith("#") ? selector.substring(1) : selector) == null)) {
+                            || ResourceLocation.tryParse(selector.startsWith("#") ? selector.substring(1) : selector) == null)) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "work_item");
                     }
                     var item = selector.isEmpty() ? Optional.<String>empty() : Optional.of(selector);
@@ -443,25 +443,25 @@ public final class AddonFactorNodes {
     private static ServerLevel workWorld(NodeContext context, ProgramFactor value) {
         var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, value);
         var projection = PROGRAM_RUNTIME.action(caster(context)).projection(position.center());
-        return projection == null ? caster(context).level() : projection.level();
+        return projection == null ? caster(context).serverLevel() : projection.level();
     }
 
     private static BlockPos workPosition(NodeContext context, ServerLevel world, ProgramFactor value) {
         var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, value);
-        if (!position.dimension().equals(world.dimension().identifier()))
+        if (!position.dimension().equals(world.dimension().location()))
             throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "work_positions", null);
         return new BlockPos(position.x(), position.y(), position.z());
     }
 
     private static Vec3 point(NodeContext context, ProgramInputView inputs, String port) {
         var position = (ProgramVector) inputs.requireCompatible(port, VECTOR).value();
-        if (position.dimension() != null && !position.dimension().equals(caster(context).level().dimension().identifier())) {
+        if (position.dimension() != null && !position.dimension().equals(caster(context).serverLevel().dimension().location())) {
             throw PROGRAM_RUNTIME.unavailable();
         }
         return new Vec3(position.x(), position.y(), position.z());
     }
 
-    private static Vec3 combatPoint(ProgramInputView inputs, String port, Identifier dimension) {
+    private static Vec3 combatPoint(ProgramInputView inputs, String port, ResourceLocation dimension) {
         var p = (ProgramVector) inputs.require(port, VECTOR).value();
         if (p.dimension() != null && !p.dimension().equals(dimension))
             throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, port, null);
@@ -486,7 +486,7 @@ public final class AddonFactorNodes {
     private static List<LivingEntity> subjects(NodeContext context, ProgramInputView inputs) {
         var collection = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
         var player = caster(context);
-        var level = player.level();
+        var level = player.serverLevel();
         var canProject = ProgramSpacePolicy.canProject(player);
         return collection.values().stream().map(member -> switch (member) {
                     case ProgramFactor.Entity entity -> {
@@ -516,7 +516,7 @@ public final class AddonFactorNodes {
         }
         if (target instanceof ProgramFactor.Vector) {
             var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, target);
-            return text(inputs, "dimension").map(Identifier::parse)
+            return text(inputs, "dimension").map(ResourceLocation::parse)
                     .map(dimension -> new ProgramBlockPosition(dimension, position.x(), position.y(), position.z()))
                     .orElse(position);
         }

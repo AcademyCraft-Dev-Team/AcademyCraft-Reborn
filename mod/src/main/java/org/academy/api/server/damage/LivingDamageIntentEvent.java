@@ -1,6 +1,6 @@
 package org.academy.api.server.damage;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
@@ -13,7 +13,7 @@ public final class LivingDamageIntentEvent extends LivingEvent {
     private final float beforeHealth, beforeAbsorption, damage;
     private final boolean bypassAbsorption;
     private boolean projectionApplied;
-    private final Set<Identifier> projectionSources = new HashSet<>();
+    private final Set<ResourceLocation> projectionSources = new HashSet<>();
 
     public LivingDamageIntentEvent(LivingEntity subject, DamageSource source, float beforeHealth,
                                    float beforeAbsorption, float damage, boolean bypassAbsorption) {
@@ -31,10 +31,10 @@ public final class LivingDamageIntentEvent extends LivingEvent {
     public boolean bypassAbsorption() { return bypassAbsorption; }
 
     public void markProjectionApplied() { projectionApplied = true; }
-    public void markProjectionApplied(Identifier source) {
+    public void markProjectionApplied(ResourceLocation source) {
         projectionSources.add(source);
         markProjectionApplied();
     }
-    public boolean wasProjectedBy(Identifier source) { return projectionSources.contains(source); }
+    public boolean wasProjectedBy(ResourceLocation source) { return projectionSources.contains(source); }
     public boolean projectionApplied() { return projectionApplied; }
 }

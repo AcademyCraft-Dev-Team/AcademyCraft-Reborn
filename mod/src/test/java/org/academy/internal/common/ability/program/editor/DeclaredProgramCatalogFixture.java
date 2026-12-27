@@ -10,7 +10,7 @@ public final class DeclaredProgramCatalogFixture {
     private DeclaredProgramCatalogFixture() {}
 
     public static ProgramEditorNodeCatalog from(ProgramEditorNodeCatalog live) {
-        var entries = new LinkedHashMap<net.minecraft.resources.Identifier, ProgramEditorNodeCatalog.Entry>();
+        var entries = new LinkedHashMap<net.minecraft.resources.ResourceLocation, ProgramEditorNodeCatalog.Entry>();
         for (var entry : live.entries()) {
             var group = entry.type() instanceof ProgramGroupAction<?> grouped ? grouped : null;
             var type = group == null ? entry.type() : group.original();

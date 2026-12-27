@@ -1,5 +1,6 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -112,18 +113,18 @@ public final class WideAreaInterference extends Skill {
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_C,
                         InputConstants.PRESS,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.toggleCoordinatedEmpower());
+        ), unused -> Client.toggleCoordinatedEmpower());
         InputSystem.addKeyBinding(Client.KEY_NAME_WIDE_AREA_EMPOWER, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_WIDE_AREA_EMPOWER,
                 InputSystem.combo(
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_V,
                         InputConstants.PRESS,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.toggleWideAreaEmpower());
+        ), unused -> Client.toggleWideAreaEmpower());
         MisakaNetworkClient.NETWORK_MANAGER.register(ClientPackets.class);
     }
 
@@ -183,9 +184,9 @@ public final class WideAreaInterference extends Skill {
 
         private static void open() {
             var minecraft = Minecraft.getInstance();
-            if (minecraft.player == null || minecraft.gui.screen() != null
+            if (minecraft.player == null || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(AddonSkills.WIDE_AREA_INTERFERENCE.get())) return;
-            minecraft.gui.setScreen(new WideAreaInterferenceScreen());
+            minecraft.setScreen(new WideAreaInterferenceScreen());
             SkillSoundClient.playLocal(AddonSkillSounds.WIDE_AREA_INTERFERENCE_OPEN);
         }
 
@@ -227,7 +228,7 @@ public final class WideAreaInterference extends Skill {
             if (!available(controller)) return;
             var candidates = new ArrayList<LivingEntity>();
             for (var id : packet.targets) {
-                var entity = controller.level().getEntity(id);
+                var entity = controller.serverLevel().getEntity(id);
                 if (!(entity instanceof LivingEntity living) || living == controller
                         || !living.isAlive() || living.isRemoved()
                         || controller.distanceToSqr(living) > MAX_COMMAND_RANGE * MAX_COMMAND_RANGE
@@ -256,7 +257,7 @@ public final class WideAreaInterference extends Skill {
             if (packet.action == Action.COORDINATED_EMPOWER) {
                 LivingEntity target = null;
                 if (!packet.targets.isEmpty()) {
-                    var entity = controller.level().getEntity(packet.targets.getFirst());
+                    var entity = controller.serverLevel().getEntity(packet.targets.getFirst());
                     if (entity instanceof LivingEntity living) target = living;
                 }
                 if (target == null) {
@@ -399,7 +400,7 @@ public final class WideAreaInterference extends Skill {
             }
             if (packet.action == Action.MISIDENTIFICATION) {
                 var forced = packet.entityTarget == null
-                        ? null : controller.level().getEntity(packet.entityTarget);
+                        ? null : controller.serverLevel().getEntity(packet.entityTarget);
                 var targetSkill = AddonSkills.TARGET_MISIDENTIFICATION.get();
                 var targetRange = targetSkill.hasProficiencyMilestone(controller, 2)
                         ? MentaloutTargeting.PROFICIENCY_MAX_SIGHT_RANGE
@@ -435,7 +436,7 @@ public final class WideAreaInterference extends Skill {
 
             if (packet.action == Action.MOVE) {
                 var destination = new ControlDestination.Position(
-                        controller.level().dimension().identifier(),
+                        controller.level().dimension().location(),
                         Vec3.atBottomCenterOf(packet.first)
                 );
                 var result = CommandPositioning.applyToSubjects(
@@ -465,11 +466,11 @@ public final class WideAreaInterference extends Skill {
             try {
                 command = switch (packet.action) {
                     case WORK -> new GroupControlCommand.Work(new BlockWorkRegion(
-                            controller.level().dimension().identifier(), packet.first, packet.second), packet.workSettings());
+                            controller.level().dimension().location(), packet.first, packet.second), packet.workSettings());
                     case GATHER -> new GroupControlCommand.GatherResources(new BlockWorkRegion(
-                            controller.level().dimension().identifier(), packet.first, packet.second));
+                            controller.level().dimension().location(), packet.first, packet.second));
                     case FARM -> new GroupControlCommand.Farm(new BlockWorkRegion(
-                            controller.level().dimension().identifier(), packet.first, packet.second));
+                            controller.level().dimension().location(), packet.first, packet.second));
                     default -> throw new IllegalArgumentException("Action has no group command");
                 };
             } catch (RuntimeException exception) {
@@ -479,8 +480,8 @@ public final class WideAreaInterference extends Skill {
             if (command instanceof GroupControlCommand.Work work) {
                 if (work.settings().input().filter(pos -> outOfRange(controller, pos)).isPresent()
                         || work.settings().output().filter(pos -> outOfRange(controller, pos)).isPresent()
-                        || work.region().minimum().getY() < controller.level().getMinY()
-                        || work.region().maximum().getY() >= controller.level().getMaxY()
+                        || work.region().minimum().getY() < controller.level().getMinBuildHeight()
+                        || work.region().maximum().getY() >= controller.level().getMaxBuildHeight()
                         || !controller.level().getWorldBorder().isWithinBounds(work.region().minimum())
                         || !controller.level().getWorldBorder().isWithinBounds(work.region().maximum())) {
                     feedback(controller, FeedbackCode.INVALID_REGION, 0, 0, 0);
@@ -603,7 +604,7 @@ public final class WideAreaInterference extends Skill {
                 default -> Component.translatable(
                         packet.code.translationKey, packet.applied, packet.skipped, packet.failed);
             };
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 

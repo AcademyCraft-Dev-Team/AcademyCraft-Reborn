@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "C": "academy:imag_phase_circuit",
-    "P": "academy:imag_phase_plate",
-    "U": "academy:empty_unit"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "P": {
+      "item": "academy:imag_phase_plate"
+    },
+    "U": {
+      "item": "academy:empty_unit"
+    }
   },
   "pattern": [
     "ACP",

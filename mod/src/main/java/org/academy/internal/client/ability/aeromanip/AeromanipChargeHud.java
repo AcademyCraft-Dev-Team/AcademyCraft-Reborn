@@ -68,12 +68,12 @@ public final class AeromanipChargeHud {
         var tier = PROGRESS.tier();
         var label = Component.translatable(jetPropelling
                 ? "hud.academy.aeromanip_charge.propelling" : tierTranslationKey(tier));
-        player.sendOverlayMessage(Component.translatable(
+        player.displayClientMessage(Component.translatable(
                 "hud.academy.aeromanip_charge",
                 activeSkill.getTranslatedName(),
                 PROGRESS.awaitingConfirmation(Math.max(0, currentTick - startTick), activeSkill instanceof LaminarCutter)
                         ? Component.translatable("hud.academy.aeromanip_charge.confirming", label) : label
-        ));
+        ), true);
     }
 
     public static void confirm(long serverGesture, int tier, boolean released, AeromanipChargeSync.@Nullable Quote update) {
@@ -123,6 +123,6 @@ public final class AeromanipChargeHud {
         activeSkill = null;
         quote = null;
         jetPropelling = false;
-        if (player != null && usedActionBar) player.sendOverlayMessage(Component.empty());
+        if (player != null && usedActionBar) player.displayClientMessage(Component.empty(), true);
     }
 }

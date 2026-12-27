@@ -1,13 +1,13 @@
 package org.academy.addon.common.darkmatter.resource;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.academy.AcademyCraft;
 
 public final class DarkmatterAbsorption {
-    private static final Identifier CAPACITY_ID = AcademyCraft.academy("darkmatter_absorption_capacity");
+    private static final ResourceLocation CAPACITY_ID = AcademyCraft.academy("darkmatter_absorption_capacity");
 
     private DarkmatterAbsorption() {
     }

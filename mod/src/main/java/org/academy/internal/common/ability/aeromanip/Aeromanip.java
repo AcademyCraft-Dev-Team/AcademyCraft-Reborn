@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.aeromanip;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageType;
@@ -100,7 +100,7 @@ public final class Aeromanip extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return R.textures.ICON_AEROMANIP;
     }
 

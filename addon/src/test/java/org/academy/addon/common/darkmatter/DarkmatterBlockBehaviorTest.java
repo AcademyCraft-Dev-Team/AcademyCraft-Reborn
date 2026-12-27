@@ -3,7 +3,7 @@ package org.academy.addon.common.darkmatter;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -35,7 +35,7 @@ class DarkmatterBlockBehaviorTest {
     void shapingPacketAndSavedProfileRoundTripIndependentAccessRules() {
         var listed = new UUID(0, 1);
         var other = new UUID(0, 2);
-        var behavior = new DarkmatterBlockBehavior(Optional.of(Identifier.parse("minecraft:stone_slab")), 4,
+        var behavior = new DarkmatterBlockBehavior(Optional.of(ResourceLocation.parse("minecraft:stone_slab")), 4,
                 Optional.of("placed"), DarkmatterBlockBehavior.Trigger.PLACE.mask(), 20,
                 DarkmatterBlockBehavior.Effect.FRACTAL, new DarkmatterBlockBehavior.AccessRule(false, List.of(listed)),
                 new DarkmatterBlockBehavior.AccessRule(true, List.of(listed)), DarkmatterBlockBehavior.Funding.ENDPOINT,

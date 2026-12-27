@@ -1,7 +1,7 @@
 package org.academy.internal.gui.map;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkMapSelectionTest {
     private static final ResourceKey<Level> OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:overworld"));
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
     private static final ResourceKey<Level> NETHER =
-            ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:the_nether"));
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:the_nether"));
     private static final ChunkPos START = new ChunkPos(-1, 0);
     private static final ChunkPos END = new ChunkPos(1, 0);
 
@@ -62,7 +62,7 @@ class ChunkMapSelectionTest {
         var uuid = UUID.randomUUID();
         selection.selectEntity(new ChunkMapSelection.EntitySource(OVERWORLD, uuid, null, 1, 2, 0, 0));
         assertTrue(selection.setEntityTarget(destination));
-        var ref = new StructureRef(UUID.randomUUID(), OVERWORLD.identifier(), Identifier.parse("academy:sublevel"), 12);
+        var ref = new StructureRef(UUID.randomUUID(), OVERWORLD.location(), ResourceLocation.parse("academy:sublevel"), 12);
         var structure = new ProgramStructureReference(ref, UUID.randomUUID());
         selection.selectEntity(new ChunkMapSelection.EntitySource(OVERWORLD, null, structure, 3, -1, 0, 0));
         assertNull(selection.entity().target());

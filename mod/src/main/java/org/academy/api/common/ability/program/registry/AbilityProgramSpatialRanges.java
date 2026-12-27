@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program.registry;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramSpatialLimits;
 import org.academy.api.common.ability.AbilityCategoryNames;
@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class AbilityProgramSpatialRanges {
-    private static final Map<Identifier, ProgramSpatialLimits> RANGES = new ConcurrentHashMap<>(Map.of(
+    private static final Map<ResourceLocation, ProgramSpatialLimits> RANGES = new ConcurrentHashMap<>(Map.of(
             AcademyCraft.academy(AbilityCategoryNames.TELEPORT), ProgramSpatialLimits.uniform(64.0),
             AcademyCraft.academy(AbilityCategoryNames.ELECTROMASTER), ProgramSpatialLimits.uniform(48.0),
             AcademyCraft.academy(AbilityCategoryNames.MELTDOWNER), ProgramSpatialLimits.uniform(32.0),
@@ -21,11 +21,11 @@ public final class AbilityProgramSpatialRanges {
     private AbilityProgramSpatialRanges() {
     }
 
-    public static void register(Identifier category, ProgramSpatialLimits limits) {
+    public static void register(ResourceLocation category, ProgramSpatialLimits limits) {
         RANGES.put(Objects.requireNonNull(category, "category"), Objects.requireNonNull(limits, "limits"));
     }
 
-    public static ProgramSpatialLimits forCategory(Identifier category) {
+    public static ProgramSpatialLimits forCategory(ResourceLocation category) {
         Objects.requireNonNull(category, "category");
         return RANGES.getOrDefault(category, ProgramSpatialLimits.DEFAULT);
     }

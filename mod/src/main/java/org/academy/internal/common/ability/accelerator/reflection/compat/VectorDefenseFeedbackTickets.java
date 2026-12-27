@@ -18,7 +18,7 @@ public final class VectorDefenseFeedbackTickets {
 
     public static void commitFull(ServerPlayer defender, DamageSource source) {
         if (defender == null) return;
-        var now = defender.level().getGameTime();
+        var now = defender.serverLevel().getGameTime();
         TICKETS.put(defender.getUUID(), new Ticket(
                 now,
                 now + SERVER_TICKET_TICKS,
@@ -32,7 +32,7 @@ public final class VectorDefenseFeedbackTickets {
     public static boolean shouldSuppressDamage(ServerPlayer defender, DamageSource source) {
         var ticket = validTicket(defender);
         if (ticket == null
-                || ticket.committedAtTick != defender.level().getGameTime()
+                || ticket.committedAtTick != defender.serverLevel().getGameTime()
                 || ticket.damageEventConsumed
                 || source == null
                 || ticket.damageTypeId.isEmpty()) return false;
@@ -46,7 +46,7 @@ public final class VectorDefenseFeedbackTickets {
     public static boolean shouldSuppressEntityEvent(ServerPlayer defender) {
         var ticket = validTicket(defender);
         if (ticket == null
-                || ticket.committedAtTick != defender.level().getGameTime()
+                || ticket.committedAtTick != defender.serverLevel().getGameTime()
                 || ticket.entityEventConsumed) return false;
         ticket.entityEventConsumed = true;
         return true;
@@ -60,7 +60,7 @@ public final class VectorDefenseFeedbackTickets {
         if (defender == null) return null;
         var ticket = TICKETS.get(defender.getUUID());
         if (ticket == null) return null;
-        if (ticket.expiresAtTick < defender.level().getGameTime()) {
+        if (ticket.expiresAtTick < defender.serverLevel().getGameTime()) {
             TICKETS.remove(defender.getUUID(), ticket);
             return null;
         }

@@ -25,8 +25,8 @@ public record AbilityDamageProfile(ResourceKey<DamageType> damageType, DamageSet
      * Resolves a registered profile by key, failing loudly when it is absent.
      */
     public static AbilityDamageProfile require(ResourceKey<AbilityDamageProfile> key) {
-        return Registries.DAMAGE_PROFILES.get(key)
-                .orElseThrow(() -> new IllegalStateException("Missing damage profile " + key.identifier()))
+        return Registries.DAMAGE_PROFILES.getHolder(key)
+                .orElseThrow(() -> new IllegalStateException("Missing damage profile " + key.location()))
                 .value();
     }
 

@@ -412,7 +412,7 @@ internal object MisakaPanelManageUi {
 
     private fun isLocalPlayerName(name: String): Boolean {
         val local = net.minecraft.client.Minecraft.getInstance().player ?: return false
-        return local.gameProfile.name().equals(name, ignoreCase = true)
+        return local.gameProfile.name.equals(name, ignoreCase = true)
     }
 
     private fun formatMembersEmptyHint(host: MisakaPanelHost): String {

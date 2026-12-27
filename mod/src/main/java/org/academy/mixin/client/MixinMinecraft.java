@@ -36,11 +36,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
-    @Shadow @Final private DeltaTracker.Timer deltaTracker;
+    @Shadow @Final private DeltaTracker.Timer timer;
 
-    @WrapMethod(method = "renderFrame")
+    @WrapMethod(method = "runTick")
     private void academy$withRenderClock(boolean advanceGameTime, Operation<Void> original) {
-        TemporalClientClocks.beginFrame((Minecraft) (Object) this, deltaTracker, advanceGameTime);
+        TemporalClientClocks.beginFrame((Minecraft) (Object) this, timer, advanceGameTime);
         try {
             original.call(advanceGameTime);
         } finally {
@@ -48,20 +48,20 @@ public abstract class MixinMinecraft {
         }
     }
 
-    @Inject(method = "getDeltaTracker", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getTimer", at = @At("RETURN"), cancellable = true)
     private void academy$getRenderClock(CallbackInfoReturnable<DeltaTracker> cir) {
         var vanilla = cir.getReturnValue();
         var tracker = TemporalClientClocks.frameTracker(vanilla);
         if (tracker != vanilla) cir.setReturnValue(tracker);
     }
 
-    @ModifyArg(method = "renderFrame", at = @At(value = "INVOKE",
+    @ModifyArg(method = "runTick", at = @At(value = "INVOKE",
             target = "Lnet/neoforged/neoforge/client/ClientHooks;fireRenderFramePre(Lnet/minecraft/client/DeltaTracker;)V"))
     private DeltaTracker academy$publishPreRenderClock(DeltaTracker tracker) {
         return TemporalClientClocks.frameTracker(tracker);
     }
 
-    @ModifyArg(method = "renderFrame", at = @At(value = "INVOKE",
+    @ModifyArg(method = "runTick", at = @At(value = "INVOKE",
             target = "Lnet/neoforged/neoforge/client/ClientHooks;fireRenderFramePost(Lnet/minecraft/client/DeltaTracker;)V"))
     private DeltaTracker academy$publishPostRenderClock(DeltaTracker tracker) {
         return TemporalClientClocks.frameTracker(tracker);
@@ -70,6 +70,11 @@ public abstract class MixinMinecraft {
     @Shadow
     @Final
     private Window window;
+
+    @Inject(method = "onResourceLoadFinished", at = @At("RETURN"))
+    private void academy$onResourceLoadFinished(CallbackInfo ci) {
+        AcademyCraftClient.onResourceLoadFinished();
+    }
 
     @Inject(method = "runTick", at = @At("HEAD"))
     private void runTick(CallbackInfo info) {
@@ -86,13 +91,13 @@ public abstract class MixinMinecraft {
         AcademyCraftClient.closeClientResources();
     }
 
-    @Inject(method = "resizeGui", at = @At("TAIL"))
+    @Inject(method = "resizeDisplay", at = @At("TAIL"))
     private void resize(CallbackInfo ci) {
         var event = new ResizeDisplayEvent(window.getWidth(), window.getHeight());
         NeoForge.EVENT_BUS.post(event);
     }
 
-    @Shadow protected int missTime;
+    @Shadow public int missTime;
 
     @WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z"))
     private boolean academy$heldInput(KeyMapping key, Operation<Boolean> original) {

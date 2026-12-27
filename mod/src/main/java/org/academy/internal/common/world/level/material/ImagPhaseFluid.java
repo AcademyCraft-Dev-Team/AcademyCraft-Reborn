@@ -2,7 +2,6 @@ package org.academy.internal.common.world.level.material;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.BlockGetter;
@@ -97,7 +96,7 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
     // FlowingFluid still declares this method abstract, so it must be implemented despite the deprecation.
     @SuppressWarnings("deprecation")
     @Override
-    protected boolean canConvertToSource(ServerLevel level) {
+    protected boolean canConvertToSource(Level level) {
         return false;
     }
 

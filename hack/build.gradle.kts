@@ -47,6 +47,7 @@ sourceSets.test {
 }
 
 evaluationDependsOn(":mod")
+val nativeMainSourceSet = project(":native").extensions.getByType<SourceSetContainer>().main
 val academyMainSourceSet = project(":mod").extensions.getByType(SourceSetContainer::class.java).main
 
 val generateModMetadata = tasks.register("generateModMetadata") {
@@ -111,14 +112,13 @@ neoForge {
             logLevel.set(Level.DEBUG)
             systemProperty("terminal.ansi", "true")
 
-            jvmArgument("-XX:+AllowEnhancedClassRedefinition")
-            jvmArgument("-Xverify:none")
         }
     }
 
     mods {
         create(academyModId) {
             sourceSet(academyMainSourceSet.get())
+            sourceSet(nativeMainSourceSet.get())
         }
         create(modId) {
             sourceSet(sourceSets.main.get())

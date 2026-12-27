@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -43,27 +43,27 @@ public final class VitalSuppressionRuntime {
 
     private enum WriteMode { COMMITTED, EXPECTED, ABYSS }
 
-    public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
+    public static VitalSuppressionLease acquire(LivingEntity subject, ResourceLocation source, int durationTicks) {
         return acquireCommitted(subject, source, durationTicks, TrueHealthOffsetRuntime.effectiveHealth(subject));
     }
 
-    public static VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+    public static VitalSuppressionLease acquireCommitted(LivingEntity subject, ResourceLocation source,
                                                          int durationTicks, float committedHealth) {
         return acquire(subject, source, durationTicks, committedHealth, WriteMode.COMMITTED);
     }
 
-    public static VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+    public static VitalSuppressionLease acquireExpected(LivingEntity subject, ResourceLocation source,
                                                         int durationTicks, float remainingHealth) {
         return acquire(subject, source, durationTicks, remainingHealth, WriteMode.EXPECTED);
     }
 
-    public static VitalSuppressionLease acquireAbyss(LivingEntity subject, Identifier source, float remainingHealth) {
+    public static VitalSuppressionLease acquireAbyss(LivingEntity subject, ResourceLocation source, float remainingHealth) {
         if (!CallerAuthority.after(VitalSuppressionRuntime.class, "acquireAbyss")
                 .isOriginalClass(ProgramDamage.class)) return INACTIVE;
         return acquire(subject, source, VitalSuppressionService.UNTIL_RELEASED, remainingHealth, WriteMode.ABYSS);
     }
 
-    private static VitalSuppressionLease acquire(LivingEntity subject, Identifier source,
+    private static VitalSuppressionLease acquire(LivingEntity subject, ResourceLocation source,
                                                  int durationTicks, float committedHealth, WriteMode mode) {
         requireServer(subject);
         Objects.requireNonNull(source);
@@ -295,7 +295,7 @@ public final class VitalSuppressionRuntime {
 
     private static final class Submission { float health = Float.POSITIVE_INFINITY; }
 
-    private record Lease(SuppressionSubject owner, Identifier source, long token,
+    private record Lease(SuppressionSubject owner, ResourceLocation source, long token,
                          VitalSuppressionState state) implements VitalSuppressionLease {
         @Override public @Nullable LivingEntity subject() { return (LivingEntity) owner.get(); }
         @Override public boolean isActive() {

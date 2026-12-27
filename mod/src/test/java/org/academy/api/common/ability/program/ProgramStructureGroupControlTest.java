@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -108,7 +108,7 @@ class ProgramStructureGroupControlTest {
     }
 
     private static ProgramStructureReference target(int number) {
-        return new ProgramStructureReference(new StructureRef(new UUID(0, number), Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1), new UUID(1, number));
+        return new ProgramStructureReference(new StructureRef(new UUID(0, number), ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 1), new UUID(1, number));
     }
     private static final class Backend implements ProgramStructureGroupControl.Backend {
         final Map<ProgramStructureReference, UUID> leases = new HashMap<>(), running = new HashMap<>();

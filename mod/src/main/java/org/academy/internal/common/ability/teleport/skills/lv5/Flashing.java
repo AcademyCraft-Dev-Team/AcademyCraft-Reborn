@@ -7,14 +7,14 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -82,7 +82,7 @@ public final class Flashing extends Skill {
     static final int REPEAT_TICKS = 6;
     static final int DASH_INVULNERABILITY_TICKS = 4;
     static final double DASH_TRUE_RESISTANCE = 8.0;
-    private static final Identifier DASH_RESISTANCE_ID =
+    private static final ResourceLocation DASH_RESISTANCE_ID =
             AcademyCraft.academy("flashing_true_resistance");
     static final int AUTO_ESCAPE_COOLDOWN_TICKS = 200;
     static final int COORDINATED_AUTO_ESCAPE_COOLDOWN_TICKS = 100;
@@ -180,7 +180,7 @@ public final class Flashing extends Skill {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             var minecraft = Minecraft.getInstance();
-            if (minecraft.player == null || minecraft.gui.screen() != null
+            if (minecraft.player == null || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.FLASHING.get())) {
                 resetHolds();
                 return;
@@ -195,7 +195,7 @@ public final class Flashing extends Skill {
         public static void onLevelRender(LevelRenderEvent event) {
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;
-            if (player == null || minecraft.gui.screen() != null
+            if (player == null || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkillSilently(Skills.FLASHING.get())) return;
 
             var partialTick = event.getPartialTick();
@@ -276,7 +276,7 @@ public final class Flashing extends Skill {
             if (!skill.isEnabled(player)) {
                 LAST_DASH.remove(player.getUUID());
                 DASH_QUEUES.remove(player.getUUID());
-                cancelPendingDashInvulnerability(player.getUUID(), player.level().getGameTime());
+                cancelPendingDashInvulnerability(player.getUUID(), player.serverLevel().getGameTime());
             }
         }
 
@@ -303,7 +303,7 @@ public final class Flashing extends Skill {
         ) {
             var skill = Skills.FLASHING.get();
             var playerId = player.getUUID();
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             var last = LAST_DASH.get(playerId);
             if (last != null && now - last < 2) {
                 if (protectionStarted) cancelDashInvulnerability(playerId, now);
@@ -321,12 +321,12 @@ public final class Flashing extends Skill {
                 skill.executeActive(player, (context, actualCost) -> {
                     if (!TeleportSync.teleportInstantly(player, destination)) return;
                     completed[0] = true;
-                    completeDashInvulnerability(playerId, player.level().getGameTime());
+                    completeDashInvulnerability(playerId, player.serverLevel().getGameTime());
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 7);
                     player.resetFallDistance();
                     player.setDeltaMovement(0, 0.15, 0);
                     player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.FLASHING.get(),
+                    player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.FLASHING.get(),
                             SoundSource.PLAYERS, 1.0f, 1.0f);
                 });
                 if (completed[0]) LAST_DASH.put(playerId, now);
@@ -336,13 +336,13 @@ public final class Flashing extends Skill {
         }
 
         public static boolean isDashInvulnerable(ServerPlayer player) {
-            return isDashInvulnerable(player.getUUID(), player.level().getGameTime());
+            return isDashInvulnerable(player.getUUID(), player.serverLevel().getGameTime());
         }
 
         public static boolean blocksNegativeHealthWrite(ServerPlayer player, float requestedHealth) {
             return blocksNegativeHealthWrite(
                     player.getUUID(),
-                    player.level().getGameTime(),
+                    player.serverLevel().getGameTime(),
                     player.getHealth(),
                     requestedHealth
             );
@@ -378,7 +378,7 @@ public final class Flashing extends Skill {
             if (!ownEnabled && !sharedFromCoordinated) return false;
 
             var playerId = player.getUUID();
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             long cooldown = (sharedFromCoordinated || CoordinatedEmpowermentQuery.isCoordinated(player))
                     ? COORDINATED_AUTO_ESCAPE_COOLDOWN_TICKS
                     : AUTO_ESCAPE_COOLDOWN_TICKS;
@@ -396,7 +396,7 @@ public final class Flashing extends Skill {
                 Runnable performEscape = () -> {
                     if (!TeleportSync.teleportInstantly(player, destination)) return;
                     completed[0] = true;
-                    var completionTick = player.level().getGameTime();
+                    var completionTick = player.serverLevel().getGameTime();
                     completeDashInvulnerability(playerId, completionTick);
                     markAutoEscapeTriggered(playerId, completionTick);
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 7);
@@ -404,7 +404,7 @@ public final class Flashing extends Skill {
                     player.resetFallDistance();
                     player.setDeltaMovement(0, 0.15, 0);
                     player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.FLASHING.get(),
+                    player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.FLASHING.get(),
                             SoundSource.PLAYERS, 1.0f, 1.0f);
                 };
                 if (sharedFromCoordinated) {
@@ -475,7 +475,7 @@ public final class Flashing extends Skill {
             if (player == null) return;
             PlayerAttributeRuntime.syncTrueResistanceModifier(
                     player, DASH_RESISTANCE_ID, DASH_TRUE_RESISTANCE,
-                    isDashInvulnerable(player.getUUID(), player.level().getGameTime()));
+                    isDashInvulnerable(player.getUUID(), player.serverLevel().getGameTime()));
         }
 
         static void beginDashInvulnerability(UUID playerId) {
@@ -579,14 +579,14 @@ public final class Flashing extends Skill {
         @SubscribeEvent
         public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
             if (event.getEntity() instanceof ServerPlayer player) {
-                Server.clearExpiredDashInvulnerability(player.getUUID(), player.level().getGameTime());
+                Server.clearExpiredDashInvulnerability(player.getUUID(), player.serverLevel().getGameTime());
             }
         }
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            Server.clearExpiredDashInvulnerability(player.getUUID(), player.level().getGameTime());
+            Server.clearExpiredDashInvulnerability(player.getUUID(), player.serverLevel().getGameTime());
             var skill = Skills.FLASHING.get();
             if (!skill.isEnabled(player)) {
                 ControlSovereignty.maintain(player, skill.getKey(), false);
@@ -605,7 +605,7 @@ public final class Flashing extends Skill {
                 Server.DASH_QUEUES.remove(player.getUUID());
                 Server.cancelPendingDashInvulnerability(
                         player.getUUID(),
-                        player.level().getGameTime()
+                        player.serverLevel().getGameTime()
                 );
             }
             ControlSovereignty.maintain(player, skill.getKey(), skill.isEnabled(player));
@@ -639,16 +639,16 @@ public final class Flashing extends Skill {
         public static ItemStack headFor(LivingEntity target) {
             if (target instanceof Player player) {
                 var head = new ItemStack(Items.PLAYER_HEAD);
-                head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
+                head.set(DataComponents.PROFILE, new ResolvableProfile(player.getGameProfile()));
                 return head;
             }
             var type = target.getType();
-            if (type == EntityTypes.SKELETON) return new ItemStack(Items.SKELETON_SKULL);
-            if (type == EntityTypes.WITHER_SKELETON) return new ItemStack(Items.WITHER_SKELETON_SKULL);
-            if (type == EntityTypes.ZOMBIE) return new ItemStack(Items.ZOMBIE_HEAD);
-            if (type == EntityTypes.CREEPER) return new ItemStack(Items.CREEPER_HEAD);
-            if (type == EntityTypes.PIGLIN) return new ItemStack(Items.PIGLIN_HEAD);
-            if (type == EntityTypes.ENDER_DRAGON) return new ItemStack(Items.DRAGON_HEAD);
+            if (type == EntityType.SKELETON) return new ItemStack(Items.SKELETON_SKULL);
+            if (type == EntityType.WITHER_SKELETON) return new ItemStack(Items.WITHER_SKELETON_SKULL);
+            if (type == EntityType.ZOMBIE) return new ItemStack(Items.ZOMBIE_HEAD);
+            if (type == EntityType.CREEPER) return new ItemStack(Items.CREEPER_HEAD);
+            if (type == EntityType.PIGLIN) return new ItemStack(Items.PIGLIN_HEAD);
+            if (type == EntityType.ENDER_DRAGON) return new ItemStack(Items.DRAGON_HEAD);
             return ItemStack.EMPTY;
         }
 

@@ -1,6 +1,6 @@
 package org.academy.internal.server.time;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -14,7 +14,7 @@ import java.util.*;
 final class TemporalReplayAdapters {
     private static final int MAX_FRAME_BYTES = 32 * 1024;
     private final MinecraftServer server;
-    private final Map<Identifier, Entry> registrations = new LinkedHashMap<>();
+    private final Map<ResourceLocation, Entry> registrations = new LinkedHashMap<>();
     private boolean calling;
 
     TemporalReplayAdapters(MinecraftServer server) {
@@ -25,7 +25,7 @@ final class TemporalReplayAdapters {
         if (calling) throw new IllegalStateException("Cannot change timelines from a replay adapter");
     }
 
-    TemporalReplayAdapter.Registration register(Identifier id, EntityType<?> type, TemporalReplayAdapter adapter,
+    TemporalReplayAdapter.Registration register(ResourceLocation id, EntityType<?> type, TemporalReplayAdapter adapter,
                                                 CallerAuthority.Origin owner) {
         requireIdle();
         Objects.requireNonNull(id);
@@ -50,12 +50,12 @@ final class TemporalReplayAdapters {
     }
 
     private final class Entry implements TemporalReplayAdapter.Registration {
-        final Identifier id;
+        final ResourceLocation id;
         final EntityType<?> type;
         final CallerAuthority.Origin owner;
         @Nullable TemporalReplayAdapter adapter;
 
-        Entry(Identifier id, EntityType<?> type, TemporalReplayAdapter adapter, CallerAuthority.Origin owner) {
+        Entry(ResourceLocation id, EntityType<?> type, TemporalReplayAdapter adapter, CallerAuthority.Origin owner) {
             this.id = id;
             this.type = type;
             this.adapter = adapter;

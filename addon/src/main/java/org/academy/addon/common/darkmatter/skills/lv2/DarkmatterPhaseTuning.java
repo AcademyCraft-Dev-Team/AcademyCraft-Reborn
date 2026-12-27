@@ -1,5 +1,6 @@
 package org.academy.addon.common.darkmatter.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -71,13 +72,13 @@ public final class DarkmatterPhaseTuning extends Skill {
         register(Client.KEY_ALPHA, Client.LEGACY_KEY_ALPHA_PRESS, Client.LEGACY_KEY_ALPHA_RELEASE,
                 Direction.ALPHA, 0);
         register(Client.KEY_BETA, Client.LEGACY_KEY_BETA_PRESS, Client.LEGACY_KEY_BETA_RELEASE,
-                Direction.BETA, InputConstants.MOD_ALT);
+                Direction.BETA, GLFW.GLFW_MOD_ALT);
         InputSystem.addKeyBinding(Client.KEY_PRESET, Client.CONFIG.getKeyBinding(Client.KEY_PRESET,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_J,
-                        InputConstants.PRESS, InputConstants.MOD_CONTROL)), _ -> Client.cyclePreset());
+                        InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL)), unused -> Client.cyclePreset());
         InputSystem.addKeyBinding(Client.KEY_SAVE_PRESET, Client.CONFIG.getKeyBinding(Client.KEY_SAVE_PRESET,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_J,
-                        InputConstants.PRESS, InputConstants.MOD_SHIFT)), _ -> Client.savePreset());
+                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT)), unused -> Client.savePreset());
         AcademyCraftClient.Config.INSTANCE.save();
     }
 
@@ -98,9 +99,9 @@ public final class DarkmatterPhaseTuning extends Skill {
         InputSystem.addMaintainedKeyBinding(
                 keyName,
                 binding,
-                _ -> Client.control(direction, true),
-                _ -> Client.control(direction, false),
-                _ -> Client.heartbeat(direction),
+                unused -> Client.control(direction, true),
+                unused -> Client.control(direction, false),
+                unused -> Client.heartbeat(direction),
                 () -> AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_PHASE_TUNING.get())
         );
     }
@@ -183,8 +184,8 @@ public final class DarkmatterPhaseTuning extends Skill {
             CONFIG.presets()[Math.floorMod(CONFIG.selectedPreset, 3)] = percent;
             AcademyCraftClient.Config.INSTANCE.save();
             var player = Minecraft.getInstance().player;
-            if (player != null) player.sendOverlayMessage(Component.translatable(
-                    "message.academy.darkmatter.phase_preset_saved", percent, 100 - percent));
+            if (player != null) player.displayClientMessage(Component.translatable(
+                    "message.academy.darkmatter.phase_preset_saved", percent, 100 - percent), true);
         }
 
         public static int activePresetTarget() {
@@ -250,7 +251,7 @@ public final class DarkmatterPhaseTuning extends Skill {
 
         public static boolean beginTuning(ServerPlayer player, Direction direction) {
             if (!AddonSkills.DARKMATTER_PHASE_TUNING.get().isEnabled(player)) return false;
-            TUNING.compute(player.getUUID(), (_, existing) -> {
+            TUNING.compute(player.getUUID(), (unused, existing) -> {
                 var now = player.level().getGameTime();
                 if (existing != null && existing.direction == direction
                         && existing.level == player.level()) {

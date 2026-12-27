@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.electromaster;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -26,15 +26,15 @@ import java.util.Locale;
 public final class MagneticTargets {
     private static final TagKey<Block> MAGNETIC_BLOCKS = TagKey.create(
             Registries.BLOCK,
-            Identifier.fromNamespaceAndPath(AcademyCraft.MOD_ID, "magnetic_blocks")
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MOD_ID, "magnetic_blocks")
     );
     private static final TagKey<Item> MAGNETIC_ITEMS = TagKey.create(
             Registries.ITEM,
-            Identifier.fromNamespaceAndPath(AcademyCraft.MOD_ID, "magnetic_items")
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MOD_ID, "magnetic_items")
     );
     private static final TagKey<EntityType<?>> MAGNETIC_ENTITY_TYPES = TagKey.create(
             Registries.ENTITY_TYPE,
-            Identifier.fromNamespaceAndPath(AcademyCraft.MOD_ID, "magnetic_entities")
+            ResourceLocation.fromNamespaceAndPath(AcademyCraft.MOD_ID, "magnetic_entities")
     );
     private static final EquipmentSlot[] CHECKED_EQUIPMENT_SLOTS = {
             EquipmentSlot.MAINHAND,
@@ -82,7 +82,7 @@ public final class MagneticTargets {
         if (blockPath.equals("obsidian") || blockPath.equals("crying_obsidian")) return false;
         var sound = state.getSoundType();
         if (state.is(MAGNETIC_BLOCKS)
-                || sound == SoundType.IRON
+                || sound == SoundType.METAL
                 || sound == SoundType.ANVIL
                 || sound == SoundType.CHAIN) {
             return true;

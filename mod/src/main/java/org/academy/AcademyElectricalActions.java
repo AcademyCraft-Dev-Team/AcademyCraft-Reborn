@@ -84,7 +84,7 @@ public final class AcademyElectricalActions {
                                      Predicate<LivingEntity> allowed, boolean particles) {
         if (!target.isAlive() || !allowed.test(target)) return false;
         var level = (ServerLevel) caster.level();
-        var applied = target.hurtServer(level, SkillDamageSource.of(caster, skill, DamageTypes.ELECTRO_DAMAGE), damage);
+        var applied = target.hurt(SkillDamageSource.of(caster, skill, DamageTypes.ELECTRO_DAMAGE), damage);
         if (particles && applied) {
             ElectromasterGraphEffects.spawnContactShock(level,
                     caster.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 1f);
@@ -160,7 +160,7 @@ public final class AcademyElectricalActions {
                 double distance = actor.subject().distanceToSqr(target);
                 if (distance < inner * inner || distance > outer * outer) continue;
                 hits.add(target.getUUID());
-                target.hurtServer(actor.level(), source, damage(actor, echo ? 2 : 4));
+                target.hurt(source, damage(actor, echo ? 2 : 4));
             }
             return true;
         }

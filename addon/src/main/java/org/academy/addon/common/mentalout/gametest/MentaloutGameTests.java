@@ -1,27 +1,17 @@
 package org.academy.addon.common.mentalout.gametest;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.Mth;
@@ -31,7 +21,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -39,11 +28,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
@@ -56,37 +41,29 @@ import java.util.stream.Collectors;
 
 import static org.academy.AcademyServices.COMBAT;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MentaloutGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE = AcademyCraft.academy("mentalout_function");
-    private static final Identifier SOURCE = AcademyCraft.academy("gametest_mental_control");
-    private static final Identifier PERCEPTION_SOURCE = AcademyCraft.academy("gametest_mental_perception");
-    private static final Identifier IMPRESSION_GUARD_SOURCE = AcademyCraft.academy("impression_guard_target");
+    private static final ResourceLocation SOURCE = AcademyCraft.academy("gametest_mental_control");
+    private static final ResourceLocation PERCEPTION_SOURCE = AcademyCraft.academy("gametest_mental_perception");
+    private static final ResourceLocation IMPRESSION_GUARD_SOURCE = AcademyCraft.academy("impression_guard_target");
     private static final AtomicInteger NEXT_CONTROLLER_ID = new AtomicInteger();
 
     private MentaloutGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> MentaloutTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        return GameTestData.suite(MentaloutGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : Scenario.values()) {
 
             var environment = event.registerEnvironment(
-                    AcademyCraft.academy("mentalout/" + scenario.serializedName),
-                    new TestEnvironmentDefinition.AllOf(List.of())
-            );
+                    AcademyCraft.academy("mentalout/" + scenario.serializedName));
             var data = GameTestData.of(
                     environment,
-                    Identifier.withDefaultNamespace("empty"),
+                    ResourceLocation.withDefaultNamespace("empty"),
                     scenario.maxTicks,
                     0,
                     true,
@@ -166,7 +143,7 @@ public final class MentaloutGameTests {
                 SOURCE,
                 100,
                 new ControlDirective.MoveTo(new ControlDestination.Position(
-                        subject.level().dimension().identifier(),
+                        subject.level().dimension().location(),
                         destination
                 ))
         ));
@@ -213,15 +190,14 @@ public final class MentaloutGameTests {
                 return true;
             }
         };
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
-        COMBAT.runInternalCorrection(player, () -> player.snapTo(position.x, position.y, position.z, 0.0F, 0.0F));
+        GameTestData.connect(connection);
+        COMBAT.runInternalCorrection(player, () -> player.moveTo(position.x, position.y, position.z, 0.0F, 0.0F));
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.spawnInvulnerableTime = 0;
         onFinish(helper, () -> {
             var players = helper.getLevel().getServer().getPlayerList();
             if (players.getPlayer(player.getUUID()) == player) players.remove(player);
         });
-        player.connection.markClientLoaded();
         helper.assertTrue(player.position().distanceToSqr(position) < 1.0e-6,
                 "Controller must join in the test arena");
         player.setGameMode(GameType.SURVIVAL);
@@ -243,7 +219,8 @@ public final class MentaloutGameTests {
         controller.setYRot(0.0f);
         controller.setXRot(-30.0f);
         helper.assertTrue(controller.getXRot() == -30, "Pitch rejected");
-        controller.setLastClientInput(new Input(true, false, false, false, false, false, true));
+        controller.setPlayerInput(0.0f, 1.0f, false, false);
+        controller.setSprinting(true);
     }
 
     private static void prepareArena(GameTestHelper helper) {
@@ -274,13 +251,13 @@ public final class MentaloutGameTests {
         var forced = new ArrayList<ChunkPos>();
         var level = helper.getLevel();
         onFinish(helper, () -> {
-            for (var chunk : forced) level.setChunkForced(chunk.x(), chunk.z(), false);
+            for (var chunk : forced) level.setChunkForced(chunk.x, chunk.z, false);
             forced.clear();
         });
-        var min = ChunkPos.containing(helper.absolutePos(new BlockPos(-2, 0, -2)));
-        var max = ChunkPos.containing(helper.absolutePos(new BlockPos(16, 0, 16)));
-        for (var x = min.x(); x <= max.x(); x++) {
-            for (var z = min.z(); z <= max.z(); z++) {
+        var min = new ChunkPos(helper.absolutePos(new BlockPos(-2, 0, -2)));
+        var max = new ChunkPos(helper.absolutePos(new BlockPos(16, 0, 16)));
+        for (var x = min.x; x <= max.x; x++) {
+            for (var z = min.z; z <= max.z; z++) {
                 if (level.setChunkForced(x, z, true)) forced.add(new ChunkPos(x, z));
             }
         }
@@ -294,10 +271,10 @@ public final class MentaloutGameTests {
                 var workers = new ArrayList<LivingEntity>();
                 for (var x = 0; x < 10; x++) for (var z = 0; z < 10; z++) helper.setBlock(x, 1, z, Blocks.STONE);
                 for (var i = 0; i < 64; i++) {
-                    var worker = helper.spawn(EntityTypes.VILLAGER, i % 8 + 1, 2, i / 8 + 1);
+                    var worker = helper.spawn(EntityType.VILLAGER, i % 8 + 1, 2, i / 8 + 1);
                     workers.add(worker);
                 }
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(),
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(),
                         helper.absolutePos(new BlockPos(0, 2, 0)), helper.absolutePos(new BlockPos(9, 2, 9)));
                 var result = GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, workers,
                         new GroupControlCommand.Work(region, WorkSettings.defaults()), 1000));
@@ -318,7 +295,7 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 2, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 2, 2, 1);
                 var cropPos = helper.absolutePos(new BlockPos(3, 2, 1));
                 var supplyPos = helper.absolutePos(new BlockPos(1, 2, 2));
                 helper.setBlock(3, 1, 1, Blocks.DIRT);
@@ -327,7 +304,7 @@ public final class MentaloutGameTests {
                 chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 16));
                 var settings = new WorkSettings(WorkSettings.Mode.FARMING, true, false, true, false,
                         List.of("minecraft:wheat"), Optional.of(supplyPos), Optional.empty());
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), cropPos.below(), cropPos);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), cropPos.below(), cropPos);
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
                         new GroupControlCommand.Work(region, settings), 1000));
                 var subjects = Set.of(worker.getUUID());
@@ -352,10 +329,10 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 2, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 2, 2, 1);
                 var block = helper.absolutePos(new BlockPos(3, 2, 1));
                 helper.setBlock(3, 2, 1, Blocks.STONE);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), block, block);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), block, block);
                 var settings = new WorkSettings(WorkSettings.Mode.MINING, false, true, false, false,
                         List.of("minecraft:stone"), Optional.empty(), Optional.empty());
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
@@ -376,12 +353,12 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 1, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 1, 2, 1);
                 var min = helper.absolutePos(new BlockPos(4, 2, 1));
                 var max = helper.absolutePos(new BlockPos(7, 8, 4));
                 for (var block : BlockPos.betweenClosed(min, max))
                     helper.getLevel().setBlock(block, Blocks.DIRT.defaultBlockState(), 3);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), min, max);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), min, max);
                 var settings = new WorkSettings(WorkSettings.Mode.MINING, false, true, false, false,
                         List.of("minecraft:dirt"), Optional.empty(), Optional.empty());
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
@@ -405,8 +382,8 @@ public final class MentaloutGameTests {
                 for (var x = 0; x <= 28; x++) for (var z = 0; z <= 18; z++) helper.setBlock(x, 1, z, Blocks.STONE);
                 var workers = new ArrayList<LivingEntity>();
                 for (var i = 0; i < 64; i++) {
-                    LivingEntity worker = i < 4 ? helper.spawn(EntityTypes.RAVAGER, i % 8 + 1, 2, i / 8 + 1)
-                            : helper.spawn(EntityTypes.CREEPER, i % 8 + 1, 2, i / 8 + 1);
+                    LivingEntity worker = i < 4 ? helper.spawn(EntityType.RAVAGER, i % 8 + 1, 2, i / 8 + 1)
+                            : helper.spawn(EntityType.CREEPER, i % 8 + 1, 2, i / 8 + 1);
                     workers.add(worker);
                 }
                 var min = helper.absolutePos(new BlockPos(11, 2, 1));
@@ -415,7 +392,7 @@ public final class MentaloutGameTests {
                     helper.getLevel().setBlock(block, Blocks.DIRT.defaultBlockState(), 3);
                 var marker = min.west();
                 helper.getLevel().setBlock(marker, Blocks.DIRT.defaultBlockState(), 3);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), min, max);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), min, max);
                 var settings = new WorkSettings(WorkSettings.Mode.MINING, false, true, false, false,
                         List.of("minecraft:dirt"), Optional.empty(), Optional.empty(), WorkSettings.MiningReach.AREA);
                 var result = GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, workers,
@@ -442,10 +419,10 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 1, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 1, 2, 1);
                 var block = helper.absolutePos(new BlockPos(3, 12, 1));
                 helper.getLevel().setBlock(block, Blocks.STONE.defaultBlockState(), 3);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), block, block);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), block, block);
                 var nearby = new WorkSettings(WorkSettings.Mode.MINING, false, true, false, false,
                         List.of(), Optional.empty(), Optional.empty(), WorkSettings.MiningReach.NEARBY);
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
@@ -471,12 +448,12 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 1, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 1, 2, 1);
                 var low = helper.absolutePos(new BlockPos(3, 2, 1));
                 var high = low.above();
                 helper.getLevel().setBlock(low, Blocks.DIRT.defaultBlockState(), 3);
                 helper.getLevel().setBlock(high, Blocks.OBSIDIAN.defaultBlockState(), 3);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), low, high);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), low, high);
                 var settings = new WorkSettings(WorkSettings.Mode.MINING, false, true, false, false,
                         List.of(), Optional.empty(), Optional.empty(), WorkSettings.MiningReach.AREA);
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
@@ -496,14 +473,14 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.ZOMBIE, 2, 2, 1);
+                var worker = helper.spawn(EntityType.ZOMBIE, 2, 2, 1);
                 for (var slot : EquipmentSlot.values()) worker.setItemSlot(slot, ItemStack.EMPTY);
                 var armor = worker.getAttribute(Attributes.ARMOR);
                 var attack = worker.getAttribute(Attributes.ATTACK_DAMAGE);
                 var armorBefore = armor.getValue();
                 var attackBefore = attack.getValue();
                 var cell = helper.absolutePos(new BlockPos(3, 2, 1));
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), cell, cell);
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(), cell, cell);
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
                         new GroupControlCommand.Work(region, WorkSettings.defaults()), 1000));
                 helper.runAtTickTime(10, () -> {
@@ -515,9 +492,9 @@ public final class MentaloutGameTests {
                     worker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
                 });
                 helper.runAtTickTime(25, () -> {
-                    helper.assertValueEqual(armor.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_armor")).amount(),
+                    helper.assertValueEqual(armor.getModifier(ResourceLocation.fromNamespaceAndPath("academy", "control_default_armor")).amount(),
                             9.0, "An occupied armor slot must not receive virtual armor");
-                    helper.assertTrue(attack.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_weapon")) == null,
+                    helper.assertTrue(attack.getModifier(ResourceLocation.fromNamespaceAndPath("academy", "control_default_weapon")) == null,
                             "Real equipment must replace the virtual weapon bonus");
                     var real = worker.getMainHandItem();
                     helper.assertTrue(ControlledEquipment.miningTool(worker, Blocks.STONE.defaultBlockState()) == real,
@@ -525,7 +502,7 @@ public final class MentaloutGameTests {
                     ControlledEquipment.damageRealTool(worker, real, 1);
                     helper.assertValueEqual(real.getDamageValue(), 1, "Real tools still consume durability");
                     GroupControlApi.cancelWork(helper.getLevel().getServer(), controller.getUUID(), Set.of(worker.getUUID()));
-                    helper.assertTrue(armor.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_armor")) == null,
+                    helper.assertTrue(armor.getModifier(ResourceLocation.fromNamespaceAndPath("academy", "control_default_armor")) == null,
                             "Cancelling control must remove default armor");
                     helper.assertTrue(worker.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "Virtual armor must not create items");
                     helper.assertTrue(helper.getLevel().getBlockState(cell).isAir(), "No supplied seed must mean no planting");
@@ -539,10 +516,10 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 2, 2, 1);
-                var sheep = helper.spawn(EntityTypes.SHEEP, 3, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 2, 2, 1);
+                var sheep = helper.spawn(EntityType.SHEEP, 3, 2, 1);
                 sheep.setNoAi(true);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(),
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(),
                         helper.absolutePos(new BlockPos(1, 2, 0)), helper.absolutePos(new BlockPos(4, 3, 2)));
                 var settings = new WorkSettings(WorkSettings.Mode.SHEARING, false, true, false, false,
                         List.of("minecraft:sheep"), Optional.empty(), Optional.empty());
@@ -562,9 +539,9 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 prepareArena(helper);
                 var controller = createController(helper);
-                var worker = helper.spawn(EntityTypes.VILLAGER, 3, 2, 1);
+                var worker = helper.spawn(EntityType.VILLAGER, 3, 2, 1);
                 MentalControlMemory.remember(controller, worker);
-                var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(),
+                var region = new BlockWorkRegion(helper.getLevel().dimension().location(),
                         helper.absolutePos(new BlockPos(2, 2, 1)), helper.absolutePos(new BlockPos(4, 2, 1)));
                 var result = GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
                         new GroupControlCommand.Work(region, WorkSettings.defaults()), 1000));
@@ -604,8 +581,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-                var cow = helper.spawn(EntityTypes.COW, 3, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+                var cow = helper.spawn(EntityType.COW, 3, 2, 1);
                 zombie.setPersistenceRequired();
                 zombie.setNoAi(true);
                 cow.setPersistenceRequired();
@@ -637,7 +614,7 @@ public final class MentaloutGameTests {
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(4, 2, 1)
                 ));
-                subject.snapTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
+                subject.moveTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
                 var freeze = freeze(controller, subject, 8L);
                 var relation = impression(controller, subject);
 
@@ -664,7 +641,7 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper, GameType.SURVIVAL);
-                var allay = helper.spawn(EntityTypes.ALLAY, 3, 2, 1);
+                var allay = helper.spawn(EntityType.ALLAY, 3, 2, 1);
                 allay.setPersistenceRequired();
                 var relation = impression(controller, allay);
                 var initialPosition = allay.position();
@@ -714,7 +691,7 @@ public final class MentaloutGameTests {
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(4, 2, 1)
                 ));
-                subject.snapTo(
+                subject.moveTo(
                         subjectPosition.x,
                         subjectPosition.y,
                         subjectPosition.z,
@@ -770,7 +747,7 @@ public final class MentaloutGameTests {
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(3, 2, 1)
                 ));
-                subject.snapTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
+                subject.moveTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
                 helper.assertTrue(subject.position().distanceToSqr(subjectPosition) < 1.0e-6,
                         "Server path must start at the requested position");
                 var destination = helper.absoluteVec(Vec3.atBottomCenterOf(
@@ -783,7 +760,7 @@ public final class MentaloutGameTests {
                         SOURCE,
                         250,
                         new ControlDirective.MoveTo(new ControlDestination.Position(
-                                helper.getLevel().dimension().identifier(), destination))
+                                helper.getLevel().dimension().location(), destination))
                 ));
                 helper.runAtTickTime(32L, () -> {
                     helper.assertTrue(handle.failureReason().isEmpty(),
@@ -801,11 +778,11 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-                var cow = helper.spawn(EntityTypes.COW, 3, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+                var cow = helper.spawn(EntityType.COW, 3, 2, 1);
                 zombie.setPersistenceRequired();
                 cow.setPersistenceRequired();
-                cow.setPermanentlyInvulnerable(true);
+                cow.setInvulnerable(true);
                 var handle = forceTargetPermanently(controller, zombie, cow);
 
                 helper.runAtTickTime(170L, () -> {
@@ -814,8 +791,8 @@ public final class MentaloutGameTests {
                             MentalControlRuntime.getForcedTarget(zombie) == cow,
                             "Permanent forced target was not maintained"
                     );
-                    cow.setPermanentlyInvulnerable(false);
-                    cow.kill(helper.getLevel());
+                    cow.setInvulnerable(false);
+                    cow.kill();
                 });
                 helper.runAtTickTime(175L, () -> {
                     helper.assertTrue(handle.isClosed(), "Target death did not release permanent target lease");
@@ -832,9 +809,9 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var target = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 3);
+                var target = helper.spawn(EntityType.ZOMBIE, 1, 2, 3);
                 target.setPersistenceRequired();
-                controller.snapTo(controller.getX(), controller.getY(), controller.getZ(), 0.0f, 0.0f);
+                controller.moveTo(controller.getX(), controller.getY(), controller.getZ(), 0.0f, 0.0f);
 
                 helper.runAtTickTime(2L, () -> {
                     var entityHit = MentaloutTargeting.findSightDestination(
@@ -848,7 +825,7 @@ public final class MentaloutGameTests {
                     var moved = helper.absoluteVec(Vec3.atBottomCenterOf(
                             new BlockPos(12, 2, 3)
                     ));
-                    target.snapTo(moved.x, moved.y, moved.z, 0.0f, 0.0f);
+                    target.moveTo(moved.x, moved.y, moved.z, 0.0f, 0.0f);
                     helper.setBlock(1, 3, 4, Blocks.STONE);
                 });
                 helper.runAtTickTime(4L, () -> {
@@ -859,7 +836,7 @@ public final class MentaloutGameTests {
                     ));
                     helper.assertTrue(
                             blockHit instanceof ControlDestination.Position(var dimension, var value)
-                                    && dimension.equals(helper.getLevel().dimension().identifier())
+                                    && dimension.equals(helper.getLevel().dimension().location())
                                     && value.distanceToSqr(expected) < 1.0e-6,
                             "Sight destination did not return the outside face position"
                     );
@@ -872,7 +849,7 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 2, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 2, 2, 1);
                 zombie.setPersistenceRequired();
                 var destination = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(4, 2, 1)
@@ -883,7 +860,7 @@ public final class MentaloutGameTests {
                         SOURCE,
                         100,
                         new ControlDirective.MoveTo(new ControlDestination.Position(
-                                helper.getLevel().dimension().identifier(),
+                                helper.getLevel().dimension().location(),
                                 destination
                         ))
                 ));
@@ -913,8 +890,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 4, 2, 1);
-                var villager = helper.spawn(EntityTypes.VILLAGER, 1, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 4, 2, 1);
+                var villager = helper.spawn(EntityType.VILLAGER, 1, 2, 1);
                 zombie.setPersistenceRequired();
                 villager.setPersistenceRequired();
                 villager.setNoAi(true);
@@ -930,7 +907,7 @@ public final class MentaloutGameTests {
                         SOURCE,
                         100,
                         new ControlDirective.MoveTo(new ControlDestination.Position(
-                                helper.getLevel().dimension().identifier(),
+                                helper.getLevel().dimension().location(),
                                 destination
                         ))
                 ));
@@ -970,8 +947,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var attacker = helper.spawn(EntityTypes.SLIME, 2, 2, 1);
-                var victim = helper.spawn(EntityTypes.SLIME, 3, 2, 3);
+                var attacker = helper.spawn(EntityType.SLIME, 2, 2, 1);
+                var victim = helper.spawn(EntityType.SLIME, 3, 2, 3);
                 attacker.setSize(2, true);
                 victim.setSize(2, true);
                 attacker.setPersistenceRequired();
@@ -986,7 +963,7 @@ public final class MentaloutGameTests {
                         SOURCE,
                         100,
                         new ControlDirective.MoveTo(new ControlDestination.Position(
-                                helper.getLevel().dimension().identifier(),
+                                helper.getLevel().dimension().location(),
                                 destination
                         ))
                 ));
@@ -1013,7 +990,7 @@ public final class MentaloutGameTests {
                                     + closestDistanceSqr[0]);
 
                     var targetHandle = forceTargetPermanently(controller, attacker, victim);
-                    victim.snapTo(
+                    victim.moveTo(
                             attacker.getX() + 0.25,
                             attacker.getY(),
                             attacker.getZ(),
@@ -1035,7 +1012,7 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 6, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 6, 2, 1);
                 zombie.setPersistenceRequired();
                 for (var x = 9; x <= 11; x++) {
                     for (var z = 0; z <= 2; z++) {
@@ -1056,7 +1033,7 @@ public final class MentaloutGameTests {
                         SOURCE,
                         100,
                         new ControlDirective.MoveTo(new ControlDestination.Position(
-                                helper.getLevel().dimension().identifier(),
+                                helper.getLevel().dimension().location(),
                                 destination
                         ))
                 ));
@@ -1083,12 +1060,12 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                controller.setPermanentlyInvulnerable(true);
-                var guardian = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
-                var threat = helper.spawn(EntityTypes.SKELETON, 6, 2, 1);
+                controller.setInvulnerable(true);
+                var guardian = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
+                var threat = helper.spawn(EntityType.SKELETON, 6, 2, 1);
                 guardian.setPersistenceRequired();
                 threat.setPersistenceRequired();
-                threat.setPermanentlyInvulnerable(true);
+                threat.setInvulnerable(true);
                 var threatHandle = forceTarget(controller, threat, controller, 40L);
                 var handle = MentalControlApi.apply(ControlRequest.permanent(
                         controller,
@@ -1119,8 +1096,8 @@ public final class MentaloutGameTests {
                             AttackDecision.DENY,
                             "Guard protection decision"
                     );
-                    threat.setPermanentlyInvulnerable(false);
-                    threat.kill(helper.getLevel());
+                    threat.setInvulnerable(false);
+                    threat.kill();
                     threatHandle.close();
                 });
                 helper.runAtTickTime(60L, () -> {
@@ -1141,8 +1118,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
-                var villager = helper.spawn(EntityTypes.VILLAGER, 8, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
+                var villager = helper.spawn(EntityType.VILLAGER, 8, 2, 1);
                 zombie.setPersistenceRequired();
                 villager.setPersistenceRequired();
                 villager.setNoAi(true);
@@ -1179,8 +1156,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-                var cow = helper.spawn(EntityTypes.COW, 3, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+                var cow = helper.spawn(EntityType.COW, 3, 2, 1);
                 zombie.setPersistenceRequired();
                 cow.setPersistenceRequired();
                 zombie.setTarget(cow);
@@ -1246,8 +1223,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-                var skeleton = helper.spawn(EntityTypes.SKELETON, 3, 2, 1);
+                var zombie = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+                var skeleton = helper.spawn(EntityType.SKELETON, 3, 2, 1);
                 zombie.setPersistenceRequired();
                 skeleton.setPersistenceRequired();
                 var zombieRelation = impression(controller, zombie);
@@ -1282,8 +1259,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var guardian = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-                var aggressor = helper.spawn(EntityTypes.SKELETON, 3, 2, 1);
+                var guardian = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+                var aggressor = helper.spawn(EntityType.SKELETON, 3, 2, 1);
                 guardian.setPersistenceRequired();
                 aggressor.setPersistenceRequired();
                 var relation = impression(controller, guardian);
@@ -1316,21 +1293,20 @@ public final class MentaloutGameTests {
                 var level = helper.getLevel();
                 var controller = createController(helper);
                 GameType.SURVIVAL.updatePlayerAbilities(controller.getAbilities());
-                controller.connection.markClientLoaded();
-                var guardian = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
-                var villager = helper.spawn(EntityTypes.VILLAGER, 4, 2, 1);
-                var selfAggressor = helper.spawn(EntityTypes.SKELETON, 7, 2, 1);
-                var controllerAggressor = helper.spawn(EntityTypes.PILLAGER, 10, 2, 1);
-                var targetingAggressor = helper.spawn(EntityTypes.DROWNED, 13, 2, 1);
+                var guardian = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+                var villager = helper.spawn(EntityType.VILLAGER, 4, 2, 1);
+                var selfAggressor = helper.spawn(EntityType.SKELETON, 7, 2, 1);
+                var controllerAggressor = helper.spawn(EntityType.PILLAGER, 10, 2, 1);
+                var targetingAggressor = helper.spawn(EntityType.DROWNED, 13, 2, 1);
                 guardian.setPersistenceRequired();
                 villager.setPersistenceRequired();
                 selfAggressor.setPersistenceRequired();
                 controllerAggressor.setPersistenceRequired();
                 targetingAggressor.setPersistenceRequired();
-                villager.setPermanentlyInvulnerable(true);
-                selfAggressor.setPermanentlyInvulnerable(true);
-                controllerAggressor.setPermanentlyInvulnerable(true);
-                targetingAggressor.setPermanentlyInvulnerable(true);
+                villager.setInvulnerable(true);
+                selfAggressor.setInvulnerable(true);
+                controllerAggressor.setInvulnerable(true);
+                targetingAggressor.setInvulnerable(true);
                 selfAggressor.setNoAi(true);
                 controllerAggressor.setNoAi(true);
                 targetingAggressor.setNoAi(true);
@@ -1353,8 +1329,7 @@ public final class MentaloutGameTests {
                     );
 
                     helper.assertTrue(
-                            guardian.hurtServer(
-                                    level,
+                            guardian.hurt(
                                     level.damageSources().mobAttack(selfAggressor),
                                     2.0F
                             ),
@@ -1377,8 +1352,7 @@ public final class MentaloutGameTests {
                 }).thenExecute(() -> {
                     var previousHealth = controller.getHealth();
                     helper.assertTrue(
-                            controller.hurtServer(
-                                    level,
+                            controller.hurt(
                                     level.damageSources().mobAttack(controllerAggressor),
                                     2.0F
                             ),
@@ -1446,7 +1420,7 @@ public final class MentaloutGameTests {
                 }).thenExecute(() -> {
                     relation.close();
                     GameType.CREATIVE.updatePlayerAbilities(controller.getAbilities());
-                    villager.setPermanentlyInvulnerable(false);
+                    villager.setInvulnerable(false);
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(
                             MentalControlRuntime.getForcedTarget(guardian) == null,
@@ -1467,7 +1441,7 @@ public final class MentaloutGameTests {
                             "Zombie target selector did not autonomously recover after impression release"
                     );
                 }).thenExecute(() -> {
-                    villager.setPermanentlyInvulnerable(true);
+                    villager.setInvulnerable(true);
                     newerGuardTarget[0].close();
                     helper.getLevel().getServer().getPlayerList().remove(controller);
                 }).thenSucceed();
@@ -1478,23 +1452,23 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 var level = helper.getLevel();
                 var controller = createController(helper);
-                var neutral = helper.spawn(EntityTypes.ZOMBIFIED_PIGLIN, 1, 2, 1);
-                var brainMob = helper.spawn(EntityTypes.PIGLIN, 4, 2, 1);
-                var outsider = helper.spawn(EntityTypes.VILLAGER, 7, 2, 1);
-                var aggressor = helper.spawn(EntityTypes.SKELETON, 10, 2, 1);
+                var neutral = helper.spawn(EntityType.ZOMBIFIED_PIGLIN, 1, 2, 1);
+                var brainMob = helper.spawn(EntityType.PIGLIN, 4, 2, 1);
+                var outsider = helper.spawn(EntityType.VILLAGER, 7, 2, 1);
+                var aggressor = helper.spawn(EntityType.SKELETON, 10, 2, 1);
                 neutral.setPersistenceRequired();
                 brainMob.setPersistenceRequired();
                 outsider.setPersistenceRequired();
                 aggressor.setPersistenceRequired();
-                outsider.setPermanentlyInvulnerable(true);
-                aggressor.setPermanentlyInvulnerable(true);
+                outsider.setInvulnerable(true);
+                aggressor.setInvulnerable(true);
                 outsider.setNoAi(true);
                 aggressor.setNoAi(true);
 
                 var neutralRelation = impression(controller, neutral);
                 var brainRelation = impression(controller, brainMob);
-                neutral.setPersistentAngerTarget(EntityReference.of(outsider));
-                neutral.setTimeToRemainAngry(200L);
+                neutral.setPersistentAngerTarget(outsider.getUUID());
+                neutral.setRemainingPersistentAngerTime(200);
                 brainMob.getBrain().setMemory(MemoryModuleType.ANGRY_AT, outsider.getUUID());
                 brainMob.getBrain().setMemory(MemoryModuleType.UNIVERSAL_ANGER, true);
                 brainMob.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, outsider);
@@ -1517,8 +1491,7 @@ public final class MentaloutGameTests {
                             "Impression retained an unauthorized Brain attack target"
                     );
                     helper.assertTrue(
-                            neutral.hurtServer(
-                                    level,
+                            neutral.hurt(
                                     level.damageSources().mobAttack(aggressor),
                                     2.0F
                             ),
@@ -1529,7 +1502,7 @@ public final class MentaloutGameTests {
                 helper.runAtTickTime(7L, () -> {
                     var angerTarget = neutral.getPersistentAngerTarget();
                     helper.assertTrue(
-                            angerTarget != null && angerTarget.matches(aggressor),
+                            angerTarget != null && angerTarget.equals(aggressor.getUUID()),
                             "Authorized retaliation did not become persistent anger"
                     );
                     helper.assertValueEqual(
@@ -1548,10 +1521,10 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var ghast = helper.spawn(EntityTypes.GHAST, 2, 10, 0);
-                var phantom = helper.spawn(EntityTypes.PHANTOM, 2, 16, 1);
-                var blaze = helper.spawn(EntityTypes.BLAZE, 2, 5, 3);
-                var vex = helper.spawn(EntityTypes.VEX, 2, 21, 4);
+                var ghast = helper.spawn(EntityType.GHAST, 2, 10, 0);
+                var phantom = helper.spawn(EntityType.PHANTOM, 2, 16, 1);
+                var blaze = helper.spawn(EntityType.BLAZE, 2, 5, 3);
+                var vex = helper.spawn(EntityType.VEX, 2, 21, 4);
                 var subjects = new Mob[]{ghast, phantom, blaze, vex};
                 for (var subject : subjects) subject.setPersistenceRequired();
 
@@ -1600,7 +1573,7 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var wither = helper.spawn(EntityTypes.WITHER, 2, 8, 1);
+                var wither = helper.spawn(EntityType.WITHER, 2, 8, 1);
                 wither.setPersistenceRequired();
                 wither.setInvulnerableTicks(0);
                 var destination = helper.absoluteVec(new Vec3(8.5, 10.0, 1.5));
@@ -1626,8 +1599,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var warden = helper.spawn(EntityTypes.WARDEN, 1, 2, 1);
-                var target = helper.spawn(EntityTypes.WARDEN, 3, 2, 1);
+                var warden = helper.spawn(EntityType.WARDEN, 1, 2, 1);
+                var target = helper.spawn(EntityType.WARDEN, 3, 2, 1);
                 warden.setPersistenceRequired();
                 target.setPersistenceRequired();
                 target.setNoAi(true);
@@ -1659,8 +1632,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var warden = helper.spawn(EntityTypes.WARDEN, 2, 2, 1);
-                var cow = helper.spawn(EntityTypes.COW, 2, 2, 4);
+                var warden = helper.spawn(EntityType.WARDEN, 2, 2, 1);
+                var cow = helper.spawn(EntityType.COW, 2, 2, 4);
                 cow.setPersistenceRequired();
                 cow.setNoAi(true);
                 var destination = helper.absoluteVec(Vec3.atBottomCenterOf(
@@ -1672,7 +1645,7 @@ public final class MentaloutGameTests {
                         SOURCE,
                         100,
                         new ControlDirective.MoveTo(new ControlDestination.Position(
-                                helper.getLevel().dimension().identifier(),
+                                helper.getLevel().dimension().location(),
                                 destination
                         ))
                 ));
@@ -1693,8 +1666,7 @@ public final class MentaloutGameTests {
                     var relation = impression(controller, warden);
                     warden.increaseAngerAt(cow, 150, false);
                     var oldHealth = cow.getHealth();
-                    var hurt = cow.hurtServer(
-                            helper.getLevel(),
+                    var hurt = cow.hurt(
                             helper.getLevel().damageSources().sonicBoom(warden),
                             10.0F
                     );
@@ -1723,8 +1695,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var wither = helper.spawn(EntityTypes.WITHER, 1, 4, 1);
-                var cow = helper.spawn(EntityTypes.COW, 3, 2, 1);
+                var wither = helper.spawn(EntityType.WITHER, 1, 4, 1);
+                var cow = helper.spawn(EntityType.COW, 3, 2, 1);
                 wither.setPersistenceRequired();
                 wither.setInvulnerableTicks(0);
                 cow.setPersistenceRequired();
@@ -1746,8 +1718,8 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var dragon = helper.spawn(EntityTypes.ENDER_DRAGON, 1, 20, 1);
-                var cow = helper.spawn(EntityTypes.COW, 3, 2, 1);
+                var dragon = helper.spawn(EntityType.ENDER_DRAGON, 1, 20, 1);
+                var cow = helper.spawn(EntityType.COW, 3, 2, 1);
                 cow.setPersistenceRequired();
                 var handle = forceTarget(controller, dragon, cow, 35L);
                 var destination = helper.absoluteVec(new Vec3(8.5, 20.0, 1.5));
@@ -1802,16 +1774,6 @@ public final class MentaloutGameTests {
             }
         };
 
-        private static final Codec<Scenario> CODEC = Codec.STRING.comapFlatMap(
-                name -> {
-                    for (var scenario : values()) {
-                        if (scenario.serializedName.equals(name)) return DataResult.success(scenario);
-                    }
-                    return DataResult.error(() -> "Unknown Mentalout GameTest scenario: " + name);
-                },
-                scenario -> scenario.serializedName
-        );
-
         private final String serializedName;
         private final int maxTicks;
 
@@ -1823,19 +1785,12 @@ public final class MentaloutGameTests {
         abstract void run(GameTestHelper helper);
     }
 
-    private static final class MentaloutTestInstance extends GameTestInstance {
-        private static final MapCodec<MentaloutTestInstance> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(
-                        Scenario.CODEC.fieldOf("scenario").forGetter(test -> test.scenario),
-                        TestData.CODEC.forGetter(MentaloutTestInstance::info)
-                ).apply(instance, MentaloutTestInstance::new)
-        );
-
+    private static final class MentaloutTestInstance extends GameTestData.Instance {
         private final Scenario scenario;
 
         private MentaloutTestInstance(
                 Scenario scenario,
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
             this.scenario = scenario;
@@ -1848,14 +1803,5 @@ public final class MentaloutGameTests {
             scenario.run(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Mentalout " + scenario.name().toLowerCase(Locale.ROOT));
-        }
     }
 }

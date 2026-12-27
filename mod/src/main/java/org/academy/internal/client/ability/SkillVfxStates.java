@@ -2,7 +2,7 @@ package org.academy.internal.client.ability;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -97,7 +97,7 @@ public final class SkillVfxStates {
         SESSIONS.add(sink);
     }
 
-    public static void accept(Identifier dimension, long id, long revision, SkillVfxState state) {
+    public static void accept(ResourceLocation dimension, long id, long revision, SkillVfxState state) {
         var minecraft = Minecraft.getInstance();
         if (!minecraft.isSameThread()) {
             minecraft.execute(() -> accept(dimension, id, revision, state));
@@ -105,7 +105,7 @@ public final class SkillVfxStates {
         }
         var level = minecraft.level;
         if (level != world) reset(level);
-        if (level == null || !level.dimension().identifier().equals(dimension)) return;
+        if (level == null || !level.dimension().location().equals(dimension)) return;
         var terminal = state.oneShot() || (state instanceof SkillVfxState.End end && !end.hidden());
         if (!SEQUENCE.accept(id, revision, terminal)) return;
         received++;

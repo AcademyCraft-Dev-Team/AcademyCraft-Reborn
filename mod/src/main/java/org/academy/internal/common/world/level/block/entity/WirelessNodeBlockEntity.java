@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -18,12 +20,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.academy.AcademyCraft;
 import org.academy.api.common.wireless.WirelessNode;
 import org.academy.api.common.wireless.WirelessUser;
@@ -56,7 +55,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     public int ticks;
     private int energyStored = 5000;
     private final WirelessNodeFeOutput feOutput = new WirelessNodeFeOutput(this);
-    private @Nullable List<BlockCapabilityCache<EnergyHandler, @Nullable Direction>> feNeighbors;
+    private @Nullable List<BlockCapabilityCache<IEnergyStorage, @Nullable Direction>> feNeighbors;
     private long nextMissingConfigRetryTick = Long.MIN_VALUE;
     @Nullable
     private BlockPos connectedNodePos = null;
@@ -68,9 +67,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         coreState.start(ticks);
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
+    public void onBlockRemoved(BlockPos pos) {
         if (level instanceof ServerLevel serverLevel) {
             WirelessNetworkData.get(serverLevel).unregisterNode(pos, serverLevel);
         }
@@ -151,7 +148,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         }
     }
 
-    public EnergyHandler feOutput() {
+    public IEnergyStorage feOutput() {
         return feOutput;
     }
 
@@ -161,7 +158,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
             feNeighbors = new ArrayList<>(Direction.values().length);
             for (var side : Direction.values()) {
                 feNeighbors.add(BlockCapabilityCache.create(
-                        Capabilities.Energy.BLOCK, level, worldPosition.relative(side), side.getOpposite(),
+                        Capabilities.EnergyStorage.BLOCK, level, worldPosition.relative(side), side.getOpposite(),
                         () -> !isRemoved(), () -> {}));
             }
         }
@@ -171,12 +168,10 @@ public final class WirelessNodeBlockEntity extends BlockEntity
             if (available <= 0) return;
             var target = feNeighbors.get((start + index) % feNeighbors.size()).getCapability();
             if (target == null || target instanceof WirelessNodeFeOutput) continue;
-            try (var transaction = Transaction.openRoot()) {
-                int inserted = target.insert(available, transaction);
-                if (inserted > 0 && feOutput.extract(inserted, transaction) == inserted) {
-                    transaction.commit();
-                }
-            }
+            int accepted = target.receiveEnergy(available, true);
+            if (accepted <= 0) continue;
+            int inserted = target.receiveEnergy(Math.min(available, accepted), false);
+            if (inserted > 0) feOutput.extractEnergy(inserted, false);
         }
     }
 
@@ -216,11 +211,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         }
     }
 
-    void setEnergyDuringTransaction(int energy) {
-        energyStored = energy;
-    }
-
-    void markEnergyChanged() {
+    private void markEnergyChanged() {
         setChanged();
         if (level != null && !level.isClientSide()) {
             energyUpdates.markChanged();
@@ -275,7 +266,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        return feOutput.extractForItem(maxExtract, simulate);
+        return feOutput.extractEnergy(maxExtract, simulate);
     }
 
     @Override
@@ -290,9 +281,10 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, items, registries);
         output.putInt("energy_stored", energyStored);
         output.putInt("connected_users_count", connectedUsersCount);
         output.putInt("max_connected_users", maxConnectedUsers);
@@ -304,10 +296,11 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         energyStored = Mth.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
         connectedUsersCount = Math.max(0, input.getIntOr("connected_users_count", 0));
         maxConnectedUsers = Math.max(0, input.getIntOr("max_connected_users", 0));

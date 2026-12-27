@@ -1,6 +1,6 @@
 package org.academy.internal.client.app.tutorial
 
-import com.mojang.renderpearl.api.textures.FilterMode
+import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ItemLike
 import org.academy.api.client.gui.drawable.ColorDrawable

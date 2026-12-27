@@ -1,7 +1,7 @@
 package org.academy.internal.client.ability.program;
 
 import com.google.gson.JsonElement;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.ability.program.ModularProgramEditorSession;
 import org.academy.api.client.ability.program.ProgramEditors;
 import org.academy.api.client.ability.program.ProgramWindow;
@@ -21,7 +21,7 @@ public final class AddonProgramEditors implements ProgramEditors {
     }
 
     @Override
-    public boolean isSupportedCategoryId(Identifier category) {
+    public boolean isSupportedCategoryId(ResourceLocation category) {
         return AbilityProgramEditorClient.isSupportedCategoryId(category);
     }
 
@@ -41,7 +41,7 @@ public final class AddonProgramEditors implements ProgramEditors {
     }
 
     @Override
-    public int categoryAccent(Identifier category) {
+    public int categoryAccent(ResourceLocation category) {
         return ModularProgramScreen.categoryAccent(category);
     }
 
@@ -57,14 +57,14 @@ public final class AddonProgramEditors implements ProgramEditors {
     }
 
     @Override
-    public List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate) {
+    public List<Card> cards(List<? extends Entry> entries, Set<ResourceLocation> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate) {
         return ProgramPaletteCatalog.cards(entries.stream().map(ProgramEditorNodeCatalog.Entry.class::cast).toList(), capabilities, hasEntry, layer, query, translate)
                 .stream().map(card -> new Card(card.id(), card.titleTranslationKey(), card.descriptionTranslationKey(),
                         card.group(), List.copyOf(card.members()), card.family())).toList();
     }
 
     @Override
-    public List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate, Function<Entry, String> entrySearchText) {
+    public List<Card> cards(List<? extends Entry> entries, Set<ResourceLocation> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate, Function<Entry, String> entrySearchText) {
         return ProgramPaletteCatalog.cards(entries.stream().map(ProgramEditorNodeCatalog.Entry.class::cast).toList(), capabilities, hasEntry, layer, query, translate, entrySearchText::apply)
                 .stream().map(card -> new Card(card.id(), card.titleTranslationKey(), card.descriptionTranslationKey(),
                         card.group(), List.copyOf(card.members()), card.family())).toList();
@@ -76,17 +76,17 @@ public final class AddonProgramEditors implements ProgramEditors {
     }
 
     @Override
-    public List<Kind> available(Definition definition, Set<Identifier> capabilities) {
+    public List<Kind> available(Definition definition, Set<ResourceLocation> capabilities) {
         return ProgramTaskTemplates.available(AddonProgramCatalogs.unwrap(definition), capabilities);
     }
 
     @Override
-    public Set<Identifier> requiredCapabilities(Definition definition, Kind kind) {
+    public Set<ResourceLocation> requiredCapabilities(Definition definition, Kind kind) {
         return ProgramTaskTemplates.requiredCapabilities(AddonProgramCatalogs.unwrap(definition), kind);
     }
 
     @Override
-    public AbilityProgram create(AbilityProgram empty, Definition definition, Set<Identifier> capabilities, Kind kind) {
+    public AbilityProgram create(AbilityProgram empty, Definition definition, Set<ResourceLocation> capabilities, Kind kind) {
         return ProgramTaskTemplates.create(empty, AddonProgramCatalogs.unwrap(definition), capabilities, kind);
     }
 }

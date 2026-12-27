@@ -2,6 +2,7 @@ package org.academy.internal.server.world.level.storage;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,7 +32,7 @@ class UnavailablePlayerItemsTest {
         UnavailablePlayerItems.reconcile(player, item -> false);
         assertEquals(occupied, inventory.getFirst());
         assertEquals(occupied, equipment.get("head"));
-        assertEquals(stack, player.getListOrEmpty("EnderItems").getFirst());
+        assertEquals(stack, player.getList("EnderItems", Tag.TAG_COMPOUND).getFirst());
         inventory.clear();
         equipment.remove("head");
         UnavailablePlayerItems.reconcile(player, item -> false);

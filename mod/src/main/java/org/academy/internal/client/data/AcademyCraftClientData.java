@@ -1,10 +1,7 @@
 package org.academy.internal.client.data;
 
-import net.minecraft.core.RegistrySetBuilder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.data.advancements.AdvancementProvider;
 import net.minecraft.data.loot.LootTableProvider;
-import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,22 +18,21 @@ public final class AcademyCraftClientData {
     }
 
     @SubscribeEvent
-    public static void dataSetup(GatherDataEvent.Client event) {
-        event.createProvider(AcademyCraftModelProvider::new);
-
-        var builder = new RegistrySetBuilder();
-        builder.add(Registries.LOOT_TABLE, new LootTableProvider(
+    public static void dataSetup(GatherDataEvent event) {
+        var generator = event.getGenerator();
+        var output = generator.getPackOutput();
+        var registries = event.getLookupProvider();
+        generator.addProvider(event.includeClient(), new AcademyCraftModelProvider(output, event.getExistingFileHelper()));
+        generator.addProvider(event.includeServer(), new LootTableProvider(
+                output,
                 Set.of(),
-                List.of(new LootTableProvider.SubProviderEntry(
-                        AcademyCraftBlockLootProvider::new,
-                        LootContextParamSets.BLOCK
-                ))
+                List.of(new LootTableProvider.SubProviderEntry(AcademyCraftBlockLootProvider::new, LootContextParamSets.BLOCK)),
+                registries
         ));
-        builder.add(Registries.ADVANCEMENT, new AdvancementProvider(
-                List.of(AcademyCraftAdvancementProvider::new)
+        generator.addProvider(event.includeServer(), new AdvancementProvider(
+                output, registries, List.of(new AcademyCraftAdvancementProvider())
         ));
-        builder.add(RecipeProvider.asBootstrap(AcademyCraftRecipeProvider::new));
-        event.getDefaultPackGenerator().createReloadableRegistryObjects(builder);
+        generator.addProvider(event.includeServer(), new AcademyCraftRecipeProvider(output, registries));
         MisakaNetwork.shutdownExecutorService();
     }
 }

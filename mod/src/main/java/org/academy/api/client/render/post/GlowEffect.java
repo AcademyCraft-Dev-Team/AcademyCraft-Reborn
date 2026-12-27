@@ -1,18 +1,18 @@
 package org.academy.api.client.render.post;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.resource.RenderTargetDescriptor;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuBuffer;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuTextureView;
+import org.academy.api.client.render.gpu.Graphics;
+import org.academy.api.client.render.gpu.RenderTargetDescriptor;
+import org.academy.api.client.render.gpu.Std140Builder;
+import org.academy.api.client.render.gpu.Std140SizeCalculator;
 import org.academy.api.client.render.vfxgraph.render.VfxGlowHooks;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.joml.Vector2f;
@@ -40,7 +40,7 @@ public final class GlowEffect {
     private @Nullable RenderTargetDescriptor inputDescriptor;
 
     {
-        var device = RenderSystem.getDevice();
+        var device = Graphics.getDevice();
         var uboUsage = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
         glowUniformsBuffer = device.createBuffer(() -> "Glow Blend UBO", uboUsage, GlowUniforms.UBO_SIZE);
     }
@@ -82,11 +82,11 @@ public final class GlowEffect {
 
     public RenderTarget getInput() {
         hasBeenUsed = true;
-        return ensureInput(Minecraft.getInstance().gameRenderer.mainRenderTarget());
+        return ensureInput(Minecraft.getInstance().getMainRenderTarget());
     }
 
     private RenderTarget ensureInput(RenderTarget mainRenderTarget) {
-        var mainDepthFormat = mainRenderTarget.getDepthTexture() == null ? null : mainRenderTarget.getDepthTexture().getFormat();
+        var mainDepthFormat = Graphics.depthTexture(mainRenderTarget) == null ? null : Graphics.depthTexture(mainRenderTarget).getFormat();
         if (input != null
                 && input.width == mainRenderTarget.width
                 && input.height == mainRenderTarget.height
@@ -109,7 +109,7 @@ public final class GlowEffect {
     }
 
     private static boolean hasSameDepthFormat(RenderTarget target, @Nullable GpuFormat depthFormat) {
-        var depth = target.getDepthTexture();
+        var depth = Graphics.depthTexture(target);
         if (depth == null) {
             return depthFormat == null;
         }
@@ -128,7 +128,7 @@ public final class GlowEffect {
         writeBlurUniforms(outSize, dirX, dirY, radius);
         var blurUboSlice = getBlurUniformsBuffer().slice();
         var textures = List.of(
-                new TextureBinding("Sampler0", input, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
+                new TextureBinding("Sampler0", input, Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
         );
         var uniforms = List.of(
                 new UniformBinding("BlurInfo", blurUboSlice)
@@ -141,14 +141,14 @@ public final class GlowEffect {
             var builder = Std140Builder.onStack(memoryStack, GlowUniforms.UBO_SIZE);
             new GlowUniforms(radius, intensity).write(builder);
             var byteBuffer = builder.get();
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(glowUniformsBuffer.slice(), byteBuffer);
+            Graphics.getDevice().createCommandEncoder().writeToBuffer(glowUniformsBuffer.slice(), byteBuffer);
         }
     }
 
     public void captureDepth() {
         if (!hasBeenUsed && !VfxGraphManager.INSTANCE.hasGlowData()
                 && !VfxGlowHooks.hasGlowLines()) return;
-        var mainRenderTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        var mainRenderTarget = Minecraft.getInstance().getMainRenderTarget();
         input = ensureInput(mainRenderTarget);
         input.copyDepthFrom(mainRenderTarget);
     }
@@ -156,13 +156,13 @@ public final class GlowEffect {
     public void begin() {
         var current = input;
         if (current == null) return;
-        var mainRenderTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        var main = mainRenderTarget.getColorTextureView();
-        var inputView = current.getColorTextureView();
+        var mainRenderTarget = Minecraft.getInstance().getMainRenderTarget();
+        var main = Graphics.colorView(mainRenderTarget);
+        var inputView = Graphics.colorView(current);
         if (main == null || inputView == null) return;
 
         BEFORE.draw();
-        var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         var textures = List.of(new TextureBinding("Sampler0", inputView, sampler));
         Render.runBlitPass(
                 main, Render.RenderPipelines.BLIT_SCREEN_PREMULTIPLIED_ALPHA,
@@ -182,23 +182,23 @@ public final class GlowEffect {
     }
 
     private void finish(boolean renderWorldGlow) {
-        var mainRenderTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        var main = mainRenderTarget.getColorTextureView();
-        var scene = PostEffect.MAIN_SCENE.getColorTextureView();
+        var mainRenderTarget = Minecraft.getInstance().getMainRenderTarget();
+        var main = Graphics.colorView(mainRenderTarget);
+        var scene = Graphics.colorView(PostEffect.MAIN_SCENE);
         var current = input;
         try {
             if (current == null || main == null) return;
-            var inputView = current.getColorTextureView();
+            var inputView = Graphics.colorView(current);
             if (inputView == null) return;
             if (renderWorldGlow) {
                 if (VfxGraphManager.INSTANCE.hasGlowData()) {
-                    VfxGraphManager.INSTANCE.renderGlowFrame(inputView, current.getDepthTextureView());
+                    VfxGraphManager.INSTANCE.renderGlowFrame(inputView, Graphics.depthView(current));
                 }
-                VfxGlowHooks.renderGlowLines(inputView, current.getDepthTextureView());
+                VfxGlowHooks.renderGlowLines(inputView, Graphics.depthView(current));
             }
             blurAndBlend(inputView, mainRenderTarget, main);
             if (scene != null) {
-                var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+                var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
                 Render.runBlitPass(
                         scene, Render.RenderPipelines.BLIT_SCREEN_WITHOUT_BLEND,
                         Render.Buffers.getInstance().getFSQuadVBNDC(),
@@ -207,7 +207,7 @@ public final class GlowEffect {
                         false
                 );
             }
-            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(inputView.texture(), new Vector4f(0));
+            Graphics.getDevice().createCommandEncoder().clearColorTexture(inputView.texture(), new Vector4f(0));
         } finally {
             releaseInput();
             hasBeenUsed = false;
@@ -236,15 +236,15 @@ public final class GlowEffect {
         RenderTarget ping = null;
 
         try {
-            var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
             {
                 ping = resourcePool.acquire(descHalf);
                 pongHalf = resourcePool.acquire(descHalf);
             }
 
-            var pingView = ping.getColorTextureView();
-            var pongHalfView = pongHalf.getColorTextureView();
+            var pingView = Graphics.colorView(ping);
+            var pongHalfView = Graphics.colorView(pongHalf);
             if (pingView == null || pongHalfView == null) return;
 
             runBlurPass(
@@ -263,10 +263,10 @@ public final class GlowEffect {
                 pongQuarter = resourcePool.acquire(descQuarter);
             }
 
-            var pongQuarterView = pongQuarter.getColorTextureView();
-            pingView = ping.getColorTextureView();
-            pongHalfView = pongHalf.getColorTextureView();
-            pongQuarterView = pongQuarter.getColorTextureView();
+            var pongQuarterView = Graphics.colorView(pongQuarter);
+            pingView = Graphics.colorView(ping);
+            pongHalfView = Graphics.colorView(pongHalf);
+            pongQuarterView = Graphics.colorView(pongQuarter);
             if (pingView == null || pongHalfView == null || pongQuarterView == null) return;
 
             runBlurPass(
@@ -285,8 +285,8 @@ public final class GlowEffect {
                 pongEighth = resourcePool.acquire(descEighth);
             }
 
-            pingView = ping.getColorTextureView();
-            var pongEighthView = pongEighth.getColorTextureView();
+            pingView = Graphics.colorView(ping);
+            var pongEighthView = Graphics.colorView(pongEighth);
             if (pingView == null || pongEighthView == null) return;
 
             runBlurPass(

@@ -27,7 +27,7 @@ public final class MisakaPickupClient {
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;
         var level = minecraft.level;
-        if (player == null || level == null || minecraft.gui.screen() != null) {
+        if (player == null || level == null || minecraft.screen != null) {
             return;
         }
         for (var passenger : player.getPassengers()) {

@@ -44,7 +44,7 @@ public final class SatelliteEnergyService {
     }
 
     public static List<Network> availableNetworks(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         var networks = MisakaNetworkRegistry.get(server);
         var candidates = new HashSet<>(networks.knownNetworkIds());
         for (var relay : MisakaRelayRegistry.get(server).all()) candidates.add(relay.networkId);
@@ -67,7 +67,7 @@ public final class SatelliteEnergyService {
     }
 
     public static boolean canRename(ServerPlayer player, UUID networkId) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         var governance = MisakaNetworkGovernance.get(server);
         if (governance.hasPermission(player, networkId, MisakaNetworkPermission.ADMIN)) return true;
         if (governance.hasEverIntegrated(networkId) || !governance.hasEmptyAdminList(networkId)) return false;
@@ -76,7 +76,7 @@ public final class SatelliteEnergyService {
 
     public static boolean mayUse(ServerPlayer player, @Nullable UUID networkId) {
         if (networkId == null) return false;
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (MisakaNetworkGovernance.get(server).hasPermission(player, networkId, MisakaNetworkPermission.ENERGY_USE)) {
             return true;
         }
@@ -84,7 +84,7 @@ public final class SatelliteEnergyService {
     }
 
     private static boolean ownsFacility(ServerPlayer player, UUID networkId) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         for (var entry : MisakaRelayRegistry.get(server).listByNetwork(networkId)) {
             var tower = loadedTower(server, entry);
             if (tower != null && tower.isOwner(player)) return true;
@@ -101,12 +101,12 @@ public final class SatelliteEnergyService {
     }
 
     public static boolean hasOnlineSource(ServerPlayer player, UUID networkId) {
-        return mayUse(player, networkId) && !sources(player.level().getServer(), networkId).isEmpty();
+        return mayUse(player, networkId) && !sources(player.serverLevel().getServer(), networkId).isEmpty();
     }
 
     public static int availableEnergy(ServerPlayer player, UUID networkId) {
         if (!mayUse(player, networkId)) return 0;
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         int remaining = remainingPlayerBudget(server, player.getUUID());
         long available = 0;
         for (var source : sources(server, networkId)) {
@@ -116,7 +116,7 @@ public final class SatelliteEnergyService {
     }
 
     public static int chargeEquipment(ServerPlayer payer, LivingEntity subject, UUID networkId, int maxTransfer) {
-        if (subject.level().getServer() != payer.level().getServer() || !subject.isAlive()
+        if (subject.level().getServer() != payer.serverLevel().getServer() || !subject.isAlive()
                 || (payer != subject && !TeamRelations.areAllied(payer, subject))) return 0;
         return transfer(payer, networkId, maxTransfer, source -> EquipmentEnergy.charge(subject, source, maxTransfer));
     }
@@ -133,7 +133,7 @@ public final class SatelliteEnergyService {
 
     private static int transfer(ServerPlayer payer, UUID networkId, int requested,
                                 ToIntFunction<WirelessUser> transfer) {
-        var server = payer.level().getServer();
+        var server = payer.serverLevel().getServer();
         if (!server.isSameThread()) throw new IllegalStateException("Satellite energy requires the server thread");
         if (requested <= 0 || !mayUse(payer, networkId)) return 0;
         int limit = Math.min(requested, remainingPlayerBudget(server, payer.getUUID()));

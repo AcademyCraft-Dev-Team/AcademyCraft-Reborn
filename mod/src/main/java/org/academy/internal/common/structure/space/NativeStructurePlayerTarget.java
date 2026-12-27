@@ -98,7 +98,7 @@ public final class NativeStructurePlayerTarget {
     private record Actor(ServerLevel host, Vec3 position, Vec3 eye, Vec3 look, double range) {
         private static @Nullable Actor capture(ServerPlayer player) {
             Objects.requireNonNull(player, "player");
-            var host = player.level();
+            var host = player.serverLevel();
             if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure targeting requires server thread");
             if (NativeStructureDimensions.isStorageLevel(host.dimension())) return null;
             var position = player.position();
@@ -117,7 +117,7 @@ public final class NativeStructurePlayerTarget {
         }
 
         private boolean matches(ServerPlayer player) {
-            return player.level() == host && host.getServer().getLevel(host.dimension()) == host
+            return player.serverLevel() == host && host.getServer().getLevel(host.dimension()) == host
                     && position.equals(player.position()) && eye.equals(player.getEyePosition())
                     && look.equals(player.getLookAngle()) && range == player.blockInteractionRange();
         }

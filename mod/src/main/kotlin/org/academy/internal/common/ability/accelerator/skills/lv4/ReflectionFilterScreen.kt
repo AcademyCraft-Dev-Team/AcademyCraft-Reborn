@@ -1,13 +1,13 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.input.MouseButtonEvent
+import org.academy.api.client.gui.event.MouseButtonEvent
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.effect.MobEffectCategory
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
@@ -59,7 +59,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             .distinctBy { it.id }.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
 
     private fun fieldDisplayName(key: String): String {
-        val id = Identifier.parse(key)
+        val id = ResourceLocation.parse(key)
         val field = id.path.substringAfterLast('/')
         val attachment = id.path.removePrefix("attachment/").substringBeforeLast('/').replace('/', '.')
         val language = Language.getInstance()
@@ -116,8 +116,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         if (filteredEffects.none { it.id == libraryState.selected }) libraryState.selected = null
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
+        super.render(graphics, mouseX, mouseY, a)
         if (!::layout.isInitialized || layout.panel.height < 48 || layout.title.width <= 0) return
         val panel = layout.panel
         SkillChromeDraw.drawTerminalFrame(graphics, panel.x, panel.y, panel.width, panel.height)
@@ -150,12 +150,12 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val name = label(category.key)
             drawButton(graphics, tab, name, mouseX, mouseY, selected = shownLibrary == category, horizontalPadding = 2)
             if (tab.contains(mouseX.toDouble(), mouseY.toDouble()) && uiFont.width(name) > tab.width - 4) {
-                graphics.setTooltipForNextFrame(uiFont, name, mouseX, mouseY)
+                graphics.renderTooltip(uiFont, name, mouseX, mouseY)
             }
         }
         val frame = body.search
         SkillChromeDraw.drawUnderlineInput(graphics, frame.x, frame.y, frame.width, frame.height, searchBox.isFocused)
-        searchBox.extractRenderState(graphics, mouseX, mouseY, a)
+        searchBox.render(graphics, mouseX, mouseY, a)
         if (tagPage) {
             renderTags(graphics, body, mouseX, mouseY)
             guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("tags.guide"))
@@ -174,8 +174,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val addLabel = if (uiFont.width(fullLabel) <= add.width - 6) fullLabel else label(list.shortAddKey)
             drawButton(graphics, add, addLabel, mouseX, mouseY, enabled = enabled, leftAligned = true)
             if (add.contains(mouseX.toDouble(), mouseY.toDouble())) {
-                if (full) graphics.setTooltipForNextFrame(uiFont, label("list_full", label(list.headingKey)), mouseX, mouseY)
-                else if (addLabel != fullLabel) graphics.setTooltipForNextFrame(uiFont, fullLabel, mouseX, mouseY)
+                if (full) graphics.renderTooltip(uiFont, label("list_full", label(list.headingKey)), mouseX, mouseY)
+                else if (addLabel != fullLabel) graphics.renderTooltip(uiFont, fullLabel, mouseX, mouseY)
             }
             if (body.narrow) {
                 drawButton(
@@ -203,7 +203,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 } else {
                     label("restore_field.tooltip")
                 }
-                graphics.setTooltipForNextFrame(uiFont, restoreTooltip, mouseX, mouseY)
+                graphics.renderTooltip(uiFont, restoreTooltip, mouseX, mouseY)
             }
         }
         guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
@@ -213,7 +213,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         if (shownLibrary == Library.TAGS) tags.update(view, searchValue, layout.body)
     }
 
-    private fun renderTags(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
+    private fun renderTags(graphics: GuiGraphics, body: Body, mouseX: Int, mouseY: Int) {
         drawButton(graphics, body.tagRefresh, label("tags.refresh"), mouseX, mouseY)
         for ((i, column) in tags.columns.withIndex()) {
             val pane = body.tagPanes[i]
@@ -229,7 +229,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 if (selected) fill(graphics, row.copy(width = 2), ACCENT)
                 val text = Component.literal(entry.value)
                 drawLabel(graphics, row.insetX(5), text, TEXT)
-                if (hover) graphics.setTooltipForNextFrame(uiFont, text, mouseX, mouseY)
+                if (hover) graphics.renderTooltip(uiFont, text, mouseX, mouseY)
             }
             drawScrollBar(graphics, bounds.scrollbar, column.scroll, bounds.maxScroll(column.rows.size),
                 bounds.visibleRows.toFloat() / column.rows.size.coerceAtLeast(1))
@@ -237,7 +237,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         }
     }
 
-    private fun renderDefaultRule(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
+    private fun renderDefaultRule(graphics: GuiGraphics, body: Body, mouseX: Int, mouseY: Int) {
         for (mode in ReflectionFilter.Mode.entries) {
             drawButton(graphics, body.modes[mode.ordinal], label(mode.key()), mouseX, mouseY, selected = data.mode == mode)
         }
@@ -245,7 +245,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         val policy = label("policy_description", label("${data.mode.key()}.desc"))
         val lines = uiFont.split(policy, description.width)
         for ((row, line) in lines.take(description.height / uiFont.lineHeight).withIndex()) {
-            graphics.text(uiFont, line, description.x, description.y + row * uiFont.lineHeight, DIM, false)
+            graphics.drawString(uiFont, line, description.x, description.y + row * uiFont.lineHeight, DIM, false)
         }
         val fm = body.forcedMovement
         val fmEnabled = data.forcedMovementProtectionValue()
@@ -266,7 +266,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
     }
 
     private fun <T> renderRows(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         bounds: ListBounds,
         state: ListState,
         items: List<T>,
@@ -390,9 +390,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 val fullSuffixW = if (suffix.isEmpty()) 0 else uiFont.width(suffix)
                 if (suffix.isEmpty() || fullNameW + fullSuffixW <= textW) {
                     val shownName = clipped(name, textW)
-                    graphics.text(uiFont, shownName, textX, y, TEXT, false)
+                    graphics.drawString(uiFont, shownName, textX, y, TEXT, false)
                     if (suffix.isNotEmpty() && fullNameW + fullSuffixW <= textW) {
-                        graphics.text(uiFont, suffix, textX + uiFont.width(shownName), y, DIM, false)
+                        graphics.drawString(uiFont, suffix, textX + uiFont.width(shownName), y, DIM, false)
                     }
                 } else {
                     val minSuffixW = uiFont.width(" · ") + uiFont.width("…")
@@ -401,13 +401,13 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                     val shownName = clipped(name, (textW - reserveSuffix).coerceAtLeast(0))
                     val drawnNameW = uiFont.width(shownName)
                     if (shownName.isNotEmpty()) {
-                        graphics.text(uiFont, shownName, textX, y, TEXT, false)
+                        graphics.drawString(uiFont, shownName, textX, y, TEXT, false)
                     }
                     val remaining = (textW - drawnNameW).coerceAtLeast(0)
                     if (reserveSuffix > 0 && remaining >= minSuffixW) {
                         val shownSuffix = clipped(suffix, remaining)
                         if (shownSuffix.isNotEmpty()) {
-                            graphics.text(uiFont, shownSuffix, textX + drawnNameW, y, DIM, false)
+                            graphics.drawString(uiFont, shownSuffix, textX + drawnNameW, y, DIM, false)
                         }
                     }
                 }
@@ -415,7 +415,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             if (hover && !buttonHovered) tooltip = Component.literal("$name\n$id")
         }
         graphics.disableScissor()
-        tooltip?.let { graphics.setTooltipForNextFrame(uiFont, it, mouseX, mouseY) }
+        tooltip?.let { graphics.renderTooltip(uiFont, it, mouseX, mouseY) }
         drawScrollBar(graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size),
             bounds.visibleRows.toFloat() / items.size.coerceAtLeast(1))
     }
@@ -727,7 +727,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
     }
 
     private fun drawLabel(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         rect: Rect,
         value: Component,
         color: Int,
@@ -743,11 +743,11 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             else -> rect.x
         }
         val y = if (centerY) SkillTypography.centerY(rect.y, rect.height, uiFont) else rect.y
-        graphics.text(uiFont, text, x, y, color, false)
+        graphics.drawString(uiFont, text, x, y, color, false)
     }
 
     private fun drawButton(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         rect: Rect,
         value: Component,
         mouseX: Int,
@@ -770,7 +770,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             selected || hover || primary -> TEXT
             else -> DIM
         }, centered = !leftAligned)
-        if (hover && uiFont.width(value) > content.width) graphics.setTooltipForNextFrame(uiFont, value, mouseX, mouseY)
+        if (hover && uiFont.width(value) > content.width) graphics.renderTooltip(uiFont, value, mouseX, mouseY)
     }
 
     private class ListState(var scroll: Int = 0, var selected: String? = null)
@@ -819,11 +819,11 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             MobEffectCategory.NEUTRAL -> "category.neutral"
         }
 
-        fun fill(graphics: GuiGraphicsExtractor, rect: Rect, color: Int) {
+        fun fill(graphics: GuiGraphics, rect: Rect, color: Int) {
             if (rect.hasArea) graphics.fill(rect.x, rect.y, rect.right, rect.bottom, color)
         }
 
-        fun drawScrollBar(graphics: GuiGraphicsExtractor, rect: Rect, scroll: Int, maxScroll: Int, fraction: Float) {
+        fun drawScrollBar(graphics: GuiGraphics, rect: Rect, scroll: Int, maxScroll: Int, fraction: Float) {
             if (!rect.hasArea || maxScroll <= 0) return
             SkillChromeDraw.drawScrollBar(graphics, rect.x, rect.y, rect.width, rect.height, scroll, maxScroll, fraction)
         }

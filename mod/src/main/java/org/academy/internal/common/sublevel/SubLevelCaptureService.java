@@ -1,5 +1,6 @@
 package org.academy.internal.common.sublevel;
 
+import org.academy.api.common.util.BlockUpdateFlags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +30,7 @@ public final class SubLevelCaptureService {
     public static final int MAX_BLOCKS = 16_384;
     public static final int MAX_SPAN = 24;
     public static final int TRANSACTION_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS | Block.UPDATE_SUPPRESS_DROPS;
+            | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE | BlockUpdateFlags.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS | Block.UPDATE_SUPPRESS_DROPS;
 
     private SubLevelCaptureService() {
     }

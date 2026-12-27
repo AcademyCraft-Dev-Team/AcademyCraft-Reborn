@@ -1,12 +1,12 @@
 package org.academy.addon.common.darkmatter;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
 public record DarkmatterCreaturePartType(
-        Identifier id,
+        ResourceLocation id,
         BodySlot slot,
         int clientModelId,
         @Nullable StatProcessor statProcessor
@@ -35,7 +35,7 @@ public record DarkmatterCreaturePartType(
 
     @FunctionalInterface
     public interface StatProcessor {
-        StatProcessor NONE = (_, _, _) -> {
+        StatProcessor NONE = (unused, unused2, unused3) -> {
         };
 
         void apply(MutableStats stats, float alphaPower, float betaPower);

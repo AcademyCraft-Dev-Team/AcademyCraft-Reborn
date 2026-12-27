@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "N": "minecraft:iron_nugget"
+    "N": {
+      "item": "minecraft:iron_nugget"
+    }
   },
   "pattern": [
     "NN",

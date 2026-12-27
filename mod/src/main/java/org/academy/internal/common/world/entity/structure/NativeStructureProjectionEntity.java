@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.structure;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -9,8 +10,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.ChestLidController;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -55,7 +54,6 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
         noPhysics = true;
         blocksBuilding = false;
         setNoGravity(true);
-        setRequiresPrecisePosition(true);
     }
 
     public NativeStructureProjectionEntity(
@@ -63,7 +61,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
             StructurePose pose, NativeStructureView view
     ) {
         this(EntityTypes.NATIVE_STRUCTURE_PROJECTION.get(), host);
-        if (!reference.dimension().equals(host.dimension().identifier())) {
+        if (!reference.dimension().equals(host.dimension().location())) {
             throw new IllegalArgumentException("Projection must live in its reference's host dimension");
         }
         entityData.set(STATE, new NativeStructureViewState(reference, runtimeId, revision, pose));
@@ -237,7 +235,8 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     }
 
     @Override
-    protected AABB makeBoundingBox(Vec3 position) {
+    protected AABB makeBoundingBox() {
+        var position = position();
         if (entityData == null || view().isEmpty()) return AABB.ofSize(position, 0.01, 0.01, 0.01);
 
         return NativeStructureCollisionBoxes.union(worldCollisionBoxes(), position);
@@ -254,8 +253,8 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     }
 
     @Override
-    public boolean canBeCollidedWith(@Nullable Entity other) {
-        return !clientOnly && other != this && !isRemoved() && hasCollision();
+    public boolean canBeCollidedWith() {
+        return !clientOnly && !isRemoved() && hasCollision();
     }
 
     public boolean hasCollision() {
@@ -306,15 +305,15 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
         return false;
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(CompoundTag tag) {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(CompoundTag tag) {
     }
 }

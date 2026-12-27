@@ -92,7 +92,7 @@ public final class AutoCruiseBeamCannon extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y, InputConstants.RELEASE, 0)
-        ), _ -> Client.toggle());
+        ), unused -> Client.toggle());
     }
 
     @Override
@@ -191,7 +191,7 @@ public final class AutoCruiseBeamCannon extends Skill {
         private static void applyPending(ServerPlayer owner) {
             var pending = PENDING.get(owner);
             if (pending == null || pending.isEmpty()) return;
-            var level = owner.level();
+            var level = owner.serverLevel();
             var now = level.getGameTime();
             pending.removeIf(shot -> {
                 if (!level.dimension().equals(shot.dimension)) return true;
@@ -207,7 +207,7 @@ public final class AutoCruiseBeamCannon extends Skill {
 
         private static void applyShot(ServerPlayer owner, LivingEntity target, float playerMultiplier,
                                       float damageScale, int milestone) {
-            var level = owner.level();
+            var level = owner.serverLevel();
             var marked = Skills.RADIATION_INTENSIFY.get().isEnabled(owner)
                     && RadiationIntensify.isMarked(target, level.getGameTime());
             var damage = MeltdownerBeamDamage.calculate(
@@ -246,8 +246,8 @@ public final class AutoCruiseBeamCannon extends Skill {
         private static void lockTarget(ServerPlayer owner, LivingEntity target, float playerMultiplier,
                                        float damageScale, int milestone) {
             var delay = attackDelay(SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(owner), milestone);
-            var shot = new PendingShot(target.getUUID(), owner.level().dimension(), playerMultiplier, damageScale,
-                    milestone, owner.level().getGameTime() + delay);
+            var shot = new PendingShot(target.getUUID(), owner.serverLevel().dimension(), playerMultiplier, damageScale,
+                    milestone, owner.serverLevel().getGameTime() + delay);
             PENDING.computeIfAbsent(owner, ignored -> new ArrayList<>()).add(shot);
         }
 
@@ -262,7 +262,7 @@ public final class AutoCruiseBeamCannon extends Skill {
 
             private void tick(ServerPlayer player, AutoCruiseBeamCannon skill) {
                 skill.reportActivity(player, false);
-                var level = player.level();
+                var level = player.serverLevel();
                 var now = level.getGameTime();
                 var milestone = skill.getEffectiveProficiencyMilestone(player);
                 var scanRadius = skill.scaledRange(player, milestone >= 2 ? 20.0 : SCAN_RADIUS);
@@ -282,7 +282,7 @@ public final class AutoCruiseBeamCannon extends Skill {
                 if (target == null) return;
                 var multiplier = AbilitySystemServer.getSystem(player)
                         .getPlayerDamageMultiplier(player.getUUID());
-                if (skill.executeContinuous(player, (_, _) -> {
+                if (skill.executeContinuous(player, (unused, unused2) -> {
                     lockTarget(player, target, multiplier, 1.0f, milestone);
                     SkillSounds.AUTO_CRUISE_BEAM_CANNON_LOCK.play(player);
                     if (milestone >= 3) {

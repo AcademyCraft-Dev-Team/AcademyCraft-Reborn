@@ -184,9 +184,9 @@ public final class VfxSystemSimulator {
         for (var edge : system.dataEdges()) {
             var to = edge.to();
             if (operatorById.containsKey(to.nodeId())) {
-                operatorInputs.computeIfAbsent(to.nodeId(), _ -> new LinkedHashMap<>()).put(to.portId(), edge.from());
+                operatorInputs.computeIfAbsent(to.nodeId(), unused -> new LinkedHashMap<>()).put(to.portId(), edge.from());
             } else {
-                blockPortInputs.computeIfAbsent(to.nodeId(), _ -> new LinkedHashMap<>()).put(to.portId(), edge.from());
+                blockPortInputs.computeIfAbsent(to.nodeId(), unused -> new LinkedHashMap<>()).put(to.portId(), edge.from());
             }
         }
 
@@ -224,13 +224,13 @@ public final class VfxSystemSimulator {
         for (var edge : system.flowEdges()) {
             var fromCtx = contextsById.get(edge.fromContextId());
             if (fromCtx != null && fromCtx.type() == VfxContextType.SPAWN) {
-                initUpstreamSpawns.computeIfAbsent(edge.toContextId(), _ -> new ArrayList<>()).add(edge.fromContextId());
+                initUpstreamSpawns.computeIfAbsent(edge.toContextId(), unused -> new ArrayList<>()).add(edge.fromContextId());
             }
         }
 
         for (var edge : system.blockFlows()) {
             hasBlockFlows = true;
-            initUpstreamSpawnBlocks.computeIfAbsent(edge.toBlockId(), _ -> new ArrayList<>())
+            initUpstreamSpawnBlocks.computeIfAbsent(edge.toBlockId(), unused -> new ArrayList<>())
                     .add(edge.fromBlockId());
         }
 

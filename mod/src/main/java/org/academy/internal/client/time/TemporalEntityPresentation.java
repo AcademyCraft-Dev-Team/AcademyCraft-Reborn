@@ -3,8 +3,6 @@ package org.academy.internal.client.time;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,10 +13,12 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.academy.api.client.render.state.EntityRenderState;
+import org.academy.api.client.render.state.LivingEntityRenderState;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.internal.common.network.TemporalClockState;
 import org.academy.internal.common.network.TemporalEntityState;
@@ -43,24 +43,24 @@ public final class TemporalEntityPresentation {
 
     private TemporalEntityPresentation() {}
 
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(TemporalReplayState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalReplayClient.receive(level, packet);
-        });
-        event.register(TemporalEntityState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) receive(level, packet);
-        });
-        event.register(TemporalVisualFields.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalSpatialPresentation.receive(level, packet);
-        });
-        event.register(TemporalClockState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalClientClocks.receive(level, packet);
-        });
+    public static void handle(TemporalReplayState packet, IPayloadContext context) {
+        if (context.player().level() instanceof ClientLevel level) TemporalReplayClient.receive(level, packet);
+    }
+
+    public static void handle(TemporalEntityState packet, IPayloadContext context) {
+        if (context.player().level() instanceof ClientLevel level) receive(level, packet);
+    }
+
+    public static void handle(TemporalVisualFields packet, IPayloadContext context) {
+        if (context.player().level() instanceof ClientLevel level) TemporalSpatialPresentation.receive(level, packet);
+    }
+
+    public static void handle(TemporalClockState packet, IPayloadContext context) {
+        if (context.player().level() instanceof ClientLevel level) TemporalClientClocks.receive(level, packet);
     }
 
     static void receive(ClientLevel level, TemporalEntityState packet) {
-        if (!level.dimension().identifier().equals(packet.dimension())) return;
+        if (!level.dimension().location().equals(packet.dimension())) return;
         var entity = level.getEntity(packet.entityId());
         if (entity == null || !entity.getUUID().equals(packet.uuid())) return;
         if (TemporalPlayerImmunity.isAutomatic(entity)) {
@@ -100,7 +100,7 @@ public final class TemporalEntityPresentation {
         var replacement = event.getEntity();
         var track = TemporalReplayClient.track(replacement);
         if (track == null || !track.world() || !track.playing()) return;
-        var old = level.getEntity(replacement.getUUID());
+        var old = level.entityStorage.getEntityGetter().get(replacement.getUUID());
         if (!(old instanceof LivingEntity living) || old.getType() != replacement.getType()) return;
         var tail = DEATH_TAILS.get(living);
         if (tail == null || !tail.removeRequested) return;
@@ -150,7 +150,7 @@ public final class TemporalEntityPresentation {
         }
         var itemPosition = sample == null || entity.isPassenger() ? null : sample.itemPosition();
         if (itemPosition != null) {
-            if (state.itemMotion == null) state.itemMotion = new ItemMotion(entity.oldPosition());
+            if (state.itemMotion == null) state.itemMotion = new ItemMotion(new Vec3(entity.xOld, entity.yOld, entity.zOld));
             state.itemMotion.advance(itemPosition, state.scale);
         } else if (state.itemMotion != null && !entity.isPassenger()) {
             if (state.itemMotion.release()) state.itemMotion = null;
@@ -349,7 +349,6 @@ public final class TemporalEntityPresentation {
         }
         if (entity instanceof Player player && TemporalClientRuntime.isImmune(player)
                 && !TemporalClientRuntime.isPlayerSimulationPaused(player)) return false;
-        var interpolation = entity.getInterpolation();
         if (!entity.position().equals(anchor.position())
                 || entity.xOld != anchor.position().x || entity.yOld != anchor.position().y
                 || entity.zOld != anchor.position().z || entity.getYRot() != anchor.yaw()
@@ -357,19 +356,22 @@ public final class TemporalEntityPresentation {
                 || entity instanceof LivingEntity living
                     && (living.yBodyRot != anchor.bodyYaw() || living.yBodyRotO != anchor.bodyYaw()
                         || living.yHeadRot != anchor.headYaw() || living.yHeadRotO != anchor.headYaw())
-                || interpolation != null && interpolation.hasActiveInterpolation()) {
+                || entity.lerpTargetX() != anchor.position().x || entity.lerpTargetY() != anchor.position().y
+                || entity.lerpTargetZ() != anchor.position().z || entity.lerpTargetXRot() != anchor.pitch()
+                || entity.lerpTargetYRot() != anchor.yaw()) {
             align(entity, anchor);
         }
         return true;
     }
 
     private static void align(Entity entity, TemporalEntityState.Anchor anchor) {
-        if (entity.getInterpolation() != null) entity.getInterpolation().cancel();
+        entity.lerpTo(anchor.position().x, anchor.position().y, anchor.position().z, anchor.yaw(), anchor.pitch(), 0);
         if (!entity.position().equals(anchor.position())) entity.setPos(anchor.position());
         entity.setYRot(anchor.yaw());
         entity.setXRot(anchor.pitch());
-        entity.setOldPosAndRot(anchor.position(), anchor.yaw(), anchor.pitch());
+        entity.setOldPosAndRot();
         if (entity instanceof LivingEntity living) {
+            living.lerpHeadTo(anchor.headYaw(), 0);
             living.yBodyRot = living.yBodyRotO = anchor.bodyYaw();
             living.yHeadRot = living.yHeadRotO = anchor.headYaw();
         }

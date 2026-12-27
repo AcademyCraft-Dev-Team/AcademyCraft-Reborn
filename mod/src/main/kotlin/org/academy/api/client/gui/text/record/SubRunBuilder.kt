@@ -1,6 +1,6 @@
 package org.academy.api.client.gui.text.record
 
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.gui.text.atlas.AtlasSpec
 import org.academy.api.client.gui.text.device.GlyphExpander
 import org.academy.api.client.gui.text.model.GlyphKind

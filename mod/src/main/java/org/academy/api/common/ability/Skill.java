@@ -4,11 +4,11 @@ import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -51,7 +51,7 @@ public abstract class Skill {
     private final @Nullable ResourceKey<AbilityCategory> categoryKey;
     private final Set<ResourceKey<Skill>> dependencyKeys;
     private final Set<ResourceKey<Skill>> optionalDependencyKeys;
-    private final Identifier dataTypeId;
+    private final ResourceLocation dataTypeId;
     private final Class<? extends SkillData> dataClass;
     private final int displayOrder;
     private final @Nullable ResourceKey<DamageType> damageType;
@@ -84,7 +84,7 @@ public abstract class Skill {
     private final float cpCost;
     private final SkillProficiencyProfile proficiencyProfile;
     private final boolean explicitProficiencyProfile;
-    private final Identifier icon;
+    private final ResourceLocation icon;
     private final List<DevCondition> devConditions;
     @Nullable
     private String cachedKeyString;
@@ -517,8 +517,8 @@ public abstract class Skill {
 
     public AbilityCategory getCategory() {
         if (category != null) return category;
-        return Registries.ABILITY_CATEGORIES.get(Objects.requireNonNull(categoryKey))
-                .orElseThrow(() -> new IllegalStateException("Missing category " + categoryKey.identifier()))
+        return Registries.ABILITY_CATEGORIES.getHolder(Objects.requireNonNull(categoryKey))
+                .orElseThrow(() -> new IllegalStateException("Missing category " + categoryKey.location()))
                 .value();
     }
 
@@ -533,7 +533,7 @@ public abstract class Skill {
     public final <T> boolean updateState(ServerPlayer player,
                                          SkillStateType<T> type, T value) {
         if (stateType != type) throw new IllegalArgumentException("State type does not belong to this skill");
-        if (!player.level().getServer().isSameThread()) {
+        if (!player.serverLevel().getServer().isSameThread()) {
             throw new IllegalStateException("Skill state must be updated on the server thread");
         }
         var data = getRuntimeData(player).orElse(null);
@@ -571,10 +571,10 @@ public abstract class Skill {
         var owner = getCategory();
         var linked = new LinkedHashSet<Skill>();
         for (var key : dependencyKeys) {
-            linked.add(Registries.SKILLS.get(key)
-                    .orElseThrow(() -> new IllegalStateException(getKey() + " missing dependency " + key.identifier())).value());
+            linked.add(Registries.SKILLS.getHolder(key)
+                    .orElseThrow(() -> new IllegalStateException(getKey() + " missing dependency " + key.location())).value());
         }
-        for (var key : optionalDependencyKeys) Registries.SKILLS.get(key).ifPresent(value -> linked.add(value.value()));
+        for (var key : optionalDependencyKeys) Registries.SKILLS.getHolder(key).ifPresent(value -> linked.add(value.value()));
         if (stateType == null) SkillDataSerializer.registerType(dataTypeId, dataClass);
         else SkillDataSerializer.registerStateType(stateType);
         dependencies = Collections.unmodifiableSet(linked);
@@ -594,11 +594,11 @@ public abstract class Skill {
         return energyCostToLearn;
     }
 
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return icon;
     }
 
-    public Identifier getKey() {
+    public ResourceLocation getKey() {
         var key = Registries.SKILLS.getKey(this);
         if (key == null) {
             throw new IllegalStateException("This skill has not been registered: " + this);
@@ -838,8 +838,8 @@ public abstract class Skill {
         private @Nullable SkillStateType<?> stateType;
         private DataFactory dataFactory = CommonSkillData::new;
         private Class<? extends SkillData> dataClass = CommonSkillData.class;
-        private Identifier dataTypeId = CommonSkillData.ID;
-        private Identifier icon = R.textures.gui.icon.close;
+        private ResourceLocation dataTypeId = CommonSkillData.ID;
+        private ResourceLocation icon = R.textures.gui.icon.close;
 
         private Builder(AbilityCategory category) {
             this.category = Objects.requireNonNull(category);
@@ -856,7 +856,7 @@ public abstract class Skill {
         }
 
         public static Builder of(DeferredHolder<AbilityCategory, ? extends AbilityCategory> category) {
-            return of(category.key());
+            return of(category.getKey());
         }
 
         public static Builder of(AbilityCategory category) {
@@ -945,7 +945,7 @@ public abstract class Skill {
         }
 
         public <T extends SkillData> Builder withCustomData(
-                Identifier typeId,
+                ResourceLocation typeId,
                 Class<T> clazz,
                 DataFactory factory
         ) {
@@ -956,11 +956,11 @@ public abstract class Skill {
             return this;
         }
 
-        public void setIcon(Identifier icon) {
+        public void setIcon(ResourceLocation icon) {
             this.icon = Objects.requireNonNull(icon);
         }
 
-        public Builder icon(Identifier icon) {
+        public Builder icon(ResourceLocation icon) {
             setIcon(icon);
             return this;
         }
@@ -997,7 +997,7 @@ public abstract class Skill {
 
         @SafeVarargs
         public final Builder dependsOn(DeferredHolder<Skill, ? extends Skill>... dependencies) {
-            for (var dependency : dependencies) dependencyKeys.add(dependency.key());
+            for (var dependency : dependencies) dependencyKeys.add(dependency.getKey());
             return this;
         }
 

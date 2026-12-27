@@ -38,8 +38,6 @@ neoForge {
 
             systemProperty("mixin.debug.export", "true")
 
-            jvmArgument("-XX:+AllowEnhancedClassRedefinition")
-            jvmArgument("-Xverify:none")
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.network;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -23,7 +24,7 @@ public final class InstantTeleportSyncPacket
     public static final StreamCodec<ByteBuf, InstantTeleportSyncPacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT,
             InstantTeleportSyncPacket::entityId,
-            Vec3.STREAM_CODEC,
+            AcademyStreamCodecs.VEC3,
             InstantTeleportSyncPacket::position,
             ByteBufCodecs.FLOAT,
             InstantTeleportSyncPacket::yRot,
@@ -102,7 +103,7 @@ public final class InstantTeleportSyncPacket
             var yRot = resolveRotation(localPlayer && packet.preserveViewRotation, entity.getYRot(), packet.yRot);
             var xRot = resolveRotation(localPlayer && packet.preserveViewRotation, entity.getXRot(), packet.xRot);
             entity.getPositionCodec().setBase(packet.position);
-            entity.snapTo(packet.position, yRot, xRot);
+            entity.moveTo(packet.position, yRot, xRot);
             entity.setOldPosAndRot();
         }
 

@@ -226,8 +226,8 @@ public final class SubLevelTraction {
         var origin = runtime.universe().world().origin();
         var border = host.getWorldBorder();
         var limits = new AABB(Math.max(border.getMinX(), origin.x() - 999_999.75),
-                Math.max(host.getMinY(), origin.y() - 999_999.75), Math.max(border.getMinZ(), origin.z() - 999_999.75),
-                Math.min(border.getMaxX(), origin.x() + 999_999.75), Math.min(host.getMaxY(), origin.y() + 999_999.75),
+                Math.max(host.getMinBuildHeight(), origin.y() - 999_999.75), Math.max(border.getMinZ(), origin.z() - 999_999.75),
+                Math.min(border.getMaxX(), origin.x() + 999_999.75), Math.min((host.getMaxBuildHeight() - 1), origin.y() + 999_999.75),
                 Math.min(border.getMaxZ(), origin.z() + 999_999.75));
         return fitsTarget(limits, body.worldBounds(), point, target, velocity);
     }

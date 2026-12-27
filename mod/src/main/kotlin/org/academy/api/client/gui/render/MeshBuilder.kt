@@ -2,10 +2,10 @@ package org.academy.api.client.gui.render
 
 import com.mojang.blaze3d.vertex.ByteBufferBuilder
 import com.mojang.blaze3d.vertex.MeshData
-import com.mojang.renderpearl.api.pipeline.IndexType
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
-import com.mojang.renderpearl.api.vertex.VertexFormat
-import net.minecraft.util.ARGB
+import com.mojang.blaze3d.vertex.VertexFormat.IndexType
+import com.mojang.blaze3d.vertex.VertexFormat.Mode as PrimitiveTopology
+import com.mojang.blaze3d.vertex.VertexFormat
+import net.minecraft.util.FastColor.ARGB32
 import org.lwjgl.system.MemoryUtil
 
 class MeshBuilder(
@@ -59,9 +59,7 @@ class MeshBuilder(
     }
 
     override fun putColor(argb: Int) {
-        val abgr = ARGB.toABGR(argb)
-        MemoryUtil.memPutInt(vertexPointer + writeOffset, abgr)
-        writeOffset += 4
+        putColor(ARGB32.red(argb), ARGB32.green(argb), ARGB32.blue(argb), ARGB32.alpha(argb))
     }
 
     fun build(): MeshData? {

@@ -54,7 +54,7 @@ public final class MisakaLivelyGoal extends Goal {
                     sister.getBoundingBox().inflate(GIFT_RANGE),
                     Player::isAlive
             )) {
-                String name = player.getGameProfile().name();
+                String name = player.getGameProfile().getName();
                 var relation = FavorService.relation(record, name);
                 if (relation == MobRelation.BENEVOLENT || FavorService.isPrivilegePlayer(record, name)) {
                     dropGift(player);

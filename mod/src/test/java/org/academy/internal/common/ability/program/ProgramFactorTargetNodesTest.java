@@ -4,7 +4,7 @@ import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramInputView;
@@ -38,7 +38,7 @@ class ProgramFactorTargetNodesTest {
     @SuppressWarnings("unchecked")
     void groupedOriginsPairInOrderAndBroadcastAcrossTimeSlices() {
         var id = AeromanipProgramNodeIds.LAMINAR_CUT;
-        var catalog = AbilityProgramDefinitions.require(Identifier.parse("academy:aeromanip")).editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:aeromanip")).editorCatalog();
         var entry = catalog.entry(id);
         assertNotNull(entry);
         assertEquals(VECTOR, entry.defaultSchema().input("origin").orElseThrow().type());
@@ -56,7 +56,7 @@ class ProgramFactorTargetNodesTest {
         context.enterNode(1, id);
         var origins = new ArrayList<ProgramVector>();
         var directions = new ArrayList<ProgramVector>();
-        var action = group.wrap((_, _, inputs) -> {
+        var action = group.wrap((unused, unused2, inputs) -> {
             origins.add((ProgramVector) inputs.require("origin", VECTOR).value());
             directions.add((ProgramVector) inputs.require("direction", VECTOR).value());
             return ProgramNodeStep.next("flow");
@@ -85,10 +85,10 @@ class ProgramFactorTargetNodesTest {
 
     @Test
     void spatialSelectionsKeepLegacyDefaultsAndDecodeTheEntityPicker() {
-        var types = new HashMap<Identifier, org.academy.api.common.ability.program.ProgramNodeType<?>>();
+        var types = new HashMap<ResourceLocation, org.academy.api.common.ability.program.ProgramNodeType<?>>();
         ProgramFactorSpatialNodes.registerTypes(types);
         for (var path : List.of("factor_nearby", "factor_box_targets", "crosshair_region")) {
-            var id = Identifier.parse("academy:program/core/query/" + path);
+            var id = ResourceLocation.parse("academy:program/core/query/" + path);
             var codec = types.get(id).configurationCodec();
             var input = new JsonObject();
             input.addProperty("kind", "entity");
@@ -120,8 +120,8 @@ class ProgramFactorTargetNodesTest {
     void formatsAllFactorsWithoutResolvingWorldReferences() {
         var id = new UUID(0, 1);
         var activation = new UUID(0, 2);
-        var structure = new ProgramStructureReference(new StructureRef(id, Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native"), 1), activation);
+        var structure = new ProgramStructureReference(new StructureRef(id, ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:native"), 1), activation);
         var factors = new ProgramFactor.Collection(List.of(new ProgramFactor.Text("word"),
                 new ProgramFactor.Logical(false), new ProgramFactor.Numeric(-3),
                 new ProgramFactor.Vector(new ProgramVector(-1, 2.5, 0)),
@@ -132,18 +132,18 @@ class ProgramFactorTargetNodesTest {
                 ProgramFactorText.format(factors));
         assertEquals("", ProgramFactorText.format(ProgramFactor.Empty.INSTANCE));
         var blockProjection = new ProgramFactor.Projection(UUID.randomUUID(),
-                new ProgramWorldPosition(Identifier.parse("minecraft:overworld"), 128.5, 64.5, -0.0), Optional.empty());
+                new ProgramWorldPosition(ResourceLocation.parse("minecraft:overworld"), 128.5, 64.5, -0.0), Optional.empty());
         assertEquals("128.5 64.5 0.0", ProgramFactorText.format(blockProjection));
         var entityProjection = new ProgramFactor.Projection(UUID.randomUUID(),
-                new ProgramWorldPosition(Identifier.parse("minecraft:the_nether"), 10, 20, 30), Optional.of(id));
+                new ProgramWorldPosition(ResourceLocation.parse("minecraft:the_nether"), 10, 20, 30), Optional.of(id));
         assertEquals(id.toString(), ProgramFactorText.format(entityProjection));
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void unaryMinusRequiresOnlyTheLeftOperandAndPreservesSubtraction() {
-        var id = Identifier.parse("academy:program/core/logic/factor_arithmetic");
-        var executors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        var id = ResourceLocation.parse("academy:program/core/logic/factor_arithmetic");
+        var executors = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
         ProgramFactorAlgebra.registerExecutors(executors);
         var executor = (ProgramNodeExecutor<String>) executors.get(id);
         var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), null);
@@ -156,13 +156,13 @@ class ProgramFactorTargetNodesTest {
     @Test
     @SuppressWarnings("unchecked")
     void registeredTextNodesHandleTypedInputsAndPreserveOrder() {
-        var executors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        var executors = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
         ProgramFactorAlgebra.registerExecutors(executors);
         var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), null);
-        var toText = (ProgramNodeExecutor<Boolean>) executors.get(Identifier.parse("academy:program/core/query/factor_to_text"));
+        var toText = (ProgramNodeExecutor<Boolean>) executors.get(ResourceLocation.parse("academy:program/core/query/factor_to_text"));
         assertEquals("true", toText.execute(context, false,
                 new ProgramInputView(Map.of("value", List.of(new ProgramValue<>(BOOLEAN, true))))).outputs().get("text").value());
-        var concat = (ProgramNodeExecutor<Boolean>) executors.get(Identifier.parse("academy:program/core/query/text_concat"));
+        var concat = (ProgramNodeExecutor<Boolean>) executors.get(ResourceLocation.parse("academy:program/core/query/text_concat"));
         var collection = new ProgramFactor.Collection(List.of(new ProgramFactor.Numeric(4), new ProgramFactor.Text("last")));
         var asText = new ProgramInputView(Map.of(
                 "text", List.of(new ProgramValue<>(TEXT, "second"), new ProgramValue<>(TEXT, "first")),

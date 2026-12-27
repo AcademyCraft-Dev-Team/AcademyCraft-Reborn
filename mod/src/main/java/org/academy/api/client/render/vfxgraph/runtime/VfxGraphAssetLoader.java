@@ -1,13 +1,15 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import org.academy.AcademyCraft;
 import org.slf4j.Logger;
 
@@ -28,21 +30,23 @@ public final class VfxGraphAssetLoader implements PreparableReloadListener {
     }
 
     @SubscribeEvent
-    public static void onAddReloadListener(AddClientReloadListenersEvent event) {
-        event.addListener(AcademyCraft.academy("vfx_graph_assets"), INSTANCE);
+    public static void onAddReloadListener(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(INSTANCE);
     }
 
     @Override
     public CompletableFuture<Void> reload(
-            SharedState currentReload,
-            Executor taskExecutor,
             PreparationBarrier preparationBarrier,
+            ResourceManager manager,
+            ProfilerFiller preparationProfiler,
+            ProfilerFiller reloadProfiler,
+            Executor taskExecutor,
             Executor reloadExecutor
     ) {
-        var resources = currentReload.resourceManager().listResources(DIRECTORY,
+        var resources = manager.listResources(DIRECTORY,
                 path -> path.getPath().endsWith(".json") && !path.getPath().endsWith(".editor.json"));
         return CompletableFuture.supplyAsync(() -> {
-                    var parsed = new LinkedHashMap<Identifier, JsonObject>();
+                    var parsed = new LinkedHashMap<ResourceLocation, JsonObject>();
                     for (var entry : resources.entrySet()) {
                         try (var reader = entry.getValue().openAsReader()) {
                             parsed.put(entry.getKey(), GSON.fromJson(reader, JsonObject.class));
@@ -56,7 +60,7 @@ public final class VfxGraphAssetLoader implements PreparableReloadListener {
                 .thenAccept(VfxGraphAssetLoader::applyOnMainThread);
     }
 
-    private static void applyOnMainThread(Map<Identifier, JsonObject> parsed) {
+    private static void applyOnMainThread(Map<ResourceLocation, JsonObject> parsed) {
         if (parsed.isEmpty()) return;
 
         var manager = VfxGraphManager.INSTANCE;
@@ -64,7 +68,7 @@ public final class VfxGraphAssetLoader implements PreparableReloadListener {
         for (var entry : parsed.entrySet()) {
             var id = entry.getKey();
             if (id.getPath().endsWith(".json")) {
-                id = Identifier.fromNamespaceAndPath(id.getNamespace(), id.getPath().substring(0, id.getPath().length() - 5));
+                id = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath().substring(0, id.getPath().length() - 5));
             }
             manager.registerAsset(id, entry.getValue());
         }

@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -105,7 +105,7 @@ public final class VectorWingActionsBinding implements Provider {
         var level = actor.level();
         var origin = subject.position();
         var direction = subject.getLookAngle();
-        var source = Identifier.fromNamespaceAndPath("academy", "wing_dash/" + UUID.randomUUID());
+        var source = ResourceLocation.fromNamespaceAndPath("academy", "wing_dash/" + UUID.randomUUID());
         GravityControl.set(subject, source, true);
         return new AbilityExecutionHandle() {
             private final Set<UUID> hit = new HashSet<>();
@@ -194,7 +194,7 @@ public final class VectorWingActionsBinding implements Provider {
         if (knockbackDirection != null && EntityMotionGuard.canApplyMotionFrom(actor.subject(), target)) {
             EntityMotionGuard.runWithMotionSource(actor.subject(), () -> {
                 target.setDeltaMovement(target.getDeltaMovement().add(knockbackDirection.normalize().scale(0.8)));
-                target.needsSync = true;
+                target.hasImpulse = true;
             });
         }
     }

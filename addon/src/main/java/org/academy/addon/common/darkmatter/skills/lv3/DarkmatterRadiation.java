@@ -49,6 +49,7 @@ import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -113,14 +114,14 @@ public final class DarkmatterRadiation extends Skill {
         InputSystem.addMaintainedKeyBinding(
                 Client.KEY_NAME_CAST,
                 binding,
-                _ -> Client.start(),
-                _ -> Client.stop(),
-                _ -> Client.heartbeat(),
+                unused -> Client.start(),
+                unused -> Client.stop(),
+                unused -> Client.heartbeat(),
                 () -> AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_RADIATION.get())
         );
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                        InputConstants.PRESS, InputConstants.MOD_CONTROL)), _ -> Client.toggle());
+                        InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL)), unused -> Client.toggle());
         AcademyCraftClient.Config.INSTANCE.save();
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
@@ -424,7 +425,7 @@ public final class DarkmatterRadiation extends Skill {
                 var inBeta = ViewTargetScanner.matches(
                         eye, look, queryRange, betaArea, targetBounds);
                 if (!inAlpha && !inBeta) continue;
-                target.damageCooldownTime = 0;
+                target.invulnerableTime = 0;
                 var hit = false;
                 if (inAlpha) {
                     hit = DarkmatterTargeting.hurt(level, target, darkmatterSource,
@@ -436,7 +437,7 @@ public final class DarkmatterRadiation extends Skill {
                     }
                 }
                 if (inBeta && target.isAlive()) {
-                    target.damageCooldownTime = 0;
+                    target.invulnerableTime = 0;
                     hit |= DarkmatterTargeting.hurt(
                             level,
                             target,
@@ -448,14 +449,14 @@ public final class DarkmatterRadiation extends Skill {
                     if (inAlpha) alphaTargets.add(target);
                     var detonation = DarkmatterLawMark.detonate(player, target);
                     if (detonation > 0.0f) {
-                        target.damageCooldownTime = 0;
+                        target.invulnerableTime = 0;
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource, detonation);
-                        target.damageCooldownTime = 0;
+                        target.invulnerableTime = 0;
                         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                     }
                 }
                 var betaContact = inBeta && phase.beta() > 0.0f && target.isAlive()
-                        && !target.isInvulnerableTo(level, lawSource)
+                        && !target.isInvulnerableTo(lawSource)
                         && !(target instanceof Player victim
                         && COMBAT.isImmunePlayer(victim));
                 if (betaContact) {
@@ -466,7 +467,7 @@ public final class DarkmatterRadiation extends Skill {
                     if (exposure.ticks() >= exposurePulseTicks(state.milestone)) {
                         exposure = new Exposure(0, now);
                         AddonSkillSounds.DARKMATTER_INTERFERENCE_BURST.pulse(player, center, 5);
-                        target.damageCooldownTime = 0;
+                        target.invulnerableTime = 0;
                         var bonus = claimExposureBonus(target, phase.beta() / phaseTotal);
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource,
                                 exposureBurstDamage(phase.beta()) + bonus, bonus);
@@ -670,7 +671,7 @@ public final class DarkmatterRadiation extends Skill {
         private static boolean payMaintenance(ServerPlayer player, DarkmatterRadiation skill) {
             var manager = Darkmatter.resourceService();
             var paid = new boolean[1];
-            var executed = skill.executeContinuous(player, _ -> 0.0f, (context, _) -> {
+            var executed = skill.executeContinuous(player, unused -> 0.0f, (context, unused) -> {
                 paid[0] = manager.consume(player, maintenanceCost(context.milestone()),
                         skill, skill.getIterationTicks(player));
             }, true);

@@ -65,7 +65,7 @@ public final class SkillSound {
 
     private void send(Entity actor, SkillSoundPacket.Action action) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return;
-        var packet = new SkillSoundPacket(level.dimension().identifier(), actor.getId(), sound.getId(), action);
+        var packet = new SkillSoundPacket(level.dimension().location(), actor.getId(), sound.getId(), action);
         for (var observer : level.getChunkSource().chunkMap.getPlayersWatching(actor)) {
             if (observer != actor && observer.distanceToSqr(actor) <= 32 * 32) send(observer, packet);
         }

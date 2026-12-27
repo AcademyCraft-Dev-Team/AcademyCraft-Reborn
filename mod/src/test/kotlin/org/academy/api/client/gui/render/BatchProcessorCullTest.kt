@@ -1,8 +1,8 @@
 package org.academy.api.client.gui.render
 
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
+import org.academy.api.client.render.gpu.GpuBufferSlice
+import org.academy.api.client.render.gpu.DynamicGpuData
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.render.UniformPayload

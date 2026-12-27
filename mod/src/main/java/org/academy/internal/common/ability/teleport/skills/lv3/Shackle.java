@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -63,7 +64,7 @@ public class Shackle extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_USE,
-                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_CONTROL))
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL))
                 , ctx -> Client.onUse());
         NeoForge.EVENT_BUS.register(Client.class);
     }
@@ -80,7 +81,7 @@ public class Shackle extends Skill {
         public static void onUse() {
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;
-            if (player == null || minecraft.gui.screen() != null
+            if (player == null || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.SHACKLE.get())) return;
             var target = TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
             SkillSoundClient.playLocal(target == null ? SkillSounds.SHACKLE_CANCEL : SkillSounds.SHACKLE_AIM);
@@ -94,7 +95,7 @@ public class Shackle extends Skill {
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;
             if (player == null
-                    || minecraft.gui.screen() != null
+                    || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.SHACKLE.get())
                     || !isPreviewing()) {
                 return;
@@ -145,14 +146,14 @@ public class Shackle extends Skill {
         public static void handle(UsePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var range = Skills.SHACKLE.get().scaledRange(player, MAX_RANGE);
-            if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
+            if (!(player.serverLevel().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
                     || !target.isPickable()
                     || !canShackle(player, target)
                     || player.distanceToSqr(target) > range * range) return;
 
             Skills.SHACKLE.get().executeActive(player, (ctx, actualCost) -> {
-                if (!target.isAlive() || target.level() != player.level()
+                if (!target.isAlive() || target.level() != player.serverLevel()
                         || !canShackle(player, target)
                         || player.distanceToSqr(target) > range * range) return;
                 target.stopRiding();
@@ -161,10 +162,8 @@ public class Shackle extends Skill {
                 if (ctx.milestone() >= 3) {
                     EntityMotionGuard.imprison(target, sourceId, duration, 2.0, displaced -> {
                         if (displaced.isAlive() && player.isAlive()
-                                && displaced.level() == player.level()) {
-                            displaced.hurtServer(
-                                    player.level(),
-                                    SkillDamageSource.of(player, Skills.SHACKLE.get()),
+                                && displaced.level() == player.serverLevel()) {
+                            displaced.hurt(SkillDamageSource.of(player, Skills.SHACKLE.get()),
                                     1.2f
                             );
                         }
@@ -174,9 +173,7 @@ public class Shackle extends Skill {
                 }
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 SkillSounds.SHACKLE_BIND.play(target);
-                target.hurtServer(
-                        player.level(),
-                        SkillDamageSource.of(player, Skills.SHACKLE.get()),
+                target.hurt(SkillDamageSource.of(player, Skills.SHACKLE.get()),
                         3.0f
                 );
             });

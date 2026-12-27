@@ -10,7 +10,21 @@ final class InputMutationIndex {
     private static final Set<String> BOUNDARIES = Set.of("net/minecraft/client/KeyboardHandler",
             "net/minecraft/client/MouseHandler", "net/minecraft/client/Camera", "net/minecraft/client/Minecraft",
             "net/minecraft/client/KeyMapping", TemporalInputTransformer.RUNTIME,
-            "net/minecraft/client/player/ClientInput", "net/minecraft/client/player/KeyboardInput");
+            "net/minecraft/client/player/Input", "net/minecraft/client/player/KeyboardInput");
+
+    private static final Set<String> INPUT_FIELDS = new HashSet<>();
+    private static final Set<String> INPUT_CONSTANTS = new HashSet<>();
+    private static final Set<String> INPUT_SETTERS = new HashSet<>();
+
+    static {
+        INPUT_FIELDS.add("detached");
+        INPUT_FIELDS.addAll(TemporalInputTransformer.INPUT_KEYS);
+        INPUT_FIELDS.addAll(TemporalInputTransformer.INPUT_MOVEMENT);
+        for (var name : INPUT_FIELDS) {
+            INPUT_SETTERS.add("set" + Character.toUpperCase(name.charAt(0)) + name.substring(1));
+            INPUT_CONSTANTS.add(String.valueOf((char) name.length()) + name);
+        }
+    }
 
     private InputMutationIndex() {}
 
@@ -18,10 +32,17 @@ final class InputMutationIndex {
         return new HashSet<>(BOUNDARIES);
     }
 
+    private static boolean containsInputField(String constants) {
+        for (var constant : INPUT_CONSTANTS) {
+            if (constants.contains(constant)) return true;
+        }
+        return false;
+    }
+
     static void inspect(byte[] bytes, String constants, Set<String> targets) {
-        if (!constants.contains("net/minecraft/client/Camera") && !constants.contains("keyPresses")
-                && !constants.contains("moveVector") && !constants.contains("detached")
-                && !constants.contains("setKeyPresses") && !constants.contains("setMoveVector") && !constants.contains("setDetached")
+        if (!constants.contains("net/minecraft/client/Camera")
+                && !constants.contains("org/spongepowered/asm/mixin/gen/Accessor")
+                && !containsInputField(constants)
                 && !constants.contains("clickCount") && !constants.contains("isDown") && !constants.contains("hurtTime")
                 && !constants.contains("setDeltaMovement") && !constants.contains("stopUsingItem")) return;
         var reader = new ClassReader(bytes);
@@ -49,8 +70,7 @@ final class InputMutationIndex {
                     @Override public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
                         if (opcode != Opcodes.PUTFIELD) return;
                         if (TemporalInputTransformer.cameraField(owner, name)) writes[0] = true;
-                        if (name.equals("keyPresses") && descriptor.equals("Lnet/minecraft/world/entity/player/Input;")
-                                || name.equals("moveVector") && descriptor.equals("Lnet/minecraft/world/phys/Vec2;")
+                        if (TemporalInputTransformer.inputField(name, descriptor)
                                 || (name.equals("clickCount") || name.equals("hurtTime")) && descriptor.equals("I")
                                 || name.equals("isDown") && descriptor.equals("Z")
                                 || owner.equals("net/minecraft/client/Camera") && name.equals("detached") && descriptor.equals("Z"))
@@ -64,10 +84,10 @@ final class InputMutationIndex {
 
                     @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                         if (!descriptor.equals("Lorg/spongepowered/asm/mixin/gen/Accessor;")) return null;
-                        if (Set.of("setKeyPresses", "setMoveVector", "setDetached").contains(name)) writes[0] = true;
+                        if (INPUT_SETTERS.contains(name)) writes[0] = true;
                         return new AnnotationVisitor(Opcodes.ASM9) {
                             @Override public void visit(String key, Object value) {
-                                if (key.equals("value") && Set.of("keyPresses", "moveVector", "detached").contains(value)) writes[0] = true;
+                                if (key.equals("value") && INPUT_FIELDS.contains(value)) writes[0] = true;
                             }
                         };
                     }

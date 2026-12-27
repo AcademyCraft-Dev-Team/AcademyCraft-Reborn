@@ -3,7 +3,7 @@ package org.academy.api.common.ability.program;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 
 import java.util.ArrayList;
@@ -102,14 +102,14 @@ public final class ProgramFactorStorage {
             case "vector" -> {
                 if (array.size() != 5) requireSize(array, 4);
                 yield new ProgramFactor.Vector(new ProgramVector(number(array, 1), number(array, 2), number(array, 3),
-                        array.size() == 5 ? Identifier.parse(text(array, 4)) : null));
+                        array.size() == 5 ? ResourceLocation.parse(text(array, 4)) : null));
             }
             case "structure" -> {
                 requireSize(array, 6);
                 var generation = array.get(4).getAsJsonPrimitive();
                 if (!generation.isNumber()) throw new IllegalArgumentException("Expected structure generation");
                 yield new ProgramFactor.Structure(new ProgramStructureReference(new StructureRef(uuid(array, 1),
-                        Identifier.parse(text(array, 2)), Identifier.parse(text(array, 3)),
+                        ResourceLocation.parse(text(array, 2)), ResourceLocation.parse(text(array, 3)),
                         generation.getAsBigDecimal().longValueExact()), uuid(array, 5)));
             }
             case "collection" -> {

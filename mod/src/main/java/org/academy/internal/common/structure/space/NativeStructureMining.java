@@ -1,5 +1,7 @@
 package org.academy.internal.common.structure.space;
 
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import org.academy.api.common.data.TagWriter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -7,18 +9,16 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.jspecify.annotations.Nullable;
@@ -41,7 +41,7 @@ public final class NativeStructureMining {
         Objects.requireNonNull(hit);
         Objects.requireNonNull(revalidate);
         Objects.requireNonNull(targetReceipt);
-        var host = player.level();
+        var host = player.serverLevel();
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Native mining requires the server thread");
         var runtime = NativeStructureRuntime.backend(host.getServer());
         var handle = runtime.resolve(hit.block().structure()).orElse(null);
@@ -72,8 +72,8 @@ public final class NativeStructureMining {
                 if (!authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                         || !hit.equals(revalidate.get())) return;
 
-                var breakEvent = new BreakBlockEvent(storage, position, before.state(), player);
-                breakEvent.setCanceled(!tool.isEmpty() && !tool.canDestroyBlock(before.state(), storage, position, player)
+                var breakEvent = new BreakEvent(storage, position, before.state(), player);
+                breakEvent.setCanceled(!tool.isEmpty() && !tool.getItem().canAttackBlock(before.state(), storage, position, player)
                         || player.blockActionRestricted(storage, position, initial.gameType));
                 NeoForge.EVENT_BUS.post(breakEvent);
                 if (breakEvent.isCanceled() || !authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
@@ -93,19 +93,19 @@ public final class NativeStructureMining {
                             || !hit.equals(revalidate.get())) {
                         throw new IllegalStateException("Native mining changed during will-destroy callbacks");
                     }
-                    boolean harvest = !player.preventsBlockDrops() && adjusted.canHarvestBlock(storage, position, player);
+                    boolean harvest = !player.getAbilities().instabuild && adjusted.canHarvestBlock(storage, position, player);
                     if (!authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                             || !hit.equals(revalidate.get())) {
                         throw new IllegalStateException("Native mining changed during harvest callbacks");
                     }
-                    if (!player.preventsBlockDrops()) tool.mineBlock(storage, adjusted, position, player);
+                    if (!player.getAbilities().instabuild) tool.mineBlock(storage, adjusted, position, player);
 
                     if (!authorized(player, host, storage, runtime, handle, hit, initial, false, targetReceipt)) {
                         throw new IllegalStateException("Native mining changed during tool callbacks");
                     }
                     outcome.writeAttempted = true;
                     boolean removed = adjusted.onDestroyedByPlayer(storage, position, player,
-                            initial.toolBefore.copy(), harvest, storage.getFluidState(position));
+                            harvest, storage.getFluidState(position));
                     var replacement = storage.getBlockState(position);
                     if (!removed || !replacement.isAir()
                             && !(replacement.getBlock() instanceof LiquidBlock)) {
@@ -113,10 +113,10 @@ public final class NativeStructureMining {
                     }
                     outcome.removed = true;
                     block.destroy(storage, position, adjusted);
-                    if (!player.preventsBlockDrops() && harvest) {
+                    if (!player.getAbilities().instabuild && harvest) {
                         block.playerDestroy(storage, player, position, adjusted, blockEntity, initial.toolBefore.copy());
                     }
-                    if (tool.isEmpty() && !initial.toolBefore.isEmpty() && !player.preventsBlockDrops()) {
+                    if (tool.isEmpty() && !initial.toolBefore.isEmpty() && !player.getAbilities().instabuild) {
                         EventHooks.onPlayerDestroyItem(player, initial.toolBefore.copy(), InteractionHand.MAIN_HAND);
                     }
                     drops.publish();
@@ -132,7 +132,8 @@ public final class NativeStructureMining {
             }), outcome::evidence);
         } finally {
             if (player.connection != null) {
-                player.connection.send(player.getInventory().createInventoryUpdatePacket(player.getInventory().getSelectedSlot()));
+                player.connection.send(new ClientboundContainerSetSlotPacket(
+                        ClientboundContainerSetSlotPacket.PLAYER_INVENTORY, 0, player.getInventory().selected, player.getInventory().getItem(player.getInventory().selected)));
                 player.inventoryMenu.broadcastChanges();
             }
         }
@@ -174,16 +175,16 @@ public final class NativeStructureMining {
         if (!Double.isFinite(distance) || distance <= 0 || distance > StructureQueries.MAX_RAY_LENGTH) return null;
         var from = player.getEyePosition();
         var to = from.add(player.getLookAngle().scale(distance));
-        return StructureQueries.validate(player.level(), from, to, hit).currentHit().orElse(null);
+        return StructureQueries.validate(player.serverLevel(), from, to, hit).currentHit().orElse(null);
     }
 
     private static boolean owns(ServerPlayer player, ServerLevel host, Ownership initial, boolean unchangedTool) {
         return allowedActor(player, host) && player.gameMode.getGameModeForPlayer() == initial.gameType
-                && player.hasInfiniteMaterials() == initial.creative && player.preventsBlockDrops() == initial.preventDrops
-                && player.getInventory().getSelectedSlot() == initial.slot && player.getMainHandItem() == initial.tool
+                && player.hasInfiniteMaterials() == initial.creative && player.getAbilities().instabuild == initial.preventDrops
+                && player.getInventory().selected == initial.slot && player.getMainHandItem() == initial.tool
                 && (unchangedTool ? ItemStack.matches(initial.tool, initial.toolBefore) : expectedToolWear(initial))
                 && NativeStructureMiningPolicy.canUseTool(initial.tool)
-                && initial.tool.isItemEnabled(host.enabledFeatures()) && !player.getCooldowns().isOnCooldown(initial.tool)
+                && initial.tool.isItemEnabled(host.enabledFeatures()) && !player.getCooldowns().isOnCooldown(initial.tool.getItem())
                 && player.getOffhandItem() == initial.otherTool && ItemStack.matches(initial.otherTool, initial.otherBefore)
                 && player.position().equals(initial.position) && player.getEyePosition().equals(initial.eye)
                 && player.getLookAngle().equals(initial.look);
@@ -198,7 +199,7 @@ public final class NativeStructureMining {
     }
 
     private static boolean allowedActor(ServerPlayer player, ServerLevel host) {
-        return player.level() == host && NativeStructureInteraction.canUseMenu(player)
+        return player.serverLevel() == host && NativeStructureInteraction.canUseMenu(player)
                 && player.connection.getPlayer() == player && !player.isUsingItem() && player.containerMenu == player.inventoryMenu;
     }
 
@@ -206,7 +207,7 @@ public final class NativeStructureMining {
         var bounds = BlockStructureOrientedBox.transform(new AABB(position), handle.pose()).bounds();
         if (bounds.minX < -30_000_000 || bounds.maxX > 30_000_000
                 || bounds.minZ < -30_000_000 || bounds.maxZ > 30_000_000
-                || bounds.minY < host.getMinY() || bounds.maxY > host.getMaxY() + 1.0) return false;
+                || bounds.minY < host.getMinBuildHeight() || bounds.maxY > (host.getMaxBuildHeight() - 1) + 1.0) return false;
         var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
         var max = BlockPos.containing(Math.nextDown(bounds.maxX), Math.nextDown(bounds.maxY), Math.nextDown(bounds.maxZ));
         if ((long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1)
@@ -236,8 +237,8 @@ public final class NativeStructureMining {
         private Ownership(ServerPlayer player, StructureBlockData before, @Nullable BlockEntity blockEntity, ItemStack tool) {
             this.before = before; this.blockEntity = blockEntity; this.tool = tool; toolBefore = tool.copy();
             otherTool = player.getOffhandItem(); otherBefore = otherTool.copy();
-            slot = player.getInventory().getSelectedSlot(); gameType = player.gameMode.getGameModeForPlayer();
-            creative = player.hasInfiniteMaterials(); preventDrops = player.preventsBlockDrops();
+            slot = player.getInventory().selected; gameType = player.gameMode.getGameModeForPlayer();
+            creative = player.hasInfiniteMaterials(); preventDrops = player.getAbilities().instabuild;
             position = player.position(); eye = player.getEyePosition(); look = player.getLookAngle();
         }
     }
@@ -256,12 +257,10 @@ public final class NativeStructureMining {
             result.putBoolean("write_attempted", writeAttempted);
             result.putBoolean("block_removed", removed);
             if (storage != null) {
-                var reporter = new ProblemReporter.Collector();
-                var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
+                var output = new TagWriter(storage.registryAccess());
                 output.store("before_observation_do_not_restore", ItemStack.OPTIONAL_CODEC, toolBefore);
                 output.store("current", ItemStack.OPTIONAL_CODEC, tool);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode native mining tool: " + reporter.getReport());
-                result.put("tool", output.buildResult());
+                result.put("tool", output.tag());
             }
             return result;
         }

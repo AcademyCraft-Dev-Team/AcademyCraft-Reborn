@@ -48,7 +48,7 @@ void main() {
     // The depth attachment tests occlusion. A very narrow intersection fade keeps surface patches readable.
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
     float sceneDepth = texture(Sampler1, screenUv).r;
-    alpha *= smoothstep(0.0, 0.000015, gl_FragCoord.z - sceneDepth);
+    alpha *= smoothstep(0.0, 0.000015, sceneDepth - gl_FragCoord.z);
     if (alpha < 0.002) discard;
     vec3 color = vertexColor.rgb * shade;
 #if MATERIAL_STYLE == 4

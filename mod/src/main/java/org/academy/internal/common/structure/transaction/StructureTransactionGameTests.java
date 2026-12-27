@@ -1,36 +1,29 @@
 package org.academy.internal.common.structure.transaction;
 
-import com.mojang.serialization.MapCodec;
+import org.academy.api.common.util.BlockUpdateFlags;
+import org.academy.api.common.data.TagWriter;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.ticks.ScheduledTick;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBackend;
 import org.academy.api.common.structure.StructureBlockData;
@@ -53,11 +46,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class StructureTransactionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("structure_transaction_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("structure_transaction_function");
     private static final int QUIET_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_ON_PLACE;
+            | Block.UPDATE_SUPPRESS_DROPS | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE;
     private static final BlockPos CAPTURE_BASE = new BlockPos(2, 2, 2);
     private static final BlockPos REJECTION_CELL = new BlockPos(6, 2, 2);
     private static final BlockPos SCHEDULED_CELL = new BlockPos(7, 2, 2);
@@ -69,17 +62,16 @@ public final class StructureTransactionGameTests {
     private StructureTransactionGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> TransactionTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(StructureTransactionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         if (!Boolean.getBoolean("academy.structureTransactionTests")) return;
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("structure_transactions"),
-                new TransactionTest(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+                new TransactionTest(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                         1200, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -201,7 +193,7 @@ public final class StructureTransactionGameTests {
 
             require(Blocks.GRASS_BLOCK.defaultBlockState().isRandomlyTicking(),
                     "Random-tick fixture must use a randomly ticking block");
-            host.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 0, server);
+            host.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, server);
             var grass = hostPos(RANDOM_TICK_BASE);
             var dirt = hostPos(RANDOM_TICK_BASE.below());
             host.setBlock(grass, Blocks.GRASS_BLOCK.defaultBlockState(), QUIET_FLAGS);
@@ -245,7 +237,7 @@ public final class StructureTransactionGameTests {
             }
             require(runtime.unload(randomTickRef), "Random-tick fixture must unload its emptied target");
             require(runtime.discardEmpty(randomTickRef), "Random-tick fixture must release its permanent slot");
-            host.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 3, server);
+            host.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(3, server);
         }
 
         private void beginResourceCapture() {
@@ -383,7 +375,7 @@ public final class StructureTransactionGameTests {
             }
             try {
                 newJournal().persist(new StructureTransactionJournal.Record(transactionId, NativeStructureRuntime.ID,
-                        host.dimension().identifier(), origin(cells), stage, reference.id(), journalCells, null));
+                        host.dimension().location(), origin(cells), stage, reference.id(), journalCells, null));
             } catch (IOException failure) {
                 fail("Recovery fixture journal must persist: " + failure);
             }
@@ -462,9 +454,9 @@ public final class StructureTransactionGameTests {
         }
 
         private CompoundTag encodeState(BlockState state) {
-            var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, host.registryAccess());
+            var output = new TagWriter(host.registryAccess());
             output.store("state", BlockState.CODEC, state);
-            return output.buildResult();
+            return output.tag();
         }
 
         private boolean journalExists(UUID transactionId) {
@@ -513,11 +505,9 @@ public final class StructureTransactionGameTests {
         }
     }
 
-    private static final class TransactionTest extends GameTestInstance {
-        private static final MapCodec<TransactionTest> CODEC =
-                TestData.CODEC.xmap(TransactionTest::new, TransactionTest::info);
+    private static final class TransactionTest extends GameTestData.Instance {
 
-        private TransactionTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private TransactionTest(GameTestData info) {
             super(info);
         }
 
@@ -554,14 +544,5 @@ public final class StructureTransactionGameTests {
                     .thenSucceed();
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Staged structure capture, rejection and restart recovery");
-        }
     }
 }

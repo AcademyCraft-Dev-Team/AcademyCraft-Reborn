@@ -1,6 +1,6 @@
 package org.academy.api.server.ability.accelerator;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -11,13 +11,13 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiPredicate;
 
 public final class ExternalStatusFilter {
-    private static final ConcurrentMap<Identifier, Status> STATUSES = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<ResourceLocation, Status> STATUSES = new ConcurrentHashMap<>();
     private static volatile BiPredicate<LivingEntity, Status> policy = (target, status) -> false;
 
     private ExternalStatusFilter() {
     }
 
-    public record Status(Identifier id, MobEffectCategory category, String translationKey) {
+    public record Status(ResourceLocation id, MobEffectCategory category, String translationKey) {
         public Status {
             Objects.requireNonNull(id);
             Objects.requireNonNull(category);
@@ -36,7 +36,7 @@ public final class ExternalStatusFilter {
         return List.copyOf(STATUSES.values());
     }
 
-    public static boolean contains(Identifier id) {
+    public static boolean contains(ResourceLocation id) {
         return STATUSES.containsKey(id);
     }
 

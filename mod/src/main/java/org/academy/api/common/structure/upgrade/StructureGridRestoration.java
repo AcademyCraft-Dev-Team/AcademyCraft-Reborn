@@ -1,7 +1,7 @@
 package org.academy.api.common.structure.upgrade;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -63,7 +63,7 @@ public interface StructureGridRestoration {
         IMPACT_TRANSACTION
     }
 
-    record RestorationActor(Optional<UUID> ownerId, Identifier policyId) {
+    record RestorationActor(Optional<UUID> ownerId, ResourceLocation policyId) {
         public RestorationActor {
             Objects.requireNonNull(ownerId, "ownerId");
             Objects.requireNonNull(policyId, "policyId");

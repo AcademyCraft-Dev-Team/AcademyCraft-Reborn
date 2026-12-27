@@ -1,13 +1,13 @@
 package org.academy.api.client.gui.texture
 
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import net.minecraft.resources.ResourceLocation
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.environment.UiEnvironment
 
 class IdentifierTextureSource(
-    val identifier: Identifier,
+    val identifier: ResourceLocation,
     private val environment: UiEnvironment = UiEnvironment.get()
 ) : TextureSource {
     private var cachedView: GpuTextureView? = null

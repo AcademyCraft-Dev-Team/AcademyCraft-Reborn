@@ -1,23 +1,16 @@
 package org.academy.api.client.render.post;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import org.academy.api.client.render.gpu.Graphics;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderBuffers;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.util.DirectionalArea;
 import org.joml.Matrix3f;
@@ -27,23 +20,17 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.OptionalDouble;
 
 public final class WorldSurfaceMasks {
     private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
                               Matrix4f pose, Matrix3f normal, boolean selected) {
     }
 
-    private record TranslucentDraw(ChunkSectionsToRender chunks, GpuSampler sampler, GpuTextureView atlas) {
-    }
 
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
     private static List<DirectionalArea> areas = List.of();
     private static @Nullable TextureTarget transparent, entities, selected;
-    private static @Nullable FeatureRenderDispatcher dispatcher;
-    private static @Nullable RenderBuffers buffers;
-    private static @Nullable TranslucentDraw translucent;
+    private static @Nullable Runnable translucent;
     private static boolean ready;
     private static boolean maskPassActive;
 
@@ -59,7 +46,7 @@ public final class WorldSurfaceMasks {
     }
 
     public static @Nullable GpuTextureView sceneDepth() {
-        return Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView();
+        return Graphics.depthView(Minecraft.getInstance().getMainRenderTarget());
     }
 
     public static @Nullable TextureTarget transparent() {
@@ -91,54 +78,38 @@ public final class WorldSurfaceMasks {
                 new Matrix3f(pose.last().normal()), areas.stream().anyMatch(a -> a.contains(center))));
     }
 
-    public static void recordTranslucent(ChunkSectionsToRender chunks, GpuSampler sampler, GpuTextureView atlas) {
-        if (active() && !maskPassActive) translucent = new TranslucentDraw(chunks, sampler, atlas);
+    public static void recordTranslucent(Runnable replay) {
+        if (active() && !maskPassActive) translucent = replay;
     }
 
     public static void captureMasks() {
-        if (!active()) return;
+        if (!active() || maskPassActive) return;
         var sceneDepth = sceneDepth();
         if (sceneDepth == null) return;
         ensureTargets();
-        ensureDispatcher();
         maskPassActive = true;
         try {
-            captureTranslucent(sceneDepth);
+            prepare(transparent, sceneDepth);
+            if (translucent != null) translucent.run();
             replay(entities, false, sceneDepth);
             replay(selected, true, sceneDepth);
+            ready = true;
         } finally {
             maskPassActive = false;
-        }
-        buffers.endFrame();
-        ready = true;
-    }
-
-    private static void captureTranslucent(GpuTextureView sceneDepth) {
-        var draw = translucent;
-        if (draw == null) return;
-        var color = transparent.getColorTextureView();
-        var depth = transparent.getDepthTextureView();
-        if (color == null || depth == null) return;
-        seedDepth(depth, sceneDepth);
-        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Directional field transparent surfaces", color, Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
-            RenderSystem.bindDefaultUniforms(pass);
-            draw.chunks().renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, pass, draw.sampler(), draw.atlas(), false);
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
         }
     }
 
-    private static void seedDepth(GpuTextureView depth, GpuTextureView sceneDepth) {
-        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                RenderPassDescriptor.builder(() -> "Directional field mask depth").withDepthAttachment(depth).build())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.BLIT_DEPTH));
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("InSampler", sceneDepth, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.draw(3, 1, 0, 0);
-        }
+    private static void prepare(TextureTarget target, GpuTextureView sceneDepth) {
+        var commands = Graphics.getDevice().createCommandEncoder();
+        commands.clearColorTexture(Graphics.colorTexture(target), new Vector4f());
+        commands.copyTextureToTexture(sceneDepth.texture(), java.util.Objects.requireNonNull(Graphics.depthTexture(target)),
+                0, 0, 0, 0, 0, target.width, target.height);
+        target.bindWrite(true);
     }
 
     private static void ensureTargets() {
-        var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        var main = Minecraft.getInstance().getMainRenderTarget();
         if (transparent != null && transparent.width == main.width && transparent.height == main.height) return;
         releaseTargets();
         transparent = target("Transparent material mask", main);
@@ -147,62 +118,28 @@ public final class WorldSurfaceMasks {
     }
 
     private static TextureTarget target(String name, RenderTarget main) {
-        return new TextureTarget(name, main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
-    }
-
-    private static void ensureDispatcher() {
-        if (dispatcher != null) return;
-        var mc = Minecraft.getInstance();
-        buffers = new RenderBuffers(1);
-        dispatcher = new FeatureRenderDispatcher(buffers, mc.getModelManager(), mc.getAtlasManager(), mc.font,
-                mc.gameRenderer.gameRenderState());
+        return Graphics.target(name, main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
     }
 
     private static void replay(TextureTarget output, boolean onlySelected, GpuTextureView sceneDepth) {
-        var color = output.getColorTextureView();
-        var depth = output.getDepthTextureView();
-        if (color == null || depth == null) return;
-        seedDepth(depth, sceneDepth);
-        var storage = new SubmitNodeStorage();
-        for (var draw : ENTITIES) {
-            if (onlySelected && !draw.selected) continue;
-            var state = draw.state;
-            var name = state.nameTag;
-            var score = state.scoreText;
-            var leashes = state.leashStates;
-            var shadows = List.copyOf(state.shadowPieces);
-            var outline = state.outlineColor;
-            var fire = state.displayFireAnimation;
-            try {
-                state.nameTag = null;
-                state.scoreText = null;
-                state.leashStates = null;
-                state.shadowPieces.clear();
-                state.outlineColor = 0;
-                state.displayFireAnimation = false;
+        prepare(output, sceneDepth);
+        var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        try (var storage = new ByteBufferBuilder(65536)) {
+            var buffers = MultiBufferSource.immediate(storage);
+            for (var draw : ENTITIES) {
+                if (onlySelected && !draw.selected) continue;
+                var entity = draw.state.entity;
+                if (entity == null) continue;
+                var renderer = dispatcher.getRenderer(entity);
+                var offset = renderer.getRenderOffset(entity, draw.state.partialTick);
                 var pose = new PoseStack();
                 pose.last().pose().set(draw.pose);
                 pose.last().normal().set(draw.normal);
-                Minecraft.getInstance().getEntityRenderDispatcher().submit(state, draw.camera, draw.x, draw.y, draw.z, pose, storage);
-            } finally {
-                state.nameTag = name;
-                state.scoreText = score;
-                state.leashStates = leashes;
-                state.shadowPieces.clear();
-                state.shadowPieces.addAll(shadows);
-                state.outlineColor = outline;
-                state.displayFireAnimation = fire;
+                pose.translate(draw.x + offset.x, draw.y + offset.y, draw.z + offset.z);
+                renderer.render(entity, entity.getYRot(), draw.state.partialTick, pose, buffers, draw.state.lightCoords);
             }
+            buffers.endBatch();
         }
-        try (var frame = dispatcher.prepareFrame(storage);
-             var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                     () -> "Directional field entity mask", color,
-                     Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
-            RenderSystem.bindDefaultUniforms(pass);
-            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
-        }
-        storage.drainPhases(ignored -> {
-        });
     }
 
     public static void reset() {
@@ -221,9 +158,5 @@ public final class WorldSurfaceMasks {
 
     public static void close() {
         reset();
-        if (dispatcher != null) dispatcher.close();
-        if (buffers != null) buffers.close();
-        dispatcher = null;
-        buffers = null;
     }
 }

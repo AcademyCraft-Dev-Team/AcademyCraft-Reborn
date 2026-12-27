@@ -1,6 +1,6 @@
 package org.academy.internal.client.renderer.entity.state;
 
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
 import org.joml.Vector3f;
 
 public class LightOrbRenderState extends EntityRenderState {

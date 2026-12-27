@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -7,7 +8,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -53,7 +54,7 @@ public final class ReflectionTags {
     }
 
     static void handle(ServerPlayer player, ActionPacket action) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (!server.isSameThread()) return;
         var session = SESSIONS.computeIfAbsent(player, ignored -> new Session());
         var now = Util.getMillis();
@@ -72,7 +73,7 @@ public final class ReflectionTags {
         var type = AttachmentTypes.REMOVED_PLAYER_TAGS.get();
         var stored = player.getExistingDataOrNull(type);
         var history = stored == null ? new ArrayList<String>() : new ArrayList<>(stored);
-        var view = session.update(action, now, prefixes, player.entityTags(), history, player::removeTag, player::addTag);
+        var view = session.update(action, now, prefixes, player.getTags(), history, player::removeTag, player::addTag);
         if (history.isEmpty()) {
             if (stored != null) player.removeData(type);
         } else if (!history.equals(stored)) {
@@ -149,7 +150,7 @@ public final class ReflectionTags {
     @PacketTarget(ThreadType.SERVER)
     public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.composite(
-                ByteBufCodecs.LONG, p -> p.revision,
+                AcademyStreamCodecs.LONG, p -> p.revision,
                 ByteBufCodecs.VAR_INT, p -> p.index,
                 ByteBufCodecs.BOOL, p -> p.restore,
                 ActionPacket::new);
@@ -178,7 +179,7 @@ public final class ReflectionTags {
         private static final StreamCodec<ByteBuf, List<String>> TAGS =
                 ByteBufCodecs.stringUtf8(MAX_TAG_BYTES).apply(ByteBufCodecs.list(Entity.MAX_ENTITY_TAG_COUNT));
         private static final StreamCodec<ByteBuf, Snapshot> VIEW = StreamCodec.composite(
-                ByteBufCodecs.LONG, Snapshot::revision,
+                AcademyStreamCodecs.LONG, Snapshot::revision,
                 TAGS, Snapshot::current,
                 TAGS, Snapshot::removed,
                 ByteBufCodecs.idMapper(Result::decode, Result::ordinal), Snapshot::result,

@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 public final class SubLevelStaticizeJournal {
-    public static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel_staticize");
+    public static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "sublevel_staticize");
     private static final WeakHashMap<MinecraftServer, StructureTransactionJournal> JOURNALS = new WeakHashMap<>();
 
     private SubLevelStaticizeJournal() {
@@ -57,7 +57,7 @@ public final class SubLevelStaticizeJournal {
         payload.put("y", new IntArrayTag(ys));
         payload.put("z", new IntArrayTag(zs));
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
-                host.dimension().identifier(), origin, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
+                host.dimension().location(), origin, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 id.value(), List.of(new StructureTransactionJournal.Cell(origin, payload)), null);
         journal.persist(record);
         return record;
@@ -81,7 +81,7 @@ public final class SubLevelStaticizeJournal {
         if (journal == null) return;
         for (var record : journal.records()) {
             if (!BACKEND.equals(record.backend())) continue;
-            if (!record.hostDimension().equals(runtime.host().dimension().identifier())) continue;
+            if (!record.hostDimension().equals(runtime.host().dimension().location())) continue;
             try {
                 var host = server.getLevel(ResourceKey.create(
                         Registries.DIMENSION, record.hostDimension()));

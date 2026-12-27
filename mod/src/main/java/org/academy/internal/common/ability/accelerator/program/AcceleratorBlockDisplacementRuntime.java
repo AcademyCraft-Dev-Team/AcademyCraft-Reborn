@@ -46,7 +46,7 @@ public final class AcceleratorBlockDisplacementRuntime {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(destination, "destination");
         Objects.requireNonNull(state, "state");
-        var level = projection == null ? player.level() : projection.level();
+        var level = projection == null ? player.serverLevel() : projection.level();
         if (!Double.isFinite(maximumSpeed)
                 || maximumSpeed <= 0.0
                 || !level.getBlockState(source).equals(state)
@@ -63,7 +63,7 @@ public final class AcceleratorBlockDisplacementRuntime {
         }
         fallingBlock.setNoGravity(true);
         fallingBlock.setDeltaMovement(Vec3.ZERO);
-        fallingBlock.syncVelocity = true;
+        fallingBlock.hurtMarked = true;
 
         var movement = new Movement(
                 player,
@@ -119,7 +119,7 @@ public final class AcceleratorBlockDisplacementRuntime {
             if (!active) return;
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || (projection == null ? player.level() != level : !projection.validOrigin(player)
+                    || (projection == null ? player.serverLevel() != level : !projection.validOrigin(player)
                     || !player.mayBuild() || !level.mayInteract(player, destination)
                     || !ProgramProjection.loadedArea(level, new AABB(source).minmax(new AABB(destination)).inflate(1)))
                     || !Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player)
@@ -156,7 +156,7 @@ public final class AcceleratorBlockDisplacementRuntime {
             );
             fallingBlock.setDeltaMovement(velocity);
             fallingBlock.setNoGravity(true);
-            fallingBlock.syncVelocity = true;
+            fallingBlock.hurtMarked = true;
             fallingBlock.resetFallDistance();
         }
 
@@ -179,7 +179,7 @@ public final class AcceleratorBlockDisplacementRuntime {
         private void releaseToGravity() {
             if (!fallingBlock.isRemoved()) {
                 fallingBlock.setNoGravity(false);
-                fallingBlock.syncVelocity = true;
+                fallingBlock.hurtMarked = true;
             }
             finish();
         }

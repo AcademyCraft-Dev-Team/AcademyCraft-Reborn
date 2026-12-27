@@ -1,7 +1,7 @@
 package org.academy.api.common.misaka;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -12,7 +12,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public final class MisakaComputeDevice {
-    private final Identifier id;
+    private final ResourceLocation id;
     private final Component displayName;
     private final MisakaComputePresence presence;
     private final MisakaComputeSpendMode spendMode;
@@ -32,7 +32,7 @@ public final class MisakaComputeDevice {
         this.onFinalGrant = builder.onFinalGrant;
     }
 
-    public Identifier id() {
+    public ResourceLocation id() {
         return id;
     }
 
@@ -71,7 +71,7 @@ public final class MisakaComputeDevice {
     }
 
     public static final class Builder {
-        private final Identifier id;
+        private final ResourceLocation id;
         private @Nullable Component displayName;
         private @Nullable MisakaComputePresence presence;
         private @Nullable MisakaComputeSpendMode spendMode;
@@ -80,7 +80,7 @@ public final class MisakaComputeDevice {
         private @Nullable BiConsumer<ServerPlayer, Float> onCompute;
         private @Nullable BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> onFinalGrant;
 
-        public Builder(Identifier id) {
+        public Builder(ResourceLocation id) {
             this.id = Objects.requireNonNull(id, "id");
         }
 

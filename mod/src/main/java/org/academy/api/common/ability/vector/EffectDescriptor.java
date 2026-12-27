@@ -1,11 +1,11 @@
 package org.academy.api.common.ability.vector;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 import java.util.Set;
 
-public record EffectDescriptor(Identifier effectId, Identifier providerId,
+public record EffectDescriptor(ResourceLocation effectId, ResourceLocation providerId,
                                Set<EffectOperation> operations, EffectFidelity fidelity, String detail) {
     public EffectDescriptor {
         Objects.requireNonNull(effectId);

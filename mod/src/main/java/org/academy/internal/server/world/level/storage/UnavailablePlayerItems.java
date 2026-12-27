@@ -1,9 +1,10 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.Tag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import org.academy.AcademyCraft;
 
@@ -21,11 +22,11 @@ public final class UnavailablePlayerItems {
     }
 
     private static boolean missing(CompoundTag stack) {
-        var item = Identifier.tryParse(stack.getStringOr("id", ""));
+        var item = ResourceLocation.tryParse(stack.getString("id"));
         if (item != null && item.getNamespace().equals(AcademyCraft.MOD_ID)
                 && !BuiltInRegistries.ITEM.containsKey(item)) return true;
-        for (var key : stack.getCompoundOrEmpty("components").keySet()) {
-            var id = Identifier.tryParse(key.startsWith("!") ? key.substring(1) : key);
+        for (var key : stack.getCompound("components").getAllKeys()) {
+            var id = ResourceLocation.tryParse(key.startsWith("!") ? key.substring(1) : key);
             if (id != null && id.getNamespace().equals(AcademyCraft.MOD_ID)
                     && !BuiltInRegistries.DATA_COMPONENT_TYPE.containsKey(id)) return true;
         }
@@ -33,17 +34,17 @@ public final class UnavailablePlayerItems {
     }
 
     static void reconcile(CompoundTag player, Predicate<CompoundTag> missing) {
-        var neo = player.getCompoundOrEmpty("NeoForgeData");
-        var persistent = neo.getCompoundOrEmpty(Player.PERSISTED_NBT_TAG);
-        var retained = persistent.getCompoundOrEmpty(KEY);
+        var neo = player.getCompound("NeoForgeData");
+        var persistent = neo.getCompound(Player.PERSISTED_NBT_TAG);
+        var retained = persistent.getCompound(KEY);
         for (var name : Set.of("Inventory", "EnderItems")) {
-            var slots = player.getListOrEmpty(name);
-            var pending = retained.getListOrEmpty(name);
+            var slots = player.getList(name, net.minecraft.nbt.Tag.TAG_COMPOUND);
+            var pending = retained.getList(name, Tag.TAG_COMPOUND);
             var remaining = new ListTag();
             for (var entry : pending) {
                 if (!(entry instanceof CompoundTag stack) || missing.test(stack)
                         || slots.stream().anyMatch(tag -> tag instanceof CompoundTag current
-                        && current.getByte("Slot").equals(stack.getByte("Slot")))) {
+                        && current.getByte("Slot") == stack.getByte("Slot"))) {
                     remaining.add(entry);
                 } else {
                     slots.add(stack);
@@ -59,19 +60,19 @@ public final class UnavailablePlayerItems {
             else retained.put(name, remaining);
         }
 
-        var equipment = player.getCompoundOrEmpty("equipment");
-        var pending = retained.getCompoundOrEmpty("equipment");
-        for (var slot : Set.copyOf(equipment.keySet())) {
+        var equipment = player.getCompound("equipment");
+        var pending = retained.getCompound("equipment");
+        for (var slot : Set.copyOf(equipment.getAllKeys())) {
             if (equipment.get(slot) instanceof CompoundTag stack && missing.test(stack)) {
-                var queue = pending.getListOrEmpty(slot);
+                var queue = pending.getList(slot, Tag.TAG_COMPOUND);
                 queue.add(stack);
                 pending.put(slot, queue);
                 equipment.remove(slot);
             }
         }
-        for (var slot : Set.copyOf(pending.keySet())) {
+        for (var slot : Set.copyOf(pending.getAllKeys())) {
             if (equipment.contains(slot)) continue;
-            var queue = pending.getListOrEmpty(slot);
+            var queue = pending.getList(slot, Tag.TAG_COMPOUND);
             if (!queue.isEmpty() && queue.getFirst() instanceof CompoundTag stack && !missing.test(stack)) {
                 equipment.put(slot, stack);
                 queue.removeFirst();

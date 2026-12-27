@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.structure.StructureCaptureResult;
 import org.academy.api.common.structure.StructureRef;
@@ -35,7 +35,7 @@ class ProgramStructureCaptureMonitorTest {
             assertEquals(operation, id);
             return Optional.of(StructureCaptureResult.success(id, reference, 127));
         }).isEmpty());
-        assertTrue(monitor.pollFailure(_ -> fail("completed preparation must stop polling")).isEmpty());
+        assertTrue(monitor.pollFailure(unused -> fail("completed preparation must stop polling")).isEmpty());
     }
 
     @Test
@@ -59,7 +59,7 @@ class ProgramStructureCaptureMonitorTest {
         assertEquals("TARGET_WRITE_FAILED:target_finalize_failed", failure.detail());
         assertEquals(ProgramVmDiagnostic.TARGET_PHYSICS_FINALIZE_FAILED,
                 ProgramVmDiagnostic.structureFailure(failure));
-        assertTrue(monitor.pollFailure(_ -> fail("terminal capture must not be polled twice")).isEmpty());
+        assertTrue(monitor.pollFailure(unused -> fail("terminal capture must not be polled twice")).isEmpty());
     }
 
     @Test
@@ -69,7 +69,7 @@ class ProgramStructureCaptureMonitorTest {
         monitor.track(Optional.of(transaction));
         assertTrue(monitor.pollFailure(id -> Optional.of(
                 StructureCaptureResult.success(id, reference(), 1))).isEmpty());
-        assertTrue(monitor.pollFailure(_ -> fail("successful capture must stop polling")).isEmpty());
+        assertTrue(monitor.pollFailure(unused -> fail("successful capture must stop polling")).isEmpty());
     }
 
     @Test
@@ -86,11 +86,11 @@ class ProgramStructureCaptureMonitorTest {
         assertEquals("capture_transaction_unavailable", failure.detail());
         monitor.track(Optional.of(UUID.randomUUID()));
         monitor.track(Optional.empty());
-        assertTrue(monitor.pollFailure(_ -> fail("synchronous extraction has no pending transaction")).isEmpty());
+        assertTrue(monitor.pollFailure(unused -> fail("synchronous extraction has no pending transaction")).isEmpty());
     }
 
     private static StructureRef reference() {
-        return new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("foreign:structure"), 1);
+        return new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("foreign:structure"), 1);
     }
 }

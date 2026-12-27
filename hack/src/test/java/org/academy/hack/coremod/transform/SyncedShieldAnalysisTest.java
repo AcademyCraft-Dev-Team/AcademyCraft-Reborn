@@ -102,8 +102,7 @@ class SyncedShieldAnalysisTest {
             var finish = writer.visitMethod(Opcodes.ACC_PUBLIC, "finish", "()V", null, null);
             finish.visitCode();
             finish.visitVarInsn(Opcodes.ALOAD, 0);
-            finish.visitInsn(Opcodes.ACONST_NULL);
-            finish.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "kill", "(Lnet/minecraft/server/level/ServerLevel;)V", false);
+            finish.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "kill", "()V", false);
             finish.visitInsn(Opcodes.RETURN);
             finish.visitMaxs(0, 0);
             finish.visitEnd();

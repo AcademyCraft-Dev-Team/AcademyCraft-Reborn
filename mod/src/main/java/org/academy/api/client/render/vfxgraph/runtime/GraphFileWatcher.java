@@ -1,7 +1,7 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.slf4j.Logger;
 
@@ -85,7 +85,7 @@ public final class GraphFileWatcher implements AutoCloseable {
             return;
         }
         var assetName = fileName.substring(0, fileName.length() - ".json".length());
-        var assetId = Identifier.fromNamespaceAndPath("academy", "vfxgraph/" + assetName);
+        var assetId = ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/" + assetName);
         try {
             var content = Files.readString(file);
             Minecraft.getInstance().execute(() -> {

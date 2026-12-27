@@ -1,24 +1,20 @@
 package org.academy.api.client.render.post;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import org.academy.api.client.render.gpu.Std140Builder;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuBuffer;
+import org.academy.api.client.render.gpu.*;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
@@ -35,7 +31,6 @@ import java.util.Optional;
 /**
  * Screen-space surface illumination and half-resolution, depth-clipped directional scattering.
  */
-@EventBusSubscriber(Dist.CLIENT)
 public final class DirectionalFieldRenderer {
     private static final int BATCH_SIZE = 16;
     private static final int UBO_SIZE = 64 + 16 * 3 + BATCH_SIZE * 16 * 3;
@@ -64,20 +59,13 @@ public final class DirectionalFieldRenderer {
                 .withFragmentShader(AcademyCraft.academy("core/" + shader))
                 .withBindGroupLayout(layout.build()).withCull(false)
                 .withColorTargetState(new ColorTargetState(blend))
-                .withVertexBinding(0, DefaultVertexFormat.POSITION).withPrimitiveTopology(PrimitiveTopology.QUADS).build();
+                .withVertexBinding(0, DefaultVertexFormat.POSITION).withPrimitiveTopology(VertexFormat.Mode.QUADS).build();
     }
 
     private static List<String> samplerNames(String shader) {
         if (shader.endsWith("composite")) return List.of("SceneDepth", "SurfaceMask", "VolumeMask");
         if (shader.endsWith("volume")) return List.of("SceneDepth", "TransparentDepth", "TransparentMask");
         return List.of("SceneDepth", "TransparentDepth", "TransparentMask", "EntityMask", "SelectedMask");
-    }
-
-    @SubscribeEvent
-    public static void pipelines(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(SURFACE);
-        event.registerPipeline(VOLUME);
-        event.registerPipeline(COMPOSITE);
     }
 
     public static long renderedFrames() {
@@ -96,28 +84,28 @@ public final class DirectionalFieldRenderer {
         var viewProjection = new Matrix4f(projection).mul(view);
         var inverse = new Matrix4f(viewProjection).invert();
         if (!inverse.isFinite()) return;
-        var encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.clearColorTexture(current.surface.getColorTexture(), new Vector4f(0));
-        encoder.clearColorTexture(current.volume.getColorTexture(), new Vector4f(0));
+        var encoder = Graphics.getDevice().createCommandEncoder();
+        encoder.clearColorTexture(Graphics.colorTexture(current.surface), new Vector4f(0));
+        encoder.clearColorTexture(Graphics.colorTexture(current.volume), new Vector4f(0));
         for (var start = 0; start < areas.size(); start += BATCH_SIZE) {
             var batch = areas.subList(start, Math.min(start + BATCH_SIZE, areas.size()));
             writeUniforms(level, camera, inverse, batch);
-            draw(current, current.surface.getColorTextureView(), SURFACE, null);
-            draw(current, current.volume.getColorTextureView(), VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
+            draw(current, Graphics.colorView(current.surface), SURFACE, null);
+            draw(current, Graphics.colorView(current.volume), VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
         }
-        draw(current, GlowEffect.getInstance().getInput().getColorTextureView(), COMPOSITE, null);
+        draw(current, Graphics.colorView(GlowEffect.getInstance().getInput()), COMPOSITE, null);
         renderedFrames++;
     }
 
     private static Targets ensureTargets() {
-        var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        if (uniforms == null) uniforms = RenderSystem.getDevice().createBuffer(() -> "Directional field UBO",
+        var main = Minecraft.getInstance().getMainRenderTarget();
+        if (uniforms == null) uniforms = Graphics.getDevice().createBuffer(() -> "Directional field UBO",
                 GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, UBO_SIZE);
         if (targets != null && targets.surface.width == main.width && targets.surface.height == main.height) return targets;
         releaseTargets();
-        var surface = new TextureTarget("Directional surface illumination", main.width, main.height, GpuFormat.RGBA8_UNORM, null);
+        var surface = Graphics.target("Directional surface illumination", main.width, main.height, GpuFormat.RGBA8_UNORM, null);
         try {
-            targets = new Targets(surface, new TextureTarget("Directional air scattering",
+            targets = new Targets(surface, Graphics.target("Directional air scattering",
                     Math.max(1, main.width / 2), Math.max(1, main.height / 2), GpuFormat.RGBA8_UNORM, null));
             return targets;
         } catch (RuntimeException | Error failure) {
@@ -130,14 +118,13 @@ public final class DirectionalFieldRenderer {
         var sample = BlockPos.containing(areas.getFirst().origin());
         var light = Math.max(level.getBrightness(LightLayer.BLOCK, sample),
                 Math.max(0, level.getBrightness(LightLayer.SKY, sample) - level.getSkyDarken())) / 15f;
-        var sun = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, camera, null)
-                * (float) (Math.PI / 180);
+        var sun = level.getSunAngle(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
         try (var stack = MemoryStack.stackPush()) {
             var b = Std140Builder.onStack(stack, UBO_SIZE);
             b.putMat4f(inverse);
             b.putVec4((float) Math.sin(sun), (float) Math.cos(sun), 0, light);
             b.putVec4((level.getGameTime() % 24000) / 20f, areas.size(),
-                    RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0, 0);
+                    Graphics.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0, 0);
             // A camera-relative noise anchor keeps the shafts stable as the observer moves.
             b.putVec4((float) (camera.x % 4096), (float) (camera.y % 4096), (float) (camera.z % 4096), 0);
             for (var i = 0; i < BATCH_SIZE; i++) {
@@ -161,7 +148,7 @@ public final class DirectionalFieldRenderer {
                     b.putVec4((float) a.first().radius(), (float) a.first().minimumDot(), (float) a.second().radius(), (float) a.second().minimumDot());
                 } else b.putVec4(0, 1, 0, 1);
             }
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(uniforms.slice(), b.get());
+            Graphics.getDevice().createCommandEncoder().writeToBuffer(uniforms.slice(), b.get());
         }
     }
 
@@ -205,27 +192,27 @@ public final class DirectionalFieldRenderer {
 
     private static void draw(Targets current, GpuTextureView output, RenderPipeline pipeline, @Nullable ScreenRect bounds) {
         if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
-        var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        var nearest = Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         var bindings = List.of(
                 new TextureBinding("SceneDepth", WorldSurfaceMasks.sceneDepth(), nearest),
-                new TextureBinding("TransparentDepth", WorldSurfaceMasks.transparent().getDepthTextureView(), nearest),
-                new TextureBinding("TransparentMask", WorldSurfaceMasks.transparent().getColorTextureView(), nearest),
-                new TextureBinding("EntityMask", WorldSurfaceMasks.entities().getColorTextureView(), nearest),
-                new TextureBinding("SelectedMask", WorldSurfaceMasks.selected().getColorTextureView(), nearest),
-                new TextureBinding("SurfaceMask", current.surface.getColorTextureView(), nearest),
-                new TextureBinding("VolumeMask", current.volume.getColorTextureView(), nearest)
+                new TextureBinding("TransparentDepth", Graphics.depthView(WorldSurfaceMasks.transparent()), nearest),
+                new TextureBinding("TransparentMask", Graphics.colorView(WorldSurfaceMasks.transparent()), nearest),
+                new TextureBinding("EntityMask", Graphics.colorView(WorldSurfaceMasks.entities()), nearest),
+                new TextureBinding("SelectedMask", Graphics.colorView(WorldSurfaceMasks.selected()), nearest),
+                new TextureBinding("SurfaceMask", Graphics.colorView(current.surface), nearest),
+                new TextureBinding("VolumeMask", Graphics.colorView(current.volume), nearest)
         );
         var names = samplerNames(pipeline.getLocation().getPath());
-        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+        try (var pass = Graphics.getDevice().createCommandEncoder().createRenderPass(
                 () -> "Directional field " + pipeline.getLocation(), output, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            pass.setPipeline(Graphics.getCompiledPipeline(pipeline));
             if (bounds != null) pass.enableScissor(bounds.x, bounds.y, bounds.width, bounds.height);
             for (var binding : bindings)
                 if (names.contains(binding.name()))
                     pass.setUniform(binding.name(), binding.view(), binding.sampler());
             pass.setUniform("DirectionalField", uniforms.slice());
             pass.setVertexBuffer(0, Render.Buffers.getInstance().getFSQuadVBNDC().slice());
-            var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+            var indices = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
             pass.setIndexBuffer(indices.getBuffer(6), indices.type());
             pass.drawIndexed(6, 1, 0, 0, 0);
         }

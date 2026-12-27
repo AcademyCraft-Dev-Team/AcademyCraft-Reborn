@@ -79,7 +79,7 @@ public final class MisakaComputeContribution {
         var playerByName = new HashMap<String, ServerPlayer>();
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            String name = player.getGameProfile().name();
+            String name = player.getGameProfile().getName();
             playerByName.put(name, player);
             index.putPlayerName(name, player.getUUID());
         }
@@ -118,7 +118,7 @@ public final class MisakaComputeContribution {
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (access.hasDeviceConsumer(player)) {
-                namesNeeded.add(player.getGameProfile().name());
+                namesNeeded.add(player.getGameProfile().getName());
             }
         }
 
@@ -172,7 +172,7 @@ public final class MisakaComputeContribution {
             if (index.reconstructionSisterUuid(networkId) == null) {
                 var demandForNet = new HashMap<String, Float>();
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    String name = player.getGameProfile().name();
+                    String name = player.getGameProfile().getName();
                     if (!networkId.equals(activeNetworkByName.get(name))) {
                         continue;
                     }
@@ -238,7 +238,7 @@ public final class MisakaComputeContribution {
                     if (player == null) {
                         continue;
                     }
-                    String name = player.getGameProfile().name();
+                    String name = player.getGameProfile().getName();
                     if (!networkId.equals(activeNetworkByName.get(name))) {
                         continue;
                     }
@@ -290,7 +290,7 @@ public final class MisakaComputeContribution {
         if (player == null || networkId == null) {
             return;
         }
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) {
             return;
         }
@@ -362,7 +362,7 @@ public final class MisakaComputeContribution {
         var settleOnline = new HashMap<String, Boolean>();
         var playerByName = new HashMap<String, ServerPlayer>();
         for (ServerPlayer onlinePlayer : server.getPlayerList().getPlayers()) {
-            String name = onlinePlayer.getGameProfile().name();
+            String name = onlinePlayer.getGameProfile().getName();
             playerByName.put(name, onlinePlayer);
             var active = MisakaActiveNetworkData.get(server).getActive(onlinePlayer).orElse(null);
             if (!networkId.equals(active) || !access.hasDeviceConsumer(onlinePlayer)) {
@@ -371,7 +371,7 @@ public final class MisakaComputeContribution {
             demandForNet.put(name, Float.MAX_VALUE / 4.0f);
             settleOnline.put(name, true);
         }
-        String selfName = player.getGameProfile().name();
+        String selfName = player.getGameProfile().getName();
         demandForNet.putIfAbsent(selfName, Float.MAX_VALUE / 4.0f);
         settleOnline.put(selfName, true);
 
@@ -486,7 +486,7 @@ public final class MisakaComputeContribution {
             Map<UUID, Map<String, Boolean>> onlineByNetwork,
             long gameTime
     ) {
-        String name = player.getGameProfile().name();
+        String name = player.getGameProfile().getName();
         Optional<UUID> stored = activeData.getActive(player);
         if (stored.isPresent()) {
             UUID id = stored.get();
@@ -519,7 +519,7 @@ public final class MisakaComputeContribution {
                 reachable.put(name, false);
                 continue;
             }
-            var level = (ServerLevel) player.level();
+            var level = (ServerLevel) player.serverLevel();
             boolean ok = MisakaNAT.get().canUseMisakaService(level, networkId, player.blockPosition());
             reachable.put(name, ok);
         }

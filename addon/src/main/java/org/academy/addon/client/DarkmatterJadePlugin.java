@@ -1,7 +1,7 @@
 package org.academy.addon.client;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
@@ -27,7 +27,7 @@ public final class DarkmatterJadePlugin implements IWailaPlugin {
         INSTANCE;
 
         @Override
-        public Identifier getUid() {
+        public ResourceLocation getUid() {
             return AcademyCraft.academy("darkmatter_disguise");
         }
 

@@ -1,12 +1,12 @@
 package org.academy.api.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Optional;
 
 public interface EntityExecutionProvider {
-    Identifier id();
+    ResourceLocation id();
 
     default Optional<String> controllerId(LivingEntity target) {
         return Optional.empty();

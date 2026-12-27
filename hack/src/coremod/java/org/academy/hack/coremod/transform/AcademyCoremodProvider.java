@@ -1,232 +1,127 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.neoforgespi.transformation.*;
+import cpw.mods.modlauncher.api.ITransformer;
+import cpw.mods.modlauncher.api.ITransformerActivity;
+import cpw.mods.modlauncher.api.ITransformerVotingContext;
+import cpw.mods.modlauncher.api.TargetType;
+import cpw.mods.modlauncher.api.TransformerVoteResult;
+import net.neoforged.neoforgespi.coremod.ICoreMod;
 import org.objectweb.asm.tree.ClassNode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
-public final class AcademyCoremodProvider implements ClassProcessorProvider {
-    private static final Logger LOGGER = LoggerFactory.getLogger(AcademyCoremodProvider.class);
-    private static final ProcessorName EXTERNAL_FIELDS = new ProcessorName("academy_hack", "external_attachment_fields");
+public final class AcademyCoremodProvider implements ICoreMod {
+    static final ClassTransformer TRANSFORMER = new ClassTransformer(new StartupClassIndexes().get());
 
     @Override
-    public void createProcessors(Context context, Collector collector) {
-        var startupIndexes = new StartupClassIndexes();
-        var integrity = new VectorMixinIntegrity();
-        collector.add(integrity.captureProcessor());
-        collector.add(integrity.restoreProcessor());
-        collector.add(new HealthReadProcessor());
-        collector.add(new MisakaEntityProcessor());
-        collector.add(new AuxiliaryHealthProcessor(startupIndexes));
-        collector.add(new DeathCallbackProcessor(startupIndexes));
-        collector.add(new InputMutationProcessor(startupIndexes));
-        collector.add(new TemporalBoundaryProcessor());
-        collector.add(new ExternalAttachmentProcessor(startupIndexes));
+    public Iterable<? extends ITransformer<?>> getTransformers() {
+        return List.of(TRANSFORMER);
     }
 
-    private static final class DeathCallbackProcessor implements ClassProcessor {
-        private final StartupClassIndexes startupIndexes;
-        private Set<String> targets = Set.of();
-
-        private DeathCallbackProcessor(StartupClassIndexes startupIndexes) {
-            this.startupIndexes = startupIndexes;
-        }
-
-        @Override public void link(LinkContext context) { targets = startupIndexes.get().deathCallbacks(); }
-        @Override public ProcessorName name() { return new ProcessorName("academy_hack", "committed_death_callbacks"); }
-        @Override public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
-        }
-        @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && (DeathCallbackDispatcherTransformer.NOTIFICATIONS.equals(context.type().getInternalName())
-                    || targets.contains(context.type().getInternalName()));
-        }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            int changed = DeathCallbackDispatcherTransformer.apply(context.node());
-            if (changed == 0) return ComputeFlags.NO_REWRITE;
-            context.audit("committed-death-callbacks", Integer.toString(changed));
-            return ComputeFlags.COMPUTE_MAXS;
-        }
-    }
-
-    private static final class AuxiliaryHealthProcessor implements ClassProcessor {
-        private final StartupClassIndexes startupIndexes;
-        private VectorHealthFieldIndex index;
-        private ExternalVitalFlowIndex flows = new ExternalVitalFlowIndex();
-        private Set<String> targets = Set.of();
-
-        private AuxiliaryHealthProcessor(StartupClassIndexes startupIndexes) {
-            this.startupIndexes = startupIndexes;
-        }
-
-        @Override public void link(LinkContext context) {
-            index = startupIndexes.get().vitality();
-            flows = startupIndexes.get().flows();
-            index.finishStartup();
-            targets = index.targets();
-        }
-        @Override public ProcessorName name() { return new ProcessorName("academy_hack", "auxiliary_health_fields"); }
-        @Override public Set<ProcessorName> runsBefore() {
-            return Set.of(EXTERNAL_FIELDS);
-        }
-        @Override public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.SIMPLE_PROCESSORS_GROUP,
-                    ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
-        }
-        @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && (targets.contains(context.type().getInternalName())
-                    || flows.target(context.type().getInternalName())
-                    || ExternalVitalQueryTransformer.target(context.type().getInternalName()));
-        }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            int changed = targets.contains(context.node().name)
-                    ? VectorHealthFieldTransformer.apply(context.node(), index::protects, index::direction) : 0;
-            if (changed > 0) context.audit("auxiliary-health-fields", Integer.toString(changed));
-            int guarded = ExternalVitalQueryTransformer.apply(context.node(), flows);
-            if (guarded > 0) context.audit("external-vital-queries", Integer.toString(guarded));
-            int restrictions = ExternalVitalRestrictionTransformer.apply(context.node(), flows);
-            if (restrictions > 0) context.audit("external-vital-restrictions", Integer.toString(restrictions));
-            return changed + guarded + restrictions == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
-        }
-    }
-
-    private static final class ExternalAttachmentProcessor implements ClassProcessor {
-        private final StartupClassIndexes startupIndexes;
-        private ExternalAttachmentFieldIndex index;
-        private Set<String> targets = Set.of();
-
-        private ExternalAttachmentProcessor(StartupClassIndexes startupIndexes) {
-            this.startupIndexes = startupIndexes;
-        }
-
-        @Override public void link(LinkContext context) {
-            index = startupIndexes.get().attachments();
-            targets = index.targets();
-        }
-        @Override public ProcessorName name() { return EXTERNAL_FIELDS; }
-        @Override public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES, ClassProcessorIds.SIMPLE_PROCESSORS_GROUP);
-        }
-        @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && (ExternalAttachmentFieldTransformer.GUARD.equals(context.type().getInternalName())
-                    || targets.contains(context.type().getInternalName()));
-        }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            int changed = ExternalAttachmentFieldTransformer.apply(context.node(), index);
-            if (changed == 0) return ComputeFlags.NO_REWRITE;
-            context.audit("external-attachment-fields", Integer.toString(changed));
-            return ComputeFlags.COMPUTE_FRAMES;
-        }
-    }
-
-    private static final class InputMutationProcessor implements ClassProcessor {
-        private final StartupClassIndexes startupIndexes;
-        private InputFieldOwnership inputFields;
+    static final class ClassTransformer implements ITransformer<ClassNode> {
+        private static final Set<String> BOUNDARIES = Set.of(
+                "org/academy/internal/server/time/TemporalBoundaryProtection",
+                "net/minecraft/server/level/ServerLevel",
+                "net/minecraft/client/multiplayer/ClientLevel",
+                "net/minecraft/client/KeyboardHandler",
+                "net/minecraft/client/MouseHandler",
+                "org/academy/api/client/input/InputSystem");
+        private final InputFieldOwnership inputFields = new InputFieldOwnership(BytecodeProvider::readSource);
         private final SovereigntySettings settings = SovereigntySettings.load(Path.of("config", "academy-server.json"));
-        private Set<String> targets = Set.of();
+        private final StartupClassIndexes.Indexes indexes;
+        private final Set<String> vitalityTargets;
+        private final Set<String> inputTargets;
+        private final Set<String> attachmentTargets;
+        private final Set<Target<ClassNode>> targets;
+        private volatile Set<String> mixinTargets = Set.of();
 
-        private InputMutationProcessor(StartupClassIndexes startupIndexes) {
-            this.startupIndexes = startupIndexes;
+        ClassTransformer(StartupClassIndexes.Indexes indexes) {
+            this.indexes = indexes;
+            indexes.vitality().finishStartup();
+            vitalityTargets = indexes.vitality().targets();
+            var inputs = new HashSet<>(indexes.inputMutations());
+            for (var site : settings.methods()) inputs.add(site.substring(0, site.indexOf('.')));
+            inputTargets = Set.copyOf(inputs);
+            attachmentTargets = indexes.attachments().targets();
+
+            var selected = new HashSet<>(BOUNDARIES);
+            selected.add("net/minecraft/world/entity/Entity");
+            selected.add("net/minecraft/world/entity/Mob");
+            selected.add(VectorHealthReadTransformer.LEDGER);
+            selected.add(ExternalAttachmentFieldTransformer.GUARD);
+            selected.add(DeathCallbackDispatcherTransformer.NOTIFICATIONS);
+            selected.addAll(ExternalVitalQueryTransformer.TARGETS);
+            selected.addAll(vitalityTargets);
+            selected.addAll(indexes.flows().targets());
+            selected.addAll(indexes.deathCallbacks());
+            selected.addAll(inputTargets);
+            selected.addAll(attachmentTargets);
+            targets = selected.stream().map(name -> Target.targetClass(name.replace('/', '.')))
+                    .collect(Collectors.toUnmodifiableSet());
         }
 
-        @Override public void link(LinkContext context) {
-            inputFields = new InputFieldOwnership(context.bytecodeProvider());
-            var selected = new HashSet<>(startupIndexes.get().inputMutations());
-            for (var site : settings.methods()) selected.add(site.substring(0, site.indexOf('.')));
-            targets = Set.copyOf(selected);
-        }
-        @Override public ProcessorName name() { return new ProcessorName("academy_hack", "input_mutation_boundary"); }
-        @Override public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.SIMPLE_PROCESSORS_GROUP,
-                    ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
-        }
-        @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && targets.contains(context.type().getInternalName());
-        }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            int changed = TemporalInputTransformer.apply(context.node(), field -> inputFields.isInputField(context.node(), field));
-            int guarded = SovereigntyTransformer.apply(context.node(), settings, inputFields);
-            if (guarded != 0) context.audit("control-sovereignty", Integer.toString(guarded));
-            changed += guarded;
-            if (changed == 0) return ComputeFlags.NO_REWRITE;
-            context.audit("temporal-input-writes", Integer.toString(changed));
-            return ComputeFlags.COMPUTE_FRAMES;
-        }
-    }
-
-    private abstract static class AfterMixinProcessor extends SimpleClassProcessor {
-        @Override
-        public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.SIMPLE_PROCESSORS_GROUP,
-                    ClassProcessorIds.COMPUTING_FRAMES, ClassProcessorIds.MIXIN);
-        }
-    }
-
-    private static final class TemporalBoundaryProcessor extends AfterMixinProcessor {
-        private static final Set<Target> TARGETS = Set.of(
-                new Target("org.academy.internal.server.time.TemporalBoundaryProtection"),
-                new Target("net.minecraft.server.level.ServerLevel"),
-                new Target("net.minecraft.client.multiplayer.ClientLevel"),
-                new Target("net.minecraft.client.KeyboardHandler"),
-                new Target("net.minecraft.client.MouseHandler"),
-                new Target("org.academy.api.client.input.InputSystem"));
-
-        @Override public ProcessorName name() { return new ProcessorName("academy_hack", "temporal_boundary"); }
-        @Override public Set<Target> targets() { return TARGETS; }
-
-        @Override
-        public void transform(ClassNode input, SimpleTransformationContext context) {
-            TemporalBoundaryTransformer.apply(input);
-        }
-    }
-
-    private static final class HealthReadProcessor extends AfterMixinProcessor {
-        private static final Set<Target> TARGETS = Set.of(
-                new Target("net.minecraft.world.entity.LivingEntity"),
-                new Target("org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger"));
-
-        @Override
-        public ProcessorName name() {
-            return new ProcessorName("academy_hack", "health_read_inliner");
+        void deferToMixin(Set<String> targetNames) {
+            mixinTargets = Set.copyOf(targetNames);
         }
 
         @Override
-        public Set<Target> targets() {
-            return TARGETS;
+        public TargetType<ClassNode> getTargetType() {
+            return TargetType.CLASS;
         }
 
         @Override
-        public void transform(ClassNode input, SimpleTransformationContext context) {
-            if (input.name.equals(VectorHealthReadTransformer.LEDGER)) {
-                VectorHealthReadTransformer.apply(input);
-                return;
+        public Set<Target<ClassNode>> targets() {
+            return targets;
+        }
+
+        @Override
+        public TransformerVoteResult castVote(ITransformerVotingContext context) {
+            if (!ITransformerActivity.CLASSLOADING_REASON.equals(context.getReason())) return TransformerVoteResult.NO;
+            return mixinTargets.contains(context.getClassName().replace('/', '.'))
+                    ? TransformerVoteResult.NO : TransformerVoteResult.YES;
+        }
+
+        @Override
+        public ClassNode transform(ClassNode node, ITransformerVotingContext context) {
+            apply(node);
+            return node;
+        }
+
+        void apply(ClassNode node) {
+            var name = node.name;
+            switch (name) {
+                case "net/minecraft/world/entity/LivingEntity" -> {
+                    HealthReadInliner.apply(node);
+                    VectorHealthReadTransformer.apply(node);
+                    MisakaProtectionTransformer.applyLiving(node);
+                }
+                case VectorHealthReadTransformer.LEDGER -> VectorHealthReadTransformer.apply(node);
+                case "net/minecraft/world/entity/Entity" -> MisakaProtectionTransformer.applyEntity(node);
+                case "net/minecraft/world/entity/Mob" -> MisakaProtectionTransformer.applyMob(node);
             }
-            HealthReadInliner.apply(input);
-            VectorHealthReadTransformer.apply(input);
-            MisakaProtectionTransformer.applyLiving(input);
-            LOGGER.debug("Applied health read processor to {}", input.name);
-        }
-    }
-
-    private static final class MisakaEntityProcessor extends AfterMixinProcessor {
-        @Override
-        public ProcessorName name() {
-            return new ProcessorName("academy_hack", "misaka_entity_protection");
-        }
-
-        @Override
-        public Set<Target> targets() {
-            return Set.of(new Target("net.minecraft.world.entity.Entity"), new Target("net.minecraft.world.entity.Mob"));
-        }
-
-        @Override
-        public void transform(ClassNode input, SimpleTransformationContext context) {
-            if (input.name.equals("net/minecraft/world/entity/Mob")) MisakaProtectionTransformer.applyMob(input);
-            else MisakaProtectionTransformer.applyEntity(input);
+            if (vitalityTargets.contains(name)) {
+                var index = indexes.vitality();
+                VectorHealthFieldTransformer.apply(node, index::protects, index::direction);
+            }
+            if (ExternalVitalQueryTransformer.target(name) || indexes.flows().target(name) || vitalityTargets.contains(name)) {
+                ExternalVitalQueryTransformer.apply(node, indexes.flows());
+                ExternalVitalRestrictionTransformer.apply(node, indexes.flows());
+            }
+            if (DeathCallbackDispatcherTransformer.NOTIFICATIONS.equals(name) || indexes.deathCallbacks().contains(name)) {
+                DeathCallbackDispatcherTransformer.apply(node);
+            }
+            if (inputTargets.contains(name)) {
+                TemporalInputTransformer.apply(node, field -> inputFields.isInputField(node, field));
+                SovereigntyTransformer.apply(node, settings, inputFields);
+            }
+            if (BOUNDARIES.contains(name)) TemporalBoundaryTransformer.apply(node);
+            if (ExternalAttachmentFieldTransformer.GUARD.equals(name) || attachmentTargets.contains(name)) {
+                ExternalAttachmentFieldTransformer.apply(node, indexes.attachments());
+            }
         }
     }
 }

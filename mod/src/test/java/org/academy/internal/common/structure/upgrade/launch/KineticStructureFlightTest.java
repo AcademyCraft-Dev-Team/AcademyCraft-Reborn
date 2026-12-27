@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.upgrade.launch;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class KineticStructureFlightTest {
     @Test void sweepSourceWitnessUsesOnlyHandleIdentityPoseAndRevision() {
-        var reference = new StructureRef(UUID.randomUUID(),Identifier.parse("minecraft:overworld"),Identifier.parse("academy:sublevel"),1);
+        var reference = new StructureRef(UUID.randomUUID(),ResourceLocation.parse("minecraft:overworld"),ResourceLocation.parse("academy:sublevel"),1);
         class Handle implements org.academy.api.common.structure.StructureHandle {
             long revision = 7; UUID runtime = UUID.randomUUID(); StructurePose currentPose = StructurePose.identity(Vec3.ZERO);
             public StructureRef reference() { return reference; }
@@ -45,12 +45,12 @@ class KineticStructureFlightTest {
                 new AABB(2,0,2,3,1,3))));
     }
     @Test void instantRelocationOnlyRevokesTheMatchingStableBodyActivation() {
-        var source = new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"), Identifier.parse("academy:sublevel"), 3);
+        var source = new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:sublevel"), 3);
         var runtime = UUID.randomUUID(); var pose = StructurePose.identity(Vec3.ZERO);
         var stable = new StructureRef(source.id(), source.dimension(), source.backend(), 0);
         assertTrue(KineticStructureFlight.relocationMatches(source, runtime, new StructureTeleportedEvent.Relocation(stable, runtime, pose, pose)));
         assertFalse(KineticStructureFlight.relocationMatches(source, runtime, new StructureTeleportedEvent.Relocation(stable, UUID.randomUUID(), pose, pose)));
-        var foreign = new StructureRef(source.id(), source.dimension(), Identifier.parse("academy:foreign"), 0);
+        var foreign = new StructureRef(source.id(), source.dimension(), ResourceLocation.parse("academy:foreign"), 0);
         assertFalse(KineticStructureFlight.relocationMatches(source, runtime, new StructureTeleportedEvent.Relocation(foreign, runtime, pose, pose)));
     }
     @Test void capacityIsAdmittedBeforeMotionAndSettlementRecordsDoNotBecomeExtraFlyingBodies() {
@@ -61,10 +61,10 @@ class KineticStructureFlightTest {
         assertFalse(KineticStructureFlight.quotaAllows(-1, 0, 0));
     }
     @Test void sourceSelectionIsStableAcrossActivationsAndDoesNotExcludeOtherDimensionsOrBackends() {
-        var source = new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"), Identifier.parse("academy:sublevel"), 1);
+        var source = new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:sublevel"), 1);
         var reloaded = new StructureRef(source.id(), source.dimension(), source.backend(), 99);
-        var foreignBackend = new StructureRef(source.id(), source.dimension(), Identifier.parse("academy:foreign"), 1);
-        var foreignDimension = new StructureRef(source.id(), Identifier.parse("minecraft:the_nether"), source.backend(), 1);
+        var foreignBackend = new StructureRef(source.id(), source.dimension(), ResourceLocation.parse("academy:foreign"), 1);
+        var foreignDimension = new StructureRef(source.id(), ResourceLocation.parse("minecraft:the_nether"), source.backend(), 1);
         var excluded = StructureDamage.Targets.excluding(source);
         assertFalse(excluded.includes(source)); assertFalse(excluded.includes(reloaded));
         assertTrue(excluded.includes(foreignBackend)); assertTrue(excluded.includes(foreignDimension));

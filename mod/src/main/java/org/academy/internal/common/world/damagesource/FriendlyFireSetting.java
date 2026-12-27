@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.academy.api.common.data.TagValues;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -121,7 +122,7 @@ public final class FriendlyFireSetting {
             if (legacyData.contains(TAG_KEY_FRIENDLY_FIRE)) {
                 setFriendlyFireEnabled(
                         player,
-                        legacyData.getBoolean(TAG_KEY_FRIENDLY_FIRE).orElse(true)
+                        TagValues.getBoolean(legacyData, TAG_KEY_FRIENDLY_FIRE).orElse(true)
                 );
                 legacyData.remove(TAG_KEY_FRIENDLY_FIRE);
             } else {

@@ -1,12 +1,12 @@
 package org.academy.api.common.entitycontrol;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 
 public record BlockWorkRegion(
-        Identifier dimension,
+        ResourceLocation dimension,
         BlockPos minimum,
         BlockPos maximum,
         boolean sparse
@@ -15,7 +15,7 @@ public record BlockWorkRegion(
     public static final int MAX_VOLUME = 4096;
     public static final int MAX_SPARSE_AXIS_LENGTH = 65;
 
-    public BlockWorkRegion(Identifier dimension, BlockPos minimum, BlockPos maximum) {
+    public BlockWorkRegion(ResourceLocation dimension, BlockPos minimum, BlockPos maximum) {
         this(dimension, minimum, maximum, false);
     }
 
@@ -45,7 +45,7 @@ public record BlockWorkRegion(
     }
 
     public static BlockWorkRegion centered(
-            Identifier dimension,
+            ResourceLocation dimension,
             BlockPos center,
             int sizeX,
             int sizeY,

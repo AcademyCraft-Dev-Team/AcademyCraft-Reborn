@@ -1,12 +1,13 @@
 package org.academy.internal.client.render.vfx;
 
+import org.academy.api.client.render.state.PoseTransforms;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.RenderType;
+
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
@@ -41,7 +42,7 @@ final class BeamFracture {
 
     static void buildLip(ClientLevel level, BlockPos pos, BlockState state, Vec3 a, Vec3 b,
                          Vec3 outward, Vec3 intoHole, boolean exit, List<Ridge> ridges, boolean peel) {
-        var sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state, level, pos).sprite();
+        var sprite = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getTexture(state, level, pos);
         var sound = state.getSoundType();
         double scale = state.is(BlockTags.LOGS) || state.is(BlockTags.PLANKS) ? 1.25
                 : sound == SoundType.METAL ? .54 : sound == SoundType.GLASS ? .66 : 1;
@@ -70,7 +71,7 @@ final class BeamFracture {
             var v2 = vertex(intoHole.scale(span*.65),ridge.u0,ridge.v1,normal);
             var velocity = outward.scale(exit ? 2.4 : 1.05).add(intoHole.scale(.8)).add(0,.45,0);
             emit(v0,v1,v2,normal,Math.min(span*.42,.06),center,velocity,
-                    RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS),level.getGameTime());
+                    RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS),level.getGameTime());
         }
     }
 
@@ -102,12 +103,9 @@ final class BeamFracture {
     }
 
     private static boolean supported(@Nullable RenderType material) {
-        if (material == null || material.primitiveTopology() != PrimitiveTopology.QUADS
-                && material.primitiveTopology() != PrimitiveTopology.TRIANGLES) return false;
-        return material.format().getElements().stream().allMatch(e -> {
-            var attribute = DefaultVertexFormat.ENTITY.getElement(e.name());
-            return attribute != null && attribute.format().equals(e.format());
-        });
+        if (material == null || material.mode() != VertexFormat.Mode.QUADS
+                && material.mode() != VertexFormat.Mode.TRIANGLES) return false;
+        return material.format().getElements().stream().allMatch(DefaultVertexFormat.NEW_ENTITY::contains);
     }
 
     private static CutVertex vertex(Vec3 p, float u, float v, Vec3 n) {
@@ -154,13 +152,13 @@ final class BeamFracture {
             var pos = transform.position().subtract(event.getCameraPosition());
             var center = chip.body.centerOfMassLocal();
             var pose = new PoseStack();
-            pose.last().set(event.poseStack().last());
+            PoseTransforms.copy(pose.last(), event.poseStack().last());
             pose.translate(pos.x,pos.y,pos.z);
-            pose.rotate(transform.orientation());
+            pose.mulPose(transform.orientation());
             float size = (float)Math.clamp((38-time+chip.born)/9, 0, 1);
             pose.scale(size,size,size);
             pose.translate(-center.x,-center.y,-center.z);
-            boolean quads = chip.material.primitiveTopology() == PrimitiveTopology.QUADS;
+            boolean quads = chip.material.mode() == VertexFormat.Mode.QUADS;
             double hot = Math.clamp(1-(time-chip.born)/12,0,1);
             event.submitPoseGeometry(pose,chip.material,(matrix,buffer) -> {
                 for (int i=0; i<chip.mesh.triangles().size(); i++) {

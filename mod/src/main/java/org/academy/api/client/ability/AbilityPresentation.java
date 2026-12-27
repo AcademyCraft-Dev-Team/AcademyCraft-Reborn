@@ -1,6 +1,6 @@
 package org.academy.api.client.ability;
 
-import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 public interface AbilityPresentation {
     void registerToggle(Skill skill, String id, String labelKey, String option);
 
-    WingFlightAnimationTimeline.Playback sample(Avatar avatar, float partialTick);
+    WingFlightAnimationTimeline.Playback sample(Player avatar, float partialTick);
 
     WingFlightAnimationTimeline.@Nullable Playback playback(int entityId);
 

@@ -1,9 +1,8 @@
 package org.academy.addon.common.world.entity.projectile;
 
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonItems;
-
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -12,22 +11,22 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import org.academy.AcademyCraft;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.registry.AddonItems;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.damage.SkillDamageSource;
 
 public final class DarkmatterSpearProjectile extends AbstractArrow implements ItemSupplier {
-    private static final Identifier PENETRATION_ID =
+    private static final ResourceLocation PENETRATION_ID =
             AcademyCraft.academy("darkmatter_spear_projectile_penetration");
     private float phaseDamage = 5.0f;
     private float penetration;
@@ -57,7 +56,7 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
         this.launchSpeed = DarkmatterShaping.Server.spearSpeed(this.betaPower);
         var range = DarkmatterShaping.Server.spearRange(alphaPower);
         this.maximumLifetime = Math.max(2, Mth.ceil(range / launchSpeed));
-        snapTo(owner.getX(), owner.getEyeY() - 0.12, owner.getZ(), owner.getYRot(), owner.getXRot());
+        moveTo(owner.getX(), owner.getEyeY() - 0.12, owner.getZ(), owner.getYRot(), owner.getXRot());
         shootFromRotation(owner, owner.getXRot(), owner.getYRot(), 0.0f, launchSpeed, 0.0f);
     }
 
@@ -110,7 +109,7 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
     private void beginReturn() {
         returning = true;
         setNoPhysics(true);
-        setInGround(false);
+        inGround = false;
     }
 
     private void pursueNearby(ServerLevel level, ServerPlayer owner, LivingEntity primary,
@@ -161,22 +160,22 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        phaseDamage = input.getIntOr("academy_damage_milli", 5000) / 1000.0f;
-        penetration = input.getIntOr("academy_penetration_milli", 0) / 1000.0f;
-        gammaPower = input.getIntOr("academy_gamma_milli", 0) / 1000.0f;
-        betaPower = input.getIntOr("academy_beta_milli", 0) / 1000.0f;
-        launchSpeed = input.getIntOr("academy_speed_milli", 1500) / 1000.0f;
-        shapingMilestone = Math.clamp(input.getIntOr("academy_shaping_milestone", 0), 0, 3);
-        sixWingsMilestone = Math.clamp(input.getIntOr("academy_six_wings_milestone", 0), 0, 3);
-        maximumLifetime = Math.max(5, input.getIntOr("academy_maximum_lifetime", 20));
-        returning = input.getIntOr("academy_returning", 0) != 0;
+        phaseDamage = (input.contains("academy_damage_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_damage_milli") : 5000) / 1000.0f;
+        penetration = input.getInt("academy_penetration_milli") / 1000.0f;
+        gammaPower = input.getInt("academy_gamma_milli") / 1000.0f;
+        betaPower = input.getInt("academy_beta_milli") / 1000.0f;
+        launchSpeed = (input.contains("academy_speed_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_speed_milli") : 1500) / 1000.0f;
+        shapingMilestone = Math.clamp(input.getInt("academy_shaping_milestone"), 0, 3);
+        sixWingsMilestone = Math.clamp(input.getInt("academy_six_wings_milestone"), 0, 3);
+        maximumLifetime = Math.max(5, (input.contains("academy_maximum_lifetime", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_maximum_lifetime") : 20));
+        returning = input.getInt("academy_returning") != 0;
         if (returning) setNoPhysics(true);
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         output.putInt("academy_damage_milli", Math.round(phaseDamage * 1000.0f));
         output.putInt("academy_penetration_milli", Math.round(penetration * 1000.0f));

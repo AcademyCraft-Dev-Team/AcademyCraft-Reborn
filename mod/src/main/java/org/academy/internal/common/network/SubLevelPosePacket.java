@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -25,7 +25,7 @@ import java.util.UUID;
 public final class SubLevelPosePacket extends Packet<ClientPacketListener, SubLevelPosePacket> {
     public static final StreamCodec<ByteBuf, SubLevelPosePacket> CODEC = new StreamCodec<>() {
         @Override public SubLevelPosePacket decode(ByteBuf input) {
-            var dimension = Identifier.STREAM_CODEC.decode(input);
+            var dimension = ResourceLocation.STREAM_CODEC.decode(input);
             var id = new SubLevelId(new UUID(input.readLong(), input.readLong()));
             var pose = new StructurePose(new Vec3(input.readDouble(), input.readDouble(), input.readDouble()),
                     input.readDouble(), input.readDouble(), input.readDouble(), input.readDouble());
@@ -34,7 +34,7 @@ public final class SubLevelPosePacket extends Packet<ClientPacketListener, SubLe
         }
 
         @Override public void encode(ByteBuf output, SubLevelPosePacket packet) {
-            Identifier.STREAM_CODEC.encode(output, packet.dimension);
+            ResourceLocation.STREAM_CODEC.encode(output, packet.dimension);
             output.writeLong(packet.id.value().getMostSignificantBits());
             output.writeLong(packet.id.value().getLeastSignificantBits());
             output.writeDouble(packet.pose.worldOrigin().x);
@@ -48,11 +48,11 @@ public final class SubLevelPosePacket extends Packet<ClientPacketListener, SubLe
     };
 
     private static boolean initialized;
-    private final Identifier dimension;
+    private final ResourceLocation dimension;
     private final SubLevelId id;
     private final StructurePose pose;
 
-    public SubLevelPosePacket(Identifier dimension, SubLevelId id, StructurePose pose) {
+    public SubLevelPosePacket(ResourceLocation dimension, SubLevelId id, StructurePose pose) {
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.id = Objects.requireNonNull(id, "id");
         this.pose = Objects.requireNonNull(pose, "pose");
@@ -60,10 +60,10 @@ public final class SubLevelPosePacket extends Packet<ClientPacketListener, SubLe
 
     public static void send(ServerPlayer recipient, SubLevelId id, StructurePose pose) {
         MisakaNetworkServer.send(recipient,
-                new SubLevelPosePacket(recipient.level().dimension().identifier(), id, pose));
+                new SubLevelPosePacket(recipient.serverLevel().dimension().location(), id, pose));
     }
 
-    public Identifier dimension() { return dimension; }
+    public ResourceLocation dimension() { return dimension; }
     public SubLevelId id() { return id; }
     public StructurePose pose() { return pose; }
 

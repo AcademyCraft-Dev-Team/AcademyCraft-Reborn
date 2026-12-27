@@ -1,6 +1,6 @@
 package org.academy.api.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,9 +20,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class EntityAbilityService {
-    private static final Map<Identifier, AbilitySkillExecutor> EXECUTORS = new HashMap<>();
+    private static final Map<ResourceLocation, AbilitySkillExecutor> EXECUTORS = new HashMap<>();
     private static final Map<EntityType<?>, AbilityActorProvider> PROVIDERS = new HashMap<>();
-    private static final Map<LivingEntity, Map<Identifier, Running>> RUNNING = new IdentityHashMap<>();
+    private static final Map<LivingEntity, Map<ResourceLocation, Running>> RUNNING = new IdentityHashMap<>();
     private record Running(AbilityExecutionHandle handle, String reservation, AbilityActorState state, boolean permanent) {}
     private static final AbilityActorProvider ATTACHED = new AbilityActorProvider() {
         public @Nullable AbilityActorState state(LivingEntity actor) {
@@ -94,7 +94,7 @@ public final class EntityAbilityService {
         return AbilityCastResult.ACCEPTED;
     }
 
-    public static AbilityCastResult tryAction(LivingEntity actor, Identifier action, AbilityCastRequest request) {
+    public static AbilityCastResult tryAction(LivingEntity actor, ResourceLocation action, AbilityCastRequest request) {
         var result = checkAction(actor, request);
         if (result != AbilityCastResult.ACCEPTED) return result;
         if (NeoForge.EVENT_BUS.post(new EntityAbilityCastEvent(actor, request)).isCanceled()) return AbilityCastResult.CANCELED;
@@ -114,7 +114,7 @@ public final class EntityAbilityService {
                 || request.controller().isAlive() && request.controller().level() == actor.level()
                 && !AcademyServices.COMBAT.preventsFriendlyFire(request.controller(), target));
     }
-    public static boolean isRunning(LivingEntity actor, Identifier skill) {
+    public static boolean isRunning(LivingEntity actor, ResourceLocation skill) {
         return RUNNING.getOrDefault(actor, Map.of()).containsKey(skill);
     }
     public static AbilityCastResult checkCast(LivingEntity actor, AbilityCastRequest request) {
@@ -183,13 +183,13 @@ public final class EntityAbilityService {
             throw failure;
         }
     }
-    public static void setEnabled(LivingEntity actor, Identifier skill, boolean enabled) {
+    public static void setEnabled(LivingEntity actor, ResourceLocation skill, boolean enabled) {
         var state = inspect(actor).orElseThrow();
         state.setEnabled(skill, enabled);
         if (!enabled) stop(actor, skill);
         provider(actor).changed(actor);
     }
-    public static void stop(LivingEntity actor, Identifier skill) {
+    public static void stop(LivingEntity actor, ResourceLocation skill) {
         requireServer(actor);
         var sessions = RUNNING.get(actor);
         var running = sessions == null ? null : sessions.remove(skill);

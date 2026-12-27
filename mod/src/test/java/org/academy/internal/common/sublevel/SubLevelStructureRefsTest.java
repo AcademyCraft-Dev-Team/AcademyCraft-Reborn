@@ -1,6 +1,6 @@
 package org.academy.internal.common.sublevel;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SubLevelStructureRefsTest {
-    private static final Identifier OVERWORLD = Identifier.fromNamespaceAndPath("minecraft", "overworld");
+    private static final ResourceLocation OVERWORLD = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
 
     @AfterEach
     void clearRegistry() {
@@ -39,7 +39,7 @@ class SubLevelStructureRefsTest {
     @Test
     void rejectsForeignBackend() {
         var foreign = new org.academy.api.common.structure.StructureRef(java.util.UUID.randomUUID(),
-                OVERWORLD, Identifier.fromNamespaceAndPath("academy", "native"), 1);
+                OVERWORLD, ResourceLocation.fromNamespaceAndPath("academy", "native"), 1);
         assertFalse(SubLevelStructureRefs.isSubLevel(foreign));
         assertTrue(SubLevelStructureRefs.id(foreign).isEmpty());
     }

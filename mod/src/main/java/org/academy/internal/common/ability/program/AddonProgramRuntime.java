@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,7 +57,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public Reach query(ServerPlayer player, Identifier category) {
+    public Reach query(ServerPlayer player, ResourceLocation category) {
         return ProgramReach.query(player, category);
     }
 
@@ -67,7 +67,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public Reach action(ServerPlayer player, Identifier category) {
+    public Reach action(ServerPlayer player, ResourceLocation category) {
         return ProgramReach.action(player, category);
     }
 
@@ -127,22 +127,22 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public Targets targets(ServerPlayer player, Identifier category, int maximumResults) {
+    public Targets targets(ServerPlayer player, ResourceLocation category, int maximumResults) {
         return new ServerProgramTargetResolver(player, category, maximumResults);
     }
 
     @Override
-    public boolean isSupportedCategory(@Nullable Identifier category) {
+    public boolean isSupportedCategory(@Nullable ResourceLocation category) {
         return AbilityProgramManager.isSupportedCategory(category);
     }
 
     @Override
-    public void executeBlockEvent(ServerPlayer owner, Identifier category, String name, ProgramBlockEvent event) {
+    public void executeBlockEvent(ServerPlayer owner, ResourceLocation category, String name, ProgramBlockEvent event) {
         AbilityProgramManager.executeBlockEvent(owner, category, name, event);
     }
 
     @Override
-    public boolean admitBlockEffect(ServerPlayer owner, Identifier category, long gameTime) {
+    public boolean admitBlockEffect(ServerPlayer owner, ResourceLocation category, long gameTime) {
         return AbilityProgramManager.admitBlockEffect(owner, category, gameTime);
     }
 
@@ -203,17 +203,17 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public boolean matchesHealth(AbilityProgram program, ServerPlayer player, Identifier category, int slot) {
+    public boolean matchesHealth(AbilityProgram program, ServerPlayer player, ResourceLocation category, int slot) {
         return ProgramTriggers.matchesHealth(program, player, category, slot);
     }
 
     @Override
-    public Identifier entryId(Identifier category) {
+    public ResourceLocation entryId(ResourceLocation category) {
         return BaseAbilityProgramDefinition.entryId(category);
     }
 
     @Override
-    public ProgramNodeType<?> entryType(Identifier category) {
+    public ProgramNodeType<?> entryType(ResourceLocation category) {
         return BaseAbilityProgramDefinition.entryType(category);
     }
 
@@ -233,12 +233,12 @@ public final class AddonProgramRuntime implements ProgramRuntime {
                    BiConsumer<SessionKey, Termination> listener) {
         return ServerProgramScheduler.resume(server, keyOf(key), ((ActiveSession) session).delegate(),
                 lookup(executors), attachment, fuelPerTick, logicalTick, maxLifetimeTicks,
-                (_, end) -> listener.accept(key, new Termination(TerminationKind.valueOf(end.kind().name()),
+                (unused, end) -> listener.accept(key, new Termination(TerminationKind.valueOf(end.kind().name()),
                         end.nodeId(), end.diagnostic(), end.port(), end.detail())));
     }
 
     @Override
-    public Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
+    public Execution execute(CompiledProgram program, ServerPlayer player, ResourceLocation category, int fuelPerTick,
                       Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation) {
         return ServerProgramExecution.execute(program, player, category, fuelPerTick, lookup(executors),
                 (ProgramExecutionFrame) frame, transaction, (ProgramInvocationContext) invocation);
@@ -265,7 +265,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public void registerExecutionAdapter(Identifier category, CategoryExecutionAdapter adapter) {
+    public void registerExecutionAdapter(ResourceLocation category, CategoryExecutionAdapter adapter) {
         AbilityProgramManager.registerExecutionAdapter(category, (program, player, cost, slot, invocation) -> {
             var result = adapter.execute(program, player, cost, slot, invocation);
             return new AbilityProgramManager.ExecutionOutcome(result.successful(), result.deferred(), result.nodeId(),
@@ -279,7 +279,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     }
 
     @Override
-    public <T extends SkillData> void registerBookMigration(Identifier category, BookMigration<T> migration) {
+    public <T extends SkillData> void registerBookMigration(ResourceLocation category, BookMigration<T> migration) {
         AbilityProgramManager.registerBookMigration(category, new AbilityProgramManager.BookMigration<>(
                 migration.legacyKey(), migration.replacementKey(), migration.type(), migration.reader()));
     }

@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -26,8 +26,8 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.function.Predicate;
 
-import static net.minecraft.util.Continuation.ABORT;
-import static net.minecraft.util.Continuation.CONTINUE;
+import static net.minecraft.util.AbortableIterationConsumer.Continuation.ABORT;
+import static net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINUE;
 
 @EventBusSubscriber
 public final class ProgramProjectionIndex {
@@ -155,7 +155,7 @@ public final class ProgramProjectionIndex {
             last = entry.getKey();
             var entity = entry.getValue().get();
             if (entity == null || !(entity.level() instanceof ServerLevel level)
-                    || filter.dimension != null && !level.dimension().identifier().equals(filter.dimension)
+                    || filter.dimension != null && !level.dimension().location().equals(filter.dimension)
                     || filter.type != null && !entity.getType().builtInRegistryHolder().is(filter.type)) continue;
             var projection = ProgramProjection.targetAny(player, level, entity.position(), entity);
             if (projection != null) results.add(handles.issue(projection));
@@ -164,7 +164,7 @@ public final class ProgramProjectionIndex {
     }
 
     static boolean take(ServerPlayer player) {
-        return BUDGET.take(player.getUUID(), player.level().getServer().getTickCount());
+        return BUDGET.take(player.getUUID(), player.serverLevel().getServer().getTickCount());
     }
 
     public static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
@@ -182,7 +182,7 @@ public final class ProgramProjectionIndex {
         if (!ProgramSpacePolicy.canProject(actor)) return;
         var group = group(type);
         var index = BY_CLASS.getOrDefault(group, LOADED);
-        var starts = DISTANT_START.computeIfAbsent(actor, _ -> new HashMap<>());
+        var starts = DISTANT_START.computeIfAbsent(actor, unused -> new HashMap<>());
         var last = starts.get(group);
         var entries = (last == null ? index : index.tailMap(last, false)).entrySet().iterator();
 
@@ -199,7 +199,7 @@ public final class ProgramProjectionIndex {
     }
 
     record Page(List<ProgramFactor> values, String cursor) {}
-    record Filter(@Nullable Identifier dimension, @Nullable Identifier type) {}
+    record Filter(@Nullable ResourceLocation dimension, @Nullable ResourceLocation type) {}
     record Cursor(Filter filter, @Nullable UUID last) {}
 
     static final class Cursors {

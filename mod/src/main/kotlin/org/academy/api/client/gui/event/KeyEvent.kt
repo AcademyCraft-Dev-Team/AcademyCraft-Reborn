@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.event
 
-import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.client.input.InputQuirks
+import org.lwjgl.glfw.GLFW
+import net.minecraft.client.Minecraft
 
 class KeyEvent(type: EventType, keyCode: Int, scanCode: Int, modifiers: Int) : InputEvent(type) {
     val keyCode: Int
@@ -16,18 +16,18 @@ class KeyEvent(type: EventType, keyCode: Int, scanCode: Int, modifiers: Int) : I
     }
 
     fun hasAltDown(): Boolean {
-        return (modifiers and InputConstants.MOD_ALT) != 0
+        return (modifiers and GLFW.GLFW_MOD_ALT) != 0
     }
 
     fun hasShiftDown(): Boolean {
-        return (modifiers and InputConstants.MOD_SHIFT) != 0
+        return (modifiers and GLFW.GLFW_MOD_SHIFT) != 0
     }
 
     fun hasControlDown(): Boolean {
-        return (modifiers and InputConstants.MOD_CONTROL) != 0
+        return (modifiers and GLFW.GLFW_MOD_CONTROL) != 0
     }
 
     fun hasControlDownWithQuirk(): Boolean {
-        return (modifiers and InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER) != 0
+        return (modifiers and (if (Minecraft.ON_OSX) GLFW.GLFW_MOD_SUPER else GLFW.GLFW_MOD_CONTROL)) != 0
     }
 }

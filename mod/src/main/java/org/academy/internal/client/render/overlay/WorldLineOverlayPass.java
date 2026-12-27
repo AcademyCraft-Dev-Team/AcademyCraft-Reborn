@@ -1,20 +1,19 @@
 package org.academy.internal.client.render.overlay;
 
+import org.academy.api.client.render.post.Phase;
+import org.academy.api.client.render.state.PoseTransforms;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.RenderType;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
@@ -22,15 +21,14 @@ import org.academy.api.client.render.Render;
 import org.joml.Matrix4fc;
 import org.slf4j.Logger;
 
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
 public final class WorldLineOverlayPass {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final PerFrameRenderQueue<OverlayInstance> WORLD_QUEUE = new PerFrameRenderQueue<>();
-    private static final SubmitNodeStorage WORLD_STORAGE = new SubmitNodeStorage();
+    private static final Phase PHASE = new Phase("World overlay");
+    private static final SubmitNodeCollector WORLD_STORAGE = new SubmitNodeCollector(PHASE);
     private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean();
     private static boolean worldPassAvailable = true;
     private static boolean collectingEntities;
@@ -79,11 +77,9 @@ public final class WorldLineOverlayPass {
         return mainPass;
     }
 
-    public static <S extends LivingEntityRenderState> void submitCloudroom(
-            EntityModel<? super S> model, S state, PoseStack poses, RenderType renderType) {
+    public static void submitCloudroom(EntityModel<?> model, PoseStack poses, RenderType renderType) {
         if (!collectingEntities || !worldPassAvailable) return;
-        WORLD_STORAGE.order(2).submitModel(model, state, poses, renderType, LightCoordsUtil.FULL_BRIGHT,
-                OverlayTexture.NO_OVERLAY, 0);
+        model.renderToBuffer(poses, PHASE.getBuffer(renderType), LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         hasFeatures = true;
     }
 
@@ -97,7 +93,7 @@ public final class WorldLineOverlayPass {
     }
 
     public static SubmitNodeCollector blockEffects(SubmitNodeCollector output) {
-        if (output != irisBlockCollector) return output;
+        if (irisBlockCollector == null || output.buffers() != irisBlockCollector.buffers()) return output;
         hasFeatures = true;
         return WORLD_STORAGE;
     }
@@ -110,23 +106,23 @@ public final class WorldLineOverlayPass {
     public static void submit(PoseStack poseStack, RenderType renderType, MatrixStack matrixStack,
                               BiConsumer<MatrixStack, VertexConsumer> renderer) {
         var poseSnapshot = new PoseStack();
-        poseSnapshot.last().set(poseStack.last());
+        PoseTransforms.copy(poseSnapshot.last(), poseStack.last());
         var matrixSnapshot = matrixStack.copy();
         WORLD_QUEUE.add(new OverlayInstance(
                 poseSnapshot,
                 renderType,
-                (_, vertexConsumer) -> renderer.accept(matrixSnapshot, vertexConsumer)
+                (unused, vertexConsumer) -> renderer.accept(matrixSnapshot, vertexConsumer)
         ));
     }
 
     public static void submitPose(PoseStack poseStack, RenderType renderType,
                                   SubmitNodeCollector.CustomGeometryRenderer renderer) {
         var poseSnapshot = new PoseStack();
-        poseSnapshot.last().set(poseStack.last());
+        PoseTransforms.copy(poseSnapshot.last(), poseStack.last());
         WORLD_QUEUE.add(new OverlayInstance(poseSnapshot, renderType, renderer));
     }
 
-    public static void renderWorld(FeatureRenderDispatcher dispatcher, Matrix4fc modelViewMatrix) {
+    public static void renderWorld(Matrix4fc modelViewMatrix) {
         var minecraft = Minecraft.getInstance();
         var overlays = WORLD_QUEUE.consume(minecraft.level);
         if (!worldPassAvailable || overlays.isEmpty() && !hasFeatures) return;
@@ -139,20 +135,7 @@ public final class WorldLineOverlayPass {
                         overlay.renderer()
                 );
             }
-            withModelView(modelViewMatrix, () -> {
-                var mainTarget = minecraft.gameRenderer.mainRenderTarget();
-                var colorTexture = mainTarget.getColorTextureView();
-                var depthTexture = mainTarget.getDepthTextureView();
-                if (colorTexture == null) return;
-                try (var frame = dispatcher.prepareFrame(WORLD_STORAGE);
-                     var renderPass = RenderSystem.getDevice()
-                             .createCommandEncoder()
-                             .createRenderPass(() -> "World line overlay", colorTexture,
-                                     Optional.empty(), depthTexture, OptionalDouble.empty())) {
-                    RenderSystem.bindDefaultUniforms(renderPass);
-                    FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);
-                }
-            });
+            withModelView(modelViewMatrix, PHASE::draw);
         } catch (Throwable throwable) {
             worldPassAvailable = false;
             if (FAILURE_LOGGED.compareAndSet(false, true)) {
@@ -173,8 +156,7 @@ public final class WorldLineOverlayPass {
 
     private static void drain() {
         hasFeatures = false;
-        WORLD_STORAGE.drainPhases(ignored -> {
-        });
+        PHASE.clear();
     }
 
     private static void withModelView(Matrix4fc modelViewMatrix, Runnable action) {
@@ -182,9 +164,11 @@ public final class WorldLineOverlayPass {
         modelViewStack.pushMatrix();
         try {
             modelViewStack.set(modelViewMatrix);
+            RenderSystem.applyModelViewMatrix();
             action.run();
         } finally {
             modelViewStack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
         }
     }
 

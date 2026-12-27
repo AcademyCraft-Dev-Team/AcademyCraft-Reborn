@@ -31,7 +31,7 @@ void main() {
     float alpha = vertexColor.a * silhouette * remaining;
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
     float sceneDepth = texture(Sampler1, screenUv).r;
-    alpha *= smoothstep(0.0, 0.000015, gl_FragCoord.z - sceneDepth);
+    alpha *= smoothstep(0.0, 0.000015, sceneDepth - gl_FragCoord.z);
     if (alpha < 0.002) discard;
     vec3 pearl = vertexColor.rgb * clamp(material, vec3(0.56), vec3(0.99));
     fragColor = vec4(pearl, alpha);

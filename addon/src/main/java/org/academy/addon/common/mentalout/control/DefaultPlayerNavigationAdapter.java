@@ -466,7 +466,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
             var velocity = delta.normalize().scale(0.32);
             COMBAT.runWithMotionSource(subject, () -> subject.setDeltaMovement(velocity));
             subject.resetFallDistance();
-            subject.syncVelocity = true;
+            subject.hurtMarked = true;
             subject.connection.send(new ClientboundSetEntityMotionPacket(subject));
             return true;
         }

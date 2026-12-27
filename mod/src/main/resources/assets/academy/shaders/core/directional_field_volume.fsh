@@ -10,10 +10,10 @@ layout(location = 0) out vec4 fragColor;
 void main() {
     vec3 ray = normalize(reconstruct(texCoord, 0.5));
     float depth = texture(SceneDepth, texCoord).r;
-    float limit = depth > 1e-7 ? length(reconstruct(texCoord, depth)) : 100000.0;
+    float limit = depth < 1.0 - 1e-7 ? length(reconstruct(texCoord, depth)) : 100000.0;
     float translucent = texture(TransparentMask, texCoord).a;
     float glassDepth = texture(TransparentDepth, texCoord).r;
-    float glassDistance = glassDepth > 1e-7 ? length(reconstruct(texCoord, glassDepth)) : limit;
+    float glassDistance = glassDepth < 1.0 - 1e-7 ? length(reconstruct(texCoord, glassDepth)) : limit;
     vec3 sun = normalize(SunLight.xyz);
     vec3 tangent = normalize(cross(abs(sun.y) > 0.95 ? vec3(1, 0, 0) : vec3(0, 1, 0), sun));
     vec3 bitangent = cross(sun, tangent);

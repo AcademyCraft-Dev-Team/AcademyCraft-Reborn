@@ -1,10 +1,5 @@
 package org.academy.addon.client.renderer.entity.layers;
 
-import com.geckolib.cache.model.BakedGeoModel;
-import com.geckolib.cache.model.GeoBone;
-import com.geckolib.cache.model.GeoVertex;
-import com.geckolib.cache.model.cuboid.CuboidGeoBone;
-import com.geckolib.cache.model.cuboid.GeoCube;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -14,6 +9,10 @@ import org.academy.api.client.animation.MotionCurves;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
+import software.bernie.geckolib.cache.object.GeoVertex;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,18 +28,16 @@ final class SixWingMesh {
     private final List<Vertex> vertices = new ArrayList<>();
 
     SixWingMesh(BakedGeoModel model) {
-        GeoBone root = model.boneLookup().get().get("all");
+        GeoBone root = model.getBone("all").orElse(null);
         if (root == null) return;
         gather(root, -1);
         for (int i = 0; i < joints.size(); i++) {
-            if (joints.get(i).bone instanceof CuboidGeoBone part) {
-                for (GeoCube cube : part.cubes) bake(i, cube);
-            }
+            for (GeoCube cube : joints.get(i).bone.getCubes()) bake(i, cube);
         }
     }
 
     private void gather(GeoBone bone, int parent) {
-        String name = bone.name();
+        String name = bone.getName();
         int channel = -1;
         if (name.matches("(Left|Right)wings[1-3][ABC]")) {
             channel = (name.charAt(name.length()-2)-'1')*3 + name.charAt(name.length()-1)-'A';
@@ -51,7 +48,7 @@ final class SixWingMesh {
         Vector3f mountOffset = null;
         if (channel >= 0 && channel % 3 == 0) {
 
-            var root = matrix.transformPosition(new Vector3f(bone.pivotX(), bone.pivotY(), bone.pivotZ()).div(16));
+            var root = matrix.transformPosition(new Vector3f(bone.getPivotX(), bone.getPivotY(), bone.getPivotZ()).div(16));
             float height = switch (channel / 3) {
                 case 1 -> 8;
                 case 2 -> 4;
@@ -62,12 +59,12 @@ final class SixWingMesh {
         }
         joints.add(new Joint(bone, parent, channel, name.startsWith("Left") ? -1 : 1, mountOffset,
                 matrix, new Matrix4f(matrix).invert()));
-        for (GeoBone child : bone.children()) gather(child, index);
+        for (GeoBone child : bone.getChildBones()) gather(child, index);
     }
 
     private static void rotate(Matrix4f m, GeoBone b, float sweep, float elevation, float twist) {
-        float x = b.pivotX()/16, y = b.pivotY()/16, z = b.pivotZ()/16;
-        m.translate(x,y,z).rotateZYX(b.baseRotZ()+elevation, b.baseRotY()+sweep, b.baseRotX()+twist)
+        float x = b.getPivotX()/16, y = b.getPivotY()/16, z = b.getPivotZ()/16;
+        m.translate(x,y,z).rotateZYX(b.getRotZ()+elevation, b.getRotY()+sweep, b.getRotX()+twist)
                 .translate(-x,-y,-z);
     }
 
@@ -79,27 +76,27 @@ final class SixWingMesh {
                 .translate(-px,-py,-pz);
         boolean feather = cube.size().z == 0 && joint.channel >= 0;
         for (var quad : cube.quads()) {
-            if (quad == null || feather && quad.normalZ() == 0) continue;
+            if (quad == null || feather && quad.normal().z() == 0) continue;
             GeoVertex[] v = quad.vertices();
-            Vector3f normal = new Matrix4f(joint.bind).mul(local).transformDirection(quad.normalVec()).normalize();
+            Vector3f normal = new Matrix4f(joint.bind).mul(local).transformDirection(new Vector3f(quad.normal())).normalize();
             if (!feather) {
                 for (GeoVertex point : v) vertex(index, local, normal, point, false);
                 continue;
             }
-            int start = Math.abs(v[1].posX()-v[0].posX()) > .001f ? 0 : 1;
+            int start = Math.abs(v[1].position().x()-v[0].position().x()) > .001f ? 0 : 1;
             var a = v[start];
             var b = v[(start+1)%4];
             var c = v[(start+2)%4];
             var d = v[(start+3)%4];
             var cuts = new TreeSet<Float>();
             for (float t : PRESENTATION.limbRings()) cuts.add(t);
-            float xa = a.posX(), dx = b.posX()-xa;
+            float xa = a.position().x(), dx = b.position().x()-xa;
             for (int adjacent : new int[]{index, index+1}) {
                 if (adjacent >= joints.size()) continue;
                 Joint hinge = joints.get(adjacent);
                 if (hinge.channel < 0 || hinge.channel%3 == 0) continue;
                 for (float offset : new float[]{-1.5f, 0, 1.5f}) {
-                    float t = ((hinge.bone.pivotX()+offset)/16-xa)/dx;
+                    float t = ((hinge.bone.getPivotX()+offset)/16-xa)/dx;
                     if (t > 0 && t < 1) cuts.add(t);
                 }
             }
@@ -115,12 +112,12 @@ final class SixWingMesh {
     }
 
     private static GeoVertex lerp(GeoVertex a, GeoVertex b, float t) {
-        return new GeoVertex(Mth.lerp(t,a.posX(),b.posX()), Mth.lerp(t,a.posY(),b.posY()),
-                Mth.lerp(t,a.posZ(),b.posZ()), Mth.lerp(t,a.texU(),b.texU()), Mth.lerp(t,a.texV(),b.texV()));
+        return new GeoVertex(new Vector3f(a.position()).lerp(b.position(), t),
+                Mth.lerp(t,a.texU(),b.texU()), Mth.lerp(t,a.texV(),b.texV()));
     }
 
     private void vertex(int index, Matrix4f local, Vector3f normal, GeoVertex v, boolean feather) {
-        var p = local.transformPosition(new Vector3f(v.posX(),v.posY(),v.posZ()));
+        var p = local.transformPosition(new Vector3f(v.position()));
         Joint joint = joints.get(index);
         int other = index;
         float weight = 0;
@@ -129,7 +126,7 @@ final class SixWingMesh {
                 if (next < 0 || next >= joints.size()) continue;
                 Joint neighbor = joints.get(next);
                 if (neighbor.channel < 0 || neighbor.channel/3 != joint.channel/3 || neighbor.side != joint.side) continue;
-                float hinge = next > index ? neighbor.bone.pivotX() : joint.bone.pivotX();
+                float hinge = next > index ? neighbor.bone.getPivotX() : joint.bone.getPivotX();
                 float proximity = 1 - Math.abs(p.x*16-hinge)/1.5f;
                 if (proximity > 0) {
                     other = next;

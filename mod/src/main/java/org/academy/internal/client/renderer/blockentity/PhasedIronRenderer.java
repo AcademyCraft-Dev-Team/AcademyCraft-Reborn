@@ -1,17 +1,17 @@
 package org.academy.internal.client.renderer.blockentity;
 
+import org.academy.api.client.render.state.PoseTransforms;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,8 +34,8 @@ public final class PhasedIronRenderer {
     private static final Map<ChunkPos, Set<BlockPos>> CHUNKS = new HashMap<>();
     private static final Map<ChunkPos, List<Face>> MESHES = new HashMap<>();
     private static @Nullable ClientLevel trackedLevel;
-    private static @Nullable BlockStateModelSet cachedModels;
-    private static List<BlockStateModelPart> model = List.of();
+    private static final BlockState IRON = net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState();
+    private static @Nullable BakedModel model;
 
     private PhasedIronRenderer() {
     }
@@ -84,17 +84,17 @@ public final class PhasedIronRenderer {
         if (CHUNKS.isEmpty() && !iron) return;
         track(level);
         var chunk = new ChunkPos(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
-        if (iron && !wasIron) CHUNKS.computeIfAbsent(chunk, _ -> new HashSet<>()).add(pos.immutable());
+        if (iron && !wasIron) CHUNKS.computeIfAbsent(chunk, unused -> new HashSet<>()).add(pos.immutable());
         else if (!iron && wasIron) {
             var positions = CHUNKS.get(chunk);
             if (positions != null && positions.remove(pos) && positions.isEmpty()) CHUNKS.remove(chunk);
         }
-        if (iron != wasIron || before.isSolidRender() != after.isSolidRender()) {
+        if (iron != wasIron || before.isSolidRender(level, pos) != after.isSolidRender(level, pos)) {
             MESHES.remove(chunk);
-            if ((pos.getX() & 15) == 0) MESHES.remove(new ChunkPos(chunk.x() - 1, chunk.z()));
-            if ((pos.getX() & 15) == 15) MESHES.remove(new ChunkPos(chunk.x() + 1, chunk.z()));
-            if ((pos.getZ() & 15) == 0) MESHES.remove(new ChunkPos(chunk.x(), chunk.z() - 1));
-            if ((pos.getZ() & 15) == 15) MESHES.remove(new ChunkPos(chunk.x(), chunk.z() + 1));
+            if ((pos.getX() & 15) == 0) MESHES.remove(new ChunkPos(chunk.x - 1, chunk.z));
+            if ((pos.getX() & 15) == 15) MESHES.remove(new ChunkPos(chunk.x + 1, chunk.z));
+            if ((pos.getZ() & 15) == 0) MESHES.remove(new ChunkPos(chunk.x, chunk.z - 1));
+            if ((pos.getZ() & 15) == 15) MESHES.remove(new ChunkPos(chunk.x, chunk.z + 1));
         }
     }
 
@@ -104,13 +104,9 @@ public final class PhasedIronRenderer {
         var level = minecraft.level;
         if (level == null || level != trackedLevel || CHUNKS.isEmpty()
                 || !ImaginaryDistrictPhase.canPerceive(minecraft.player)) return;
-        var models = minecraft.getModelManager().getBlockStateModelSet();
-        if (cachedModels != models) {
-            var parts = new ArrayList<BlockStateModelPart>();
-            models.get(net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState())
-                    .collectParts(RandomSource.create(0L), parts);
-            model = List.copyOf(parts);
-            cachedModels = models;
+        var current = minecraft.getBlockRenderer().getBlockModel(IRON);
+        if (model != current) {
+            model = current;
             MESHES.clear();
         }
 
@@ -120,7 +116,7 @@ public final class PhasedIronRenderer {
             var chunk = entry.getKey();
             if (Math.abs(chunk.getMinBlockX() + 8 - camera.x) > 104
                     || Math.abs(chunk.getMinBlockZ() + 8 - camera.z) > 104) continue;
-            var faces = MESHES.computeIfAbsent(chunk, _ -> mesh(level, entry.getValue()));
+            var faces = MESHES.computeIfAbsent(chunk, unused -> mesh(level, entry.getValue(), current));
             if (faces.isEmpty()) continue;
             var lights = new int[faces.size()];
             for (int i = 0; i < faces.size(); i++) {
@@ -131,11 +127,9 @@ public final class PhasedIronRenderer {
             visible.add(new LitMesh(faces, lights));
         }
         if (visible.isEmpty()) return;
-        event.submitPoseGeometry(RenderTypes.solidMovingBlock(), (pose, vertices) -> {
+        event.submitPoseGeometry(RenderType.solid(), (pose, vertices) -> {
             var stack = new PoseStack();
-            stack.last().set(pose);
-            var quad = new QuadInstance();
-            quad.setColor(0xFFFFFFFF);
+            PoseTransforms.copy(stack.last(), pose);
             for (var mesh : visible) {
                 BlockPos placed = null;
                 for (int i = 0; i < mesh.faces().size(); i++) {
@@ -148,25 +142,26 @@ public final class PhasedIronRenderer {
                         stack.pushPose();
                         stack.translate(placed.getX() - camera.x, placed.getY() - camera.y, placed.getZ() - camera.z);
                     }
-                    quad.setLightCoords(light);
-                    vertices.putBakedQuad(stack.last(), face.quad(), quad);
+                    vertices.putBulkData(stack.last(), face.quad(), 1, 1, 1, 1, light, OverlayTexture.NO_OVERLAY);
                 }
                 if (placed != null) stack.popPose();
             }
         });
     }
 
-    private static List<Face> mesh(ClientLevel level, Set<BlockPos> positions) {
+    private static List<Face> mesh(ClientLevel level, Set<BlockPos> positions, BakedModel baked) {
         var faces = new ArrayList<Face>();
+        var random = RandomSource.create();
         for (var pos : positions) {
-            for (var part : model) {
-                addFaces(faces, part.getQuads(null), pos, pos);
-                for (var side : Direction.values()) {
-                    var neighbor = pos.relative(side);
-                    var adjacent = level.getBlockState(neighbor);
-                    if (!isIron(adjacent) && !adjacent.isSolidRender()) {
-                        addFaces(faces, part.getQuads(side), pos, neighbor);
-                    }
+            long seed = IRON.getSeed(pos);
+            random.setSeed(seed);
+            addFaces(faces, baked.getQuads(IRON, null, random), pos, pos);
+            for (var side : Direction.values()) {
+                var neighbor = pos.relative(side);
+                var adjacent = level.getBlockState(neighbor);
+                if (!isIron(adjacent) && !adjacent.isSolidRender(level, neighbor)) {
+                    random.setSeed(seed);
+                    addFaces(faces, baked.getQuads(IRON, side, random), pos, neighbor);
                 }
             }
         }
@@ -179,10 +174,10 @@ public final class PhasedIronRenderer {
 
     private static void invalidate(ChunkPos chunk) {
         MESHES.remove(chunk);
-        MESHES.remove(new ChunkPos(chunk.x() - 1, chunk.z()));
-        MESHES.remove(new ChunkPos(chunk.x() + 1, chunk.z()));
-        MESHES.remove(new ChunkPos(chunk.x(), chunk.z() - 1));
-        MESHES.remove(new ChunkPos(chunk.x(), chunk.z() + 1));
+        MESHES.remove(new ChunkPos(chunk.x - 1, chunk.z));
+        MESHES.remove(new ChunkPos(chunk.x + 1, chunk.z));
+        MESHES.remove(new ChunkPos(chunk.x, chunk.z - 1));
+        MESHES.remove(new ChunkPos(chunk.x, chunk.z + 1));
     }
 
     private static void track(ClientLevel level) {

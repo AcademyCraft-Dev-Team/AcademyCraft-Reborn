@@ -8,7 +8,6 @@ import org.academy.api.client.gui.text.glyph.msdf.MsdfAtlas
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.function.IntUnaryOperator
 
 object MsdfAtlasDebugger {
     private val logger = AcademyCraft.getLogger()
@@ -26,7 +25,8 @@ object MsdfAtlasDebugger {
 
         for (pageIndex in pages.indices) {
             val prefix = fileNamePrefix + pageIndex
-            TextureUtil.writeAsPNG(outputDir, prefix, pages[pageIndex].texture, 0, IntUnaryOperator.identity())
+            val page = pages[pageIndex]
+            TextureUtil.writeAsPNG(outputDir, prefix, page.texture.id(), 0, page.size, page.size)
             written.add(outputDir.resolve(prefix + "_0.png"))
         }
         return written

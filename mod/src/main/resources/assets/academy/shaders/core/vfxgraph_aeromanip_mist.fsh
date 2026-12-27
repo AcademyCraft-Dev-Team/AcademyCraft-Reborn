@@ -31,7 +31,7 @@ void main() {
     float alpha = vertexColor.a * max(density, 0.0);
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
     float sceneDepth = texture(Sampler1, screenUv).r;
-    float depthDiff = gl_FragCoord.z - sceneDepth;
+    float depthDiff = sceneDepth - gl_FragCoord.z;
     float sceneGradient = max(length(vec2(dFdx(sceneDepth), dFdy(sceneDepth))) * 4.0, 1e-3);
     alpha *= smoothstep(0.0, sceneGradient, depthDiff);
     if (alpha < 0.001) discard;

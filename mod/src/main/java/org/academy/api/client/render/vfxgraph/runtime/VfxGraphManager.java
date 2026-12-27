@@ -1,16 +1,17 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import org.academy.api.client.render.state.PoseTransforms;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.ChunkSectionLayer;
+import net.minecraft.client.renderer.RenderType;
+
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
 import org.academy.AcademyVisualServices;
@@ -159,7 +160,7 @@ public final class VfxGraphManager {
                 : (now - lastRenderNanos) / 1e9f;
         var dt = Math.min(elapsed, 0.1f);
         lastRenderNanos = now;
-        var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         int visible = 0, culled = 0, simulated = 0;
         var iterator = effects.iterator();
         while (iterator.hasNext()) {
@@ -201,14 +202,14 @@ public final class VfxGraphManager {
                 continue;
             }
             visible++;
-            var renderer = rendererPool.computeIfAbsent(effect.specs(), _ -> new VfxGraphRenderer());
+            var renderer = rendererPool.computeIfAbsent(effect.specs(), unused -> new VfxGraphRenderer());
             effect.render(target, depth, effectCamera, renderer, false, false);
         }
         if (temporal) {
             AcademyVisualServices.replayGraphs(partialTick, frame -> {
                 var view = frameCameras.computeIfAbsent(frame.farPlane(), camera::withMinimumFarPlane);
                 if (!frame.visible(view, budget)) return;
-                var renderer = rendererPool.computeIfAbsent(frame.specs(), _ -> new VfxGraphRenderer());
+                var renderer = rendererPool.computeIfAbsent(frame.specs(), unused -> new VfxGraphRenderer());
                 frame.draw(target, depth, view, renderer, false);
                 replayFrames.add(frame);
             });
@@ -222,7 +223,7 @@ public final class VfxGraphManager {
             if (!effect.renderVisible() || effect.isExpired() || !feedsBloom(effect)) continue;
             var camera = frameCameras.get(effect.minimumFarPlane());
             if (camera == null) continue;
-            var renderer = rendererPool.computeIfAbsent(effect.specs(), _ -> new VfxGraphRenderer());
+            var renderer = rendererPool.computeIfAbsent(effect.specs(), unused -> new VfxGraphRenderer());
             effect.render(color, depth, camera, renderer, false, true);
         }
         for (var frame : replayFrames) {
@@ -239,7 +240,7 @@ public final class VfxGraphManager {
             if (camera == null) continue;
             var specs = effect.specs();
             if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.DISTORTION_RING)) continue;
-            var renderer = rendererPool.computeIfAbsent(specs, _ -> new VfxGraphRenderer());
+            var renderer = rendererPool.computeIfAbsent(specs, unused -> new VfxGraphRenderer());
             var buffer = effect.effect().buffer();
             var transform = effect.worldTransform();
             for (var spec : specs) {
@@ -265,7 +266,7 @@ public final class VfxGraphManager {
             var specs = effect.specs();
             if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.SCREEN_FLASH)) continue;
             if (renderer == null) {
-                renderer = rendererPool.computeIfAbsent(specs, _ -> new VfxGraphRenderer());
+                renderer = rendererPool.computeIfAbsent(specs, unused -> new VfxGraphRenderer());
             }
             sources.add(new VfxGraphRenderer.ScreenFlashSource(
                     effect.effect().buffer(), specs, effect.flashCap()));
@@ -309,7 +310,7 @@ public final class VfxGraphManager {
     private static void submitBlockGeometry(PoseStack poseStack, SubmitNodeCollector output,
                                             Vector3f cameraPos, BlockGeometryFrame frame) {
         var worldPose = new PoseStack();
-        worldPose.last().set(poseStack.last());
+        PoseTransforms.copy(worldPose.last(), poseStack.last());
         worldPose.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
         var vertices = frame.layerVertices();
         var counts = frame.layerVertexCounts();
@@ -327,9 +328,9 @@ public final class VfxGraphManager {
 
     private static RenderType shaderPackRenderType(ChunkSectionLayer layer) {
         return switch (layer) {
-            case SOLID -> RenderTypes.solidMovingBlock();
-            case CUTOUT -> RenderTypes.cutoutMovingBlock();
-            case TRANSLUCENT -> RenderTypes.translucentMovingBlock();
+            case SOLID -> RenderType.solid();
+            case CUTOUT -> RenderType.cutout();
+            case TRANSLUCENT -> RenderType.translucentMovingBlock();
         };
     }
 
@@ -370,7 +371,7 @@ public final class VfxGraphManager {
         return Math.max(-1.0f, component / 127.0f);
     }
 
-    public ActiveEffect spawnOrRefresh(Identifier assetId, Vector3f position, String refreshKey) {
+    public ActiveEffect spawnOrRefresh(ResourceLocation assetId, Vector3f position, String refreshKey) {
         if (refreshKey == null || refreshKey.isEmpty()) throw new IllegalArgumentException("Empty refresh key");
         var key = normalizedKey(assetId);
         var iterator = effects.iterator();
@@ -391,13 +392,13 @@ public final class VfxGraphManager {
         return effect;
     }
 
-    public ActiveEffect spawn(Identifier assetId, Vector3f position) {
+    public ActiveEffect spawn(ResourceLocation assetId, Vector3f position) {
         var effect = createDetached(assetId, position);
         effects.add(effect);
         return effect;
     }
 
-    public ActiveEffect createDetached(Identifier assetId, Vector3f position) {
+    public ActiveEffect createDetached(ResourceLocation assetId, Vector3f position) {
         var key = normalizedKey(assetId);
         var container = containerAssets.get(key);
         if (container == null) {
@@ -418,15 +419,15 @@ public final class VfxGraphManager {
         return new ActiveEffect(key, graph, vfxRegistry, position);
     }
 
-    private static String normalizedKey(Identifier assetId) {
+    private static String normalizedKey(ResourceLocation assetId) {
         var s = assetId.toString();
         return s.endsWith(".json") ? s.substring(0, s.length() - 5) : s;
     }
 
-    private @Nullable Graph loadFromResourceManager(Identifier assetId) {
+    private @Nullable Graph loadFromResourceManager(ResourceLocation assetId) {
         var key = normalizedKey(assetId);
         var path = assetId.getPath().endsWith(".json") ? assetId.getPath() : assetId.getPath() + ".json";
-        var fullId = Identifier.fromNamespaceAndPath(assetId.getNamespace(), path);
+        var fullId = ResourceLocation.fromNamespaceAndPath(assetId.getNamespace(), path);
         try {
             var resourceManager = Minecraft.getInstance().getResourceManager();
             var resource = resourceManager.getResource(fullId).orElse(null);
@@ -475,7 +476,7 @@ public final class VfxGraphManager {
         }
     }
 
-    public ActiveEffect spawnFollow(Identifier assetId, Entity entity) {
+    public ActiveEffect spawnFollow(ResourceLocation assetId, Entity entity) {
         var effect = spawn(assetId, new Vector3f((float) entity.getX(), (float) entity.getY(), (float) entity.getZ()));
         effect.follow(entity);
         return effect;
@@ -499,11 +500,11 @@ public final class VfxGraphManager {
         return List.copyOf(effects);
     }
 
-    public void reloadFromFile(Identifier assetId, Path file) throws IOException {
+    public void reloadFromFile(ResourceLocation assetId, Path file) throws IOException {
         reloadFromContent(assetId, Files.readString(file));
     }
 
-    public void reloadFromContent(Identifier assetId, String jsonText) {
+    public void reloadFromContent(ResourceLocation assetId, String jsonText) {
         var key = assetId.toString();
         var json = new Gson().fromJson(jsonText, JsonObject.class);
         if (isContainerJson(json)) {
@@ -518,7 +519,7 @@ public final class VfxGraphManager {
         }
     }
 
-    public void registerAsset(Identifier assetId, JsonObject json) {
+    public void registerAsset(ResourceLocation assetId, JsonObject json) {
         var key = assetId.toString();
         if (isContainerJson(json)) {
             try {

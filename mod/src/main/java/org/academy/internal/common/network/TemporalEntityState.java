@@ -4,7 +4,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public record TemporalEntityState(
-        Identifier dimension, int entityId, UUID uuid, double scale, @Nullable Anchor anchor, @Nullable Sample sample
+        ResourceLocation dimension, int entityId, UUID uuid, double scale, @Nullable Anchor anchor, @Nullable Sample sample
 ) implements CustomPacketPayload {
     public static final Type<TemporalEntityState> TYPE = new Type<>(AcademyCraft.academy("temporal_entity_state"));
     public static final StreamCodec<FriendlyByteBuf, TemporalEntityState> CODEC =
@@ -41,7 +41,7 @@ public record TemporalEntityState(
     }
 
     public static TemporalEntityState of(Entity entity, double scale, @Nullable Anchor anchor, @Nullable Sample sample) {
-        return new TemporalEntityState(entity.level().dimension().identifier(), entity.getId(), entity.getUUID(), scale, anchor, sample);
+        return new TemporalEntityState(entity.level().dimension().location(), entity.getId(), entity.getUUID(), scale, anchor, sample);
     }
 
     public static @Nullable Sample capture(Entity entity, double scale) {
@@ -57,7 +57,7 @@ public record TemporalEntityState(
     }
 
     private void write(FriendlyByteBuf buf) {
-        buf.writeIdentifier(dimension);
+        buf.writeResourceLocation(dimension);
         buf.writeVarInt(entityId);
         UUIDUtil.STREAM_CODEC.encode(buf, uuid);
         buf.writeDouble(scale);
@@ -89,7 +89,7 @@ public record TemporalEntityState(
     }
 
     private static TemporalEntityState read(FriendlyByteBuf buf) {
-        var dimension = buf.readIdentifier();
+        var dimension = buf.readResourceLocation();
         int id = buf.readVarInt();
         var uuid = UUIDUtil.STREAM_CODEC.decode(buf);
         double scale = buf.readDouble();

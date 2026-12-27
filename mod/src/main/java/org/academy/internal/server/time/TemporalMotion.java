@@ -53,11 +53,11 @@ record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, flo
                 && !level.noCollision(entity, entity.getBoundingBox().move(position.subtract(entity.position())))) {
             return false;
         }
-        entity.snapTo(position, yaw, pitch);
+        entity.moveTo(position, yaw, pitch);
         if (entity.position().distanceToSqr(position) > 1.0e-8) return false;
         entity.setDeltaMovement(velocity);
         entity.setOnGround(grounded);
-        entity.fallDistance = fallDistance;
+        entity.fallDistance = (float) fallDistance;
         if (entity instanceof LivingEntity living) {
             living.yBodyRot = living.yBodyRotO = body;
             living.yHeadRot = living.yHeadRotO = head;

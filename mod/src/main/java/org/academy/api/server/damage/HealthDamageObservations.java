@@ -1,6 +1,6 @@
 package org.academy.api.server.damage;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -100,6 +100,19 @@ public final class HealthDamageObservations {
         };
     }
 
+    public static void suppressSideEffects(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        if (observation == null) return;
+        observation.intent.suppressSideEffects = true;
+        observation.intent.damage = 0;
+        observation.intent.formulaFinal = true;
+    }
+
+    public static boolean suppressesSideEffects(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        return observation != null && observation.intent.suppressSideEffects;
+    }
+
     public static boolean deferDamageCompletion(LivingEntity subject, DamageContainer completion, boolean notifyTaken) {
         var observation = observation(subject, completion.getSource());
         if (observation == null || observation.intent.finishing) return false;
@@ -184,8 +197,9 @@ public final class HealthDamageObservations {
                 || provider.isAcademyDamage(source);
         if ((intent.enforced || owned && (healthDamage > 0 || absorptionDamage > 0))
                 && Float.isFinite(healthDamage) && Float.isFinite(absorptionDamage)) {
-            completion.setNewDamage(healthDamage + absorptionDamage);
-            completion.captureInflictedDamage();
+            if (completion.getReduction(DamageContainer.Reduction.ABSORPTION) != absorptionDamage) {
+                completion.setReduction(DamageContainer.Reduction.ABSORPTION, absorptionDamage);
+            }
             completion.setNewDamage(healthDamage);
         }
         intent.finishing = true;
@@ -235,7 +249,7 @@ public final class HealthDamageObservations {
     }
 
     public static boolean deferLethalCompletion(LivingDamageIntentEvent event, LivingEntity actor,
-                                                Identifier reason, BooleanSupplier authorizationStillValid) {
+                                                ResourceLocation reason, BooleanSupplier authorizationStillValid) {
         var subject = event.getEntity();
         var observation = observation(subject, event.source());
         if (observation == null || observation.intent.event != event || !event.projectionApplied()
@@ -387,7 +401,7 @@ public final class HealthDamageObservations {
         float settledHealth = Float.NaN, settledAbsorption = Float.NaN;
         boolean bypassAbsorption, published, enforced, formulaFinal, deathCompleted;
         boolean lifecycleCompleted, feedbackCompleted, notifyTaken, finishing;
-        boolean deferredDeath, deathDeclared, skillKillDeclared;
+        boolean deferredDeath, deathDeclared, skillKillDeclared, suppressSideEffects;
         @Nullable DamageContainer completion;
         @Nullable LivingDamageIntentEvent event;
         @Nullable LethalReceipt lethal;
@@ -403,7 +417,7 @@ public final class HealthDamageObservations {
     public static final class LethalReceipt {
         private final LivingEntity actor, target;
         private final DamageSource source;
-        private final Identifier reason;
+        private final ResourceLocation reason;
         private final ServerLevel level;
         private final UUID targetId;
         private final int entityId, tick;
@@ -411,7 +425,7 @@ public final class HealthDamageObservations {
         private final Intent intent;
         private boolean ready, claimed;
 
-        private LethalReceipt(LivingEntity actor, LivingEntity target, DamageSource source, Identifier reason,
+        private LethalReceipt(LivingEntity actor, LivingEntity target, DamageSource source, ResourceLocation reason,
                              ServerLevel level, BooleanSupplier authorizationStillValid, Intent intent) {
             this.actor = Objects.requireNonNull(actor);
             this.target = target;
@@ -428,7 +442,7 @@ public final class HealthDamageObservations {
         public LivingEntity actor() { return actor; }
         public LivingEntity target() { return target; }
         public DamageSource source() { return source; }
-        public Identifier reason() { return reason; }
+        public ResourceLocation reason() { return reason; }
         public boolean deathCompleted() { return ready && intent.deathCompleted; }
 
         public boolean claim() {

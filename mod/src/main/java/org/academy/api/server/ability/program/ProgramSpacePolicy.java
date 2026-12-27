@@ -2,7 +2,7 @@ package org.academy.api.server.ability.program;
 
 import org.academy.AcademySpatialServices;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
@@ -18,18 +18,18 @@ public final class ProgramSpacePolicy {
 
     private ProgramSpacePolicy() {}
 
-    public static synchronized void register(Identifier id, Predicate<ServerPlayer> canProject,
+    public static synchronized void register(ResourceLocation id, Predicate<ServerPlayer> canProject,
                                              Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch) {
         install(id, canProject, deepDamage, epoch, null);
     }
 
-    public static synchronized void register(Identifier id, Predicate<ServerPlayer> canProject,
+    public static synchronized void register(ResourceLocation id, Predicate<ServerPlayer> canProject,
                                              Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch,
                                              Predicate<ServerPlayer> hasCrossed) {
         install(id, canProject, deepDamage, epoch, Objects.requireNonNull(hasCrossed));
     }
 
-    private static void install(Identifier id, Predicate<ServerPlayer> canProject,
+    private static void install(ResourceLocation id, Predicate<ServerPlayer> canProject,
                                 Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch,
                                 @Nullable Predicate<ServerPlayer> hasCrossed) {
         var authorityId = Objects.requireNonNull(id);
@@ -42,7 +42,7 @@ public final class ProgramSpacePolicy {
                 Objects.requireNonNull(deepDamage), Objects.requireNonNull(epoch), hasCrossed));
     }
 
-    static synchronized void unregisterForTest(Identifier id) {
+    static synchronized void unregisterForTest(ResourceLocation id) {
         POLICIES.removeIf(policy -> policy.id.equals(id));
     }
 
@@ -50,11 +50,11 @@ public final class ProgramSpacePolicy {
         return !POLICIES.isEmpty();
     }
 
-    public static List<Identifier> registeredAuthorities() {
+    public static List<ResourceLocation> registeredAuthorities() {
         return POLICIES.stream().map(Policy::id).toList();
     }
 
-    public static Optional<Identifier> crossingSkill() {
+    public static Optional<ResourceLocation> crossingSkill() {
         for (var authority : POLICIES) {
             if (authority.crossed != null) return Optional.of(authority.id);
         }
@@ -62,7 +62,7 @@ public final class ProgramSpacePolicy {
     }
 
     private static boolean active(ServerPlayer player) {
-        return player.level().getServer().isSameThread() && !player.isRemoved()
+        return player.serverLevel().getServer().isSameThread() && !player.isRemoved()
                 && !player.hasDisconnected() && player.isAlive() && !player.isSpectator();
     }
 
@@ -96,7 +96,7 @@ public final class ProgramSpacePolicy {
     }
 
     private static Mode modeFor(Policy authority, ServerPlayer player, boolean enabled) {
-        return new Mode(Identifier.fromNamespaceAndPath(authority.id.getNamespace(),
+        return new Mode(ResourceLocation.fromNamespaceAndPath(authority.id.getNamespace(),
                 authority.id.getPath() + "/" + player.getUUID()), enabled,
                 authority.epoch.applyAsLong(player));
     }
@@ -107,7 +107,7 @@ public final class ProgramSpacePolicy {
         var path = mode.source.getPath();
         if (!path.endsWith(suffix)) return false;
         var authorityPath = path.substring(0, path.length() - suffix.length());
-        var authorityId = Identifier.fromNamespaceAndPath(mode.source.getNamespace(), authorityPath);
+        var authorityId = ResourceLocation.fromNamespaceAndPath(mode.source.getNamespace(), authorityPath);
         for (var authority : POLICIES) {
             if (!authority.id.equals(authorityId)) continue;
             return authority.project.test(player)
@@ -125,12 +125,12 @@ public final class ProgramSpacePolicy {
         AcademySpatialServices.release(player);
     }
 
-    public record Mode(Identifier source, boolean enabled, long epoch) {
+    public record Mode(ResourceLocation source, boolean enabled, long epoch) {
         public boolean stillEnabled(ServerPlayer player) {
             return matchesMode(this, player);
         }
     }
 
-    private record Policy(Identifier id, Predicate<ServerPlayer> project, Predicate<ServerPlayer> damage,
+    private record Policy(ResourceLocation id, Predicate<ServerPlayer> project, Predicate<ServerPlayer> damage,
                           ToLongFunction<ServerPlayer> epoch, @Nullable Predicate<ServerPlayer> crossed) {}
 }

@@ -1,7 +1,7 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.sublevel.SubLevelId;
@@ -13,7 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SubLevelPoseBatchPacketTest {
-    private static final Identifier DIMENSION = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation DIMENSION = ResourceLocation.parse("minecraft:overworld");
 
     @Test void fullBatchPreservesEveryBodyAndUsesLessPayloadThanIndividualMessages() {
         var entries = new ArrayList<SubLevelPoseBatchPacket.Entry>();
@@ -47,7 +47,7 @@ class SubLevelPoseBatchPacketTest {
         for (int size : new int[] {0, 257, 65535}) {
             var bytes = Unpooled.buffer();
             try {
-                Identifier.STREAM_CODEC.encode(bytes, DIMENSION);
+                ResourceLocation.STREAM_CODEC.encode(bytes, DIMENSION);
                 bytes.writeShort(size);
                 assertThrows(IllegalArgumentException.class, () -> SubLevelPoseBatchPacket.CODEC.decode(bytes));
             } finally { bytes.release(); }

@@ -19,7 +19,7 @@ final class ZeroDimensionTransferVisuals {
     }
 
     private static void endpoint(ServerPlayer player, EntitySpatialTransfers.Address address) {
-        var level = player.level().getServer().getLevel(address.dimension());
+        var level = player.serverLevel().getServer().getLevel(address.dimension());
         if (level == null) return;
         var center = address.position().add(0, .9, 0);
         SkillVfxRuntime.emit(level, new SkillVfxState.DimensionCut(center, center.add(0, 0, -1), new Vec3(1, 0, 0), 18));

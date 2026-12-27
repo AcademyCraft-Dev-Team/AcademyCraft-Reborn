@@ -517,7 +517,7 @@ class SatelliteLaunchPadScreen private constructor(
         if (!NetworkRelaySatelliteItem.isHyper(stack)) {
             return Component.translatable("gui.academy.satellite_launch_pad.dim_overworld_only").string
         }
-        val path = NetworkRelaySatelliteItem.targetDimension(stack).identifier().path
+        val path = NetworkRelaySatelliteItem.targetDimension(stack).location().path
         return Component.translatable(
             "gui.academy.satellite_launch_pad.dim_target",
             AerospaceCabinOpsUi.formatDimPathFull(path)

@@ -1,10 +1,11 @@
 package org.academy.internal.client.render.entitycut;
 
+import org.academy.api.client.render.state.PoseTransforms;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -39,12 +40,11 @@ public final class FrozenEntityVisual {
             var material = snapshot.materials().get(entry.getKey());
             if (material == null) throw new IllegalArgumentException("Missing frozen entity material");
             for (var element : material.format().getElements()) {
-                var supported = DefaultVertexFormat.ENTITY.getElement(element.name());
-                if (supported == null || !supported.format().equals(element.format())) throw new IllegalArgumentException("Unsupported frozen entity vertex attribute");
+                if (!DefaultVertexFormat.NEW_ENTITY.contains(element)) throw new IllegalArgumentException("Unsupported frozen entity vertex attribute");
             }
-            var topology = material.primitiveTopology();
-            if (topology != PrimitiveTopology.QUADS && topology != PrimitiveTopology.TRIANGLES) throw new IllegalArgumentException("Unsupported frozen entity topology");
-            result.add(new Group(material, topology == PrimitiveTopology.QUADS, List.copyOf(entry.getValue())));
+            var topology = material.mode();
+            if (topology != VertexFormat.Mode.QUADS && topology != VertexFormat.Mode.TRIANGLES) throw new IllegalArgumentException("Unsupported frozen entity topology");
+            result.add(new Group(material, topology == VertexFormat.Mode.QUADS, List.copyOf(entry.getValue())));
         }
         groups = List.copyOf(result);
         presentation = new CutRenderReadiness(groups.size() + 1);
@@ -62,7 +62,7 @@ public final class FrozenEntityVisual {
     public void render(LevelRenderEvent event, boolean prismatic, float progress, Vec3 displacement) {
         if (failed()) return;
         var pose = new PoseStack();
-        pose.last().set(event.poseStack().last());
+        PoseTransforms.copy(pose.last(), event.poseStack().last());
         var offset = snapshot.origin().add(displacement).subtract(event.getCameraPosition());
         pose.translate(offset.x, offset.y, offset.z);
         for (int index = 0; index < groups.size(); index++) {

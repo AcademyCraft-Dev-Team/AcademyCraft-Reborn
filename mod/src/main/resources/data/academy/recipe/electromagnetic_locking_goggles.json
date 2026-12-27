@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "C": "academy:imag_phase_circuit",
-    "G": "minecraft:glass",
-    "P": "academy:imag_phase_plate",
-    "R": "minecraft:redstone"
+    "C": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "P": {
+      "item": "academy:imag_phase_plate"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     "PCP",

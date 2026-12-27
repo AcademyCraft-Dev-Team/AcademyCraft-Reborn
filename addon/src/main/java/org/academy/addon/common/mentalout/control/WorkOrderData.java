@@ -1,13 +1,15 @@
 package org.academy.addon.common.mentalout.control;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.BlockWorkRegion;
 import org.academy.api.common.entitycontrol.WorkSettings;
@@ -16,14 +18,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public final class WorkOrderData extends SavedData {
-    public record Entry(String controller, String subject, Identifier source, Identifier dimension,
+    public record Entry(String controller, String subject, ResourceLocation source, ResourceLocation dimension,
                         BlockPos minimum, BlockPos maximum, WorkSettings settings, int priority,
                         boolean paused, List<ItemStack> cargo, String orderId, long revision, boolean returning, boolean faulted) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("controller").forGetter(Entry::controller),
                 Codec.STRING.fieldOf("subject").forGetter(Entry::subject),
-                Identifier.CODEC.fieldOf("source").forGetter(Entry::source),
-                Identifier.CODEC.fieldOf("dimension").forGetter(Entry::dimension),
+                ResourceLocation.CODEC.fieldOf("source").forGetter(Entry::source),
+                ResourceLocation.CODEC.fieldOf("dimension").forGetter(Entry::dimension),
                 BlockPos.CODEC.fieldOf("minimum").forGetter(Entry::minimum),
                 BlockPos.CODEC.fieldOf("maximum").forGetter(Entry::maximum),
                 WorkSettings.CODEC.fieldOf("settings").forGetter(Entry::settings),
@@ -48,7 +50,7 @@ public final class WorkOrderData extends SavedData {
             UUID.fromString(orderId);
             if (revision < 0) throw new IllegalArgumentException("Negative order revision");
         }
-        public Entry(String controller, String subject, Identifier source, Identifier dimension,
+        public Entry(String controller, String subject, ResourceLocation source, ResourceLocation dimension,
                      BlockPos minimum, BlockPos maximum, WorkSettings settings, int priority,
                      boolean paused, List<ItemStack> cargo) {
             this(controller, subject, source, dimension, minimum, maximum, settings, priority, paused, cargo, "", 0, false, false);
@@ -93,13 +95,18 @@ public final class WorkOrderData extends SavedData {
     }));
     public static final SavedDataType<WorkOrderData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("mental_work_orders"), WorkOrderData::new, CODEC);
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
     private final LinkedHashMap<String, Entry> orders = new LinkedHashMap<>();
     private final Map<String, Map<UUID, LinkedHashSet<String>>> byController = new HashMap<>();
     private final Map<String, Set<String>> byOrder = new HashMap<>();
     public WorkOrderData() {}
     private WorkOrderData(List<Entry> entries) { entries.forEach(this::put); }
     public static WorkOrderData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
     public List<Entry> entries() { return List.copyOf(orders.values()); }
     public int size() { return orders.size(); }

@@ -1,13 +1,15 @@
 package org.academy.addon.server.ability;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 
@@ -18,7 +20,7 @@ public final class DarkmatterEntanglementData extends SavedData {
     private static final Codec<Integer> FREQUENCY = Codec.intRange(0, 65_535);
     private static final Codec<Double> AMOUNT = Codec.doubleRange(0, 1_000_000_000);
     private static final Codec<Location> LOCATION = RecordCodecBuilder.create(instance -> instance.group(
-            Identifier.CODEC.fieldOf("dimension").forGetter(Location::dimension),
+            ResourceLocation.CODEC.fieldOf("dimension").forGetter(Location::dimension),
             BlockPos.CODEC.fieldOf("pos").forGetter(Location::pos)
     ).apply(instance, Location::new));
     private static final Codec<Endpoint> ENDPOINT = RecordCodecBuilder.create(instance -> instance.group(
@@ -38,6 +40,11 @@ public final class DarkmatterEntanglementData extends SavedData {
     public static final SavedDataType<DarkmatterEntanglementData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("darkmatter_entanglement"), DarkmatterEntanglementData::new, CODEC);
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
+
     private final Map<UUID, Endpoint> endpoints = new HashMap<>();
     private final Map<UUID, Integer> frequencies = new HashMap<>();
     private boolean settling;
@@ -52,7 +59,7 @@ public final class DarkmatterEntanglementData extends SavedData {
 
     public static DarkmatterEntanglementData get(MinecraftServer server) {
         if (!server.isSameThread()) throw new IllegalStateException("Entanglement requires the server thread");
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     public int frequency(UUID owner) {
@@ -200,7 +207,7 @@ public final class DarkmatterEntanglementData extends SavedData {
     public record Balance(double cp, double mp, double life) {
     }
 
-    public record Location(Identifier dimension, BlockPos pos) {
+    public record Location(ResourceLocation dimension, BlockPos pos) {
         public Location {
             pos = pos.immutable();
         }

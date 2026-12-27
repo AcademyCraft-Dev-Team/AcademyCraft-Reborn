@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructurePose;
@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CapturePlanRegistryTest {
-    private static final Identifier DIMENSION = Identifier.fromNamespaceAndPath("minecraft", "overworld");
-    private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel");
+    private static final ResourceLocation DIMENSION = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
+    private static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "sublevel");
     private static final long NOW = 1_000;
 
     @Test

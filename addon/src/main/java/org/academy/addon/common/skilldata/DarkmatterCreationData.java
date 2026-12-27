@@ -2,7 +2,7 @@ package org.academy.addon.common.skilldata;
 
 import org.academy.api.common.ability.data.SkillData;
 import com.google.gson.annotations.SerializedName;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.jspecify.annotations.Nullable;
@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class DarkmatterCreationData extends SkillData {
-    public static final Identifier ID = AcademyCraft.academy("darkmatter_creation_data");
+    public static final ResourceLocation ID = AcademyCraft.academy("darkmatter_creation_data");
     public static final int BLUEPRINT_SLOTS = 4;
 
     @SerializedName("ownedBeetles")
@@ -30,7 +30,7 @@ public final class DarkmatterCreationData extends SkillData {
     private @Nullable List<SummonRecord> summons = new ArrayList<>();
 
     @Override
-    public Identifier getType() {
+    public ResourceLocation getType() {
         return ID;
     }
 

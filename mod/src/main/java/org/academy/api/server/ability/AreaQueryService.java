@@ -40,7 +40,7 @@ public final class AreaQueryService {
     public record Metrics(int candidates, int effects, int probes, long nanos, long longestCallbackNanos) { }
     public static Metrics metrics(ServerLevel level) { return state(level).metrics; }
     public static long indexNanos(ServerLevel level) { return state(level).indexNanos; }
-    private static State state(ServerLevel level) { return LEVELS.computeIfAbsent(level, _ -> new State()); }
+    private static State state(ServerLevel level) { return LEVELS.computeIfAbsent(level, unused -> new State()); }
 
     public static Session open(ServerLevel level, LivingEntity owner, Point point, Effect effect) {
         var session = new Session(level, owner, point, effect);

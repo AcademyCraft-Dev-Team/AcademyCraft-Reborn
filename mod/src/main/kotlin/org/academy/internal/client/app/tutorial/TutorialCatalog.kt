@@ -235,7 +235,7 @@ object TutorialCatalog {
                     listOf(
                         row(null, VanillaItems.COMPARATOR, null),
                         row(
-                            VanillaItems.LIGHTNING_ROD.weathering().unaffected(),
+                            VanillaItems.LIGHTNING_ROD,
                             VanillaItems.COMPASS,
                             VanillaItems.IRON_INGOT
                         ),
@@ -301,9 +301,9 @@ object TutorialCatalog {
                 rows = {
                     listOf(
                         row(
-                            VanillaItems.STAINED_GLASS_PANE.gray(),
-                            VanillaItems.STAINED_GLASS_PANE.gray(),
-                            VanillaItems.STAINED_GLASS_PANE.gray()
+                            VanillaItems.GRAY_STAINED_GLASS_PANE,
+                            VanillaItems.GRAY_STAINED_GLASS_PANE,
+                            VanillaItems.GRAY_STAINED_GLASS_PANE
                         ),
                         row(
                             AcademyItems.IMAG_PHASE_INGOT.get(),
@@ -408,13 +408,13 @@ object TutorialCatalog {
                     rows = {
                         listOf(
                             row(
-                                VanillaItems.STAINED_GLASS_PANE.blue(),
-                                VanillaItems.STAINED_GLASS_PANE.blue(),
+                                VanillaItems.BLUE_STAINED_GLASS_PANE,
+                                VanillaItems.BLUE_STAINED_GLASS_PANE,
                                 AcademyItems.ABILITY_CONTROL_TABLET.get()
                             ),
                             row(
                                 AcademyItems.WIND_GEN_BASE_SCREEN.get(),
-                                VanillaItems.BED.red(),
+                                VanillaItems.RED_BED,
                                 AcademyItems.IMAG_PHASE_CIRCUIT.get()
                             ),
                             row(
@@ -440,9 +440,9 @@ object TutorialCatalog {
                 rows = {
                     listOf(
                         row(
-                            VanillaItems.STAINED_GLASS_PANE.gray(),
-                            VanillaItems.STAINED_GLASS_PANE.gray(),
-                            VanillaItems.STAINED_GLASS_PANE.gray()
+                            VanillaItems.GRAY_STAINED_GLASS_PANE,
+                            VanillaItems.GRAY_STAINED_GLASS_PANE,
+                            VanillaItems.GRAY_STAINED_GLASS_PANE
                         ),
                         row(
                             AcademyItems.IMAG_PHASE_INGOT.get(),

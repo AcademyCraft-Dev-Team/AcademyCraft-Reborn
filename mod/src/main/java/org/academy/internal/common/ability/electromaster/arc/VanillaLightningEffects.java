@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.electromaster.arc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -20,7 +20,7 @@ public final class VanillaLightningEffects {
         if (level == null || impact == null || !isFinite(impact)
                 || !level.isLoaded(BlockPos.containing(impact))) return;
 
-        var lightning = ignite ? new LightningBolt(EntityTypes.LIGHTNING_BOLT, level) : new ColdBolt(level);
+        var lightning = ignite ? new LightningBolt(EntityType.LIGHTNING_BOLT, level) : new ColdBolt(level);
         lightning.setPos(impact.x, impact.y, impact.z);
         lightning.setCause(cause);
 
@@ -34,7 +34,7 @@ public final class VanillaLightningEffects {
 
     public static final class ColdBolt extends LightningBolt {
         private ColdBolt(ServerLevel level) {
-            super(EntityTypes.LIGHTNING_BOLT, level);
+            super(EntityType.LIGHTNING_BOLT, level);
         }
     }
 

@@ -15,7 +15,7 @@ public final class TemporalBoundaryTransformer {
     private static final String CLIENT = "org/academy/internal/client/time/TemporalClientRuntime";
     private static final Map<String, Set<String>> INPUT_BOUNDARIES = Map.of(
             "net/minecraft/client/KeyboardHandler", Set.of("keyPress"),
-            "net/minecraft/client/MouseHandler", Set.of("onButton", "onScroll", "turnPlayer"),
+            "net/minecraft/client/MouseHandler", Set.of("onPress", "onScroll", "turnPlayer"),
             "org/academy/api/client/input/InputSystem", Set.of("handleKey", "handleMouseButton", "handleMouseScroll")
     );
 

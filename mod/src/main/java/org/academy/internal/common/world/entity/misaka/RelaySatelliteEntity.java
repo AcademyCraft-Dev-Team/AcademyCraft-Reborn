@@ -1,9 +1,12 @@
 package org.academy.internal.common.world.entity.misaka;
 
-import com.geckolib.animatable.GeoEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.util.GeckoLibUtil;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -16,8 +19,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
@@ -42,7 +43,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
             SynchedEntityData.defineId(RelaySatelliteEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> HYPER =
             SynchedEntityData.defineId(RelaySatelliteEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Vector3fc> ORBIT_ANCHOR =
+    private static final EntityDataAccessor<Vector3f> ORBIT_ANCHOR =
             SynchedEntityData.defineId(RelaySatelliteEntity.class, EntityDataSerializers.VECTOR3);
     private static final double ORBIT_SPEED = 0.01;
     private static final double METEOR_AIR_DRAG = 0.995;
@@ -336,7 +337,8 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
         input.getString("satellite_id").ifPresent(id -> {
             try {
                 satelliteId = UUID.fromString(id);
@@ -373,7 +375,8 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
         if (satelliteId != null) {
             output.putString("satellite_id", satelliteId.toString());
         }

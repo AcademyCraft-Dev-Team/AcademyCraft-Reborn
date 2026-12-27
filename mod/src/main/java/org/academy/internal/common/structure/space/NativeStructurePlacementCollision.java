@@ -62,7 +62,7 @@ public final class NativeStructurePlacementCollision {
                     || NativeStructureDimensions.isStorageLevel(host.dimension())
                     || !NativeStructureDimensions.isStorageLevel(storage.dimension())
                     || !NativeStructureDimensions.contains(localPos) || storage.isOutsideBuildHeight(localPos)
-                    || !handle.reference().dimension().equals(host.dimension().identifier())) return null;
+                    || !handle.reference().dimension().equals(host.dimension().location())) return null;
             var runtime = NativeStructureRuntime.backend(host.getServer());
             if (runtime.resolve(handle.reference()).orElse(null) != handle
                     || runtime.storageLevel(handle.reference()).orElse(null) != storage) return null;
@@ -148,10 +148,10 @@ public final class NativeStructurePlacementCollision {
         var level = getter.level;
 
         int minX = floor(queryBounds.minX) - 1;
-        int minY = Math.max(level.getMinY(), floor(queryBounds.minY) - 1);
+        int minY = Math.max(level.getMinBuildHeight(), floor(queryBounds.minY) - 1);
         int minZ = floor(queryBounds.minZ) - 1;
         int maxX = floor(queryBounds.maxX) + 1;
-        int maxY = Math.min(level.getMaxY(), floor(queryBounds.maxY) + 1);
+        int maxY = Math.min((level.getMaxBuildHeight() - 1), floor(queryBounds.maxY) + 1);
         int maxZ = floor(queryBounds.maxZ) + 1;
         if (getter.structure) {
             minX = Math.max(NativeStructureDimensions.MIN_COORDINATE, minX);
@@ -243,7 +243,7 @@ public final class NativeStructurePlacementCollision {
     private static void requireWorldBounds(ServerLevel host, AABB bounds) {
         if (bounds.minX < -WORLD_LIMIT || bounds.maxX > WORLD_LIMIT
                 || bounds.minZ < -WORLD_LIMIT || bounds.maxZ > WORLD_LIMIT
-                || bounds.minY < host.getMinY() || bounds.maxY > host.getMaxY() + 1.0
+                || bounds.minY < host.getMinBuildHeight() || bounds.maxY > (host.getMaxBuildHeight() - 1) + 1.0
                 || !host.getWorldBorder().isWithinBounds(bounds)) throw new Denied();
     }
 
@@ -345,7 +345,7 @@ public final class NativeStructurePlacementCollision {
         }
 
         @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
+        @Override public int getMinBuildHeight() { return level.getMinBuildHeight(); }
     }
 
     private static final class Denied extends RuntimeException {

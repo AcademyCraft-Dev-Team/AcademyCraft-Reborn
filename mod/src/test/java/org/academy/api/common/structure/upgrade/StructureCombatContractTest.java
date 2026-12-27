@@ -1,7 +1,7 @@
 package org.academy.api.common.structure.upgrade;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
@@ -115,8 +115,8 @@ class StructureCombatContractTest {
     private static StructureImpactFeed.Contact contact(double timeFraction,
                                                        StructureImpactFeed.TimingPrecision precision) {
         var reference = new StructureRef(UUID.randomUUID(),
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                Identifier.fromNamespaceAndPath("academy", "sublevel"), 0);
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "sublevel"), 0);
         return new StructureImpactFeed.Contact(reference, UUID.randomUUID(), 0, 5, 0,
                 timeFraction, precision, "minecraft:overworld/terrain/0,0,0", Vec3.ZERO,
                 new Vec3(0, 1, 0), 10, 5);

@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -130,9 +131,9 @@ public final class StructureProvenanceLedger {
     }
 
     private static Entry decode(CompoundTag root) {
-        if (root.getInt("version").orElse(-1) != 1) throw new IllegalArgumentException("Unknown provenance ledger version");
-        return new Entry(StructureProvenanceCodec.decodeReference(root.getCompound("reference").orElseThrow()),
-                StructureProvenanceCodec.decode(root.getCompound("metadata").orElseThrow()));
+        if (TagValues.getInt(root, "version").orElse(-1) != 1) throw new IllegalArgumentException("Unknown provenance ledger version");
+        return new Entry(StructureProvenanceCodec.decodeReference(TagValues.getCompound(root, "reference").orElseThrow()),
+                StructureProvenanceCodec.decode(TagValues.getCompound(root, "metadata").orElseThrow()));
     }
 
     private void requireHealthy() throws IOException {

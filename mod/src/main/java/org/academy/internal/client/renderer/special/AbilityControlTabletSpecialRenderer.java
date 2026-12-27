@@ -1,13 +1,14 @@
 package org.academy.internal.client.renderer.special;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,19 +16,17 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.academy.api.client.resources.R;
 import org.academy.internal.common.world.item.Items;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.function.Consumer;
 
 import static org.academy.internal.client.model.AbilityControlTabletModel.MODEL;
 import static org.academy.internal.client.model.AbilityControlTabletModel.SCREEN_MODEL;
 
-public final class AbilityControlTabletSpecialRenderer implements SpecialModelRenderer<AbilityControlTabletRenderState> {
+public final class AbilityControlTabletSpecialRenderer extends BlockEntityWithoutLevelRenderer {
     public static final AbilityControlTabletSpecialRenderer INSTANCE = new AbilityControlTabletSpecialRenderer();
     private static final long OPEN_ANIMATION_MILLIS = 459L;
     private static final Map<LivingEntity, EnumMap<InteractionHand, HandAnimationState>> HAND_ANIMATIONS =
@@ -35,6 +34,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
     private static final ThreadLocal<@Nullable ArrayDeque<Long>> CURRENT_ANIMATION_TIMES = new ThreadLocal<>();
 
     private AbilityControlTabletSpecialRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
     }
 
     public static void tickHeldItems() {
@@ -85,7 +85,6 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
         }
     }
 
-    @Override
     public AbilityControlTabletRenderState extractArgument(ItemStack stack) {
         var animationTimes = CURRENT_ANIMATION_TIMES.get();
         var animationTime = animationTimes != null ? animationTimes.pollFirst() : null;
@@ -96,6 +95,11 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
     }
 
     @Override
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+                             int light, int overlay) {
+        submit(extractArgument(stack), pose, new SubmitNodeCollector(buffers), light, overlay, stack.hasFoil(), 0);
+    }
+
     public void submit(
             @Nullable AbilityControlTabletRenderState renderState,
             PoseStack poseStack,
@@ -113,7 +117,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
                 MODEL,
                 renderState,
                 poseStack,
-                RenderTypes.entityCutout(R.textures.model.ability_control_tablet),
+                RenderType.entityCutoutNoCull(R.textures.model.ability_control_tablet),
                 packedLight,
                 packedOverlay,
                 outlineColor
@@ -122,7 +126,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
                 SCREEN_MODEL,
                 renderState,
                 poseStack,
-                RenderTypes.entityTranslucent(R.textures.model.ability_control_tablet),
+                RenderType.entityTranslucent(R.textures.model.ability_control_tablet),
                 LightCoordsUtil.lightCoordsWithEmission(packedLight, 5),
                 packedOverlay,
                 outlineColor
@@ -130,28 +134,6 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
         poseStack.popPose();
     }
 
-    @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        var poseStack = new PoseStack();
-        poseStack.translate(0.5F, 1.5F, 0.5F);
-        poseStack.scale(1.0F, -1.0F, -1.0F);
-        MODEL.root().getExtentsForGui(poseStack, output);
-    }
-
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<AbilityControlTabletRenderState> {
-        public static final Unbaked INSTANCE = new Unbaked();
-        public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
-
-        @Override
-        public SpecialModelRenderer<AbilityControlTabletRenderState> bake(SpecialModelRenderer.BakingContext context) {
-            return AbilityControlTabletSpecialRenderer.INSTANCE;
-        }
-
-        @Override
-        public MapCodec<Unbaked> type() {
-            return MAP_CODEC;
-        }
-    }
 
     private static HandAnimationState updateHandState(
             LivingEntity entity,
@@ -189,7 +171,7 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
             long now,
             ArrayDeque<Long> animationTimes
     ) {
-        var stack = entity.getItemHeldByArm(arm);
+        var stack = (entity.getMainArm() == arm ? entity.getMainHandItem() : entity.getOffhandItem());
         if (!stack.is(Items.ABILITY_CONTROL_TABLET.get())) return;
         var state = updateHandState(entity, handForArm(entity, arm), stack, now);
         animationTimes.add(animationTime(state, now));

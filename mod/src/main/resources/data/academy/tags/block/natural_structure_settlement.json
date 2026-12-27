@@ -8,7 +8,7 @@
     "#minecraft:terracotta",
     "#minecraft:ice",
     "#minecraft:snow",
-    "#minecraft:mud",
+    "minecraft:mud",
     "#minecraft:nylium",
     "#minecraft:coal_ores",
     "#minecraft:iron_ores",

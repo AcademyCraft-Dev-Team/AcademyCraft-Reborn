@@ -1,7 +1,7 @@
 package org.academy.api.client.render.vfxgraph.sim;
 
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import net.minecraft.resources.Identifier;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
@@ -67,10 +67,10 @@ class InstanceGeometryGraphVfxTest {
         var spec = RenderSpec.fromOutputNode(node);
         assertEquals(RenderSpec.Geometry.INSTANCED_TEX, spec.geometry());
         assertEquals(RenderSpec.Blend.ADDITIVE, spec.blend());
-        assertEquals(PrimitiveTopology.TRIANGLES, spec.topology());
+        assertEquals(Mode.TRIANGLES, spec.topology());
         assertEquals("storm", spec.layer());
-        assertEquals(Identifier.parse("academy:textures/test/ring.png"), spec.texture());
-        assertEquals(Identifier.parse("academy:textures/test/starfield.png"), spec.texture1());
+        assertEquals(ResourceLocation.parse("academy:textures/test/ring.png"), spec.texture());
+        assertEquals(ResourceLocation.parse("academy:textures/test/starfield.png"), spec.texture1());
         assertEquals(R.shaders.core.vfxgraph_instanced_tex, spec.vertexShader());
         assertEquals(R.shaders.core.vfxgraph_instanced_tex, spec.fragmentShader());
     }
@@ -82,7 +82,7 @@ class InstanceGeometryGraphVfxTest {
         var spec = RenderSpec.fromOutputNode(node);
         assertEquals(RenderSpec.Geometry.INSTANCED_TEX, spec.geometry());
         assertEquals(RenderSpec.Blend.TRANSLUCENT, spec.blend());
-        assertEquals(PrimitiveTopology.QUADS, spec.topology());
+        assertEquals(Mode.QUADS, spec.topology());
         assertNull(spec.texture());
         assertNull(spec.texture1());
     }
@@ -132,7 +132,7 @@ class InstanceGeometryGraphVfxTest {
         }
         var frame = new InstanceGeometryFrame(vertices, 20, instances, 2);
         var sampled = new int[1];
-        effect.setInstanceGeometrySource(_ -> {
+        effect.setInstanceGeometrySource(unused -> {
             sampled[0]++;
             return frame;
         });

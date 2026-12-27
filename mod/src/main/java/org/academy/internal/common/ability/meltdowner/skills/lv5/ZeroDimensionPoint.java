@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -81,13 +82,13 @@ public final class ZeroDimensionPoint extends Skill {
         ZeroDimensionTransferClient.init();
         InputSystem.addMaintainedKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
-                        InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SHIFT)),
                 ignored -> ZeroDimensionTransferClient.press(), ignored -> ZeroDimensionTransferClient.release(),
-                () -> Minecraft.getInstance().gui.screen() == null
+                () -> Minecraft.getInstance().screen == null
                         && (ZeroDimensionTransferClient.picking() || AbilitySystemClient.canUseSkill(this)));
         InputSystem.addKeyBinding(Client.SETTINGS, Client.CONFIG.getKeyBinding(Client.SETTINGS,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
-                        InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SHIFT)),
                 ignored -> ZeroDimensionTransferClient.open());
     }
 
@@ -136,7 +137,7 @@ public final class ZeroDimensionPoint extends Skill {
             if (across == null) return false;
             var skill = Skills.ZERO_DIMENSION_POINT.get();
             return skill.executeActive(player, context -> skill.getCpCost(context.level()) * costMultiplier, (context, cost) -> {
-                var level = player.level();
+                var level = player.serverLevel();
                 var origin = player.getEyePosition();
                 boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
                 var range = coordinated ? 128.0 : skill.scaledRange(player, RANGE);
@@ -193,11 +194,11 @@ public final class ZeroDimensionPoint extends Skill {
             if (!event.source().is(DamageTypes.ZERO_DIMENSION_POINT)
                     || !(event.source().getEntity() instanceof ServerPlayer actor)) return;
             var target = event.getEntity();
-            if (target.level() != actor.level() || target.isRemoved()
+            if (target.level() != actor.serverLevel() || target.isRemoved()
                     || !MeltdownerTargeting.canAffectNegatively(actor, target)) return;
             VitalSuppressionService.suppressDamageIntent(event,
                     AcademyCraft.academy("zero_dimension_point/" + actor.getUUID()),
-                    SUPPRESSION_TICKS, actor, () -> actor.isAlive() && target.level() == actor.level()
+                    SUPPRESSION_TICKS, actor, () -> actor.isAlive() && target.level() == actor.serverLevel()
                             && MeltdownerTargeting.canAffectNegatively(actor, target));
         }
     }

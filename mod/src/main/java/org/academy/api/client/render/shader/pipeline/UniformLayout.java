@@ -21,6 +21,14 @@ public record UniformLayout(List<Entry> entries, List<SamplerBinding> samplers, 
     }
 
     public UniformLayout(List<GraphParameter> parameters, List<SamplerBinding> samplers) {
+        this(layout(parameters, samplers));
+    }
+
+    private UniformLayout(UniformLayout layout) {
+        this(layout.entries, layout.samplers, layout.totalSize);
+    }
+
+    private static UniformLayout layout(List<GraphParameter> parameters, List<SamplerBinding> samplers) {
         var list = new ArrayList<Entry>();
         list.add(new Entry(GlslGenerator.TIME_MEMBER, ValueType.FLOAT, 0, 4));
         var offset = 4;
@@ -34,7 +42,7 @@ public record UniformLayout(List<Entry> entries, List<SamplerBinding> samplers, 
             list.add(new Entry(GlslNames.uniformName(p.id()), p.type(), offset, size));
             offset += size;
         }
-        this(List.copyOf(list), List.copyOf(samplers), alignUp(offset, 16));
+        return new UniformLayout(List.copyOf(list), List.copyOf(samplers), alignUp(offset, 16));
     }
 
     private static List<SamplerBinding> deriveSamplerBindings(List<GraphParameter> parameters) {

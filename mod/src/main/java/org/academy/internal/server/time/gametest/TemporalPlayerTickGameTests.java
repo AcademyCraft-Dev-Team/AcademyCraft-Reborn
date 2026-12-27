@@ -1,78 +1,55 @@
 package org.academy.internal.server.time.gametest;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stats;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.ReactionSlowdown;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Locale;
+import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalPlayerTickGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE = AcademyCraft.academy(
-            "temporal_player_tick_function"
-    );
 
     private TemporalPlayerTickGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> TemporalPlayerTickTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalPlayerTickGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/player_tick_scaling"),
-                new TestEnvironmentDefinition.AllOf(List.of())
-        );
+                AcademyCraft.academy("time/player_tick_scaling"));
         var data = GameTestData.of(
                 environment,
-                Identifier.withDefaultNamespace("empty"),
+                ResourceLocation.withDefaultNamespace("empty"),
                 620,
                 0,
                 true,
@@ -115,8 +92,7 @@ public final class TemporalPlayerTickGameTests {
                 return true;
             }
         };
-        var channel = new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        var channel = GameTestData.connect(connection);
         var server = helper.getLevel().getServer();
         server.getConnection().getConnections().add(connection);
         try {
@@ -125,7 +101,7 @@ public final class TemporalPlayerTickGameTests {
             server.getConnection().getConnections().remove(connection);
             throw throwable;
         }
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         var position = helper.absoluteVec(new Vec3(2.5D, 2.0D, 2.5D));
         player.connection.teleport(position.x, position.y, position.z, 0.0F, 0.0F);
@@ -136,15 +112,13 @@ public final class TemporalPlayerTickGameTests {
             ReferenceCountUtil.release(outbound);
         }
         helper.assertTrue(teleport != null, "Test player did not receive a teleport packet");
-        player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
-                teleport.id(), position.x, position.y, position.z, 0.0F, 0.0F
-        ));
+        player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleport.getId()));
         player.setNoGravity(true);
         return player;
     }
 
     static void removePlayer(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         server.getConnection().getConnections().remove(player.connection.getConnection());
         var players = server.getPlayerList();
         if (players.getPlayer(player.getUUID()) == player) players.remove(player);
@@ -237,9 +211,9 @@ public final class TemporalPlayerTickGameTests {
             var dirt = new ItemStack(Items.DIRT);
             controlled.getInventory().setItem(0, stick);
             controlled.getInventory().setItem(1, dirt);
-            controlled.getCooldowns().addCooldown(stick, 300);
+            controlled.getCooldowns().addCooldown(stick.getItem(), 300);
             AbilityCategories.ELECTROMASTER.get().addCharge(controlled, 5);
-            helper.assertTrue(controlled.getCooldowns().isOnCooldown(dirt),
+            helper.assertTrue(controlled.getCooldowns().isOnCooldown(dirt.getItem()),
                     "Paralysis must cool down carried items");
             var randomDuration = AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(controlled);
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(controlled) > 0,
@@ -252,20 +226,20 @@ public final class TemporalPlayerTickGameTests {
             helper.runAfterDelay(10L, () -> guarded(() -> {
                 helper.assertTrue(!AbilityCategories.ELECTROMASTER.get().isParalyzed(controlled),
                         "Paralysis must end after ten physical ticks even at two-thirds speed");
-                helper.assertTrue(controlled.getCooldowns().isOnCooldown(dirt) == (randomDuration > 10),
+                helper.assertTrue(controlled.getCooldowns().isOnCooldown(dirt.getItem()) == (randomDuration > 10),
                         "Extra cooldown must follow its own duration after base paralysis ends");
-                helper.assertTrue(controlled.getCooldowns().isOnCooldown(stick),
+                helper.assertTrue(controlled.getCooldowns().isOnCooldown(stick.getItem()),
                         "Ending paralysis must preserve a longer pre-existing cooldown");
             }));
             helper.runAfterDelay(randomDuration + 1L, () -> guarded(() -> {
                 helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(controlled) == 0,
                         "Player action freeze must expire on physical time");
-                helper.assertTrue(!controlled.getCooldowns().isOnCooldown(dirt),
+                helper.assertTrue(!controlled.getCooldowns().isOnCooldown(dirt.getItem()),
                         "Extra cooldown must expire on physical time despite player slowdown");
-                helper.assertTrue(controlled.getCooldowns().isOnCooldown(stick),
+                helper.assertTrue(controlled.getCooldowns().isOnCooldown(stick.getItem()),
                         "Extra cooldown expiry must preserve a longer existing cooldown");
             }));
-            var monster = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 5);
+            var monster = helper.spawn(EntityType.ZOMBIE, 3, 2, 5);
             monster.setNoAi(true);
             monster.setItemSlot(EquipmentSlot.HEAD,
                     new ItemStack(Items.DIAMOND_HELMET));
@@ -307,7 +281,7 @@ public final class TemporalPlayerTickGameTests {
             helper.assertTrue(controlled.connection.isAcceptingMessages(),
                     "Reaction slowdown stopped network transport");
             var remaining = controlled.getCooldowns().getCooldownPercent(
-                    new ItemStack(Items.STICK), 0);
+                    Items.STICK, 0);
             helper.assertTrue(Math.abs(remaining - 1.0f / 3.0f) < 0.001f,
                     "Item cooldown did not follow the player's logical clock");
             reactionA.close();
@@ -411,14 +385,10 @@ public final class TemporalPlayerTickGameTests {
     }
 
     private static final class TemporalPlayerTickTestInstance
-            extends GameTestInstance {
-        private static final MapCodec<TemporalPlayerTickTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        TestData.CODEC.forGetter(TemporalPlayerTickTestInstance::info)
-                ).apply(instance, TemporalPlayerTickTestInstance::new));
+            extends GameTestData.Instance {
 
         private TemporalPlayerTickTestInstance(
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
         }
@@ -428,15 +398,5 @@ public final class TemporalPlayerTickGameTests {
             runPlayerTickTest(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporal player tick scaling"
-                    .toLowerCase(Locale.ROOT));
-        }
     }
 }

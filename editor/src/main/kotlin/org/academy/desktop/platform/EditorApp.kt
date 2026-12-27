@@ -44,7 +44,6 @@ interface EditorApp {
      * Global key hook invoked before the key event reaches the widget tree.
      * Return true to consume (handled as a shortcut, e.g. Ctrl+Z).
      *
-     * [key]/[action]/[modifiers] use the raw SDL3 key codes and modifier bits.
      */
     fun onKey(key: Int, action: Int, modifiers: Int): Boolean = false
 

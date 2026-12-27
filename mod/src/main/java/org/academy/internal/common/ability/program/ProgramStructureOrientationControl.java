@@ -115,7 +115,7 @@ public final class ProgramStructureOrientationControl {
             StructureOperation.Result<StructureOrientation.Snapshot>> action) {
         var rejection = validate(control);
         if (rejection != null) return Operation.rejected(rejection);
-        var context = StructureOrientations.context(player.level(), control.reference(), player).orElse(null);
+        var context = StructureOrientations.context(player.serverLevel(), control.reference(), player).orElse(null);
         if (context == null) return Operation.unavailable("orientation_context_unavailable");
         if (!context.runtimeId().equals(control.structureRuntimeId())) return Operation.rejected("structure_epoch_changed");
         if (pending.size() >= MAX_PENDING && pending.values().stream().noneMatch(value -> value.control().equals(control))) {
@@ -146,12 +146,12 @@ public final class ProgramStructureOrientationControl {
         if (!player.isAlive() || player.isRemoved() || player.hasDisconnected() || player.isSpectator()) {
             return "orientation_actor_unavailable";
         }
-        if (!player.level().dimension().identifier().equals(control.reference().dimension())) return "structure_wrong_dimension";
-        if (StructureDirectControl.validate(player.level(), control.reference(), player, control.controlId())
+        if (!player.serverLevel().dimension().location().equals(control.reference().dimension())) return "structure_wrong_dimension";
+        if (StructureDirectControl.validate(player.serverLevel(), control.reference(), player, control.controlId())
                 != StructureDirectControl.Status.ACTIVE) return "structure_control_expired";
-        var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
+        var motion = StructureDynamics.motion(player.serverLevel(), control.reference()).orElse(null);
         if (motion == null) return "structure_motion_unavailable";
-        if (!reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
+        if (!reach.permitsPoint(player.serverLevel(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
             return "structure_out_of_range";
         }
         return null;

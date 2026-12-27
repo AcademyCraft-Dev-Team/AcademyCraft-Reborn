@@ -1,14 +1,15 @@
 package org.academy.internal.client.model;
 
-import net.minecraft.client.animation.KeyframeAnimation;
-import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.RenderType;
+import org.academy.api.client.render.state.KeyframeAnimation;
+import org.academy.api.client.render.state.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import org.academy.internal.client.definitions.AbilityControlTabletAnimation;
 import org.academy.internal.client.renderer.special.AbilityControlTabletRenderState;
 
@@ -22,8 +23,8 @@ public final class AbilityControlTabletModel extends Model<AbilityControlTabletR
     private final KeyframeAnimation open;
 
     private AbilityControlTabletModel(ModelPart root) {
-        super(root, RenderTypes::entityCutout);
-        open = AbilityControlTabletAnimation.OPEN.bake(root);
+        super(root, RenderType::entityCutoutNoCull);
+        open = bake(AbilityControlTabletAnimation.OPEN);
     }
 
     public static LayerDefinition createBodyLayer() {

@@ -68,7 +68,7 @@ public final class AirMobility {
         entity.setDeltaMovement(supportedVelocity(entity.getDeltaMovement(), state.mode(), state.targetY() - entity.getY()));
         entity.resetFallDistance();
         // Player movement is predicted locally; do not overwrite their horizontal input every tick.
-        if (!(entity instanceof Player)) entity.syncVelocity = true;
+        if (!(entity instanceof Player)) entity.hurtMarked = true;
     }
 
     private record State(int mode, double targetY) {

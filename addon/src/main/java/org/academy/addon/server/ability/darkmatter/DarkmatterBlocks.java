@@ -2,10 +2,9 @@ package org.academy.addon.server.ability.darkmatter;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -67,7 +66,7 @@ public final class DarkmatterBlocks {
 
     public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target, boolean precision,
             @Nullable Projection projection) {
-        var level = projection == null ? caster.level() : projection.level();
+        var level = projection == null ? caster.serverLevel() : projection.level();
         var center = Vec3.atCenterOf(origin);
         var displacement = target.getBoundingBox().getCenter().subtract(center);
         var skill = AddonSkills.DARKMATTER_SHAPING.get();
@@ -99,7 +98,7 @@ public final class DarkmatterBlocks {
 
     private static void setThrustVelocity(ServerPlayer caster, Entity target, Vec3 velocity) {
         COMBAT.runWithMotionSource(caster, () -> target.setDeltaMovement(velocity));
-        target.syncVelocity = true;
+        target.hurtMarked = true;
     }
 
     public enum LiquidPlacement {
@@ -108,7 +107,7 @@ public final class DarkmatterBlocks {
 
     public static LiquidPlacement placeLiquid(ServerPlayer owner, BlockPos pos, DarkmatterLiquid liquid,
                                                BooleanSupplier settle) {
-        return placeLiquid(owner.level(), owner, pos, liquid, settle);
+        return placeLiquid(owner.serverLevel(), owner, pos, liquid, settle);
     }
 
     public static LiquidPlacement placeLiquid(ServerLevel level, ServerPlayer owner, BlockPos pos,
@@ -123,14 +122,14 @@ public final class DarkmatterBlocks {
         }
         var previous = level.getBlockState(pos);
         if (!previous.isAir()) return LiquidPlacement.OCCUPIED;
-        if (liquid == DarkmatterLiquid.WATER && level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos)) {
+        if (liquid == DarkmatterLiquid.WATER && level.dimensionType().ultraWarm()) {
             return LiquidPlacement.EVAPORATES;
         }
 
         var fluid = liquid.fluid();
         var source = fluid.getSource(false).createLegacyBlock();
         var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
-        int flags = Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
+        int flags = Block.UPDATE_KNOWN_SHAPE;
         if (!level.setBlock(pos, source, flags)) return LiquidPlacement.UNAVAILABLE;
         boolean paid = false;
         try {
@@ -151,7 +150,7 @@ public final class DarkmatterBlocks {
     }
 
     public static boolean canPlace(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
-        return canPlace(owner.level(), owner, pos, profile);
+        return canPlace(owner.serverLevel(), owner, pos, profile);
     }
 
     private static boolean canPlace(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
@@ -169,7 +168,7 @@ public final class DarkmatterBlocks {
 
     public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
                                 BooleanSupplier settle) {
-        return place(owner.level(), owner, pos, profile, settle);
+        return place(owner.serverLevel(), owner, pos, profile, settle);
     }
 
     public static boolean place(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
@@ -221,9 +220,9 @@ public final class DarkmatterBlocks {
                             DarkmatterBlockBehavior.Trigger trigger, @Nullable Entity actor, @Nullable Entity hit) {
         if (owner == null || !behavior.listensTo(trigger) || !level.hasChunkAt(pos)) return;
         var caster = level.getServer().getPlayerList().getPlayer(owner);
-        if (caster == null || caster.level() != level || !caster.isAlive() || caster.isSpectator()
+        if (caster == null || caster.serverLevel() != level || !caster.isAlive() || caster.isSpectator()
                 || !level.mayInteract(caster, pos) || !caster.mayInteract(level, pos)) return;
-        var snapshot = new Event(level.dimension().identifier(), pos.immutable(), behavior.range(), trigger,
+        var snapshot = new Event(level.dimension().location(), pos.immutable(), behavior.range(), trigger,
                 actor == null ? null : actor.getUUID(), hit == null ? null : hit.getUUID(), endpoint);
         behavior.packageName().ifPresent(name -> PROGRAM_RUNTIME.executeBlockEvent(caster, AcademyCraft.academy("darkmatter"), name, snapshot));
         if (behavior.effect() != DarkmatterBlockBehavior.Effect.NONE && caster.mayBuild()
@@ -285,11 +284,11 @@ public final class DarkmatterBlocks {
                         && resources.consume(caster, (float) missing.mp(), skill, skill.getIterationTicks(caster)));
     }
 
-    public record Event(Identifier dimension, BlockPos position, int range,
+    public record Event(ResourceLocation dimension, BlockPos position, int range,
                         DarkmatterBlockBehavior.Trigger trigger, @Nullable UUID actor, @Nullable UUID hit,
                         @Nullable UUID endpoint) implements ProgramBlockEvent {
         public boolean contains(Entity entity) {
-            return entity.level().dimension().identifier().equals(dimension)
+            return entity.level().dimension().location().equals(dimension)
                     && position.closerToCenterThan(entity.position(), range + 1.0e-6);
         }
     }

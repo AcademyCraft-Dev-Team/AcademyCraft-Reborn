@@ -253,11 +253,11 @@ class FavorServiceTest {
     void proximityDoesNotBridgeAcrossDimensions() {
         var overworld = ResourceKey.create(
                 net.minecraft.core.registries.Registries.DIMENSION,
-                net.minecraft.resources.Identifier.withDefaultNamespace("overworld")
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld")
         );
         var nether = ResourceKey.create(
                 net.minecraft.core.registries.Registries.DIMENSION,
-                net.minecraft.resources.Identifier.withDefaultNamespace("the_nether")
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("the_nether")
         );
         var a = awakenedRecord(100_001);
         var b = awakenedRecord(100_002);

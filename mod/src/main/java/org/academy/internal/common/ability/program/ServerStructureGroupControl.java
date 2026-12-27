@@ -97,13 +97,13 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
         if (targets.isEmpty()) return Operation.completed("group_empty");
         int actorMembers = 0, serverMembers = 0;
         for (var active : ACTIVE) {
-            if (active.host.getServer() != player.level().getServer()) continue;
+            if (active.host.getServer() != player.serverLevel().getServer()) continue;
             serverMembers += active.group.members().size();
             if (active.player.getUUID().equals(player.getUUID())) actorMembers += active.group.members().size();
         }
         if (actorMembers + targets.size() > ProgramStructureGroupControl.MAX_MEMBERS) return Operation.rejected("actor_group_budget");
         if (serverMembers + targets.size() > MAX_SERVER_MEMBERS) return Operation.rejected("server_group_budget");
-        host = player.level();
+        host = player.serverLevel();
         deadline = host.getGameTime() + timeoutTicks + 2L;
         var backend = new Backend(host, command, movement);
         group = new ProgramStructureGroupControl(targets, backend);
@@ -157,7 +157,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
         finally { ACTIVE.remove(this); group = null; lastResult = null; }
     }
     private void requireThread() {
-        if (!player.level().getServer().isSameThread()) throw new IllegalStateException("Structure groups are server-thread confined");
+        if (!player.serverLevel().getServer().isSameThread()) throw new IllegalStateException("Structure groups are server-thread confined");
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -175,19 +175,19 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     }
 
     public static @Nullable String magneticRejection(ServerPlayer player, ProgramStructureReference target) {
-        if (MagneticImbuement.active(player.level(), target.reference())) {
+        if (MagneticImbuement.active(player.serverLevel(), target.reference())) {
             return null;
         }
-        var summary = StructureSpaces.resolve(player.level().getServer(), target.reference()).filter(target::matches)
+        var summary = StructureSpaces.resolve(player.serverLevel().getServer(), target.reference()).filter(target::matches)
                 .flatMap(handle -> handle.world().summarize(4_096));
         return summary.isEmpty() ? "magnetic_content_unavailable"
                 : summary.get().matches(MagneticTargets::isMagnetic, false)
                 ? null : "no_magnetic_participation";
     }
     public static @Nullable String jetRejection(ServerPlayer player, ProgramStructureReference target) {
-        return SubLevelProgramControl.ownedMountedNozzles(player.level(), player, target.reference()).stream()
+        return SubLevelProgramControl.ownedMountedNozzles(player.serverLevel(), player, target.reference()).stream()
                 .anyMatch(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(target.reference())
-                        && HighSpeedJetStructureService.resolvesSupportCell(player.level(), target.reference(), mount.offset())).isPresent())
+                        && HighSpeedJetStructureService.resolvesSupportCell(player.serverLevel(), target.reference(), mount.offset())).isPresent())
                 ? null : "support_unresolved";
     }
 
@@ -204,13 +204,13 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
             this.level = level; this.command = command; this.movement = movement;
         }
         @Override public @Nullable String rejection(ProgramStructureGroupControl.Member member, boolean acquired) {
-            if (player.level() != level || player.hasDisconnected() || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
+            if (player.serverLevel() != level || player.hasDisconnected() || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
                 return "group_actor_unavailable";
             }
             try { requireReady.run(); } catch (RuntimeException unavailable) { return "group_skill_unavailable"; }
             var target = member.target();
             var handle = StructureSpaces.resolve(level.getServer(), target.reference()).orElse(null);
-            if (!target.reference().dimension().equals(level.dimension().identifier()) || !target.matches(handle)
+            if (!target.reference().dimension().equals(level.dimension().location()) || !target.matches(handle)
                     || handle.lifecycle() != StructureLifecycle.ACTIVE) return "structure_unavailable";
             var motion = StructureDynamics.motion(level, target.reference()).orElse(null);
             if (motion == null || !reach.permitsPoint(level, motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {

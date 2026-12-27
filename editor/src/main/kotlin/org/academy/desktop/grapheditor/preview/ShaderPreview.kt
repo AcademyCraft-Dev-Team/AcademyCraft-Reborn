@@ -1,14 +1,14 @@
 package org.academy.desktop.grapheditor.preview
 
-import com.mojang.blaze3d.buffers.Std140Builder
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
 import com.mojang.blaze3d.pipeline.RenderTarget
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
-import com.mojang.renderpearl.api.textures.*
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.GpuBuffer
+import org.academy.api.client.render.gpu.CompiledRenderPipeline
+import com.mojang.blaze3d.vertex.VertexFormat.Mode as PrimitiveTopology
+import org.academy.api.client.render.gpu.*
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.graph.compile.DefaultGraphCompiler
 import org.academy.api.client.render.graph.registry.NodeRegistry
@@ -33,7 +33,7 @@ class ShaderPreview(
     private val modelRef: org.academy.desktop.grapheditor.canvas.GraphEditorModelRef,
     private val registry: NodeRegistry,
     private val glslRegistry: GlslNodeRegistry,
-    private val loadTexture: (Identifier) -> GpuTextureView,
+    private val loadTexture: (ResourceLocation) -> GpuTextureView,
 ) {
     private val model: GraphEditorModel get() = modelRef.model
     private val pipeline = ShaderGraphPipeline(glslRegistry)
@@ -82,7 +82,7 @@ class ShaderPreview(
             }
             val compiledGraph = DefaultGraphCompiler(registry).compile(graph)
             val result = pipeline.compile(graph, compiledGraph)
-            val device = RenderSystem.getDevice()
+            val device = Graphics.getDevice()
             compiledPipeline = pipeline.precompile(device, result)
 
             fragmentSource = GlslGenerator(glslRegistry).generate(graph, compiledGraph).fragmentSource()
@@ -107,12 +107,12 @@ class ShaderPreview(
         val compiledPipeline = compiledPipeline ?: return
         val mat = material ?: return
         val buffer = uniformBuffer ?: return
-        val color = target.getColorTextureView() ?: return
+        val color = Graphics.colorView(target)
 
         val time = (System.nanoTime() - startNanos) / 1e9f
         writeUniforms(mat, buffer, result, time)
 
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         val encoder = device.createCommandEncoder()
         try {
             val renderPass = encoder.createRenderPass({ "Shader Preview" }, color, Optional.of(Vector4f(0f)))
@@ -123,7 +123,7 @@ class ShaderPreview(
                     it.setUniform(name, binding.first, binding.second)
                 }
                 it.setVertexBuffer(0, Render.Buffers.getInstance().fsQuadVBNDC.slice())
-                val seq = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS)
+                val seq = Graphics.getSequentialBuffer(PrimitiveTopology.QUADS)
                 it.setIndexBuffer(seq.getBuffer(6), seq.type())
                 it.drawIndexed(6, 1, 0, 0, 0)
             }
@@ -136,7 +136,7 @@ class ShaderPreview(
     private fun rebuildTextureBindings(result: ShaderGraphResult) {
         textureBindings.clear()
         if (result.layout().samplers().isEmpty()) return
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         previewSampler = previewSampler ?: device.createSampler(
             AddressMode.REPEAT, AddressMode.REPEAT,
             FilterMode.LINEAR, FilterMode.LINEAR,
@@ -146,7 +146,7 @@ class ShaderPreview(
         for (binding in result.layout().samplers()) {
             val view = try {
                 if (binding.identifier().isBlank()) null
-                else loadTexture(Identifier.parse(binding.identifier()))
+                else loadTexture(ResourceLocation.parse(binding.identifier()))
             } catch (_: Exception) {
                 null
             }
@@ -157,7 +157,7 @@ class ShaderPreview(
     /** 1x1 品红兜底纹理（标识未指定或加载失败时可见）。 */
     private fun ensureFallbackTexture(): GpuTextureView {
         fallbackTexture?.let { return it }
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         val texture = device.createTexture(
             { "Graph Texture Fallback" },
             GpuTexture.USAGE_TEXTURE_BINDING or GpuTexture.USAGE_COPY_DST,
@@ -177,7 +177,7 @@ class ShaderPreview(
             MemoryStack.stackPush().use { stack ->
                 val builder = Std140Builder.onStack(stack, result.layout().totalSize())
                 mat.write(builder, time)
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), builder.get())
+                Graphics.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), builder.get())
             }
         } catch (_: Exception) {
             // 忽略逐帧写入错误

@@ -2,7 +2,6 @@ package org.academy.mixin.client;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -111,7 +110,7 @@ public abstract class MixinClientLivingEntity {
     }
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionKill(ServerLevel level, CallbackInfo ci) {
+    private void academy$protectVectorReflectionKill(CallbackInfo ci) {
         if ((Object) this instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
@@ -133,9 +132,6 @@ public abstract class MixinClientLivingEntity {
             double power,
             double x,
             double z,
-            DamageSource source,
-            float damage,
-            boolean comesFromEffect,
             CallbackInfo ci
     ) {
         if ((Object) this instanceof LocalPlayer player

@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.item;
 
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -15,7 +16,6 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -26,7 +26,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Reusable launcher and recall controller for up to three magnetic hooks.
@@ -42,11 +41,11 @@ public final class MagneticHookItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             performAction(serverPlayer, player.getItemInHand(hand), player.isShiftKeyDown());
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
     @Override
@@ -78,7 +77,7 @@ public final class MagneticHookItem extends Item {
     }
 
     public static void performAction(ServerPlayer player, ItemStack stack, boolean recall) {
-        if (player.getCooldowns().isOnCooldown(stack)) return;
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) return;
         if (recall) {
             recallLookedAt(player);
             addCooldown(player, stack);
@@ -91,13 +90,13 @@ public final class MagneticHookItem extends Item {
      * Launches a new hook, retracting the oldest owned hook when the three-hook limit is reached.
      */
     public static void fire(ServerPlayer player, ItemStack stack) {
-        if (player.getCooldowns().isOnCooldown(stack)) return;
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) return;
         var hooks = findOwnedHooks(player);
         while (hooks.size() >= MAX_ACTIVE_HOOKS) {
             hooks.removeFirst().discard();
         }
 
-        var level = player.level();
+        var level = player.serverLevel();
         var hook = new MagneticHook(level, player, level.getGameTime());
         hook.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, LAUNCH_SPEED, 0.0f);
         level.addFreshEntity(hook);
@@ -116,7 +115,7 @@ public final class MagneticHookItem extends Item {
         var look = player.getLookAngle();
         if (look.lengthSqr() <= 1.0e-8) return false;
         var end = eye.add(look.normalize().scale(RECALL_RANGE));
-        var level = player.level();
+        var level = player.serverLevel();
         var blockHit = level.clip(new ClipContext(
                 eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         var blockDistance = blockHit.getType() == HitResult.Type.MISS
@@ -159,14 +158,14 @@ public final class MagneticHookItem extends Item {
     private static boolean recall(ServerPlayer player, @Nullable MagneticHook hook) {
         if (hook == null || hook.isRemoved()) return false;
         hook.discard();
-        player.level().playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE,
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE,
                 SoundSource.PLAYERS, 0.55f, 1.35f);
         return true;
     }
 
     private static List<MagneticHook> findOwnedHooks(ServerPlayer player) {
         var hooks = new ArrayList<MagneticHook>();
-        for (var level : player.level().getServer().getAllLevels()) {
+        for (var level : player.serverLevel().getServer().getAllLevels()) {
             for (var entity : level.getAllEntities()) {
                 if (entity instanceof MagneticHook hook && hook.isOwnedBy(player) && !hook.isRemoved()) {
                     hooks.add(hook);
@@ -179,21 +178,20 @@ public final class MagneticHookItem extends Item {
     }
 
     private static void addCooldown(Player player, ItemStack stack) {
-        player.getCooldowns().addCooldown(stack, USE_COOLDOWN_TICKS);
+        player.getCooldowns().addCooldown(stack.getItem(), USE_COOLDOWN_TICKS);
     }
 
     // No replacement exists in this snapshot; ItemStack still routes tooltips through this method.
     @SuppressWarnings("deprecation")
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("item.academy.magnetic_hook.tooltip.1")
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("item.academy.magnetic_hook.tooltip.1")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("item.academy.magnetic_hook.tooltip.2")
+        tooltip.add(Component.translatable("item.academy.magnetic_hook.tooltip.2")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("item.academy.magnetic_hook.tooltip.3")
+        tooltip.add(Component.translatable("item.academy.magnetic_hook.tooltip.3")
                 .withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.accept(Component.translatable("item.academy.magnetic_hook.tooltip.4")
+        tooltip.add(Component.translatable("item.academy.magnetic_hook.tooltip.4")
                 .withStyle(ChatFormatting.DARK_AQUA));
     }
 }

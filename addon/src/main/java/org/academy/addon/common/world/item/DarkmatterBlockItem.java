@@ -19,7 +19,7 @@ import org.academy.addon.server.ability.darkmatter.RealShaping;
 
 public final class DarkmatterBlockItem extends BlockItem implements DarkmatterShapedItem {
     public DarkmatterBlockItem(DarkmatterConfigurableBlock block, Properties properties) {
-        super(block, DarkmatterNativeItemSupport.enchantableProperties(properties)
+        super(block, properties
                 .component(AddonItemDataComponents.DARKMATTER_SHAPING_PROFILE.get(),
                         DarkmatterShapingProfile.DEFAULT)
                 .component(AddonItemDataComponents.DARKMATTER_BLOCK_PROFILE.get(),
@@ -39,6 +39,16 @@ public final class DarkmatterBlockItem extends BlockItem implements DarkmatterSh
             return InteractionResult.FAIL;
         stack.consume(1, player);
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public int getEnchantmentValue() {
+        return DarkmatterNativeItemSupport.ENCHANTABILITY;
     }
 
     @Override

@@ -12,7 +12,7 @@ import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramCompileContext;
 import org.academy.api.common.ability.program.ProgramDirection;
@@ -37,8 +37,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CommonProgramNodesTest {
-    private static final Identifier CATEGORY = PrecisionProgramNodeCatalog.CONTROL;
-    private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation CATEGORY = PrecisionProgramNodeCatalog.CONTROL;
+    private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
 
     @Test
     void everyCommonNodeHasAnExecutorAndEveryTargetDomainHasCollectionAlgebra() {
@@ -291,7 +291,7 @@ class CommonProgramNodesTest {
         }
     }
 
-    private static ProgramGraph arithmeticGraph(String kind, String operator, String left, String right, Identifier output) {
+    private static ProgramGraph arithmeticGraph(String kind, String operator, String left, String right, ResourceLocation output) {
         var nodes = new java.util.ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, kind, left),
                 numericArithmeticNode(4, kind, operator), variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "result", output)));
         var edges = new java.util.ArrayList<>(List.of(edge(1, "flow", 5, "flow"), edge(4, "result", 5, "value")));
@@ -319,7 +319,7 @@ class CommonProgramNodesTest {
                 .variables().get("result").value());
     }
 
-    private static ProgramGraph conversionGraph(String from, String to, String value, Identifier output) {
+    private static ProgramGraph conversionGraph(String from, String to, String value, ResourceLocation output) {
         var config = new JsonObject();
         config.addProperty("source_type", from);
         config.addProperty("target_type", to);
@@ -797,12 +797,12 @@ class CommonProgramNodesTest {
         assertEquals(32768, ((List<?>) run(volumeGraph(OVERWORLD, 31), null).variables().get("volume").value()).size());
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 4,
                 ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "second", ""),
-                execute(volumeGraph(Identifier.withDefaultNamespace("the_nether"), 31), null).result());
+                execute(volumeGraph(ResourceLocation.withDefaultNamespace("the_nether"), 31), null).result());
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 4,
                 ProgramVmDiagnostic.VOLUME_TOO_LARGE, null, ""), execute(volumeGraph(OVERWORLD, 32), null).result());
     }
 
-    private static ProgramGraph volumeGraph(Identifier dimension, int maxX) {
+    private static ProgramGraph volumeGraph(ResourceLocation dimension, int maxX) {
         return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
                 blockPositionNode(2, OVERWORLD, 0, 0, 0), blockPositionNode(3, dimension, maxX, 31, 31),
                 node(4, CommonProgramNodeIds.BLOCK_VOLUME),
@@ -813,7 +813,7 @@ class CommonProgramNodesTest {
 
     @Test
     void distanceSortValidatesSingletonAndMixedPositionListsAtTheProducer() {
-        var foreign = Identifier.withDefaultNamespace("the_nether");
+        var foreign = ResourceLocation.withDefaultNamespace("the_nether");
         for (boolean multiple : List.of(false, true)) {
             assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 8,
                             ProgramVmDiagnostic.DISTANCE_SORT_CROSS_DIMENSION, "values", ""),
@@ -825,7 +825,7 @@ class CommonProgramNodesTest {
         }
     }
 
-    private static ProgramGraph distanceSortGraph(Identifier dimension, boolean multiple) {
+    private static ProgramGraph distanceSortGraph(ResourceLocation dimension, boolean multiple) {
         var domain = CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
         var nodes = new java.util.ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
                 worldPositionNode(2, dimension, 8, 64, 0), node(3, domain.id("singleton")),
@@ -1522,7 +1522,7 @@ class CommonProgramNodesTest {
         return new Run(session, result);
     }
 
-    private static ProgramGraph.Node node(int id, Identifier type) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 
@@ -1581,9 +1581,9 @@ class CommonProgramNodesTest {
 
     private static ProgramGraph.Node variableNode(
             int id,
-            Identifier nodeType,
+            ResourceLocation nodeType,
             String name,
-            Identifier valueType
+            ResourceLocation valueType
     ) {
         var configuration = new JsonObject();
         configuration.addProperty("name", name);
@@ -1593,7 +1593,7 @@ class CommonProgramNodesTest {
 
     private static ProgramGraph.Node worldPositionNode(
             int id,
-            Identifier dimension,
+            ResourceLocation dimension,
             double x,
             double y,
             double z
@@ -1608,7 +1608,7 @@ class CommonProgramNodesTest {
 
     private static ProgramGraph.Node blockPositionNode(
             int id,
-            Identifier dimension,
+            ResourceLocation dimension,
             int x,
             int y,
             int z
@@ -1662,12 +1662,12 @@ class CommonProgramNodesTest {
 
     private static Object randomSingle(
             ProgramGraph.Node valueNode,
-            Identifier singletonType,
-            Identifier randomType,
+            ResourceLocation singletonType,
+            ResourceLocation randomType,
             String valueOutput,
             String randomInput,
             String randomOutput,
-            Identifier valueType
+            ResourceLocation valueType
     ) {
         var graph = new ProgramGraph(
                 List.of(
@@ -1700,7 +1700,7 @@ class CommonProgramNodesTest {
 
     private static ProgramGraph.Node collectionBuilderNode(
             int id,
-            Identifier type,
+            ResourceLocation type,
             int inputs
     ) {
         var configuration = new JsonObject();

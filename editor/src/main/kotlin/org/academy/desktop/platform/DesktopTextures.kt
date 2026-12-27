@@ -1,33 +1,33 @@
 package org.academy.desktop.platform
 
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.platform.NativeImage
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.textures.GpuTexture
-import com.mojang.renderpearl.api.textures.GpuTextureView
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.GpuTexture
+import org.academy.api.client.render.gpu.GpuTextureView
+import net.minecraft.resources.ResourceLocation
 import org.lwjgl.system.MemoryUtil
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
 object DesktopTextures {
-    private val textures = ConcurrentHashMap<Identifier, GpuTexture>()
+    private val textures = ConcurrentHashMap<ResourceLocation, GpuTexture>()
 
-    private val dynamicTextures = ConcurrentHashMap<Identifier, GpuTexture>()
+    private val dynamicTextures = ConcurrentHashMap<ResourceLocation, GpuTexture>()
 
     private val missing: GpuTextureView by lazy {
-        RenderSystem.getDevice().createTextureView(createSolid(1, 1, 0xFF000000.toInt()))
+        Graphics.getDevice().createTextureView(createSolid(1, 1, 0xFF000000.toInt()))
     }
 
-    fun register(identifier: Identifier, bytes: ByteArray) {
+    fun register(identifier: ResourceLocation, bytes: ByteArray) {
         val texture = NativeImage.read(ByteArrayInputStream(bytes)).use { upload(it) }
         dynamicTextures[identifier]?.close()
         dynamicTextures[identifier] = texture
     }
 
-    fun load(identifier: Identifier, input: InputStream?): GpuTextureView {
-        dynamicTextures[identifier]?.let { return RenderSystem.getDevice().createTextureView(it) }
+    fun load(identifier: ResourceLocation, input: InputStream?): GpuTextureView {
+        dynamicTextures[identifier]?.let { return Graphics.getDevice().createTextureView(it) }
         if (input == null) return missing
         val texture = textures.computeIfAbsent(identifier) {
             try {
@@ -40,11 +40,11 @@ object DesktopTextures {
                 createSolid(1, 1, 0xFFFF00FF.toInt())
             }
         }
-        return RenderSystem.getDevice().createTextureView(texture)
+        return Graphics.getDevice().createTextureView(texture)
     }
 
     private fun upload(image: NativeImage): GpuTexture {
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         val width = image.width
         val height = image.height
         val texture = device.createTexture(
@@ -54,7 +54,7 @@ object DesktopTextures {
             width, height, 1, 1
         )
         val bytes = MemoryUtil.memAlloc(width * height * 4)
-        for (pixel in image.pixelsABGR) {
+        for (pixel in image.pixelsRGBA) {
             bytes.put((pixel and 0xFF).toByte())
             bytes.put(((pixel shr 8) and 0xFF).toByte())
             bytes.put(((pixel shr 16) and 0xFF).toByte())
@@ -68,7 +68,7 @@ object DesktopTextures {
     }
 
     private fun createSolid(width: Int, height: Int, argb: Int): GpuTexture {
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         val texture = device.createTexture(
             "ac_missing",
             GpuTexture.USAGE_COPY_DST or GpuTexture.USAGE_COPY_SRC or GpuTexture.USAGE_TEXTURE_BINDING,

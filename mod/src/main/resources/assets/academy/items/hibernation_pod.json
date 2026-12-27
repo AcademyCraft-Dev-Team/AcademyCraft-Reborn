@@ -1,9 +1,0 @@
-{
-  "model": {
-    "type": "minecraft:special",
-    "base": "academy:item/hibernation_pod",
-    "model": {
-      "type": "geckolib:geckolib"
-    }
-  }
-}

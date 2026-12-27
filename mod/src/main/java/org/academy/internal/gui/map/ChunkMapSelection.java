@@ -104,17 +104,17 @@ public final class ChunkMapSelection {
             return rejected(original, Rejection.WRONG_DIMENSION);
         }
         var limit = blockLimit(configuredLimit);
-        var minX = Math.min(from.x(), to.x());
-        var minZ = Math.min(from.z(), to.z());
-        var maxX = Math.max(from.x(), to.x());
-        var maxZ = Math.max(from.z(), to.z());
+        var minX = Math.min(from.x, to.x);
+        var minZ = Math.min(from.z, to.z);
+        var maxX = Math.max(from.x, to.x);
+        var maxZ = Math.max(from.z, to.z);
         var chunks = edit == Edit.REPLACE ? new HashSet<ChunkPos>() : new HashSet<>(original.chunks());
         switch (edit) {
             case TOGGLE -> {
                 if (!chunks.remove(from)) chunks.add(from);
             }
-            case SUBTRACT -> chunks.removeIf(chunk -> chunk.x() >= minX && chunk.x() <= maxX
-                    && chunk.z() >= minZ && chunk.z() <= maxZ);
+            case SUBTRACT -> chunks.removeIf(chunk -> chunk.x >= minX && chunk.x <= maxX
+                    && chunk.z >= minZ && chunk.z <= maxZ);
             case REPLACE, UNION -> {
                 var dx = (long) maxX - minX;
                 var dz = (long) maxZ - minZ;
@@ -135,10 +135,10 @@ public final class ChunkMapSelection {
         var highX = Integer.MIN_VALUE;
         var highZ = Integer.MIN_VALUE;
         for (var chunk : chunks) {
-            lowX = Math.min(lowX, chunk.x());
-            lowZ = Math.min(lowZ, chunk.z());
-            highX = Math.max(highX, chunk.x());
-            highZ = Math.max(highZ, chunk.z());
+            lowX = Math.min(lowX, chunk.x);
+            lowZ = Math.min(lowZ, chunk.z);
+            highX = Math.max(highX, chunk.x);
+            highZ = Math.max(highZ, chunk.z);
         }
         if ((long) highX - lowX > ChunkLeapSelection.MAX_OFFSET
                 || (long) highZ - lowZ > ChunkLeapSelection.MAX_OFFSET) return rejected(original, Rejection.SPAN);

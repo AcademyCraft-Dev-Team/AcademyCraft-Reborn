@@ -1,19 +1,17 @@
 package org.academy.api.client.gui.render
 
-import com.mojang.blaze3d.buffers.Std140Builder
-import com.mojang.blaze3d.buffers.Std140SizeCalculator
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
+import org.academy.api.client.render.gpu.Std140SizeCalculator
 import com.mojang.blaze3d.pipeline.RenderTarget
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.textures.FilterMode
-import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.render.GuiItemAtlas
-import net.minecraft.client.renderer.DynamicGpuDataStorage
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
-import net.minecraft.client.renderer.DynamicGpuDataStorageMapped
-import net.minecraft.client.renderer.Projection
-import net.minecraft.client.renderer.ProjectionMatrixBuffer
+import org.academy.api.client.render.gpu.GpuBuffer
+import org.academy.api.client.render.gpu.GpuBufferSlice
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.DynamicGpuDataStorage
+import org.academy.api.client.render.gpu.DynamicGpuData
+import org.academy.api.client.render.gpu.DynamicGpuDataStorageMapped
+import org.academy.api.client.render.gpu.Projection
+import org.academy.api.client.render.gpu.ProjectionMatrixBuffer
 import org.academy.api.client.gui.command.ItemStackDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.gui.environment.UiEnvironment
@@ -46,8 +44,7 @@ open class UiContext {
     private val dynamicUniformStorages: MutableMap<Class<out DynamicGpuData>, DynamicGpuDataStorage<*>> =
         HashMap()
     private val commandExecutor = CommandExecutor()
-    private var itemAtlas: GuiItemAtlas? = null
-    private var itemAtlasSlotSize = 0
+    private val itemAtlas = GuiItemAtlas()
 
     private var projectionMatrixBuffer: ProjectionMatrixBuffer? = null
     private val projection = Projection()
@@ -172,8 +169,8 @@ open class UiContext {
     ) {
         if (segments.isEmpty()) return
 
-        val targetView = target.getColorTextureView() ?: return
-        val aboveView = aboveTarget.getColorTextureView() ?: return
+        val targetView = Graphics.colorView(target)
+        val aboveView = Graphics.colorView(aboveTarget)
         var isFirst = true
 
         for ((segmentCommands, segmentRegions) in segments) {
@@ -212,11 +209,10 @@ open class UiContext {
         guiScaledH: Float,
         effectiveScale: Float
     ) {
-        val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
-        val colorTexture = target.getColorTexture()
-        val colorTextureView = target.getColorTextureView()
+        val commandEncoder = Graphics.getDevice().createCommandEncoder()
+        val colorTexture = Graphics.colorTexture(target)
+        val colorTextureView = Graphics.colorView(target)
 
-        if (colorTexture == null || colorTextureView == null) return
 
         if (clear) commandEncoder.clearColorTexture(colorTexture, Vector4f(0f))
 
@@ -290,35 +286,13 @@ open class UiContext {
         effectiveScale: Float
     ): MutableList<SubmittedCommand> {
         val itemCommands = commands.mapNotNull { it.command as? ItemStackDrawCommand }
-        if (itemCommands.isEmpty()) {
-            itemAtlas?.endFrame()
-            return commands
-        }
-
+        if (itemCommands.isEmpty()) return commands
         val slotSize = ceil(16f * effectiveScale).toInt().coerceAtLeast(16)
-        val identities = itemCommands.mapTo(mutableSetOf()) { it.itemState.modelIdentity }
-        val textureSize = GuiItemAtlas.computeTextureSizeFor(slotSize, identities.size)
-
-        var atlas = itemAtlas
-        val canReuse = atlas != null &&
-                itemAtlasSlotSize == slotSize &&
-                atlas.textureSize() == textureSize &&
-                atlas.tryPrepareFor(identities)
-        if (!canReuse) {
-            atlas?.close()
-            atlas = GuiItemAtlas(
-                Minecraft.getInstance().gameRenderer.featureRenderDispatcher(),
-                textureSize,
-                slotSize
-            )
-            itemAtlas = atlas
-            itemAtlasSlotSize = slotSize
-        }
-
-        val sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)
-        val prepared = commands.mapNotNullTo(mutableListOf()) { submitted ->
+        val slots = itemAtlas.render(itemCommands.map { it.stack }, slotSize)
+        val sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+        return commands.mapNotNullTo(mutableListOf()) { submitted ->
             val itemCommand = submitted.command as? ItemStackDrawCommand ?: return@mapNotNullTo submitted
-            val slot = atlas.getOrUpdate(itemCommand.itemState) ?: return@mapNotNullTo null
+            val slot = slots[itemCommand.stack] ?: return@mapNotNullTo null
             SubmittedCommand(
                 itemCommand.resolve(slot, sampler),
                 submitted.pose,
@@ -327,9 +301,8 @@ open class UiContext {
                 submitted.alphaMul
             )
         }
-        atlas.endFrame()
-        return prepared
     }
+
 
     open fun generateCommands(
         context: Canvas, rootWidget: WidgetContainer, mouseX: Double, mouseY: Double, partialTick: Float
@@ -367,7 +340,7 @@ open class UiContext {
     @RenderThread
     private fun initOnRenderThread() {
         projectionMatrixBuffer = ProjectionMatrixBuffer("ac_ui")
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         val uboUsage = GpuBuffer.USAGE_UNIFORM or GpuBuffer.USAGE_COPY_DST
 
         MemoryStack.stackPush().use { memoryStack ->
@@ -397,9 +370,7 @@ open class UiContext {
         if (dynamicTransformsUbo != null) dynamicTransformsUbo!!.close()
 
         commandExecutor.close()
-        itemAtlas?.close()
-        itemAtlas = null
-        itemAtlasSlotSize = 0
+        itemAtlas.close()
         for (ubo in dynamicUniformStorages.values) ubo.close()
         dynamicUniformStorages.clear()
         lastBlurRegions = emptyList()

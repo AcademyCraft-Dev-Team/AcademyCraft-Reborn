@@ -1,10 +1,10 @@
 package org.academy.internal.client.renderer.entity.state;
 
-import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
 import org.joml.Vector3f;
 
-public final class OrbitalStrikeProxyRenderState extends ItemEntityRenderState {
+public final class OrbitalStrikeProxyRenderState extends EntityRenderState {
     public boolean firing;
     public boolean hyper;
     public BlockPos impact = BlockPos.ZERO;

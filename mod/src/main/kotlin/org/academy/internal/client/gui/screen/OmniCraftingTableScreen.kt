@@ -1,5 +1,6 @@
 package org.academy.internal.client.gui.screen
 
+import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
@@ -68,7 +69,7 @@ class OmniCraftingTableScreen(
     override fun containerTick() {
         super.containerTick()
         val fill = fluidFill ?: return
-        val stored = (minecraft.level?.getBlockEntity(mainPos)
+        val stored = (Minecraft.getInstance().level?.getBlockEntity(mainPos)
                 as? OmniCraftingTableBlockEntity)?.imagPhaseFluidStored ?: 0
         val ratio = (stored.toFloat() / OmniCraftingTableBlockEntity.MAX_FLUID_STORAGE)
             .coerceIn(0f, 1f)

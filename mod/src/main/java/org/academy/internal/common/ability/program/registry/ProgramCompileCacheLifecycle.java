@@ -4,7 +4,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 @EventBusSubscriber
@@ -24,6 +24,6 @@ final class ProgramCompileCacheLifecycle {
         static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) { clearAll(); }
 
         @SubscribeEvent
-        static void stopped(ClientStoppedEvent event) { clearAll(); }
+        static void stopped(GameShuttingDownEvent event) { clearAll(); }
     }
 }

@@ -16,7 +16,7 @@ public final class AddonBlocks {
             BLOCKS.registerBlock(
                     "darkmatter_block",
                     DarkmatterConfigurableBlock::new,
-                    () -> BlockBehaviour.Properties.of()
+                    BlockBehaviour.Properties.of()
                             .strength(5.0f, 30.0f)
                             .sound(SoundType.AMETHYST)
             );

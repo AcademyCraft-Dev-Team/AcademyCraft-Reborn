@@ -1,35 +1,24 @@
 package org.academy.addon.common.mentalout.gametest;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.TagKey;
-import net.minecraft.tags.TagLoader;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.storage.ServerLevelData;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.academy.addon.common.mentalout.control.MentalPerceptionRuntime;
@@ -41,6 +30,7 @@ import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gametest.GameTestData;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -48,22 +38,21 @@ import java.util.UUID;
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.ABILITY_TESTS;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MentalDefenseGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("mental_defense_function");
-    private static final Identifier SOURCE = AcademyCraft.academy("test_mental_defense");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("mental_defense_function");
+    private static final ResourceLocation SOURCE = AcademyCraft.academy("test_mental_defense");
     private static boolean feedbackRegistered;
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        return GameTestData.suite(MentalDefenseGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("mental_defense"), new Instance(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+                environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -72,14 +61,14 @@ public final class MentalDefenseGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile, cookie.clientInformation()) {
             @Override
-            public void sendOverlayMessage(Component message) {
+            public void displayClientMessage(Component message, boolean actionBar) {
                 feedback.add(message);
             }
         };
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.spawnInvulnerableTime = 0;
         return player;
     }
 
@@ -94,18 +83,18 @@ public final class MentalDefenseGameTests {
         var originalTime = level.getGameTime();
         var registry = BuiltInRegistries.ENTITY_TYPE;
         var originalTags = new HashMap<TagKey<EntityType<?>>, List<Holder<EntityType<?>>>>();
-        registry.listTags().forEach(tag -> originalTags.put(tag.key(), tag.stream().toList()));
+        registry.getTags().forEach(tag -> originalTags.put(tag.getFirst(), tag.getSecond().stream().toList()));
         var testTags = new HashMap<>(originalTags);
         testTags.put(MentalControlTags.IMMUNE, List.of(
-                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.COW), BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.PIG),
-                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.CHICKEN)));
+                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.COW), BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.PIG),
+                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.CHICKEN)));
         testTags.put(MentalControlTags.RESISTANCE, List.of(
-                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.SHEEP), BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.PLAYER)));
+                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.SHEEP), BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.PLAYER)));
         var feedback = new ArrayList<Component>();
         var players = new ArrayList<ServerPlayer>();
         var entities = new ArrayList<LivingEntity>();
         try {
-            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), testTags)).apply();
+            registry.bindTags(testTags);
             var controller = player(helper, feedback);
             players.add(controller);
             var playerSubject = player(helper, new ArrayList<>());
@@ -114,19 +103,19 @@ public final class MentalDefenseGameTests {
             ABILITY_TESTS.initialize(helper, controller, AddonAbilityCategories.MENTALOUT.get(), 5, 10000);
             system.addPlayerSkill(controller, AddonSkills.MENTAL_INTERVENTION.get().getKeyString());
 
-            var cow = helper.spawn(EntityTypes.COW, new BlockPos(2, 2, 2));
-            var pig = helper.spawn(EntityTypes.PIG, new BlockPos(3, 2, 2));
-            var chicken = helper.spawn(EntityTypes.CHICKEN, new BlockPos(4, 2, 2));
-            var sheep = helper.spawn(EntityTypes.SHEEP, new BlockPos(5, 2, 2));
-            var rosterOnly = helper.spawn(EntityTypes.SHEEP, new BlockPos(6, 2, 2));
-            var plain = helper.spawn(EntityTypes.RABBIT, new BlockPos(7, 2, 2));
+            var cow = helper.spawn(EntityType.COW, new BlockPos(2, 2, 2));
+            var pig = helper.spawn(EntityType.PIG, new BlockPos(3, 2, 2));
+            var chicken = helper.spawn(EntityType.CHICKEN, new BlockPos(4, 2, 2));
+            var sheep = helper.spawn(EntityType.SHEEP, new BlockPos(5, 2, 2));
+            var rosterOnly = helper.spawn(EntityType.SHEEP, new BlockPos(6, 2, 2));
+            var plain = helper.spawn(EntityType.RABBIT, new BlockPos(7, 2, 2));
             entities.addAll(List.of(cow, pig, chicken, sheep, rosterOnly, plain));
             if (!feedbackRegistered) {
-                MentalControlFeedbackApi.registerImmuneFeedback(Identifier.withDefaultNamespace("cow"),
-                        (_, subject) -> subject.getCustomName() == null ? null
+                MentalControlFeedbackApi.registerImmuneFeedback(ResourceLocation.withDefaultNamespace("cow"),
+                        (unused, subject) -> subject.getCustomName() == null ? null
                                 : Component.literal("immune:" + subject.getCustomName().getString()));
-                MentalControlFeedbackApi.registerImmuneFeedback(Identifier.withDefaultNamespace("pig"),
-                        (_, _) -> {
+                MentalControlFeedbackApi.registerImmuneFeedback(ResourceLocation.withDefaultNamespace("pig"),
+                        (unused, unused2) -> {
                             throw new IllegalStateException("Expected feedback fallback test");
                         });
                 feedbackRegistered = true;
@@ -145,7 +134,7 @@ public final class MentalDefenseGameTests {
             helper.assertTrue(MentalControlFeedbackApi.immuneFeedback(controller, pig).equals(fallback), "Exception fallback");
             helper.assertTrue(MentalControlFeedbackApi.immuneFeedback(controller, chicken).equals(fallback), "Missing fallback");
             try {
-                MentalControlFeedbackApi.registerImmuneFeedback(Identifier.withDefaultNamespace("cow"), (_, _) -> fallback);
+                MentalControlFeedbackApi.registerImmuneFeedback(ResourceLocation.withDefaultNamespace("cow"), (unused, unused2) -> fallback);
                 throw new AssertionError("Duplicate registration must fail");
             } catch (IllegalArgumentException expected) {
             }
@@ -207,14 +196,12 @@ public final class MentalDefenseGameTests {
             }
             for (var player : players) server.getPlayerList().remove(player);
             ((ServerLevelData) level.getLevelData()).setGameTime(originalTime);
-            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), originalTags)).apply();
+            registry.bindTags(originalTags);
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -223,14 +210,5 @@ public final class MentalDefenseGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Mental defense regression");
-        }
     }
 }

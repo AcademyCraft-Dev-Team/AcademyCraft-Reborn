@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program.editor;
 
 import org.academy.api.common.ability.program.ProgramBindings;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramCatalogs.Group;
 import org.jspecify.annotations.Nullable;
 
@@ -15,17 +15,17 @@ final class ProgramNodeWorksheetOrder {
     private ProgramNodeWorksheetOrder() {
     }
 
-    static Group group(Identifier id, Group fallback) {
+    static Group group(ResourceLocation id, Group fallback) {
         var placement = find(id);
         return placement == null ? fallback : placement.group();
     }
 
-    static int index(Identifier id) {
+    static int index(ResourceLocation id) {
         var placement = find(id);
         return placement == null ? Integer.MAX_VALUE : placement.index();
     }
 
-    private static @Nullable Placement find(Identifier id) {
+    private static @Nullable Placement find(ResourceLocation id) {
         var path = id.getPath();
         if (!id.getNamespace().equals("academy") || !path.startsWith("program/")) return null;
         return PLACEMENTS.get(path.endsWith("/entry/on_cast") ? "entry/on_cast" : path.substring("program/".length()));

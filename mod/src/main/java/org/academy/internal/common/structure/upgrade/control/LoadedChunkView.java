@@ -43,8 +43,8 @@ final class LoadedChunkView implements BlockGetter {
     }
 
     @Override
-    public int getMinY() {
-        return host.getMinY();
+    public int getMinBuildHeight() {
+        return host.getMinBuildHeight();
     }
 
     private Cell read(BlockPos position) {

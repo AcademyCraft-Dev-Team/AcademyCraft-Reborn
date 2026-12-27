@@ -1,7 +1,7 @@
 package org.academy.internal.client.ability.program;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.program.ProgramEditors.Kind;
 import org.academy.api.client.ability.program.ProgramEditors.Shape;
@@ -20,16 +20,16 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public final class ProgramTaskTemplates {
-    private static final Identifier LOOK_FACTOR = AcademyCraft.academy("program/core/query/factor_look_target");
-    private static final Identifier VECTOR_OPERATION = AcademyCraft.academy("program/core/spatial/factor_vector_operation");
-    private static final Identifier CASTER = ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER);
-    private static final Identifier ENTITY_POSITION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_POSITION);
-    private static final Identifier LOOK_DIRECTION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
-    private static final Identifier TEMPLATE_FACTOR = AcademyCraft.academy("program/core/compat/template_factor");
-    private static final Identifier SINGLE_FACTOR = AcademyCraft.academy("program/core/collection/factor_single");
-    private static final Identifier SAMPLE_FACTOR = AcademyCraft.academy("program/core/state/factor_sample");
-    private static final Identifier EMPTY_COLLECTION = AcademyCraft.academy("program/core/collection/factor_empty");
-    private static final Identifier COMPARE_SIZE = AcademyCraft.academy("program/core/collection/factor_size_compare");
+    private static final ResourceLocation LOOK_FACTOR = AcademyCraft.academy("program/core/query/factor_look_target");
+    private static final ResourceLocation VECTOR_OPERATION = AcademyCraft.academy("program/core/spatial/factor_vector_operation");
+    private static final ResourceLocation CASTER = ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER);
+    private static final ResourceLocation ENTITY_POSITION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_POSITION);
+    private static final ResourceLocation LOOK_DIRECTION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
+    private static final ResourceLocation TEMPLATE_FACTOR = AcademyCraft.academy("program/core/compat/template_factor");
+    private static final ResourceLocation SINGLE_FACTOR = AcademyCraft.academy("program/core/collection/factor_single");
+    private static final ResourceLocation SAMPLE_FACTOR = AcademyCraft.academy("program/core/state/factor_sample");
+    private static final ResourceLocation EMPTY_COLLECTION = AcademyCraft.academy("program/core/collection/factor_empty");
+    private static final ResourceLocation COMPARE_SIZE = AcademyCraft.academy("program/core/collection/factor_size_compare");
 
     private ProgramTaskTemplates() {}
 
@@ -38,15 +38,15 @@ public final class ProgramTaskTemplates {
         return Arrays.stream(Kind.values()).filter(kind -> kind.category().equals(definition.category())).toList();
     }
 
-    public static List<Kind> available(AbilityProgramDefinition definition, Set<Identifier> capabilities) {
+    public static List<Kind> available(AbilityProgramDefinition definition, Set<ResourceLocation> capabilities) {
         Objects.requireNonNull(capabilities, "capabilities");
         return forCategory(definition).stream().filter(kind -> supported(definition, kind, true)
                 && capabilities.containsAll(requiredCapabilities(definition, kind))).toList();
     }
 
-    public static Set<Identifier> requiredCapabilities(AbilityProgramDefinition definition, Kind kind) {
+    public static Set<ResourceLocation> requiredCapabilities(AbilityProgramDefinition definition, Kind kind) {
         requireCategory(definition, kind);
-        var required = new HashSet<Identifier>();
+        var required = new HashSet<ResourceLocation>();
         for (var type : nodeTypes(kind)) {
             var entry = definition.editorCatalog().entry(type);
             if (entry == null || !entry.type().scope().allowsCategory(definition.category())) {
@@ -63,7 +63,7 @@ public final class ProgramTaskTemplates {
     }
 
     public static AbilityProgram create(AbilityProgram empty, AbilityProgramDefinition definition,
-                                        Set<Identifier> capabilities, Kind kind) {
+                                        Set<ResourceLocation> capabilities, Kind kind) {
         Objects.requireNonNull(empty, "empty");
         Objects.requireNonNull(capabilities, "capabilities");
         requireCategory(definition, kind);
@@ -377,7 +377,7 @@ public final class ProgramTaskTemplates {
         });
     }
 
-    private static List<Identifier> nodeTypes(Kind kind) {
+    private static List<ResourceLocation> nodeTypes(Kind kind) {
         return switch (kind.shape()) {
             case STRUCTURE_MOVE -> List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
                     CASTER, LOOK_DIRECTION);
@@ -429,7 +429,7 @@ public final class ProgramTaskTemplates {
         };
     }
 
-    private static Identifier manualEntry(AbilityProgramDefinition definition) {
+    private static ResourceLocation manualEntry(AbilityProgramDefinition definition) {
         return definition.categoryNodeTypes().entrySet().stream()
                 .filter(entry -> entry.getValue().role() == ProgramNodeRole.ENTRY)
                 .map(Map.Entry::getKey).findFirst()
@@ -440,16 +440,16 @@ public final class ProgramTaskTemplates {
         private ProgramEditorDocument document;
         private final AbilityProgramDefinition definition;
 
-        private Builder(AbilityProgram empty, AbilityProgramDefinition definition, Set<Identifier> capabilities) {
+        private Builder(AbilityProgram empty, AbilityProgramDefinition definition, Set<ResourceLocation> capabilities) {
             this.definition = definition;
             document = new ProgramEditorDocument(empty, definition, capabilities);
         }
 
-        private int add(Identifier type, double x, double y) {
-            return add(type, x, y, _ -> {});
+        private int add(ResourceLocation type, double x, double y) {
+            return add(type, x, y, unused -> {});
         }
 
-        private int add(Identifier type, double x, double y, Consumer<JsonObject> configure) {
+        private int add(ResourceLocation type, double x, double y, Consumer<JsonObject> configure) {
             var entry = definition.editorCatalog().entry(type);
             if (entry == null || !entry.defaultConfiguration().isJsonObject()) {
                 throw new IllegalArgumentException("Task template node has no supported default: " + type);

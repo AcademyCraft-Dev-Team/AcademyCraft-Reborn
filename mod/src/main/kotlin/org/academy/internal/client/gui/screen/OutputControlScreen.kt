@@ -2,7 +2,7 @@ package org.academy.internal.client.gui.screen
 
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
-import net.minecraft.client.input.KeyEvent
+import org.academy.api.client.input.KeyEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.drawable.ColorDrawable
@@ -170,7 +170,7 @@ class OutputControlScreen(
         if (closing) return
         closing = true
         sendSettings(true)
-        Minecraft.getInstance().gui.setScreen(null)
+        Minecraft.getInstance().setScreen(null)
     }
 
     private fun createParameterRow(

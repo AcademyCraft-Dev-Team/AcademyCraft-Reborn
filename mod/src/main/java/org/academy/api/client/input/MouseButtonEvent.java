@@ -1,6 +1,5 @@
 package org.academy.api.client.input;
 
-
 public class MouseButtonEvent extends InputControlEvent {
     public int button;
     public int action;

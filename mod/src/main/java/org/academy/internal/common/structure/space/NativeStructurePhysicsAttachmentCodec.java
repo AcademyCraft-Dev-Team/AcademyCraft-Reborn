@@ -1,8 +1,9 @@
 package org.academy.internal.common.structure.space;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsAttachment;
@@ -49,11 +50,11 @@ final class NativeStructurePhysicsAttachmentCodec {
         return decode(tag, null);
     }
 
-    static NativeStructurePhysicsAttachment decodeLegacyV2(CompoundTag tag, Identifier host) throws IOException {
+    static NativeStructurePhysicsAttachment decodeLegacyV2(CompoundTag tag, ResourceLocation host) throws IOException {
         return decode(tag, Objects.requireNonNull(host, "host"));
     }
 
-    private static NativeStructurePhysicsAttachment decode(CompoundTag tag, @Nullable Identifier legacyHost) throws IOException {
+    private static NativeStructurePhysicsAttachment decode(CompoundTag tag, @Nullable ResourceLocation legacyHost) throws IOException {
         boolean hasMotion = tag.get("motion") != null;
         if (legacyHost == null) {
             requireKeys(tag, hasMotion ? Set.of("region_id", "bounds", "resume_allowed", "motion")
@@ -74,7 +75,7 @@ final class NativeStructurePhysicsAttachmentCodec {
             requireType(values, "geometry_digest", Tag.TAG_STRING);
             motion = new NativeStructurePhysicsAttachment.Motion(vector(values, "linear_velocity"),
                     vector(values, "angular_velocity"), vector(values, "local_center_of_mass"),
-                    flag(values, "sleeping"), values.getString("geometry_digest").orElseThrow());
+                    flag(values, "sleeping"), TagValues.getString(values, "geometry_digest").orElseThrow());
         }
         var decodedBounds = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
         var regionId = legacyHost == null ? regionId(tag) : NativeStructurePhysicsRegionLayout.legacyId(legacyHost, decodedBounds);
@@ -83,7 +84,7 @@ final class NativeStructurePhysicsAttachmentCodec {
 
     private static UUID regionId(CompoundTag tag) throws IOException {
         requireType(tag, "region_id", Tag.TAG_STRING);
-        var value = tag.getString("region_id").orElseThrow();
+        var value = TagValues.getString(tag, "region_id").orElseThrow();
         try {
             var result = UUID.fromString(value);
             if (!result.toString().equals(value)) throw new IllegalArgumentException("Noncanonical UUID");
@@ -109,19 +110,19 @@ final class NativeStructurePhysicsAttachmentCodec {
 
     private static CompoundTag compound(CompoundTag parent, String key) throws IOException {
         requireType(parent, key, Tag.TAG_COMPOUND);
-        return parent.getCompound(key).orElseThrow();
+        return TagValues.getCompound(parent, key).orElseThrow();
     }
 
     private static double number(CompoundTag parent, String key) throws IOException {
         requireType(parent, key, Tag.TAG_DOUBLE);
-        var value = parent.getDouble(key).orElseThrow();
+        var value = TagValues.getDouble(parent, key).orElseThrow();
         if (!Double.isFinite(value)) throw new IOException("Non-finite saved physics field: " + key);
         return value;
     }
 
     private static boolean flag(CompoundTag parent, String key) throws IOException {
         requireType(parent, key, Tag.TAG_BYTE);
-        var value = parent.getByte(key).orElseThrow();
+        var value = TagValues.getByte(parent, key).orElseThrow();
         if (value != 0 && value != 1) throw new IOException("Invalid saved physics flag: " + key);
         return value == 1;
     }
@@ -132,6 +133,6 @@ final class NativeStructurePhysicsAttachmentCodec {
     }
 
     private static void requireKeys(CompoundTag tag, Set<String> expected) throws IOException {
-        if (!tag.keySet().equals(expected)) throw new IOException("Unexpected saved physics fields");
+        if (!tag.getAllKeys().equals(expected)) throw new IOException("Unexpected saved physics fields");
     }
 }

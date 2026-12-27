@@ -145,7 +145,7 @@ public final class KineticThrow extends Skill {
                         Client.KEY_NAME_CHARGE,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD,
                                 InputConstants.KEY_H, InputConstants.PRESS, 0)),
-                _ -> Client.pressHeld()
+                unused -> Client.pressHeld()
         );
         InputSystem.addKeyBinding(
                 Client.KEY_NAME_RELEASE,
@@ -153,7 +153,7 @@ public final class KineticThrow extends Skill {
                         Client.KEY_NAME_RELEASE,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD,
                                 InputConstants.KEY_H, InputConstants.RELEASE, 0)),
-                _ -> Client.releaseCharge()
+                unused -> Client.releaseCharge()
         );
     }
 
@@ -184,7 +184,7 @@ public final class KineticThrow extends Skill {
 
         private static void pressHeld() {
             var minecraft = Minecraft.getInstance();
-            if (pressed || minecraft.gui.screen() != null
+            if (pressed || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.KINETIC_THROW.get())) return;
             pressed = true;
             MisakaNetworkClient.send(PressPacket.INSTANCE);
@@ -236,7 +236,7 @@ public final class KineticThrow extends Skill {
         @SubscribePacket
         public static void handlePress(PressPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (acceptPacketPress(player.getUUID(), player.level().getServer().getTickCount())) pressHeld(player);
+            if (acceptPacketPress(player.getUUID(), player.serverLevel().getServer().getTickCount())) pressHeld(player);
         }
 
         static boolean acceptPacketPress(UUID player, int tick) {
@@ -254,8 +254,8 @@ public final class KineticThrow extends Skill {
                 case REJECTED -> {
                     AcademyCraft.LOGGER.info("Kinetic Throw H press was rejected for {}: {}",
                             player.getUUID(), outcome.detail());
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.academy.kinetic_throw.throw_rejected"));
+                    player.displayClientMessage(Component.translatable(
+                            "message.academy.kinetic_throw.throw_rejected"), true);
                     yield false;
                 }
             };
@@ -264,11 +264,11 @@ public final class KineticThrow extends Skill {
         public static boolean startCharge(ServerPlayer player) {
             requireThread(player);
             if (!Skills.KINETIC_THROW.get().isEnabled(player)
-                    || !(player.level() instanceof ServerLevel level)) return false;
+                    || !(player.serverLevel() instanceof ServerLevel level)) return false;
             var hit = lookedAtBlock(player);
             if (hit == null) {
-                player.sendOverlayMessage(Component.translatable(
-                        "message.academy.kinetic_throw.block_target_required"));
+                player.displayClientMessage(Component.translatable(
+                        "message.academy.kinetic_throw.block_target_required"), true);
                 return false;
             }
             CHARGES.put(player.getUUID(), new ChargeState(
@@ -288,7 +288,7 @@ public final class KineticThrow extends Skill {
             var charge = CHARGES.remove(player.getUUID());
             if (charge == null) return false;
             SkillSounds.KINETIC_THROW_CHARGE.stop(player);
-            if (!charge.dimension.equals(player.level().dimension())
+            if (!charge.dimension.equals(player.serverLevel().dimension())
                     || !Skills.KINETIC_THROW.get().isEnabled(player)) {
                 refreshPose(player);
                 return false;
@@ -300,7 +300,7 @@ public final class KineticThrow extends Skill {
             var plan = VectorStructureService.planCapture(player, charge.seed, chargeTier(chargeTicks));
             if (plan.isPresent()) {
                 Skills.KINETIC_THROW.get().executeActive(player,
-                        (_, _) -> VectorStructureService.beginCapture(player, plan.get()));
+                        (unused, unused2) -> VectorStructureService.beginCapture(player, plan.get()));
             }
             refreshPose(player);
             return true;
@@ -340,7 +340,7 @@ public final class KineticThrow extends Skill {
         private static void tickCharge(ServerPlayer player) {
             var charge = CHARGES.get(player.getUUID());
             if (charge == null) return;
-            if (!charge.dimension.equals(player.level().dimension())
+            if (!charge.dimension.equals(player.serverLevel().dimension())
                     || !player.isAlive()
                     || player.hasDisconnected()
                     || !Skills.KINETIC_THROW.get().isEnabled(player)
@@ -362,7 +362,7 @@ public final class KineticThrow extends Skill {
             var range = Skills.KINETIC_THROW.get().scaledRange(player, TARGET_RANGE);
             var start = player.getEyePosition();
             var end = start.add(player.getLookAngle().scale(range));
-            var hit = player.level().clip(new ClipContext(
+            var hit = player.serverLevel().clip(new ClipContext(
                     start,
                     end,
                     ClipContext.Block.OUTLINE,
@@ -385,7 +385,7 @@ public final class KineticThrow extends Skill {
 
         private static void requireThread(ServerPlayer player) {
             Objects.requireNonNull(player, "player");
-            if (!player.level().getServer().isSameThread()) {
+            if (!player.serverLevel().getServer().isSameThread()) {
                 throw new IllegalStateException("Kinetic Throw requires the owning server thread");
             }
         }

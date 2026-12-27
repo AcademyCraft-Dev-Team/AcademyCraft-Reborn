@@ -1,82 +1,43 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.neoforgespi.transformation.ClassProcessor;
-import net.neoforged.neoforgespi.transformation.ClassProcessorIds;
-import net.neoforged.neoforgespi.transformation.ProcessorName;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ConstantDynamic;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.Handle;
-import org.objectweb.asm.ConstantDynamic;
 import org.objectweb.asm.tree.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 final class VectorMixinIntegrity {
     private static final Logger LOGGER = LoggerFactory.getLogger(VectorMixinIntegrity.class);
     private static final String MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
-    static final ProcessorName CAPTURE = new ProcessorName("academy_hack", "vector_baseline");
-    static final ProcessorName RESTORE = new ProcessorName("academy_hack", "vector_integrity");
-    private final Map<Key, ClassNode> baselines = new ConcurrentHashMap<>();
+    private final Map<ClassNode, ClassNode> baselines = Collections.synchronizedMap(new WeakHashMap<>());
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
+    private final MixinInjectorMetadata metadata = new MixinInjectorMetadata();
 
-    ClassProcessor captureProcessor() { return new Capture(); }
-    ClassProcessor restoreProcessor() { return new Restore(); }
-
-    private abstract class Processor implements ClassProcessor {
-        @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && (CameraIntegrity.targets(context.type().getInternalName())
-                    || VectorIntegrityPolicy.protects(context.type().getInternalName()));
+    void capture(ClassNode node) {
+        if (CameraIntegrity.targets(node.name) || VectorIntegrityPolicy.protects(node.name)) {
+            baselines.put(node, copy(node));
         }
     }
 
-    private final class Capture extends Processor {
-        @Override public ProcessorName name() { return CAPTURE; }
-        @Override public Set<ProcessorName> runsBefore() { return Set.of(ClassProcessorIds.MIXIN); }
-        @Override public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.ACCESS_TRANSFORMERS, ClassProcessorIds.COMPUTING_FRAMES);
+    void restore(ClassNode node) {
+        var baseline = baselines.remove(node);
+        if (baseline == null) return;
+        if (CameraIntegrity.targets(node.name)) {
+            CameraIntegrity.install(baseline, node);
+            return;
         }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            var key = key(context);
-            baselines.computeIfAbsent(key, ignored -> copy(context.node()));
-            return ComputeFlags.NO_REWRITE;
+        int changed = restore(baseline, node, MixinArtifactAuthority::isAuthorized, method -> metadata.find(node, method));
+        if (changed != 0 && reported.add(node.name)) {
+            LOGGER.info("Restored {} protected method bodies in {} after unauthorized Mixin contributions", changed, node.name);
         }
-    }
-
-    private final class Restore extends Processor {
-        private final MixinInjectorMetadata metadata = new MixinInjectorMetadata();
-        @Override public ProcessorName name() { return RESTORE; }
-        @Override public Set<ProcessorName> runsBefore() { return Set.of(ClassProcessorIds.SIMPLE_PROCESSORS_GROUP); }
-        @Override public Set<ProcessorName> runsAfter() { return Set.of(CAPTURE, ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES); }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            var baseline = baselines.get(key(context));
-            if (baseline == null) return ComputeFlags.NO_REWRITE;
-            if (CameraIntegrity.targets(baseline.name)) {
-                int restored = CameraIntegrity.install(baseline, context.node());
-                if (restored == 0) return ComputeFlags.NO_REWRITE;
-                context.audit("camera-integrity", Integer.toString(restored));
-                return ComputeFlags.COMPUTE_FRAMES;
-            }
-            int changed = restore(baseline, context.node(), VectorMixinIntegrity.this::ownedMixin,
-                    method -> metadata.find(context.node(), method));
-            if (changed == 0) return ComputeFlags.NO_REWRITE;
-            context.audit("vector-mixin-integrity", Integer.toString(changed));
-            if (reported.add(context.node().name)) LOGGER.info("Restored {} protected method bodies in {} after unauthorized Mixin contributions", changed, context.node().name);
-            return ComputeFlags.COMPUTE_FRAMES;
-        }
-    }
-
-    private static Key key(ClassProcessor.TransformationContext context) {
-        return new Key(context.node().name, HexFormat.of().formatHex(context.initialSha256()));
-    }
-
-    private boolean ownedMixin(String name) {
-        return MixinArtifactAuthority.isAuthorized(name);
     }
 
     static int restore(ClassNode baseline, ClassNode woven, Predicate<String> authorized) {
@@ -341,7 +302,7 @@ final class VectorMixinIntegrity {
         if (Type.getArgumentTypes(method.desc).length != 0 || result.getSort() == Type.VOID
                 || result.getSort() == Type.ARRAY) return false;
         if (result.getSort() == Type.OBJECT && !Set.of("java/lang/String", "java/util/UUID",
-                "net/minecraft/resources/Identifier", "org/academy/api/server/time/TemporalImmunityLease",
+                "net/minecraft/resources/ResourceLocation", "org/academy/api/server/time/TemporalImmunityLease",
                 "org/academy/api/server/entity/SurvivalDefenseLease").contains(result.getInternalName())) return false;
         int fields = 0;
         for (var instruction : method.instructions) {
@@ -386,5 +347,4 @@ final class VectorMixinIntegrity {
         return result;
     }
 
-    private record Key(String name, String initialHash) {}
 }

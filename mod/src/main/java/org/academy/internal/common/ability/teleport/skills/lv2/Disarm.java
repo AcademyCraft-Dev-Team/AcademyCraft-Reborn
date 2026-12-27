@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -79,12 +80,12 @@ public class Disarm extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
-                        InputConstants.PRESS, InputConstants.MOD_SHIFT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT)
         ), ctx -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
-                        InputConstants.RELEASE, InputConstants.MOD_SHIFT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_SHIFT)
         ), ctx -> Client.end());
     }
 
@@ -245,7 +246,7 @@ public class Disarm extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.DISARM.get();
             var range = skill.scaledRange(player, skill.hasProficiencyMilestone(player, 2) ? 20.0 : MAX_RANGE);
-            if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
+            if (!(player.serverLevel().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
                     || CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || player.distanceToSqr(target) > range * range
@@ -254,15 +255,13 @@ public class Disarm extends Skill {
             var canTakeSecond = skill.hasProficiencyMilestone(player, 2)
                     && !target.getOffhandItem().isEmpty() && !target.getMainHandItem().isEmpty();
             skill.executeActive(player, ctx -> canTakeSecond ? 40.0f : 20.0f, (ctx, actualCost) -> {
-                if (!target.isAlive() || target.level() != player.level()
+                if (!target.isAlive() || target.level() != player.serverLevel()
                         || player.distanceToSqr(target) > range * range) return;
                 disarmTarget(target, ctx.milestone() >= 3);
                 if (canTakeSecond) disarmTarget(target, ctx.milestone() >= 3);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 SkillSounds.DISARM_CAST.play(player);
-                target.hurtServer(
-                        player.level(),
-                        SkillDamageSource.of(player, Skills.DISARM.get()),
+                target.hurt(SkillDamageSource.of(player, Skills.DISARM.get()),
                         1.0f
                 );
             });

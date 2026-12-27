@@ -1,40 +1,34 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.DamageComposition;
@@ -53,21 +47,21 @@ import java.util.List;
 import java.util.UUID;
 
 @EventBusSubscriber
+@GameTestHolder("academy")
 public final class DamagePolicyGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("damage_policy_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("damage_policy_function");
     private static @Nullable UUID targetId;
     private static boolean weaken;
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> DamageTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(DamagePolicyGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("damage_policy"), new DamageTest(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                environment, ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -94,9 +88,9 @@ public final class DamagePolicyGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         try {
             PvpSetting.recordSkillDamage(null, player, 1.0f);
@@ -105,7 +99,7 @@ public final class DamagePolicyGameTests {
             for (var type : List.of(DamageTypes.DM_DAMAGE, DamageTypes.AERO_DAMAGE, DamageTypes.ELECTRO_DAMAGE, DamageTypes.MELT_DAMAGE,
                     DamageTypes.SPACE_DAMAGE, DamageTypes.MENTAL_DAMAGE, DamageTypes.VEC, DamageTypes.CTA)) {
                 for (var purePercentage : List.of(false, true)) {
-                    var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
+                    var target = helper.spawn(EntityType.COW, 3, 2, 5);
                     target.setNoAi(true);
                     target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
                     target.setHealth(1000.0f);
@@ -116,7 +110,7 @@ public final class DamagePolicyGameTests {
                     DamageComposition.withMaximumHealthPart(target, source, 50.0f,
                             () -> DamageTypes.usesVerifiedTrueHealth(type)
                                     ? SkillDamageUtil.applyVerifiedTrueHealth(target, source, total)
-                                    : target.hurtServer(level, source, total));
+                                    : target.hurt(source, total));
                     var expected = purePercentage ? 950.0f : 940.0f;
                     helper.assertTrue(Math.abs(target.getHealth() - expected) < 0.01f,
                             type.toString() + " percentageOnly=" + purePercentage
@@ -151,88 +145,88 @@ public final class DamagePolicyGameTests {
 
     private static void verifyCategoryEffects(GameTestHelper helper, ServerPlayer player) {
         var level = helper.getLevel();
-        var electric = helper.spawn(EntityTypes.COW, 3, 2, 5);
+        var electric = helper.spawn(EntityType.COW, 3, 2, 5);
         electric.setNoAi(true);
         electric.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         electric.setHealth(1000);
         var arc = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
         for (var hit = 0; hit < 4; hit++) {
-            electric.damageCooldownTime = 0;
-            electric.hurtServer(level, arc, 1);
+            electric.invulnerableTime = 0;
+            electric.hurt(arc, 1);
         }
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(electric) == 4,
                 "Four ordinary arc hits must accumulate four points");
         var originalSpeed = electric.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        electric.damageCooldownTime = 0;
-        electric.hurtServer(level, arc, 1);
+        electric.invulnerableTime = 0;
+        electric.hurt(arc, 1);
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().isParalyzed(electric),
                 "Fifth charge point must trigger paralysis");
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(electric) == 0,
                 "Discharge must consume five points");
         helper.assertTrue(Math.abs(electric.getAttributeValue(Attributes.MOVEMENT_SPEED) - originalSpeed * 0.2) < 1e-6,
                 "Paralysis must reduce movement speed by exactly 80%");
-        var receiver = helper.spawn(EntityTypes.COW, 4, 2, 5);
+        var receiver = helper.spawn(EntityType.COW, 4, 2, 5);
         receiver.setNoAi(true);
-        receiver.hurtServer(level, electric.damageSources().mobAttack(electric), 10);
+        receiver.hurt(electric.damageSources().mobAttack(electric), 10);
         helper.assertTrue(receiver.getHealth() == receiver.getMaxHealth(),
                 "Extra electrical interruption must cancel mob outgoing hurt");
-        helper.assertTrue(!electric.doHurtTarget(level, receiver), "Mob attack must be canceled before execution");
+        helper.assertTrue(!electric.doHurtTarget(receiver), "Mob attack must be canceled before execution");
         var interruption = AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(electric);
         helper.assertTrue(interruption >= 10 && interruption <= 20, "Extra lock must roll 10 through 20 ticks");
         var arrow = new Arrow(level, electric,
                 new ItemStack(Items.ARROW), null);
         var arrowSource = electric.damageSources().arrow(arrow, electric);
-        helper.assertTrue(!receiver.hurtServer(level, arrowSource, 10), "Attributed projectiles must also be canceled");
+        helper.assertTrue(!receiver.hurt(arrowSource, 10), "Attributed projectiles must also be canceled");
         var cta = new DamageSource(level.registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.CTA), electric);
         helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(receiver, cta, 10),
                 "Direct true health damage from an interrupted mob must be canceled");
-        electric.damageCooldownTime = 0;
+        electric.invulnerableTime = 0;
         var electricHealthBefore = electric.getHealth();
-        helper.assertTrue(electric.hurtServer(level, player.damageSources().playerAttack(player), 1)
+        helper.assertTrue(electric.hurt(player.damageSources().playerAttack(player), 1)
                         && electric.getHealth() < electricHealthBefore,
                 "A mob with interrupted attacks must still take incoming damage");
         arrow.discard();
         receiver.discard();
         electric.discard();
 
-        var blocked = helper.spawn(EntityTypes.COW, 3, 2, 5);
+        var blocked = helper.spawn(EntityType.COW, 3, 2, 5);
         blocked.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(100);
         blocked.setAbsorptionAmount(100);
-        blocked.hurtServer(level, arc, 5);
+        blocked.hurt(arc, 5);
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(blocked) == 0,
                 "An absorption-only hit must not award electrical charge");
         blocked.discard();
 
-        var irradiated = helper.spawn(EntityTypes.COW, 3, 2, 5);
+        var irradiated = helper.spawn(EntityType.COW, 3, 2, 5);
         irradiated.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         irradiated.setHealth(1000);
         irradiated.addEffect(new MobEffectInstance(
-                MobEffects.RESISTANCE, 400, 4));
+                MobEffects.DAMAGE_RESISTANCE, 400, 4));
         irradiated.addEffect(new MobEffectInstance(
-                MobEffects.NAUSEA, 400, 2));
+                MobEffects.CONFUSION, 400, 2));
         SkillDamageUtil.apply(player, irradiated, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                 DamageTypes.MELT_DAMAGE, 10);
         helper.assertTrue(Math.abs(irradiated.getHealth() - 990) < 0.01,
                 "Meltdowner must ignore resistance V");
-        for (var effect : List.of(MobEffects.NAUSEA,
-                MobEffects.SLOWNESS,
-                MobEffects.MINING_FATIGUE,
+        for (var effect : List.of(MobEffects.CONFUSION,
+                MobEffects.MOVEMENT_SLOWDOWN,
+                MobEffects.DIG_SLOWDOWN,
                 MobEffects.WEAKNESS)) {
             helper.assertTrue(irradiated.hasEffect(effect), "Successful melt hit must apply all radiation effects");
         }
-        helper.assertTrue(irradiated.getEffect(MobEffects.NAUSEA).getAmplifier() == 2,
+        helper.assertTrue(irradiated.getEffect(MobEffects.CONFUSION).getAmplifier() == 2,
                 "Radiation must preserve a stronger existing debuff");
         irradiated.discard();
 
-        var lawTarget = helper.spawn(EntityTypes.COW, 3, 2, 5);
+        var lawTarget = helper.spawn(EntityType.COW, 3, 2, 5);
         lawTarget.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         lawTarget.setHealth(1000);
         lawTarget.getAttribute(Attributes.ARMOR).setBaseValue(1000);
         lawTarget.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(1000);
         lawTarget.setAbsorptionAmount(1000);
         lawTarget.addEffect(new MobEffectInstance(
-                MobEffects.RESISTANCE, 400, 4));
+                MobEffects.DAMAGE_RESISTANCE, 400, 4));
         var law = new LawDetonationDamageSource(SkillDamageSource.of(player, Skills.ARC_GENERATE.get(), DamageTypes.DM_DAMAGE));
         helper.assertTrue(SkillDamageUtil.applyDirect(level, lawTarget, law, 10),
                 "Law detonation must accept an attributed skill hit");
@@ -242,13 +236,13 @@ public final class DamagePolicyGameTests {
                 "Law detonation must retain the original category identity");
         lawTarget.discard();
 
-        var armored = helper.spawn(EntityTypes.COW, 3, 2, 5);
+        var armored = helper.spawn(EntityType.COW, 3, 2, 5);
         armored.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         armored.setHealth(1000);
         var chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
         armored.setItemSlot(EquipmentSlot.CHEST, chest);
         var aero = SkillDamageSource.of(player, Skills.LAMINAR_CUTTER.get(), DamageTypes.LAMINAR_CUT);
-        armored.hurtServer(level, aero, 10);
+        armored.hurt(aero, 10);
         helper.assertTrue(chest.getDamageValue() >= 9, "Air cutting must add durability wear to actual hits");
         var beforeWear = chest.getDamageValue();
         AbilityCategories.AEROMANIP.get().damageEquipment(armored, 80, true);
@@ -262,9 +256,9 @@ public final class DamagePolicyGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var defender = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, defender, cookie);
-        defender.connection.markClientLoaded();
+        defender.spawnInvulnerableTime = 0;
         defender.setGameMode(GameType.SURVIVAL);
         try {
             PvpSetting.trySetPvpEnabled(player, true);
@@ -273,7 +267,7 @@ public final class DamagePolicyGameTests {
             defender.setHealth(1000);
             defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(8);
             defender.addEffect(new MobEffectInstance(
-                    MobEffects.RESISTANCE, 400, 4));
+                    MobEffects.DAMAGE_RESISTANCE, 400, 4));
             SkillDamageUtil.apply(player, defender, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                     DamageTypes.MELT_DAMAGE, 10);
             helper.assertTrue(Math.abs(defender.getHealth() - 990) < 0.01,
@@ -288,7 +282,7 @@ public final class DamagePolicyGameTests {
             level.getServer().getPlayerList().remove(defender);
         }
 
-        var zombie = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 5);
+        var zombie = helper.spawn(EntityType.ZOMBIE, 3, 2, 5);
         zombie.setNoAi(true);
         var drops = new ArrayList<ItemEntity>();
         var space = SkillDamageSource.of(player, Skills.THREATENING_TELEPORT.get());
@@ -308,10 +302,9 @@ public final class DamagePolicyGameTests {
         zombie.discard();
     }
 
-    private static final class DamageTest extends GameTestInstance {
-        private static final MapCodec<DamageTest> CODEC = TestData.CODEC.xmap(DamageTest::new, DamageTest::info);
+    private static final class DamageTest extends GameTestData.Instance {
 
-        private DamageTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private DamageTest(GameTestData info) {
             super(info);
         }
 
@@ -320,14 +313,5 @@ public final class DamagePolicyGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Isolated category damage and flash resistance");
-        }
     }
 }

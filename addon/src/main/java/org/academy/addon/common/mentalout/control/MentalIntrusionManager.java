@@ -1,5 +1,6 @@
 package org.academy.addon.common.mentalout.control;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
@@ -360,7 +361,7 @@ public final class MentalIntrusionManager {
                 PERCEPTION_PRIORITY,
                 session.afterimageUntil,
                 List.of(new ControlDirective.MoveTo(new ControlDestination.Position(
-                        session.target.level().dimension().identifier(),
+                        session.target.level().dimension().location(),
                         session.afterimagePosition
                 )))
         ));
@@ -475,7 +476,7 @@ public final class MentalIntrusionManager {
     }
 
     private static void feedback(ServerPlayer player, String key) {
-        player.sendOverlayMessage(Component.translatable(key));
+        player.displayClientMessage(Component.translatable(key), true);
     }
 
     private static void writeUuid(ByteBuf buf, UUID uuid) {
@@ -612,7 +613,7 @@ public final class MentalIntrusionManager {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
-        public static final StreamCodec<ByteBuf, TogglePacket> CODEC = ByteBufCodecs.LONG.map(
+        public static final StreamCodec<ByteBuf, TogglePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 TogglePacket::new,
                 packet -> packet.sequence
         );
@@ -630,7 +631,7 @@ public final class MentalIntrusionManager {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class DistortionPacket extends Packet<ServerGamePacketListenerImpl, DistortionPacket> {
-        public static final StreamCodec<ByteBuf, DistortionPacket> CODEC = ByteBufCodecs.LONG.map(
+        public static final StreamCodec<ByteBuf, DistortionPacket> CODEC = AcademyStreamCodecs.LONG.map(
                 DistortionPacket::new,
                 packet -> packet.sequence
         );

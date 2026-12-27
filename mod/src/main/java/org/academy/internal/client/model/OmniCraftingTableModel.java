@@ -1,18 +1,19 @@
 package org.academy.internal.client.model;
 
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.animation.KeyframeAnimation;
-import net.minecraft.client.model.Model;
+import org.academy.api.client.render.state.KeyframeAnimation;
+import org.academy.api.client.render.state.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import org.academy.api.client.resources.R;
 import org.academy.internal.client.definitions.OmniCraftingTableAnimation;
 import org.academy.internal.client.renderer.blockentity.state.OmniCraftingTableRenderState;
@@ -41,7 +42,7 @@ public class OmniCraftingTableModel extends Model<OmniCraftingTableRenderState> 
     private final KeyframeAnimation idle;
 
     public OmniCraftingTableModel(ModelPart root) {
-        super(root.getChild("all"), RenderTypes::entityTranslucent);
+        super(root.getChild("all"), RenderType::entityTranslucent);
 
         all = root.getChild("all");
         craftinggrid_end = all.getChild("craftinggrid_end");
@@ -58,8 +59,8 @@ public class OmniCraftingTableModel extends Model<OmniCraftingTableRenderState> 
         inside = holographcrafting.getChild("inside");
         outside = holographcrafting.getChild("outside");
 
-        crafting = OmniCraftingTableAnimation.CRAFTING.bake(root);
-        idle = OmniCraftingTableAnimation.IDLE.bake(root);
+        crafting = bake(OmniCraftingTableAnimation.CRAFTING);
+        idle = bake(OmniCraftingTableAnimation.IDLE);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -153,7 +154,7 @@ public class OmniCraftingTableModel extends Model<OmniCraftingTableRenderState> 
 
     public void render(PoseStack poseStack, SubmitNodeCollector nodeCollector, int packedLight, int packedOverlay) {
         nodeCollector.submitModelPart(main, poseStack, renderType(R.textures.model.omni_crafting_table), packedLight, packedOverlay, null);
-        var rt = RenderTypes.endGateway();
+        var rt = RenderType.endGateway();
         nodeCollector.submitModelPart(craftinggrid_end, poseStack, rt, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, null);
 
         nodeCollector.submitModelPart(_fluid, poseStack, renderType(R.textures.model.omni_crafting_table), LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, null);

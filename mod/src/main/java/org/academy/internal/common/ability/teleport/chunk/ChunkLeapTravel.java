@@ -54,7 +54,7 @@ final class ChunkLeapTravel {
             return arrived;
         } finally {
             for (var player : carriers) {
-                if (arrived != null && player.level() == target) {
+                if (arrived != null && player.serverLevel() == target) {
                     if (carried != null) carried.add(player);
                 } else {
                     notify(player, target, Phase.CANCEL);
@@ -64,12 +64,12 @@ final class ChunkLeapTravel {
     }
 
     static void terrainSent(ServerPlayer player) {
-        notify(player, player.level(), Phase.TERRAIN_SENT);
+        notify(player, player.serverLevel(), Phase.TERRAIN_SENT);
     }
 
     private static void notify(ServerPlayer player, ServerLevel target, Phase phase) {
 
-        var payload = new S2CPacket(new ChunkLeapPackets.TravelPacket(target.dimension().identifier(), phase));
+        var payload = new S2CPacket(new ChunkLeapPackets.TravelPacket(target.dimension().location(), phase));
         @SuppressWarnings("unchecked")
         var packet = (Packet<? super ClientGamePacketListener>) (Packet<?>) payload;
         send(player, new ClientboundBundlePacket(List.of(packet)));

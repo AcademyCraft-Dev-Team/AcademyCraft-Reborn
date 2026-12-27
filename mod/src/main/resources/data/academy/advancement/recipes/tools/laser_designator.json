@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:laser_designator"
+        "recipe": "academy:laser_designator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

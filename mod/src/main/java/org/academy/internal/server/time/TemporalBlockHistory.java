@@ -1,5 +1,6 @@
 package org.academy.internal.server.time;
 
+import org.academy.api.common.util.BlockUpdateFlags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -100,7 +101,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
             change.last = after;
             change.abilityHarvest |= !before.isAir() && AbilityBlockDrops.currentBreaker() != null;
             change.rejected |= change.before == null || !TemporalBlockImage.supported(after)
-                    || (flags & (Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE)) != 0
+                    || (flags & (Block.UPDATE_MOVE_BY_PISTON | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE)) != 0
                     || level.restoringBlockSnapshots || !before.is(after.getBlock()) && transferring();
         } catch (RuntimeException failure) {
 

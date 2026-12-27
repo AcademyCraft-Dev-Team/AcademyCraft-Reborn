@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skystrike;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -22,13 +23,13 @@ public final class SkyStrikeVisualPacket extends Packet<ClientPacketListener, Sk
     public static final double BROADCAST_RANGE = 128.0;
     public static final StreamCodec<ByteBuf, SkyStrikeVisualPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
-                Vec3.STREAM_CODEC.encode(buffer, packet.impact);
-                ByteBufCodecs.LONG.encode(buffer, packet.seed);
+                AcademyStreamCodecs.VEC3.encode(buffer, packet.impact);
+                AcademyStreamCodecs.LONG.encode(buffer, packet.seed);
                 buffer.writeByte(packet.profile.wireId());
             },
             buffer -> new SkyStrikeVisualPacket(
-                    Vec3.STREAM_CODEC.decode(buffer),
-                    ByteBufCodecs.LONG.decode(buffer),
+                    AcademyStreamCodecs.VEC3.decode(buffer),
+                    AcademyStreamCodecs.LONG.decode(buffer),
                     SkyStrikeProfile.fromWireId(buffer.readUnsignedByte())
             )
     );

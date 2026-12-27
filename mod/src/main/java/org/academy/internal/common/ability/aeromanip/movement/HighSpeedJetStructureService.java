@@ -91,7 +91,7 @@ public final class HighSpeedJetStructureService {
 
     public static int countOwnedNozzles(ServerPlayer player, Vec3 center, double radius, @Nullable Vec3 desiredDirection,
                                         ProgramReach.Area area) {
-        return candidateNozzles(player.level().getEntitiesOfClass(HighSpeedJetNozzle.class,
+        return candidateNozzles(player.serverLevel().getEntitiesOfClass(HighSpeedJetNozzle.class,
                         new AABB(center, center).inflate(radius),
                         nozzle -> nozzle.isOwnedBy(player) && area.contains(nozzle.position())),
                 center, radius, desiredDirection).size();
@@ -187,7 +187,7 @@ public final class HighSpeedJetStructureService {
         if (budget < 0 || budget > MAXIMUM_PROGRAM_BUDGET) {
             return ProgramResult.rejected("invalid_budget");
         }
-        if (!(player.level() instanceof ServerLevel level)
+        if (!(player.serverLevel() instanceof ServerLevel level)
                 || !Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
             return ProgramResult.rejected("host_unavailable");
         }
@@ -284,7 +284,7 @@ public final class HighSpeedJetStructureService {
 
             if (!held.program) return ProgramResult.rejected("skill_session_active");
             if (held.directControl) {
-                if (!(player.level() instanceof ServerLevel level)) {
+                if (!(player.serverLevel() instanceof ServerLevel level)) {
                     return ProgramResult.rejected("host_unavailable");
                 }
                 var status = StructureDirectControl.validate(
@@ -296,7 +296,7 @@ public final class HighSpeedJetStructureService {
                 return ProgramResult.rejected(status == StructureDirectControl.Status.OCCUPIED
                         ? "structure_controlled" : "structure_unavailable");
             }
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.serverLevel() instanceof ServerLevel level)) {
                 return ProgramResult.rejected("host_unavailable");
             }
             var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
@@ -327,7 +327,7 @@ public final class HighSpeedJetStructureService {
             held.controlled = true;
             return ProgramResult.completed("control_acquired", reference);
         }
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         if (!SubLevelStructureRefs.isSubLevel(reference)) {
@@ -386,7 +386,7 @@ public final class HighSpeedJetStructureService {
         }
         if (target != null) {
             if (!finite(target)) return ProgramResult.rejected("invalid_target");
-            var hostLevel = (ServerLevel) player.level();
+            var hostLevel = (ServerLevel) player.serverLevel();
             var canProject = ProgramSpacePolicy.canProject(player);
             if (canProject) {
                 var targetBlock = BlockPos.containing(target);
@@ -484,7 +484,7 @@ public final class HighSpeedJetStructureService {
             Vec3 direction,
             float power
     ) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var status = StructureDirectControl.validate(
@@ -536,7 +536,7 @@ public final class HighSpeedJetStructureService {
             StructureRef reference,
             BlockPos offset
     ) {
-        if (!(player.level() instanceof ServerLevel level)) return false;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return false;
         return resolvesSupportCell(level, reference, offset);
     }
 
@@ -577,7 +577,7 @@ public final class HighSpeedJetStructureService {
     ) {
         requireThread(player);
         if (request == null
-                || !(player.level() instanceof ServerLevel level)
+                || !(player.serverLevel() instanceof ServerLevel level)
                 || !Skills.HIGH_SPEED_JET.get().isEnabled(player)
                 || !Float.isFinite(costMultiplier) || costMultiplier <= 0.0f) {
             return Optional.empty();
@@ -648,7 +648,7 @@ public final class HighSpeedJetStructureService {
                                              LaunchRequest request, List<NozzleMount> mounts,
                                              HighSpeedJetNozzle targetNozzle, int blockCount,
                                              float costMultiplier) {
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var id = SubLevelStructureRefs.id(reference).orElseThrow();
         var runtime = SubLevelServer.runtime(level.getServer(), id).orElse(null);
         var subLevel = runtime == null ? null : runtime.get(id).orElse(null);
@@ -682,7 +682,7 @@ public final class HighSpeedJetStructureService {
 
     static Optional<LaunchPlan> plan(ServerPlayer player, LaunchRequest request) {
         if (player == null || request == null
-                || !(player.level() instanceof ServerLevel level)
+                || !(player.serverLevel() instanceof ServerLevel level)
                 || !level.isInWorldBounds(request.seed)
                 || !level.isLoaded(request.seed)) {
             return Optional.empty();
@@ -823,8 +823,8 @@ public final class HighSpeedJetStructureService {
         tickCapture(player);
         var direct = SUB_LEVEL_SESSIONS.get(playerId);
         if (direct != null) {
-            if (player.level() != direct.level()
-                    || player.level().getGameTime() >= direct.expiresAt()
+            if (player.serverLevel() != direct.level()
+                    || player.serverLevel().getGameTime() >= direct.expiresAt()
                     || !player.isAlive() || player.hasDisconnected()
                     || !Skills.HIGH_SPEED_JET.get().isEnabled(player)
                     || !tickSubLevelDirect(player, direct)) {
@@ -838,10 +838,10 @@ public final class HighSpeedJetStructureService {
             return;
         }
         var programAngular = session.program && session.directControl;
-        var angularControl = session.angularHandoff.retain(player.level().getGameTime(), session.controllerId,
-                programAngular, programAngular && StructureDirectControl.validate(player.level(), session.reference,
+        var angularControl = session.angularHandoff.retain(player.serverLevel().getGameTime(), session.controllerId,
+                programAngular, programAngular && StructureDirectControl.validate(player.serverLevel(), session.reference,
                         player, session.controllerId) == StructureDirectControl.Status.ACTIVE,
-                programAngular && StructureOrientations.controls(player.level(), session.reference, session.controllerId));
+                programAngular && StructureOrientations.controls(player.serverLevel(), session.reference, session.controllerId));
         if (--session.remainingTicks <= 0) {
             if (angularControl) {
 
@@ -873,7 +873,7 @@ public final class HighSpeedJetStructureService {
 
     private static void tickProgramIdle(ServerPlayer player, Session session) {
         if (session.directControl) {
-            if (!(player.level() instanceof ServerLevel level)) return;
+            if (!(player.serverLevel() instanceof ServerLevel level)) return;
             var status = StructureDirectControl.validate(
                     level, session.reference, player, session.controllerId);
             if (status != StructureDirectControl.Status.ACTIVE) {
@@ -905,7 +905,7 @@ public final class HighSpeedJetStructureService {
     }
 
     private static void tickSubLevelDirect(ServerPlayer player, Session session) {
-        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return;
         if (!session.directControl) {
             if (session.program) return;
             var acquired = StructureDirectControl.acquire(level, session.reference, player, session.controllerId);
@@ -996,7 +996,7 @@ public final class HighSpeedJetStructureService {
                     * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                     * system.getPlayerDamageMultiplier(player.getUUID());
             if (target instanceof LivingEntity living && damage > 0) {
-                if (!living.hurtServer(direct.level(), SkillDamageSource.of(player, Skills.HIGH_SPEED_JET.get()),
+                if (!living.hurt(SkillDamageSource.of(player, Skills.HIGH_SPEED_JET.get()),
                         damage)) continue;
                 Skills.HIGH_SPEED_JET.get().onHurt(player, living, damage);
             }
@@ -1078,8 +1078,8 @@ public final class HighSpeedJetStructureService {
         var playerId = player.getUUID();
         var capture = CAPTURES.get(playerId);
         if (capture == null) return;
-        if (!(player.level() instanceof ServerLevel level)
-                || capture.host != player.level()
+        if (!(player.serverLevel() instanceof ServerLevel level)
+                || capture.host != player.serverLevel()
                 || !player.isAlive() || player.hasDisconnected()) {
             CAPTURES.remove(playerId);
             releaseCapture(capture);
@@ -1132,7 +1132,7 @@ public final class HighSpeedJetStructureService {
         if (capture.program) {
             if (!beginProgramSession(player, capture.transactionId, reference, capture.request, capture.nozzles,
                     capture.targetNozzle, capture.launchDirection, capture.positions,
-                    (ServerLevel) player.level())) {
+                    (ServerLevel) player.serverLevel())) {
                 AcademyCraft.LOGGER.warn(
                         "High-Speed Jet program session could not start for {}; structure retained",
                         reference);
@@ -1173,10 +1173,10 @@ public final class HighSpeedJetStructureService {
                     "High-Speed Jet program capture {} lost its handle; structure retained", reference);
             return false;
         }
-        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(),
+        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(),
                 level.getWorldBorder().getMinZ(), level.getWorldBorder().getMaxX(),
-                level.getMaxY(), level.getWorldBorder().getMaxZ());
-        var bounds = regionBounds(positions, launchDirection, level.getMinY(), level.getMaxY(), limits);
+                (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
+        var bounds = regionBounds(positions, launchDirection, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
         StructurePhysicsRegion region = StructurePhysics.attachedRegion(level, reference).orElse(null);
         if (region == null) {
             if (bounds == null) {
@@ -1231,7 +1231,7 @@ public final class HighSpeedJetStructureService {
             List<BlockPos> positions,
             float costMultiplier
     ) {
-        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return;
         if (SubLevelStructureRefs.isSubLevel(reference)) {
             beginSubLevelSession(player, launchId, reference, request, nozzles,
                     targetNozzle, positions.size(), costMultiplier);
@@ -1242,9 +1242,9 @@ public final class HighSpeedJetStructureService {
             reject(player, "captured_handle_unavailable");
             return;
         }
-        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
-                level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
-        var bounds = regionBounds(positions, launchDirection, level.getMinY(), level.getMaxY(), limits);
+        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(), level.getWorldBorder().getMinZ(),
+                level.getWorldBorder().getMaxX(), (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
+        var bounds = regionBounds(positions, launchDirection, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
         StructurePhysicsRegion region = StructurePhysics.attachedRegion(level, reference).orElse(null);
         if (region == null) {
             if (bounds == null) {
@@ -1471,7 +1471,7 @@ public final class HighSpeedJetStructureService {
     }
 
     public static Vec3 localThrustDirection(Direction face) {
-        return Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(-1.0);
+        return Vec3.atLowerCornerOf(face.getNormal()).scale(-1.0);
     }
 
     private record ThrustCommand(Vec3 force, Vec3 localPoint) {
@@ -1487,7 +1487,7 @@ public final class HighSpeedJetStructureService {
     }
 
     private static void followRegion(ServerPlayer player, Session session, StructureMotionState motion) {
-        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return;
         if (!followRegion(level, session.reference, session.region, motion)) {
             stopSession(player.getUUID(), session.launchId, "follow_rebase_failed");
         }
@@ -1506,14 +1506,14 @@ public final class HighSpeedJetStructureService {
                 .inflate(motion.angularVelocity().length() * halfDiagonal * ANGULAR_MARGIN_SECONDS);
         var bounds = region.bounds();
         if (edgeDistance(bounds, predicted) >= FOLLOW_TRIGGER) return true;
-        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
-                level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
+        var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(), level.getWorldBorder().getMinZ(),
+                level.getWorldBorder().getMaxX(), (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
         var candidate = followBounds(bounds, predicted, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+                FOLLOW_TRAILING_MARGIN, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
         if (candidate == null || candidate.equals(bounds) || !tryRebind(region, candidate)) {
 
             var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                    FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+                    FOLLOW_TRAILING_MARGIN, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
             if (conservative == null || conservative.equals(bounds) || !tryRebind(region, conservative)) {
                 AcademyCraft.LOGGER.warn("High-Speed Jet region follow could not rebase {}; ending thrust safely",
                         reference);
@@ -1533,7 +1533,7 @@ public final class HighSpeedJetStructureService {
     }
 
     private static void applyImpacts(ServerPlayer player, Session session, StructureMotionState motion) {
-        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return;
         var projection = projection(level, session.reference, session.region.bounds().inflate(16.0));
         if (projection == null) return;
         var boxes = projection.worldCollisionBoxes();
@@ -1563,7 +1563,7 @@ public final class HighSpeedJetStructureService {
             Entity target,
             StructureMotionState motion
     ) {
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
         var offset = target.getBoundingBox().getCenter().subtract(center);
         var closingPerTick = 0.0;
@@ -1578,9 +1578,7 @@ public final class HighSpeedJetStructureService {
         damage *= system.getPlayerAbilityPowerMultiplier(player.getUUID())
                 * system.getPlayerDamageMultiplier(player.getUUID());
         if (target instanceof LivingEntity living && damage > 0.0f) {
-            var damaged = living.hurtServer(
-                    level,
-                    SkillDamageSource.ofDirect(player, Skills.HIGH_SPEED_JET.get(), direct),
+            var damaged = living.hurt(SkillDamageSource.ofDirect(player, Skills.HIGH_SPEED_JET.get(), direct),
                     damage);
             if (!damaged) return;
             Skills.HIGH_SPEED_JET.get().onHurt(player, living, damage);
@@ -1688,8 +1686,8 @@ public final class HighSpeedJetStructureService {
 
     private static void reject(ServerPlayer player, String detail) {
         AcademyCraft.LOGGER.info("High-Speed Jet launch rejected for {}: {}", player.getUUID(), detail);
-        player.sendOverlayMessage(Component.translatable(
-                "message.academy.high_speed_jet.structure_launch_rejected"));
+        player.displayClientMessage(Component.translatable(
+                "message.academy.high_speed_jet.structure_launch_rejected"), true);
     }
 
     private static int milestone(ServerPlayer player) {
@@ -1700,7 +1698,7 @@ public final class HighSpeedJetStructureService {
             ServerPlayer player,
             LaunchRequest request
     ) {
-        if (!(player.level() instanceof ServerLevel level)) return null;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return null;
         var desiredDirection = normalizeNullable(request.desiredDirection);
         return HighSpeedJet.Server.ownedNozzles(level, player).stream()
                 .filter(nozzle -> !nozzle.isRemoved() && !nozzle.isEntityMounted())
@@ -1732,7 +1730,7 @@ public final class HighSpeedJetStructureService {
     ) {
         if (player == null || center == null || !finite(center)
                 || !Double.isFinite(radius) || radius < 1.0
-                || !(player.level() instanceof ServerLevel level)) {
+                || !(player.serverLevel() instanceof ServerLevel level)) {
             return List.of();
         }
         var owned = Double.isFinite(casterRange) ? HighSpeedJet.Server.ownedNozzles(level, player, casterRange)
@@ -1807,7 +1805,7 @@ public final class HighSpeedJetStructureService {
 
     private static void requireThread(ServerPlayer player) {
         Objects.requireNonNull(player, "player");
-        if (!player.level().getServer().isSameThread()) {
+        if (!player.serverLevel().getServer().isSameThread()) {
             throw new IllegalStateException("High-Speed Jet requires the owning server thread");
         }
     }
@@ -2092,12 +2090,12 @@ public final class HighSpeedJetStructureService {
         }
 
         private boolean usable(ServerPlayer player) {
-            if (!dimension.equals(player.level().dimension())
+            if (!dimension.equals(player.serverLevel().dimension())
                     || !player.isAlive() || player.hasDisconnected()
                     || !Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
                 return false;
             }
-            return StructureSpaces.resolve(player.level().getServer(), reference)
+            return StructureSpaces.resolve(player.serverLevel().getServer(), reference)
                     .map(handle -> handle.lifecycle() == StructureLifecycle.ACTIVE)
                     .orElse(false);
         }

@@ -1,9 +1,9 @@
 package org.academy.api.client.gui.render
 
 import com.mojang.blaze3d.vertex.MeshData
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
+import org.academy.api.client.render.gpu.GpuBufferSlice
+import org.academy.api.client.render.gpu.RenderPipeline
+import org.academy.api.client.render.gpu.DynamicGpuData
 import org.academy.api.client.gui.command.ExpandableDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.render.Render.Buffers.getByteBufferBuilder

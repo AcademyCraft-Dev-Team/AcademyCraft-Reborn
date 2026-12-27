@@ -1,32 +1,23 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -38,27 +29,20 @@ import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaSisterGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE = AcademyCraft.academy("misaka_sister_function");
 
     private MisakaSisterGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> MisakaSisterTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaSisterGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    public static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         assertMskAnchors();
         register(event, "arc_occlusion", "Shared non-player discharge obeys block occlusion", MisakaSisterGameTests::runArcOcclusion);
         register(event, "spawn", "Unawakened spawn smoke", MisakaSisterGameTests::runSpawnSmoke);
@@ -71,14 +55,14 @@ public final class MisakaSisterGameTests {
         register(event, "promax_ladder", "Promax cap ladder", MisakaSisterGameTests::runPromaxLadder);
         register(event, "daily_decay", "Daily perception decay", MisakaSisterGameTests::runDailyDecay);
         register(event, "crop_graze", "Crop graze when hungry", MisakaSisterGameTests::runCropGraze);
-        register(event, "forage_food", "Forage favorite from copper chest", MisakaSisterGameTests::runForageFood);
+        register(event, "forage_food", "Forage favorite from barrel", MisakaSisterGameTests::runForageFood);
         register(event, "unload_favor", "Roster favor without entity", MisakaSisterGameTests::runUnloadFavor);
         register(event, "bind_reject", "Bind reject reconstruction", MisakaSisterGameTests::runBindReject);
         register(event, "sleep_wake", "Sleep wakes at day", MisakaSisterGameTests::runSleepWake);
     }
 
     private static void register(
-            RegisterGameTestsEvent event,
+            GameTestData.Suite event,
             String name,
             String description,
             Consumer<GameTestHelper> runner
@@ -86,13 +70,11 @@ public final class MisakaSisterGameTests {
         var environment = event.registerEnvironment(
                 AcademyCraft.academy("misaka/sister/" + name),
                 name.equals("monster_aggro")
-                        ? new TestEnvironmentDefinition.SetDifficulty(net.minecraft.world.Difficulty.NORMAL)
-                        : new TestEnvironmentDefinition.AllOf(List.of())
+                        ? java.util.Optional.of(net.minecraft.world.Difficulty.NORMAL)
+                        : java.util.Optional.empty()
         );
-        var data = new TestData<>(
-                environment,
-                net.minecraft.world.level.Level.OVERWORLD,
-                Identifier.withDefaultNamespace("empty"),
+        var data = GameTestData.of(environment,
+                ResourceLocation.withDefaultNamespace("empty"),
                 100,
                 0,
                 true,
@@ -119,7 +101,7 @@ public final class MisakaSisterGameTests {
 
     private static void runArcOcclusion(GameTestHelper helper) {
         var caster = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
-        var target = helper.spawn(net.minecraft.world.entity.EntityTypes.COW, 3, 1, 1);
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 3, 1, 1);
         caster.setNoAi(true);
         target.setNoAi(true);
         helper.setBlock(2, 1, 1, Blocks.STONE);
@@ -237,7 +219,7 @@ public final class MisakaSisterGameTests {
         helper.testInfo.addListener(new GameTestListener() {
             private void releaseChunks() {
                 for (var chunk : forcedChunks) {
-                    helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
+                    helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
                 }
                 forcedChunks.clear();
             }
@@ -254,10 +236,10 @@ public final class MisakaSisterGameTests {
             @Override
             public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { releaseChunks(); }
         });
-        var minChunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
-        var maxChunk = ChunkPos.containing(helper.absolutePos(maximum));
-        for (int x = minChunk.x(); x <= maxChunk.x(); x++) {
-            for (int z = minChunk.z(); z <= maxChunk.z(); z++) {
+        var minChunk = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
+        var maxChunk = new ChunkPos(helper.absolutePos(maximum));
+        for (int x = minChunk.x; x <= maxChunk.x; x++) {
+            for (int z = minChunk.z; z <= maxChunk.z; z++) {
                 if (helper.getLevel().setChunkForced(x, z, true)) forcedChunks.add(new ChunkPos(x, z));
             }
         }
@@ -268,7 +250,7 @@ public final class MisakaSisterGameTests {
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) helper.setBlock(x, 0, z, Blocks.STONE);
         }
-        var spawned = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+        var spawned = new net.minecraft.world.entity.monster.Zombie[1];
         var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
         helper.runAtTickTime(1L, () -> {
             var record = sister.rosterRecord().orElseThrow();
@@ -280,7 +262,7 @@ public final class MisakaSisterGameTests {
             sister.setNoAi(true);
             sister.setNoGravity(true);
             sister.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
-            var zombie = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 2, 1, 1);
+            var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 2, 1, 1);
             zombie.setPersistenceRequired();
 
             zombie.goalSelector.removeAllGoals(goal -> true);
@@ -311,7 +293,7 @@ public final class MisakaSisterGameTests {
                                     org.academy.internal.common.world.entity.misaka.MisakaSisterEntity.class,
                                     zombie.getBoundingBox().inflate(4)).contains(sister)
                             + " combat=" + net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat()
-                                    .range(4).test(helper.getLevel(), zombie, sister)
+                                    .range(4).test(zombie, sister)
                             + " section=" + (sister
                                     .levelCallback instanceof
                                     org.academy.internal.common.world.entity.misaka.protection.MisakaSectionCallbackState state
@@ -425,7 +407,7 @@ public final class MisakaSisterGameTests {
             sister.getFoodData().setFoodLevel(5);
             sister.syncFoodLevel();
             var cropPos = helper.absolutePos(new BlockPos(1, 1, 1));
-            sister.snapTo(cropPos.getX() + 0.5, cropPos.getY() + 1.0, cropPos.getZ() + 0.5, 0.0f, 0.0f);
+            sister.moveTo(cropPos.getX() + 0.5, cropPos.getY() + 1.0, cropPos.getZ() + 0.5, 0.0f, 0.0f);
             var goal = new MisakaCropGrazeGoal(sister);
             helper.assertTrue(goal.canUse(), "Hungry sister with no container food should graze");
             goal.start();
@@ -441,12 +423,12 @@ public final class MisakaSisterGameTests {
     }
 
     private static void runForageFood(GameTestHelper helper) {
-        helper.setBlock(2, 1, 1, Blocks.COPPER_CHEST.weathering().unaffected());
+        helper.setBlock(2, 1, 1, Blocks.BARREL);
         var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
         helper.runAtTickTime(1L, () -> {
-            var chestPos = helper.absolutePos(new BlockPos(2, 1, 1));
-            var be = helper.getLevel().getBlockEntity(chestPos);
-            helper.assertTrue(be instanceof net.minecraft.world.Container, "Copper chest must be a container");
+            var barrelPos = helper.absolutePos(new BlockPos(2, 1, 1));
+            var be = helper.getLevel().getBlockEntity(barrelPos);
+            helper.assertTrue(be instanceof net.minecraft.world.Container, "Barrel must be a container");
             var container = (net.minecraft.world.Container) be;
             container.setItem(0, new ItemStack(Items.COOKED_BEEF));
             var record = sister.rosterRecord().orElseThrow();
@@ -454,15 +436,15 @@ public final class MisakaSisterGameTests {
             sister.bindToRecord(record);
             sister.getFoodData().setFoodLevel(8);
             sister.syncFoodLevel();
-            sister.snapTo(chestPos.getX() + 0.5, chestPos.getY(), chestPos.getZ() + 0.5, 0.0f, 0.0f);
+            sister.moveTo(barrelPos.getX() + 0.5, barrelPos.getY(), barrelPos.getZ() + 0.5, 0.0f, 0.0f);
             var goal = new MisakaForageFoodGoal(sister);
-            helper.assertTrue(goal.canUse(), "Hungry sister should forage copper chest food");
+            helper.assertTrue(goal.canUse(), "Hungry sister should forage barrel food");
             goal.start();
             for (int i = 0; i < 5; i++) {
                 goal.tick();
             }
             helper.assertTrue(sister.getFoodLevel() > 8, "Foraging should raise food level");
-            helper.assertTrue(container.getItem(0).isEmpty(), "Chest food should be consumed");
+            helper.assertTrue(container.getItem(0).isEmpty(), "Barrel food should be consumed");
             helper.succeed();
         });
     }
@@ -524,7 +506,7 @@ public final class MisakaSisterGameTests {
     private static void runSleepWake(GameTestHelper helper) {
         forceFixtureChunks(helper, new BlockPos(1, 0, 1));
         var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
-        helper.setBlock(1, 1, 1, Blocks.BED.red());
+        helper.setBlock(1, 1, 1, Blocks.RED_BED);
         helper.runAtTickTime(1L, () -> {
             var record = sister.rosterRecord().orElseThrow();
             record.awakened = true;
@@ -550,15 +532,7 @@ public final class MisakaSisterGameTests {
         });
     }
 
-    private static final class MisakaSisterTestInstance extends GameTestInstance {
-        private static final MapCodec<MisakaSisterTestInstance> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(TestData.CODEC.forGetter(MisakaSisterTestInstance::info))
-                        .apply(instance, data -> new MisakaSisterTestInstance(
-                                "Misaka sister",
-                                MisakaSisterGameTests::runSpawnSmoke,
-                                data
-                        ))
-        );
+    private static final class MisakaSisterTestInstance extends GameTestData.Instance {
 
         private final String description;
         private final Consumer<GameTestHelper> runner;
@@ -566,7 +540,7 @@ public final class MisakaSisterGameTests {
         private MisakaSisterTestInstance(
                 String description,
                 Consumer<GameTestHelper> runner,
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
             this.description = description;
@@ -578,14 +552,5 @@ public final class MisakaSisterGameTests {
             runner.accept(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal(description);
-        }
     }
 }

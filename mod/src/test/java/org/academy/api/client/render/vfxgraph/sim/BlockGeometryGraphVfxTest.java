@@ -101,7 +101,7 @@ class BlockGeometryGraphVfxTest {
         var frame = new BlockGeometryFrame(
                 new @Nullable ByteBuffer[]{solid, cutout, null}, new int[]{20, 8, 0});
         var sampled = new int[1];
-        effect.setBlockGeometrySource(_ -> {
+        effect.setBlockGeometrySource(unused -> {
             sampled[0]++;
             return frame;
         });

@@ -5,7 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -51,7 +51,7 @@ public final class SubLevelClientState {
 
     public static synchronized void accept(SubLevelStatePacket packet) {
         var level = Minecraft.getInstance().level;
-        if (level == null || !level.dimension().identifier().equals(packet.dimension())) return;
+        if (level == null || !level.dimension().location().equals(packet.dimension())) return;
         if (PACKET_DIAGNOSTICS) {
             var counts = PACKET_COUNTS.computeIfAbsent(level, ignored -> new long[5]);
             counts[packet.removed() ? 4 : 0]++;
@@ -103,7 +103,7 @@ public final class SubLevelClientState {
 
     public static synchronized void acceptPose(SubLevelPosePacket packet) {
         var level = Minecraft.getInstance().level;
-        if (PACKET_DIAGNOSTICS && level != null && level.dimension().identifier().equals(packet.dimension())) {
+        if (PACKET_DIAGNOSTICS && level != null && level.dimension().location().equals(packet.dimension())) {
             PACKET_COUNTS.computeIfAbsent(level, ignored -> new long[5])[3]++;
         }
         acceptPose(packet.dimension(), packet.id(), packet.pose(), false);
@@ -111,17 +111,17 @@ public final class SubLevelClientState {
 
     public static synchronized void acceptPoses(SubLevelPoseBatchPacket packet) {
         var level = Minecraft.getInstance().level;
-        if (PACKET_DIAGNOSTICS && level != null && level.dimension().identifier().equals(packet.dimension())) {
+        if (PACKET_DIAGNOSTICS && level != null && level.dimension().location().equals(packet.dimension())) {
             var counts = PACKET_COUNTS.computeIfAbsent(level, ignored -> new long[5]);
             counts[1]++; counts[2] += packet.entries().size();
         }
         for (var entry : packet.entries()) acceptPose(packet.dimension(), entry.id(), entry.pose(), entry.teleport());
     }
 
-    private static void acceptPose(Identifier dimension, SubLevelId id, StructurePose pose,
+    private static void acceptPose(ResourceLocation dimension, SubLevelId id, StructurePose pose,
                                    boolean teleport) {
         var level = Minecraft.getInstance().level;
-        if (level == null || !level.dimension().identifier().equals(dimension)) return;
+        if (level == null || !level.dimension().location().equals(dimension)) return;
         var states = STATES.get(level);
         var previous = states == null ? null : states.get(id);
         if (previous == null) return;
@@ -269,7 +269,7 @@ public final class SubLevelClientState {
         double best = Double.POSITIVE_INFINITY;
         Hit result = null;
         var entities = ENTITIES.getOrDefault(level, Map.of());
-        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         for (var entry : states.entrySet()) {
             var snapshot = entry.getValue();
             if (snapshot.view().isEmpty()) continue;
@@ -286,8 +286,7 @@ public final class SubLevelClientState {
             var localDirection = clip.getDirection();
             var worldDirection = pose.localToWorldDirection(new Vec3(localDirection.getStepX(),
                     localDirection.getStepY(), localDirection.getStepZ()));
-            var face = Direction.getNearest((int) Math.round(worldDirection.x),
-                    (int) Math.round(worldDirection.y), (int) Math.round(worldDirection.z), localDirection);
+            var face = Direction.getNearest(worldDirection);
             best = distance;
             result = new Hit(entry.getKey(), clip.getBlockPos(), face == null ? localDirection : face, point);
         }

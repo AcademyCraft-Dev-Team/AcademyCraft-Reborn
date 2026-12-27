@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program.migrate;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
@@ -292,8 +292,8 @@ class ProgramGraphMigrationTest {
 
     @Test
     void registeredSchemaUpgradesRewriteOldNodeVersionsAndKeepUnmappedOnes() {
-        var category = Identifier.parse("academy:test_migration");
-        var nodeId = Identifier.parse("academy:test_migration/action/sample");
+        var category = ResourceLocation.parse("academy:test_migration");
+        var nodeId = ResourceLocation.parse("academy:test_migration/action/sample");
         ProgramNodeLookup lookup = id -> id.equals(nodeId) ? testType(category, 2) : null;
         var migrator = ProgramGraphMigrator.builder()
                 .schemaUpgrade(nodeId, 1, configuration -> {
@@ -367,7 +367,7 @@ class ProgramGraphMigrationTest {
                 "the retained legacy node keeps its flow wiring");
     }
 
-    private static ProgramNodeType<JsonObject> testType(Identifier category, int schemaVersion) {
+    private static ProgramNodeType<JsonObject> testType(ResourceLocation category, int schemaVersion) {
         return new ProgramNodeType<>() {
             @Override
             public Codec<JsonObject> configurationCodec() {
@@ -422,7 +422,7 @@ class ProgramGraphMigrationTest {
     }
 
     private static AbilityProgram program(
-            Identifier category,
+            ResourceLocation category,
             List<ProgramGraph.Node> nodes,
             List<ProgramGraph.Edge> edges
     ) {
@@ -438,7 +438,7 @@ class ProgramGraphMigrationTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
+            ResourceLocation type,
             ProgramNodeLookup lookup,
             JsonObject configuration
     ) {
@@ -449,8 +449,8 @@ class ProgramGraphMigrationTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
-            Identifier expected,
+            ResourceLocation type,
+            ResourceLocation expected,
             JsonObject configuration
     ) {
         assertEquals(expected, type);
@@ -487,14 +487,14 @@ class ProgramGraphMigrationTest {
 
     private static ProgramGraph.@Nullable Node find(
             List<ProgramGraph.Node> nodes,
-            Identifier type
+            ResourceLocation type
     ) {
         return nodes.stream().filter(node -> node.type().equals(type)).findFirst().orElse(null);
     }
 
     private static ProgramGraph.Node require(
             List<ProgramGraph.Node> nodes,
-            Identifier type
+            ResourceLocation type
     ) {
         var node = find(nodes, type);
         assertNotNull(node, type.toString());

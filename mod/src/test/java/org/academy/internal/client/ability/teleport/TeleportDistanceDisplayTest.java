@@ -9,11 +9,11 @@ class TeleportDistanceDisplayTest {
     @Test
     void distanceUsesBlockCountWhileExistingSlidersKeepPercentages() {
         var percentage = new SkillSettingsRegistry.FloatRange(
-                "intensity", "", 0, 1, 0.05f, () -> 0.5f, _ -> {
+                "intensity", "", 0, 1, 0.05f, () -> 0.5f, unused -> {
         }, () -> {
         });
         var distance = new SkillSettingsRegistry.FloatRange(
-                "distance", "", 0, 64, 1, () -> 12, _ -> {
+                "distance", "", 0, 64, 1, () -> 12, unused -> {
         }, () -> {
         },
                 value -> Integer.toString(Math.round(value)));

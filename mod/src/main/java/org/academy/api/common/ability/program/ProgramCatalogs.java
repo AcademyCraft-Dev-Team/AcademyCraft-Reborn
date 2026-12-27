@@ -1,7 +1,7 @@
 package org.academy.api.common.ability.program;
 
 import com.google.gson.JsonElement;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.compile.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
@@ -46,17 +46,17 @@ public interface ProgramCatalogs {
     }
 
     interface Catalog extends ProgramNodeLookup {
-        Identifier category();
+        ResourceLocation category();
 
         List<? extends Entry> entries();
 
-        @Nullable Entry entry(Identifier id);
+        @Nullable Entry entry(ResourceLocation id);
 
-        @Nullable ProgramNodeSchema schema(Identifier id, JsonElement configuration);
+        @Nullable ProgramNodeSchema schema(ResourceLocation id, JsonElement configuration);
     }
 
     interface Entry {
-        Identifier id();
+        ResourceLocation id();
 
         ProgramNodeType<?> type();
 
@@ -84,17 +84,17 @@ public interface ProgramCatalogs {
 
         boolean categoryRestricted();
 
-        Optional<Identifier> exclusiveCategory();
+        Optional<ResourceLocation> exclusiveCategory();
     }
 
     interface Builder {
-        Builder addCoreNode(Identifier id, ProgramNodeType<?> type, JsonElement config);
+        Builder addCoreNode(ResourceLocation id, ProgramNodeType<?> type, JsonElement config);
 
         Builder includeCommonNodes();
 
-        Builder add(Identifier id, ProgramNodeType<?> type, JsonElement defaultConfiguration, Group group, String translationKey, String portTranslationPrefix, @Nullable Object metadata);
+        Builder add(ResourceLocation id, ProgramNodeType<?> type, JsonElement defaultConfiguration, Group group, String translationKey, String portTranslationPrefix, @Nullable Object metadata);
 
-        Builder add(Identifier id, ProgramNodeType<?> type, JsonElement defaultConfiguration, Group group, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata);
+        Builder add(ResourceLocation id, ProgramNodeType<?> type, JsonElement defaultConfiguration, Group group, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata);
 
         Catalog build();
     }
@@ -104,7 +104,7 @@ public interface ProgramCatalogs {
 
         ProgramValidationResult validation();
 
-        EditResult addNode(Identifier typeId, double x, double y);
+        EditResult addNode(ResourceLocation typeId, double x, double y);
 
         EditResult removeNode(int nodeId);
 
@@ -130,9 +130,9 @@ public interface ProgramCatalogs {
     }
 
     interface Definition {
-        Identifier category();
+        ResourceLocation category();
 
-        Map<Identifier, ProgramNodeType<?>> categoryNodeTypes();
+        Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes();
 
         ProgramRuntime.Handlers categoryExecutors();
 
@@ -146,38 +146,38 @@ public interface ProgramCatalogs {
 
         ProgramSpatialLimits spatialLimits();
 
-        ProgramCompileResult compile(AbilityProgram program, Set<Identifier> capabilities);
+        ProgramCompileResult compile(AbilityProgram program, Set<ResourceLocation> capabilities);
 
-        ProgramCompileResult compile(ProgramGraph graph, Set<Identifier> capabilities);
+        ProgramCompileResult compile(ProgramGraph graph, Set<ResourceLocation> capabilities);
     }
 
-    Catalog catalog(Identifier category, Map<Identifier, Entry> entries);
+    Catalog catalog(ResourceLocation category, Map<ResourceLocation, Entry> entries);
 
-    Builder builder(Identifier category);
+    Builder builder(ResourceLocation category);
 
-    Entry entry(Identifier id, ProgramNodeType<?> type, JsonElement defaultConfiguration, ProgramNodeSchema defaultSchema, Group group, String displayName, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata);
+    Entry entry(ResourceLocation id, ProgramNodeType<?> type, JsonElement defaultConfiguration, ProgramNodeSchema defaultSchema, Group group, String displayName, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata);
 
-    Document document(AbilityProgram program, Catalog catalog, Set<Identifier> capabilities);
+    Document document(AbilityProgram program, Catalog catalog, Set<ResourceLocation> capabilities);
 
-    Document document(AbilityProgram program, Definition definition, Set<Identifier> capabilities);
+    Document document(AbilityProgram program, Definition definition, Set<ResourceLocation> capabilities);
 
-    Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits);
+    Definition define(ResourceLocation category, Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits);
 
-    Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits, ProgramSpatialLimits spatialLimits);
+    Definition define(ResourceLocation category, Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits, ProgramSpatialLimits spatialLimits);
 
     void registerDefinition(Definition definition);
 
-    Definition require(Identifier category);
+    Definition require(ResourceLocation category);
 
     Definition precision();
 
     Collection<Definition> all();
 
-    @Nullable Identifier variant(Identifier id);
+    @Nullable ResourceLocation variant(ResourceLocation id);
 
-    @Nullable ProgramNodeType<?> commonNode(Identifier id);
+    @Nullable ProgramNodeType<?> commonNode(ResourceLocation id);
 
-    Map<Identifier, ProgramNodeType<?>> commonTypes();
+    Map<ResourceLocation, ProgramNodeType<?>> commonTypes();
 
     String groupMode();
 

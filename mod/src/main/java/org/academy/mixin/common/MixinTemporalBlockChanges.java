@@ -1,5 +1,6 @@
 package org.academy.mixin.common;
 
+import org.academy.api.common.util.BlockUpdateFlags;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -19,9 +20,9 @@ abstract class MixinTemporalBlockChanges {
 
     @ModifyExpressionValue(method = "setBlockState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;setBlockState(IIILnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/state/BlockState;"))
-    private BlockState academy$recordChange(BlockState old, BlockPos pos, BlockState state, int flags) {
+    private BlockState academy$recordChange(BlockState old, BlockPos pos, BlockState state, boolean movedByPiston) {
         if (old != state && level instanceof ServerLevel server) {
-            TemporalBlockHistory.changed(server, pos, old, state, flags);
+            TemporalBlockHistory.changed(server, pos, old, state, BlockUpdateFlags.current(movedByPiston));
         }
         if (old != state) ErodedBlocks.changed((LevelChunk) (Object) this, pos, state);
         return old;

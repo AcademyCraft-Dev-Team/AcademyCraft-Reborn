@@ -128,7 +128,7 @@ public final class VacuumDomain extends Skill {
         var binding = Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
                 Client.CONFIG.getKeyBinding(Client.LEGACY_KEY_NAME_CAST, defaultBinding));
-        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, _ -> Client.toggle());
+        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
         ToggleStatusHud.Companion.registerStateProvider(
                 Skills.VACUUM_DOMAIN.get(),
                 () -> AbilitySystemClient.getSkillData(Skills.VACUUM_DOMAIN.get())
@@ -200,7 +200,7 @@ public final class VacuumDomain extends Skill {
 
         private static boolean start(ServerPlayer player) {
             var current = ACTIVE.get(player);
-            if (current != null && (current.level != player.level() || current.query.isClosed())) stop(player);
+            if (current != null && (current.level != player.serverLevel() || current.query.isClosed())) stop(player);
             if (ACTIVE.containsKey(player)) return false;
             ACTIVE.put(player, new Domain(player));
             return true;
@@ -250,7 +250,7 @@ public final class VacuumDomain extends Skill {
             final SkillDamageSource damageSource;
             int milestone;
             Domain(ServerPlayer owner) {
-                this.owner = owner; level = owner.level();
+                this.owner = owner; level = owner.serverLevel();
                 lease = Aeromanip.resourceService().beginUse(owner);
                 damageSource = SkillDamageSource.of(owner, Skills.VACUUM_DOMAIN.get(), DamageTypes.VACUUM_SUFFOCATION);
                 visual = new VacuumVisuals.Lease(owner);
@@ -312,7 +312,7 @@ public final class VacuumDomain extends Skill {
                             ? baseCost * 0.75f
                             : baseCost;
                     enabled = skill.executeContinuousWithResource(
-                            player, _ -> 0.0f, _ -> airCost, (_, _) -> { }, true);
+                            player, unused -> 0.0f, unused -> airCost, (unused, unused2) -> { }, true);
                 }
             }
             if (!enabled) {
@@ -322,7 +322,7 @@ public final class VacuumDomain extends Skill {
             SkillSounds.VACUUM_DOMAIN_VACUUM.loop(player);
             if (opened) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
-                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_DOMAIN.get(),
+                player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_DOMAIN.get(),
                         SoundSource.PLAYERS, 0.55f, 0.9f + player.getRandom().nextFloat() * 0.2f);
             }
             Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));

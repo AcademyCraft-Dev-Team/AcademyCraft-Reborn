@@ -11,7 +11,7 @@ public final class AbilityGameTestSetup {
     }
 
     public static void initialize(GameTestHelper helper, ServerPlayer player, AbilityCategory category, int level, float capacity) {
-        if (!(helper.getLevel().getServer() instanceof GameTestServer) || player.level() != helper.getLevel()) {
+        if (!(helper.getLevel().getServer() instanceof GameTestServer) || player.serverLevel() != helper.getLevel()) {
             throw new IllegalStateException("Expected a player in the GameTest server level");
         }
         var system = AbilitySystemServer.getSystem(player);

@@ -1,56 +1,54 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
-import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 @EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalLifecycleGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_lifecycle_function");
     private static final String XP_FIXTURE = "academy_temporal_xp_fixture";
 
     private TemporalLifecycleGameTests() {}
 
     @SubscribeEvent public static void fixedAward(LivingExperienceDropEvent event) {
 
-        if (event.getEntity().entityTags().contains(XP_FIXTURE)) event.setDroppedExperience(3);
+        if (event.getEntity().getTags().contains(XP_FIXTURE)) event.setDroppedExperience(3);
     }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalLifecycleGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("time/lifecycle"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("time/lifecycle"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 100, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_lifecycle"), new Instance(data));
     }
@@ -100,19 +98,26 @@ public final class TemporalLifecycleGameTests {
         }
 
         private Cow spawn(int x, int z, boolean natural) {
-            var builder = helper.spawnEntity(EntityTypes.COW, x, 3, z);
-            if (natural) builder.requirePersistence(false).spawnReason(EntitySpawnReason.NATURAL);
-            var cow = builder.spawn();
+            Cow cow;
+            if (natural) {
+                cow = new Cow(EntityType.COW, level);
+                var position = helper.absolutePos(new BlockPos(x, 3, z));
+                cow.moveTo(Vec3.atBottomCenterOf(position));
+                EventHooks.finalizeMobSpawn(cow, level, level.getCurrentDifficultyAt(position), MobSpawnType.NATURAL, null);
+                helper.assertTrue(level.addFreshEntity(cow), "Natural spawn fixture could not enter the level");
+            } else {
+                cow = helper.spawn(EntityType.COW, x, 3, z);
+            }
             tracked.add(cow.getUUID());
             cow.setNoAi(true);
             cow.setNoGravity(true);
-            if (natural) helper.assertTrue(cow.getSpawnType() == EntitySpawnReason.NATURAL
+            if (natural) helper.assertTrue(cow.getSpawnType() == MobSpawnType.NATURAL
                     && !cow.isPersistenceRequired(), "Natural spawn fixture was not finalized");
             return cow;
         }
 
         private void kill() {
-            victim.hurtServer(level, victim.damageSources().generic(), 100);
+            victim.hurt(victim.damageSources().generic(), 100);
             helper.assertTrue(victim.isDeadOrDying(), "Expected a real lethal damage event");
             drops = level.getEntitiesOfClass(ItemEntity.class, victim.getBoundingBox().inflate(1));
             helper.assertTrue(!drops.isEmpty(), "Missing actual cow death drops");
@@ -126,7 +131,7 @@ public final class TemporalLifecycleGameTests {
 
         private void killAndPause() {
             victim.addTag(XP_FIXTURE);
-            victim.setLastHurtByPlayer(UUID.randomUUID(), 100);
+            victim.lastHurtByPlayerTime = 100;
             kill();
             reward = orb(3);
             ExperienceOrb.award(level, victim.position(), 7);
@@ -221,11 +226,8 @@ public final class TemporalLifecycleGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { new Scenario(helper).run(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal entity lifecycle"); }
     }
 }

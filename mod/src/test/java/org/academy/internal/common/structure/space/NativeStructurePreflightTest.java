@@ -5,7 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.NativeStructureRuntime;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -32,7 +32,7 @@ class NativeStructurePreflightTest {
     @Test void activeAndUnloadedSavedContentAreBothRetainedByteForByte() throws Exception {
         var manifest = new NativeStructureManifest(directory);
         for (int slot = 0; slot < 2; slot++) {
-            var ref = new StructureRef(UUID.randomUUID(), Identifier.withDefaultNamespace("overworld"),
+            var ref = new StructureRef(UUID.randomUUID(), ResourceLocation.withDefaultNamespace("overworld"),
                     NativeStructureRuntime.ID, 0);
             manifest.claimSlot(slot, ref.id());
             manifest.put(new NativeStructureManifest.Entry(ref, slot, StructurePose.identity(Vec3.ZERO), slot == 0, false));

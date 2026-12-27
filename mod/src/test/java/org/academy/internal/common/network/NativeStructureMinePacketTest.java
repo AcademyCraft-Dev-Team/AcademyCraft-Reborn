@@ -3,7 +3,7 @@ package org.academy.internal.common.network;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureHit;
@@ -102,8 +102,8 @@ class NativeStructureMinePacketTest {
     }
 
     private static StructureHit hit() {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 3);
+        var reference = new StructureRef(new UUID(1, 2), ResourceLocation.withDefaultNamespace("overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "native_level"), 3);
         var pose = new StructurePose(new Vec3(13, 81, -17), new Quaterniond().rotationXYZ(.31, .57, -.22));
         var local = new Vec3(-2.5, 82, 1.5);
         return new StructureHit(new SpaceBlockRef(reference, new BlockPos(-3, 81, 1)), new UUID(3, 4), 12,

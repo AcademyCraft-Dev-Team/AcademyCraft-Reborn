@@ -1,8 +1,8 @@
 package org.academy.api.client.render
 
-import com.mojang.blaze3d.buffers.Std140Builder
-import com.mojang.blaze3d.buffers.Std140SizeCalculator
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
+import org.academy.api.client.render.gpu.Std140Builder
+import org.academy.api.client.render.gpu.Std140SizeCalculator
+import org.academy.api.client.render.gpu.DynamicGpuData
 import org.joml.Vector4f
 import java.nio.ByteBuffer
 

@@ -73,7 +73,7 @@ public final class DamageTypes {
 
     public static final class FullLaminarCut extends SkillDamageSource {
         public FullLaminarCut(ServerPlayer player, Skill skill) {
-            super(player.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LAMINAR_CUT),
+            super(player.serverLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LAMINAR_CUT),
                     player, player, skill);
         }
 

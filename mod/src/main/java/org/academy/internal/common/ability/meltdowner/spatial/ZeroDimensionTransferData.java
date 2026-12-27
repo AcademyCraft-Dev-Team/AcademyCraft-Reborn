@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.meltdowner.spatial;
 import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
@@ -34,16 +34,16 @@ public final class ZeroDimensionTransferData {
     public record Point(String dimension, double x, double y, double z) {
         public Point {
             Objects.requireNonNull(dimension);
-            if (dimension.length() > 128 || Identifier.tryParse(dimension) == null || !Double.isFinite(x)
+            if (dimension.length() > 128 || ResourceLocation.tryParse(dimension) == null || !Double.isFinite(x)
                     || !Double.isFinite(y) || !Double.isFinite(z) || Math.abs(x) > 30_000_000
                     || Math.abs(z) > 30_000_000 || Math.abs(y) > 1_000_000) throw new IllegalArgumentException("Invalid dimension address");
         }
         public EntitySpatialTransfers.Address address() {
-            return new EntitySpatialTransfers.Address(ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)), new Vec3(x, y, z));
+            return new EntitySpatialTransfers.Address(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimension)), new Vec3(x, y, z));
         }
         public BlockPos block() { return BlockPos.containing(x, y, z); }
         public static Point of(EntitySpatialTransfers.Address address) {
-            return new Point(address.dimension().identifier().toString(), address.position().x, address.position().y, address.position().z);
+            return new Point(address.dimension().location().toString(), address.position().x, address.position().y, address.position().z);
         }
     }
 
@@ -103,14 +103,14 @@ public final class ZeroDimensionTransferData {
             var world = preview == null ? null : server.getLevel(preview.source().dimension());
             var entity = world == null || preview.target() == null ? null : world.getEntity(preview.target());
             Point source = preview == null ? null : Point.of(preview.source());
-            if (entity != null) source = new Point(world.dimension().identifier().toString(), entity.getX(), entity.getY(), entity.getZ());
+            if (entity != null) source = new Point(world.dimension().location().toString(), entity.getX(), entity.getY(), entity.getZ());
             return new Session(handle.id(), handle.status(), handle.detail(), handle.remainingTicks(),
                     source, preview == null ? null : Point.of(preview.destination()),
                     preview == null ? List.of() : preview.candidates(),
                     preview == null ? List.of() : preview.sourceBlocks().stream().map(position -> new Point(
-                            preview.source().dimension().identifier().toString(), position.getX(), position.getY(), position.getZ())).toList(),
+                            preview.source().dimension().location().toString(), position.getX(), position.getY(), position.getZ())).toList(),
                     preview == null ? List.of() : preview.destinationBlocks().stream().map(position -> new Point(
-                            preview.destination().dimension().identifier().toString(), position.getX(), position.getY(), position.getZ())).toList(),
+                            preview.destination().dimension().location().toString(), position.getX(), position.getY(), position.getZ())).toList(),
                     preview == null ? null : preview.quote(), preview == null ? null : preview.target(),
                     entity == null ? null : Box.of(entity.getBoundingBox()));
         }

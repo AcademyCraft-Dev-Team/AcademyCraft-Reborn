@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -22,7 +23,7 @@ public final class VectorDefenseFeedbackPacket
     public static final StreamCodec<ByteBuf, VectorDefenseFeedbackPacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT,
             packet -> packet.entityId,
-            ByteBufCodecs.LONG,
+            AcademyStreamCodecs.LONG,
             packet -> packet.serverTick,
             VectorDefenseFeedbackPacket::new
     );
@@ -42,7 +43,7 @@ public final class VectorDefenseFeedbackPacket
     }
 
     public static void broadcast(ServerPlayer defender, long serverTick) {
-        if (!(defender.level() instanceof ServerLevel level)) return;
+        if (!(defender.serverLevel() instanceof ServerLevel level)) return;
         var packet = new VectorDefenseFeedbackPacket(defender.getId(), serverTick);
         for (var observer : level.players()) {
             if (observer.distanceToSqr(defender) <= 128.0 * 128.0) {

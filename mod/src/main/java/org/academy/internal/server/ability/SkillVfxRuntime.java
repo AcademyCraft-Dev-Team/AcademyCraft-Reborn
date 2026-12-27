@@ -78,11 +78,11 @@ public final class SkillVfxRuntime {
         }
 
         public void update(SkillVfxState.Beam beam) {
-            var dimension = level.dimension().identifier();
+            var dimension = level.dimension().location();
             var snapshot = new SkillVfxPacket(dimension, id, ++revision, beam);
             var hidden = new SkillVfxPacket(dimension, id, revision, new SkillVfxState.End(beam.position(), true));
             observers.removeIf(observer -> {
-                if (observer.hasDisconnected() || observer.level() != level) return true;
+                if (observer.hasDisconnected() || observer.serverLevel() != level) return true;
                 if (distanceSquared(beam, observer.position()) <= 96 * 96) return false;
                 send(observer, hidden);
                 return true;
@@ -96,10 +96,10 @@ public final class SkillVfxRuntime {
         }
 
         public void finish(Vec3 position) {
-            var end = new SkillVfxPacket(level.dimension().identifier(), id, ++revision,
+            var end = new SkillVfxPacket(level.dimension().location(), id, ++revision,
                     new SkillVfxState.End(position, false));
             for (var observer : observers) {
-                if (!observer.hasDisconnected() && observer.level() == level) send(observer, end);
+                if (!observer.hasDisconnected() && observer.serverLevel() == level) send(observer, end);
             }
             observers.clear();
         }
@@ -132,7 +132,7 @@ public final class SkillVfxRuntime {
             case SkillVfxState.DimensionCut cut -> cut.origin().distanceTo(cut.position()) + 3;
             default -> throw new IllegalArgumentException("Only one-shot VFX may be emitted");
         };
-        var packet = new SkillVfxPacket(level.dimension().identifier(), ++nextId, 1, state);
+        var packet = new SkillVfxPacket(level.dimension().location(), ++nextId, 1, state);
         for (var observer : level.players()) {
             var range = 96 + radius;
             if (observer.distanceToSqr(state.position()) <= range * range) send(observer, packet);
@@ -169,7 +169,7 @@ public final class SkillVfxRuntime {
                         : capturePlasma(plasma, entry, plasmaTarget, plasmaRate, caster != null, elapsed);
                 boolean changed = entry.last == null || transition || temporalTransition || meaningfulChange(entry.last, state);
                 boolean heartbeat = physicalTick - entry.sentAt >= 20;
-                var packet = new SkillVfxPacket(level.dimension().identifier(), entry.id, ++entry.revision, state);
+                var packet = new SkillVfxPacket(level.dimension().location(), entry.id, ++entry.revision, state);
 
                 for (var observer : level.players()) {
                     var wasWatching = entry.observers.containsKey(observer.getUUID());
@@ -188,7 +188,7 @@ public final class SkillVfxRuntime {
                         entry.observers.remove(observer.getUUID());
                     }
                 }
-                entry.observers.values().removeIf(player -> player.hasDisconnected() || player.level() != level);
+                entry.observers.values().removeIf(player -> player.hasDisconnected() || player.serverLevel() != level);
                 entry.entityAge = entity.tickCount;
                 entry.sampledAt = physicalTick;
                 entry.phase = phase;
@@ -197,7 +197,7 @@ public final class SkillVfxRuntime {
                 if (changed || heartbeat) entry.sentAt = physicalTick;
             }
             if (entity.isRemoved()) {
-                var end = new SkillVfxPacket(level.dimension().identifier(), entry.id, ++entry.revision,
+                var end = new SkillVfxPacket(level.dimension().location(), entry.id, ++entry.revision,
                         new SkillVfxState.End(entity.position(), false));
                 for (var observer : entry.observers.values()) send(observer, end);
                 iterator.remove();
@@ -212,7 +212,7 @@ public final class SkillVfxRuntime {
                 continue;
             }
             queued.getValue().drain(physicalTick, 10, 8, packet -> {
-                if (observer.level().dimension().identifier().equals(packet.dimension)) {
+                if (observer.serverLevel().dimension().location().equals(packet.dimension)) {
                     MisakaNetworkServer.send(observer, packet);
                     sentPackets++;
                 }

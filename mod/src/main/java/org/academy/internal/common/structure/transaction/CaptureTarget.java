@@ -2,7 +2,7 @@ package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -110,5 +110,5 @@ public interface CaptureTarget {
     default void releasePhysics(ServerLevel host, StructureRef target) {
     }
 
-    Identifier backendId();
+    ResourceLocation backendId();
 }

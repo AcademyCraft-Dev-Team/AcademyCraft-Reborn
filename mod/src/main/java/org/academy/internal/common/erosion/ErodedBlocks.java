@@ -146,8 +146,8 @@ public final class ErodedBlocks {
     public static @Nullable Cell at(BlockGetter view, BlockPos pos) {
         LevelChunk chunk;
         if (view instanceof Level level) chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-        else if (view instanceof LevelChunk local && local.getPos().x() == pos.getX() >> 4
-                && local.getPos().z() == pos.getZ() >> 4) chunk = local;
+        else if (view instanceof LevelChunk local && local.getPos().x == pos.getX() >> 4
+                && local.getPos().z == pos.getZ() >> 4) chunk = local;
         else return null;
         if (chunk == null || !chunk.hasData(AttachmentTypes.ERODED_CELLS)) return null;
         return chunk.getData(AttachmentTypes.ERODED_CELLS).cells.get(pos.asLong());
@@ -163,7 +163,7 @@ public final class ErodedBlocks {
                 && previous.solid.sameOccupancy(cell.solid) && previous.solid.heat().onlyRetimed(cell.solid.heat());
         chunk.setData(AttachmentTypes.ERODED_CELLS, new ChunkData(Collections.unmodifiableMap(cells), pos.asLong(),
                 retimed ? Map.of(pos.asLong(), cell.solid.heat().lastTick()) : Map.of()));
-        chunk.markUnsaved();
+        chunk.setUnsaved(true);
     }
 
     public static final class Reheated {
@@ -180,7 +180,7 @@ public final class ErodedBlocks {
 
         public void flush(ServerLevel level) {
             chunks.forEach((chunk, edits) -> {
-                if (level.getChunkSource().getChunkNow(chunk.getPos().x(), chunk.getPos().z()) != chunk) return;
+                if (level.getChunkSource().getChunkNow(chunk.getPos().x, chunk.getPos().z) != chunk) return;
                 var cells = new HashMap<>(chunk.getData(AttachmentTypes.ERODED_CELLS).cells);
                 var times = new HashMap<Long, Long>();
                 edits.forEach((pos, edit) -> {
@@ -191,7 +191,7 @@ public final class ErodedBlocks {
                 });
                 if (!times.isEmpty()) {
                     chunk.setData(AttachmentTypes.ERODED_CELLS, new ChunkData(Collections.unmodifiableMap(cells), 0, Collections.unmodifiableMap(times)));
-                    chunk.markUnsaved();
+                    chunk.setUnsaved(true);
                 }
             });
         }

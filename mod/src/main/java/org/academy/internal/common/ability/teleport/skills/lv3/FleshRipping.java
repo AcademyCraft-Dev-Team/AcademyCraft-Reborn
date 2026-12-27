@@ -1,12 +1,13 @@
 package org.academy.internal.common.ability.teleport.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -65,7 +66,7 @@ public final class FleshRipping extends Skill {
     private static final double MAX_RANGE = 64.0;
     private static final int PROFICIENT_LOCK_GRACE_TICKS = 10;
     private static final float BASE_DAMAGE = 12.0f;
-    private static final Identifier FLESH_RIPPING_ARMOR_ID = AcademyCraft.academy("flesh_ripping_armor");
+    private static final ResourceLocation FLESH_RIPPING_ARMOR_ID = AcademyCraft.academy("flesh_ripping_armor");
 
     public FleshRipping() {
         super(Builder
@@ -90,12 +91,12 @@ public final class FleshRipping extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_RIGHT,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_RIGHT,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.end());
     }
 
@@ -219,16 +220,16 @@ public final class FleshRipping extends Skill {
             var skill = Skills.FLESH_RIPPING.get();
             boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
             var range = coordinated ? 128.0 : skill.scaledRange(player, MAX_RANGE);
-            if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
+            if (!(player.serverLevel().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
                     || CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || player.distanceToSqr(target) > range * range) return;
 
             skill.executeActive(player, (ctx, actualCost) -> {
-                if (!target.isAlive() || target.level() != player.level()
+                if (!target.isAlive() || target.level() != player.serverLevel()
                         || player.distanceToSqr(target) > range * range) return;
                 List<LivingEntity> victims = coordinated
-                        ? player.level().getEntitiesOfClass(LivingEntity.class,
+                        ? player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                         target.getBoundingBox().inflate(5.0),
                         e -> e != player && e.isAlive() && !e.isRemoved()
                                 && e.getBoundingBox().getCenter().distanceToSqr(target.getBoundingBox().getCenter()) <= 25.0
@@ -236,7 +237,7 @@ public final class FleshRipping extends Skill {
                                 && !CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e))
                         : List.of(target);
                 if (victims.isEmpty()) victims = List.of(target);
-                player.level().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
+                player.serverLevel().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 boolean refunded = false;
@@ -249,7 +250,7 @@ public final class FleshRipping extends Skill {
                     );
                     var wasAlive = victim.isAlive();
                     DamageComposition.hurt(
-                            victim, player.level(), SkillDamageSource.of(player, skill),
+                            victim, player.serverLevel(), SkillDamageSource.of(player, skill),
                             damage, victim.getMaxHealth() * 0.05f
                     );
                     if (wasAlive && !victim.isAlive() && !refunded) {
@@ -279,7 +280,7 @@ public final class FleshRipping extends Skill {
                     "armor_rend", 100, (float) -reduction);
             TimedSkillEffectRuntime.schedule(owner, 100, () -> {
                 if (TimedSkillEffectRuntime.get(owner.getUUID(), target.getUUID(),
-                        Skills.FLESH_RIPPING.get(), "armor_rend", owner.level().getGameTime()).isEmpty()) {
+                        Skills.FLESH_RIPPING.get(), "armor_rend", owner.serverLevel().getGameTime()).isEmpty()) {
                     var current = target.getAttribute(Attributes.ARMOR);
                     if (current != null) current.removeModifier(FLESH_RIPPING_ARMOR_ID);
                 }

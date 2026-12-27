@@ -1,6 +1,7 @@
 package org.academy.api.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.glfw.GLFW;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -50,10 +51,10 @@ class InputSystemPairedBindingTest {
     @Test
     void unrelatedReleaseBindingIsNotCancelledWithActivePair() {
         var stops = new AtomicInteger();
-        InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), _ -> {
+        InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), unused -> {
         });
         InputSystem.addKeyBinding(UNRELATED, combo(InputConstants.RELEASE),
-                _ -> stops.incrementAndGet());
+                unused -> stops.incrementAndGet());
 
         InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
         InputSystem.cancelMaintainedKeyBindings();
@@ -63,16 +64,16 @@ class InputSystemPairedBindingTest {
 
     @Test
     void skillShortcutForwardsPressAndReleaseBeforeSecondaryActions() {
-        var id = net.minecraft.resources.Identifier.parse("academy:paired_input_test");
+        var id = net.minecraft.resources.ResourceLocation.parse("academy:paired_input_test");
         var starts = new AtomicInteger();
         var stops = new AtomicInteger();
         var press = id.getPath() + "_press";
         var release = id.getPath() + "_release";
         var secondary = id.getPath() + "_mode";
         try {
-            InputSystem.addKeyBinding(secondary, combo(InputConstants.PRESS), _ -> starts.addAndGet(10));
-            InputSystem.addKeyBinding(press, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
-            InputSystem.addKeyBinding(release, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());
+            InputSystem.addKeyBinding(secondary, combo(InputConstants.PRESS), unused -> starts.addAndGet(10));
+            InputSystem.addKeyBinding(press, combo(InputConstants.PRESS), unused -> starts.incrementAndGet());
+            InputSystem.addKeyBinding(release, combo(InputConstants.RELEASE), unused -> stops.incrementAndGet());
             InputSystem.triggerPrimaryBindingForSkill(id, context(InputConstants.PRESS));
             InputSystem.triggerPrimaryBindingForSkill(id, context(InputConstants.RELEASE));
             assertEquals(1, starts.get());
@@ -85,8 +86,8 @@ class InputSystemPairedBindingTest {
     }
 
     private static void register(AtomicInteger starts, AtomicInteger stops) {
-        InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
-        InputSystem.addKeyBinding(STOP, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());
+        InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), unused -> starts.incrementAndGet());
+        InputSystem.addKeyBinding(STOP, combo(InputConstants.RELEASE), unused -> stops.incrementAndGet());
     }
 
     private static InputSystem.KeyCombination combo(int action) {
@@ -94,7 +95,7 @@ class InputSystemPairedBindingTest {
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_G,
                 action,
-                InputConstants.MOD_ALT
+                GLFW.GLFW_MOD_ALT
         );
     }
 
@@ -103,7 +104,7 @@ class InputSystemPairedBindingTest {
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_G,
                 action,
-                InputConstants.MOD_ALT
+                GLFW.GLFW_MOD_ALT
         );
     }
 }

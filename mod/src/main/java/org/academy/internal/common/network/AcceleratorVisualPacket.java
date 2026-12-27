@@ -1,10 +1,11 @@
 package org.academy.internal.common.network;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -19,24 +20,24 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
 
     private static final Kind[] KINDS = Kind.values();
     public static final StreamCodec<ByteBuf, AcceleratorVisualPacket> CODEC = StreamCodec.of((buffer, packet) -> {
-        Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
+        ResourceLocation.STREAM_CODEC.encode(buffer, packet.dimension);
         buffer.writeByte(packet.kind.ordinal());
         ByteBufCodecs.VAR_INT.encode(buffer, packet.actorEntityId);
         ByteBufCodecs.VAR_INT.encode(buffer, packet.targetEntityId);
-        Vec3.STREAM_CODEC.encode(buffer, packet.origin);
-        Vec3.STREAM_CODEC.encode(buffer, packet.direction);
+        AcademyStreamCodecs.VEC3.encode(buffer, packet.origin);
+        AcademyStreamCodecs.VEC3.encode(buffer, packet.direction);
         buffer.writeFloat(packet.scale);
         ByteBufCodecs.VAR_INT.encode(buffer, packet.durationTicks);
     }, buffer -> {
-        var dimension = Identifier.STREAM_CODEC.decode(buffer);
+        var dimension = ResourceLocation.STREAM_CODEC.decode(buffer);
         int kind = buffer.readUnsignedByte();
         if (kind >= KINDS.length) throw new IllegalArgumentException("Invalid Accelerator visual effect kind");
         return new AcceleratorVisualPacket(dimension, KINDS[kind], ByteBufCodecs.VAR_INT.decode(buffer),
-                ByteBufCodecs.VAR_INT.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer), AcademyStreamCodecs.VEC3.decode(buffer), AcademyStreamCodecs.VEC3.decode(buffer),
                 buffer.readFloat(), ByteBufCodecs.VAR_INT.decode(buffer));
     });
 
-    public final Identifier dimension;
+    public final ResourceLocation dimension;
     public final Kind kind;
     public final int actorEntityId;
     public final int targetEntityId;
@@ -45,7 +46,7 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
     public final float scale;
     public final int durationTicks;
 
-    public AcceleratorVisualPacket(Identifier dimension, Kind kind, int actorEntityId, int targetEntityId,
+    public AcceleratorVisualPacket(ResourceLocation dimension, Kind kind, int actorEntityId, int targetEntityId,
                                    Vec3 origin, Vec3 direction, float scale, int durationTicks) {
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.kind = Objects.requireNonNull(kind, "kind");

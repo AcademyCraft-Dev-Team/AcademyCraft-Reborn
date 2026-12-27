@@ -203,7 +203,7 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
         @SubscribePacket
         public static void handle(MisakaPanelDataPacket packet) {
             Minecraft.getInstance().execute(() ->
-                    Minecraft.getInstance().gui.setScreen(new MisakaNetworkPanelScreen(packet)));
+                    Minecraft.getInstance().setScreen(new MisakaNetworkPanelScreen(packet)));
         }
     }
 }

@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -24,7 +24,7 @@ public final class NativeCaptureTarget implements CaptureTarget {
     public String allocationFailureDetail() {
         return "no_free_native_slot";
     }
-    public static final Identifier ID = NativeStructureRuntime.ID;
+    public static final ResourceLocation ID = NativeStructureRuntime.ID;
 
     private final MinecraftServer server;
     private @Nullable NativeStructureRuntime runtime;
@@ -34,7 +34,7 @@ public final class NativeCaptureTarget implements CaptureTarget {
     }
 
     @Override
-    public Identifier backendId() {
+    public ResourceLocation backendId() {
         return ID;
     }
 

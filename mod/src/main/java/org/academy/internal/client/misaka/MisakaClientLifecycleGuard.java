@@ -180,9 +180,9 @@ public final class MisakaClientLifecycleGuard {
         if (!(decoded instanceof MisakaTrackingPacket statement)) return false;
         ensureContext();
         trace("statement tracking={} id={} gen={} seq={} receipt={} world={}", statement.tracking, statement.entityId,
-                statement.generation, statement.sequence, valid(receipt), world == null ? null : world.dimension().identifier());
+                statement.generation, statement.sequence, valid(receipt), world == null ? null : world.dimension().location());
         if (!valid(receipt) || statement.generation <= 0 || world == null
-                || !statement.dimension.equals(world.dimension().identifier())
+                || !statement.dimension.equals(world.dimension().location())
                 || decoded.getPacketListener() != Minecraft.getInstance().getConnection()) return true;
         Packet<?> following = receipt.index + 1 < receipt.batch.size() ? receipt.batch.get(receipt.index + 1) : null;
         if (statement.tracking && following instanceof ClientboundAddEntityPacket add
@@ -192,7 +192,7 @@ public final class MisakaClientLifecycleGuard {
             ADDITIONS.put(add, statement);
             trace("statement bound to add id={}", statement.entityId);
         } else if (!statement.tracking && following instanceof ClientboundRemoveEntitiesPacket remove
-                && remove.entityIds().size() == 1 && remove.entityIds().getInt(0) == statement.entityId) {
+                && remove.getEntityIds().size() == 1 && remove.getEntityIds().getInt(0) == statement.entityId) {
             Entry entry = find(statement.entityId, statement.entityUuid);
             if (entry != null && entry.generation == statement.generation
                     && LEDGER.stop(statement.session, statement.entityId, statement.entityUuid,
@@ -414,7 +414,7 @@ public final class MisakaClientLifecycleGuard {
                 callback.currentSectionKey = key;
                 callback.currentSection = section;
             }
-            if (entity.isAlwaysTicking() || manager.tickingChunks.contains(entity.chunkPosition().pack())) {
+            if (entity.isAlwaysTicking() || manager.tickingChunks.contains(entity.chunkPosition().toLong())) {
                 if (!levelStorage.tickingEntities.contains(entity)) levelStorage.tickingEntities.add(entity);
             }
             entry.section = key;

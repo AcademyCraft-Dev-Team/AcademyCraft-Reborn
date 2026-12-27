@@ -60,7 +60,7 @@ public final class SpatialStorageService {
         if (drop.isEmpty()) return false;
         for (var unit : carriedUnits(player)) {
             if (!SpatialStorageUnitItem.isEnabled(unit)) continue;
-            SpatialStorageSavedData.get(player.level().getServer()).store(id(unit), drop);
+            SpatialStorageSavedData.get(player.serverLevel().getServer()).store(id(unit), drop);
             return true;
         }
         return false;
@@ -70,7 +70,7 @@ public final class SpatialStorageService {
     private static void captureDrop(EntityJoinLevelEvent event) {
         var player = AbilityBlockDrops.currentBreaker();
         if (player == null || event.loadedFromDisk() || event.getLevel().isClientSide()
-                || event.getLevel() != player.level() || !(event.getEntity() instanceof ItemEntity item)) return;
+                || event.getLevel() != player.serverLevel() || !(event.getEntity() instanceof ItemEntity item)) return;
         if (collect(player, item.getItem())) event.setCanceled(true);
     }
 
@@ -83,7 +83,7 @@ public final class SpatialStorageService {
         }
         if (destination == null) return;
         var visited = new HashSet<UUID>();
-        var data = SpatialStorageSavedData.get(player.level().getServer());
+        var data = SpatialStorageSavedData.get(player.serverLevel().getServer());
         for (var unit : carriedUnits(player)) {
             var id = unit.get(ItemDataComponents.SPATIAL_STORAGE_ID.get());
             if (id != null && visited.add(id)) data.transfer(id, 128, destination);

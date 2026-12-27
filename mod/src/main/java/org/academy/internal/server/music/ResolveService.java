@@ -87,7 +87,7 @@ public final class ResolveService {
 
         var future = CompletableFuture.supplyAsync(() -> doResolve(providerApi, trackId, credential),
                         AcademyCraft.executorService)
-                .whenComplete((_, _) -> IN_FLIGHT.remove(key));
+                .whenComplete((unused, unused2) -> IN_FLIGHT.remove(key));
         IN_FLIGHT.put(key, future);
         return future;
     }
@@ -121,7 +121,7 @@ public final class ResolveService {
             MusicAccountPackets.ResolveRequestPacket packet,
             ServerPlayer player
     ) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         resolve(packet.provider(), packet.trackId())
                 .thenAccept(result -> server.execute(() -> {
                     if (player.hasDisconnected()) return;

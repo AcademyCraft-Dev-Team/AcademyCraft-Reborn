@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureHit;
@@ -16,8 +16,8 @@ public final class NativeStructureHitCodec {
     public static final StreamCodec<ByteBuf, StructureHit> CODEC = new StreamCodec<>() {
         @Override public StructureHit decode(ByteBuf input) {
             var buffer = new FriendlyByteBuf(input);
-            var reference = new StructureRef(buffer.readUUID(), Identifier.parse(buffer.readUtf(256)),
-                    Identifier.parse(buffer.readUtf(256)), buffer.readLong());
+            var reference = new StructureRef(buffer.readUUID(), ResourceLocation.parse(buffer.readUtf(256)),
+                    ResourceLocation.parse(buffer.readUtf(256)), buffer.readLong());
             var runtimeId = buffer.readUUID();
             long revision = buffer.readLong();
             var pose = new StructurePose(readPoint(buffer), buffer.readDouble(), buffer.readDouble(),

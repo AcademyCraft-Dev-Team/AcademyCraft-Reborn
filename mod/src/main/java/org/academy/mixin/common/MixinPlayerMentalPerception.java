@@ -6,7 +6,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.entitycontrol.MentalPerceptionApi;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,7 +28,6 @@ public abstract class MixinPlayerMentalPerception {
     private void academy$rejectHiddenInteraction(
             Entity target,
             InteractionHand hand,
-            Vec3 location,
             CallbackInfoReturnable<InteractionResult> cir
     ) {
         if ((Object) this instanceof ServerPlayer observer

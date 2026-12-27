@@ -8,7 +8,7 @@ public final class MisakaDayTime {
     }
 
     public static long dayTime(Level level) {
-        return level.getOverworldClockTime();
+        return level instanceof ServerLevel serverLevel ? serverLevel.getServer().overworld().getDayTime() : level.getDayTime();
     }
 
     public static int dayIndex(Level level) {
@@ -16,6 +16,6 @@ public final class MisakaDayTime {
     }
 
     public static boolean isNight(Level level) {
-        return level instanceof ServerLevel serverLevel && serverLevel.isDarkOutside();
+        return level instanceof ServerLevel serverLevel && serverLevel.isNight();
     }
 }

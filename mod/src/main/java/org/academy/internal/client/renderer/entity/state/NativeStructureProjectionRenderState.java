@@ -1,19 +1,16 @@
 package org.academy.internal.client.renderer.entity.state;
 
-import com.mojang.blaze3d.vertex.QuadInstance;
+import net.neoforged.neoforge.client.model.lighting.SmoothQuadLighter;
+import net.neoforged.neoforge.client.model.lighting.FlatQuadLighter;
+import net.neoforged.neoforge.client.model.lighting.QuadLighter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockModelLighter;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.resources.model.ModelManager;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import org.academy.api.client.render.state.MovingBlockRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.CardinalLighting;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.ChestBlock;
@@ -21,7 +18,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
-import net.neoforged.neoforge.client.model.ao.EnhancedBlockModelLighter;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.jspecify.annotations.Nullable;
@@ -49,9 +45,8 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
     private @Nullable Object cachedModels;
     private boolean cachedAmbientOcclusion;
     private boolean cachedCutoutLeaves;
-    private final BlockModelLighter batchLighter =
-            EnhancedBlockModelLighter.newInstance();
-    private final QuadInstance batchLightInstance = new QuadInstance();
+    private final QuadLighter smoothLighter = new SmoothQuadLighter(Minecraft.getInstance().getBlockColors());
+    private final QuadLighter flatLighter = new FlatQuadLighter(Minecraft.getInstance().getBlockColors());
 
     public void updateBlocks(NativeStructureView view, ClientLevel level, StructurePose currentPose,
                              ToDoubleFunction<BlockPos> chestOpenness) {
@@ -71,13 +66,13 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
                 }
             }
         }
-        var lighting = rotatedLighting(level.cardinalLighting(), currentPose);
+        var lighting = rotatedLighting(CardinalLighting.from(level), currentPose);
         batchLighting = lighting;
         for (var block : blocks) block.renderState().updateFrame(level, currentPose, lighting);
         var minecraft = Minecraft.getInstance();
-        var models = minecraft.getModelManager().getBlockStateModelSet();
-        boolean ambientOcclusion = minecraft.options.ambientOcclusion().get();
-        boolean cutoutLeaves = minecraft.options.cutoutLeaves().get();
+        var models = minecraft.getModelManager().getMissingModel();
+        boolean ambientOcclusion = Minecraft.useAmbientOcclusion();
+        boolean cutoutLeaves = Minecraft.useFancyGraphics();
         if (contentChanged || cachedModels != models || cachedAmbientOcclusion != ambientOcclusion
                 || cachedCutoutLeaves != cutoutLeaves) {
             cachedModels = models;
@@ -103,9 +98,9 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
             }
         }
         long lightTime = System.nanoTime();
-        for (var cell : solidBatches) cell.updateLightAndTint(lightTime, batchLighter, batchLightInstance);
-        for (var cell : cutoutBatches) cell.updateLightAndTint(lightTime, batchLighter, batchLightInstance);
-        for (var cell : translucentBatches) cell.updateLightAndTint(lightTime, batchLighter, batchLightInstance);
+        for (var cell : solidBatches) cell.updateLightAndTint(lightTime, smoothLighter, flatLighter);
+        for (var cell : cutoutBatches) cell.updateLightAndTint(lightTime, smoothLighter, flatLighter);
+        for (var cell : translucentBatches) cell.updateLightAndTint(lightTime, smoothLighter, flatLighter);
         for (var chest : chests) {
             chest.openness = (float) chestOpenness.applyAsDouble(chest.localPosition);
             chest.lightCoords = LightCoordsUtil.getLightCoords(level,
@@ -113,30 +108,45 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
         }
     }
 
-    public void updateCracks(Map<BlockPos, Integer> stages, ModelManager models) {
+    public void updateCracks(Map<BlockPos, Integer> stages) {
         cracks.clear();
         for (var chest : chests) chest.crackStage = stages.getOrDefault(chest.localPosition, -1);
         if (stages.isEmpty()) return;
-        var random = RandomSource.createThreadLocalInstance();
         for (var block : blocks) {
             var stage = stages.get(block.localPosition());
             if (stage == null || stage < 0 || stage > 9) continue;
-            var local = block.renderState();
-            var model = models.getBlockStateModelSet().get(local.blockState);
-            random.setSeed(local.blockState.getSeed(block.localPosition()));
-            var parts = new ArrayList<BlockStateModelPart>();
-            model.collectParts(local, block.localPosition(), local.blockState, random, parts);
-            cracks.add(new CrackRenderData(block.localPosition(), local.blockState.getOffset(block.localPosition()),
-                    List.copyOf(parts), stage));
+            cracks.add(new CrackRenderData(block.localPosition(), block.renderState(), stage));
         }
     }
 
-    public record CrackRenderData(BlockPos localPosition, Vec3 modelOffset, List<BlockStateModelPart> parts, int stage) {}
+    public record CrackRenderData(BlockPos localPosition, LocalMovingBlockRenderState input, int stage) {}
+
+    public record CardinalLighting(float down, float up, float north, float south, float west, float east) {
+        static final CardinalLighting DEFAULT = new CardinalLighting(0.5f, 1f, 0.8f, 0.8f, 0.6f, 0.6f);
+
+        static CardinalLighting from(ClientLevel level) {
+            return new CardinalLighting(level.getShade(Direction.DOWN, true), level.getShade(Direction.UP, true),
+                    level.getShade(Direction.NORTH, true), level.getShade(Direction.SOUTH, true),
+                    level.getShade(Direction.WEST, true), level.getShade(Direction.EAST, true));
+        }
+
+        public float byFace(Direction direction) {
+            return switch (direction) {
+                case DOWN -> down;
+                case UP -> up;
+                case NORTH -> north;
+                case SOUTH -> south;
+                case WEST -> west;
+                case EAST -> east;
+            };
+        }
+    }
 
     private static boolean fullyOccluded(NativeStructureView view, BlockPos position) {
         for (var direction : Direction.values()) {
-            var neighbor = view.getBlockState(position.relative(direction));
-            if (neighbor.getFaceOcclusionShape(direction.getOpposite()) != Shapes.block()) return false;
+            var adjacent = position.relative(direction);
+            var neighbor = view.getBlockState(adjacent);
+            if (neighbor.getFaceOcclusionShape(view, adjacent, direction.getOpposite()) != Shapes.block()) return false;
         }
         return true;
     }
@@ -166,7 +176,8 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
         private final List<BatchedBlockGeometry.LightQuad> lightQuads;
         private final int[] vertexLights;
         private final long refreshPhase;
-        private int[] tintColors = new int[0];
+        private final int[] tintColors;
+        private final float[] brightness;
         private long lightEpoch = Long.MIN_VALUE;
 
         private BatchRenderData(List<BakedQuad> quads, List<BatchedBlockGeometry.LightQuad> lightQuads,
@@ -175,42 +186,43 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
             this.lightQuads = lightQuads;
             this.input = input;
             vertexLights = new int[quads.size() * 4];
+            brightness = new float[quads.size() * 4];
+            tintColors = new int[quads.size()];
             refreshPhase = Math.floorMod(input.blockPos.hashCode() * 0x9E3779B9L, LIGHT_INTERVAL_NANOS);
         }
 
-        private void updateLightAndTint(long now, BlockModelLighter lighter, QuadInstance instance) {
+        private void updateLightAndTint(long now, QuadLighter smooth, QuadLighter flat) {
             long epoch = Math.floorDiv(now + refreshPhase, LIGHT_INTERVAL_NANOS);
             if (lightEpoch == epoch) return;
             lightEpoch = epoch;
 
-            lighter.reset();
+            smooth.reset();
+            flat.reset();
             lightCoords = 0;
+            var colors = Minecraft.getInstance().getBlockColors();
             for (int index = 0; index < lightQuads.size(); index++) {
                 var source = lightQuads.get(index);
-                if (source.ambientOcclusion()) {
-                    lighter.prepareQuadAmbientOcclusion(input, input.blockState, input.blockPos,
-                            source.quad(), instance);
-                } else {
-                    int flatLight = source.flatFace() == null ? BlockModelLighter.CHECK_LIGHT
-                            : lighter.getLightCoords(input.blockState, input, input.blockPos.relative(source.flatFace()));
-                    lighter.prepareQuadFlat(input, input.blockState, input.blockPos, flatLight,
-                            source.quad(), instance);
-                }
+                var quad = source.quad();
+                var lighter = source.ambientOcclusion() ? smooth : flat;
+                lighter.setup(input, input.blockPos, input.blockState);
+                lighter.computeLightingForQuad(quad.getVertices(), false);
+                tintColors[index] = quad.isTinted()
+                        ? colors.getColor(input.blockState, input, input.blockPos, quad.getTintIndex()) | 0xFF000000 : -1;
                 for (int vertex = 0; vertex < 4; vertex++) {
-                    int sample = instance.getLightCoords(vertex);
+                    int sample = lighter.getComputedLightmap()[vertex];
                     vertexLights[index * 4 + vertex] = sample;
+                    brightness[index * 4 + vertex] = lighter.getComputedBrightness()[vertex];
                     lightCoords = LightCoordsUtil.max(lightCoords, sample);
                 }
             }
-            var sources = Minecraft.getInstance().getBlockColors().getTintSources(input.blockState);
-            if (tintColors.length != sources.size()) tintColors = new int[sources.size()];
-            for (int index = 0; index < sources.size(); index++) {
-                tintColors[index] = sources.get(index).colorInWorld(input.blockState, input, input.blockPos);
-            }
         }
 
-        public int tint(int index) {
-            return index >= 0 && index < tintColors.length ? tintColors[index] : -1;
+        public int tint(int quad) {
+            return tintColors[quad];
+        }
+
+        public float brightness(int quad, int vertex) {
+            return brightness[quad * 4 + vertex];
         }
 
         public int vertexLight(int quad, int vertex) {
@@ -233,7 +245,7 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
 
     public static final class LocalMovingBlockRenderState extends MovingBlockRenderState {
         private final NativeStructureView view;
-        private ClientLevel host;
+        private CardinalLighting cardinalLighting = CardinalLighting.DEFAULT;
         private StructurePose pose = StructurePose.identity(Vec3.ZERO);
 
         private LocalMovingBlockRenderState(NativeStructureView view, NativeStructureView.Cell cell) {
@@ -244,10 +256,14 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
         }
 
         private void updateFrame(ClientLevel host, StructurePose pose, CardinalLighting lighting) {
-            this.host = host;
+            useLevel(host);
             this.pose = pose;
             cardinalLighting = lighting;
-            lightEngine = host.getLightEngine();
+        }
+
+        @Override
+        public float getShade(Direction side, boolean shade) {
+            return shade ? cardinalLighting.byFace(side) : host.getShade(side, false);
         }
 
         private BlockPos worldSample(BlockPos localPosition) {
@@ -280,8 +296,8 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
         }
 
         @Override
-        public int getMinY() {
-            return view.getMinY();
+        public int getMinBuildHeight() {
+            return view.getMinBuildHeight();
         }
 
         @Override

@@ -21,9 +21,6 @@ void main() {
         discard;
     }
 
-    // Reversed Z: a smaller cut depth is farther away. Ignore cut fragments
-    // hidden behind the current scene before the depth buffer reduces the
-    // remaining overlaps to the farthest visible plane.
-    if (gl_FragCoord.z + DEPTH_EPSILON < sceneDepth) discard;
+    if (gl_FragCoord.z > sceneDepth + DEPTH_EPSILON) discard;
     fragColor = vec4(0.0);
 }

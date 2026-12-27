@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.skill;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -9,8 +10,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 public class Arc extends Entity {
     public static final EntityDataAccessor<Float> ID_LENGTH = SynchedEntityData.defineId(Arc.class, EntityDataSerializers.FLOAT);
@@ -36,7 +35,7 @@ public class Arc extends Entity {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
+    public boolean hurt(DamageSource damageSource, float amount) {
         return false;
     }
 
@@ -65,7 +64,7 @@ public class Arc extends Entity {
         currentLifetime--;
         if (currentLifetime <= 0) {
             if (level() instanceof ServerLevel serverLevel) {
-                kill(serverLevel);
+                kill();
             }
         }
     }
@@ -76,11 +75,11 @@ public class Arc extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(CompoundTag tag) {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(CompoundTag tag) {
     }
 
     public float getLength() {

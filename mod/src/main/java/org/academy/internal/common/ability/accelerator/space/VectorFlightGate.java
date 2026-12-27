@@ -56,7 +56,7 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
     static VectorFlightGate open(AbilityActorContext actor, Vec3 entry, @Nullable Vec3 incoming,
                                  Vec3 exit, Vec3 outgoing, Consumer<Projectile> callback) {
         if (callback == null) throw new IllegalArgumentException("Missing crossing listener");
-        var gates = ACTIVE.computeIfAbsent(actor.subject(), _ -> new ArrayList<>(2));
+        var gates = ACTIVE.computeIfAbsent(actor.subject(), unused -> new ArrayList<>(2));
         gates.removeIf(gate -> !gate.valid());
         for (var gate : gates) {
             if ((incoming == null) == (gate.incoming == null)) throw new IllegalStateException("Gate already active");
@@ -170,7 +170,7 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
                 || !VectorSpaceRuntime.permitted(level, owner, destination)
                 || !level.noCollision(shot, box) || !apply(level, owner, shot, destination, path.velocity())) return null;
         passed.add(shot.getUUID());
-        return new Flight(shot, TemporalEntityTracking.clipMotion(shot, remainder), this);
+        return new Flight(shot, path.velocity(), TemporalEntityTracking.clipMotion(shot, remainder), this);
     }
 
     static boolean crossed(ServerLevel level, Projectile shot) {
@@ -204,16 +204,21 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
             if (!moved) return false;
 
             shot.setOldPosAndRot();
-            shot.needsSync = true;
-            shot.syncPosition = true;
-            shot.syncVelocity = true;
+            shot.hasImpulse = true;
+            shot.hurtMarked = true;
             return true;
         } finally {
             if (!moved) CROSSED.remove(shot);
         }
     }
 
-    public record Flight(Projectile shot, Vec3 remainder, VectorFlightGate gate) {
+    public record Flight(Projectile shot, Vec3 velocity, Vec3 remainder, VectorFlightGate gate) {
+        public Vec3 moveTarget(double x, double y, double z) {
+            var position = shot.position();
+            var target = new Vec3(x, y, z);
+            return position.add(velocity).distanceToSqr(target) < EPSILON ? position.add(remainder) : target;
+        }
+
         public HitResult trace(Supplier<HitResult> nativeTrace) {
             var full = shot.getDeltaMovement();
             try {

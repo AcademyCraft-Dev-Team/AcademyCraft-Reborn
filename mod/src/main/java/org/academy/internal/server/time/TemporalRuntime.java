@@ -1,11 +1,10 @@
 package org.academy.internal.server.time;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerTickRateManager;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -139,7 +138,7 @@ public final class TemporalRuntime implements TemporalService {
 
     @Override
     public TemporalReplayAdapter.Registration registerReplayAdapter(
-            Identifier id, EntityType<?> type, TemporalReplayAdapter adapter
+            ResourceLocation id, EntityType<?> type, TemporalReplayAdapter adapter
     ) {
         requireServerThread();
         requireActive();
@@ -392,10 +391,10 @@ public final class TemporalRuntime implements TemporalService {
         );
 
         return new TemporalTickDiagnostics(
-                level.dimension().identifier(),
+                level.dimension().location(),
                 position,
                 level.getGameTime(),
-                level.getDefaultClockTime(),
+                level.getDayTime(),
                 heartbeat,
                 stopped,
                 vanillaState,
@@ -664,7 +663,7 @@ public final class TemporalRuntime implements TemporalService {
 
     private void dispatchPlayerSimulationTicksFromHook(ServerPlayer player, Runnable vanillaPlayerTick) {
         requireServerThread();
-        if (stopped || player.level().getServer() != server) {
+        if (stopped || player.serverLevel().getServer() != server) {
             vanillaPlayerTick.run();
             return;
         }
@@ -681,7 +680,7 @@ public final class TemporalRuntime implements TemporalService {
 
     public boolean isPlayerActionTick(ServerPlayer player) {
         requireServerThread();
-        if (stopped || player.level().getServer() != server) return true;
+        if (stopped || player.serverLevel().getServer() != server) return true;
         var scale = effectiveScale(player, TemporalChannel.ENTITY);
         return scale > 0.0D && (scale >= 1.0D || playerTickPlan(player, scale).logicalTicks() > 0);
     }
@@ -689,7 +688,7 @@ public final class TemporalRuntime implements TemporalService {
     public boolean isPlayerSimulationPaused(ServerPlayer player) {
         requireServerThread();
         return !stopped
-                && player.level().getServer() == server
+                && player.serverLevel().getServer() == server
                 && effectiveScale(player, TemporalChannel.ENTITY) == 0.0D;
     }
 
@@ -865,17 +864,13 @@ public final class TemporalRuntime implements TemporalService {
         );
     }
 
-    public void dispatchThunderTicks(
-            ServerLevel level,
-            BlockPos chunkCenter,
-            Runnable vanillaThunderTick
-    ) {
-        requireHookCaller("dispatchThunderTicks", ServerChunkCache.class);
-        dispatchStochasticTicks(
-                level,
-                chunkCenter,
-                TemporalChannel.WEATHER_AND_RAID,
-                vanillaThunderTick
+    public int thunderAttempts(ServerLevel level, BlockPos chunkCenter) {
+        requireHookCaller("thunderAttempts", ServerLevel.class);
+        requireServerThread();
+        if (stopped || level.getServer() != server) return 1;
+        return TemporalStochasticTickMath.invocationCount(
+                effectiveScale(level, chunkCenter, TemporalChannel.WEATHER_AND_RAID),
+                level.getRandom()::nextDouble
         );
     }
 
@@ -1393,13 +1388,13 @@ public final class TemporalRuntime implements TemporalService {
     private static String describeScope(TemporalScope scope) {
         if (scope instanceof TemporalScope.Save) return "save";
         if (scope instanceof TemporalScope.Dimension dimension) {
-            return "dimension " + dimension.dimension().identifier();
+            return "dimension " + dimension.dimension().location();
         }
         if (scope instanceof TemporalScope.Sphere sphere) {
             return String.format(
                     Locale.ROOT,
                     "sphere %s (%.1f, %.1f, %.1f) r=%.1f",
-                    sphere.dimension().identifier(),
+                    sphere.dimension().location(),
                     sphere.center().x,
                     sphere.center().y,
                     sphere.center().z,

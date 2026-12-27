@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "academy:imag_phase_circuit",
-    "I": "minecraft:iron_block",
-    "P": "academy:imag_phase_plate",
-    "T": "minecraft:piston"
+    "C": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "P": {
+      "item": "academy:imag_phase_plate"
+    },
+    "T": {
+      "item": "minecraft:piston"
+    }
   },
   "pattern": [
     "PPP",

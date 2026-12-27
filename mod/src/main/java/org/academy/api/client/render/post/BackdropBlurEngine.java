@@ -1,15 +1,16 @@
 package org.academy.api.client.render.post;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import org.academy.api.client.render.gpu.Graphics;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import org.academy.api.client.render.gpu.Std140Builder;
+import org.academy.api.client.render.gpu.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.resource.RenderTargetDescriptor;
+import org.academy.api.client.render.gpu.RenderTargetDescriptor;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuBuffer;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import org.academy.api.client.gui.environment.UiEnvironment;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
@@ -62,7 +63,7 @@ public final class BackdropBlurEngine {
                 Render.Buffers.getInstance().getFSQuadVBNDC(),
                 List.of(new TextureBinding(
                         "Sampler0", source,
-                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                        Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                 )),
                 List.of()
         );
@@ -114,22 +115,22 @@ public final class BackdropBlurEngine {
                 span.frac()
         );
 
-        var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         var lo = colorView(levels[span.lo()]);
         if (lo == null) return;
         var hi = colorView(levels[span.hi()]);
         if (hi == null) return;
 
-        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        var encoder = Graphics.getDevice().createCommandEncoder();
         try (var rp = encoder.createRenderPass(
                 () -> "Backdrop fillRegion -> " + target, target, Optional.empty()
         )) {
-            rp.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.BACKDROP_SAMPLE));
+            rp.setPipeline(Graphics.getCompiledPipeline(Render.RenderPipelines.BACKDROP_SAMPLE));
             rp.setUniform("Sampler0", lo, sampler);
             rp.setUniform("Sampler1", hi, sampler);
             rp.setUniform("BackdropInfo", requireUbo().slice());
             rp.setVertexBuffer(0, Render.Buffers.getInstance().getFSQuadVBNDC().slice());
-            var seq = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+            var seq = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
             rp.setIndexBuffer(seq.getBuffer(6), seq.type());
             rp.enableScissor(sx, sy, sw, sh);
             rp.drawIndexed(6, 1, 0, 0, 0);
@@ -148,12 +149,12 @@ public final class BackdropBlurEngine {
         );
         var swap = Render.Buffers.getResourcePool().acquire(desc);
         try {
-            var swapView = swap.getColorTextureView();
+            var swapView = Graphics.colorView(swap);
             if (swapView == null) return;
             var blurUboSlice = Render.BlurUniforms.getBlurUniformsBuffer().slice();
-            var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             var uniforms = List.of(new UniformBinding("BlurInfo", blurUboSlice));
-            var outColor = out.getColorTextureView();
+            var outColor = Graphics.colorView(out);
             if (outColor == null) return;
 
             Render.BlurUniforms.writeBlurUniforms(new Vector2f(w, h), 1f, 0f, radius);
@@ -186,7 +187,7 @@ public final class BackdropBlurEngine {
         var sizes = BackdropBlur.pyramidSize(width, height, layerCount);
         for (var i = 0; i < layerCount; i++) {
             var size = sizes.get(i);
-            levels[i] = new TextureTarget(
+            levels[i] = Graphics.target(
                     "BackdropBlur-L" + i, size.width(), size.height(), GpuFormat.RGBA8_UNORM, null
             );
         }
@@ -198,7 +199,7 @@ public final class BackdropBlurEngine {
     private GpuBuffer requireUbo() {
         if (ubo != null) return ubo;
         var uboUsage = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
-        var buffer = RenderSystem.getDevice().createBuffer(
+        var buffer = Graphics.getDevice().createBuffer(
                 () -> "BackdropBlur UBO", uboUsage, BackdropUniforms.UBO_SIZE
         );
         ubo = buffer;
@@ -221,13 +222,13 @@ public final class BackdropBlurEngine {
                     levelLerp,
                     0f
             ).write(builder);
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), builder.get());
+            Graphics.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), builder.get());
         }
     }
 
     @Nullable
     private static GpuTextureView colorView(@Nullable TextureTarget target) {
-        return target == null ? null : target.getColorTextureView();
+        return target == null ? null : Graphics.colorView(target);
     }
 
     private record BackdropUniforms(

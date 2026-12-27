@@ -1,7 +1,7 @@
 package org.academy.internal.server.ability.electromaster;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,7 +12,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.electromaster.LevitationTuning;
 
 public final class MagneticFieldEffects {
-    public static final Identifier SOURCE = AcademyCraft.academy("magnetic_field");
+    public static final ResourceLocation SOURCE = AcademyCraft.academy("magnetic_field");
 
     private MagneticFieldEffects() {
     }

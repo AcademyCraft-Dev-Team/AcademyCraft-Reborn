@@ -155,8 +155,8 @@ public final class MisakaRosterWorldReconcile {
             return false;
         }
         var level = MisakaSisterMaterializer.sampleLevel(server, record);
-        return level.getChunkSource().hasChunk(chunk.x(), chunk.z())
-                && level.entityManager.areEntitiesLoaded(chunk.pack());
+        return level.getChunkSource().hasChunk(chunk.x, chunk.z)
+                && level.entityManager.areEntitiesLoaded(chunk.toLong());
     }
 
     private static @Nullable MisakaSisterEntity findStrayAnywhere(
@@ -171,7 +171,7 @@ public final class MisakaRosterWorldReconcile {
         var chunk = MisakaSisterMaterializer.hintChunk(record);
         if (chunk != null) {
             var level = MisakaSisterMaterializer.sampleLevel(server, record);
-            if (level.getChunkSource().hasChunk(chunk.x(), chunk.z())) {
+            if (level.getChunkSource().hasChunk(chunk.x, chunk.z)) {
                 var inChunk = findStrayInChunk(level, chunk, record);
                 if (inChunk != null) {
                     return inChunk;

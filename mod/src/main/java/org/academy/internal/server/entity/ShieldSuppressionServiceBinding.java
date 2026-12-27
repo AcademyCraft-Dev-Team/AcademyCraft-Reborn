@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,14 +21,14 @@ public final class ShieldSuppressionServiceBinding implements ShieldSuppressionS
     }
 
     @Override
-    public ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
-                                                           int durationTicks, Identifier pool, float remaining) {
+    public ShieldSuppressionLease acquireCommitted(Entity subject, ResourceLocation source,
+                                                           int durationTicks, ResourceLocation pool, float remaining) {
         return ShieldSuppressionRuntime.acquireCommitted(subject, source, durationTicks, pool, remaining);
     }
 
     @Override
-    public ShieldSuppressionLease acquireExpected(Entity subject, Identifier source,
-                                                          int durationTicks, Identifier pool, float remaining) {
+    public ShieldSuppressionLease acquireExpected(Entity subject, ResourceLocation source,
+                                                          int durationTicks, ResourceLocation pool, float remaining) {
         return ShieldSuppressionRuntime.acquireExpected(subject, source, durationTicks, pool, remaining);
     }
 
@@ -38,12 +38,12 @@ public final class ShieldSuppressionServiceBinding implements ShieldSuppressionS
     }
 
     @Override
-    public void declareDamage(Entity subject, Identifier pool, DamageSource source, float damage) {
+    public void declareDamage(Entity subject, ResourceLocation pool, DamageSource source, float damage) {
         ShieldSuppressionRuntime.declareDamage(subject, pool, source, damage);
     }
 
     @Override
-    public void declareDamage(Entity subject, Identifier pool, DamageSource source, float before, float damage) {
+    public void declareDamage(Entity subject, ResourceLocation pool, DamageSource source, float before, float damage) {
         ShieldSuppressionRuntime.declareDamage(subject, pool, source, before, damage);
     }
 
@@ -53,7 +53,7 @@ public final class ShieldSuppressionServiceBinding implements ShieldSuppressionS
     }
 
     @Override
-    public float projected(Entity subject, Identifier pool, float observed) {
+    public float projected(Entity subject, ResourceLocation pool, float observed) {
         return ShieldSuppressionRuntime.projected(subject, pool, observed);
     }
 
@@ -78,7 +78,7 @@ public final class ShieldSuppressionServiceBinding implements ShieldSuppressionS
     }
 
     @Override
-    public void recordCommitted(Entity subject, Identifier pool, float accepted) {
+    public void recordCommitted(Entity subject, ResourceLocation pool, float accepted) {
         ShieldSuppressionRuntime.recordCommitted(subject, pool, accepted);
     }
 
@@ -93,7 +93,7 @@ public final class ShieldSuppressionServiceBinding implements ShieldSuppressionS
     }
 
     @Override
-    public Scope beginDamage(Entity subject, DamageSource source, Identifier pool, float damage) {
+    public Scope beginDamage(Entity subject, DamageSource source, ResourceLocation pool, float damage) {
         return ShieldSuppressionRuntime.beginExpectedDamage(subject, source, pool, damage);
     }
 }

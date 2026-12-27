@@ -104,8 +104,8 @@ public final class MapTileBuilder {
 
         var baseX = chunkX << 4;
         var baseZ = chunkZ << 4;
-        var minY = level.getMinY();
-        var maxY = level.getMaxY();
+        var minY = level.getMinBuildHeight();
+        var maxY = (level.getMaxBuildHeight() - 1);
         var ceilingDimension = level.dimensionType().hasCeiling();
         var ceiling = ceilingDimension
                 ? NO_CEILING
@@ -301,7 +301,7 @@ public final class MapTileBuilder {
         var pos = new BlockPos.MutableBlockPos();
         return resolveCeilingDimensionColumnY(CEILING_REFERENCE_Y, minY, maxY, y -> {
             var state = level.getBlockState(pos.set(blockX, y, blockZ));
-            return state.getLightDampening() == 0 && !state.is(Blocks.LAVA);
+            return state.getLightBlock(level, pos) == 0 && !state.is(Blocks.LAVA);
         });
     }
 
@@ -338,10 +338,10 @@ public final class MapTileBuilder {
      * under the Nether's roof.
      */
     public static int visibleSurfaceY(ServerLevel level, int blockX, int blockZ) {
-        var minY = level.getMinY();
+        var minY = level.getMinBuildHeight();
         var chunk = level.getChunkSource().getChunkNow(blockX >> 4, blockZ >> 4);
         if (chunk == null) return minY;
-        var maxY = level.getMaxY();
+        var maxY = (level.getMaxBuildHeight() - 1);
         var surface = level.dimensionType().hasCeiling()
                 ? resolveCeilingDimensionSurfaceY(level, blockX, blockZ, minY, maxY)
                 : resolveSurfaceY(level, blockX, blockZ,

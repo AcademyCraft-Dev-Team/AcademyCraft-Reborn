@@ -25,7 +25,7 @@ public final class MisakaNetManageSupport {
         if (record == null || player == null || record.networkNodePos == null) {
             return false;
         }
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) {
             return false;
         }
@@ -37,7 +37,7 @@ public final class MisakaNetManageSupport {
             return true;
         }
         boolean reconstruction = record.isReconstruction || record.perception >= 101;
-        return reconstruction && FavorService.isPrivilegePlayer(record, player.getGameProfile().name());
+        return reconstruction && FavorService.isPrivilegePlayer(record, player.getGameProfile().getName());
     }
 
     public static void sendManagePage(ServerPlayer player, UUID misakaUuid, int pageIndex) {
@@ -52,7 +52,7 @@ public final class MisakaNetManageSupport {
             UUID misakaUuid,
             int pageIndex
     ) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null || misakaUuid == null) {
             return null;
         }
@@ -62,7 +62,7 @@ public final class MisakaNetManageSupport {
         }
 
         PerceptionService.tryIntegrateIfEligible(server, record);
-        var level = (ServerLevel) player.level();
+        var level = (ServerLevel) player.serverLevel();
         MisakaComputeIndex.get(server).rebuildIfDirty(server);
         var overworld = server.overworld();
         var networkId = MisakaNAT.get().resolveNetworkId(overworld, record.networkNodePos);
@@ -110,7 +110,7 @@ public final class MisakaNetManageSupport {
         boolean integrated = MisakaComputeIndex.get(server).reconstructionSisterUuid(networkId) != null;
         float totalMsk = MisakaComputeIndex.get(server).networkTotals().getOrDefault(networkId, 0f);
         float demandMsk = MisakaComputeContribution.networkDemandMsk(server, networkId);
-        String playerName = player.getGameProfile().name();
+        String playerName = player.getGameProfile().getName();
         float yourAllocated = MisakaComputeContribution.lastAllocatedMsk(playerName);
         if (!(yourAllocated > 0.0f) && integrated) {
             int pct = playerAlloc.getOrDefault(player.getUUID(), 0);
@@ -154,7 +154,7 @@ public final class MisakaNetManageSupport {
     }
 
     public static boolean setAllocations(ServerPlayer player, UUID misakaUuid, Map<UUID, Integer> percents) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null || misakaUuid == null) {
             return false;
         }
@@ -191,7 +191,7 @@ public final class MisakaNetManageSupport {
         if (actor == null || consoleMisakaUuid == null || targetMisakaUuid == null) {
             return false;
         }
-        var server = actor.level().getServer();
+        var server = actor.serverLevel().getServer();
         if (server == null) {
             return false;
         }
@@ -230,7 +230,7 @@ public final class MisakaNetManageSupport {
         if (permission == null || permission == MisakaNetworkPermission.OWNER) {
             return false;
         }
-        var server = actor.level().getServer();
+        var server = actor.serverLevel().getServer();
         if (server == null) {
             return false;
         }
@@ -245,7 +245,7 @@ public final class MisakaNetManageSupport {
         }
         var onlineTarget = MisakaPlayers.findOnlineByName(server, targetPlayerName);
         UUID targetUuid = onlineTarget == null ? null : onlineTarget.getUUID();
-        String nameCache = onlineTarget == null ? targetPlayerName.trim() : onlineTarget.getGameProfile().name();
+        String nameCache = onlineTarget == null ? targetPlayerName.trim() : onlineTarget.getGameProfile().getName();
         if (targetUuid == null) {
 
             for (var row : governance.listMemberRows(networkId)) {

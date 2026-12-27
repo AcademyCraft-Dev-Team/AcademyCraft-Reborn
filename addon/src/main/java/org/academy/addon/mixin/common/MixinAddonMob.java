@@ -1,12 +1,10 @@
 package org.academy.addon.mixin.common;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import org.academy.api.common.entitycontrol.AttackDecision;
 import org.academy.addon.common.mentalout.control.MentalControlMobAccess;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.jspecify.annotations.Nullable;
@@ -49,7 +47,7 @@ public abstract class MixinAddonMob implements MentalControlMobAccess {
     }
 
     @Shadow
-    protected abstract void customServerAiStep(ServerLevel level);
+    protected abstract void customServerAiStep();
 
     @Override
     public @Nullable LivingEntity academy$getRawMentalControlTarget() {
@@ -87,38 +85,8 @@ public abstract class MixinAddonMob implements MentalControlMobAccess {
         academy$maintainForcedTarget(mob);
     }
 
-    @Inject(method = "canAttack", at = @At("HEAD"), cancellable = true)
-    private void academy$allowForcedMentalTarget(
-            LivingEntity target,
-            CallbackInfoReturnable<Boolean> cir
-    ) {
-        var decision = MentalControlRuntime.attackDecision((Mob) (Object) this, target);
-        if (decision == AttackDecision.ALLOW) cir.setReturnValue(true);
-        if (decision == AttackDecision.DENY) cir.setReturnValue(false);
-    }
-
-    @Inject(method = "asValidTarget", at = @At("HEAD"), cancellable = true)
-    private void academy$acceptForcedMentalTarget(
-            LivingEntity target,
-            CallbackInfoReturnable<LivingEntity> cir
-    ) {
-        if (target == null) return;
-        var decision = MentalControlRuntime.attackDecision((Mob) (Object) this, target);
-        if (decision == AttackDecision.ALLOW) cir.setReturnValue(target);
-        if (decision == AttackDecision.DENY) cir.setReturnValue(null);
-    }
-
     @Inject(method = "getTarget", at = @At("HEAD"), cancellable = true)
     private void academy$getForcedMentalTarget(CallbackInfoReturnable<LivingEntity> cir) {
-        var target = MentalControlRuntime.getForcedTarget((Mob) (Object) this);
-        if (target == null) target = MentalControlRuntime.getGuardTarget((Mob) (Object) this);
-        if (target != null) {
-            cir.setReturnValue(target);
-        }
-    }
-
-    @Inject(method = "getTargetUnchecked", at = @At("HEAD"), cancellable = true)
-    private void academy$getUncheckedForcedMentalTarget(CallbackInfoReturnable<LivingEntity> cir) {
         var target = MentalControlRuntime.getForcedTarget((Mob) (Object) this);
         if (target == null) target = MentalControlRuntime.getGuardTarget((Mob) (Object) this);
         if (target != null) {
@@ -192,12 +160,12 @@ public abstract class MixinAddonMob implements MentalControlMobAccess {
             method = "serverAiStep",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/entity/Mob;customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V"
+                    target = "Lnet/minecraft/world/entity/Mob;customServerAiStep()V"
             )
     )
-    private void academy$suppressEntitySpecificActions(Mob instance, ServerLevel level) {
+    private void academy$suppressEntitySpecificActions(Mob instance) {
         if (!MentalControlRuntime.suppressesAutonomousActions(instance)) {
-            customServerAiStep(level);
+            customServerAiStep();
         }
     }
 

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:imag_phase_circuit"
+        "recipe": "academy:imag_phase_circuit"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

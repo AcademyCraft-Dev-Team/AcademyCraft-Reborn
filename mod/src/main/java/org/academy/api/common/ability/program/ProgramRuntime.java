@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -100,7 +100,7 @@ public interface ProgramRuntime {
     }
 
     interface Handlers {
-        @Nullable NodeHandler<?> find(Identifier id);
+        @Nullable NodeHandler<?> find(ResourceLocation id);
 
         static Handlers firstOf(Handlers... sources) {
             var chain = List.of(sources);
@@ -143,7 +143,7 @@ public interface ProgramRuntime {
     enum TerminationKind { COMPLETED, FAILED, EXPIRED, CANCELLED }
     record Termination(TerminationKind kind, int nodeId, ProgramVmDiagnostic diagnostic,
                        @Nullable String port, @Nullable String detail) {}
-    record SessionKey(UUID ownerId, Identifier category, UUID programId, int slot) {}
+    record SessionKey(UUID ownerId, ResourceLocation category, UUID programId, int slot) {}
 
     record FactorNode<C>(String path, Codec<C> configurationCodec, C defaultValue,
                             Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
@@ -154,7 +154,7 @@ public interface ProgramRuntime {
             this(path, configurationCodec, defaultValue, schemas, role, purity, executor, ProgramNodeScope.COMMON);
         }
 
-        public Identifier id() {
+        public ResourceLocation id() {
             return AcademyCraft.academy("program/core/" + path);
         }
 
@@ -168,11 +168,11 @@ public interface ProgramRuntime {
         @Override public List<ProgramConfigurationPort> configurationPorts(C configuration) { return List.of(); }
     }
 
-    Reach query(ServerPlayer player, Identifier category);
+    Reach query(ServerPlayer player, ResourceLocation category);
 
     Reach query(ServerPlayer player);
 
-    Reach action(ServerPlayer player, Identifier category);
+    Reach action(ServerPlayer player, ResourceLocation category);
 
     Reach action(ServerPlayer player);
 
@@ -196,13 +196,13 @@ public interface ProgramRuntime {
 
     Frame frame(ProgramActionTransaction transaction, @Nullable Object environment, @Nullable Invocation invocation, @Nullable LongSupplier gameTime);
 
-    Targets targets(ServerPlayer player, Identifier category, int maximumResults);
+    Targets targets(ServerPlayer player, ResourceLocation category, int maximumResults);
 
-    boolean isSupportedCategory(@Nullable Identifier category);
+    boolean isSupportedCategory(@Nullable ResourceLocation category);
 
-    void executeBlockEvent(ServerPlayer owner, Identifier category, String name, ProgramBlockEvent event);
+    void executeBlockEvent(ServerPlayer owner, ResourceLocation category, String name, ProgramBlockEvent event);
 
-    boolean admitBlockEffect(ServerPlayer owner, Identifier category, long gameTime);
+    boolean admitBlockEffect(ServerPlayer owner, ResourceLocation category, long gameTime);
 
     ProgramVmDiagnostic precisionDiagnostic(PrecisionGraph.Diagnostic diagnostic);
 
@@ -226,11 +226,11 @@ public interface ProgramRuntime {
 
     float costMultiplier(AbilityProgram program);
 
-    boolean matchesHealth(AbilityProgram program, ServerPlayer player, Identifier category, int slot);
+    boolean matchesHealth(AbilityProgram program, ServerPlayer player, ResourceLocation category, int slot);
 
-    Identifier entryId(Identifier category);
+    ResourceLocation entryId(ResourceLocation category);
 
-    ProgramNodeType<?> entryType(Identifier category);
+    ProgramNodeType<?> entryType(ResourceLocation category);
 
     Session session(CompiledProgram program);
 
@@ -240,7 +240,7 @@ public interface ProgramRuntime {
                    @Nullable Object attachment, int fuelPerTick, long logicalTick, long maxLifetimeTicks,
                    BiConsumer<SessionKey, Termination> listener);
 
-    Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
+    Execution execute(CompiledProgram program, ServerPlayer player, ResourceLocation category, int fuelPerTick,
                       Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation);
 
     boolean hurt(LivingEntity target, SkillDamageSource original, float amount, float percentage, @Nullable Projection projection, BooleanSupplier ordinary);
@@ -251,9 +251,9 @@ public interface ProgramRuntime {
 
     ProgramFactor livingFactor(NodeContext context, LivingEntity entity);
 
-    void registerExecutionAdapter(Identifier category, CategoryExecutionAdapter adapter);
+    void registerExecutionAdapter(ResourceLocation category, CategoryExecutionAdapter adapter);
 
     ExecutionOutcome failureOutcome(ProgramVmResult vmResult, Optional<ProgramActionTransaction.Result> transactionResult);
 
-    <T extends SkillData> void registerBookMigration(Identifier category, BookMigration<T> migration);
+    <T extends SkillData> void registerBookMigration(ResourceLocation category, BookMigration<T> migration);
 }

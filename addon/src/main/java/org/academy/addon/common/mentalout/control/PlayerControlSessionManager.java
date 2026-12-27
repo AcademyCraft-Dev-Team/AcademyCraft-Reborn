@@ -10,7 +10,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
@@ -22,7 +22,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -39,6 +38,7 @@ import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -430,7 +430,7 @@ public final class PlayerControlSessionManager {
             FREEZE_ANCHORS.remove(player.getUUID());
             return false;
         }
-        var anchor = FREEZE_ANCHORS.computeIfAbsent(player.getUUID(), _ ->
+        var anchor = FREEZE_ANCHORS.computeIfAbsent(player.getUUID(), unused ->
                 new Anchor(player.position(), player.getYRot(), player.getXRot()));
         correct(player, anchor, packet.getYRot(player.getYRot()), packet.getXRot(player.getXRot()));
         return true;
@@ -517,7 +517,7 @@ public final class PlayerControlSessionManager {
             player.connection.teleport(anchor.position.x, anchor.position.y, anchor.position.z,
                     safeYaw, safePitch);
         });
-        player.syncVelocity = true;
+        player.hurtMarked = true;
     }
 
     private static boolean isRetained(Session session) {
@@ -658,8 +658,8 @@ public final class PlayerControlSessionManager {
                 }
                 session.lastHotbarSwitchTick = now;
                 var inventory = session.subject.getInventory();
-                inventory.setSelectedSlot(packet.value);
-                session.subject.connection.send(new ClientboundSetHeldSlotPacket(packet.value));
+                inventory.selected = packet.value;
+                session.subject.connection.send(new ClientboundSetCarriedItemPacket(packet.value));
                 session.subject.inventoryMenu.broadcastChanges();
                 sendTargetViewState(session, now);
             }
@@ -785,7 +785,7 @@ public final class PlayerControlSessionManager {
                 subject.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
             });
             session.lastGoodPosition = subject.position();
-            subject.syncVelocity = true;
+            subject.hurtMarked = true;
 
             if (oldPosition.distanceToSqr(subject.position()) > 1.0e-8
                     || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
@@ -798,7 +798,7 @@ public final class PlayerControlSessionManager {
         } catch (RuntimeException exception) {
             LOGGER.error(
                     "Failed to apply server-side controlled-player frame to {}",
-                    subject.getGameProfile().name(),
+                    subject.getGameProfile().getName(),
                     exception
             );
             stop(session, EndReason.LIFECYCLE, true);
@@ -833,7 +833,7 @@ public final class PlayerControlSessionManager {
             return;
         }
         subject.attack(target);
-        subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        subject.swing(InteractionHand.MAIN_HAND, true);
     }
 
     private static void feedbackAction(Session session, String key) {
@@ -856,11 +856,8 @@ public final class PlayerControlSessionManager {
         if (entity != null) {
             if (entity instanceof LivingEntity living
                     && COMBAT.preventsPvp(session.controller, living)) return;
-            subject.interactOn(
-                    entity,
-                    hand,
-                    entity.getBoundingBox().getCenter().subtract(entity.position())
-            );
+            var hit = entity.getBoundingBox().getCenter().subtract(entity.position());
+            if (!entity.interactAt(subject, hit, hand).consumesAction()) subject.interactOn(entity, hand);
             closeUnauthorizedContainer(subject);
             return;
         }
@@ -1007,7 +1004,7 @@ public final class PlayerControlSessionManager {
         for (var slot = 0; slot < 9; slot++) hotbar.add(inventory.getItem(slot).copy());
         var state = new TargetViewState(
                 hotbar,
-                inventory.getSelectedSlot(),
+                inventory.selected,
                 subject.getOffhandItem().copy(),
                 subject.getHealth(),
                 subject.getMaxHealth(),
@@ -1036,8 +1033,8 @@ public final class PlayerControlSessionManager {
         } catch (RuntimeException exception) {
             LOGGER.error(
                     "Failed to send controlled-player view snapshot from {} to {}",
-                    subject.getGameProfile().name(),
-                    session.controller.getGameProfile().name(),
+                    subject.getGameProfile().getName(),
+                    session.controller.getGameProfile().getName(),
                     exception
             );
             stop(session, EndReason.LIFECYCLE, true);
@@ -1075,7 +1072,7 @@ public final class PlayerControlSessionManager {
     }
 
     private static void feedback(ServerPlayer player, String key) {
-        player.sendOverlayMessage(Component.translatable(key));
+        player.displayClientMessage(Component.translatable(key), true);
     }
 
     private static void feedbackControlEnd(ServerPlayer controller, EndReason reason) {
@@ -1381,7 +1378,7 @@ public final class PlayerControlSessionManager {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
-        public static final StreamCodec<ByteBuf, TogglePacket> CODEC = ByteBufCodecs.LONG.map(
+        public static final StreamCodec<ByteBuf, TogglePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 TogglePacket::new, packet -> packet.sequence);
         private final long sequence;
 

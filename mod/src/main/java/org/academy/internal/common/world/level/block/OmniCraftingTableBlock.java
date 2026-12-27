@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
@@ -35,6 +38,22 @@ public final class OmniCraftingTableBlock extends MultiBlock {
             new Vec3i(1, 1, 0)
     );
     public static final String OMNI_CRAFTING_TABLE_SCREEN = "omni_crafting_table_screen";
+
+    @Override
+    protected MapCodec<OmniCraftingTableBlock> codec() {
+        return simpleCodec(OmniCraftingTableBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof Container container && (!(container instanceof MultiBlockEntity part) || part.isMain())) {
+                Containers.dropContents(level, pos, container);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
 
     public OmniCraftingTableBlock(Properties properties) {
         super(properties.noOcclusion());

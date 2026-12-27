@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Predicate;
 
 public final class SubLevelRestoreService {
@@ -167,10 +166,9 @@ public final class SubLevelRestoreService {
             double targetZ = base.getZ() + (oldPosition.z - originZ);
             float yaw = entity.getYRot(), pitch = entity.getXRot();
             try {
-
-                var migrated = entity.teleport(new TeleportTransition(host,
-                        new Vec3(targetX, targetY, targetZ), Vec3.ZERO, yaw, pitch, Set.of(),
-                        TeleportTransition.DO_NOTHING));
+                var migrated = entity.changeDimension(new DimensionTransition(host,
+                        new Vec3(targetX, targetY, targetZ), Vec3.ZERO, yaw, pitch,
+                        DimensionTransition.DO_NOTHING));
                 if (migrated == null) return false;
                 moved.add(new Moved(migrated, storage.level(), oldPosition, yaw, pitch));
 
@@ -188,8 +186,8 @@ public final class SubLevelRestoreService {
         for (int index = moved.size() - 1; index >= 0; index--) {
             var entry = moved.get(index);
             try {
-                var restored = entry.entity().teleport(new TeleportTransition(entry.level(), entry.position(),
-                        Vec3.ZERO, entry.yaw(), entry.pitch(), Set.of(), TeleportTransition.DO_NOTHING));
+                var restored = entry.entity().changeDimension(new DimensionTransition(entry.level(), entry.position(),
+                        Vec3.ZERO, entry.yaw(), entry.pitch(), DimensionTransition.DO_NOTHING));
                 if (restored == null || !registered(entry.level(), restored)) complete = false;
             } catch (RuntimeException failure) {
                 complete = false;

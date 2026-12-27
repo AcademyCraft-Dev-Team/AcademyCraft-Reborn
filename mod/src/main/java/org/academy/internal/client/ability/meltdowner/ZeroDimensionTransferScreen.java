@@ -2,15 +2,15 @@ package org.academy.internal.client.ability.meltdowner;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import org.academy.api.client.input.KeyEvent;
+import org.academy.api.client.gui.event.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.gui.chrome.SkillChromeDraw;
 import org.academy.api.client.gui.chrome.SkillGuiTokens;
 import org.academy.api.client.gui.chrome.SkillPanelScaffold;
@@ -98,9 +98,9 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
                 || !previous.dimensions().equals(next.dimensions()) || previous.enabled() != next.enabled()) {
             error = null;
             confirmDelete = -1;
-            if (minecraft != null && minecraft.gui.screen() == this) rebuild();
+            if (minecraft != null && minecraft.screen == this) rebuild();
         }
-        if (success && acknowledged == Action.SAVE && minecraft.gui.screen() == this) super.onClose();
+        if (success && acknowledged == Action.SAVE && minecraft.screen == this) super.onClose();
     }
 
     @Override protected void onInit() { rebuild(); }
@@ -381,7 +381,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         var remote = draft.remote();
         if (action != Action.LOAD_MARK && action != Action.RECORD_CURRENT && action != Action.RECORD_AIM) {
             String dimension = edits.getOrDefault("dimension", remote.dimension()).trim();
-            if (dimension.isEmpty() || Identifier.tryParse(dimension) == null) throw invalid("dimension");
+            if (dimension.isEmpty() || ResourceLocation.tryParse(dimension) == null) throw invalid("dimension");
             remote = new Point(dimension, numeric("x", remote.x(), -30000000, 30000000),
                     numeric("y", remote.y(), -1000000, 1000000), numeric("z", remote.z(), -30000000, 30000000));
         }
@@ -562,8 +562,8 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         };
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
         SkillChromeDraw.drawTerminalFrame(g, left, top, panelWidth, panelHeight);
         SkillChromeDraw.drawTitleAccentTick(g, left + 8, top + 7, 10, SkillGuiTokens.ACCENT_MELTDOWNER);
         int headerLeft = left + 14;
@@ -574,7 +574,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         int titleBudget = Math.max(0, (right - meterWidth - 6) - headerLeft);
         SkillTypography.drawLabel(g, font, heading(), headerLeft, top + 2, titleBudget, 20,
                 SkillGuiTokens.TEXT_PRIMARY, mouseX, mouseY);
-        g.text(font, meter, right - meterWidth, titleY, SkillGuiTokens.ACCENT_MELTDOWNER, false);
+        g.drawString(font, meter, right - meterWidth, titleY, SkillGuiTokens.ACCENT_MELTDOWNER, false);
         g.fill(left + 8, top + 24, right, top + 25, SkillGuiTokens.DIVIDER_STRONG);
         if (useSidebar) {
             int dividerX = left + SIDEBAR_WIDTH + 12;
@@ -589,12 +589,12 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         for (var field : inputs) if (field.input.visible) {
             var input = field.input;
             String fieldLabel = SkillTypography.ellipsize(font, field.label.getString(), input.getWidth() + 4);
-            g.text(font, fieldLabel, input.getX(), input.getY() - 10, SkillGuiTokens.TEXT_SECONDARY, false);
+            g.drawString(font, fieldLabel, input.getX(), input.getY() - 10, SkillGuiTokens.TEXT_SECONDARY, false);
             SkillChromeDraw.drawUnderlineInput(g, input.getX() - 2, input.getY() - 1,
                     input.getWidth() + 3, 12, input.isFocused(), false, SkillGuiTokens.ACCENT_MELTDOWNER);
-            input.extractRenderState(g, mouseX, mouseY, partialTick);
+            input.render(g, mouseX, mouseY, partialTick);
         }
-        for (var control : controls) if (control.visible) control.extractRenderState(g, mouseX, mouseY, partialTick);
+        for (var control : controls) if (control.visible) control.render(g, mouseX, mouseY, partialTick);
         if (maxScroll() > 0) {
             int trackTop = bodyTop + 19;
             int trackBottom = bodyBottom - 19;
@@ -631,7 +631,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             this.row = row;
             if (Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
         }
-        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             boolean focus = isHoveredOrFocused();
             boolean selected = style == Style.SELECTED;
             boolean primary = style == Style.PRIMARY;
@@ -644,7 +644,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             int limit = Math.max(0, getWidth() - 8);
             String shown = SkillTypography.ellipsize(font, value, limit);
             int textY = SkillTypography.centerY(getY(), getHeight(), font);
-            g.text(font, shown, getX() + (getWidth() - font.width(shown)) / 2, textY, color, false);
+            g.drawString(font, shown, getX() + (getWidth() - font.width(shown)) / 2, textY, color, false);
         }
     }
 }

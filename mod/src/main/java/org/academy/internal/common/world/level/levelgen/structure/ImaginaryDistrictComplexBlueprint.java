@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.level.levelgen.structure;
 
+import net.minecraft.nbt.Tag;
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -69,16 +71,16 @@ final class ImaginaryDistrictComplexBlueprint {
     private static boolean appendRoom(Map<BlockPos, Column> columns, ImaginaryDistrictLayout.Piece piece,
                                       CompoundTag tag) {
         var module = piece.module();
-        var size = tag.getListOrEmpty("size");
-        if (size.getIntOr(0, 0) != module.width || size.getIntOr(1, 0) != module.height
-                || size.getIntOr(2, 0) != module.length) return false;
+        var size = tag.getList("size", Tag.TAG_INT);
+        if (size.getInt(0) != module.width || size.getInt(1) != module.height
+                || size.getInt(2) != module.length) return false;
 
-        var palette = tag.getList("palettes").map(palettes -> palettes.getListOrEmpty(0))
-                .orElseGet(() -> tag.getListOrEmpty("palette"));
+        var palette = TagValues.getList(tag, "palettes").map(palettes -> palettes.getList(0))
+                .orElseGet(() -> tag.getList("palette", Tag.TAG_COMPOUND));
         var solid = new boolean[palette.size()];
         var stair = new boolean[palette.size()];
         for (int i = 0; i < palette.size(); i++) {
-            var name = palette.getCompoundOrEmpty(i).getStringOr("Name", "");
+            var name = palette.getCompound(i).getString("Name");
             solid[i] = switch (name) {
                 case "", "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:structure_void" -> false;
                 default -> true;
@@ -89,12 +91,13 @@ final class ImaginaryDistrictComplexBlueprint {
         var floors = new boolean[module.width][module.length];
         var stairs = new boolean[module.width][module.length];
         var masks = new int[module.width][module.length];
-        for (var block : tag.getListOrEmpty("blocks").compoundStream().toList()) {
-            var position = block.getListOrEmpty("pos");
-            int x = position.getIntOr(0, -1);
-            int y = position.getIntOr(1, -1);
-            int z = position.getIntOr(2, -1);
-            int state = block.getIntOr("state", -1);
+        for (var block : tag.getList("blocks", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast).toList()) {
+            var position = block.getList("pos", Tag.TAG_INT);
+            if (position.size() != 3) return false;
+            int x = position.getInt(0);
+            int y = position.getInt(1);
+            int z = position.getInt(2);
+            int state = block.contains("state", Tag.TAG_ANY_NUMERIC) ? block.getInt("state") : -1;
             if (x < 0 || x >= module.width || z < 0 || z >= module.length || y < 0 || y >= module.height
                     || state < 0 || state >= solid.length) return false;
             if (!solid[state]) continue;

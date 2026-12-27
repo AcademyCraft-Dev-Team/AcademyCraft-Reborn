@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.academy.api.common.data.TagValues;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -60,10 +61,10 @@ public final class DestroyBlocksSetting {
     }
 
     public static boolean canDestroyBlocks(ServerPlayer player) {
-        var decision = AbilityEffectPolicy.blockDestruction(player.level());
+        var decision = AbilityEffectPolicy.blockDestruction(player.serverLevel());
         if (decision != AbilityEffectPolicy.Decision.DEFAULT) return decision == AbilityEffectPolicy.Decision.ALLOW;
         if (!isDestroyBlocksEnabled(player)) return false;
-        return isServerBlockDestructionAllowed(player.level());
+        return isServerBlockDestructionAllowed(player.serverLevel());
     }
 
     public static boolean isServerBlockDestructionAllowed(Level level) {
@@ -87,11 +88,11 @@ public final class DestroyBlocksSetting {
 
     public static boolean canDestroyBlocks(ServerPlayer player, Skill skill) {
         if (!supportsSkillBlockDestruction(skill)) return false;
-        var decision = AbilityEffectPolicy.blockDestruction(player.level());
+        var decision = AbilityEffectPolicy.blockDestruction(player.serverLevel());
         if (decision != AbilityEffectPolicy.Decision.DEFAULT) return decision == AbilityEffectPolicy.Decision.ALLOW;
         if (!canDestroyBlocksBySkillSetting(player, skill)) return false;
         return usesIndependentBlockDestructionSetting(skill)
-                ? isServerBlockDestructionAllowed(player.level()) : canDestroyBlocks(player);
+                ? isServerBlockDestructionAllowed(player.serverLevel()) : canDestroyBlocks(player);
     }
 
     public static boolean canDestroyBlocksBySkillSetting(Player player, Skill skill) {
@@ -176,7 +177,7 @@ public final class DestroyBlocksSetting {
             if (legacyData.contains(TAG_KEY_DESTROY_BLOCKS)) {
                 setDestroyBlocksEnabled(
                         player,
-                        legacyData.getBoolean(TAG_KEY_DESTROY_BLOCKS).orElse(true)
+                        TagValues.getBoolean(legacyData, TAG_KEY_DESTROY_BLOCKS).orElse(true)
                 );
                 legacyData.remove(TAG_KEY_DESTROY_BLOCKS);
             } else {

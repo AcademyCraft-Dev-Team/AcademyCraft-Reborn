@@ -26,9 +26,9 @@ public final class ProgramNodes {
             }
             @Override public ProgramNodeRole role() { return ProgramNodeRole.ENTRY; }
             @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
-            @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(category.identifier()); }
+            @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(category.location()); }
             @Override public ProgramNodeExecution<VoidConfiguration> execution() {
-                return (_, _, _) -> ProgramNodeStep.next("flow");
+                return (unused, unused2, unused3) -> ProgramNodeStep.next("flow");
             }
             @Override public ProgramNodeEditorMetadata editorMetadata() {
                 return new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.FLOW,

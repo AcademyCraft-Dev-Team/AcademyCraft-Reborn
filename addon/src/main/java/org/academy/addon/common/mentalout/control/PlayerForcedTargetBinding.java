@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.control;
 
-import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
@@ -8,7 +8,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.SwingAnimation;
+
 import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
 
@@ -90,7 +90,7 @@ final class PlayerForcedTargetBinding implements ControlBinding {
                 && subject.getAttackStrengthScale(0.0f) >= 0.9f
                 && MentalControlRuntime.canForceAttack(subject, target)) {
             subject.attack(target);
-            subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            subject.swing(InteractionHand.MAIN_HAND, true);
         }
         submit(0.0f, aim, false, false);
     }
@@ -126,7 +126,7 @@ final class PlayerForcedTargetBinding implements ControlBinding {
         var inventory = subject.getInventory();
         var bestSlot = -1;
         var bestScore = Integer.MIN_VALUE;
-        for (var slot = 0; slot < inventory.getNonEquipmentItems().size(); slot++) {
+        for (var slot = 0; slot < inventory.items.size(); slot++) {
             var stack = inventory.getItem(slot);
             var score = weaponScore(stack, ranged);
             if (score <= bestScore) continue;
@@ -160,9 +160,9 @@ final class PlayerForcedTargetBinding implements ControlBinding {
             inventory.pickSlot(slot);
             subject.inventoryMenu.broadcastChanges();
         } else {
-            inventory.setSelectedSlot(slot);
+            inventory.selected = slot;
         }
-        subject.connection.send(new ClientboundSetHeldSlotPacket(inventory.getSelectedSlot()));
+        subject.connection.send(new ClientboundSetCarriedItemPacket(inventory.selected));
     }
 
     private void useRangedWeapon(long now) {

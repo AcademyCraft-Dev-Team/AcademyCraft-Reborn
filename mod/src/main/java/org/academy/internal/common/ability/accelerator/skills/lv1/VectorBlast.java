@@ -1,12 +1,13 @@
 package org.academy.internal.common.ability.accelerator.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -82,7 +83,7 @@ public final class VectorBlast extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
 
         var blastBinding = InputSystem.combo(InputSystem.InputType.MOUSE,
-                InputConstants.MOUSE_BUTTON_LEFT, InputConstants.RELEASE, InputConstants.MOD_SHIFT);
+                InputConstants.MOUSE_BUTTON_LEFT, InputConstants.RELEASE, GLFW.GLFW_MOD_SHIFT);
         InputSystem.addKeyBinding(
                 Client.KEY_NAME_USE,
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_USE, blastBinding),
@@ -173,7 +174,7 @@ public final class VectorBlast extends Skill {
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
-            if (!(player.level() instanceof ServerLevel level)) return false;
+            if (!(player.serverLevel() instanceof ServerLevel level)) return false;
             return Skills.VECTOR_BLAST.get().executeActive(
                     player, BLAST_STACK_GROUP, BLAST_STACK_LIMIT,
                     (context, actualCost) -> fire(player, level));
@@ -204,7 +205,7 @@ public final class VectorBlast extends Skill {
                     SoundEvents.VECTOR_BLAST.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
             SpawnVfxGraphPacket.broadcast(level,
-                    Identifier.fromNamespaceAndPath("academy", "vfxgraph/vector_blast"),
+                    ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/vector_blast"),
                     origin, direction, -1, 1f, 0.65f,
                     Map.of("length", (float) range, "width", (float) beamRadius,
                             "seed", (float) player.getRandom().nextInt(65536)));
@@ -232,7 +233,7 @@ public final class VectorBlast extends Skill {
                 var impulse = blastImpulse(direction, target.getBoundingBox().getCenter().distanceTo(origin), range);
                 EntityMotionGuard.runWithMotionSource(player, () -> target.setDeltaMovement(
                         target.getDeltaMovement().scale(0.25).add(impulse)));
-                target.needsSync = true;
+                target.hasImpulse = true;
                 if (target instanceof ServerPlayer victim) {
                     victim.connection.send(new ClientboundSetEntityMotionPacket(victim));
                 }

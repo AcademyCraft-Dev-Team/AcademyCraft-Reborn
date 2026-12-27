@@ -1,5 +1,9 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -7,8 +11,6 @@ import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.wireless.WirelessNode;
@@ -53,7 +55,8 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         isOpen = open;
         var currentAnimationState = previousIsOpen ? openingState : closingState;
         var targetAnimationDefinition = open ? AbilityDeveloperAnimation.OPENING : AbilityDeveloperAnimation.CLOSING;
-        var elapsedMillis = currentAnimationState.getTimeInMillis(ticks);
+        currentAnimationState.updateTime(ticks, 1.0f);
+        var elapsedMillis = currentAnimationState.getAccumulatedTime();
         openingState.stop();
         closingState.stop();
         if (elapsedMillis > 0) {
@@ -89,7 +92,9 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         var targetAnimationState = isNearby ? standingState : lyingDownState;
         var targetAnimationDefinition = isNearby ? AbilityDeveloperAnimation.STANDING : AbilityDeveloperAnimation.LYING_DOWN;
 
-        var elapsedMillis = currentAnimationState.getTimeInMillis(ticks);
+        currentAnimationState.updateTime(ticks, 1.0f);
+
+        var elapsedMillis = currentAnimationState.getAccumulatedTime();
         currentAnimationState.stop();
 
         if (elapsedMillis > 0) {
@@ -206,8 +211,9 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
         if (isMain()) {
             output.putInt("energy_stored", energyStored);
             if (connectedNodePos != null) {
@@ -217,8 +223,9 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         if (isMain()) {
             energyStored = Mth.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
             connectedNodePos = null;
@@ -268,11 +275,13 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
     public float getPodStandingTime(float partialTick) {
         var ageInTicks = ticks + partialTick;
         if (standingState.isStarted()) {
-            var elapsedSeconds = standingState.getTimeInMillis(ageInTicks) / 1000.0f;
+            standingState.updateTime(ageInTicks, 1.0f);
+            var elapsedSeconds = standingState.getAccumulatedTime() / 1000.0f;
             return Mth.clamp(elapsedSeconds, 0.0f, 1.5f);
         }
         if (lyingDownState.isStarted()) {
-            var elapsedSeconds = lyingDownState.getTimeInMillis(ageInTicks) / 1000.0f;
+            lyingDownState.updateTime(ageInTicks, 1.0f);
+            var elapsedSeconds = lyingDownState.getAccumulatedTime() / 1000.0f;
             return Mth.clamp(1.5f - elapsedSeconds, 0.0f, 1.5f);
         }
         return 0.0f;

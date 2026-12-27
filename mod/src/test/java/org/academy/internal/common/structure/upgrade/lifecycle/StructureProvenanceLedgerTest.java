@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 import org.junit.jupiter.api.Test;
@@ -19,12 +19,12 @@ class StructureProvenanceLedgerTest {
     @TempDir Path directory;
 
     private static StructureRef reference(long generation) {
-        return new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:sublevel"), generation);
+        return new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:sublevel"), generation);
     }
 
     private static StructureProvenance.Metadata metadata() {
-        return StructureProvenance.SkillCreation.resting(UUID.randomUUID(), Identifier.parse("academy:kinetic_throw"))
+        return StructureProvenance.SkillCreation.resting(UUID.randomUUID(), ResourceLocation.parse("academy:kinetic_throw"))
                 .capture(UUID.randomUUID(), 52);
     }
 
@@ -61,8 +61,8 @@ class StructureProvenanceLedgerTest {
     void sameUuidAcrossBackendOrDimensionNeverAliases() throws IOException {
         var ledger = new StructureProvenanceLedger(directory);
         var ref = reference(1);
-        var otherBackend = new StructureRef(ref.id(), ref.dimension(), Identifier.parse("foreign:ship"), 0);
-        var otherDimension = new StructureRef(ref.id(), Identifier.parse("minecraft:the_nether"), ref.backend(), 0);
+        var otherBackend = new StructureRef(ref.id(), ref.dimension(), ResourceLocation.parse("foreign:ship"), 0);
+        var otherDimension = new StructureRef(ref.id(), ResourceLocation.parse("minecraft:the_nether"), ref.backend(), 0);
         ledger.commit(ref, metadata());
         assertTrue(ledger.metadata(otherBackend).isEmpty());
         assertTrue(ledger.metadata(otherDimension).isEmpty());
@@ -126,7 +126,7 @@ class StructureProvenanceLedgerTest {
         var seed = metadata();
         var unknown = new StructureProvenance.Metadata(seed.source(), seed.creationOperationId(), seed.rootLineageId(),
                 Optional.empty(), seed.ownerId(), seed.skillId(), seed.sourceGridRotation(),
-                new StructureProvenance.RestorePolicy(Identifier.parse("thirdparty:future_rest"), 9, Map.of("delay", 300.0)), 52);
+                new StructureProvenance.RestorePolicy(ResourceLocation.parse("thirdparty:future_rest"), 9, Map.of("delay", 300.0)), 52);
         var ref = reference(1);
         new StructureProvenanceLedger(directory).commit(ref, unknown);
         assertEquals(unknown, new StructureProvenanceLedger(directory).metadata(ref).orElseThrow());

@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -12,13 +13,18 @@ import org.academy.internal.common.world.level.block.entity.WindGenPillarBlockEn
 
 public final class WindGenPillarBlock extends BaseEntityBlock {
 
+    @Override
+    protected MapCodec<WindGenPillarBlock> codec() {
+        return simpleCodec(WindGenPillarBlock::new);
+    }
+
     public WindGenPillarBlock(Properties properties) {
         super(properties.noOcclusion());
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return cube(8.8692435136, 16, 8.8692435136);
+        return box(3.5653782432, 0, 3.5653782432, 12.4346217568, 16, 12.4346217568);
     }
 
     @Override

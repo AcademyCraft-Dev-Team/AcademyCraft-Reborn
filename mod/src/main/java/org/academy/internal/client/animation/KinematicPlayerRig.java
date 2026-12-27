@@ -215,13 +215,8 @@ public final class KinematicPlayerRig {
         float pelvisZ = airborneOrFlying ? 0.0f : Mth.clamp(target.pelvisZ * w * standFactor, -MAX_PELVIS_XZ, MAX_PELVIS_XZ);
         float rawPelvisY = airborneOrFlying ? 0.0f : Mth.clamp(target.pelvisY * w * standFactor, MAX_PELVIS_Y_UP, MAX_PELVIS_Y_DOWN);
 
-        Quaternionf qVanillaRLeg = eulerZYX(vanillaRightLeg.xRot(), vanillaRightLeg.yRot(), vanillaRightLeg.zRot());
-        Quaternionf qVanillaLLeg = eulerZYX(vanillaLeftLeg.xRot(), vanillaLeftLeg.yRot(), vanillaLeftLeg.zRot());
-        Quaternionf qTargetRLeg = eulerZYX(target.rightLegX, target.rightLegY, target.rightLegZ);
-        Quaternionf qTargetLLeg = eulerZYX(target.leftLegX, target.leftLegY, target.leftLegZ);
-
-        Vector3f rLegRot = toEulerZYX(slerpSafe(qVanillaRLeg, qTargetRLeg, legBlend));
-        Vector3f lLegRot = toEulerZYX(slerpSafe(qVanillaLLeg, qTargetLLeg, legBlend));
+        Vector3f rLegRot = blendLegRotation(vanillaRightLeg, target.rightLegX, target.rightLegY, target.rightLegZ, legBlend);
+        Vector3f lLegRot = blendLegRotation(vanillaLeftLeg, target.leftLegX, target.leftLegY, target.leftLegZ, legBlend);
 
         float rKneeBend = airborneOrFlying ? 0.0f : Mth.clamp(target.rightKneeBend * legBlend, 0.0f, JointBendField.MAX_KNEE_BEND_RAD);
         float lKneeBend = airborneOrFlying ? 0.0f : Mth.clamp(target.leftKneeBend * legBlend, 0.0f, JointBendField.MAX_KNEE_BEND_RAD);
@@ -247,7 +242,7 @@ public final class KinematicPlayerRig {
                 vanillaBody.y() + pelvisY,
                 vanillaBody.z() + pelvisZ
         );
-        Vector3f bodyRot = toEulerZYX(qBaseBody);
+        Vector3f bodyRot = new Vector3f(vanillaBody.xRot(), vanillaBody.yRot(), vanillaBody.zRot());
 
         Vector3f localHead = qBaseBodyInv.transform(new Vector3f(
                 vanillaHead.x() - vanillaBody.x(),
@@ -371,6 +366,13 @@ public final class KinematicPlayerRig {
 
     private static Quaternionf eulerZYX(float xRot, float yRot, float zRot) {
         return new Quaternionf().rotationZYX(zRot, yRot, xRot);
+    }
+
+    private static Vector3f blendLegRotation(SolvedPart leg, float x, float y, float z, float weight) {
+        if (weight <= 0.0f) return new Vector3f(leg.xRot(), leg.yRot(), leg.zRot());
+        if (weight >= 1.0f) return new Vector3f(x, y, z);
+        var initial = eulerZYX(leg.xRot(), leg.yRot(), leg.zRot());
+        return toEulerZYX(slerpSafe(initial, eulerZYX(x, y, z), weight));
     }
 
     private static Vector3f toEulerZYX(Quaternionf q) {

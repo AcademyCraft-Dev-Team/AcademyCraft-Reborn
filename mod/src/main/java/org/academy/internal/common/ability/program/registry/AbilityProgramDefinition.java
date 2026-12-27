@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program.registry;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
@@ -18,9 +18,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class AbilityProgramDefinition {
-    private final Identifier category;
-    private final Map<Identifier, ProgramNodeType<?>> categoryNodeTypes;
-    private final Map<Identifier, ProgramNodeType<?>> categoryAndFactorTypes;
+    private final ResourceLocation category;
+    private final Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes;
+    private final Map<ResourceLocation, ProgramNodeType<?>> categoryAndFactorTypes;
     private final ProgramExecutorLookup categoryExecutors;
     private final ProgramNodeLookup nodeLookup;
     private final ProgramExecutorLookup executors;
@@ -30,8 +30,8 @@ public final class AbilityProgramDefinition {
     private final ProgramCompilationCache compilationCache = new ProgramCompilationCache();
 
     public AbilityProgramDefinition(
-            Identifier category,
-            Map<Identifier, ProgramNodeType<?>> categoryNodeTypes,
+            ResourceLocation category,
+            Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes,
             ProgramExecutorLookup categoryExecutors,
             ProgramEditorNodeCatalog editorCatalog,
             ProgramLimits limits
@@ -47,8 +47,8 @@ public final class AbilityProgramDefinition {
     }
 
     public AbilityProgramDefinition(
-            Identifier category,
-            Map<Identifier, ProgramNodeType<?>> categoryNodeTypes,
+            ResourceLocation category,
+            Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes,
             ProgramExecutorLookup categoryExecutors,
             ProgramEditorNodeCatalog editorCatalog,
             ProgramLimits limits,
@@ -110,7 +110,7 @@ public final class AbilityProgramDefinition {
                     return registration == null ? null : registration.executor();
                 }
         );
-        var factorExecutors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        var factorExecutors = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
         for (var entry : categoryAndFactorTypes.entrySet()) {
             var type = entry.getValue();
             if (!(type instanceof ProgramFactorCatalog.Adapter<?>) && !(type instanceof ProgramGroupAction<?>)) continue;
@@ -129,15 +129,15 @@ public final class AbilityProgramDefinition {
         return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
     }
 
-    public Identifier category() {
+    public ResourceLocation category() {
         return category;
     }
 
-    public Map<Identifier, ProgramNodeType<?>> categoryNodeTypes() {
+    public Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes() {
         return categoryNodeTypes;
     }
 
-    Map<Identifier, ProgramNodeType<?>> categoryAndFactorTypes() {
+    Map<ResourceLocation, ProgramNodeType<?>> categoryAndFactorTypes() {
         return categoryAndFactorTypes;
     }
 
@@ -169,7 +169,7 @@ public final class AbilityProgramDefinition {
         return ProgramNodeExtensionIndex.snapshot(category).fingerprint();
     }
 
-    public ProgramCompileResult compile(AbilityProgram program, Set<Identifier> capabilities) {
+    public ProgramCompileResult compile(AbilityProgram program, Set<ResourceLocation> capabilities) {
         AcademyProfiler.push("academy.program.compile.total");
         AcademyProfiler.incrementCounter("program.compile.definition_requests");
         try {
@@ -179,7 +179,7 @@ public final class AbilityProgramDefinition {
         }
     }
 
-    private ProgramCompileResult compileProgram(AbilityProgram program, Set<Identifier> capabilities) {
+    private ProgramCompileResult compileProgram(AbilityProgram program, Set<ResourceLocation> capabilities) {
         Objects.requireNonNull(program, "program");
         AbilityProgram migrated;
         AcademyProfiler.push("academy.program.compile.migrate");
@@ -198,7 +198,7 @@ public final class AbilityProgramDefinition {
         return compileGraph(migrated.graph(), capabilities);
     }
 
-    public ProgramCompileResult compile(ProgramGraph graph, Set<Identifier> capabilities) {
+    public ProgramCompileResult compile(ProgramGraph graph, Set<ResourceLocation> capabilities) {
         AcademyProfiler.push("academy.program.compile.total");
         AcademyProfiler.incrementCounter("program.compile.definition_requests");
         try {
@@ -208,7 +208,7 @@ public final class AbilityProgramDefinition {
         }
     }
 
-    private ProgramCompileResult compileGraph(ProgramGraph graph, Set<Identifier> capabilities) {
+    private ProgramCompileResult compileGraph(ProgramGraph graph, Set<ResourceLocation> capabilities) {
         Objects.requireNonNull(graph, "graph");
         var context = new ProgramCompileContext(category, capabilities, limits);
 

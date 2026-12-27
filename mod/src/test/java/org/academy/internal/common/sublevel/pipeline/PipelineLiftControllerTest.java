@@ -1,6 +1,6 @@
 package org.academy.internal.common.sublevel.pipeline;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructurePipeline;
@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class PipelineLiftControllerTest {
     private final PipelineLiftController controller = new PipelineLiftController();
     private static final StructureRef REF = new StructureRef(UUID.randomUUID(),
-            Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-            Identifier.fromNamespaceAndPath("academy", "sublevel"), 1);
+            ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+            ResourceLocation.fromNamespaceAndPath("academy", "sublevel"), 1);
     private static final UUID RUNTIME = UUID.randomUUID();
     private static final StructurePipeline.Epoch EPOCH = new StructurePipeline.Epoch(REF, RUNTIME, 1);
     private static final Vec3 SOURCE = new Vec3(100, 64, -30);

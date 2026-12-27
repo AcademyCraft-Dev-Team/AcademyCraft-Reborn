@@ -1,5 +1,9 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
@@ -11,8 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.wireless.WirelessNode;
@@ -174,24 +176,26 @@ public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
         if (!isMain()) return;
-        ContainerHelper.saveAllItems(output, items);
+        ContainerHelper.saveAllItems(tag, items, registries);
         output.putInt("energy_stored", energyStored);
         output.putInt("imag_phase_fluid_stored", imagPhaseFluidStored);
         if (connectedNodePos != null) output.putLong("connected_node_pos", connectedNodePos.asLong());
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
         if (!isMain()) {
             connectedNodePos = null;
             return;
         }
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         energyStored = Mth.clamp(input.getIntOr("energy_stored", 0), 0, getMaxEnergyStorage());
         imagPhaseFluidStored = Mth.clamp(
                 input.getIntOr("imag_phase_fluid_stored", 0), 0, MAX_FLUID_STORAGE);

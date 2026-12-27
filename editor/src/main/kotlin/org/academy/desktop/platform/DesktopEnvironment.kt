@@ -1,11 +1,11 @@
 package org.academy.desktop.platform
 
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.AddressMode
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.AddressMode
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.environment.ResolvedTexture
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.texture.IdentifierTextureSource
@@ -90,21 +90,21 @@ class DesktopEnvironment(
         return javaClass.getResourceAsStream("/assets/$namespace/$path")
     }
 
-    override fun loadTexture(identifier: Identifier): GpuTextureView {
+    override fun loadTexture(identifier: ResourceLocation): GpuTextureView {
         val input = openResource(identifier.namespace, identifier.path)
         return DesktopTextures.load(identifier, input)
     }
 
     /** 与 `AbstractTexture` 默认采样器一致（REPEAT/REPEAT，NEAREST/LINEAR）。 */
     private val textureSampler: GpuSampler by lazy {
-        RenderSystem.getSamplerCache()
+        Graphics.getSamplerCache()
             .getSampler(AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.NEAREST, FilterMode.LINEAR, false)
     }
 
-    override fun resolveTexture(identifier: Identifier): ResolvedTexture =
+    override fun resolveTexture(identifier: ResourceLocation): ResolvedTexture =
         ResolvedTexture(loadTexture(identifier), textureSampler)
 
-    override fun createDynamicTextureSource(identifier: Identifier, bytes: ByteArray): TextureSource {
+    override fun createDynamicTextureSource(identifier: ResourceLocation, bytes: ByteArray): TextureSource {
         DesktopTextures.register(identifier, bytes)
         return IdentifierTextureSource(identifier, this)
     }

@@ -1,11 +1,14 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -14,8 +17,6 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.wireless.WirelessUser;
@@ -65,7 +66,7 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
 
     private int solarOutput(Level level, BlockPos pos) {
         var target = level.getBrightness(LightLayer.SKY, pos) - level.getSkyDarken();
-        var sunAngle = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, pos) * (float) (Mth.PI / 180.0);
+        var sunAngle = level.getSunAngle(1.0F);
         if (target > 0) {
             var offset = sunAngle < Mth.PI ? 0.0F : Mth.TWO_PI;
             sunAngle += (offset - sunAngle) * 0.2F;
@@ -144,9 +145,10 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, items, registries);
         output.putInt("energy_stored", energyStored);
         if (connectedNodePos != null) {
             output.putLong("connected_node_pos", connectedNodePos.asLong());
@@ -154,10 +156,11 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         energyStored = input.getIntOr("energy_stored", 0);
         connectedNodePos = null;
         input.getLong("connected_node_pos").ifPresent(nodePos -> connectedNodePos = BlockPos.of(nodePos));

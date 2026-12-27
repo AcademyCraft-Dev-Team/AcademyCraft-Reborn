@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
@@ -17,7 +17,7 @@ import java.util.function.LongSupplier;
 public final class AeromanipProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
-    private static final Map<Identifier, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
+    private static final Map<ResourceLocation, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
 
     private AeromanipProgramExecutionBridge() {
     }
@@ -60,7 +60,7 @@ public final class AeromanipProgramExecutionBridge {
                         transaction,
                         new ServerAeromanipProgramRuntime(player, costMultiplier),
                         invocation,
-                        player.level()::getGameTime
+                        player.serverLevel()::getGameTime
                 ),
                 transaction,
                 invocation
@@ -98,11 +98,11 @@ public final class AeromanipProgramExecutionBridge {
         );
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
-        put(result, AeromanipProgramNodeIds.CASTER, (context, _, _) -> data(
+    private static Map<ResourceLocation, ProgramNodeExecutor<?>> createExecutors() {
+        var result = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
+        put(result, AeromanipProgramNodeIds.CASTER, (context, unused, unused2) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
-        put(result, AeromanipProgramNodeIds.LOOK_TARGET, (context, _, _) ->
+        put(result, AeromanipProgramNodeIds.LOOK_TARGET, (context, unused, unused2) ->
                 runtime(context).lookTarget()
                         .map(value -> data(
                                 "entity", ProgramValueTypes.ENTITY_REFERENCE, value))
@@ -162,7 +162,7 @@ public final class AeromanipProgramExecutionBridge {
                             ? ProgramNodeStep.next("flow")
                             : ProgramNodeStep.yield("flow", delay);
                 });
-        put(result, AeromanipProgramNodeIds.VORTEX_PULL, (context, _, inputs) -> {
+        put(result, AeromanipProgramNodeIds.VORTEX_PULL, (context, unused, inputs) -> {
             stage(context, runtime(context).vortexPull(worldPosition(inputs, "position")));
             return ProgramNodeStep.next("flow");
         });
@@ -194,7 +194,7 @@ public final class AeromanipProgramExecutionBridge {
                     return ProgramNodeStep.next("flow");
                 });
         put(result, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT,
-                (context, _, inputs) -> data(
+                (context, unused, inputs) -> data(
                         "count",
                         ProgramValueTypes.INTEGER,
                         runtime(context).ownedJetNozzleCount(
@@ -227,7 +227,7 @@ public final class AeromanipProgramExecutionBridge {
         result.put(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY,
                 result.get(AeromanipProgramNodeIds.STRUCTURE_EXTRACT));
         put(result, AeromanipProgramNodeIds.STRUCTURE_CONTROL,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).controlStructure(
                                 structureReference(inputs, "structure")),
                         false,
@@ -267,12 +267,12 @@ public final class AeromanipProgramExecutionBridge {
                         false,
                         false));
         put(result, AeromanipProgramNodeIds.STRUCTURE_RELEASE,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).releaseStructure(structureControl(inputs)),
                         false,
                         false));
         put(result, AeromanipProgramNodeIds.STRUCTURE_STATICIZE,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).staticizeStructure(
                                 structureReference(inputs, "structure"),
                                 optionalBlockPosition(inputs, "target")),
@@ -500,8 +500,8 @@ public final class AeromanipProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
+            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {
         if (result.putIfAbsent(id, executor) != null) {

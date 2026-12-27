@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -74,7 +75,7 @@ public class SpatialSynergy extends Skill {
 
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.onToggle());
         ToggleStatusHud.Companion.registerStateProvider(Skills.SPATIAL_SYNERGY.get(),
                 () -> AbilitySystemClient.canUseSkillSilently(Skills.SPATIAL_SYNERGY.get()));
@@ -134,7 +135,7 @@ public class SpatialSynergy extends Skill {
             var milestone = skill.getEffectiveProficiencyMilestone(owner);
             var radius = skill.scaledRange(owner, milestone >= 2 ? 6.0f : RADIUS);
             var origin = owner.position();
-            var nearby = owner.level().getEntitiesOfClass(
+            var nearby = owner.serverLevel().getEntitiesOfClass(
                     ServerPlayer.class,
                     owner.getBoundingBox().inflate(radius),
                     player -> player != owner && player.isAlive()
@@ -149,7 +150,7 @@ public class SpatialSynergy extends Skill {
                 teammate.resetFallDistance();
             }
             if (milestone < 3) return;
-            var extras = owner.level().getEntitiesOfClass(
+            var extras = owner.serverLevel().getEntitiesOfClass(
                     LivingEntity.class,
                     owner.getBoundingBox().inflate(radius),
                     entity -> entity != owner && !(entity instanceof ServerPlayer)
@@ -171,20 +172,20 @@ public class SpatialSynergy extends Skill {
                 entity.resetFallDistance();
                 processed++;
             }
-            if (destinationLevel != owner.level() || !LiveStructureProvenance.healthy(owner.level().getServer())) return;
+            if (destinationLevel != owner.serverLevel() || !LiveStructureProvenance.healthy(owner.serverLevel().getServer())) return;
             final List<OrientationBackendAccess.Body> structures;
-            try { structures = TeleportStructures.intersecting(owner.level(), owner.getBoundingBox().inflate(radius)); }
+            try { structures = TeleportStructures.intersecting(owner.serverLevel(), owner.getBoundingBox().inflate(radius)); }
             catch (IllegalArgumentException unavailable) { return; }
             for (var body : structures) {
                 if (processed >= 96) break;
-                var metadata = LiveStructureProvenance.metadata(owner.level().getServer(), body.reference()).orElse(null);
+                var metadata = LiveStructureProvenance.metadata(owner.serverLevel().getServer(), body.reference()).orElse(null);
                 if (metadata == null || metadata.ownerId().filter(owner.getUUID()::equals).isEmpty()) continue;
                 var center = body.motion().pose().localToWorldPoint(body.motion().localCenterOfMass());
                 if (center.distanceToSqr(origin) > radius * radius) continue;
                 var request = new StructureTeleports.Request(body.reference(), body.runtimeId(), ownerDestination.add(center.subtract(origin)), null);
-                if (StructureTeleports.check(owner.level(), owner, request) != StructureTeleports.Result.READY) continue;
+                if (StructureTeleports.check(owner.serverLevel(), owner, request) != StructureTeleports.Result.READY) continue;
                 if (!system.tryTimedOccupation(owner.getUUID(), 10.0f, skill, skill.getIterationTicks(owner))) break;
-                if (StructureTeleports.teleport(owner.level(), owner, request) == StructureTeleports.Result.TELEPORTED) processed++;
+                if (StructureTeleports.teleport(owner.serverLevel(), owner, request) == StructureTeleports.Result.TELEPORTED) processed++;
             }
         }
 

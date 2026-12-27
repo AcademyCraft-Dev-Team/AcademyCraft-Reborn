@@ -52,7 +52,7 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(reference, "reference");
         if (!NativeStructureRuntime.ID.equals(reference.backend())
-                || !host.dimension().identifier().equals(reference.dimension())) {
+                || !host.dimension().location().equals(reference.dimension())) {
             throw new IllegalArgumentException("Only a legacy native structure in this host can be adopted");
         }
         var existing = attachedRegion(host, reference).orElse(null);

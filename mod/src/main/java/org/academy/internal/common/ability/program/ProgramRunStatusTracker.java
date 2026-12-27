@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -108,7 +108,7 @@ final class ProgramRunStatusTracker {
 
     record Handle(UUID owner, UUID token, ProgramRunStatus.Target target, long runSequence) {}
     record Progress(ProgramRunStatus.Phase phase, ProgramRunStatus.WaitKind waitKind, int nodeId, int sourceNodeId,
-                    @Nullable Identifier nodeType, long logicalTick, long wakeAt, long worldTick,
+                    @Nullable ResourceLocation nodeType, long logicalTick, long wakeAt, long worldTick,
                     String diagnostic, @Nullable String port, @Nullable String reason, boolean rollbackIncomplete) {}
 
     private static final class Subscription {

@@ -1,7 +1,6 @@
 package org.academy.internal.common.compatibility;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
-import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.placement.HorizontalAlignment;
 import mezz.jei.api.gui.placement.VerticalAlignment;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
@@ -9,11 +8,10 @@ import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
-import mezz.jei.api.recipe.types.IRecipeType;
-import mezz.jei.common.gui.elements.OffsetDrawable;
+import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -27,15 +25,13 @@ import java.util.List;
 
 public final class OmniCraftingRecipeCategory
         extends AbstractRecipeCategory<OmniCraftingRecipeCategory.DisplayRecipe> {
-    public static final IRecipeType<DisplayRecipe> TYPE = IRecipeType.create(
+    public static final RecipeType<DisplayRecipe> TYPE = new RecipeType<>(
             AcademyCraft.academy("omni_crafting"),
             DisplayRecipe.class
     );
     public static final DisplayRecipe ABILITY_DEVELOPER = new DisplayRecipe(
             AcademyCraft.academy("omni_crafting/ability_developer")
     );
-
-    private final IDrawable arrow;
 
     public OmniCraftingRecipeCategory(IGuiHelper guiHelper) {
         super(
@@ -45,13 +41,12 @@ public final class OmniCraftingRecipeCategory
                 158,
                 67
         );
-        arrow = guiHelper.getRecipeArrow();
     }
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, DisplayRecipe recipe, IFocusGroup focuses) {
-        addItem(builder, 0, 0, net.minecraft.world.item.Items.STAINED_GLASS_PANE.blue());
-        addItem(builder, 1, 0, net.minecraft.world.item.Items.STAINED_GLASS_PANE.blue());
+        addItem(builder, 0, 0, net.minecraft.world.item.Items.BLUE_STAINED_GLASS_PANE);
+        addItem(builder, 1, 0, net.minecraft.world.item.Items.BLUE_STAINED_GLASS_PANE);
         addItem(builder, 2, 0, Items.ABILITY_CONTROL_TABLET.get());
         addItem(builder, 0, 1, Items.WIND_GEN_BASE_SCREEN.get());
         builder.addInputSlot(3 + 18, 3 + 18)
@@ -65,10 +60,10 @@ public final class OmniCraftingRecipeCategory
         builder.addSlot(RecipeIngredientRole.INPUT, 68, 7)
                 .setStandardSlotBackground()
                 .setFluidRenderer(OmniCraftingMenu.SPECIAL_RECIPE_FLUID, true, 16, 16)
-                .add(Fluids.IMAG_PHASE.get(), OmniCraftingMenu.SPECIAL_RECIPE_FLUID);
+                .addFluidStack(Fluids.IMAG_PHASE.get(), OmniCraftingMenu.SPECIAL_RECIPE_FLUID);
         builder.addOutputSlot(137, 22)
                 .setOutputSlotBackground()
-                .add(Items.ABILITY_DEVELOPER.get());
+                .addItemLike(Items.ABILITY_DEVELOPER.get());
     }
 
     @Override
@@ -77,7 +72,7 @@ public final class OmniCraftingRecipeCategory
             DisplayRecipe recipe,
             IFocusGroup focuses
     ) {
-        builder.addDrawableWidget(OffsetDrawable.create(arrow, 101, 22));
+        builder.addRecipeArrowWidget().setPosition(101, 22);
         builder.addText(
                         Component.translatable(
                                 "jei.academy.omni_crafting.energy",
@@ -93,7 +88,7 @@ public final class OmniCraftingRecipeCategory
     }
 
     @Override
-    public Identifier getIdentifier(DisplayRecipe recipe) {
+    public ResourceLocation getRegistryName(DisplayRecipe recipe) {
         return recipe.id();
     }
 
@@ -105,7 +100,7 @@ public final class OmniCraftingRecipeCategory
     ) {
         builder.addInputSlot(3 + column * 18, 3 + row * 18)
                 .setStandardSlotBackground()
-                .add(item);
+                .addItemLike(item);
     }
 
     private static final List<ItemStack> BEDS = BuiltInRegistries.ITEM.stream()
@@ -114,6 +109,6 @@ public final class OmniCraftingRecipeCategory
             .map(ItemStack::new)
             .toList();
 
-    public record DisplayRecipe(Identifier id) {
+    public record DisplayRecipe(ResourceLocation id) {
     }
 }

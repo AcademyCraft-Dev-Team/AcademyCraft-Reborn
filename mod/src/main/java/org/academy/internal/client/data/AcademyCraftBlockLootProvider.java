@@ -1,7 +1,7 @@
 package org.academy.internal.client.data;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.data.loot.BlockLootSubProvider;
-import net.minecraft.data.loot.LootTableSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.block.Block;
 import org.academy.internal.common.world.level.block.Blocks;
@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class AcademyCraftBlockLootProvider extends BlockLootSubProvider {
-    public AcademyCraftBlockLootProvider(LootTableSubProvider.Context output) {
-        super(Set.of(), FeatureFlags.REGISTRY.allFlags(), output);
+    public AcademyCraftBlockLootProvider(HolderLookup.Provider registries) {
+        super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
     }
 
     @Override

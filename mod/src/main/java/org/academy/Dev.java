@@ -8,9 +8,9 @@ public final class Dev {
         try {
             var loader = Dev.class.getClassLoader();
             Class.forName("imgui.ImGui", false, loader);
-            Class.forName("org.lwjgl.sdl.SDLEvents", false, loader);
+            Class.forName("imgui.glfw.ImGuiImplGlfw", false, loader);
             hasImGui = true;
-        } catch (Throwable _) {
+        } catch (Throwable ignored) {
         }
         HAS_IM_GUI = hasImGui;
     }

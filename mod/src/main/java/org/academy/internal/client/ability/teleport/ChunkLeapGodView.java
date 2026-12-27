@@ -32,9 +32,9 @@ public final class ChunkLeapGodView {
         altitude = DEFAULT_HEIGHT;
         pitch = DEFAULT_PITCH;
         active = true;
-        var hud = Minecraft.getInstance().gui.hud;
-        hudWasHidden = hud.isHidden();
-        if (!hudWasHidden) hud.toggle();
+        var options = Minecraft.getInstance().options;
+        hudWasHidden = options.hideGui;
+        options.hideGui = true;
     }
 
     public static void refocus(double x, double z) {
@@ -45,8 +45,7 @@ public final class ChunkLeapGodView {
 
     public static void leave() {
         active = false;
-        var hud = Minecraft.getInstance().gui.hud;
-        if (hud.isHidden() != hudWasHidden) hud.toggle();
+        Minecraft.getInstance().options.hideGui = hudWasHidden;
     }
 
     public static boolean isActive() {

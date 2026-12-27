@@ -1,12 +1,13 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -28,7 +29,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -75,7 +76,7 @@ public final class DarkmatterDisassemble extends Skill {
     static final double RANGE = 32.0;
     static final float BASE_DAMAGE = 4.0f;
     static final int CP_COST = 20;
-    private static final Identifier ARMOR_PENETRATION_ID =
+    private static final ResourceLocation ARMOR_PENETRATION_ID =
             AcademyCraft.academy("darkmatter_disassemble_penetration");
 
     public DarkmatterDisassemble() {
@@ -107,7 +108,7 @@ public final class DarkmatterDisassemble extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_CAST, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ), context -> Client.cast());
     }
 
@@ -234,7 +235,7 @@ public final class DarkmatterDisassemble extends Skill {
             if (player == null || position == null) {
                 return ProgramBlockDestroyStatus.INVALID_TARGET;
             }
-            var level = projection == null ? player.level() : projection.level();
+            var level = projection == null ? player.serverLevel() : projection.level();
             if (projection == null ? !reachable.test(Vec3.atCenterOf(position))
                     : !projection.blockAvailable(player, true) || !position.equals(BlockPos.containing(projection.origin()))) {
                 return ProgramBlockDestroyStatus.OUT_OF_RANGE;
@@ -268,10 +269,10 @@ public final class DarkmatterDisassemble extends Skill {
                     || programBlockDestroyStatus(player, position, reachable, projection) != ProgramBlockDestroyStatus.ALLOWED) {
                 return false;
             }
-            var level = projection == null ? player.level() : projection.level();
+            var level = projection == null ? player.serverLevel() : projection.level();
             var destroyed = new boolean[1];
             var skill = AddonSkills.DARKMATTER_DISASSEMBLE.get();
-            var executed = skill.executeProgramActive(player, _ -> baseCost, (context, _) -> {
+            var executed = skill.executeProgramActive(player, unused -> baseCost, (context, unused) -> {
                 var phase = DarkmatterPhase.weights(player);
 
                 if (projection != null && !projection.blockAvailable(player, true)
@@ -371,7 +372,7 @@ public final class DarkmatterDisassemble extends Skill {
             }
             var attacked = new boolean[1];
             var skill = AddonSkills.DARKMATTER_DISASSEMBLE.get();
-            return skill.executeProgramActive(player, _ -> baseCost, (context, actualCost) -> {
+            return skill.executeProgramActive(player, unused -> baseCost, (context, actualCost) -> {
                 if (!canProgramAttack(player, target, reachable, projection)) return;
                 attacked[0] = true;
                 var system = ABILITIES.system(player);
@@ -482,7 +483,7 @@ public final class DarkmatterDisassemble extends Skill {
                 int milestone
         ) {
             if (!level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)
-                    || pos.getY() < level.getMinY() || pos.getY() >= level.getMaxY()
+                    || pos.getY() < level.getMinBuildHeight() || pos.getY() >= level.getMaxBuildHeight()
                     || !level.mayInteract(player, pos)) return false;
             var state = level.getBlockState(pos);
             var hardness = state.getDestroySpeed(level, pos);
@@ -502,7 +503,7 @@ public final class DarkmatterDisassemble extends Skill {
                 return false;
             }
             var state = level.getBlockState(pos);
-            var event = new BreakBlockEvent(level, pos.immutable(), state, player);
+            var event = new BreakEvent(level, pos.immutable(), state, player);
             NeoForge.EVENT_BUS.post(event);
             return !event.isCanceled();
         }
@@ -547,9 +548,9 @@ public final class DarkmatterDisassemble extends Skill {
                     float healthBefore = target.getHealth();
                     var detonation = DarkmatterLawMark.detonate(player, target);
                     if (detonation > 0.0f) {
-                        target.damageCooldownTime = 0;
+                        target.invulnerableTime = 0;
                         DarkmatterLawMark.damageDetonation(target, source, detonation);
-                        target.damageCooldownTime = 0;
+                        target.invulnerableTime = 0;
                         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                     }
                     if (target.isAlive()) {

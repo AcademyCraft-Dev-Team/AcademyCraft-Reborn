@@ -2,6 +2,7 @@ package org.academy.internal.server.world.level.storage;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
@@ -12,8 +13,13 @@ import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.stream.IntStream;
 
 public final class MisakaSisterRecord {
+    private static final Codec<ChunkPos> CHUNK_POS_CODEC = Codec.INT_STREAM.comapFlatMap(
+            stream -> Util.fixedSize(stream, 2).map(pair -> new ChunkPos(pair[0], pair[1])),
+            pos -> IntStream.of(pos.x, pos.z)
+    );
     private static final Codec<Set<String>> STRING_SET_CODEC = Codec.STRING.listOf().xmap(
             HashSet::new,
             set -> new ArrayList<>(set)
@@ -31,8 +37,8 @@ public final class MisakaSisterRecord {
     ) {
         private static final Codec<NetworkState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 MisakaSavedDataCodecs.BLOCK_POS_STRING_CODEC.optionalFieldOf("network_node_pos").forGetter(state -> Optional.ofNullable(state.networkNodePos)),
-                ChunkPos.CODEC.optionalFieldOf("wander_anchor_chunk").forGetter(state -> Optional.ofNullable(state.wanderAnchorChunk)),
-                ChunkPos.CODEC.optionalFieldOf("last_known_chunk").forGetter(state -> Optional.ofNullable(state.lastKnownChunk)),
+                CHUNK_POS_CODEC.optionalFieldOf("wander_anchor_chunk").forGetter(state -> Optional.ofNullable(state.wanderAnchorChunk)),
+                CHUNK_POS_CODEC.optionalFieldOf("last_known_chunk").forGetter(state -> Optional.ofNullable(state.lastKnownChunk)),
                 MisakaSavedDataCodecs.BLOCK_POS_STRING_CODEC.optionalFieldOf("last_known_block_pos").forGetter(state -> Optional.ofNullable(state.lastKnownBlockPos)),
                 MisakaSavedDataCodecs.DIMENSION_CODEC.optionalFieldOf("last_known_dimension", MisakaSavedDataCodecs.DEFAULT_OVERWORLD)
                         .forGetter(NetworkState::lastKnownDimension),

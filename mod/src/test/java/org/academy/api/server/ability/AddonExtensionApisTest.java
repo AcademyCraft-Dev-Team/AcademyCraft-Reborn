@@ -1,6 +1,6 @@
 package org.academy.api.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.server.command.CommandExtensions;
 import org.academy.api.server.damage.DamageRuleExtensions;
@@ -30,7 +30,7 @@ class AddonExtensionApisTest {
     @Test
     void playerExtensionDataRoundTripsAndPreservesUnknownAddonJson() {
         var key = PlayerExtensionData.register(
-                Identifier.fromNamespaceAndPath("academy_addon", "test_state"),
+                ResourceLocation.fromNamespaceAndPath("academy_addon", "test_state"),
                 SampleAddonState.class,
                 SampleAddonState::new,
                 SampleAddonState::repair
@@ -55,7 +55,7 @@ class AddonExtensionApisTest {
 
     @Test
     void clientAndServerHookRegistriesAcceptNeutralCallbacks() {
-        var categoryId = Identifier.fromNamespaceAndPath("academy_addon", "test_badge");
+        var categoryId = ResourceLocation.fromNamespaceAndPath("academy_addon", "test_badge");
         ClientAddonHooks.registerCategoryHudBadge(categoryId, () -> "α50% β50%");
         assertTrue(ClientAddonHooks.hasCategoryHudBadge(categoryId));
         assertEquals("α50% β50%", ClientAddonHooks.categoryHudBadge(categoryId));

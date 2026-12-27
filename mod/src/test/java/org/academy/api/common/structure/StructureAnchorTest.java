@@ -1,7 +1,7 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -61,7 +61,7 @@ class StructureAnchorTest {
 
     private static StructureRef reference(long generation) {
         return new StructureRef(new UUID(0L, 1L),
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
                 StructureRef.LEGACY_ENTITY_BACKEND, generation);
     }
 }

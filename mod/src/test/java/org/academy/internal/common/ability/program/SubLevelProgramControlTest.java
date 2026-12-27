@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
@@ -51,8 +51,8 @@ class SubLevelProgramControlTest {
 
     @Test
     void anchorMustBelongToTheExactControlledStructureAndActivation() {
-        var reference = new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:sublevel"), 1);
+        var reference = new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:sublevel"), 1);
         var runtime = UUID.randomUUID();
         var control = new ProgramStructureControl(reference, runtime, UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID());

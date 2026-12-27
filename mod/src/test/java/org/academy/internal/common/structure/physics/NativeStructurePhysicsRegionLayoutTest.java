@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.physics;
 
 import org.academy.nativebridge.physics.*;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
@@ -11,19 +11,19 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructurePhysicsRegionLayoutTest {
-    private static final Identifier HOST = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation HOST = ResourceLocation.parse("minecraft:overworld");
     private static final AABB BOUNDS = new AABB(0, 64, 0, 24, 88, 24);
 
     @Test
     void repeatedMembersAndIndependentHostsShareOnlyTheDistinctRegionBudget() {
         var first = region(1, HOST, BOUNDS);
         var separated = region(2, HOST, BOUNDS.move(25, 0, 0));
-        var otherHost = region(3, Identifier.parse("minecraft:the_nether"), BOUNDS);
+        var otherHost = region(3, ResourceLocation.parse("minecraft:the_nether"), BOUNDS);
         assertDoesNotThrow(() -> NativeStructurePhysicsRegionLayout.validate(
                 List.of(first, first, separated, otherHost, separated, first)));
         assertDoesNotThrow(() -> NativeStructurePhysicsRegionLayout.validate(
                 List.of(otherHost, separated, first)));
-        var fourth = region(4, Identifier.parse("test:fourth"), BOUNDS);
+        var fourth = region(4, ResourceLocation.parse("test:fourth"), BOUNDS);
         assertThrows(IllegalArgumentException.class, () -> NativeStructurePhysicsRegionLayout.validate(
                 List.of(first, separated, otherHost, fourth)));
     }
@@ -54,7 +54,7 @@ class NativeStructurePhysicsRegionLayoutTest {
     void oneIdentityCannotAliasDifferentBoundsOrHosts() {
         var first = region(1, HOST, BOUNDS);
         for (var conflict : List.of(region(1, HOST, BOUNDS.move(25, 0, 0)),
-                region(1, Identifier.parse("minecraft:the_nether"), BOUNDS))) {
+                region(1, ResourceLocation.parse("minecraft:the_nether"), BOUNDS))) {
             assertThrows(IllegalArgumentException.class, () -> NativeStructurePhysicsRegionLayout.validate(List.of(first, conflict)));
         }
     }
@@ -64,10 +64,10 @@ class NativeStructurePhysicsRegionLayoutTest {
         var bounds = new AABB(0, 64, 0, 1, 65, 1);
         var negativeZero = new AABB(-0.0, 64, -0.0, 1, 65, 1);
         var expected = NativeStructurePhysicsRegionLayout.legacyId(HOST, bounds);
-        assertEquals(expected, NativeStructurePhysicsRegionLayout.legacyId(Identifier.parse("minecraft:overworld"), bounds));
+        assertEquals(expected, NativeStructurePhysicsRegionLayout.legacyId(ResourceLocation.parse("minecraft:overworld"), bounds));
         assertEquals(expected, NativeStructurePhysicsRegionLayout.legacyId(HOST, negativeZero));
         assertNotEquals(expected, NativeStructurePhysicsRegionLayout.legacyId(HOST, bounds.move(0.125, 0, 0)));
-        assertNotEquals(expected, NativeStructurePhysicsRegionLayout.legacyId(Identifier.parse("minecraft:the_nether"), bounds));
+        assertNotEquals(expected, NativeStructurePhysicsRegionLayout.legacyId(ResourceLocation.parse("minecraft:the_nether"), bounds));
     }
 
     @Test
@@ -82,7 +82,7 @@ class NativeStructurePhysicsRegionLayoutTest {
         }
     }
 
-    private static NativeStructurePhysicsRegionLayout.Region region(long id, Identifier host, AABB bounds) {
+    private static NativeStructurePhysicsRegionLayout.Region region(long id, ResourceLocation host, AABB bounds) {
         return new NativeStructurePhysicsRegionLayout.Region(new UUID(0, id), host, bounds);
     }
 }

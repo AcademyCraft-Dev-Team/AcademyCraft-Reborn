@@ -26,7 +26,7 @@ final class ExternalVitalFlowIndex {
             "Lnet/minecraft/world/entity/LivingEntity;", "Lnet/minecraft/world/entity/Entity;");
     private static final Set<String> NUMBERS = Set.of("java/lang/Integer", "java/lang/Float", "java/lang/Double", "java/lang/Long");
     private static final Set<String> QUERIES = Set.of("getMaxHealth", "getHealth", "getId", "getUUID", "getX", "getY", "getZ",
-            "getGameTime", "players", "distanceToSqr", "position", "level", "entityTags", "iterator", "hasNext", "next",
+            "getGameTime", "players", "distanceToSqr", "position", "level", "getTags", "iterator", "hasNext", "next",
             "startsWith", "substring", "length", "get", "value", "contains", "size", "isEmpty");
     private static final AbstractInsnNode UNKNOWN = new InsnNode(NOP);
     private static final int MAX_METHODS = 4096;
@@ -55,7 +55,7 @@ final class ExternalVitalFlowIndex {
         if (exhausted) return;
         boolean registration = ExternalVitalHudIndex.candidate(constants);
         if (!registration && !constants.contains(HIT) && !constants.contains(READ_INT)
-                && !constants.contains("entityTags") && !constants.contains("setHealth")) return;
+                && !constants.contains("getTags") && !constants.contains("setHealth")) return;
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         if (!owners.add(node.name)) {
@@ -125,6 +125,7 @@ final class ExternalVitalFlowIndex {
         return HIT.equals(desc) && matches.contains(new Key(owner, name, desc));
     }
 
+    Set<String> targets() { return targets; }
     boolean target(String owner) { return targets.contains(owner); }
 
     ExternalVitalHudIndex hud() { return hud; }
@@ -154,7 +155,7 @@ final class ExternalVitalFlowIndex {
 
     private static boolean helper(MethodNode method) {
         for (var instruction : method.instructions) {
-            if (instruction instanceof MethodInsnNode call && (call.name.equals("entityTags") || call.name.equals("setHealth"))) return true;
+            if (instruction instanceof MethodInsnNode call && (call.name.equals("getTags") || call.name.equals("setHealth"))) return true;
         }
         return false;
     }
@@ -485,7 +486,7 @@ final class ExternalVitalFlowIndex {
                             && stack(call, 1) == allocation) collection = stack(call, 0);
                 }
             }
-            if (!(collection instanceof MethodInsnNode tags) || !invoke(tags, "entityTags", "()Ljava/util/Set;") || !target(tags)) return "";
+            if (!(collection instanceof MethodInsnNode tags) || !invoke(tags, "getTags", "()Ljava/util/Set;") || !target(tags)) return "";
             for (var branch : branches) {
                 if (branch.getOpcode() != IFEQ || index(branch) >= index(use) || index(use) >= index(branch.label)
                         || !(stack(branch, 0) instanceof MethodInsnNode check) || !check.owner.equals("java/lang/String")

@@ -3,10 +3,10 @@ package org.academy.internal.client.renderer.blockentity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -29,7 +29,7 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
     }
 
     @Override
-    public void extractRenderState(WindGenBaseBlockEntity blockEntity, WindGenBaseRenderState renderState, float partialTick, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+    public void extractRenderState(WindGenBaseBlockEntity blockEntity, WindGenBaseRenderState renderState, float partialTick, Vec3 cameraPosition, BlockEntityRenderState.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPosition, breakProgress);
         renderState.extractUpperLight(blockEntity);
         renderState.ageInTicks = blockEntity.ticks + partialTick;
@@ -51,8 +51,8 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
             poseStack.popPose();
             poseStack.translate(0.5f, 0f, 0.5f);
             poseStack.translate(0, 1.5f, 0);
-            poseStack.rotate(Axis.XP.rotationDegrees(180));
-            poseStack.rotate(Axis.YP.rotationDegrees(yRot));
+            poseStack.mulPose(Axis.XP.rotationDegrees(180));
+            poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
             submitNodeCollector.submitModel(
                     WindGenBaseModel.MODEL,
                     state,
@@ -69,7 +69,7 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
     }
 
     @Override
-    public boolean shouldRenderOffScreen() {
+    public boolean shouldRenderOffScreen(WindGenBaseBlockEntity blockEntity) {
         return true;
     }
 

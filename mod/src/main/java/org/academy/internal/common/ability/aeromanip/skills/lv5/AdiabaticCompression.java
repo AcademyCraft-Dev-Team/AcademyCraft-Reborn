@@ -1,9 +1,10 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -73,9 +74,9 @@ public final class AdiabaticCompression extends Skill {
     static final int DEBUFF_DURATION_TICKS = 60;
     static final int DAMAGE_INTERVAL_TICKS = 10;
     static final float BASE_DAMAGE_PER_STACK = 0.5f;
-    private static final Identifier MOVEMENT_SLOW_ID =
+    private static final ResourceLocation MOVEMENT_SLOW_ID =
             AcademyCraft.academy("adiabatic_compression_movement");
-    private static final Identifier JUMP_SLOW_ID =
+    private static final ResourceLocation JUMP_SLOW_ID =
             AcademyCraft.academy("adiabatic_compression_jump");
     private static final Map<UUID, SlowState> SLOWED_TARGETS = new HashMap<>();
     private static int serverTicks;
@@ -125,7 +126,7 @@ public final class AdiabaticCompression extends Skill {
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_Y,
                         InputSystem.ANY_ACTION,
-                        InputConstants.MOD_ALT));
+                        GLFW.GLFW_MOD_ALT));
         if (binding.action() != InputSystem.ANY_ACTION) {
             binding = new InputSystem.KeyCombination(
                     binding.type(), binding.keys(), InputSystem.ANY_ACTION, binding.modifiers(),
@@ -134,7 +135,7 @@ public final class AdiabaticCompression extends Skill {
             AcademyCraftClient.Config.INSTANCE.save();
         }
         InputSystem.addMaintainedKeyBinding(
-                Client.KEY_NAME_CAST, binding, _ -> Client.start(), _ -> Client.stop());
+                Client.KEY_NAME_CAST, binding, unused -> Client.start(), unused -> Client.stop());
     }
 
     @Override
@@ -239,7 +240,7 @@ public final class AdiabaticCompression extends Skill {
 
         public static @Nullable Runnable startProjected(ServerPlayer player, ProgramProjection handle, int ticks) {
             if (ticks < 20 || ticks > 60 || !handle.validOrigin(player)) return null;
-            var context = start(player, handle.origin(), ticks, _ -> handle.validOrigin(player), handle);
+            var context = start(player, handle.origin(), ticks, unused -> handle.validOrigin(player), handle);
             return context == null ? null : context::end;
         }
 
@@ -260,10 +261,10 @@ public final class AdiabaticCompression extends Skill {
 
         private static boolean payMaintenance(ServerPlayer player, AdiabaticCompression skill) {
             return skill.executeContinuousWithResource(player,
-                    _ -> skill.getCpCost(player),
-                    _ -> Math.max(0.0f, AeromanipConfig.skillFloat(
+                    unused -> skill.getCpCost(player),
+                    unused -> Math.max(0.0f, AeromanipConfig.skillFloat(
                             player, SkillNames.ADIABATIC_COMPRESSION, "compressedAirPerInterval", 8.0f)),
-                    (_, _) -> { }, true);
+                    (unused, unused2) -> { }, true);
         }
 
         private static boolean pointVisible(ServerPlayer player, Vec3 center) {
@@ -295,7 +296,7 @@ public final class AdiabaticCompression extends Skill {
                             Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
                 super(player);
                 this.projection = projection;
-                dimension = player.level().dimension();
+                dimension = player.serverLevel().dimension();
                 this.durationTicks = durationTicks;
                 this.reachable = reachable;
                 var eye = player.getEyePosition();
@@ -319,14 +320,14 @@ public final class AdiabaticCompression extends Skill {
             public void onTick(ServerTickEvent.Pre event) {
                 var skill = Skills.ADIABATIC_COMPRESSION.get();
                 if (ended || player.hasDisconnected() || !player.isAlive()
-                        || !player.level().dimension().equals(dimension) || !skill.isEnabled(player)) {
+                        || !player.serverLevel().dimension().equals(dimension) || !skill.isEnabled(player)) {
                     end();
                     return;
                 }
                 var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
                 if (!reachable.test(center)
                         || projection == null && durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
-                        || (lockedTarget != null && (lockedTarget.level() != player.level()
+                        || (lockedTarget != null && (lockedTarget.level() != player.serverLevel()
                         || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
                     end();
                     return;
@@ -361,7 +362,7 @@ public final class AdiabaticCompression extends Skill {
             }
 
             private void affectArea(AdiabaticCompression skill, Vec3 center, int milestone) {
-                var level = projection == null ? player.level() : projection.level();
+                var level = projection == null ? player.serverLevel() : projection.level();
                 if (activeTicks % DAMAGE_INTERVAL_TICKS == 0) {
                         var pulse = activeTicks <= 20 ? SkillSounds.ADIABATIC_COMPRESSION_LOW : activeTicks <= 40 ? SkillSounds.ADIABATIC_COMPRESSION_MID : SkillSounds.ADIABATIC_COMPRESSION_HIGH;
                         pulse.play(level, center);
@@ -459,7 +460,7 @@ public final class AdiabaticCompression extends Skill {
                 new SlowState(new WeakReference<>(target), serverTicks + DEBUFF_DURATION_TICKS));
     }
 
-    private static void syncSlowModifier(@Nullable AttributeInstance attribute, Identifier id) {
+    private static void syncSlowModifier(@Nullable AttributeInstance attribute, ResourceLocation id) {
         if (attribute == null) return;
         var current = attribute.getModifier(id);
         var amount = movementModifierAmount();

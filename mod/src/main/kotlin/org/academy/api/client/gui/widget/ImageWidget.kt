@@ -1,11 +1,11 @@
 package org.academy.api.client.gui.widget
 
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
-import net.minecraft.resources.Identifier
-import net.minecraft.util.ARGB
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.FastColor.ARGB32
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.render.Canvas
@@ -48,7 +48,7 @@ open class ImageWidget : AbstractWidget {
     private fun effectiveSampler(): GpuSampler {
         sampler?.let { return it }
         textureSource?.getPreferredSampler()?.let { return it }
-        return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+        return Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
     }
 
     override fun renderInternal(context: Canvas) {
@@ -90,7 +90,7 @@ open class ImageWidget : AbstractWidget {
     }
 
     fun setSampler(mode: FilterMode, useMipmap: Boolean): ImageWidget {
-        return setSampler(RenderSystem.getSamplerCache().getClampToEdge(mode, useMipmap))
+        return setSampler(Graphics.getSamplerCache().getClampToEdge(mode, useMipmap))
     }
 
     fun setSampler(sampler: GpuSampler?): ImageWidget {
@@ -106,7 +106,7 @@ open class ImageWidget : AbstractWidget {
         return this
     }
 
-    fun setTexture(textureLocation: Identifier?): ImageWidget {
+    fun setTexture(textureLocation: ResourceLocation?): ImageWidget {
         textureSource = textureLocation?.let { IdentifierTextureSource(it) }
         return this
     }
@@ -147,9 +147,9 @@ open class ImageWidget : AbstractWidget {
 
     fun setColor(color: Int): ImageWidget {
         return setColor(
-            ARGB.red(color) / 255.0f,
-            ARGB.green(color) / 255.0f,
-            ARGB.blue(color) / 255.0f
+            ARGB32.red(color) / 255.0f,
+            ARGB32.green(color) / 255.0f,
+            ARGB32.blue(color) / 255.0f
         )
     }
 

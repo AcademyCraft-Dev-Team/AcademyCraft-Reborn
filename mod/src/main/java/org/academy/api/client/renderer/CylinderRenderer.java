@@ -2,7 +2,6 @@ package org.academy.api.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 
 public final class CylinderRenderer {
     private CylinderRenderer() {
@@ -48,8 +47,7 @@ public final class CylinderRenderer {
 
             vertexConsumer.addVertex(poseStack.last().pose(), x, y, z)
                     .setColor(red, green, blue, alpha)
-                    .setNormal(poseStack.last(), nx, ny, nz)
-                    .setLineWidth(Minecraft.getInstance().getWindow().getAppropriateLineWidth());
+                    .setNormal(poseStack.last(), nx, ny, nz);
         }
     }
 }

@@ -7,7 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Input;
+import org.academy.api.common.network.PlayerInput;
 import net.minecraft.world.phys.Vec2;
 import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
 import org.academy.addon.registry.AddonSkills;
@@ -294,8 +294,7 @@ public final class PlayerControlClientState {
     public static void applyAuthorizedInput(LocalPlayer player) {
         if (sessionId == null || player != Minecraft.getInstance().player) return;
         var frame = isInputSubject() ? authorizedFrame : PlayerControlFrame.NEUTRAL;
-        player.input.keyPresses = inputForFrame(frame);
-        player.input.moveVector = moveVectorForFrame(frame);
+        setInput(player, frame);
         if (!isInputSubject()) return;
 
         player.setYRot(frame.yaw());
@@ -310,8 +309,21 @@ public final class PlayerControlClientState {
         ));
     }
 
-    static Input inputForFrame(PlayerControlFrame frame) {
-        return new Input(
+    private static void setInput(LocalPlayer player, PlayerControlFrame frame) {
+        var keys = inputForFrame(frame);
+        var vector = moveVectorForFrame(frame);
+        player.input.up = keys.forward();
+        player.input.down = keys.backward();
+        player.input.left = keys.left();
+        player.input.right = keys.right();
+        player.input.jumping = keys.jump();
+        player.input.shiftKeyDown = keys.shift();
+        player.input.leftImpulse = vector.x;
+        player.input.forwardImpulse = vector.y;
+    }
+
+    static PlayerInput inputForFrame(PlayerControlFrame frame) {
+        return new PlayerInput(
                 frame.forward() > 0.25f,
                 frame.forward() < -0.25f,
                 frame.strafe() > 0.25f,
@@ -450,8 +462,7 @@ public final class PlayerControlClientState {
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;
         if (player == null || player.input == null) return;
-        player.input.keyPresses = Input.EMPTY;
-        player.input.moveVector = Vec2.ZERO;
+        setInput(player, PlayerControlFrame.NEUTRAL);
     }
 
     private static int directionMask(Options options) {

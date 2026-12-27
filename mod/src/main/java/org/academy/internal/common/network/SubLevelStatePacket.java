@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
@@ -34,7 +34,7 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
     private static final int MAX_BOXES = 16_384;
     public static final StreamCodec<ByteBuf, SubLevelStatePacket> CODEC = new StreamCodec<>() {
         @Override public SubLevelStatePacket decode(ByteBuf input) {
-            var dimension = Identifier.STREAM_CODEC.decode(input);
+            var dimension = ResourceLocation.STREAM_CODEC.decode(input);
             var id = new SubLevelId(new UUID(input.readLong(), input.readLong()));
             var plot = new PlotPos(input.readInt(), input.readInt());
             boolean removed = input.readBoolean();
@@ -69,7 +69,7 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
         }
 
         @Override public void encode(ByteBuf output, SubLevelStatePacket packet) {
-            Identifier.STREAM_CODEC.encode(output, packet.dimension);
+            ResourceLocation.STREAM_CODEC.encode(output, packet.dimension);
             output.writeLong(packet.id.value().getMostSignificantBits());
             output.writeLong(packet.id.value().getLeastSignificantBits());
             output.writeInt(packet.plot.x());
@@ -102,7 +102,7 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
     };
 
     private static boolean initialized;
-    private final Identifier dimension;
+    private final ResourceLocation dimension;
     private final SubLevelId id;
     private final PlotPos plot;
     private final StructurePose pose;
@@ -118,10 +118,10 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
 
     public SubLevelStatePacket(SubLevelId id, PlotPos plot, StructurePose pose, List<AABB> boxes,
                                NativeStructureView view, boolean removed, boolean fullView) {
-        this(Identifier.fromNamespaceAndPath("minecraft", "overworld"), id, plot, pose, boxes, view, removed, fullView);
+        this(ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"), id, plot, pose, boxes, view, removed, fullView);
     }
 
-    public SubLevelStatePacket(Identifier dimension, SubLevelId id, PlotPos plot, StructurePose pose, List<AABB> boxes,
+    public SubLevelStatePacket(ResourceLocation dimension, SubLevelId id, PlotPos plot, StructurePose pose, List<AABB> boxes,
                                NativeStructureView view, boolean removed, boolean fullView) {
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.id = Objects.requireNonNull(id, "id");
@@ -142,10 +142,10 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
     public static void send(ServerPlayer recipient, SubLevelId id, PlotPos plot, StructurePose pose,
                             List<AABB> boxes, NativeStructureView view, boolean removed, boolean fullView) {
         MisakaNetworkServer.send(recipient,
-                new SubLevelStatePacket(recipient.level().dimension().identifier(), id, plot, pose, boxes, view, removed, fullView));
+                new SubLevelStatePacket(recipient.serverLevel().dimension().location(), id, plot, pose, boxes, view, removed, fullView));
     }
 
-    public Identifier dimension() { return dimension; }
+    public ResourceLocation dimension() { return dimension; }
     public SubLevelId id() { return id; }
     public PlotPos plot() { return plot; }
     public StructurePose pose() { return pose; }

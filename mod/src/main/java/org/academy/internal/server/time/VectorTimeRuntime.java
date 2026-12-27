@@ -142,7 +142,7 @@ public final class VectorTimeRuntime {
             throw new IllegalArgumentException("Invalid stasis volume");
         }
         if (binding != null) return new Stasis(actor, center, ticks, preview);
-        var hit = level.clipIncludingBorder(new ClipContext(eye, center, ClipContext.Block.COLLIDER,
+        var hit = level.clip(new ClipContext(eye, center, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, actor));
         if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceToSqr(center) > 1.0e-6) {
             throw new IllegalArgumentException("Stasis center is occluded");
@@ -186,7 +186,7 @@ public final class VectorTimeRuntime {
     public static boolean translateMob(ServerLevel level, LivingEntity target, BooleanSupplier movement) {
         var server = level.getServer();
         if (!canTranslateMob(level, target)) return false;
-        var claims = SERVERS.computeIfAbsent(server, _ -> new State()).claims;
+        var claims = SERVERS.computeIfAbsent(server, unused -> new State()).claims;
         return claims.instant(target.getUUID(), server.getTickCount(), movement);
     }
 
@@ -247,7 +247,8 @@ public final class VectorTimeRuntime {
     static boolean permitted(ServerLevel level, LivingEntity actor, BlockPos pos) {
         return level.isPositionEntityTicking(pos)
                 && !StructureBackendRouter.privateBlockPosition(level, pos)
-                && actor.mayInteract(level, pos) && level.mayInteract(actor, pos);
+                && actor.mayInteract(level, pos)
+                && (actor instanceof Player player ? level.mayInteract(player, pos) : level.getWorldBorder().isWithinBounds(pos));
     }
 
     static int duration(int requested, boolean opposingPlayer, boolean hard) {

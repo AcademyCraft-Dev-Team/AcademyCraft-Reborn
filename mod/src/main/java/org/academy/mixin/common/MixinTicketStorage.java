@@ -1,42 +1,44 @@
 package org.academy.mixin.common;
 
-import com.llamalad7.mixinextras.injector.ModifyReceiver;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
-import com.llamalad7.mixinextras.sugar.ref.LocalRef;
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.server.level.Ticket;
-import net.minecraft.world.level.TicketStorage;
+import net.minecraft.util.SortedArraySet;
+import org.academy.AcademyCraft;
 import org.academy.internal.server.world.level.storage.TicketListRecovery;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Iterator;
-import java.util.List;
 
-@Mixin(TicketStorage.class)
-public abstract class MixinTicketStorage {
-    @ModifyReceiver(method = "removeTicketIf", at = @At(value = "INVOKE",
-            target = "Ljava/util/List;iterator()Ljava/util/Iterator;"))
-    private List<Ticket> academy$checkTicketCount(List<Ticket> tickets,
-                                                  @Local Long2ObjectMap.Entry<List<Ticket>> entry) {
-        if (tickets.getClass() == ObjectArrayList.class && tickets instanceof ObjectArrayList<?> list
-                && list.size() > list.elements().length) {
-            return TicketListRecovery.beforeIteration(entry, list);
-        }
-        return tickets;
+@Mixin(SortedArraySet.class)
+public abstract class MixinTicketStorage<T> {
+    @Shadow
+    private T[] contents;
+
+    @Shadow
+    private int size;
+
+    @Inject(method = "iterator", at = @At("HEAD"))
+    private void academy$checkTicketCount(CallbackInfoReturnable<Iterator<T>> cir) {
+        academy$repairTicketCount();
     }
 
-    @WrapOperation(method = "removeTicketIf", at = @At(value = "INVOKE", target = "Ljava/util/Iterator;remove()V"))
-    private void academy$removeExpiredTicket(Iterator<Ticket> iterator, Operation<Void> original,
-                                             @Local Long2ObjectMap.Entry<List<Ticket>> entry,
-                                             @Local Ticket ticket, @Local LocalRef<Iterator<Ticket>> cursor) {
-        try {
-            original.call(iterator);
-        } catch (ArrayIndexOutOfBoundsException failure) {
-            cursor.set(TicketListRecovery.afterFailedRemoval(entry, iterator, ticket, failure));
-        }
+    @Inject(method = "removeInternal", at = @At("HEAD"))
+    private void academy$checkTicketRemoval(int index, CallbackInfo ci) {
+        academy$repairTicketCount();
+    }
+
+    @Unique
+    private void academy$repairTicketCount() {
+        if (contents.length == 0 || !(contents[0] instanceof Ticket<?>)) return;
+        var recovered = TicketListRecovery.recoverSize(contents, size);
+        if (size == recovered) return;
+        AcademyCraft.LOGGER.warn("Recovered chunk tickets with invalid size={}, capacity={}, remaining={}",
+                size, contents.length, recovered);
+        size = recovered;
     }
 }

@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.upgrade.launch;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureLaunches;
 import org.academy.internal.common.structure.DurableFile;
@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class StructureLaunchLedgerTest {
     @TempDir Path directory;
     private static StructureLaunches.Grant grant() {
-        return new StructureLaunches.Grant(UUID.randomUUID(), Identifier.parse("minecraft:overworld"), UUID.randomUUID(),
-                Identifier.parse("minecraft:armor_stand"), Optional.of(UUID.randomUUID()), Identifier.parse("test:explicit_actor"),
+        return new StructureLaunches.Grant(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"), UUID.randomUUID(),
+                ResourceLocation.parse("minecraft:armor_stand"), Optional.of(UUID.randomUUID()), ResourceLocation.parse("test:explicit_actor"),
                 1, 10, 210, Optional.of(new StructureLaunches.Source(new StructureRef(UUID.randomUUID(),
-                Identifier.parse("minecraft:overworld"), Identifier.parse("academy:foreign"), 7), UUID.randomUUID())));
+                ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:foreign"), 7), UUID.randomUUID())));
     }
     @Test void persistedClaimCannotBeReplayedWithSameOrDifferentEffect() throws IOException {
         var grant = grant(); var ledger = new StructureLaunchLedger(directory); ledger.issue(grant);
@@ -87,7 +87,7 @@ class StructureLaunchLedgerTest {
         var grant = grant();
         assertThrows(IllegalArgumentException.class, () -> new StructureLaunches.Grant(grant.id(), grant.dimension(), grant.actorId(),
                 grant.actorType(), grant.ownerId(), grant.policyId(), 1, 10, 10 + StructureLaunches.MAX_LIFETIME_TICKS + 1L, grant.source()));
-        assertThrows(IllegalArgumentException.class, () -> new StructureLaunches.Grant(grant.id(), Identifier.parse("minecraft:the_nether"),
+        assertThrows(IllegalArgumentException.class, () -> new StructureLaunches.Grant(grant.id(), ResourceLocation.parse("minecraft:the_nether"),
                 grant.actorId(), grant.actorType(), grant.ownerId(), grant.policyId(), 1, 10, 100, grant.source()));
     }
 }

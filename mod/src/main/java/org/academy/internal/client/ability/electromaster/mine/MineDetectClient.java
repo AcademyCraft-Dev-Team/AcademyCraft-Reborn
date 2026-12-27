@@ -1,11 +1,12 @@
 package org.academy.internal.client.ability.electromaster.mine;
 
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,8 +16,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
-import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.academy.AcademyCraft;
@@ -35,8 +36,8 @@ import java.util.concurrent.Future;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class MineDetectClient {
-    private static final TagKey<Block> COMMON_ORES = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "ores"));
-    private static final TagKey<Block> FORGE_ORES = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("forge", "ores"));
+    private static final TagKey<Block> COMMON_ORES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("c", "ores"));
+    private static final TagKey<Block> FORGE_ORES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("forge", "ores"));
     private static @Nullable MineDetectClient instance;
     private final ClientLevel level;
     private boolean signaledOre;
@@ -56,7 +57,7 @@ public final class MineDetectClient {
 
     private final OreScanCache.Source source = new OreScanCache.Source() {
         @Override public boolean loaded(OreScanCache.CellPos pos) {
-            return pos.y() >= level.getMinY() && pos.y() < level.getMaxY()
+            return pos.y() >= level.getMinBuildHeight() && pos.y() < (level.getMaxBuildHeight() - 1)
                     && level.getChunkSource().getChunk(pos.x() >> 4, pos.z() >> 4, ChunkStatus.FULL, false) != null;
         }
 
@@ -183,8 +184,13 @@ public final class MineDetectClient {
     }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(); }
-    @SubscribeEvent public static void stopped(ClientStoppedEvent event) { reset(); }
-    @SubscribeEvent public static void resources(ClientResourceLoadFinishedEvent event) { reset(); }
+    @SubscribeEvent public static void stopped(GameShuttingDownEvent event) { reset(); }
+    @SubscribeEvent
+    public static void resources(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
+            reset();
+        });
+    }
     @SubscribeEvent public static void tags(TagsUpdatedEvent event) {
         Minecraft.getInstance().execute(MineDetectClient::reset);
     }
@@ -193,7 +199,7 @@ public final class MineDetectClient {
     private static void chunkChanged(ChunkEvent event) {
         if (instance != null && event.getLevel() == instance.level) {
             var pos = event.getChunk().getPos();
-            instance.scan.invalidateChunk(pos.x(), pos.z());
+            instance.scan.invalidateChunk(pos.x, pos.z);
         }
     }
 }

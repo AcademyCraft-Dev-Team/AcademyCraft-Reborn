@@ -18,7 +18,6 @@ public abstract class MixinAddonEntityRenderDispatcher {
             double camX,
             double camY,
             double camZ,
-            float partialTick,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (MentalIntrusionClientState.isHidden(entity)) cir.setReturnValue(false);

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SubLevelStatePacketTest {
     @Test
     void dimensionSurvivesSnapshotAndRemovalRoundTrips() {
-        var dimension = net.minecraft.resources.Identifier.parse("minecraft:the_nether");
+        var dimension = net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether");
         for (boolean removed : List.of(false, true)) {
             var packet = new SubLevelStatePacket(dimension, SubLevelId.random(), new PlotPos(0, 0),
                     StructurePose.identity(Vec3.ZERO), List.of(),

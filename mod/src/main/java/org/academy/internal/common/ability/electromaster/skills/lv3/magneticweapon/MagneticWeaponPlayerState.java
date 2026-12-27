@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.electromaster.skills.lv3.magneticwea
 
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -26,7 +26,6 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
     private final ServerPlayer player;
     private final int originalSelectedSlot;
     private final int originalAttackStrengthTicker;
-    private final int originalItemSwapTicker;
     private final boolean originalSprinting;
     private final double originalFallDistance;
     private final float syntheticFallDistance;
@@ -43,9 +42,8 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
         }
 
         this.player = player;
-        originalSelectedSlot = player.getInventory().getSelectedSlot();
+        originalSelectedSlot = player.getInventory().selected;
         originalAttackStrengthTicker = player.attackStrengthTicker;
-        originalItemSwapTicker = player.itemSwapTicker;
         originalSprinting = player.isSprinting();
         originalFallDistance = player.fallDistance;
         this.syntheticFallDistance = syntheticFallDistance;
@@ -55,7 +53,7 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
         var originalMainHand = player.getMainHandItem();
         var weapon = player.getInventory().getItem(weaponSlot);
         var originalItemModifiers = collectModifiers(originalMainHand, true);
-        weaponModifiers = collectModifiers(weapon, !weapon.isBroken());
+        weaponModifiers = collectModifiers(weapon, !weapon.isDamageableItem() || weapon.getDamageValue() < weapon.getMaxDamage());
         affectedModifiers = new LinkedHashSet<>(originalItemModifiers.keySet());
         affectedModifiers.addAll(weaponModifiers.keySet());
         originalModifiers = snapshotModifiers(player, affectedModifiers);
@@ -76,12 +74,11 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
     private void activate(int weaponSlot) {
         if (originalSprinting) player.setSprinting(false);
         if (syntheticFallDistance >= 0.0f) player.fallDistance = syntheticFallDistance;
-        player.getInventory().setSelectedSlot(weaponSlot);
+        player.getInventory().selected = weaponSlot;
         applyWeaponModifiers();
 
         var fullChargeTicks = Math.max(1, Mth.ceil(player.getCurrentItemAttackStrengthDelay()) + 1);
         player.attackStrengthTicker = fullChargeTicks;
-        player.itemSwapTicker = fullChargeTicks;
     }
 
     private void applyWeaponModifiers() {
@@ -113,14 +110,16 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
                 else instance.addTransientModifier(snapshot.modifier());
             });
         } finally {
-            player.getInventory().setSelectedSlot(originalSelectedSlot);
+            player.getInventory().selected = originalSelectedSlot;
             player.attackStrengthTicker = originalAttackStrengthTicker;
-            player.itemSwapTicker = originalItemSwapTicker;
-            player.fallDistance = originalFallDistance;
+            player.fallDistance = (float) originalFallDistance;
             if (syntheticFallDistance >= 0.0f) {
                 player.setDeltaMovement(originalMovement);
                 if (originalImpulseImpactPosition == null) player.resetCurrentImpulseContext();
-                else player.setIgnoreFallDamageFromCurrentImpulse(true, originalImpulseImpactPosition);
+                else {
+            player.currentImpulseImpactPos = originalImpulseImpactPosition;
+            player.setIgnoreFallDamageFromCurrentImpulse(true);
+        }
                 player.setSpawnExtraParticlesOnFall(false);
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
             }
@@ -147,13 +146,13 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
             var modifier = instance.getModifier(key.id());
             snapshots.put(key, new ModifierSnapshot(
                     modifier,
-                    modifier != null && instance.getPermanentModifiers().contains(modifier)
+                    modifier != null && instance.permanentModifiers.values().contains(modifier)
             ));
         }
         return snapshots;
     }
 
-    private record ModifierKey(Holder<Attribute> attribute, Identifier id) {
+    private record ModifierKey(Holder<Attribute> attribute, ResourceLocation id) {
     }
 
     private record ModifierSnapshot(@Nullable AttributeModifier modifier, boolean permanent) {

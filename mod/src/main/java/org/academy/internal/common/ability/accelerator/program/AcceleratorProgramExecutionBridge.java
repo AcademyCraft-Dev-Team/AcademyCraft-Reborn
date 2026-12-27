@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
@@ -21,7 +21,7 @@ import java.util.function.LongSupplier;
 public final class AcceleratorProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
-    private static final Map<Identifier, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
+    private static final Map<ResourceLocation, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
 
     private AcceleratorProgramExecutionBridge() {
     }
@@ -72,7 +72,7 @@ public final class AcceleratorProgramExecutionBridge {
                         transaction,
                         new ServerAcceleratorProgramRuntime(player, costMultiplier),
                         invocation,
-                        player.level()::getGameTime
+                        player.serverLevel()::getGameTime
                 ),
                 transaction,
                 invocation
@@ -110,9 +110,9 @@ public final class AcceleratorProgramExecutionBridge {
         );
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
-        put(result, AcceleratorProgramNodeIds.SEPARATE_ENTITY, (context, _, inputs) -> {
+    private static Map<ResourceLocation, ProgramNodeExecutor<?>> createExecutors() {
+        var result = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
+        put(result, AcceleratorProgramNodeIds.SEPARATE_ENTITY, (context, unused, inputs) -> {
             stage(context, runtime(context).separateEntity(entity(inputs, "entity")));
             return ProgramNodeStep.next("flow");
         });
@@ -126,7 +126,7 @@ public final class AcceleratorProgramExecutionBridge {
             stage(context, runtime(context).wingDash(configuration.power()));
             return ProgramNodeStep.next("flow");
         });
-        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, _, inputs) -> {
+        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, unused, inputs) -> {
             var targets = (ProgramFactor.Collection) inputs.require("entities", ProgramValueTypes.FACTOR_COLLECTION).value();
             var runtime = runtime(context);
             if (runtime instanceof ServerAcceleratorProgramRuntime server) {
@@ -144,16 +144,16 @@ public final class AcceleratorProgramExecutionBridge {
             } else stage(context, runtime.guardEntities(targets));
             return ProgramNodeStep.next("flow");
         });
-        put(result, AcceleratorProgramNodeIds.CASTER, (context, _, _) -> data(
+        put(result, AcceleratorProgramNodeIds.CASTER, (context, unused, unused2) -> data(
                 "entity",
                 ProgramValueTypes.ENTITY_REFERENCE,
                 runtime(context).caster()
         ));
-        put(result, AcceleratorProgramNodeIds.LOOK_TARGET, (context, _, _) ->
+        put(result, AcceleratorProgramNodeIds.LOOK_TARGET, (context, unused, unused2) ->
                 runtime(context).lookTarget()
                         .map(value -> data("entity", ProgramValueTypes.ENTITY_REFERENCE, value))
                         .orElseGet(() -> ProgramNodeStep.data(Map.of())));
-        put(result, AcceleratorProgramNodeIds.INCOMING_PROJECTILES, (context, _, _) -> data(
+        put(result, AcceleratorProgramNodeIds.INCOMING_PROJECTILES, (context, unused, unused2) -> data(
                 "entities",
                 ProgramValueTypes.ENTITY_SET,
                 List.copyOf(Objects.requireNonNull(
@@ -161,14 +161,14 @@ public final class AcceleratorProgramExecutionBridge {
                         "Accelerator runtime returned a null projectile set"
                 ))
         ));
-        put(result, AcceleratorProgramNodeIds.OBSERVATION_INVERSE, (_, _, inputs) -> {
+        put(result, AcceleratorProgramNodeIds.OBSERVATION_INVERSE, (unused, unused2, inputs) -> {
             var correction = vector(inputs, "expected").subtract(vector(inputs, "observed"));
             return ProgramNodeStep.data(Map.of(
                     "correction", new ProgramValue<>(ProgramValueTypes.VECTOR, correction),
                     "magnitude", new ProgramValue<>(ProgramValueTypes.FLOAT, correction.length())
             ));
         });
-        put(result, AcceleratorProgramNodeIds.VECTOR_REFLECTION, (_, _, inputs) -> {
+        put(result, AcceleratorProgramNodeIds.VECTOR_REFLECTION, (unused, unused2, inputs) -> {
             var incident = vector(inputs, "incident");
             var normal = direction(inputs, "normal");
             var normalVector = ProgramVector.of(normal);
@@ -204,7 +204,7 @@ public final class AcceleratorProgramExecutionBridge {
                     return ProgramNodeStep.next("flow");
                 });
         put(result, AcceleratorProgramNodeIds.REDIRECT_PROJECTILE,
-                (context, _, inputs) -> {
+                (context, unused, inputs) -> {
                     var runtime = runtime(context);
                     stage(context, runtime.redirectProjectile(
                             entity(inputs, "projectile"),
@@ -244,7 +244,7 @@ public final class AcceleratorProgramExecutionBridge {
                         true,
                         false));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_CONTROL,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).controlStructure(
                                 structureReference(inputs, "structure")),
                         false,
@@ -283,12 +283,12 @@ public final class AcceleratorProgramExecutionBridge {
                         false,
                         false));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_RELEASE,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).releaseStructure(structureControl(inputs)),
                         false,
                         false));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_STATICIZE,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).staticizeStructure(
                                 structureReference(inputs, "structure"),
                                 optionalBlockPosition(inputs, "target")),
@@ -466,8 +466,8 @@ public final class AcceleratorProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
+            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {
         if (result.putIfAbsent(id, executor) != null) {

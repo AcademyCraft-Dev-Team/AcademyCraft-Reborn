@@ -25,7 +25,7 @@ class StructureStaticizationTest {
         );
 
         var plan = StructureStaticization.plan(
-                ANCHOR, 1, true, cells, world, _ -> true);
+                ANCHOR, 1, true, cells, world, unused -> true);
 
         assertTrue(plan.ready());
         assertEquals(2, plan.placements());
@@ -46,7 +46,7 @@ class StructureStaticizationTest {
                 new StructureStaticization.LocalCell(BlockPos.ZERO, false)
         );
 
-        var plan = StructureStaticization.plan(ANCHOR, 0, true, cells, world, _ -> true);
+        var plan = StructureStaticization.plan(ANCHOR, 0, true, cells, world, unused -> true);
 
         assertEquals(StructureStaticization.Status.DUPLICATE_TARGET, plan.status());
         assertEquals(ANCHOR, plan.problemPosition());
@@ -59,9 +59,9 @@ class StructureStaticizationTest {
         assertEquals(StructureStaticization.Status.INVALID_STRUCTURE,
                 StructureStaticization.plan(null, 0, true,
                         List.of(new StructureStaticization.LocalCell(BlockPos.ZERO, false)),
-                        world, _ -> true).status());
+                        world, unused -> true).status());
         assertEquals(StructureStaticization.Status.INVALID_STRUCTURE,
-                StructureStaticization.plan(ANCHOR, 0, true, List.of(), world, _ -> true).status());
+                StructureStaticization.plan(ANCHOR, 0, true, List.of(), world, unused -> true).status());
     }
 
     @Test
@@ -70,20 +70,20 @@ class StructureStaticizationTest {
         var outOfWorld = new FakeWorld();
         outOfWorld.outOfWorld.add(ANCHOR);
         assertEquals(StructureStaticization.Status.OUT_OF_WORLD,
-                StructureStaticization.plan(ANCHOR, 0, true, cells, outOfWorld, _ -> true).status());
+                StructureStaticization.plan(ANCHOR, 0, true, cells, outOfWorld, unused -> true).status());
 
         var unloaded = new FakeWorld();
         unloaded.unloaded.add(ANCHOR);
         assertEquals(StructureStaticization.Status.UNLOADED,
-                StructureStaticization.plan(ANCHOR, 0, true, cells, unloaded, _ -> true).status());
+                StructureStaticization.plan(ANCHOR, 0, true, cells, unloaded, unused -> true).status());
 
         assertEquals(StructureStaticization.Status.PERMISSION_DENIED,
                 StructureStaticization.plan(ANCHOR, 0, true, cells,
-                        new FakeWorld(), _ -> false).status());
+                        new FakeWorld(), unused -> false).status());
 
         var occupied = new FakeWorld();
         occupied.occupied.add(ANCHOR);
-        var plan = StructureStaticization.plan(ANCHOR, 0, true, cells, occupied, _ -> true);
+        var plan = StructureStaticization.plan(ANCHOR, 0, true, cells, occupied, unused -> true);
         assertEquals(StructureStaticization.Status.OCCUPIED, plan.status());
         assertEquals(ANCHOR, plan.problemPosition());
     }
@@ -93,13 +93,13 @@ class StructureStaticizationTest {
         var rotatedEntity = List.of(new StructureStaticization.LocalCell(BlockPos.ZERO, true));
         assertEquals(StructureStaticization.Status.ROTATION_UNSUPPORTED,
                 StructureStaticization.plan(ANCHOR, 1, true,
-                        rotatedEntity, new FakeWorld(), _ -> true).status());
+                        rotatedEntity, new FakeWorld(), unused -> true).status());
         assertEquals(StructureStaticization.Status.READY,
                 StructureStaticization.plan(ANCHOR, 0, true,
-                        rotatedEntity, new FakeWorld(), _ -> true).status());
+                        rotatedEntity, new FakeWorld(), unused -> true).status());
 
         var plain = List.of(new StructureStaticization.LocalCell(BlockPos.ZERO, false));
-        var plan = StructureStaticization.plan(ANCHOR, 0, false, plain, new FakeWorld(), _ -> true);
+        var plan = StructureStaticization.plan(ANCHOR, 0, false, plain, new FakeWorld(), unused -> true);
         assertEquals(StructureStaticization.Status.ROTATION_UNSUPPORTED, plan.status());
         assertEquals(ANCHOR, plan.problemPosition());
     }
@@ -110,9 +110,9 @@ class StructureStaticizationTest {
         var world = new FakeWorld();
         world.unsupported.add(ANCHOR);
         assertEquals(StructureStaticization.Status.NOT_PLACEABLE,
-                StructureStaticization.plan(ANCHOR, 0, true, cells, world, _ -> true).status());
+                StructureStaticization.plan(ANCHOR, 0, true, cells, world, unused -> true).status());
         assertEquals(StructureStaticization.Status.ROTATION_UNSUPPORTED,
-                StructureStaticization.plan(ANCHOR, 2, true, cells, world, _ -> true).status());
+                StructureStaticization.plan(ANCHOR, 2, true, cells, world, unused -> true).status());
 
         assertFalse(StructureStaticization.Status.OCCUPIED.name().isBlank());
         assertTrue(StructureStaticization.Status.valueOf("CONTENT_UNAVAILABLE").ordinal() >= 0);

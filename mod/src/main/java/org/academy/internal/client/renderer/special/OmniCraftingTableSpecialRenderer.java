@@ -1,54 +1,39 @@
 package org.academy.internal.client.renderer.special;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.mojang.serialization.MapCodec;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.client.renderer.blockentity.OmniCraftingTableRenderer;
-import org.joml.Vector3fc;
 
-import java.util.function.Consumer;
 
-public final class OmniCraftingTableSpecialRenderer implements NoDataSpecialModelRenderer {
+public final class OmniCraftingTableSpecialRenderer extends BlockEntityWithoutLevelRenderer {
     public static final OmniCraftingTableSpecialRenderer INSTANCE = new OmniCraftingTableSpecialRenderer();
 
     private OmniCraftingTableSpecialRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
     }
 
     @Override
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+                             int light, int overlay) {
+        submit(pose, new SubmitNodeCollector(buffers), light, overlay, stack.hasFoil(), 0);
+    }
+
     public void submit(PoseStack poseStack, SubmitNodeCollector nodeCollector, int packedLight, int packedOverlay, boolean hasFoil, int outlineColor) {
         poseStack.pushPose();
         {
             poseStack.scale(0.5f, 0.5f, 0.5f);
             poseStack.translate(0.5f, 0, 0.5f);
-            poseStack.rotate(Axis.XP.rotationDegrees(180));
+            poseStack.mulPose(Axis.XP.rotationDegrees(180));
             OmniCraftingTableRenderer.MODEL.resetPose();
             OmniCraftingTableRenderer.MODEL.render(poseStack, nodeCollector, packedLight, packedOverlay);
         }
         poseStack.popPose();
     }
 
-    @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        var posestack = new PoseStack();
-        posestack.scale(1.0F, 1f, -1.0F);
-        OmniCraftingTableRenderer.MODEL.root().getExtentsForGui(posestack, output);
-    }
-
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<Void> {
-        public static final Unbaked INSTANCE = new Unbaked();
-        public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
-
-        @Override
-        public MapCodec<Unbaked> type() {
-            return MAP_CODEC;
-        }
-
-        @Override
-        public SpecialModelRenderer<Void> bake(SpecialModelRenderer.BakingContext context) {
-            return OmniCraftingTableSpecialRenderer.INSTANCE;
-        }
-    }
 }

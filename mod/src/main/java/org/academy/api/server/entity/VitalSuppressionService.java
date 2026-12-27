@@ -1,6 +1,6 @@
 package org.academy.api.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.damage.LivingDamageIntentEvent;
@@ -21,7 +21,7 @@ public final class VitalSuppressionService {
     }
 
     public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
-            Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
+            ResourceLocation source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
         if (event.wasProjectedBy(source)) return null;
         if (!(HealthDamageObservations.admittedDamage(event.getEntity(), event.source(), event.damage())
                 >= event.damage())) return null;
@@ -34,22 +34,22 @@ public final class VitalSuppressionService {
         if (lease.isActive()) {
             event.markProjectionApplied(source);
             HealthDamageObservations.deferLethalCompletion(event, actor,
-                    Identifier.fromNamespaceAndPath(source.getNamespace(), source.getPath() + "/lethal_damage"),
+                    ResourceLocation.fromNamespaceAndPath(source.getNamespace(), source.getPath() + "/lethal_damage"),
                     () -> lease.isActive() && stillAuthorized.getAsBoolean());
         }
         return lease;
     }
 
-    public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
+    public static VitalSuppressionLease acquire(LivingEntity subject, ResourceLocation source, int durationTicks) {
         return provider.acquire(subject, source, durationTicks);
     }
 
-    public static VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+    public static VitalSuppressionLease acquireCommitted(LivingEntity subject, ResourceLocation source,
                                                          int durationTicks, float committedHealth) {
         return provider.acquireCommitted(subject, source, durationTicks, committedHealth);
     }
 
-    public static VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+    public static VitalSuppressionLease acquireExpected(LivingEntity subject, ResourceLocation source,
                                                         int durationTicks, float remainingHealth) {
         return provider.acquireExpected(subject, source, durationTicks, remainingHealth);
     }
@@ -84,10 +84,10 @@ public final class VitalSuppressionService {
 
     public interface Provider {
         float protectedHealth(LivingEntity subject);
-        VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks);
-        VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+        VitalSuppressionLease acquire(LivingEntity subject, ResourceLocation source, int durationTicks);
+        VitalSuppressionLease acquireCommitted(LivingEntity subject, ResourceLocation source,
                                                          int durationTicks, float committedHealth);
-        VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+        VitalSuppressionLease acquireExpected(LivingEntity subject, ResourceLocation source,
                                                         int durationTicks, float remainingHealth);
         float projectedHealth(LivingEntity subject, float observed);
         boolean isRawRead(LivingEntity subject);

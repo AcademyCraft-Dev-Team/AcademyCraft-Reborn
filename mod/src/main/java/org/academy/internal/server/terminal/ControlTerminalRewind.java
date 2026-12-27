@@ -28,13 +28,13 @@ final class ControlTerminalRewind {
 
     void click(ServerPlayer player, boolean left) {
         var result = execute(player, new RewindRequest(left ? Operation.RECORD : Operation.REWIND, options, selected));
-        player.sendOverlayMessage(Component.translatable("screen.academy.control_terminal.rewind.result."
-                + result.name().toLowerCase(Locale.ROOT)));
+        player.displayClientMessage(Component.translatable("screen.academy.control_terminal.rewind.result."
+                + result.name().toLowerCase(Locale.ROOT)), true);
     }
 
     void handle(ServerPlayer player, RewindRequest request) {
         if (request.operation() == Operation.STATUS) {
-            int now = player.level().getServer().getTickCount();
+            int now = player.serverLevel().getServer().getTickCount();
             if (now - lastStatus < 5) return;
         }
         send(player, execute(player, request));
@@ -45,7 +45,7 @@ final class ControlTerminalRewind {
     }
 
     private void send(ServerPlayer player, Result result) {
-        var level = player.level();
+        var level = player.serverLevel();
         lastStatus = level.getServer().getTickCount();
         var runtime = (TemporalRuntime) TemporalApi.get(player);
         var timelines = runtime.debugTimelines(level).stream().map(session -> describe(level, session)).toList();
@@ -67,7 +67,7 @@ final class ControlTerminalRewind {
             subject = String.format(Locale.ROOT, "%.1f, %.1f, %.1f  R%s", center.x, center.y, center.z, sphere.radius());
         } else {
             scope = Scope.DIMENSION;
-            subject = level.dimension().identifier().toString();
+            subject = level.dimension().location().toString();
         }
         return new Timeline(session.id(), scope, subject.substring(0, Math.min(80, subject.length())),
                 session.profile(), session.mode(), session.availableTicks(), session.skippedChanges());
@@ -81,7 +81,7 @@ final class ControlTerminalRewind {
             options = request.options();
         }
         if (operation == Operation.APPLY) return Result.SAVED;
-        var level = player.level();
+        var level = player.serverLevel();
         var runtime = (TemporalRuntime) TemporalApi.get(player);
         try {
             if (operation == Operation.RECORD) {

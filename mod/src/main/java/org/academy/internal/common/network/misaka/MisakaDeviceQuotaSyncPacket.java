@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.client.misaka.MisakaDeviceQuotaClient;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
@@ -58,7 +58,7 @@ public final class MisakaDeviceQuotaSyncPacket
         int count = ByteBufCodecs.VAR_INT.decode(buf);
         var rows = new ArrayList<DeviceQuotaRow>(count);
         for (int i = 0; i < count; i++) {
-            var id = Identifier.parse(ByteBufCodecs.STRING_UTF8.decode(buf));
+            var id = ResourceLocation.parse(ByteBufCodecs.STRING_UTF8.decode(buf));
             int effective = ByteBufCodecs.VAR_INT.decode(buf);
             int last = ByteBufCodecs.VAR_INT.decode(buf);
             boolean present = buf.readBoolean();
@@ -103,7 +103,7 @@ public final class MisakaDeviceQuotaSyncPacket
     }
 
     public record DeviceQuotaRow(
-            Identifier id,
+            ResourceLocation id,
             int effectivePercent,
             int lastPercent,
             boolean present

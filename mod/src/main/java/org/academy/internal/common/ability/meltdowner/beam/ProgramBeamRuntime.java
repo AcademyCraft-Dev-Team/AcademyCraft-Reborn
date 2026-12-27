@@ -148,7 +148,7 @@ public final class ProgramBeamRuntime {
         }
 
         boolean available() {
-            return (projection == null ? owner.level() == level : level == projection.level() && loaded(projection, owner, path))
+            return (projection == null ? owner.serverLevel() == level : level == projection.level() && loaded(projection, owner, path))
                     && owner.isAlive() && !owner.hasDisconnected()
                     && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
         }

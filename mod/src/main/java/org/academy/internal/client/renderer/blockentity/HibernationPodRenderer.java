@@ -1,15 +1,11 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.model.DefaultedBlockGeoModel;
-import com.geckolib.renderer.GeoBlockRenderer;
-import com.geckolib.renderer.base.GeoRenderState;
+import net.minecraft.client.renderer.MultiBufferSource;
+import software.bernie.geckolib.model.DefaultedBlockGeoModel;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -17,40 +13,19 @@ import org.academy.internal.common.world.level.block.entity.HibernationPodBlockE
 import org.jspecify.annotations.Nullable;
 
 public final class HibernationPodRenderer
-        extends GeoBlockRenderer<HibernationPodBlockEntity, BlockEntityRenderState> {
-    private static final DataTicket<Boolean> IS_MAIN =
-            DataTicket.create("academy_hibernation_pod_main", Boolean.class);
-
+        extends GeoBlockRenderer<HibernationPodBlockEntity> {
     public HibernationPodRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, new DefaultedBlockGeoModel<>(AcademyCraft.academy("hibernation_pod")));
+        super(new DefaultedBlockGeoModel<>(AcademyCraft.academy("hibernation_pod")));
     }
 
     @Override
-    public void extractRenderState(
-            HibernationPodBlockEntity blockEntity,
-            BlockEntityRenderState renderState,
-            float partialTick,
-            Vec3 cameraPos,
-            ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay
-    ) {
-        super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-        asGeo(renderState).addGeckolibData(IS_MAIN, blockEntity.isMain());
-    }
-
-    @Override
-    public void submit(
-            BlockEntityRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector renderTasks,
-            CameraRenderState cameraRenderState
-    ) {
-        if (!Boolean.TRUE.equals(asGeo(renderState).getOrDefaultGeckolibData(IS_MAIN, false))) {
-            return;
-        }
+    public void render(HibernationPodBlockEntity blockEntity, float partialTick, PoseStack poseStack,
+                       MultiBufferSource buffers, int light, int overlay) {
+        if (!blockEntity.isMain()) return;
         poseStack.pushPose();
         poseStack.translate(0.001F, 0, 0.001F);
         poseStack.scale(0.998F, 1, 0.998F);
-        super.submit(renderState, poseStack, renderTasks, cameraRenderState);
+        super.render(blockEntity, partialTick, poseStack, buffers, light, overlay);
         poseStack.popPose();
     }
 
@@ -59,7 +34,4 @@ public final class HibernationPodRenderer
         return blockEntity.getRenderBoundingBox();
     }
 
-    private static GeoRenderState asGeo(BlockEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
-    }
 }

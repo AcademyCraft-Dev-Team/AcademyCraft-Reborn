@@ -1,9 +1,7 @@
 package org.academy.mixin.client;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.ClientClockManager;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -12,7 +10,6 @@ import org.academy.internal.client.render.entitycut.EntityCutClient;
 import org.academy.internal.client.time.*;
 import org.academy.internal.common.time.ClientBlockEntityTicks;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -25,24 +22,20 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
         if (target != null) EntityCutClient.retainBeforeRemoval(target);
     }
 
-    @Unique private long academy$weatherEffectTick;
-
     @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;setGameTime(J)V"))
-    private void academy$advanceDimensionClock(ClientLevel.ClientLevelData data, long vanillaTime, Operation<Void> original) {
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;setGameTime(J)V"))
+    private void academy$advanceDimensionClock(ClientLevel data, long vanillaTime, Operation<Void> original) {
         int ticks = TemporalClientClocks.dimensionTicks((ClientLevel) (Object) this);
         if (ticks != 0) original.call(data, vanillaTime - 1 + ticks);
     }
 
     @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/ClientClockManager;tick(J)V"))
-    private void academy$advanceServerClock(ClientClockManager manager, long vanillaTime, Operation<Void> original) {
-        original.call(manager, TemporalClientClocks.advanceServerCursor((ClientLevel) (Object) this, vanillaTime));
-    }
-
-    @Inject(method = "setTimeFromServer", at = @At("HEAD"), cancellable = true)
-    private void academy$readServerClockCursor(long time, CallbackInfo ci) {
-        if (TemporalClientClocks.synchronizeServerCursor((ClientLevel) (Object) this, time)) ci.cancel();
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;advanceDaytime()J"))
+    private long academy$advanceServerClock(ClientLevel level, Operation<Long> original) {
+        int ticks = TemporalClientClocks.serverTicks(level);
+        long elapsed = 0;
+        for (int i = 0; i < ticks; i++) elapsed += original.call(level);
+        return elapsed;
     }
 
     @Override
@@ -91,19 +84,5 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;removeEntity(ILnet/minecraft/world/entity/Entity$RemovalReason;)V"))
     private void academy$clearDeathForReplacement(Entity replacement, CallbackInfo ci) {
         TemporalEntityPresentation.replaceEntity(((ClientLevel) (Object) this).getEntity(replacement.getId()));
-    }
-
-    @WrapMethod(method = "tickWeatherEffects")
-    private void academy$dispatchWeatherEffects(Operation<Void> original) {
-        TemporalWeatherPresentation.dispatchEffects((ClientLevel) (Object) this, time -> {
-            academy$weatherEffectTick = time;
-            original.call();
-        });
-    }
-
-    @WrapOperation(method = "tickWeatherEffects", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/multiplayer/ClientLevel;getGameTime()J"))
-    private long academy$sampleWeatherEffectTick(ClientLevel level, Operation<Long> original) {
-        return academy$weatherEffectTick;
     }
 }

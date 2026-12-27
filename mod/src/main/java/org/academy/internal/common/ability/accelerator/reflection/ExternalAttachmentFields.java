@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -99,13 +99,13 @@ public final class ExternalAttachmentFields {
     public static void tickFallbackGuard(ServerPlayer player) {
         try {
             tickFallbackGuard(player, VectorDefenseProtection.externalFieldRules(player),
-                    NeoForgeRegistries.ATTACHMENT_TYPES::getValue);
+                    NeoForgeRegistries.ATTACHMENT_TYPES::get);
         } catch (RuntimeException | LinkageError | AssertionError ignored) {
         }
     }
 
     static void tickFallbackGuard(IAttachmentHolder player, List<String> rules,
-                                  Function<Identifier, @Nullable AttachmentType<?>> resolve) {
+                                  Function<ResourceLocation, @Nullable AttachmentType<?>> resolve) {
         if (isBypassedFor(player)) return;
         SNAPSHOTS.tick(player, rules, resolve);
     }
@@ -196,7 +196,7 @@ public final class ExternalAttachmentFields {
                 && level.getServer().isSameThread() && VectorDefenseProtection.blocksExternalField(owner, id);
     }
 
-    static Map<String, String> fieldKeys(Identifier id, Object value) {
+    static Map<String, String> fieldKeys(ResourceLocation id, Object value) {
         if (!externalNamespace(id.getNamespace())) return Map.of();
         var keys = new HashMap<String, String>();
         for (var field : FIELDS.get(value.getClass()).keySet()) {
@@ -316,7 +316,7 @@ public final class ExternalAttachmentFields {
         return !namespace.equals("academy") && !namespace.equals("minecraft") && !namespace.equals("neoforge");
     }
 
-    static String fieldId(Identifier attachment, String field) {
+    static String fieldId(ResourceLocation attachment, String field) {
         var path = new StringBuilder();
         for (var letter : field.toCharArray()) {
             if (letter == '_') path.append("__");
@@ -326,15 +326,15 @@ public final class ExternalAttachmentFields {
         return attachment.getNamespace() + ":" + FIELD_PATH + attachment.getPath() + "/" + path;
     }
 
-    static @Nullable Identifier attachmentIdOf(Identifier fieldId) {
+    static @Nullable ResourceLocation attachmentIdOf(ResourceLocation fieldId) {
         if (!isFieldId(fieldId)) return null;
         var path = fieldId.getPath();
         int separator = path.lastIndexOf('/');
         var attachmentPath = path.substring(FIELD_PATH.length(), separator);
-        return Identifier.tryBuild(fieldId.getNamespace(), attachmentPath);
+        return ResourceLocation.tryBuild(fieldId.getNamespace(), attachmentPath);
     }
 
-    public static boolean isFieldId(Identifier id) {
+    public static boolean isFieldId(ResourceLocation id) {
         if (!externalNamespace(id.getNamespace()) || !id.getPath().startsWith(FIELD_PATH)) return false;
         int separator = id.getPath().lastIndexOf('/');
         return separator > FIELD_PATH.length() && id.getPath().substring(separator + 1).matches("[a-z0-9_]+");
@@ -367,20 +367,20 @@ public final class ExternalAttachmentFields {
 
     private static RestoreOutcome restoreExisting(ServerPlayer player, String fieldId) {
         if (fieldId.isBlank() || fieldId.length() > MAX_FIELD_ID_LENGTH) return RestoreOutcome.UNAVAILABLE;
-        if (!(player.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
+        if (!(player.serverLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
             return RestoreOutcome.UNAVAILABLE;
         }
-        var parsed = Identifier.tryParse(fieldId.strip());
+        var parsed = ResourceLocation.tryParse(fieldId.strip());
         if (parsed == null) return RestoreOutcome.UNAVAILABLE;
         var attachmentId = attachmentIdOf(parsed);
         if (attachmentId == null) return RestoreOutcome.UNAVAILABLE;
-        var type = NeoForgeRegistries.ATTACHMENT_TYPES.getValue(attachmentId);
+        var type = NeoForgeRegistries.ATTACHMENT_TYPES.get(attachmentId);
         if (type == null) return RestoreOutcome.UNAVAILABLE;
         return restoreField(player, type, attachmentId, parsed.toString());
     }
 
     static RestoreOutcome restoreField(IAttachmentHolder player, AttachmentType<?> type,
-                                       Identifier attachmentId, String normalizedId) {
+                                       ResourceLocation attachmentId, String normalizedId) {
         var value = player.getExistingDataOrNull(type);
         if (value == null) return RestoreOutcome.UNAVAILABLE;
         String fieldName = null;

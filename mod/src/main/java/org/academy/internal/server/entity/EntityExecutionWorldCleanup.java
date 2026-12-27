@@ -127,7 +127,7 @@ public final class EntityExecutionWorldCleanup {
             if (tracked.get(entry.getIntKey()) == entry.getValue()) tracked.remove(entry.getIntKey());
         }
         target.removalReason = Entity.RemovalReason.KILLED;
-        level.dragonParts().removeIf(part -> part.getParent() == target);
+        level.getPartEntities().removeIf(part -> part.getParent() == target);
         target.stopRiding();
         target.ejectPassengers();
     }
@@ -167,7 +167,7 @@ public final class EntityExecutionWorldCleanup {
                 .anyMatch(value -> value == target)) remaining.add("navigation");
         var sections = manager.sectionStorage;
         if (sectionContains(sections, target)) remaining.add("sections");
-        if (level.dragonParts().stream().anyMatch(part -> part.getParent() == target)) remaining.add("multipart");
+        if (level.getPartEntities().stream().anyMatch(part -> part.getParent() == target)) remaining.add("multipart");
         return List.copyOf(remaining);
     }
 

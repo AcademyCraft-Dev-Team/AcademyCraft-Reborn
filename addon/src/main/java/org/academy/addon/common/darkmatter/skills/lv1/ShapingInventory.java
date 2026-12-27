@@ -1,6 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
-import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -16,7 +15,7 @@ final class ShapingInventory {
 
     static Result deliver(Inventory inventory, List<ItemStack> outputs, int batches,
                           boolean liquid, BooleanSupplier pay) {
-        var storage = inventory.getNonEquipmentItems();
+        var storage = inventory.items;
         var buckets = new LinkedHashMap<ItemStack, Integer>();
         int freedSlots = 0;
         if (liquid) {
@@ -39,13 +38,13 @@ final class ShapingInventory {
         if (!pay.getAsBoolean()) return Result.INSUFFICIENT_MP;
         buckets.forEach(ItemStack::shrink);
         for (var output : outputs) {
-            inventory.placeItemBackInInventory(output.copyWithCount(output.getCount() * batches), Prediction.SERVER_ONLY);
+            inventory.placeItemBackInInventory(output.copyWithCount(output.getCount() * batches), true);
         }
         return Result.SHAPED;
     }
 
     private static boolean fits(Inventory inventory, List<ItemStack> outputs, int batches, int freedSlots) {
-        var storage = inventory.getNonEquipmentItems();
+        var storage = inventory.items;
         long slots = freedSlots + storage.stream().filter(ItemStack::isEmpty).count();
 
         for (var output : outputs) {

@@ -1,13 +1,19 @@
 package org.academy.internal.client.render.erosion;
 
+import org.academy.api.client.render.state.QuadData;
+import net.minecraft.util.FastColor.ABGR32;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -20,9 +26,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.model.DelegateBlockStateModel;
-import net.neoforged.neoforge.client.model.quad.BakedColors;
-import net.neoforged.neoforge.client.model.quad.BakedNormals;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.api.common.geometry.MaterialHeat;
 import org.academy.internal.common.erosion.BeamErosion;
@@ -36,10 +39,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 @EventBusSubscriber(Dist.CLIENT)
-public final class ErodedTerrainModel extends DelegateBlockStateModel {
+public final class ErodedTerrainModel extends BakedModelWrapper<BakedModel> {
+    private record Erosion(ClientLevel world, BlockPos pos, ErodedBlocks.Cell cell) {}
+    private static final ModelProperty<Erosion> EROSION = new ModelProperty<>();
     private record Active(ClientLevel level, SectionPos section) {}
     private static final ConcurrentMap<Active, Long> COOLING = new ConcurrentHashMap<>();
-    private ErodedTerrainModel(BlockStateModel original) { super(original); }
+    private ErodedTerrainModel(BakedModel original) { super(original); }
 
     @SubscribeEvent public static void cool(ClientTickEvent.Post event) {
         var level = Minecraft.getInstance().level;
@@ -51,14 +56,18 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
                 return;
             }
             if (Math.floorMod(level.getGameTime() + section.hashCode(), 32) != 0) return;
-            level.setSectionRangeDirty(section.x(), section.y(), section.z(), section.x(), section.y(), section.z());
+            Minecraft.getInstance().levelRenderer.setSectionDirty(section.x(), section.y(), section.z());
             if (level.getGameTime() >= until) COOLING.remove(active, until);
         });
     }
 
     @SubscribeEvent public static void wrap(ModelEvent.ModifyBakingResult event) {
-        event.getBakingResult().blockStateModels().replaceAll((state, model) ->
-                BeamErosion.hasMaterialModel(state) ? new ErodedTerrainModel(model) : model);
+        var models = event.getModels();
+        for (var state : Block.BLOCK_STATE_REGISTRY) {
+            if (!BeamErosion.hasMaterialModel(state)) continue;
+            models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
+                    (id, model) -> new ErodedTerrainModel(model));
+        }
     }
 
     public static ErodedBlocks.@Nullable Cell cell(BlockPos pos, BlockState state) {
@@ -67,35 +76,45 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
         return cell != null && cell.state() == state ? cell : null;
     }
 
-    @Override public @Nullable Object createGeometryKey(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random) {
-        return cell(pos, state) == null ? delegate.createGeometryKey(level, pos, state, random) : null;
+    @Override
+    public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
+        var original = super.getModelData(level, pos, state, data);
+        var world = Minecraft.getInstance().level;
+        if (world == null) return original;
+        var cell = ErodedBlocks.at(world, pos);
+        if (cell == null || cell.state() != state) return original;
+        return original.derive().with(EROSION, new Erosion(world, pos.immutable(), cell)).build();
     }
 
-    @Override public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random,
-                                       List<BlockStateModelPart> parts) {
-        var world = Minecraft.getInstance().level;
-        var cell = world == null ? null : ErodedBlocks.at(world, pos);
-        if (cell != null && cell.state() != state) cell = null;
-        if (cell == null) { delegate.collectParts(level, pos, state, random, parts); return; }
-        var original = new ArrayList<BlockStateModelPart>();
-        delegate.collectParts(level, pos, state, random, original);
-        if (original.isEmpty()) return;
+    @Override
+    public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
+                                    ModelData data, @Nullable RenderType layer) {
+        var erosion = data.get(EROSION);
+        if (erosion == null || state == null) return super.getQuads(state, side, random, data, layer);
+        if (side != null) return List.of();
+        var world = erosion.world();
+        var cell = erosion.cell();
+        var pos = erosion.pos();
+        long seed = state.getSeed(pos);
         var source = new EnumMap<Direction, List<BakedQuad>>(Direction.class);
-        for (var part : original) {
-            for (var dir : Direction.values()) for (var quad : part.getQuads(dir))
-                source.computeIfAbsent(quad.direction(), ignored -> new ArrayList<>()).add(quad);
-            for (var quad : part.getQuads(null))
-                source.computeIfAbsent(quad.direction(), ignored -> new ArrayList<>()).add(quad);
+        for (var dir : Direction.values()) {
+            random.setSeed(seed);
+            for (var quad : super.getQuads(state, dir, random, data, layer)) {
+                source.computeIfAbsent(quad.getDirection(), ignored -> new ArrayList<>()).add(quad);
+            }
         }
-        if (source.isEmpty()) { parts.addAll(original); return; }
+        random.setSeed(seed);
+        for (var quad : super.getQuads(state, null, random, data, layer)) {
+            source.computeIfAbsent(quad.getDirection(), ignored -> new ArrayList<>()).add(quad);
+        }
+        if (source.isEmpty()) return List.of();
         var quads = new ArrayList<BakedQuad>();
-        var charred = ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, level, pos);
-        var molten = ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, pos);
+        var charred = ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, world, pos);
+        var molten = ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, world, pos);
         long now = world.getGameTime();
         var heat = cell.solid().heat();
         long until = heat.lastTick() + MaterialHeat.LIFETIME;
-        if (heat.lastTick() >= 0 && until > now) COOLING.merge(new Active(world,SectionPos.of(pos)), until, Math::max);
-        int flags = original.getFirst().materialFlags();
+        if (heat.lastTick() >= 0 && until > now) COOLING.merge(new Active(world, SectionPos.of(pos)), until, Math::max);
         for (var face : cell.solid().thermalFaces(BeamErosion.original(state))) {
             var templates = source.getOrDefault(face.normal(), source.values().iterator().next());
             if (face.finish() == MaterialGrid.Finish.ORIGINAL) {
@@ -105,24 +124,36 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
                 var sprite = temperature > .06f ? molten : charred;
                 int emission = ThermalFinish.emission(face.finish(), temperature);
                 int color = ThermalFinish.tint(face.finish(), -1, temperature);
-                var base = templates.getFirst().materialInfo();
-                var info = new BakedQuad.MaterialInfo(sprite, base.layer(), base.itemRenderType(),
-                        base.itemGlintRenderType(), base.itemGlintSpecialRenderType(), -1, base.shadeDirectionOverride(), emission, emission == 0);
-                flags |= info.flags();
-                quads.add(new BakedQuad(face.a().toVector3f(), face.b().toVector3f(), face.c().toVector3f(), face.d().toVector3f(),
-                        thermalUV(info, face.normal(), face.a()), thermalUV(info, face.normal(), face.b()),
-                        thermalUV(info, face.normal(), face.c()), thermalUV(info, face.normal(), face.d()), face.normal(), info,
-                        BakedNormals.UNSPECIFIED,
-                        BakedColors.of(color,color,color,color)));
+                quads.add(thermalQuad(face, sprite, color, emission));
             }
         }
-        parts.add(new Geometry(List.copyOf(quads), original.getFirst().particleMaterial(), flags));
+        return quads;
     }
 
-    private static long thermalUV(BakedQuad.MaterialInfo info, Direction normal, Vec3 point) {
-        float u = (float)(normal.getStepX() != 0 ? point.z : point.x);
-        float v = (float)(normal.getStepY() != 0 ? point.z : 1 - point.y);
-        return UVPair.pack(info.sprite().getU(u), info.sprite().getV(v));
+    private static BakedQuad thermalQuad(MaterialGrid.Face face, TextureAtlasSprite sprite, int color, int emission) {
+        var vertices = new int[4 * QuadData.STRIDE];
+        var normal = face.normal();
+        int normalData = (normal.getStepX() * 127 & 255) | (normal.getStepY() * 127 & 255) << 8
+                | (normal.getStepZ() * 127 & 255) << 16;
+        int index = 0;
+        for (var point : List.of(face.a(), face.b(), face.c(), face.d())) {
+            float u = (float) (normal.getStepX() != 0 ? point.z : point.x);
+            float v = (float) (normal.getStepY() != 0 ? point.z : 1 - point.y);
+            writeVertex(vertices, index, point, sprite.getU(u), sprite.getV(v));
+            vertices[index + 3] = ABGR32.fromArgb32(color);
+            vertices[index + 6] = emission << 4;
+            vertices[index + 7] = normalData;
+            index += QuadData.STRIDE;
+        }
+        return new BakedQuad(vertices, -1, normal, sprite, emission == 0, emission == 0);
+    }
+
+    private static void writeVertex(int[] data, int offset, Vec3 point, float u, float v) {
+        data[offset] = Float.floatToRawIntBits((float) point.x);
+        data[offset + 1] = Float.floatToRawIntBits((float) point.y);
+        data[offset + 2] = Float.floatToRawIntBits((float) point.z);
+        data[offset + 4] = Float.floatToRawIntBits(u);
+        data[offset + 5] = Float.floatToRawIntBits(v);
     }
 
     private static final double[] UNSPLIT = {0, 1};
@@ -153,8 +184,8 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
             var template = templates.getFirst();
             double bestPlane = Double.POSITIVE_INFINITY;
             for (var candidate : templates) {
-                var lo = new Vec3(candidate.position0());
-                var hi = new Vec3(candidate.position2());
+                var lo = new Vec3(QuadData.position(candidate, 0));
+                var hi = new Vec3(QuadData.position(candidate, 2));
                 var axis = face.normal().getAxis();
                 var projected = center.with(axis, lo.get(axis));
                 if (new AABB(lo, hi).distanceToSqr(projected) > 1e-10) continue;
@@ -166,26 +197,23 @@ public final class ErodedTerrainModel extends DelegateBlockStateModel {
     }
 
     private static BakedQuad bake(MaterialGrid.Face face, BakedQuad template) {
-        return new BakedQuad(face.a().toVector3f(), face.b().toVector3f(), face.c().toVector3f(), face.d().toVector3f(),
-                uv(template, face.a()), uv(template, face.b()), uv(template, face.c()), uv(template, face.d()),
-                face.normal(), template.materialInfo());
-    }
-
-    private static long uv(BakedQuad source, Vec3 point) {
-        var origin = new Vec3(source.position0());
-        var du = new Vec3(source.position1()).subtract(origin);
-        var dv = new Vec3(source.position3()).subtract(origin);
-        var p = point.subtract(origin);
-        double u = Math.clamp(p.dot(du) / Math.max(1e-8, du.lengthSqr()), 0, 1);
-        double v = Math.clamp(p.dot(dv) / Math.max(1e-8, dv.lengthSqr()), 0, 1);
-        long a = source.packedUV0(), b = source.packedUV1(), d = source.packedUV3();
-        float x = UVPair.unpackU(a), y = UVPair.unpackV(a);
-        return UVPair.pack((float)(x + u * (UVPair.unpackU(b)-x) + v * (UVPair.unpackU(d)-x)),
-                (float)(y + u * (UVPair.unpackV(b)-y) + v * (UVPair.unpackV(d)-y)));
-    }
-
-    private record Geometry(List<BakedQuad> mesh, Material.Baked particleMaterial, int materialFlags) implements BlockStateModelPart {
-        @Override public List<BakedQuad> getQuads(@Nullable Direction direction) { return direction == null ? mesh : List.of(); }
-        @Override public boolean useAmbientOcclusion() { return false; }
+        var vertices = template.getVertices().clone();
+        var origin = new Vec3(QuadData.position(template, 0));
+        var du = new Vec3(QuadData.position(template, 1)).subtract(origin);
+        var dv = new Vec3(QuadData.position(template, 3)).subtract(origin);
+        float x = QuadData.u(template, 0);
+        float y = QuadData.v(template, 0);
+        int index = 0;
+        for (var point : List.of(face.a(), face.b(), face.c(), face.d())) {
+            var p = point.subtract(origin);
+            double u = Math.clamp(p.dot(du) / Math.max(1e-8, du.lengthSqr()), 0, 1);
+            double v = Math.clamp(p.dot(dv) / Math.max(1e-8, dv.lengthSqr()), 0, 1);
+            float atlasU = (float) (x + u * (QuadData.u(template, 1) - x) + v * (QuadData.u(template, 3) - x));
+            float atlasV = (float) (y + u * (QuadData.v(template, 1) - y) + v * (QuadData.v(template, 3) - y));
+            writeVertex(vertices, index, point, atlasU, atlasV);
+            index += QuadData.STRIDE;
+        }
+        return new BakedQuad(vertices, template.getTintIndex(), face.normal(), template.getSprite(),
+                template.isShade(), template.hasAmbientOcclusion());
     }
 }

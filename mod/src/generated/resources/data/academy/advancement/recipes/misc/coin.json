@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:coin"
+        "recipe": "academy:coin"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

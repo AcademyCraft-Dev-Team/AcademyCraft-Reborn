@@ -1,10 +1,13 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -19,8 +22,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -56,6 +57,22 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
     public static final IntegerProperty WATER_LEVEL = IntegerProperty.create("water_level", 0, 8);
     private static final VoxelShape SHAPE = Shapes.box(0.0, 0.0, 0.0, 1.0, 0.5, 1.0);
 
+    @Override
+    protected MapCodec<SatelliteLaunchPadBlock> codec() {
+        return simpleCodec(SatelliteLaunchPadBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                Containers.dropContents(level, pos, container);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
+
     public SatelliteLaunchPadBlock(Properties properties) {
         super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).noOcclusion());
         registerDefaultState(stateDefinition.any()
@@ -79,7 +96,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
     }
 
     @Override
-    protected InteractionResult useItemOn(
+    protected ItemInteractionResult useItemOn(
             ItemStack stack,
             BlockState state,
             Level level,
@@ -92,13 +109,13 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
             if (stack.is(Items.WATER_BUCKET)) {
 
                 return pad.tryFillWater(player, hand)
-                        ? InteractionResult.SUCCESS
-                        : InteractionResult.CONSUME;
+                        ? ItemInteractionResult.SUCCESS
+                        : ItemInteractionResult.CONSUME;
             }
             if (stack.is(Items.BUCKET)) {
                 return pad.tryDrainWater(player, hand)
-                        ? InteractionResult.SUCCESS
-                        : InteractionResult.CONSUME;
+                        ? ItemInteractionResult.SUCCESS
+                        : ItemInteractionResult.CONSUME;
             }
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
@@ -147,22 +164,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
     }
 
     @Override
-    protected BlockState updateShape(
-            BlockState state,
-            LevelReader level,
-            ScheduledTickAccess ticks,
-            BlockPos pos,
-            Direction direction,
-            BlockPos neighborPos,
-            BlockState neighborState,
-            RandomSource random
-    ) {
-
-        return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
-    }
-
-    @Override
-    public boolean canPlaceLiquid(@Nullable LivingEntity living, BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canPlaceLiquid(@Nullable Player player, BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
 
         return false;
     }
@@ -173,7 +175,7 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
     }
 
     @Override
-    public ItemStack pickupBlock(@Nullable LivingEntity living, LevelAccessor level, BlockPos pos, BlockState state) {
+    public ItemStack pickupBlock(@Nullable Player player, LevelAccessor level, BlockPos pos, BlockState state) {
 
         return ItemStack.EMPTY;
     }

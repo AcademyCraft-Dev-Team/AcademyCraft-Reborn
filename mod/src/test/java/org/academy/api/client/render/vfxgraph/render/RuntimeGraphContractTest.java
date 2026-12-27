@@ -1,15 +1,8 @@
 package org.academy.api.client.render.vfxgraph.render;
 
 import com.google.gson.JsonParser;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.device.DeviceInfo;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.device.HintsAndWorkarounds;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
-import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.renderpearl.frontend.shaders.GlslCompiler;
-import net.minecraft.client.renderer.ShaderDefines;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.gpu.BuiltinShaders;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.VfxSeriesTestRegistration;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.type.Value;
@@ -20,11 +13,10 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.opengl.GL;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -36,6 +28,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL33C.*;
 
 class RuntimeGraphContractTest {
     private static final Path ROOT = Files.isDirectory(Path.of("mod/src")) ? Path.of("") : Path.of("..");
@@ -62,26 +56,31 @@ class RuntimeGraphContractTest {
 
     @Test
     void everyRuntimeGraphBuildsWithCompatibleShadersAndTextures() throws Exception {
-        var device = RenderSystem.class.getDeclaredField("DEVICE");
-        device.setAccessible(true);
-        var previous = device.get(null);
-        var info = new DeviceInfo("test", "", "", true, "headless", 0, null, null, Set.of(),
-                new HintsAndWorkarounds(false, false, false, false), null);
-        if (previous == null) {
-            device.set(null, Proxy.newProxyInstance(GpuDevice.class.getClassLoader(), new Class<?>[]{GpuDevice.class},
-                    (proxy, method, args) -> {
-                        if (method.getName().equals("getDeviceInfo")) return info;
-                        throw new UnsupportedOperationException(method.getName());
-                    }));
-        }
-        try (var compiler = new GlslCompiler(true, false)) {
-            validateAssets(compiler);
+        assertTrue(glfwInit(), "GLFW initialization failed");
+        try {
+            glfwDefaultWindowHints();
+            glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+            glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+            glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+            long window = glfwCreateWindow(1, 1, "Runtime graph shaders", 0, 0);
+            assertNotEquals(0L, window, "Cannot create OpenGL 3.3 context");
+            try {
+                glfwMakeContextCurrent(window);
+                GL.createCapabilities();
+                validateAssets();
+            } finally {
+                GL.setCapabilities(null);
+                glfwMakeContextCurrent(0);
+                glfwDestroyWindow(window);
+            }
         } finally {
-            device.set(null, previous);
+            glfwTerminate();
         }
     }
 
-    private void validateAssets(GlslCompiler compiler) throws IOException {
+    private void validateAssets() throws IOException {
         var names = new HashSet<Path>();
         for (var assets : ASSETS) {
             var root = assets.resolve("academy/vfxgraph");
@@ -93,8 +92,8 @@ class RuntimeGraphContractTest {
                     for (var spec : graph.specs()) {
                         if (spec.texture() != null) resource(spec.texture(), "", "");
                         if (spec.texture1() != null) resource(spec.texture1(), "", "");
-                        var vertex = stage(compiler, spec.vertexShader(), ".vsh");
-                        var fragment = stage(compiler, spec.fragmentShader(), ".fsh");
+                        var vertex = stage(spec.vertexShader(), ".vsh");
+                        var fragment = stage(spec.fragmentShader(), ".fsh");
                         fragment.inputs.forEach((location, type) -> assertEquals(type, vertex.outputs.get(location),
                                 file + " varying location " + location));
                     }
@@ -105,14 +104,14 @@ class RuntimeGraphContractTest {
                 "white_wing_transition", "contact_shock")) assertTrue(names.contains(Path.of(name + ".json")), name);
         assertTrue(names.size() >= 93, names.toString());
         int graphStages = stages.size();
-        var mask = stage(compiler, Identifier.parse("academy:core/mine_detect_mask"), ".vsh");
-        var blit = stage(compiler, Identifier.parse("academy:core/screen_blit"), ".vsh");
+        var mask = stage(ResourceLocation.parse("academy:core/mine_detect_mask"), ".vsh");
+        var blit = stage(ResourceLocation.parse("academy:core/screen_blit"), ".vsh");
         for (var name : List.of("mask", "dilate", "outline")) {
-            var fragment = stage(compiler, Identifier.parse("academy:core/mine_detect_" + name), ".fsh");
+            var fragment = stage(ResourceLocation.parse("academy:core/mine_detect_" + name), ".fsh");
             var vertex = name.equals("mask") ? mask : blit;
             fragment.inputs.forEach((location, type) -> assertEquals(type, vertex.outputs.get(location), name));
         }
-        System.out.printf("Validated %d runtime graphs, %d graph stages, %d total SPIR-V stages%n",
+        System.out.printf("Validated %d runtime graphs, %d graph stages, %d total OpenGL stages%n",
                 names.size(), graphStages, stages.size());
     }
 
@@ -124,14 +123,14 @@ class RuntimeGraphContractTest {
         return GraphEffect.container(system, blocks, operators, system.parameters());
     }
 
-    private static Path resource(Identifier id, String prefix, String suffix) {
+    private static Path resource(ResourceLocation id, String prefix, String suffix) {
         String relative = id.getNamespace() + "/" + prefix + id.getPath() + suffix;
         var matches = ASSETS.stream().map(root -> root.resolve(relative)).filter(Files::isRegularFile).toList();
         assertEquals(1, matches.size(), relative);
         return matches.getFirst();
     }
 
-    private Stage stage(GlslCompiler compiler, Identifier id, String suffix) throws IOException {
+    private Stage stage(ResourceLocation id, String suffix) throws IOException {
         var path = resource(id, "shaders/", suffix);
         if (stages.containsKey(path)) return stages.get(path);
         String source = Files.readString(path);
@@ -148,50 +147,32 @@ class RuntimeGraphContractTest {
             var map = declarations.group(2).equals("in") ? stage.inputs : stage.outputs;
             assertNull(map.put(location, declarations.group(3)), path + " " + declarations.group());
         }
-        var type = suffix.equals(".vsh") ? ShaderType.VERTEX : ShaderType.FRAGMENT;
-        assertDoesNotThrow(() -> {
-            try (var module = compiler.compileToSpv(path.toString(), expanded, type, ShaderDefines.EMPTY, NO_INCLUDES)) {
-                assertTrue(module.spv().remaining() > 0);
-            }
-        }, path.toString());
+        int shader = glCreateShader(suffix.equals(".vsh") ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
+        try {
+            glShaderSource(shader, expanded);
+            glCompileShader(shader);
+            assertEquals(GL_TRUE, glGetShaderi(shader, GL_COMPILE_STATUS), () -> path + " " + glGetShaderInfoLog(shader));
+        } finally {
+            glDeleteShader(shader);
+        }
         stages.put(path, stage);
         return stage;
     }
 
-    private static String expand(String source, Set<Identifier> stack) throws IOException {
+    private static String expand(String source, Set<ResourceLocation> stack) throws IOException {
         var result = new StringBuilder();
         var matcher = INCLUDE.matcher(source);
         while (matcher.find()) {
-            var id = Identifier.parse(matcher.group(1));
+            var id = ResourceLocation.parse(matcher.group(1));
             assertTrue(stack.add(id), "Recursive include " + id);
-            String include;
-            if (id.getNamespace().equals("minecraft")) {
-                try (var stream = RuntimeGraphContractTest.class.getResourceAsStream(
-                        "/assets/minecraft/shaders/include/" + id.getPath())) {
-                    assertNotNull(stream, id.toString());
-                    include = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-                }
-            } else {
-                include = Files.readString(resource(id, "shaders/include/", ""));
-            }
+            String include = id.getNamespace().equals("minecraft")
+                    ? BuiltinShaders.include(id.getPath())
+                    : Files.readString(resource(id, "shaders/include/", ""));
             matcher.appendReplacement(result, Matcher.quoteReplacement(expand(include, stack)));
             stack.remove(id);
         }
         return matcher.appendTail(result).toString();
     }
-
-    private static final ShaderSource NO_INCLUDES = new ShaderSource() {
-        public String getShader(Identifier id, ShaderType type) {
-            throw new AssertionError(id);
-        }
-
-        public CachedIncludeSource getInclude(Identifier id) {
-            throw new AssertionError(id);
-        }
-
-        public void close() {
-        }
-    };
 
     @Test
     void mistBladeTracksWidthLengthAndIntensity() throws IOException {

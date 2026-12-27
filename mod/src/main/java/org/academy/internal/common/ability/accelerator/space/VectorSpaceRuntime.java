@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.space;
 
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,14 +65,14 @@ public final class VectorSpaceRuntime {
             this.observer = observer;
             this.subject = subject;
             this.listener = listener;
-            registry.computeIfAbsent(subject, _ -> new ArrayList<>()).add(this);
+            registry.computeIfAbsent(subject, unused -> new ArrayList<>()).add(this);
         }
 
         void deliver(ServerLevel level, Displacement displacement) {
             if (closed || !live(observer, level)) return;
             var origin = subject instanceof BlockKey ? observer.getEyePosition() : observer.position();
             if (observer != subject && origin.distanceToSqr(displacement.from()) > 24 * 24) return;
-            var samples = SAMPLES.computeIfAbsent(observer, _ -> new ArrayDeque<>());
+            var samples = SAMPLES.computeIfAbsent(observer, unused -> new ArrayDeque<>());
             if (samples.size() >= 16) samples.removeFirst();
             samples.addLast(new Sample(displacement, level, level.getServer().getTickCount()));
             try {
@@ -210,7 +211,7 @@ public final class VectorSpaceRuntime {
             if (offset.equals(BlockPos.ZERO) || !visibleBlock(subject, level, source)
                     || !(subject instanceof ServerPlayer) && !EventHooks.canEntityGrief(level, subject)) return false;
             BiPredicate<ServerLevel, BlockPos> permission = (world, cell) ->
-                    world == level && live(subject, level) && level.areEntitiesLoaded(ChunkPos.pack(cell))
+                    world == level && live(subject, level) && level.areEntitiesLoaded(ChunkPos.asLong(cell))
                             && allowed.test(cell) && editable(subject, level, cell);
             var plan = BlockSpatialTransfers.prepareTranslation(subject, source, offset, permission);
             if (plan.status() != BlockSpatialTransfers.Status.READY || plan.preview() == null) return false;
@@ -293,7 +294,7 @@ public final class VectorSpaceRuntime {
         if (!loaded(level, new AABB(eye, point).inflate(.01))) return TranslationReason.UNLOADED;
         if (!permitted(level, actor, point)) return TranslationReason.PROTECTED;
         if (!level.noCollision(new AABB(point, point).inflate(.01))
-                || level.clipIncludingBorder(new ClipContext(eye, point, ClipContext.Block.COLLIDER,
+                || level.clip(new ClipContext(eye, point, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, actor)).getType() != HitResult.Type.MISS) return TranslationReason.BLOCKED;
         return TranslationReason.OK;
     }
@@ -301,11 +302,11 @@ public final class VectorSpaceRuntime {
     static boolean permitted(ServerLevel level, LivingEntity actor, Vec3 point) {
         var block = BlockPos.containing(point);
         return !StructureBackendRouter.privateBlockPosition(level, block)
-                && actor.mayInteract(level, block) && level.mayInteract(actor, block);
+                && actor.mayInteract(level, block) && (!(actor instanceof Player actingPlayer) || level.mayInteract(actingPlayer, block));
     }
 
     static boolean loaded(ServerLevel level, AABB bounds) {
-        if (bounds.minY < level.getMinY() || bounds.maxY > level.getMaxY()
+        if (bounds.minY < level.getMinBuildHeight() || bounds.maxY > (level.getMaxBuildHeight() - 1)
                 || !level.getWorldBorder().isWithinBounds(bounds)) return false;
         var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
         var max = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);

@@ -21,7 +21,7 @@ public final class Screens {
 
     static {
         SCREEN_HANDLERS.put(WindGenBaseBlock.WIND_GEN_SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -33,16 +33,16 @@ public final class Screens {
                         if (windGenScreen != null && Minecraft.getInstance().player != null) {
                             Minecraft.getInstance().player.containerMenu = windGenMenu;
                         }
-                        Minecraft.getInstance().gui.setScreen(windGenScreen);
+                        Minecraft.getInstance().setScreen(windGenScreen);
                     }
                 });
         SCREEN_HANDLERS.put(AbilityDeveloperBlock.ABILITY_DEVELOPER_SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var source = DevelopmentSource.CODEC.decode(buf);
-                    Minecraft.getInstance().gui.setScreen(new AbilityDeveloperScreen(source));
+                    Minecraft.getInstance().setScreen(new AbilityDeveloperScreen(source));
                 });
         SCREEN_HANDLERS.put(WirelessNodeBlock.WIRELESS_NODE_SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -54,11 +54,11 @@ public final class Screens {
                         if (screen != null && Minecraft.getInstance().player != null) {
                             Minecraft.getInstance().player.containerMenu = menu;
                         }
-                        Minecraft.getInstance().gui.setScreen(screen);
+                        Minecraft.getInstance().setScreen(screen);
                     }
                 });
         SCREEN_HANDLERS.put(OmniCraftingTableBlock.OMNI_CRAFTING_TABLE_SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -66,11 +66,11 @@ public final class Screens {
                         var inventory = Minecraft.getInstance().player.getInventory();
                         var menu = MenuTypes.OMNI_CRAFTING_TABLE.get().create(containerId, inventory);
                         Minecraft.getInstance().player.containerMenu = menu;
-                        Minecraft.getInstance().gui.setScreen(new OmniCraftingTableScreen(menu, inventory, Component.literal(title), pos));
+                        Minecraft.getInstance().setScreen(new OmniCraftingTableScreen(menu, inventory, Component.literal(title), pos));
                     }
                 });
         SCREEN_HANDLERS.put(AerospaceSignalCabinBlock.SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -83,11 +83,11 @@ public final class Screens {
                         if (screen != null) {
                             Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
-                        Minecraft.getInstance().gui.setScreen(screen);
+                        Minecraft.getInstance().setScreen(screen);
                     }
                 });
         SCREEN_HANDLERS.put(SatelliteLaunchPadBlock.SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -100,11 +100,11 @@ public final class Screens {
                         if (screen != null) {
                             Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
-                        Minecraft.getInstance().gui.setScreen(screen);
+                        Minecraft.getInstance().setScreen(screen);
                     }
                 });
         SCREEN_HANDLERS.put(EnergyLaserTowerBlock.SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -115,11 +115,11 @@ public final class Screens {
                         if (screen != null) {
                             Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
-                        Minecraft.getInstance().gui.setScreen(screen);
+                        Minecraft.getInstance().setScreen(screen);
                     }
                 });
         SCREEN_HANDLERS.put(SolarGenBlock.SOLAR_GEN_SCREEN,
-                (_, buf) -> {
+                (unused, buf) -> {
                     var containerId = buf.readVarInt();
                     var title = buf.readUtf();
                     var pos = buf.readBlockPos();
@@ -131,7 +131,7 @@ public final class Screens {
                         if (screen != null && Minecraft.getInstance().player != null) {
                             Minecraft.getInstance().player.containerMenu = windGenMenu;
                         }
-                        Minecraft.getInstance().gui.setScreen(screen);
+                        Minecraft.getInstance().setScreen(screen);
                     }
                 });
     }

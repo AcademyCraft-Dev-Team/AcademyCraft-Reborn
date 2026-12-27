@@ -1,7 +1,7 @@
 package org.academy.api.client.render.vfxgraph.render;
 
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.gpu.BlendFunction;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.VfxSeriesTestRegistration;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryBuffer;
@@ -46,8 +46,8 @@ class VfxOutputRegressionTest {
             if (spec.geometry() != RenderSpec.Geometry.ARC) continue;
             var main = VfxGraphRenderer.arcTubePipeline(spec, false);
             var bloom = VfxGraphRenderer.arcTubePipeline(spec, true);
-            assertEquals(BlendFunction.TRANSLUCENT, main.getColorTargetStates().getFirst().blendFunction().orElseThrow());
-            assertEquals(BlendFunction.ADDITIVE, bloom.getColorTargetStates().getFirst().blendFunction().orElseThrow());
+            assertEquals(BlendFunction.TRANSLUCENT, main.getColorTargetState().blendFunction().orElseThrow());
+            assertEquals(BlendFunction.ADDITIVE, bloom.getColorTargetState().blendFunction().orElseThrow());
         }
         var strip = load("white_wing_slash").stream().filter(s -> s.geometry() == RenderSpec.Geometry.CURVE_STRIP
                 && s.blend() != RenderSpec.Blend.TRANSLUCENT).findFirst().orElseThrow();
@@ -152,7 +152,7 @@ class VfxOutputRegressionTest {
     }
 
     private List<RenderSpec> load(String name) {
-        var id = Identifier.fromNamespaceAndPath("academy", "vfxgraph/" + name);
+        var id = ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/" + name);
         return manager.spawn(id, new Vector3f()).specs();
     }
 

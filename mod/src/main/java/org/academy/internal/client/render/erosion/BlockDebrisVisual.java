@@ -1,11 +1,13 @@
 package org.academy.internal.client.render.erosion;
 
+import org.academy.api.client.render.state.PoseTransforms;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +34,7 @@ public final class BlockDebrisVisual {
         var state = Block.stateById(packet.stateId);
         var pos = packet.pos;
         var piece = new ErosionFragment.Piece(Vec3.ZERO, new Vec3(1, 1, 1), new Quaternionf(), state, -1, packet.grid);
-        var sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state, level, pos).sprite();
+        var sprite = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getTexture(state, level, pos);
         var surface = new ErosionFragmentRenderer.Surface(piece, sprite, ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, level, pos),
                 ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, pos));
         var origin = Vec3.atLowerCornerOf(pos);
@@ -50,9 +52,9 @@ public final class BlockDebrisVisual {
             double age = Math.max(0, now - chip.born);
             var at = chip.origin.subtract(event.getCameraPosition());
             var pose = new PoseStack();
-            pose.last().set(event.poseStack().last());
+            PoseTransforms.copy(pose.last(), event.poseStack().last());
             pose.translate(at.x, at.y - Math.min(chip.floor, .02 * age * age), at.z);
-            event.submitPoseGeometry(pose, RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS),
+            event.submitPoseGeometry(pose, RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS),
                     (p, vertices) -> ErosionFragmentRenderer.drawBlock(chip.surface, now, chip.light, p, vertices));
         }
     }

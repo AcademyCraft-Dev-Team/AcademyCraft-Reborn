@@ -1,8 +1,8 @@
 package org.academy.api.client.gui.widget
 
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
+import org.academy.api.client.render.gpu.GpuBufferSlice
+import org.academy.api.client.render.gpu.DynamicGpuData
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.command.PosColorRectDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
@@ -75,7 +75,7 @@ class PainterOrderTest {
 
     private fun poseAt(x: Float, y: Float): PoseStack.Pose {
         val stack = PoseStack()
-        stack.last().translate(x, y, 0f)
+        stack.translate(x, y, 0f)
         return stack.last()
     }
 

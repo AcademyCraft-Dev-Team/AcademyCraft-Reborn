@@ -3,7 +3,7 @@ package org.academy.internal.common.structure.space;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -15,7 +15,7 @@ public record NativeStructureViewState(
         StructureRef reference, UUID runtimeId, long revision, StructurePose pose
 ) {
     private static final UUID NIL_UUID = new UUID(0, 0);
-    private static final Identifier UNASSIGNED = Identifier.fromNamespaceAndPath("academy", "unassigned");
+    private static final ResourceLocation UNASSIGNED = ResourceLocation.fromNamespaceAndPath("academy", "unassigned");
     public static final NativeStructureViewState EMPTY = new NativeStructureViewState(
             new StructureRef(NIL_UUID, UNASSIGNED, UNASSIGNED, 0), NIL_UUID, 0,
             StructurePose.identity(Vec3.ZERO));
@@ -31,8 +31,8 @@ public record NativeStructureViewState(
 
     private static void encode(RegistryFriendlyByteBuf buffer, NativeStructureViewState state) {
         buffer.writeUUID(state.reference.id());
-        buffer.writeIdentifier(state.reference.dimension());
-        buffer.writeIdentifier(state.reference.backend());
+        buffer.writeResourceLocation(state.reference.dimension());
+        buffer.writeResourceLocation(state.reference.backend());
         buffer.writeVarLong(state.reference.generation());
         buffer.writeUUID(state.runtimeId);
         buffer.writeVarLong(state.revision);
@@ -48,8 +48,8 @@ public record NativeStructureViewState(
 
     private static NativeStructureViewState decode(RegistryFriendlyByteBuf buffer) {
         try {
-            var reference = new StructureRef(buffer.readUUID(), buffer.readIdentifier(),
-                    buffer.readIdentifier(), buffer.readVarLong());
+            var reference = new StructureRef(buffer.readUUID(), buffer.readResourceLocation(),
+                    buffer.readResourceLocation(), buffer.readVarLong());
             var runtimeId = buffer.readUUID();
             var revision = buffer.readVarLong();
             var origin = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());

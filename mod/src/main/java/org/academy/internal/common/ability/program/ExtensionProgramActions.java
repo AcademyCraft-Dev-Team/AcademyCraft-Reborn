@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.LearningHelper;
@@ -20,7 +20,7 @@ import java.util.function.DoubleSupplier;
 final class ExtensionProgramActions {
     private final ProgramExecutionFrame frame;
     private final ServerPlayer player;
-    private final Identifier category;
+    private final ResourceLocation category;
     private final ProgramReach actionReach;
     private final List<PendingCost> costs = new ArrayList<>();
 
@@ -37,11 +37,11 @@ final class ExtensionProgramActions {
     void stage(int nodeId, ProgramNodeScope scope, ProgramAction action, List<PrecisionTarget> bindings) {
         Objects.requireNonNull(action);
         var key = Objects.requireNonNull(action.requiredSkill());
-        if (!scope.allowsCategory(category) || !scope.requiredCapabilities().contains(key.identifier())) {
-            throw new IllegalArgumentException("Action skill must be declared in the node's required capabilities: " + key.identifier());
+        if (!scope.allowsCategory(category) || !scope.requiredCapabilities().contains(key.location())) {
+            throw new IllegalArgumentException("Action skill must be declared in the node's required capabilities: " + key.location());
         }
-        var skill = Registries.SKILLS.get(key)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown action skill " + key.identifier())).value();
+        var skill = Registries.SKILLS.getHolder(key)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown action skill " + key.location())).value();
         var targets = List.copyOf(action.targets());
         if (targets.size() > ProgramFactor.Collection.MAX_MEMBERS) throw new IllegalArgumentException("Too many action targets");
         var rawCost = action.cpCost();
@@ -56,12 +56,12 @@ final class ExtensionProgramActions {
                         || !system.getPlayerAbilityCategory(player.getUUID()).getKey().equals(category)
                         || !LearningHelper.isSkillAvailableForCategory(system.getPlayerAbilityCategory(player.getUUID()), skill)
                         || !skill.isEnabled(player)) {
-                    throw new IllegalStateException("Action skill is unavailable: " + key.identifier());
+                    throw new IllegalStateException("Action skill is unavailable: " + key.location());
                 }
                 for (var binding : bindings) if (!binding.valid()) throw ProgramProjection.unavailable();
                 for (var target : targets) {
                     boolean bound = bindings.stream().anyMatch(binding -> binding.entity() == target);
-                    boolean outsideLocal = target.level() != player.level() || !actionReach.contains(target.position());
+                    boolean outsideLocal = target.level() != player.serverLevel() || !actionReach.contains(target.position());
                     if (!target.isAlive() || target.isRemoved()
                             || !bound && outsideLocal && (!(target.level() instanceof ServerLevel targetLevel)
                                     || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)

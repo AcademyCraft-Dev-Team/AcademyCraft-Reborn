@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program.migrate;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
@@ -17,13 +17,13 @@ public final class ProgramGraphMigrator {
     private static final double REWRITE_NODE_SPACING = 90.0;
 
     private final List<NodeRewrite> rewrites;
-    private final Map<Identifier, NodeAudit> audits;
-    private final Map<Identifier, List<SchemaUpgrade>> schemaUpgrades;
+    private final Map<ResourceLocation, NodeAudit> audits;
+    private final Map<ResourceLocation, List<SchemaUpgrade>> schemaUpgrades;
 
     private ProgramGraphMigrator(
             List<NodeRewrite> rewrites,
-            Map<Identifier, NodeAudit> audits,
-            Map<Identifier, List<SchemaUpgrade>> schemaUpgrades
+            Map<ResourceLocation, NodeAudit> audits,
+            Map<ResourceLocation, List<SchemaUpgrade>> schemaUpgrades
     ) {
         this.rewrites = List.copyOf(rewrites);
         this.audits = Map.copyOf(audits);
@@ -35,7 +35,7 @@ public final class ProgramGraphMigrator {
     }
 
     public interface NodeRewrite {
-        Identifier legacyId();
+        ResourceLocation legacyId();
 
         @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
 
@@ -49,12 +49,12 @@ public final class ProgramGraphMigrator {
         @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
     }
 
-    public static NodeRewrite rewrite(Identifier legacyId, RewriteFunction function) {
+    public static NodeRewrite rewrite(ResourceLocation legacyId, RewriteFunction function) {
         Objects.requireNonNull(legacyId, "legacyId");
         Objects.requireNonNull(function, "function");
         return new NodeRewrite() {
             @Override
-            public Identifier legacyId() {
+            public ResourceLocation legacyId() {
                 return legacyId;
             }
 
@@ -84,7 +84,7 @@ public final class ProgramGraphMigrator {
     }
 
     public interface NodeAudit {
-        Identifier legacyId();
+        ResourceLocation legacyId();
 
         @Nullable String audit(ProgramGraph.Node node);
     }
@@ -94,12 +94,12 @@ public final class ProgramGraphMigrator {
         @Nullable String audit(ProgramGraph.Node node);
     }
 
-    public static NodeAudit audit(Identifier legacyId, AuditFunction function) {
+    public static NodeAudit audit(ResourceLocation legacyId, AuditFunction function) {
         Objects.requireNonNull(legacyId, "legacyId");
         Objects.requireNonNull(function, "function");
         return new NodeAudit() {
             @Override
-            public Identifier legacyId() {
+            public ResourceLocation legacyId() {
                 return legacyId;
             }
 
@@ -367,7 +367,7 @@ public final class ProgramGraphMigrator {
                 : new UpgradeOutcome(graph, false);
     }
 
-    private @Nullable SchemaUpgrade findUpgrade(Identifier type, int version) {
+    private @Nullable SchemaUpgrade findUpgrade(ResourceLocation type, int version) {
         var upgrades = schemaUpgrades.get(type);
         if (upgrades == null) return null;
         for (var upgrade : upgrades) {
@@ -378,8 +378,8 @@ public final class ProgramGraphMigrator {
 
     public static final class Builder {
         private final List<NodeRewrite> rewrites = new ArrayList<>();
-        private final Map<Identifier, NodeAudit> audits = new HashMap<>();
-        private final Map<Identifier, List<SchemaUpgrade>> upgrades = new HashMap<>();
+        private final Map<ResourceLocation, NodeAudit> audits = new HashMap<>();
+        private final Map<ResourceLocation, List<SchemaUpgrade>> upgrades = new HashMap<>();
 
         private Builder() {
         }
@@ -398,12 +398,12 @@ public final class ProgramGraphMigrator {
         }
 
         public Builder schemaUpgrade(
-                Identifier nodeType,
+                ResourceLocation nodeType,
                 int fromVersion,
                 UnaryOperator<JsonObject> configuration
         ) {
             upgrades.computeIfAbsent(Objects.requireNonNull(nodeType, "nodeType"),
-                    _ -> new ArrayList<>()).add(new SchemaUpgrade(fromVersion, configuration));
+                    unused -> new ArrayList<>()).add(new SchemaUpgrade(fromVersion, configuration));
             return this;
         }
 

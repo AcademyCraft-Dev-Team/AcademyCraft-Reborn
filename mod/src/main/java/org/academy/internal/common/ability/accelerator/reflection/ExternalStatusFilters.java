@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter;
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter.Status;
@@ -24,7 +24,7 @@ public final class ExternalStatusFilters {
         return ExternalStatusFilter.statuses();
     }
 
-    public static boolean contains(Identifier id) {
+    public static boolean contains(ResourceLocation id) {
         return ExternalStatusFilter.contains(id);
     }
 

@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "academy:imag_phase_crystal",
-    "E": "minecraft:ender_eye",
-    "R": "academy:imag_phase_circuit",
-    "S": "academy:network_relay_satellite"
+    "C": {
+      "item": "academy:imag_phase_crystal"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
+    },
+    "R": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "S": {
+      "item": "academy:network_relay_satellite"
+    }
   },
   "pattern": [
     " E ",

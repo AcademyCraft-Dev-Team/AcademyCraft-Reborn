@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.electromaster.field;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Input;
+import org.academy.api.common.network.PlayerInput;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -108,7 +108,7 @@ public final class MagneticFieldRuntime {
 
         Flight(ServerPlayer player) {
             super(player);
-            dimension = player.level().dimension();
+            dimension = player.serverLevel().dimension();
         }
 
         public @Nullable SupportReference support() {
@@ -125,7 +125,7 @@ public final class MagneticFieldRuntime {
             if (ended) return;
             var skill = Skills.MAGNET_MANIPULATION.get();
             if (player.hasDisconnected() || !player.isAlive() || player.isSpectator() || player.isPassenger()
-                    || !dimension.equals(player.level().dimension()) || !skill.isEnabled(player)
+                    || !dimension.equals(player.serverLevel().dimension()) || !skill.isEnabled(player)
                     || !SkillAvailability.requestExecution(player, skill, true)) {
                 unregister();
                 return;
@@ -133,8 +133,8 @@ public final class MagneticFieldRuntime {
             var tuning = MagneticFieldEffects.levitationTuning(player);
             var radius = MagneticFieldTuning.supportRadius(skill.getEffectiveProficiencyMilestone(player));
             var canMove = EntityMotionGuard.canApplyMotionFrom(player, player);
-            var input = player.getLastClientInput();
-            if (input == null) input = Input.EMPTY;
+            var input = PlayerInput.from(player);
+            if (input == null) input = PlayerInput.EMPTY;
             var forward = (input.forward() ? 1 : 0) - (input.backward() ? 1 : 0);
             var strafe = (input.left() ? 1 : 0) - (input.right() ? 1 : 0);
             var vertical = (input.jump() ? 1 : 0) - (input.shift() ? 1 : 0);

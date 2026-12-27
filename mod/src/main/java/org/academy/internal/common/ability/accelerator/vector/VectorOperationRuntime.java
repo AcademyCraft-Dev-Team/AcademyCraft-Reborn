@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.vector;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -229,9 +230,9 @@ public final class VectorOperationRuntime {
             VectorProjectileRedirects.mark(projectile, actor.subject(), VectorRedirectKind.REFLECTION);
             projectile.getPersistentData().putBoolean(PROVIDER_CONTROLLED, true);
             projectile.setOwner(actor.subject());
-            projectile.needsSync = true;
-            projectile.syncPosition = true;
-            projectile.needsSync = true;
+            projectile.hasImpulse = true;
+            projectile.hasImpulse = true;
+            projectile.hasImpulse = true;
             var delegate = Objects.requireNonNull(pending.provider.start(actor, projectile, pending.request), "Provider returned no handle");
             claim.lease = new VectorControlLease(server.getTickCount(), pending.request.durationTicks(),
                     () -> { requireThread(server); return server.getTickCount(); },
@@ -303,7 +304,7 @@ public final class VectorOperationRuntime {
     }
 
     public static boolean isProviderControlled(Projectile projectile) {
-        return projectile.getPersistentData().getBoolean(PROVIDER_CONTROLLED).orElse(false);
+        return TagValues.getBoolean(projectile.getPersistentData(), PROVIDER_CONTROLLED).orElse(false);
     }
 
     private static boolean unavailableClaim(State state, AbilityActorContext actor, Projectile projectile) {

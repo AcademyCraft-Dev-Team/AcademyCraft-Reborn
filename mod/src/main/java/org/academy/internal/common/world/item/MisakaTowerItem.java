@@ -1,13 +1,14 @@
 package org.academy.internal.common.world.item;
 
-import com.geckolib.animatable.GeoItem;
-import com.geckolib.animatable.client.GeoRenderProvider;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.renderer.GeoItemRenderer;
-import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.world.InteractionResultHolder;
+import java.util.List;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -17,8 +18,6 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.Consumables;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.renderer.item.MisakaTowerRenderer;
 import org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket;
@@ -34,8 +33,7 @@ public final class MisakaTowerItem extends Item implements GeoItem {
     public MisakaTowerItem(Properties properties) {
         super(properties
 
-                .component(DataComponents.FOOD, new FoodProperties(8, 0.6f, true))
-                .component(DataComponents.CONSUMABLE, Consumables.DEFAULT_FOOD));
+                .food(new FoodProperties.Builder().nutrition(8).saturationModifier(0.0375f).alwaysEdible().build()));
     }
 
     @Override
@@ -51,21 +49,21 @@ public final class MisakaTowerItem extends Item implements GeoItem {
 
         if (player.level().isClientSide()) {
             MisakaNetworkClient.send(new MisakaSisterHandInteractPacket(sister.getUUID(), hand));
-            return InteractionResult.SUCCESS.withoutItem();
+            return InteractionResult.SUCCESS;
         }
         return sister.forceMobInteract(player, hand);
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 
         var aimed = MisakaSisterEntity.findAimedSister(player);
         if (aimed.isPresent()) {
             if (level.isClientSide()) {
                 MisakaNetworkClient.send(new MisakaSisterHandInteractPacket(aimed.get().getUUID(), hand));
-                return InteractionResult.SUCCESS.withoutItem();
+                return InteractionResultHolder.success(player.getItemInHand(hand));
             }
-            return aimed.get().forceMobInteract(player, hand);
+            return new InteractionResultHolder<>(aimed.get().forceMobInteract(player, hand), player.getItemInHand(hand));
         }
         return super.use(level, player, hand);
     }
@@ -98,15 +96,14 @@ public final class MisakaTowerItem extends Item implements GeoItem {
     public void appendHoverText(
             ItemStack stack,
             TooltipContext context,
-            TooltipDisplay display,
-            Consumer<Component> tooltip,
+            List<Component> tooltip,
             TooltipFlag flag
     ) {
-        tooltip.accept(Component.translatable("item.academy.misaka_tower.tooltip.1")
+        tooltip.add(Component.translatable("item.academy.misaka_tower.tooltip.1")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("item.academy.misaka_tower.tooltip.2")
+        tooltip.add(Component.translatable("item.academy.misaka_tower.tooltip.2")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("item.academy.misaka_tower.tooltip.3")
+        tooltip.add(Component.translatable("item.academy.misaka_tower.tooltip.3")
                 .withStyle(ChatFormatting.DARK_AQUA));
     }
 }

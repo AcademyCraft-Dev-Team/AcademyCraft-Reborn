@@ -119,15 +119,15 @@ public final class PlotStorage {
 
     private void clearChunks(Collection<ChunkPos> chunks) {
         for (var chunkPos : chunks) {
-            var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+            var chunk = level.getChunk(chunkPos.x, chunkPos.z);
             var sections = chunk.getSections();
             for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
                 var section = sections[sectionIndex];
                 if (section.hasOnlyAir()) continue;
-                int minY = level.getMinY() + sectionIndex * 16;
+                int minY = level.getMinBuildHeight() + sectionIndex * 16;
                 for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
                     if (section.getBlockState(x, y, z).isAir()) continue;
-                    var position = new BlockPos(chunkPos.x() * 16 + x, minY + y, chunkPos.z() * 16 + z);
+                    var position = new BlockPos(chunkPos.x * 16 + x, minY + y, chunkPos.z * 16 + z);
                     if (!level.setBlock(position, Blocks.AIR.defaultBlockState(), SubLevelCaptureService.TRANSACTION_FLAGS)) {
                         throw new IllegalStateException("Could not clear unused plot cell " + position);
                     }
@@ -165,7 +165,7 @@ public final class PlotStorage {
         if (lease == null) return Optional.empty();
         long chunkStarted = CaptureTimings.begin();
         try {
-            for (var chunk : lease.chunks()) level.getChunk(chunk.x(), chunk.z());
+            for (var chunk : lease.chunks()) level.getChunk(chunk.x, chunk.z);
         } catch (RuntimeException failure) {
             release(lease);
             AcademyCraft.LOGGER.error("Could not open plot {}", plot, failure);
@@ -221,7 +221,7 @@ public final class PlotStorage {
             var chunk = pending.lease.chunks().get(pending.next++);
             long started = CaptureTimings.begin();
             try {
-                level.getChunk(chunk.x(), chunk.z());
+                level.getChunk(chunk.x, chunk.z);
             } catch (RuntimeException failure) {
                 abortPrewarm();
                 AcademyCraft.LOGGER.warn("Could not prewarm plot chunk {}", chunk, failure);
@@ -252,7 +252,7 @@ public final class PlotStorage {
                 continue;
             }
             var chunk = pending.lease.chunks().get(pending.next++);
-            manager.ensureChunkQueuedForLoad(chunk.pack());
+            manager.ensureChunkQueuedForLoad(chunk.toLong());
             if (pending.next == pending.lease.chunks().size()) pendingEntityLoads.removeFirst();
         }
 
@@ -292,8 +292,8 @@ public final class PlotStorage {
         var manager = level.entityManager;
         boolean pending = false;
         for (var chunk : lease.chunks()) {
-            if (!manager.areEntitiesLoaded(chunk.pack())) {
-                manager.ensureChunkQueuedForLoad(chunk.pack());
+            if (!manager.areEntitiesLoaded(chunk.toLong())) {
+                manager.ensureChunkQueuedForLoad(chunk.toLong());
                 pending = true;
             }
         }
@@ -303,10 +303,10 @@ public final class PlotStorage {
         }
         var result = new ArrayList<Entity>();
         for (var chunk : lease.chunks()) {
-            if (!manager.areEntitiesLoaded(chunk.pack())) {
+            if (!manager.areEntitiesLoaded(chunk.toLong())) {
                 throw new IllegalStateException("Plot entities are not loaded at " + chunk);
             }
-            manager.sectionStorage.getExistingSectionsInChunk(chunk.pack())
+            manager.sectionStorage.getExistingSectionsInChunk(chunk.toLong())
                     .flatMap(section -> section.getEntities())
                     .filter(entity -> !entity.isRemoved()).forEach(result::add);
         }
@@ -321,14 +321,14 @@ public final class PlotStorage {
         var manager = level.entityManager;
         var result = new ArrayList<Entity>();
         for (var chunk : lease.chunks()) {
-            if (!manager.areEntitiesLoaded(chunk.pack()) || level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null) {
+            if (!manager.areEntitiesLoaded(chunk.toLong()) || level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
                 if (TRACE_ENTITY_RESIDENCY && !reportedEntityWait) {
                     reportedEntityWait = true;
                     AcademyCraft.LOGGER.info("SubLevel entity observation deferred: {}", entityLoadDiagnostics(plot));
                 }
                 return Optional.empty();
             }
-            manager.sectionStorage.getExistingSectionsInChunk(chunk.pack())
+            manager.sectionStorage.getExistingSectionsInChunk(chunk.toLong())
                     .flatMap(section -> section.getEntities()).filter(entity -> !entity.isRemoved()).forEach(result::add);
         }
         if (TRACE_ENTITY_RESIDENCY && !reportedEntityReady) {
@@ -344,8 +344,8 @@ public final class PlotStorage {
         var manager = level.entityManager;
         return "plot=" + plot + ",queued_leases=" + pendingEntityLoads.size() + ",chunks="
                 + lease.chunks().stream().map(chunk -> chunk + "[block="
-                + (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null)
-                + ",entities=" + manager.areEntitiesLoaded(chunk.pack()) + "]").toList();
+                + (level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null)
+                + ",entities=" + manager.areEntitiesLoaded(chunk.toLong()) + "]").toList();
     }
 
     public void close() {
@@ -408,7 +408,7 @@ public final class PlotStorage {
     }
 
     public boolean resident(PlotPos plot, BlockPos local) {
-        if (!layout.containsLocal(plot, local.getX(), local.getZ()) || local.getY() < level.getMinY() || local.getY() >= level.getMaxY()) return false;
+        if (!layout.containsLocal(plot, local.getX(), local.getZ()) || local.getY() < level.getMinBuildHeight() || local.getY() >= (level.getMaxBuildHeight() - 1)) return false;
         var lease = leases.get(plot);
         var world = worldPosition(plot, local);
         return lease != null && lease.chunks.contains(new ChunkPos(world.getX() >> 4, world.getZ() >> 4));
@@ -420,7 +420,7 @@ public final class PlotStorage {
 
     private boolean ensureBounds(PlotPos plot, AABB bounds, boolean clearNewChunks) {
         var lease = leases.get(plot);
-        if (lease == null || !SubLevelGrowth.valid(bounds, level.getMinY(), level.getMaxY())
+        if (lease == null || !SubLevelGrowth.valid(bounds, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1))
                 || !layout.containsLocal(plot, (int) Math.floor(bounds.minX), (int) Math.floor(bounds.minZ))
                 || !layout.containsLocal(plot, (int) Math.ceil(bounds.maxX) - 1, (int) Math.ceil(bounds.maxZ) - 1)) return false;
         var first = worldPosition(plot, BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ));

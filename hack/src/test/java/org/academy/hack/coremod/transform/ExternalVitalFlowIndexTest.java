@@ -66,7 +66,7 @@ class ExternalVitalFlowIndexTest {
         static void send(ServerPlayer player, CustomPacketPayload payload) {}
 
         static int read(ServerPlayer player) {
-            for (var tag : player.entityTags()) {
+            for (var tag : player.getTags()) {
                 if (tag.startsWith("q9:")) {
                     try {
                         return Integer.parseInt(tag.substring("q9:".length()));
@@ -79,7 +79,7 @@ class ExternalVitalFlowIndexTest {
         }
 
         static void replace(ServerPlayer player, int pulse, int next) {
-            for (var tag : new ArrayList<>(player.entityTags())) {
+            for (var tag : new ArrayList<>(player.getTags())) {
                 if (tag.startsWith("q9:")) player.removeTag(tag);
             }
             if (next > 0) player.addTag("q9:" + next);
@@ -87,7 +87,7 @@ class ExternalVitalFlowIndexTest {
         }
 
         static void other(ServerPlayer player, int next) {
-            for (var tag : new ArrayList<>(player.entityTags())) {
+            for (var tag : new ArrayList<>(player.getTags())) {
                 if (tag.startsWith("abc")) player.removeTag(tag);
             }
             if (next > 0) player.addTag("abc" + next);

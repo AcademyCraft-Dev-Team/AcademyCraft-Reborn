@@ -1,5 +1,7 @@
 package org.academy.api.common.structure;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import net.minecraft.core.BlockPos;
@@ -11,8 +13,6 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
@@ -116,7 +116,7 @@ public final class BlockStructureSnapshot {
         return depth * 0.5;
     }
 
-    public void save(ValueOutput output) {
+    public void save(TagWriter output) {
         var list = output.childrenList("blocks");
         for (var block : blocks) {
             var child = list.addChild();
@@ -146,7 +146,7 @@ public final class BlockStructureSnapshot {
         }
     }
 
-    public static BlockStructureSnapshot load(ValueInput input) {
+    public static BlockStructureSnapshot load(TagReader input) {
         var blocks = new ArrayList<BlockData>();
         for (var child : input.childrenListOrEmpty("blocks")) {
             if (blocks.size() >= MAX_BLOCKS) return EMPTY;
@@ -389,7 +389,7 @@ public final class BlockStructureSnapshot {
         }
     }
 
-    private static @Nullable List<AABB> readCollisionBoxes(ValueInput input) {
+    private static @Nullable List<AABB> readCollisionBoxes(TagReader input) {
         if (!input.getBooleanOr("has_collision_snapshot", false)) return null;
         var collisionInput = input.childrenList("collision");
         if (collisionInput.isEmpty()) return List.of();

@@ -2,28 +2,28 @@ package org.academy.internal.client.time;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.state.level.CameraEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.academy.api.client.render.state.ArmedEntityRenderState;
+import org.academy.api.client.render.state.AvatarRenderState;
+import org.academy.api.client.render.state.CameraRenderState.CameraEntityRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
+import org.academy.api.client.render.state.HumanoidRenderState;
+import org.academy.api.client.render.state.LivingEntityRenderState;
 import org.academy.api.server.time.TemporalTimeline;
-import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.academy.internal.client.animation.TemporalAvatarPose;
+import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.academy.internal.client.time.TemporalReplayClient.Track;
 import org.jspecify.annotations.Nullable;
 
@@ -89,7 +89,7 @@ public final class TemporalAnimationHistory {
             var current = TemporalReplayClient.get(actor.session);
             var history = actor.history;
             if (current == null || history.newest < current.firstTick()) return true;
-            var entity = level.getEntity(entry.getKey());
+            var entity = level.entityStorage.getEntityGetter().get(entry.getKey());
             if (entity == null) return history.awaiting == null;
             if (TemporalReplayClient.track(entity) != current) return true;
             if (history.awaiting != null) return !current.playing() || entity.getType() != history.awaiting;
@@ -171,29 +171,29 @@ public final class TemporalAnimationHistory {
         }
         var sample = sample(entity, track, partialTick);
         if (sample != null) sample.apply(state);
-        if (entity instanceof Avatar avatar && state instanceof AvatarRenderState player) {
+        if (entity instanceof Player avatar && state instanceof AvatarRenderState player) {
             var pose = sample == null ? TemporalAvatarPose.IDLE
                     : sample.from.avatar.interpolate(sample.to.avatar, sample.phase);
             pose.apply(avatar, player);
         }
     }
 
-    private static @Nullable Sample handPose(Avatar player) {
+    private static @Nullable Sample handPose(Player player) {
         if (!TemporalReplayClient.active()) return null;
         var track = TemporalReplayClient.track(player);
         if (track == null || !track.playing()) return null;
 
-        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         return sample(player, track, partialTick);
     }
 
-    public static @Nullable FirstPersonSnapshot firstPersonCast(Avatar player) {
+    public static @Nullable FirstPersonSnapshot firstPersonCast(Player player) {
         var sample = handPose(player);
         return sample == null || sample.nearest().usingItem ? null
                 : sample.from.avatar.interpolateCast(sample.to.avatar, sample.phase);
     }
 
-    public static float firstPersonAttack(Avatar player, InteractionHand hand, float fallback) {
+    public static float firstPersonAttack(Player player, InteractionHand hand, float fallback) {
         var sample = handPose(player);
         if (sample == null) return fallback;
         return sample.nearest().swingHand == hand ? sample.swing() : 0;
@@ -203,7 +203,7 @@ public final class TemporalAnimationHistory {
                       boolean preventFlinch) {
         static CameraPose capture(CameraEntityRenderState state, float eyeHeight) {
             return new CameraPose(eyeHeight, state.backwardsInterpolatedWalkDistance, state.bob,
-                    state.hurtTime, state.hurtDir, state.hurtDuration, state.preventFlinch);
+                    state.hurtTime, state.hurtDir, (int) state.hurtDuration, state.preventFlinch);
         }
 
         void apply(CameraEntityRenderState state) {
@@ -271,7 +271,7 @@ public final class TemporalAnimationHistory {
         @Nullable HumanoidArm mainArm;
         @Nullable InteractionHand swingHand, useHand;
         HumanoidModel.@Nullable ArmPose leftArm, rightArm;
-        LivingEntity.@Nullable SwingDescription swing;
+        ArmedEntityRenderState.@Nullable SwingDescription swing;
         TemporalAvatarPose avatar = TemporalAvatarPose.IDLE;
         @Nullable CameraPose camera;
 
@@ -289,7 +289,7 @@ public final class TemporalAnimationHistory {
             }
             headWalk = walk;
             death = living.deathTime > 0 ? living.deathTime + phase : 0;
-            hitFeedback = living.getTicksSinceLastKineticHitFeedback(phase);
+            hitFeedback = living.attackStrengthTicker + phase;
             hurt = living.hurtTime > 0 || living.deathTime > 0;
             pose = living.getPose();
             inWater = living.isInWater();
@@ -299,13 +299,13 @@ public final class TemporalAnimationHistory {
             swimming = living.isVisuallySwimming();
             swim = living.getSwimAmount(phase);
             mainArm = living.getMainArm();
-            swing = living.getCurrentSwing();
+            swing = living.swinging ? new ArmedEntityRenderState.SwingDescription(living.swingingArm) : null;
             swingHand = swing == null ? InteractionHand.MAIN_HAND : swing.hand();
-            attack = living.getSwingAnimation(phase);
+            attack = living.getAttackAnim(phase);
             usingItem = living.isUsingItem();
             useHand = living.getUsedItemHand();
-            useTicks = living.getTicksUsingItem(phase);
-            if (entity instanceof Avatar actor) avatar = TemporalAvatarPose.capture(actor);
+            useTicks = living.isUsingItem() ? living.getTicksUsingItem() - 1 + phase : 0;
+            if (entity instanceof Player actor) avatar = TemporalAvatarPose.capture(actor);
         }
 
         void captureRendered(EntityRenderState state, float partialTick) {

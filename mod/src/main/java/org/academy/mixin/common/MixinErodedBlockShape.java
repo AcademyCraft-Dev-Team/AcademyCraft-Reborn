@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
@@ -42,7 +41,7 @@ abstract class MixinErodedBlockShape {
     }
 
     @Inject(method = "isViewBlocking", at = @At("RETURN"), cancellable = true)
-    private void academy$perforatedView(BlockGetter level, BlockPos pos, AABB bounds, CallbackInfoReturnable<Boolean> result) {
+    private void academy$perforatedView(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> result) {
         if (!result.getReturnValueZ()) return;
         var cell = ErodedBlocks.at(level, pos);
         if (cell != null && cell.state() == (Object) this) result.setReturnValue(false);

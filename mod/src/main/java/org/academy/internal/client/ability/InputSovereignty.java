@@ -2,10 +2,9 @@ package org.academy.internal.client.ability;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -49,7 +48,8 @@ public final class InputSovereignty {
         if (compensated || base && body && step) return;
         try {
             var mc = Minecraft.getInstance();
-            if (mc.player != player || mc.isPaused() || !player.connection.hasClientLoaded()
+            if (mc.player != player || mc.isPaused() || !player.connection.isAcceptingMessages()
+                    || !player.level().hasChunkAt(player.blockPosition())
                     || player.isRemoved() || !player.isAlive() || TemporalClientRuntime.worldInputFrozen(mc)) return;
             compensated = true;
             if (!ControlSovereignty.inputGuard(player)) {
@@ -61,7 +61,7 @@ public final class InputSovereignty {
             if (!body && !step) player.aiStep();
             if (!step) {
                 step = true;
-                player.input.tick();
+                player.input.tick(player.isMovingSlowly(), (float) player.getAttributeValue(Attributes.SNEAKING_SPEED));
                 ClientHooks.onMovementInputUpdate(player, player.input);
                 vanillaStep.run();
             }
@@ -77,19 +77,26 @@ public final class InputSovereignty {
             if (mc.player != event.getEntity() || !protectedInput(mc)) return;
             var options = mc.options;
             var input = event.getInput();
-            var keys = new Input(down(options.keyUp), down(options.keyDown), down(options.keyLeft),
-                    down(options.keyRight), down(options.keyJump), down(options.keyShift), down(options.keySprint));
-            var vector = new Vec2(Boolean.compare(keys.left(), keys.right()),
-                    Boolean.compare(keys.forward(), keys.backward())).normalized();
-            var actual = input.keyPresses;
-            if (keys.forward() && !actual.forward() || keys.backward() && !actual.backward()
-                    || keys.left() && !actual.left() || keys.right() && !actual.right()
-                    || keys.jump() && !actual.jump() || keys.shift() && !actual.shift()
-                    || keys.sprint() && !actual.sprint()) {
-                input.keyPresses = keys;
-                input.moveVector = vector;
-            } else if (Vec2.ZERO.equals(input.moveVector) && !Vec2.ZERO.equals(vector)) {
-                input.moveVector = vector;
+            boolean up = down(options.keyUp);
+            boolean down = down(options.keyDown);
+            boolean left = down(options.keyLeft);
+            boolean right = down(options.keyRight);
+            boolean jump = down(options.keyJump);
+            boolean shift = down(options.keyShift);
+            boolean missing = up && !input.up || down && !input.down || left && !input.left
+                    || right && !input.right || jump && !input.jumping || shift && !input.shiftKeyDown;
+            if (missing) {
+                input.up = up;
+                input.down = down;
+                input.left = left;
+                input.right = right;
+                input.jumping = jump;
+                input.shiftKeyDown = shift;
+            }
+            if (missing || input.leftImpulse == 0 && input.forwardImpulse == 0) {
+                var speed = mc.player.isMovingSlowly() ? (float) mc.player.getAttributeValue(Attributes.SNEAKING_SPEED) : 1.0F;
+                input.leftImpulse = Boolean.compare(left, right) * speed;
+                input.forwardImpulse = Boolean.compare(up, down) * speed;
             }
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("movement", failure);
@@ -114,7 +121,7 @@ public final class InputSovereignty {
 
     private static boolean protectedInput(Minecraft mc) {
         return mc.player != null && ControlSovereignty.inputGuard(mc.player) && mc.isWindowActive()
-                && mc.gui.screen() == null && mc.gui.overlay() == null && !TemporalClientRuntime.worldInputFrozen(mc);
+                && mc.screen == null && mc.getOverlay() == null && !TemporalClientRuntime.worldInputFrozen(mc);
     }
 
     private static boolean protect(Object receiver) {
@@ -127,12 +134,12 @@ public final class InputSovereignty {
         }
     }
 
-    public static Input filterWrite(ClientInput input, Input value) {
-        return protect(input) && Input.EMPTY.equals(value) ? input.keyPresses : value;
+    public static boolean filterWrite(Input input, boolean current, boolean requested) {
+        return !requested && protect(input) ? current : requested;
     }
 
-    public static Vec2 filterWrite(ClientInput input, Vec2 value) {
-        return protect(input) && Vec2.ZERO.equals(value) ? input.moveVector : value;
+    public static float filterWrite(Input input, float current, float requested) {
+        return requested == 0 && protect(input) ? current : requested;
     }
 
     public static int filterWrite(KeyMapping key, int value) {

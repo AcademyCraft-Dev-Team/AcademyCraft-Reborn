@@ -1,19 +1,22 @@
 package org.academy.internal.client.model;
 
+import org.academy.api.client.render.state.KeyframeAnimation;
+import org.academy.api.client.render.state.PoseTransforms;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.animation.*;
-import net.minecraft.client.model.Model;
+import org.academy.api.client.render.state.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.TheEndPortalRenderer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import net.minecraft.world.level.block.Blocks;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.resources.R;
@@ -86,15 +89,15 @@ public class WirelessNodeModel extends Model<WirelessNodeRenderState> {
     private final KeyframeAnimation full;
 
     public WirelessNodeModel(ModelPart root) {
-        super(root.getChild("all"), RenderTypes::entityTranslucent);
+        super(root.getChild("all"), RenderType::entityTranslucent);
         all = root.getChild("all");
         core_li = all.getChild("core_li");
         base2 = all.getChild("base2");
         innner_ef = all.getChild("innner_ef");
-        quarter = QUARTER.bake(root);
-        half = HALF.bake(root);
-        quarters = QUARTERS.bake(root);
-        full = FULL.bake(root);
+        quarter = bake(QUARTER);
+        half = bake(HALF);
+        quarters = bake(QUARTERS);
+        full = bake(FULL);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -229,15 +232,15 @@ public class WirelessNodeModel extends Model<WirelessNodeRenderState> {
             }
 
             submitNodeCollector.submitCustomGeometry(
-                    poseStack, RenderTypes.entitySolid(TheEndPortalRenderer.END_PORTAL_LOCATION),
+                    poseStack, RenderType.entitySolid(TheEndPortalRenderer.END_PORTAL_LOCATION),
                     (pose, buffer) -> {
                         var ps = new PoseStack();
-                        ps.last().set(pose);
+                        PoseTransforms.copy(ps.last(), pose);
                         innner_ef.render(ps, buffer, lightCoords, overlayCoords);
                     }
             );
         } else submitNodeCollector.submitModelPart(
-                innner_ef, poseStack, RenderTypes.endGateway(), lightCoords, overlayCoords, null
+                innner_ef, poseStack, RenderType.endGateway(), lightCoords, overlayCoords, null
         );
     }
 }

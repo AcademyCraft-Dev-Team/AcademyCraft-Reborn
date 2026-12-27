@@ -24,11 +24,11 @@ public final class MisakaDeviceQuotaSync {
     }
 
     public static void sync(ServerPlayer player) {
-        if (player == null || player.level().getServer() == null) {
+        if (player == null || player.serverLevel().getServer() == null) {
             return;
         }
         var access = ServerMisakaComputeAccess.INSTANCE;
-        var stored = MisakaPlayerDeviceAllocations.get(player.level().getServer());
+        var stored = MisakaPlayerDeviceAllocations.get(player.serverLevel().getServer());
         var effective = access.effectiveSnapshot(player);
         var lastAll = stored.lastPercents(player.getUUID());
         var rows = new ArrayList<MisakaDeviceQuotaSyncPacket.DeviceQuotaRow>();

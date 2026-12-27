@@ -16,7 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
@@ -45,7 +45,7 @@ public final class ImaginaryDistrictPerception {
         if (!PENDING.contains(player) && !touchesPool(player, bounds)) return;
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                 BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ))) {
-            if (ImaginaryDistrictPhase.isPhased(player.level(), pos, player.level().getBlockState(pos))) {
+            if (ImaginaryDistrictPhase.isPhased(player.serverLevel(), pos, player.serverLevel().getBlockState(pos))) {
                 PENDING.add(player);
                 return;
             }
@@ -53,11 +53,11 @@ public final class ImaginaryDistrictPerception {
         PENDING.remove(player);
         player.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION.get(), true);
         ImaginaryDistrictVisibility.reveal(player);
-        player.sendOverlayMessage(Component.translatable("message.academy.imaginary_district.perception"));
+        player.displayClientMessage(Component.translatable("message.academy.imaginary_district.perception"), true);
     }
 
     private static boolean touchesPool(ServerPlayer player, AABB bounds) {
-        var level = player.level();
+        var level = player.serverLevel();
         if (!level.dimension().equals(Level.OVERWORLD)) return false;
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                 BlockPos.containing(bounds.maxX, Math.min(bounds.minY + 0.75, bounds.maxY), bounds.maxZ))) {
@@ -85,7 +85,7 @@ public final class ImaginaryDistrictPerception {
     }
 
     @SubscribeEvent
-    public static void breakBlock(BreakBlockEvent event) {
+    public static void breakBlock(BreakEvent event) {
         if (ImaginaryDistrictPhase.blocksChange(event.getLevel(), event.getPos())
                 || (ImaginaryDistrictPhase.isPhased(event.getLevel(), event.getPos(), event.getState())
                 && !ImaginaryDistrictPhase.canPerceive(event.getPlayer()))) event.setCanceled(true);

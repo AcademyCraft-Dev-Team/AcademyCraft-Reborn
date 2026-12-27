@@ -194,14 +194,14 @@ public final class CurrentRecharge extends Skill {
         }
 
         public static ServerContext startRedstoneCharge(ServerPlayer player, List<BlockPos> blocks, int duration) {
-            var context = new RedstoneChargeContext(player, player.level(), blocks, duration, List.of());
+            var context = new RedstoneChargeContext(player, player.serverLevel(), blocks, duration, List.of());
             AbilitySystemServer.registerContext(context);
             context.setChanneling(true);
             return context;
         }
 
         public static boolean signalAreaLoaded(ServerLevel level, BlockPos block) {
-            if (!level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(block))) return false;
+            if (!level.isPositionTickingWithEntitiesLoaded(ChunkPos.asLong(block))) return false;
             for (var direction : Direction.values()) {
                 var neighbor = block.relative(direction);
                 if (level.isInWorldBounds(neighbor) && level.getChunkSource()
@@ -359,8 +359,8 @@ public final class CurrentRecharge extends Skill {
 
         private Context(ServerPlayer player) {
             super(player);
-            dimension = player.level().dimension();
-            startedLevel = player.level();
+            dimension = player.serverLevel().dimension();
+            startedLevel = player.serverLevel();
         }
 
         @SubscribeEvent
@@ -368,7 +368,7 @@ public final class CurrentRecharge extends Skill {
             var skill = Skills.CURRENT_RECHARGE.get();
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || !player.level().dimension().equals(dimension)
+                    || !player.serverLevel().dimension().equals(dimension)
                     || !skill.isEnabled(player)) {
                 end();
                 return;
@@ -465,7 +465,7 @@ public final class CurrentRecharge extends Skill {
         public void tick(ServerTickEvent.Pre event) {
             SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             if (level.getGameTime() >= expires || player.hasDisconnected() || !player.isAlive()
-                    || (projections.isEmpty() ? player.level() != level
+                    || (projections.isEmpty() ? player.serverLevel() != level
                     : projections.stream().anyMatch(handle -> !handle.blockAvailable(player, true))
                     || blocks.stream().anyMatch(block -> !Server.signalAreaLoaded(level, block)))
                     || !Skills.CURRENT_RECHARGE.get().isEnabled(player)) unregister();
@@ -497,7 +497,7 @@ public final class CurrentRecharge extends Skill {
                 throw new IllegalArgumentException("Program charge needs exactly one target");
             }
             this.projection = projection;
-            startedLevel = projection == null ? player.level() : projection.level();
+            startedLevel = projection == null ? player.serverLevel() : projection.level();
             this.entity = entity;
             this.block = block == null ? null : block.immutable();
         }
@@ -506,7 +506,7 @@ public final class CurrentRecharge extends Skill {
         public void onTick(ServerTickEvent.Pre event) {
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || (projection == null ? player.level() != startedLevel
+                    || (projection == null ? player.serverLevel() != startedLevel
                     : entity == null ? !projection.blockAvailable(player, true) || !Server.signalAreaLoaded(startedLevel, block)
                     : !projection.permitsEntity(player, entity, true))
                     || !Skills.CURRENT_RECHARGE.get().isEnabled(player)

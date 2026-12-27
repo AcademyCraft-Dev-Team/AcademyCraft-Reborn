@@ -19,9 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinLevelChunkNativeStructureChanges {
     @Shadow @Final private Level level;
 
-    @Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Lnet/minecraft/world/level/block/state/BlockState;",
+    @Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",
             at = @At("RETURN"))
-    private void academy$trackNativeCell(BlockPos position, BlockState state, int flags,
+    private void academy$trackNativeCell(BlockPos position, BlockState state, boolean movedByPiston,
                                          CallbackInfoReturnable<BlockState> callback) {
         var previous = callback.getReturnValue();
         if (previous != null && previous != state && level instanceof ServerLevel serverLevel) {

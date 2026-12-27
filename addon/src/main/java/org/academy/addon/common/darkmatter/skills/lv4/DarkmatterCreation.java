@@ -12,7 +12,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -125,7 +124,7 @@ public final class DarkmatterCreation extends Skill {
         InputSystem.addScreenKeyBinding(Client.KEY_NAME_EDITOR, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_EDITOR,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_EQUALS,
-                        InputConstants.RELEASE, 0)), _ -> Client.openEditor());
+                        InputConstants.RELEASE, 0)), unused -> Client.openEditor());
         var defaultCastBinding = InputSystem.combo(
                 InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y,
                 InputConstants.RELEASE, 0
@@ -136,7 +135,7 @@ public final class DarkmatterCreation extends Skill {
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G,
                         InputConstants.RELEASE, 0),
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_K,
-                        InputConstants.RELEASE, 0)), _ -> Client.cast());
+                        InputConstants.RELEASE, 0)), unused -> Client.cast());
         MisakaNetworkClient.NETWORK_MANAGER.register(ClientPackets.class);
     }
 
@@ -167,7 +166,7 @@ public final class DarkmatterCreation extends Skill {
         private static void openEditor() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(
                     AddonSkills.DARKMATTER_CREATION.get())) return;
-            Minecraft.getInstance().gui.setScreen(new DarkmatterCreationScreen());
+            Minecraft.getInstance().setScreen(new DarkmatterCreationScreen());
             MisakaNetworkClient.send(EditorRequestPacket.INSTANCE);
         }
 
@@ -208,11 +207,11 @@ public final class DarkmatterCreation extends Skill {
         @SubscribePacket
         public static void handle(SummonResultPacket packet) {
             var minecraft = Minecraft.getInstance();
-            if (minecraft.gui.screen() instanceof DarkmatterCreationScreen) {
+            if (minecraft.screen instanceof DarkmatterCreationScreen) {
                 DarkmatterCreationScreen.acceptSummonResult(packet);
             } else if (minecraft.player != null) {
-                minecraft.player.sendOverlayMessage(Component.translatable(
-                        packet.result.translationKey()));
+                minecraft.player.displayClientMessage(Component.translatable(
+                        packet.result.translationKey()), true);
             }
         }
     }
@@ -345,7 +344,7 @@ public final class DarkmatterCreation extends Skill {
             }
             updateData(player, mutable -> mutable.addSummon(
                     creature.getUUID(), blueprint.name(), investment, normalizedSlot,
-                    level.dimension().identifier().toString(), creature.getX(), creature.getY(), creature.getZ()));
+                    level.dimension().location().toString(), creature.getX(), creature.getY(), creature.getZ()));
             AddonSkills.DARKMATTER_CREATION.get().reportActivity(player, true);
             creature.markVisualEstablished();
             DarkmatterGraphEffects.summon(creature);
@@ -379,10 +378,10 @@ public final class DarkmatterCreation extends Skill {
                     var candidate = origin.add(offset).add(0.0, vertical, 0.0);
                     var block = BlockPos.containing(candidate);
                     if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)
-                            || block.getY() < level.getMinY() || block.getY() >= level.getMaxY()) {
+                            || block.getY() < level.getMinBuildHeight() || block.getY() >= level.getMaxBuildHeight()) {
                         continue;
                     }
-                    creature.snapTo(candidate.x, candidate.y, candidate.z, player.getYRot(), 0.0f);
+                    creature.moveTo(candidate.x, candidate.y, candidate.z, player.getYRot(), 0.0f);
                     if (level.noCollision(creature)) return true;
                 }
             }
@@ -393,13 +392,13 @@ public final class DarkmatterCreation extends Skill {
                                                        Vec3 position,
                                                        DarkmatterCreatureBlueprint blueprint,
                                                        int slot) {
-            var creature = AddonEntityTypes.DARKMATTER_BEETLE.get().create(level, EntitySpawnReason.MOB_SUMMONED);
+            var creature = AddonEntityTypes.DARKMATTER_BEETLE.get().create(level);
             if (creature == null) return null;
             creature.setOwnerUUID(player.getUUID());
             creature.applyBlueprint(blueprint, slot, abilityLevel(player),
                     AddonSkills.DARKMATTER_CREATION.get().getEffectiveProficiencyMilestone(player),
                     DarkmatterSixWings.Server.isActive(player));
-            creature.snapTo(position.x, position.y, position.z, player.getYRot(), 0);
+            creature.moveTo(position.x, position.y, position.z, player.getYRot(), 0);
             return creature;
         }
 
@@ -427,7 +426,7 @@ public final class DarkmatterCreation extends Skill {
         private static @Nullable SummonResult programCreationFailure(
                 ServerPlayer player, Vec3 position, Predicate<Vec3> reachable, boolean checkCasterMatter
         ) {
-            return programCreationFailure(player.level(), player, position, reachable, checkCasterMatter);
+            return programCreationFailure(player.serverLevel(), player, position, reachable, checkCasterMatter);
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerLevel level, ServerPlayer player,
@@ -462,7 +461,7 @@ public final class DarkmatterCreation extends Skill {
 
         public static ProgramCreationResult tryProgramCreateDetailed(ServerPlayer player, Vec3 position,
                                                                      Predicate<Vec3> reachable) {
-            return tryProgramCreateDetailed(player.level(), player, position, reachable);
+            return tryProgramCreateDetailed(player.serverLevel(), player, position, reachable);
         }
 
         public static ProgramCreationResult tryProgramCreateDetailed(ServerLevel level, ServerPlayer player, Vec3 position,
@@ -475,7 +474,7 @@ public final class DarkmatterCreation extends Skill {
 
         public static Optional<UUID> tryProgramCreate(ServerPlayer player, Vec3 position,
                                                       double maximumRange, Predicate<Float> payment) {
-            return Optional.ofNullable(createProgramCreature(player.level(), player, position, legacyReach(player, maximumRange), false, payment).entity());
+            return Optional.ofNullable(createProgramCreature(player.serverLevel(), player, position, legacyReach(player, maximumRange), false, payment).entity());
         }
 
         public record ProgramCreationResult(SummonResult outcome, @Nullable UUID entity) {
@@ -503,7 +502,7 @@ public final class DarkmatterCreation extends Skill {
                 return new ProgramCreationResult(SummonResult.INSUFFICIENT_MP, null);
             }
             updateData(player, mutable -> mutable.addSummon(creature.getUUID(), blueprint.name(),
-                    blueprint.investment(), slot, level.dimension().identifier().toString(),
+                    blueprint.investment(), slot, level.dimension().location().toString(),
                     creature.getX(), creature.getY(), creature.getZ()));
             creature.markVisualEstablished();
             DarkmatterGraphEffects.summon(creature);
@@ -563,7 +562,7 @@ public final class DarkmatterCreation extends Skill {
         private static void migrateLegacy(ServerPlayer player) {
             if (data(player).map(DarkmatterCreationData::needsLegacyMigration).orElse(false)) {
                 AcademyCraft.LOGGER.info("Migrating legacy darkmatter beetles for {} by safe dismantle",
-                        player.getGameProfile().name());
+                        player.getGameProfile().getName());
                 discardAll(player);
             }
         }
@@ -593,7 +592,7 @@ public final class DarkmatterCreation extends Skill {
                     if (loaded != null) {
                         var creature = loaded;
                         updateData(player, mutable -> mutable.updateSummon(uuid,
-                                creature.level().dimension().identifier().toString(),
+                                creature.level().dimension().location().toString(),
                                 creature.getX(), creature.getY(), creature.getZ(),
                                 creature.getHealth(), creature.getMaxHealth(), true));
                     } else updateData(player, mutable -> mutable.updateSummon(uuid,
@@ -627,7 +626,7 @@ public final class DarkmatterCreation extends Skill {
             var entries = new ArrayList<RosterEntry>();
             for (var record : creationData.getSummons())
                 record.uuid().ifPresent(uuid -> {
-                    var sameDimension = record.dimension().equals(player.level().dimension().identifier().toString());
+                    var sameDimension = record.dimension().equals(player.level().dimension().location().toString());
                     var distance = sameDimension ? (float) Math.sqrt(player.distanceToSqr(
                             record.x(), record.y(), record.z())) : -1.0f;
                     entries.add(new RosterEntry(uuid, record.name(), record.health(), record.maxHealth(),
@@ -660,7 +659,7 @@ public final class DarkmatterCreation extends Skill {
             resource.releaseReservation(player, reserved);
             AcademyCraft.LOGGER.info(
                     "Released {} legacy reserved darkmatter MP for {} while migrating creation to fixed CP occupation",
-                    reserved, player.getGameProfile().name());
+                    reserved, player.getGameProfile().getName());
         }
 
         private static Predicate<Vec3> legacyReach(ServerPlayer player, double maximumRange) {
@@ -677,7 +676,7 @@ public final class DarkmatterCreation extends Skill {
             }
             var block = BlockPos.containing(position);
             return level.hasChunkAt(block) && level.getWorldBorder().isWithinBounds(block)
-                    && block.getY() >= level.getMinY() && block.getY() < level.getMaxY();
+                    && block.getY() >= level.getMinBuildHeight() && block.getY() < level.getMaxBuildHeight();
         }
     }
 

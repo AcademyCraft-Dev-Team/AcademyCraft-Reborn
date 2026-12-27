@@ -1,21 +1,19 @@
 package org.academy.internal.common.world.level.levelgen.feature;
 
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.IntProvider;
-import net.minecraft.util.valueproviders.IntProviders;
-import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.synth.PerlinNoise;
+import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
 import org.academy.AcademyCraftServer;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
@@ -23,20 +21,19 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-public record ImagPhaseLakeFeature(Configuration configuration) implements Feature {
-    public static final MapCodec<ImagPhaseLakeFeature> CODEC =
-            Configuration.CODEC.fieldOf("config").xmap(ImagPhaseLakeFeature::new, ImagPhaseLakeFeature::configuration);
-
-    @Override
-    public MapCodec<ImagPhaseLakeFeature> codec() {
-        return CODEC;
+public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Configuration> {
+    public ImagPhaseLakeFeature() {
+        super(Configuration.CODEC);
     }
 
     @Override
-    public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator, RandomSource random, BlockPos origin) {
+    public boolean place(FeaturePlaceContext<Configuration> context) {
+        var level = context.level();
         if (!AcademyCraftServer.isImagPhaseGenerationEnabled(level.getLevel())) return false;
-        var configuration = this.configuration;
-        var noise = new PerlinNoise(random);
+        var random = context.random();
+        var origin = context.origin();
+        var configuration = context.config();
+        var noise = new ImprovedNoise(random);
 
         double largeRadius = configuration.radius().sample(random);
         double largeSemiHeight = configuration.depth().sample(random);
@@ -372,7 +369,7 @@ public record ImagPhaseLakeFeature(Configuration configuration) implements Featu
 
     private static void generateHalfEllipsoid(
             boolean[] mask,
-            PerlinNoise noise,
+            ImprovedNoise noise,
             int sizeX,
             int sizeY,
             int sizeZ,
@@ -397,7 +394,7 @@ public record ImagPhaseLakeFeature(Configuration configuration) implements Featu
                     var distanceSquared = normalizedX * normalizedX
                             + normalizedY * normalizedY
                             + normalizedZ * normalizedZ;
-                    var threshold = Math.max(0.1, 1.0 + noise.get(x * 0.25, y * 0.25, z * 0.25) * 0.3);
+                    var threshold = Math.max(0.1, 1.0 + noise.noise(x * 0.25, y * 0.25, z * 0.25) * 0.3);
                     if (distanceSquared < threshold) {
                         mask[index(x, y, z, sizeY, sizeZ)] = true;
                     }
@@ -423,10 +420,10 @@ public record ImagPhaseLakeFeature(Configuration configuration) implements Featu
         return (x * sizeZ + z) * sizeY + y;
     }
 
-    public record Configuration(IntProvider radius, IntProvider depth) {
+    public record Configuration(IntProvider radius, IntProvider depth) implements FeatureConfiguration {
         public static final Codec<Configuration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                IntProviders.POSITIVE_CODEC.fieldOf("radius").forGetter(Configuration::radius),
-                IntProviders.POSITIVE_CODEC.fieldOf("depth").forGetter(Configuration::depth)
+                IntProvider.POSITIVE_CODEC.fieldOf("radius").forGetter(Configuration::radius),
+                IntProvider.POSITIVE_CODEC.fieldOf("depth").forGetter(Configuration::depth)
         ).apply(instance, Configuration::new));
     }
 }

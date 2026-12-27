@@ -1,6 +1,6 @@
 package org.academy.api.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
 import java.util.Map;
@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 
 public final class PlayerExtensionData {
     public record Key<T>(
-            Identifier id,
+            ResourceLocation id,
             Class<T> type,
             Supplier<T> defaultFactory,
             Predicate<T> repairer
@@ -24,7 +24,7 @@ public final class PlayerExtensionData {
         }
     }
 
-    private static final Map<Identifier, Key<?>> REGISTERED = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Key<?>> REGISTERED = new ConcurrentHashMap<>();
     private static final Map<String, String> SKILL_ALIASES = new ConcurrentHashMap<>();
     private static final Map<String, String> INHERITED_PROFICIENCIES = new ConcurrentHashMap<>();
 
@@ -36,7 +36,7 @@ public final class PlayerExtensionData {
         return SKILL_ALIASES.getOrDefault(path, path);
     }
 
-    public static void inheritProficiency(Identifier source, Identifier target) {
+    public static void inheritProficiency(ResourceLocation source, ResourceLocation target) {
         INHERITED_PROFICIENCIES.put(source.toString(), target.toString());
     }
 
@@ -48,7 +48,7 @@ public final class PlayerExtensionData {
     }
 
     public static <T> Key<T> register(
-            Identifier id,
+            ResourceLocation id,
             Class<T> type,
             Supplier<T> defaultFactory,
             Predicate<T> repairer

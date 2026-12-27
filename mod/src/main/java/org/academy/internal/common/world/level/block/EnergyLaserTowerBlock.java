@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -44,6 +45,19 @@ public final class EnergyLaserTowerBlock extends MultiBlock {
     public static final double BEAM_ORIGIN_XZ = 0.5;
     public static final String SCREEN = "energy_laser_tower_screen";
     public static final List<Vec3i> SUBJECT_BLOCKS = List.of();
+
+    @Override
+    protected MapCodec<EnergyLaserTowerBlock> codec() {
+        return simpleCodec(EnergyLaserTowerBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof EnergyLaserTowerBlockEntity entity) entity.onBlockRemoved(pos);
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
 
     public EnergyLaserTowerBlock(Properties properties) {
         super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).noOcclusion());

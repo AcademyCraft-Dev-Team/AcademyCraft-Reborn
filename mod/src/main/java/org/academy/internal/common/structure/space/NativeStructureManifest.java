@@ -1,11 +1,12 @@
 package org.academy.internal.common.structure.space;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -44,7 +45,7 @@ public final class NativeStructureManifest {
     public static final int SLOT_COUNT = 4;
     public static final int MAX_PAYLOAD_BYTES = 1024 * 1024;
     private static final int VERSION = 3;
-    private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "native_level");
+    private static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "native_level");
 
     public record Entry(StructureRef reference, int slot, StructurePose pose,
                         boolean active, boolean quarantined, @Nullable NativeStructurePhysicsAttachment physicsAttachment) {
@@ -341,7 +342,7 @@ public final class NativeStructureManifest {
         if (slot < 0 || slot >= SLOT_COUNT) throw new IllegalArgumentException("Invalid native structure slot");
     }
 
-    private static boolean isStorageDimension(Identifier dimension) {
+    private static boolean isStorageDimension(ResourceLocation dimension) {
         if (!dimension.getNamespace().equals("academy")) return false;
         for (var slot = 0; slot < SLOT_COUNT; slot++) {
             if (dimension.getPath().equals("structure_space_" + slot)) return true;
@@ -375,29 +376,29 @@ public final class NativeStructureManifest {
 
     private static Map<UUID, Entry> decode(CompoundTag root) throws IOException {
         requireType(root, "version", Tag.TAG_INT);
-        int version = root.getInt("version").orElseThrow();
+        int version = TagValues.getInt(root, "version").orElseThrow();
         if (version != 1 && version != 2 && version != VERSION) throw new IOException("Unknown manifest version");
         requireType(root, "entries", Tag.TAG_LIST);
-        var values = root.getList("entries").orElseThrow();
+        var values = TagValues.getList(root, "entries").orElseThrow();
         if (values.size() > SLOT_COUNT) throw new IOException("Too many native structures");
         var decoded = new LinkedHashMap<UUID, Entry>();
         var usedSlots = new boolean[SLOT_COUNT];
-        var legacyRegions = new LinkedHashMap<Identifier, AABB>();
+        var legacyRegions = new LinkedHashMap<ResourceLocation, AABB>();
         for (var value : values) {
             if (!(value instanceof CompoundTag tag)) throw new IOException("Expected a structure entry");
             for (var key : List.of("id", "dimension", "backend")) requireType(tag, key, Tag.TAG_STRING);
             requireType(tag, "generation", Tag.TAG_LONG);
             requireType(tag, "slot", Tag.TAG_INT);
             requireType(tag, "pose", Tag.TAG_COMPOUND);
-            var reference = new StructureRef(UUID.fromString(tag.getString("id").orElseThrow()),
-                    Identifier.parse(tag.getString("dimension").orElseThrow()),
-                    Identifier.parse(tag.getString("backend").orElseThrow()),
-                    tag.getLong("generation").orElseThrow());
+            var reference = new StructureRef(UUID.fromString(TagValues.getString(tag, "id").orElseThrow()),
+                    ResourceLocation.parse(TagValues.getString(tag, "dimension").orElseThrow()),
+                    ResourceLocation.parse(TagValues.getString(tag, "backend").orElseThrow()),
+                    TagValues.getLong(tag, "generation").orElseThrow());
             NativeStructurePhysicsAttachment attachment = null;
             if (tag.get("physics") != null) {
                 if (version == 1) throw new IOException("Legacy manifests cannot contain physics checkpoints");
                 requireType(tag, "physics", Tag.TAG_COMPOUND);
-                var physics = tag.getCompound("physics").orElseThrow();
+                var physics = TagValues.getCompound(tag, "physics").orElseThrow();
                 attachment = version == 2 ? NativeStructurePhysicsAttachmentCodec.decodeLegacyV2(physics, reference.dimension())
                         : NativeStructurePhysicsAttachmentCodec.decode(physics);
                 if (version == 2) {
@@ -407,15 +408,15 @@ public final class NativeStructureManifest {
                     }
                 }
             }
-            var pose = tag.getCompound("pose").orElseThrow();
+            var pose = TagValues.getCompound(tag, "pose").orElseThrow();
             for (var key : List.of("x", "y", "z", "rotation_x", "rotation_y", "rotation_z", "rotation_w")) {
                 requireType(pose, key, Tag.TAG_DOUBLE);
             }
-            var entry = new Entry(reference, tag.getInt("slot").orElseThrow(), new StructurePose(
-                    new Vec3(pose.getDouble("x").orElseThrow(), pose.getDouble("y").orElseThrow(),
-                            pose.getDouble("z").orElseThrow()),
-                    pose.getDouble("rotation_x").orElseThrow(), pose.getDouble("rotation_y").orElseThrow(),
-                    pose.getDouble("rotation_z").orElseThrow(), pose.getDouble("rotation_w").orElseThrow()),
+            var entry = new Entry(reference, TagValues.getInt(tag, "slot").orElseThrow(), new StructurePose(
+                    new Vec3(TagValues.getDouble(pose, "x").orElseThrow(), TagValues.getDouble(pose, "y").orElseThrow(),
+                            TagValues.getDouble(pose, "z").orElseThrow()),
+                    TagValues.getDouble(pose, "rotation_x").orElseThrow(), TagValues.getDouble(pose, "rotation_y").orElseThrow(),
+                    TagValues.getDouble(pose, "rotation_z").orElseThrow(), TagValues.getDouble(pose, "rotation_w").orElseThrow()),
                     readFlag(tag, "active"), readFlag(tag, "quarantined"), attachment);
             if (decoded.putIfAbsent(reference.id(), entry) != null || usedSlots[entry.slot()]) {
                 throw new IOException("Duplicate native structure identity or slot");
@@ -443,7 +444,7 @@ public final class NativeStructureManifest {
 
     private static boolean readFlag(CompoundTag tag, String key) throws IOException {
         requireType(tag, key, Tag.TAG_BYTE);
-        var value = tag.getByte(key).orElseThrow();
+        var value = TagValues.getByte(tag, key).orElseThrow();
         if (value != 0 && value != 1) throw new IOException("Invalid manifest flag: " + key);
         return value == 1;
     }

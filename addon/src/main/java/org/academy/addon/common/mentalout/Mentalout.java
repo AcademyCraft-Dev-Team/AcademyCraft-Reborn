@@ -1,7 +1,7 @@
 package org.academy.addon.common.mentalout;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
@@ -25,7 +25,7 @@ public final class Mentalout extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return AddonResources.textures.ability.mentalout.icon;
     }
 
@@ -39,7 +39,7 @@ public final class Mentalout extends AbilityCategory {
         }
 
         public static final class MentalTargetStarVfx {
-            private static final Identifier GRAPH = AcademyCraft.academy("vfxgraph/mental_target_star");
+            private static final ResourceLocation GRAPH = AcademyCraft.academy("vfxgraph/mental_target_star");
             private static @Nullable ActiveEffect active;
 
             private MentalTargetStarVfx() {

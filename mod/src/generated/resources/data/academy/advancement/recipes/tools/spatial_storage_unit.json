@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:spatial_storage_unit"
+        "recipe": "academy:spatial_storage_unit"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

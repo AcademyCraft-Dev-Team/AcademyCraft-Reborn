@@ -1,6 +1,6 @@
 package org.academy.api.server.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
@@ -14,9 +14,9 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 public final class ProgramSkillCasting {
-    private static final ConcurrentHashMap<Identifier, Entry> ENTRIES = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<ResourceLocation, Entry> ENTRIES = new ConcurrentHashMap<>();
     private static final ThreadLocal<@Nullable UUID> ACTIVE = new ThreadLocal<>();
-    private static final List<Identifier> BUILT_INS = List.of(
+    private static final List<ResourceLocation> BUILT_INS = List.of(
             AcademyCraft.academy("arc_generate"),
             AcademyCraft.academy("lightning_nova"),
             AcademyCraft.academy("vortex_pull"));
@@ -34,12 +34,12 @@ public final class ProgramSkillCasting {
         });
     }
 
-    public static List<Identifier> skills() {
+    public static List<ResourceLocation> skills() {
         return Stream.concat(BUILT_INS.stream(), ENTRIES.keySet().stream()).distinct().sorted().toList();
     }
 
-    public static boolean tryCast(ServerPlayer player, Identifier id) {
-        if (!player.level().getServer().isSameThread() || player.hasDisconnected() || !player.isAlive()) return false;
+    public static boolean tryCast(ServerPlayer player, ResourceLocation id) {
+        if (!player.serverLevel().getServer().isSameThread() || player.hasDisconnected() || !player.isAlive()) return false;
         var entry = ENTRIES.get(id);
         if (entry == null || !entry.skill.isEnabled(player) || ACTIVE.get() != null) return false;
         ACTIVE.set(player.getUUID());

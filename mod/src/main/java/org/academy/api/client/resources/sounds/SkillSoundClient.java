@@ -3,7 +3,7 @@ package org.academy.api.client.resources.sounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
@@ -46,7 +46,7 @@ public final class SkillSoundClient {
             return;
         }
         var level = minecraft.level;
-        if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
+        if (level == null || !level.dimension().location().equals(packet.dimension)) return;
         var key = new Key(packet.entityId, packet.sound);
         var previous = ACTIVE.get(key);
         var manager = minecraft.getSoundManager();
@@ -82,14 +82,14 @@ public final class SkillSoundClient {
         });
     }
 
-    private record Key(int entityId, Identifier sound) {
+    private record Key(int entityId, ResourceLocation sound) {
     }
 
     private static final class AttachedSound extends AbstractTickableSoundInstance {
         private final Entity actor;
         private int remaining = TIMEOUT_TICKS;
 
-        private AttachedSound(Entity actor, Identifier id, boolean loop) {
+        private AttachedSound(Entity actor, ResourceLocation id, boolean loop) {
             super(SoundEvent.createVariableRangeEvent(id), SoundSource.PLAYERS, SoundInstance.createUnseededRandom());
             this.actor = actor;
             looping = loop;

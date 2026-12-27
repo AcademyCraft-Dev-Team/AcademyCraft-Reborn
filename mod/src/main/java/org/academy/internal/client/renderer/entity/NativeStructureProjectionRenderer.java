@@ -1,27 +1,28 @@
 package org.academy.internal.client.renderer.entity;
 
+import java.time.LocalDate;
+import org.academy.api.client.render.state.QuadData;
+import net.minecraft.util.FastColor.ABGR32;
+import com.mojang.math.Axis;
+import com.mojang.blaze3d.vertex.VertexMultiConsumer;
+import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
+import net.minecraft.client.resources.model.ModelBakery;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.client.model.geom.ModelPart;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.object.chest.ChestModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.ChestRenderer;
-import net.minecraft.client.renderer.blockentity.state.ChestRenderState;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.RenderType;
+
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.sprite.SpriteGetter;
-import net.minecraft.client.resources.model.sprite.SpriteId;
-import net.minecraft.util.ARGB;
-import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.util.FastColor.ARGB32;
 import org.academy.AcademyCraft;
 import org.academy.internal.client.renderer.entity.state.NativeStructureProjectionRenderState;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
@@ -46,18 +47,16 @@ public final class NativeStructureProjectionRenderer
     private static final boolean FORCE_BLOCK_RENDERER =
             Boolean.getBoolean("academy.nativeStructureForceBlockRenderer");
     private static final Set<Integer> DIAGNOSED_MESHES = new HashSet<>();
-    private final ChestModel chestModel;
-    private final SpriteGetter sprites;
-    private final SpriteId chestSprite;
+    private final ModelPart chestModel;
+    private final Material chestSprite;
 
     public NativeStructureProjectionRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = 0;
-        chestModel = new ChestModel(context.bakeLayer(ModelLayers.CHEST));
-        sprites = context.getSprites();
-        chestSprite = Sheets.chooseSprite(ChestRenderer.xmasTextures()
-                ? ChestRenderState.ChestMaterialType.CHRISTMAS : ChestRenderState.ChestMaterialType.REGULAR,
-                ChestType.SINGLE);
+        chestModel = context.bakeLayer(ModelLayers.CHEST);
+        var today = LocalDate.now();
+        chestSprite = today.getMonthValue() == 12 && today.getDayOfMonth() >= 24 && today.getDayOfMonth() <= 26
+                ? Sheets.CHEST_XMAS_LOCATION : Sheets.CHEST_LOCATION;
     }
 
     @Override
@@ -83,7 +82,7 @@ public final class NativeStructureProjectionRenderer
             if (subLevelId != null) {
                 cracks.putAll(SubLevelMiningClient.cracks(subLevelId, entity.view()));
             }
-            state.updateCracks(cracks, Minecraft.getInstance().getModelManager());
+            state.updateCracks(cracks);
             if (Boolean.getBoolean("academy.sublevelMeshDiagnostics") && DIAGNOSED_MESHES.size() < 256
                     && DIAGNOSED_MESHES.add(entity.getId())) {
                 diagnoseMesh(state);
@@ -97,16 +96,16 @@ public final class NativeStructureProjectionRenderer
         if (state.blocks.isEmpty() && state.chests.isEmpty()) return;
         poseStack.pushPose();
         var pose = state.pose;
-        poseStack.rotate(new Quaternionf((float) pose.rotationX(), (float) pose.rotationY(),
+        poseStack.mulPose(new Quaternionf((float) pose.rotationX(), (float) pose.rotationY(),
                 (float) pose.rotationZ(), (float) pose.rotationW()).normalize());
         boolean blockRenderer = usesBlockRenderer(state);
         if (!blockRenderer) {
             submitBatch(state.solidBatches, state, poseStack, nodeCollector,
-                    RenderTypes.solidMovingBlock());
+                    RenderType.solid());
             submitBatch(state.cutoutBatches, state, poseStack, nodeCollector,
-                    RenderTypes.cutoutMovingBlock());
+                    RenderType.cutout());
             submitBatch(state.translucentBatches, state, poseStack, nodeCollector,
-                    RenderTypes.translucentMovingBlock());
+                    RenderType.translucentMovingBlock());
         }
         for (var cell : blockRenderer ? state.blocks : state.unbatchedBlocks) {
             var position = cell.localPosition();
@@ -120,8 +119,9 @@ public final class NativeStructureProjectionRenderer
             poseStack.pushPose();
             var position = crack.localPosition();
             poseStack.translate(position.getX(), position.getY(), position.getZ());
-            poseStack.translate(crack.modelOffset());
-            nodeCollector.submitBreakingBlockModel(poseStack, crack.parts(), crack.stage(), false);
+            var input = crack.input();
+            Minecraft.getInstance().getBlockRenderer().renderBreakingTexture(input.blockState, position, input,
+                    poseStack, crackBuffer(poseStack, crack.stage()));
             poseStack.popPose();
             maximumCrackStage = Math.max(maximumCrackStage, crack.stage());
         }
@@ -130,17 +130,19 @@ public final class NativeStructureProjectionRenderer
             poseStack.pushPose();
             var position = chest.localPosition;
             poseStack.translate(position.getX(), position.getY(), position.getZ());
-            var crumbling = chest.crackStage < 0 || chest.crackStage > 9 ? null
-                    : new ModelFeatureRenderer.CrumblingOverlay(chest.crackStage, poseStack.last().copy());
-            poseStack.mulPose(ChestRenderer.modelTransformation(chest.facing));
+            var vertices = chestSprite.buffer(nodeCollector.buffers(), RenderType::entityCutout);
+            if (chest.crackStage >= 0 && chest.crackStage <= 9) {
+                vertices = VertexMultiConsumer.create(crackBuffer(poseStack, chest.crackStage), vertices);
+            }
+            poseStack.translate(0.5f, 0.5f, 0.5f);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-chest.facing.toYRot()));
+            poseStack.translate(-0.5f, -0.5f, -0.5f);
             var closed = 1.0f - chest.openness;
             var easedOpen = 1.0f - closed * closed * closed;
-            nodeCollector.submitModel(chestModel, easedOpen, poseStack, chest.lightCoords,
-                    OverlayTexture.NO_OVERLAY, -1, chestSprite, sprites, state.outlineColor);
-            if (crumbling != null) {
-                nodeCollector.submitCrumblingOverlay(chestModel, easedOpen, poseStack, chestSprite.renderType(chestModel.renderType()),
-                        chest.lightCoords, OverlayTexture.NO_OVERLAY, -1, crumbling);
-            }
+            float angle = -easedOpen * (float) (Math.PI / 2);
+            chestModel.getChild("lid").xRot = angle;
+            chestModel.getChild("lock").xRot = angle;
+            chestModel.render(poseStack, vertices, chest.lightCoords, OverlayTexture.NO_OVERLAY);
             maximumChestOpenness = Math.max(maximumChestOpenness, chest.openness);
             maximumCrackStage = Math.max(maximumCrackStage, chest.crackStage);
             poseStack.popPose();
@@ -165,6 +167,12 @@ public final class NativeStructureProjectionRenderer
         }
     }
 
+    private static VertexConsumer crackBuffer(PoseStack pose, int stage) {
+        var buffers = Minecraft.getInstance().renderBuffers().crumblingBufferSource();
+        return new SheetedDecalTextureGenerator(buffers.getBuffer(ModelBakery.DESTROY_TYPES.get(stage)),
+                pose.last().copy(), 1.0f);
+    }
+
     static boolean usesBlockRenderer(NativeStructureProjectionRenderState state) {
 
         return FORCE_BLOCK_RENDERER || state.outlineColor != 0;
@@ -182,17 +190,18 @@ public final class NativeStructureProjectionRenderer
     static void emitBatchGeometry(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
                                   NativeStructureProjectionRenderState state,
                                   PoseStack.Pose pose, VertexConsumer buffer) {
-        var instance = new QuadInstance();
+        var light = new int[4];
+        var brightness = new float[4];
         for (var cell : cells) for (int quadIndex = 0; quadIndex < cell.quads.size(); quadIndex++) {
             var quad = cell.quads.get(quadIndex);
-            float shade = quad.materialInfo().ambientOcclusion()
-                    ? state.batchLighting.byFace(quad.direction()) : state.batchLighting.up();
-            instance.setColor(ARGB.multiply(cell.tint(quad.materialInfo().tintIndex()), ARGB.gray(shade)));
+            float shade = quad.isShade() ? state.batchLighting.byFace(quad.getDirection()) : 1.0f;
+            int color = cell.tint(quadIndex);
             for (int vertex = 0; vertex < 4; vertex++) {
-                instance.setLightCoords(vertex, cell.vertexLight(quadIndex, vertex));
+                light[vertex] = cell.vertexLight(quadIndex, vertex);
+                brightness[vertex] = shade * cell.brightness(quadIndex, vertex);
             }
-
-            buffer.putBakedQuad(pose, quad, instance);
+            buffer.putBulkData(pose, quad, brightness, ARGB32.red(color) / 255.0f, ARGB32.green(color) / 255.0f,
+                    ARGB32.blue(color) / 255.0f, 1.0f, light, OverlayTexture.NO_OVERLAY, true);
         }
     }
 
@@ -206,13 +215,14 @@ public final class NativeStructureProjectionRenderer
             minLight = Math.min(minLight, cell.lightCoords);
             maxLight = Math.max(maxLight, cell.lightCoords);
             if (cell.lightCoords == 0) unlitCells++;
-            for (var quad : cell.quads) for (int vertex = 0; vertex < 4; vertex++) {
-                int color = ARGB.multiply(cell.tint(quad.materialInfo().tintIndex()), quad.bakedColors().color(vertex));
+            for (int index = 0; index < cell.quads.size(); index++) for (int vertex = 0; vertex < 4; vertex++) {
+                int baked = cell.quads.get(index).getVertices()[vertex * QuadData.STRIDE + 3];
+                int color = ARGB32.multiply(cell.tint(index), ABGR32.fromArgb32(baked));
                 vertices++;
                 if ((color & 0xFFFFFF) == 0) black++;
                 if ((color >>> 24) == 0) transparent++;
-                minColor = Math.min(minColor, Math.min(ARGB.red(color), Math.min(ARGB.green(color), ARGB.blue(color))));
-                maxColor = Math.max(maxColor, Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))));
+                minColor = Math.min(minColor, Math.min(ARGB32.red(color), Math.min(ARGB32.green(color), ARGB32.blue(color))));
+                maxColor = Math.max(maxColor, Math.max(ARGB32.red(color), Math.max(ARGB32.green(color), ARGB32.blue(color))));
             }
         }
         AcademyCraft.LOGGER.info("PROJECTION_MESH_DIAGNOSTICS entity={} origin={} cells={} "

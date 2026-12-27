@@ -120,7 +120,7 @@ public final class SkillCastPoseRuntime {
     }
 
     private static void broadcast(ServerLevel level, LivingEntity actor, PoseUpdate update) {
-        var packet = new SkillCastPosePacket(level.dimension().identifier(), actor.getId(), update.pose, update.flags,
+        var packet = new SkillCastPosePacket(level.dimension().location(), actor.getId(), update.pose, update.flags,
                 update.duration, update.roll, update.progress);
         for (var observer : level.getChunkSource().chunkMap.getPlayersWatching(actor)) {
             if (observer != actor && !actor.isInvisibleTo(observer)) send(level, actor, observer, packet);
@@ -129,7 +129,7 @@ public final class SkillCastPoseRuntime {
     }
 
     private static void send(ServerLevel level, LivingEntity actor, ServerPlayer observer, SkillCastPosePacket packet) {
-        if (observer.level() == level && observer.distanceToSqr(actor) <= RANGE_SQUARED
+        if (observer.serverLevel() == level && observer.distanceToSqr(actor) <= RANGE_SQUARED
                 && observer.connection != null && observer.connection.isAcceptingMessages()) {
             MisakaNetworkServer.send(observer, packet);
         }

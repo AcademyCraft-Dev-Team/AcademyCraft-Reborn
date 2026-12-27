@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.item;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionResultHolder;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
@@ -10,7 +12,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
@@ -38,14 +39,14 @@ public final class ImagPhaseDowsingRodItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
             if (player.isShiftKeyDown()) {
                 ImaginaryDistrict.scan(serverPlayer);
-                return InteractionResult.SUCCESS;
+                return InteractionResultHolder.success(player.getItemInHand(hand));
             }
-            if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.SUCCESS;
+            if (player.getCooldowns().isOnCooldown(stack.getItem())) return InteractionResultHolder.success(player.getItemInHand(hand));
             var scan = scanImagPhase(serverLevel, serverPlayer);
             MisakaNetworkServer.send(serverPlayer, new SyncPacket(scan.sections()));
             if (scan.nearestFluid() == null) {
@@ -59,9 +60,9 @@ public final class ImagPhaseDowsingRodItem extends Item {
                         target.getX(), target.getY(), target.getZ()
                 ));
             }
-            player.getCooldowns().addCooldown(stack, USE_COOLDOWN_TICKS);
+            player.getCooldowns().addCooldown(stack.getItem(), USE_COOLDOWN_TICKS);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
     private static ScanResult scanImagPhase(ServerLevel level, ServerPlayer player) {
@@ -73,8 +74,8 @@ public final class ImagPhaseDowsingRodItem extends Item {
         BlockPos nearestFluid = null;
         var nearestDistance = Double.MAX_VALUE;
 
-        for (var chunkX = center.x() - radius; chunkX <= center.x() + radius; chunkX++) {
-            for (var chunkZ = center.z() - radius; chunkZ <= center.z() + radius; chunkZ++) {
+        for (var chunkX = center.x - radius; chunkX <= center.x + radius; chunkX++) {
+            for (var chunkZ = center.z - radius; chunkZ <= center.z + radius; chunkZ++) {
                 var chunk = chunkSource.getChunkNow(chunkX, chunkZ);
                 if (chunk == null) continue;
 

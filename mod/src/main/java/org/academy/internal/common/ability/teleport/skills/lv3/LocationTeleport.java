@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -153,12 +153,12 @@ public final class LocationTeleport extends Skill {
         private static void open() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.LOCATION_TELEPORT.get())) return;
             lastScreen = new LocationTeleportScreen();
-            Minecraft.getInstance().gui.setScreen(lastScreen);
+            Minecraft.getInstance().setScreen(lastScreen);
         }
 
         @SubscribePacket
         public static void handleSync(MarksSyncPacket packet) {
-            if (lastScreen != null && Minecraft.getInstance().gui.screen() == lastScreen) {
+            if (lastScreen != null && Minecraft.getInstance().screen == lastScreen) {
                 lastScreen.setMarks(
                         packet.getMarks(),
                         packet.getQuickMarkIndex(),
@@ -200,7 +200,7 @@ public final class LocationTeleport extends Skill {
             var data = Server.getData(player);
             if (!addDeathMark(
                     data,
-                    player.level().dimension().identifier().toString(),
+                    player.serverLevel().dimension().location().toString(),
                     player.blockPosition(),
                     LocalDateTime.now()
             )) return;
@@ -232,7 +232,7 @@ public final class LocationTeleport extends Skill {
             if (name.length() > 64) name = name.substring(0, 64);
             var pos = packet.useCurrent ? player.blockPosition()
                     : new BlockPos(packet.x, packet.y, packet.z);
-            data.addMark(new Mark(name, player.level().dimension().identifier().toString(),
+            data.addMark(new Mark(name, player.serverLevel().dimension().location().toString(),
                     pos.getX(), pos.getY(), pos.getZ()));
             dirtyAndSync(player, data);
             SkillSounds.LOCATION_TELEPORT_SAVE.play(player);
@@ -274,12 +274,12 @@ public final class LocationTeleport extends Skill {
             var data = getData(player);
             if (data == null || packet.index < 0 || packet.index >= data.getMarks().size()) return;
             var skill = Skills.LOCATION_TELEPORT.get();
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             var anchor = skill.hasProficiencyMilestone(player, 3) ? RETURN_ANCHORS.get(player.getUUID()) : null;
             var returning = anchor != null && anchor.markIndex == packet.index && anchor.expiresAt >= now;
             var mark = data.getMarks().get(packet.index);
             var level = returning
-                    ? player.level().getServer().getLevel(anchor.dimension)
+                    ? player.serverLevel().getServer().getLevel(anchor.dimension)
                     : resolveLevel(player, mark);
             if (level == null) return;
             if (returning) {
@@ -291,7 +291,7 @@ public final class LocationTeleport extends Skill {
                     : safeDestination(player, level, mark);
             if (destination == null) return;
 
-            var originDimension = player.level().dimension();
+            var originDimension = player.serverLevel().dimension();
             var originPosition = player.position();
             skill.executeActive(player, ctx -> returning ? 20.0f : 40.0f, (ctx, actualCost) -> {
                 if (!returning) {
@@ -308,7 +308,7 @@ public final class LocationTeleport extends Skill {
                     RETURN_ANCHORS.remove(player.getUUID());
                 } else if (ctx.milestone() >= 3) {
                     RETURN_ANCHORS.put(player.getUUID(), new ReturnAnchor(
-                            originDimension, originPosition, player.level().getGameTime() + 100, packet.index));
+                            originDimension, originPosition, player.serverLevel().getGameTime() + 100, packet.index));
                 }
                 dirtyAndSync(player, data);
             });
@@ -338,9 +338,9 @@ public final class LocationTeleport extends Skill {
         }
 
         public static @Nullable ServerLevel resolveLevel(ServerPlayer player, Mark mark) {
-            var id = Identifier.tryParse(mark.dimension());
+            var id = ResourceLocation.tryParse(mark.dimension());
             if (id == null) return null;
-            return player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
+            return player.serverLevel().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
         }
 
         public static @Nullable Vec3 safeDestination(ServerPlayer player, ServerLevel level, Mark mark) {

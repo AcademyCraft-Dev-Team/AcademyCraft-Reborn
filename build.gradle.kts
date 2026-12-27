@@ -10,21 +10,6 @@ plugins {
 subprojects {
     repositories {
         maven {
-            name = "AC Dev Team's maven"
-            setUrl("https://raw.githubusercontent.com/AcademyCraft-Dev-Team/maven-repo/master/")
-            content {
-                includeGroup("org.academy")
-                includeGroup("net.neoforged")
-            }
-        }
-        maven {
-            name = "GeckoLib"
-            setUrl("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
-            content {
-                includeGroup("com.geckolib")
-            }
-        }
-        maven {
             name = "Jared's maven"
             setUrl("https://maven.blamejared.com/")
             content {
@@ -77,10 +62,10 @@ subprojects {
     }
 
     plugins.withType<JavaPlugin> {
+        dependencies.add("compileOnly", libs.jspecify)
+        dependencies.add("testCompileOnly", libs.jspecify)
         extensions.configure<JavaPluginExtension> {
             toolchain {
-                @Suppress("UnstableApiUsage")
-                vendor.set(JvmVendorSpec.JETBRAINS)
                 languageVersion.set(JavaLanguageVersion.of(libs.versions.java.get()))
             }
         }
@@ -109,6 +94,7 @@ val generateMissingPackageInfo = tasks.register("generateMissingPackageInfo") {
     group = "academy"
 
     val sourceRoots = listOf(
+        layout.projectDirectory.dir("misaka-network/src/main/java").asFile,
         layout.projectDirectory.dir("native/src/main/java").asFile,
         layout.projectDirectory.dir("native/src/test/java").asFile,
         layout.projectDirectory.dir("native/src/testFixtures/java").asFile,

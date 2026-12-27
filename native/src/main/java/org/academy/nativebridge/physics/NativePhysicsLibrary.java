@@ -41,7 +41,11 @@ public final class NativePhysicsLibrary implements AutoCloseable {
 
     public boolean bindingNativeAccessEnabled() {
         requireOpen();
-        return access.getClass().getModule().isNativeAccessEnabled();
+        try {
+            return (boolean) Module.class.getMethod("isNativeAccessEnabled").invoke(access.getClass().getModule());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot query native access for " + bindingModuleName(), e);
+        }
     }
 
     public NativePhysicsWorld createWorld(PhysicsVector worldOrigin, PhysicsVector gravity) {

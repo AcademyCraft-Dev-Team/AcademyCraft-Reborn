@@ -2,8 +2,6 @@ package org.academy.internal.client.ability;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.phys.BlockHitResult;
@@ -55,8 +53,8 @@ public final class ActionReplay {
     }
 
     private static boolean allowed(Minecraft mc) {
-        return mc.player != null && mc.level != null && mc.gameMode != null && mc.gui.screen() == null
-                && mc.gui.overlay() == null && !TerminalHud.Companion.isActive()
+        return mc.player != null && mc.level != null && mc.gameMode != null && mc.screen == null
+                && mc.getOverlay() == null && !TerminalHud.Companion.isActive()
                 && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed()
                 && !mc.isPaused() && !mc.player.isHandsBusy() && !mc.player.isSpectator()
                 && !TemporalClientRuntime.worldInputFrozen(mc) && !ClientAddonHooks.blocksWorldInteraction(true)
@@ -90,22 +88,16 @@ public final class ActionReplay {
         if (mc.level == null) return;
         var stack = player.getMainHandItem();
         var hand = InteractionHand.MAIN_HAND;
-        if (!stack.isItemEnabled(mc.level.enabledFeatures()) || player.cannotAttackWithItem(stack, 0)) return;
-        var piercing = stack.get(DataComponents.PIERCING_WEAPON);
-        if (!pressed && (hit.getType() != HitResult.Type.BLOCK || piercing != null)) return;
+        if (!stack.isItemEnabled(mc.level.enabledFeatures())) return;
+        if (!pressed && hit.getType() != HitResult.Type.BLOCK) return;
         var event = ClientHooks.onClickInput(0, mc.options.keyAttack, hand);
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (event.isCanceled()) {
-            if (event.shouldSwingHand()) player.swing(hand, stack.getAttackAnimation(), false);
-            return;
-        }
-        if (piercing != null) {
-            if (event.shouldSwingHand()) mc.gameMode.piercingAttack(stack.getAttackAnimation(), piercing);
+            if (event.shouldSwingHand()) player.swing(hand);
             return;
         }
         if (hit instanceof EntityHitResult entity) {
-            var range = stack.get(DataComponents.ATTACK_RANGE);
-            if (range == null || range.isInRange(player, hit.getLocation())) mc.gameMode.attack(player, entity.getEntity());
+            if (player.canInteractWithEntity(entity.getEntity(), 0)) mc.gameMode.attack(player, entity.getEntity());
         } else if (hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult block
                 && !mc.level.getBlockState(block.getBlockPos()).isAir()) {
             if (pressed) mc.gameMode.startDestroyBlock(block.getBlockPos(), block.getDirection());
@@ -116,8 +108,7 @@ public final class ActionReplay {
             CommonHooks.onEmptyLeftClick(player);
         } else return;
         if (event.shouldSwingHand()) {
-            player.swing(hand, stack.getAttackAnimation(), false);
-            player.connection.send(ServerboundPunchPacket.INSTANCE);
+            player.swing(hand);
         }
     }
 
@@ -127,11 +118,10 @@ public final class ActionReplay {
             if (mc.level == null) return;
             var stack = player.getItemInHand(hand);
             if (!stack.isItemEnabled(mc.level.enabledFeatures())) return;
-            var animation = stack.getInteractAnimation();
             var event = ClientHooks.onClickInput(1, mc.options.keyUse, hand);
             if (mc.player == null || mc.level == null || mc.gameMode == null) return;
             if (event.isCanceled()) {
-                if (event.shouldSwingHand()) player.swing(hand, animation, false);
+                if (event.shouldSwingHand()) player.swing(hand);
                 return;
             }
             InteractionResult result = InteractionResult.PASS;
@@ -139,20 +129,22 @@ public final class ActionReplay {
             if (mc.hitResult instanceof EntityHitResult hit) {
                 var entity = hit.getEntity();
                 if (!mc.level.getWorldBorder().isWithinBounds(entity.blockPosition())) return;
-                if (player.isWithinEntityInteractionRange(entity, 0))
-                    result = mc.gameMode.interact(player, entity, hit, hand);
+                if (player.canInteractWithEntity(entity, 0)) {
+                    result = mc.gameMode.interactAt(player, entity, hit, hand);
+                    if (!result.consumesAction()) result = mc.gameMode.interact(player, entity, hand);
+                }
             } else if (mc.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK) {
                 result = mc.gameMode.useItemOn(player, hand, block);
-                if (result instanceof InteractionResult.Fail) return;
+                if (result == InteractionResult.FAIL) return;
             } else if (stack.isEmpty()) CommonHooks.onEmptyClick(player, hand);
             if (mc.player == null || mc.level == null || mc.gameMode == null) return;
-            boolean air = !(result instanceof InteractionResult.Success);
+            boolean air = !result.consumesAction();
             if (air && !stack.isEmpty()) result = mc.gameMode.useItem(player, hand);
-            if (result instanceof InteractionResult.Success success) {
-                boolean swing = success.swingSource() == InteractionResult.SwingSource.PREDICTED && event.shouldSwingHand();
-                if (swing) player.swing(hand, animation, false);
+            if (result.consumesAction()) {
+                boolean swing = result.shouldSwing() && event.shouldSwingHand();
+                if (swing) player.swing(hand);
                 if (air || swing && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK && !stack.isEmpty()
-                        && (stack.getCount() != count || player.hasInfiniteMaterials())) player.itemUsed(hand);
+                        && (stack.getCount() != count || player.hasInfiniteMaterials())) mc.gameRenderer.itemInHandRenderer.itemUsed(hand);
                 return;
             }
         }

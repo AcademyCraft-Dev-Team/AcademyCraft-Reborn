@@ -5,14 +5,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -22,14 +21,15 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.illager.AbstractIllager;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -48,7 +48,7 @@ import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
@@ -69,11 +69,11 @@ import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.WORLD_ACTIONS;
 
 public final class DarkmatterModifierRuntime {
-    private static final Identifier GRAVITY_ID = AcademyCraft.academy("shaping_antigravity");
-    private static final Identifier SAFE_FALL_ID = AcademyCraft.academy("shaping_safe_fall");
-    private static final Identifier BLOCK_REACH_ID = AcademyCraft.academy("shaping_block_reach");
-    private static final Identifier ENTITY_REACH_ID = AcademyCraft.academy("shaping_entity_reach");
-    private static final Identifier PROJECTILE_PENETRATION_ID =
+    private static final ResourceLocation GRAVITY_ID = AcademyCraft.academy("shaping_antigravity");
+    private static final ResourceLocation SAFE_FALL_ID = AcademyCraft.academy("shaping_safe_fall");
+    private static final ResourceLocation BLOCK_REACH_ID = AcademyCraft.academy("shaping_block_reach");
+    private static final ResourceLocation ENTITY_REACH_ID = AcademyCraft.academy("shaping_entity_reach");
+    private static final ResourceLocation PROJECTILE_PENETRATION_ID =
             AcademyCraft.academy("shaping_projectile_penetration");
     private static final TagKey<Block> ADDITIONAL_HARVESTABLE_CROPS = TagKey.create(
             Registries.BLOCK, AcademyCraft.academy("darkmatter_harvestable/crops"));
@@ -111,7 +111,7 @@ public final class DarkmatterModifierRuntime {
 
         var extraDamage = attacker instanceof ServerPlayer ? creatureBonus(target, weapon) : 0.0f;
         if (extraDamage > 0.0f && target.level() instanceof ServerLevel level) {
-            target.damageCooldownTime = 0;
+            target.invulnerableTime = 0;
             DarkmatterTargeting.hurt(level, target, SkillDamageSource.of(attacker,
                     AddonSkills.DARKMATTER_SHAPING.get()), extraDamage);
         }
@@ -120,7 +120,7 @@ public final class DarkmatterModifierRuntime {
         if (freezing > 0) {
             target.setTicksFrozen(Math.max(target.getTicksFrozen(), 80 + freezing * 60));
             target.addEffect(new MobEffectInstance(
-                    MobEffects.SLOWNESS, 40 + freezing * 40,
+                    MobEffects.MOVEMENT_SLOWDOWN, 40 + freezing * 40,
                     Math.max(0, freezing - 1)));
         }
         var burning = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.BURNING);
@@ -150,8 +150,7 @@ public final class DarkmatterModifierRuntime {
                 weapon, DarkmatterModifiers.FEATHER_PURSUIT);
         if (feathers > 0 && target.level() instanceof ServerLevel level) {
             for (var index = 0; index < feathers; index++) {
-                var feather = AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(
-                                level, EntitySpawnReason.TRIGGERED);
+                var feather = AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(level);
                 if (feather == null) continue;
                 var angle = Math.PI * 2.0 * index / Math.max(1, feathers);
                 feather.configure(attacker, target,
@@ -175,7 +174,7 @@ public final class DarkmatterModifierRuntime {
                     target.getBoundingBox().inflate(3.0), candidate -> candidate != attacker
                             && candidate != target && candidate.isAlive()
                             && DarkmatterTargeting.isAttackableBy(attacker, candidate))) {
-                nearby.damageCooldownTime = 0;
+                nearby.invulnerableTime = 0;
                 DarkmatterTargeting.hurt(level, nearby, source, damage);
             }
         }
@@ -183,10 +182,9 @@ public final class DarkmatterModifierRuntime {
         var lightning = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.LIGHTNING);
         if (lightning > 0 && target.level() instanceof ServerLevel level
                 && level.getRandom().nextFloat() < 0.10f * lightning) {
-            var bolt = EntityTypes.LIGHTNING_BOLT.create(
-                    level, EntitySpawnReason.TRIGGERED);
+            var bolt = EntityType.LIGHTNING_BOLT.create(level);
             if (bolt != null) {
-                bolt.snapTo(target.position());
+                bolt.moveTo(target.position());
                 if (attacker instanceof ServerPlayer player) {
                     bolt.setCause(player);
                     level.addFreshEntity(bolt);
@@ -240,7 +238,7 @@ public final class DarkmatterModifierRuntime {
         var movement = direction.normalize().scale(strength);
         target.setDeltaMovement(target.getDeltaMovement().add(
                 movement.x, Math.min(0.35, 0.08 + strength * 0.15), movement.z));
-        target.syncVelocity = true;
+        target.hurtMarked = true;
     }
 
     private static boolean usable(ItemStack stack) {
@@ -263,7 +261,7 @@ public final class DarkmatterModifierRuntime {
             var x = entity.getX() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
             var y = entity.getY() + entity.getRandom().nextIntBetweenInclusive(-8, 8);
             var z = entity.getZ() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
-            if (entity.randomTeleport(x, y, z, true, state -> false)) return true;
+            if (entity.randomTeleport(x, y, z, true)) return true;
         }
         return false;
     }
@@ -309,7 +307,7 @@ public final class DarkmatterModifierRuntime {
             if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.SHEAR) <= 0
                     || !DarkmatterItemUtil.isOperational(held)
                     || !shearable.readyForShearing()) return;
-            shearable.shear(player.level(), SoundSource.PLAYERS, held);
+            shearable.shear(SoundSource.PLAYERS);
             damageForUse(player, held, event.getHand(), 1);
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
@@ -320,7 +318,7 @@ public final class DarkmatterModifierRuntime {
             if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()
                     || event.getUseItem().isFalse()) return;
             var held = player.getItemInHand(event.getHand());
-            if (!usable(held) || player.getCooldowns().isOnCooldown(held)) return;
+            if (!usable(held) || player.getCooldowns().isOnCooldown(held.getItem())) return;
             var harvest = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.HARVEST);
             var till = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.TILL);
             var changed = harvest > 0 && harvest(player, held, event.getHand(),
@@ -348,7 +346,7 @@ public final class DarkmatterModifierRuntime {
         }
 
         @SubscribeEvent
-        public static void onBreak(BreakBlockEvent event) {
+        public static void onBreak(BreakEvent event) {
             if (!(event.getPlayer() instanceof ServerPlayer player)) return;
             var held = player.getMainHandItem();
             if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.MAGNETIC) > 0) {
@@ -405,7 +403,7 @@ public final class DarkmatterModifierRuntime {
                 shape, DarkmatterItemUtil.effectBetaPower(source));
         var armor = target.getAttribute(Attributes.ARMOR);
         if (armor == null || penetration <= 0.0f) {
-            DarkmatterTargeting.hurt(owner.level(), target,
+            DarkmatterTargeting.hurt(owner.serverLevel(), target,
                     SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
             return;
         }
@@ -416,7 +414,7 @@ public final class DarkmatterModifierRuntime {
                 -Math.clamp(penetration, 0.0f, 0.50f),
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         try {
-            DarkmatterTargeting.hurt(owner.level(), target,
+            DarkmatterTargeting.hurt(owner.serverLevel(), target,
                     SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
         } finally {
             armor.removeModifier(PROJECTILE_PENETRATION_ID);
@@ -426,10 +424,10 @@ public final class DarkmatterModifierRuntime {
 
     private static boolean till(ServerPlayer player, ItemStack held, InteractionHand hand,
                                 BlockPos center, int radius) {
-        var world = player.level();
+        var world = player.serverLevel();
 
         var tool = new ItemStack(Items.NETHERITE_HOE);
-        tool.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        tool.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
         var changed = false;
         for (var x = -radius; x <= radius; x++) {
             for (var z = -radius; z <= radius; z++) {
@@ -453,7 +451,7 @@ public final class DarkmatterModifierRuntime {
                                    int level, BlockHitResult originalHit) {
         var changed = false;
         var radius = level;
-        var world = player.level();
+        var world = player.serverLevel();
         for (var x = -radius; x <= radius; x++)
             for (var z = -radius; z <= radius; z++) {
                 var pos = center.offset(x, 0, z);
@@ -549,7 +547,7 @@ public final class DarkmatterModifierRuntime {
 
     private static void replaceAttribute(ServerPlayer player,
                                          Holder<Attribute> attribute,
-                                         Identifier id, double amount,
+                                         ResourceLocation id, double amount,
                                          AttributeModifier.Operation operation) {
         var instance = player.getAttribute(attribute);
         if (instance == null) return;
@@ -573,7 +571,7 @@ public final class DarkmatterModifierRuntime {
             if (delta.lengthSqr() < 0.04) continue;
             item.setDeltaMovement(item.getDeltaMovement().scale(0.35)
                     .add(delta.normalize().scale(0.32)));
-            item.syncVelocity = true;
+            item.hurtMarked = true;
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -13,6 +14,11 @@ import org.academy.internal.common.world.level.block.entity.InertAimDiffusionFie
 
 public final class InertAimDiffusionFieldBlock extends BaseEntityBlock {
     private static final VoxelShape CORE = box(2, 1, 2, 14, 15, 14);
+
+    @Override
+    protected MapCodec<InertAimDiffusionFieldBlock> codec() {
+        return simpleCodec(InertAimDiffusionFieldBlock::new);
+    }
 
     public InertAimDiffusionFieldBlock(Properties properties) {
         super(properties);

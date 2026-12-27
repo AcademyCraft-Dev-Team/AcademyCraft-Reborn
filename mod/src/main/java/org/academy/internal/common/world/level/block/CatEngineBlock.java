@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -18,6 +19,11 @@ import org.jspecify.annotations.Nullable;
  * @author cnlimiter
  */
 public final class CatEngineBlock extends BaseEntityBlock {
+
+    @Override
+    protected MapCodec<CatEngineBlock> codec() {
+        return simpleCodec(CatEngineBlock::new);
+    }
 
     public CatEngineBlock(Properties properties) {
         super(properties

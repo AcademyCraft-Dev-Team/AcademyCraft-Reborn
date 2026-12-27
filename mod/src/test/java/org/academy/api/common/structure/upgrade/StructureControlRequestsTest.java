@@ -1,7 +1,7 @@
 package org.academy.api.common.structure.upgrade;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructurePose;
@@ -123,7 +123,7 @@ class StructureControlRequestsTest {
                 StructureCaptureRequest.ALLOW, true));
         var path = new ArrayList<>(List.of(new Vec3(1.5, 5.5, 3.5)));
         var preview = new StructureExtraction.CapturePlan(UUID.randomUUID(), UUID.randomUUID(),
-                Identifier.parse("minecraft:overworld"), "a".repeat(64), 1, 200,
+                ResourceLocation.parse("minecraft:overworld"), "a".repeat(64), 1, 200,
                 request, path, List.of(blocked));
         source.set(9, 9, 9);
         blocked.set(8, 8, 8);
@@ -132,7 +132,7 @@ class StructureControlRequestsTest {
         assertEquals(List.of(new BlockPos(1, 6, 3)), preview.blockedCells());
         assertEquals(List.of(new Vec3(1.5, 5.5, 3.5)), preview.worldPath());
         assertThrows(IllegalArgumentException.class, () -> new StructureExtraction.CapturePlan(
-                UUID.randomUUID(), UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
+                UUID.randomUUID(), UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
                 "not-a-content-digest", 1, 200, request, List.of(), List.of()));
     }
 
@@ -181,8 +181,8 @@ class StructureControlRequestsTest {
     }
 
     private static StructureExtraction.Plan plan(List<Vec3> path, List<BlockPos> blocked) {
-        var reference = new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:sublevel"), 1);
+        var reference = new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:sublevel"), 1);
         return new StructureExtraction.Plan(UUID.randomUUID(), reference, UUID.randomUUID(),
                 1, 1, 1, 200, extraction(3.0), path, blocked);
     }

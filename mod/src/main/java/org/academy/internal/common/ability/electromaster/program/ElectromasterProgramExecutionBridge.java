@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.electromaster.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
 public final class ElectromasterProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
-    private static final Map<Identifier, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
+    private static final Map<ResourceLocation, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
 
     private ElectromasterProgramExecutionBridge() {
     }
@@ -59,7 +59,7 @@ public final class ElectromasterProgramExecutionBridge {
                         transaction,
                         new ServerElectromasterProgramRuntime(player, costMultiplier),
                         invocation,
-                        player.level()::getGameTime
+                        player.serverLevel()::getGameTime
                 ),
                 transaction,
                 invocation
@@ -97,24 +97,24 @@ public final class ElectromasterProgramExecutionBridge {
         );
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
-        put(result, ElectromasterProgramNodeIds.CASTER, (context, _, _) -> data(
+    private static Map<ResourceLocation, ProgramNodeExecutor<?>> createExecutors() {
+        var result = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
+        put(result, ElectromasterProgramNodeIds.CASTER, (context, unused, unused2) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
-        put(result, ElectromasterProgramNodeIds.LOOK_TARGET, (context, _, _) ->
+        put(result, ElectromasterProgramNodeIds.LOOK_TARGET, (context, unused, unused2) ->
                 runtime(context).lookTarget()
                         .map(value -> data(
                                 "entity", ProgramValueTypes.ENTITY_REFERENCE, value))
                         .orElseGet(() -> ProgramNodeStep.data(Map.of())));
         put(result, ElectromasterProgramNodeIds.CHARGEABLE_BLOCKS,
-                (context, _, inputs) -> data(
+                (context, unused, inputs) -> data(
                         "blocks",
                         ProgramValueTypes.BLOCK_POSITION_SET,
                         runtime(context).chargeableBlocksAround(
                                 worldPosition(inputs, "center"),
                                 floatValue(inputs, "radius"))));
         put(result, ElectromasterProgramNodeIds.MAGNETIC_ENTITIES,
-                (context, _, inputs) -> data(
+                (context, unused, inputs) -> data(
                         "entities",
                         ProgramValueTypes.ENTITY_SET,
                         runtime(context).magneticEntitiesAround(
@@ -232,7 +232,7 @@ public final class ElectromasterProgramExecutionBridge {
                         true,
                         false));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_CONTROL,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).controlStructure(
                                 structureReference(inputs, "structure")),
                         false,
@@ -271,12 +271,12 @@ public final class ElectromasterProgramExecutionBridge {
                         false,
                         false));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RELEASE,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).releaseStructure(structureControl(inputs)),
                         false,
                         false));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_STATICIZE,
-                (context, _, inputs) -> structureResult(
+                (context, unused, inputs) -> structureResult(
                         runtime(context).staticizeStructure(
                                 structureReference(inputs, "structure"),
                                 optionalBlockPosition(inputs, "target")),
@@ -461,8 +461,8 @@ public final class ElectromasterProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
+            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {
         if (result.putIfAbsent(id, executor) != null) {

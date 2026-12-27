@@ -1,7 +1,7 @@
 package org.academy.api.common.entitycontrol;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MiningWorkPlanTest {
     private MiningWorkPlan plan() {
-        return new MiningWorkPlan(new BlockWorkRegion(Identifier.parse("minecraft:overworld"),
+        return new MiningWorkPlan(new BlockWorkRegion(ResourceLocation.parse("minecraft:overworld"),
                 BlockPos.ZERO, new BlockPos(1, 2, 0)));
     }
 

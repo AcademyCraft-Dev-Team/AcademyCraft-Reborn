@@ -84,7 +84,7 @@ public final class VectorHealthFields {
         try {
             var owner = owner(storage);
             return owner instanceof ServerPlayer player && (VectorHealthLedger.isArmed(player)
-                    || player.level().getServer().isSameThread()
+                    || player.serverLevel().getServer().isSameThread()
                     && VectorReflection.Server.usesFullInstanceProtection(player))
                     && (!(storage instanceof Entity) || !platformStateWrite());
         } catch (RuntimeException | LinkageError ignored) {

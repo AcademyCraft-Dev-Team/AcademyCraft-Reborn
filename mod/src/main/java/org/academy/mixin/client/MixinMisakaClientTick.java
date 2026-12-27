@@ -14,7 +14,7 @@ public abstract class MixinMisakaClientTick {
         MisakaClientLifecycleGuard.tick();
     }
 
-    @Inject(method = {"setLevel", "clearClientLevel", "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V"}, at = @At("RETURN"))
+    @Inject(method = {"setLevel", "clearClientLevel", "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V"}, at = @At("RETURN"))
     private void academy$clearSisterLifecycle(CallbackInfo ci) {
         MisakaClientLifecycleGuard.tick();
     }

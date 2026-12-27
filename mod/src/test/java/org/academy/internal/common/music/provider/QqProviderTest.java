@@ -59,7 +59,7 @@ class QqProviderTest {
         var exception = assertThrows(IOException.class, () ->
                 MusicProviders.downloadFirstSupported(
                         List.of("first", "second"),
-                        _ -> throwFailure()
+                        unused -> throwFailure()
                 ));
 
         assertEquals(2, exception.getSuppressed().length);

@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.chrome
 
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import org.academy.api.client.gui.text.shape.TextMeasurer
 import kotlin.math.roundToInt
@@ -35,7 +35,7 @@ object SkillTypography {
     @JvmStatic
     @JvmOverloads
     fun drawLabel(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         font: Font,
         value: Component,
         x: Int,
@@ -61,16 +61,16 @@ object SkillTypography {
             val drawY = centerY(y, height, font)
             if (height < font.lineHeight) {
                 graphics.enableScissor(x, y, x + width, y + height)
-                graphics.text(font, shown, drawX, drawY, color, false)
+                graphics.drawString(font, shown, drawX, drawY, color, false)
                 graphics.disableScissor()
             } else {
-                graphics.text(font, shown, drawX, drawY, color, false)
+                graphics.drawString(font, shown, drawX, drawY, color, false)
             }
         }
         if (tooltipOnClip && raw.isNotEmpty() && shown != raw &&
             mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height
         ) {
-            graphics.setTooltipForNextFrame(font, value, mouseX, mouseY)
+            graphics.renderTooltip(font, value, mouseX, mouseY)
         }
     }
 }

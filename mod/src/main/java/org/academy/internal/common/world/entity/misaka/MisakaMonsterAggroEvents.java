@@ -45,7 +45,7 @@ public final class MisakaMonsterAggroEvents {
                     10,
                     true,
                     false,
-                    (target, level) -> target instanceof MisakaSisterEntity sister && sister.canBeSeenAsEnemy()
+                    target -> target instanceof MisakaSisterEntity sister && sister.canBeSeenAsEnemy()
             );
         }
     }

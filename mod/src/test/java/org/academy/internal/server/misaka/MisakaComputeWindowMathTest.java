@@ -1,6 +1,6 @@
 package org.academy.internal.server.misaka;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.junit.jupiter.api.Test;
 
@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MisakaComputeWindowMathTest {
-    private static final Identifier A = Identifier.parse("academy:a");
-    private static final Identifier B = Identifier.parse("academy:b");
+    private static final ResourceLocation A = ResourceLocation.parse("academy:a");
+    private static final ResourceLocation B = ResourceLocation.parse("academy:b");
 
     @Test
     void finalReceiptsHaveTheWindowThatWasJustBilled() {

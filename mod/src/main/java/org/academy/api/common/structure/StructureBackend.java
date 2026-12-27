@@ -1,12 +1,12 @@
 package org.academy.api.common.structure;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.Optional;
 
 public interface StructureBackend {
-    Identifier id();
+    ResourceLocation id();
 
     Optional<StructureHandle> createEmpty(ServerLevel hostLevel, StructurePose pose);
 

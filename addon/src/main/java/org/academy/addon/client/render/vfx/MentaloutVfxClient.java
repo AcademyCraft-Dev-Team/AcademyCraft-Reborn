@@ -2,7 +2,7 @@ package org.academy.addon.client.render.vfx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
@@ -26,10 +26,10 @@ import java.util.Deque;
 public final class MentaloutVfxClient {
     private static final int MAX_ACTIVE = 48;
     private static final int MAX_SPAWNS_PER_TICK = 8;
-    private static final Identifier GRAPH_REMOTE_PULSE = AcademyCraft.academy("vfxgraph/mental_remote_pulse");
-    private static final Identifier GRAPH_COMMAND_PING = AcademyCraft.academy("vfxgraph/mental_command_ping");
-    private static final Identifier GRAPH_PAIN_SUPPRESSION = AcademyCraft.academy("vfxgraph/mental_pain_suppression");
-    private static final Identifier GRAPH_MIND_DESTRUCTION = AcademyCraft.academy("vfxgraph/mental_mind_destruction");
+    private static final ResourceLocation GRAPH_REMOTE_PULSE = AcademyCraft.academy("vfxgraph/mental_remote_pulse");
+    private static final ResourceLocation GRAPH_COMMAND_PING = AcademyCraft.academy("vfxgraph/mental_command_ping");
+    private static final ResourceLocation GRAPH_PAIN_SUPPRESSION = AcademyCraft.academy("vfxgraph/mental_pain_suppression");
+    private static final ResourceLocation GRAPH_MIND_DESTRUCTION = AcademyCraft.academy("vfxgraph/mental_mind_destruction");
 
     private static final Deque<ActiveEffect> ACTIVE = new ArrayDeque<>();
     private static @Nullable ClientLevel trackedLevel;
@@ -52,7 +52,7 @@ public final class MentaloutVfxClient {
         }
         var level = mc.level;
         if (level != trackedLevel) reset(level);
-        if (level == null || !packet.active || !level.dimension().identifier().equals(packet.dimension)) return;
+        if (level == null || !packet.active || !level.dimension().location().equals(packet.dimension)) return;
 
         var graphId = switch (packet.kind) {
             case REMOTE_PULSE -> GRAPH_REMOTE_PULSE;

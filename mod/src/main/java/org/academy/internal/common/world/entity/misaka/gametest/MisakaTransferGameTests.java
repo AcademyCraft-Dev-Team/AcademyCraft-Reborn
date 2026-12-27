@@ -1,15 +1,12 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
@@ -18,41 +15,35 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.UUID;
 
 @EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaTransferGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_transfer_function");
     private static final ThreadLocal<@Nullable Failure> FAILURE = new ThreadLocal<>();
 
     private MisakaTransferGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaTransferGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("misaka_transfer"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("misaka_transfer_rollback"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("misaka_transfer"));
+        event.registerTest(AcademyCraft.academy("misaka_transfer_rollback"), new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 160, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -70,18 +61,18 @@ public final class MisakaTransferGameTests {
         var failure = new Failure(sister.getUUID(), destination, throwing);
         FAILURE.set(failure);
         try {
-            var transition = new TeleportTransition(destination, new Vec3(8.5, 96, 8.5), Vec3.ZERO,
-                    sister.getYRot(), sister.getXRot(), TeleportTransition.DO_NOTHING);
+            var transition = new DimensionTransition(destination, new Vec3(8.5, 96, 8.5), Vec3.ZERO,
+                    sister.getYRot(), sister.getXRot(), DimensionTransition.DO_NOTHING);
             if (throwing) {
                 boolean propagated = false;
                 try {
-                    sister.teleport(transition);
+                    sister.changeDimension(transition);
                 } catch (RuntimeException expected) {
                     propagated = true;
                 }
                 helper.assertTrue(propagated, "destination exception remains visible to caller");
             } else {
-                helper.assertTrue(sister.teleport(transition) == sister, "cancelled transfer returns its restored source");
+                helper.assertTrue(sister.changeDimension(transition) == sister, "cancelled transfer returns its restored source");
             }
         } finally {
             FAILURE.remove();
@@ -121,9 +112,8 @@ public final class MisakaTransferGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
 
         @Override public void run(GameTestHelper helper) {
             var destination = helper.getLevel().getServer().getLevel(Level.NETHER);
@@ -132,7 +122,7 @@ public final class MisakaTransferGameTests {
             sister.setNoAi(true);
             sister.setNoGravity(true);
             sister.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
-            helper.assertTrue(sister.hurtServer(helper.getLevel(), sister.damageSources().generic(), 7), "initial damage accepted");
+            helper.assertTrue(sister.hurt(sister.damageSources().generic(), 7), "initial damage accepted");
             rejectDirectExit(helper, sister, destination);
             attempt(helper, sister, destination, false);
             attempt(helper, sister, destination, true);
@@ -142,8 +132,6 @@ public final class MisakaTransferGameTests {
             });
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka transfer rollback"); }
     }
 
     private static final class Failure {

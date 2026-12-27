@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.space;
 
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -7,12 +8,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.entity.ContainerUser;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.AABB;
@@ -45,7 +44,7 @@ public final class NativeStructureChestSessions {
     }
 
     public static boolean open(ServerPlayer player, StructureHit hit) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         requireThread(server);
         var runtime = NativeStructureRuntime.backend(server);
         var reference = hit.block().structure();
@@ -65,11 +64,7 @@ public final class NativeStructureChestSessions {
                 || !(storage.getBlockEntity(position) instanceof ChestBlockEntity chest)
                 || chest.getClass() != ChestBlockEntity.class || chest.getLootTable() != null
                 || ChestBlock.isChestBlockedAt(storage, position)) return false;
-        if (!chest.canOpen(player)) {
-            BaseContainerBlockEntity.sendChestLockedNotifications(
-                    handle.pose().localToWorldPoint(Vec3.atCenterOf(position)), player, chest.getDisplayName());
-            return false;
-        }
+        if (!chest.canOpen(player)) return false;
 
         var session = new Session(player, reference, hit.runtimeId(), position, chest, handle.pose());
         synchronized (SESSIONS) {
@@ -128,11 +123,11 @@ public final class NativeStructureChestSessions {
         return Set.copyOf(positions);
     }
 
-    public static List<ContainerUser> viewers(Level level, BlockPos position) {
+    public static List<Player> viewers(Level level, BlockPos position) {
         var server = level.getServer();
         if (server == null || !NativeStructureDimensions.isStorageLevel(level.dimension())) return List.of();
         requireThread(server);
-        var viewers = new ArrayList<ContainerUser>();
+        var viewers = new ArrayList<Player>();
 
         for (var session : snapshot(server)) {
             if (session.ownsMenu() && session.chest.getLevel() == level
@@ -203,7 +198,7 @@ public final class NativeStructureChestSessions {
         private Session(ServerPlayer player, StructureRef reference, UUID runtimeId, BlockPos position,
                         ChestBlockEntity chest, StructurePose pose) {
             this.player = player;
-            this.server = player.level().getServer();
+            this.server = player.serverLevel().getServer();
             this.reference = reference;
             this.runtimeId = runtimeId;
             this.position = position.immutable();
@@ -219,8 +214,8 @@ public final class NativeStructureChestSessions {
             requireThread(server);
             if (closed || deferredClose || !opening && !ownsMenu()
                     || !NativeStructureInteraction.canMaintainMenu(player)
-                    || player.level().getServer() != server
-                    || !player.level().dimension().identifier().equals(reference.dimension())) return false;
+                    || player.serverLevel().getServer() != server
+                    || !player.serverLevel().dimension().location().equals(reference.dimension())) return false;
             try {
                 var runtime = NativeStructureRuntime.backend(server);
                 if (!runtime.isAvailableForMenu(reference)) return false;
@@ -235,9 +230,9 @@ public final class NativeStructureChestSessions {
                 lastPose = handle.pose();
                 if (!withinReach(lastPose, position, player.getEyePosition(), player.blockInteractionRange())) return false;
                 var worldPosition = BlockPos.containing(lastPose.localToWorldPoint(Vec3.atCenterOf(position)));
-                return player.level().hasChunkAt(worldPosition)
-                        && player.level().mayInteract(player, worldPosition)
-                        && player.level().getWorldBorder().isWithinBounds(worldPosition);
+                return player.serverLevel().hasChunkAt(worldPosition)
+                        && player.serverLevel().mayInteract(player, worldPosition)
+                        && player.serverLevel().getWorldBorder().isWithinBounds(worldPosition);
             } catch (IllegalStateException unavailable) {
                 return false;
             }
@@ -340,9 +335,8 @@ public final class NativeStructureChestSessions {
             var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, reference.dimension()));
             if (host == null) return;
             var point = lastPose.localToWorldPoint(Vec3.atCenterOf(position));
-            var block = (ChestBlock) Blocks.CHEST;
             host.playSound(null, point.x, point.y, point.z,
-                    open ? block.getOpenChestSound() : block.getCloseChestSound(), SoundSource.BLOCKS,
+                    open ? SoundEvents.CHEST_OPEN : SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS,
                     0.5F, 0.9F + host.getRandom().nextFloat() * 0.1F);
         }
     }

@@ -1,6 +1,6 @@
 package org.academy.internal.common.sublevel;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -14,8 +14,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SubLevelHostManifestTest {
-    private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
-    private static final Identifier NETHER = Identifier.parse("minecraft:the_nether");
+    private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
+    private static final ResourceLocation NETHER = ResourceLocation.parse("minecraft:the_nether");
     @TempDir Path root;
 
     @Test
@@ -51,12 +51,12 @@ class SubLevelHostManifestTest {
 
     @Test
     void dimensionPathsAreDistinctAndCannotTraverseTheRoot() throws Exception {
-        var slash = SubLevelManifest.directoryForHost(root, Identifier.parse("example:moon/base"));
-        var underscore = SubLevelManifest.directoryForHost(root, Identifier.parse("example:moon_base"));
+        var slash = SubLevelManifest.directoryForHost(root, ResourceLocation.parse("example:moon/base"));
+        var underscore = SubLevelManifest.directoryForHost(root, ResourceLocation.parse("example:moon_base"));
         assertNotEquals(slash, underscore);
         assertEquals(root.resolve("hosts"), slash.getParent());
-        var discovered = SubLevelManifest.loadHosts(root, List.of(Identifier.parse("example:moon/base")));
-        assertTrue(discovered.containsKey(Identifier.parse("example:moon/base")));
+        var discovered = SubLevelManifest.loadHosts(root, List.of(ResourceLocation.parse("example:moon/base")));
+        assertTrue(discovered.containsKey(ResourceLocation.parse("example:moon/base")));
     }
 
     private static SubLevelManifest.Entry entry(PlotPos plot) {

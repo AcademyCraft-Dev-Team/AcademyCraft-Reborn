@@ -1,10 +1,11 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -98,7 +99,7 @@ public class VectorReflection extends Skill {
         Client.registerSettings();
 
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT)
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.onToggle());
         InputSystem.markTimeIndependentKeyBinding(Client.KEY_NAME_TOGGLE,
                 () -> AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())
@@ -112,8 +113,8 @@ public class VectorReflection extends Skill {
     }
 
     public static final class Client {
-        private static final Identifier DISTORTION_RING_ASSET =
-                Identifier.fromNamespaceAndPath("academy", "vfxgraph/distortion_ring");
+        private static final ResourceLocation DISTORTION_RING_ASSET =
+                ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/distortion_ring");
         private static final float DISTORTION_RING_MAX_RADIUS = 1.5f * 2.2f;
 
         private static void registerDistortionRingVfx() {
@@ -359,8 +360,8 @@ public class VectorReflection extends Skill {
                     || !canReflectSource(player, source)) {
                 return false;
             }
-            applyReflection(player, player.level(), source, damage);
-            player.damageCooldownTime = 0;
+            applyReflection(player, player.serverLevel(), source, damage);
+            player.invulnerableTime = 0;
             VectorDefenseFeedbackTickets.commitFull(player, source);
             return true;
         }
@@ -408,7 +409,7 @@ public class VectorReflection extends Skill {
 
             var budgetedCost = VectorDefenseCpBudget.limitBaseCost(
                     player, VectorDefenseCpBudget.Channel.DAMAGE, result.baseCpCost());
-            var executed = skill.executeContinuous(player, _ -> budgetedCost, (_, actualCost) -> {
+            var executed = skill.executeContinuous(player, unused -> budgetedCost, (unused, actualCost) -> {
                 VectorDefenseCpBudget.record(
                         player, VectorDefenseCpBudget.Channel.DAMAGE, actualCost);
                 if (emitFeedback) {
@@ -418,7 +419,7 @@ public class VectorReflection extends Skill {
             }, true);
             if (!executed) return false;
             deactivateAfterVectorChargeIfNeeded(player);
-            player.damageCooldownTime = 0;
+            player.invulnerableTime = 0;
             maintainProtection(player);
             return true;
         }
@@ -471,8 +472,8 @@ public class VectorReflection extends Skill {
                         VectorDefenseCpBudget.Channel.DAMAGE,
                         result.baseCpCost()
                 );
-                executed = skill.executeContinuous(serverPlayer, _ -> budgetedCost,
-                        (_, actualCost) -> {
+                executed = skill.executeContinuous(serverPlayer, unused -> budgetedCost,
+                        (unused, actualCost) -> {
                             VectorDefenseCpBudget.record(
                                     serverPlayer,
                                     VectorDefenseCpBudget.Channel.DAMAGE,
@@ -483,7 +484,7 @@ public class VectorReflection extends Skill {
             }
 
             if (executed) deactivateAfterVectorChargeIfNeeded(serverPlayer);
-            serverPlayer.damageCooldownTime = 0;
+            serverPlayer.invulnerableTime = 0;
             maintainProtection(serverPlayer);
             var remaining = executed ? result.remainingDamage() : originalDamage;
             if (executed && !(remaining > 0.0f)) {
@@ -609,8 +610,8 @@ public class VectorReflection extends Skill {
                     player, VectorDefenseCpBudget.Channel.PROJECTILE, projectileCost);
             var executed = Skills.VECTOR_REFLECTION.get().executeContinuous(
                     player,
-                    _ -> budgetedCost,
-                    (_, actualCost) -> {
+                    unused -> budgetedCost,
+                    (unused, actualCost) -> {
                         VectorDefenseCpBudget.record(
                                 player, VectorDefenseCpBudget.Channel.PROJECTILE, actualCost);
                         redirect.run();
@@ -636,8 +637,8 @@ public class VectorReflection extends Skill {
             if (!isActive(player)) return false;
             var executed = Skills.VECTOR_REFLECTION.get().executeContinuous(
                     player,
-                    _ -> projectileReflectionCost(0.0),
-                    (_, _) -> playReflectionSound(player),
+                    unused -> projectileReflectionCost(0.0),
+                    (unused, unused2) -> playReflectionSound(player),
                     true
             );
             if (executed) deactivateAfterVectorChargeIfNeeded(player);
@@ -664,9 +665,9 @@ public class VectorReflection extends Skill {
             VectorReflectionRuntime.maintain(player);
             player.hurtTime = 0;
             player.hurtDuration = 0;
-            player.syncVelocity = false;
+            player.hurtMarked = false;
             player.deathTime = 0;
-            player.damageCooldownTime = 0;
+            player.invulnerableTime = 0;
             player.clearFire();
             player.setTicksFrozen(0);
             if (player.getAirSupply() < player.getMaxAirSupply()) {
@@ -702,7 +703,7 @@ public class VectorReflection extends Skill {
             float remaining = Math.max(0, entity.getHealth() - amount);
             if (remaining <= 0) {
                 EntityAbilityService.stop(entity, Skills.VECTOR_REFLECTION.get().getKey());
-                entity.kill((ServerLevel) entity.level());
+                entity.kill();
             } else VectorHealthLedger.writeAuthorized(entity, remaining, () -> setOriginalHealth(entity, remaining));
         }
 
@@ -740,7 +741,7 @@ public class VectorReflection extends Skill {
 
         public static void killAfterImagineBreakerDepletion(ServerPlayer player) {
             forceDeactivateForDeath(player);
-            player.kill(player.level());
+            player.kill();
         }
 
         private static void clearProtectionState(ServerPlayer player) {
@@ -849,7 +850,7 @@ public class VectorReflection extends Skill {
 
         public static void spawnGlowCircle(ServerPlayer player, Vec3 direction, Vec3 position) {
             SkillVfxService.distortionRing(
-                    player.level(), position, direction, player.getId());
+                    player.serverLevel(), position, direction, player.getId());
         }
 
         public static void playReflectionSound(ServerPlayer player) {

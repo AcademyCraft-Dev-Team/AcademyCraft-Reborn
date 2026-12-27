@@ -5,7 +5,7 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.SpaceBlockRef;
@@ -32,8 +32,8 @@ class NativeStructureUsePacketTest {
         var pose = new StructurePose(new Vec3(123.25, 67.5, -942.125),
                 new Quaterniond().rotationXYZ(0.731, -1.257, 2.311));
         var localPoint = new Vec3(-12.0, 65.25, 7.75);
-        var reference = new StructureRef(STRUCTURE_ID, Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 4);
+        var reference = new StructureRef(STRUCTURE_ID, ResourceLocation.withDefaultNamespace("overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "native_level"), 4);
         var hit = new StructureHit(new SpaceBlockRef(reference, POSITION), RUNTIME_ID, 19, pose,
                 Direction.WEST, localPoint, pose.localToWorldPoint(localPoint), false);
         var buffer = Unpooled.buffer();

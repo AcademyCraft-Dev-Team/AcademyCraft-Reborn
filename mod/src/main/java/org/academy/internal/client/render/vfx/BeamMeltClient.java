@@ -1,16 +1,17 @@
 package org.academy.internal.client.render.vfx;
 
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -40,9 +41,9 @@ import java.util.List;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class BeamMeltClient {
-    private static final Identifier LIP = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_lip.png");
-    private static final Identifier DROPS = AcademyCraft.academy("vfxgraph/beam_melt_drops");
-    private static final Identifier SCAR = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_scar.png");
+    private static final ResourceLocation LIP = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_lip.png");
+    private static final ResourceLocation DROPS = AcademyCraft.academy("vfxgraph/beam_melt_drops");
+    private static final ResourceLocation SCAR = AcademyCraft.academy("textures/ability/meltdowner/beam_melt_scar.png");
     private static final LinkedHashMap<BlockPos, Hole> holes = new LinkedHashMap<>();
     private static final LinkedHashMap<Integer, Wound> wounds = new LinkedHashMap<>();
     private static final LinkedHashMap<BlockPos, Contact> contacts = new LinkedHashMap<>();
@@ -81,12 +82,12 @@ public final class BeamMeltClient {
 
     @SubscribePacket public static void debris(BlockDebrisPacket packet) {
         updateScene();
-        if (scene != null && scene.dimension().identifier().equals(packet.dimension)) BlockDebrisVisual.add(scene, packet);
+        if (scene != null && scene.dimension().location().equals(packet.dimension)) BlockDebrisVisual.add(scene, packet);
     }
 
     @SubscribePacket public static void handle(BeamMeltPacket packet) {
         updateScene();
-        if (scene == null || !scene.dimension().identifier().equals(packet.dimension)) return;
+        if (scene == null || !scene.dimension().location().equals(packet.dimension)) return;
         var now = scene.getGameTime();
         if (packet.entityId == BeamMeltPacket.SURFACE_CONTACT && packet.cells.size() == 1) {
             var pos = packet.cells.getFirst();
@@ -199,8 +200,8 @@ public final class BeamMeltClient {
         if (scene == null || scene != Minecraft.getInstance().level) return;
         var camera = event.getCameraPosition();
         var time = scene.getGameTime()+event.getPartialTick();
-        var material = RenderTypes.entityTranslucent(LIP);
-        var scar = RenderTypes.entityTranslucent(SCAR);
+        var material = RenderType.entityTranslucent(LIP);
+        var scar = RenderType.entityTranslucent(SCAR);
         BeamFracture.draw(event,time);
         BlockDebrisVisual.draw(event,time);
         for (var entry : contacts.entrySet()) {
@@ -221,7 +222,7 @@ public final class BeamMeltClient {
             int tint = tint((time-hole.born)/30);
             int fade = (int)(255*Math.clamp((76-time+hole.born)/18,0,1))<<24;
             var ridges = hole.ridges.stream().filter(r -> scene.getBlockState(r.support()) == r.state()).toList();
-            event.submitPoseGeometry(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), (pose,buffer) -> {
+            event.submitPoseGeometry(RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), (pose,buffer) -> {
                 for (var r : ridges) {
                     var n = r.rootB().subtract(r.rootA()).cross(r.crestA().subtract(r.rootA())).normalize();
                     var deepNormal = r.deepA().subtract(r.crestA()).cross(r.crestB().subtract(r.crestA())).normalize();

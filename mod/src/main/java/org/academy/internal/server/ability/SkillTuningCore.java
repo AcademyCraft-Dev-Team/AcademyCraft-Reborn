@@ -147,7 +147,7 @@ public final class SkillTuningCore implements SkillTuning.Provider {
         @SubscribeEvent
         public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) {
-                MisakaNetworkServer.send(player, snapshot(config(player.level().getServer())));
+                MisakaNetworkServer.send(player, snapshot(config(player.serverLevel().getServer())));
             }
         }
     }

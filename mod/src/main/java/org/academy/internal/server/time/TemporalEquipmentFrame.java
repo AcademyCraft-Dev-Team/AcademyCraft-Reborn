@@ -1,8 +1,8 @@
 package org.academy.internal.server.time;
 
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
-import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -10,18 +10,19 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Arrays;
 
 final class TemporalEquipmentFrame {
     private static final int PLAYER_SLOTS = Inventory.SLOT_OFFHAND + 1;
     private static final EquipmentSlot[] EQUIPMENT = { EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
             EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD };
 
-    private final ItemStackTemplate[] slots;
+    private final ItemStack[] slots;
     private final int selected;
 
-    private TemporalEquipmentFrame(ItemStackTemplate[] slots, int selected) {
+    private TemporalEquipmentFrame(ItemStack[] slots, int selected) {
         this.slots = slots;
         this.selected = selected;
     }
@@ -30,12 +31,12 @@ final class TemporalEquipmentFrame {
         if (!available(entity)) return null;
         int size = entity instanceof Player ? PLAYER_SLOTS : EQUIPMENT.length;
         int selected = selection(entity);
-        var slots = previous == null ? new ItemStackTemplate[size] : previous.slots;
+        var slots = previous == null ? new ItemStack[size] : previous.slots;
         for (int i = 0; i < size; i++) {
             var stack = read(entity, i);
-            if (ItemStack.matches(stack, slots[i])) continue;
+            if (slots[i] != null && ItemStack.matches(stack, slots[i])) continue;
             if (previous != null && slots == previous.slots) slots = slots.clone();
-            slots[i] = stack.isEmpty() ? null : ItemStackTemplate.fromNonEmptyStack(stack);
+            slots[i] = stack.copy();
         }
         if (previous != null && selected == previous.selected && slots == previous.slots) return previous;
         return new TemporalEquipmentFrame(slots, selected);
@@ -58,15 +59,15 @@ final class TemporalEquipmentFrame {
             if (reordered == null) return false;
             for (int i = 0; i < slots.length; i++) {
                 if (entity instanceof Player player) player.getInventory().setItem(i, reordered[i]);
-                else entity.setItemSlot(EQUIPMENT[i], reordered[i], true);
+                else entity.setItemSlot(EQUIPMENT[i], reordered[i]);
             }
         }
         if (entity instanceof ServerPlayer player) {
             var inventory = player.getInventory();
-            inventory.setSelectedSlot(selected);
+            inventory.selected = selected;
             inventory.setChanged();
             if (rearranged) player.inventoryMenu.sendAllDataToRemote();
-            if (switchHand) player.connection.send(new ClientboundSetHeldSlotPacket(selected));
+            if (switchHand) player.connection.send(new ClientboundSetCarriedItemPacket(selected));
         }
         syncEquipment(entity);
         return true;
@@ -105,7 +106,7 @@ final class TemporalEquipmentFrame {
     }
 
     private static int selection(LivingEntity entity) {
-        return entity instanceof Player player ? player.getInventory().getSelectedSlot() : -1;
+        return entity instanceof Player player ? player.getInventory().selected : -1;
     }
 
     private static ItemStack read(LivingEntity entity, int index) {
@@ -113,9 +114,9 @@ final class TemporalEquipmentFrame {
     }
 
     private static void syncEquipment(LivingEntity entity) {
-        var slots = EquipmentSlot.VALUES.stream().map(slot -> Pair.of(slot, entity.getItemBySlot(slot).copy())).toList();
+        var slots = Arrays.stream(EquipmentSlot.values()).map(slot -> Pair.of(slot, entity.getItemBySlot(slot).copy())).toList();
         ((TemporalEquipmentSync) entity).academy$markEquipmentReplayed();
-        ((ServerLevel) entity.level()).getChunkSource().sendToTrackingPlayers(entity,
+        ((ServerLevel) entity.level()).getChunkSource().broadcast(entity,
                 new ClientboundSetEquipmentPacket(entity.getId(), slots));
     }
 }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:wind_gen_top"
+        "recipe": "academy:wind_gen_top"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

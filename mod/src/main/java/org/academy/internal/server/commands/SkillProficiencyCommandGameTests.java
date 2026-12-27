@@ -1,29 +1,18 @@
 package org.academy.internal.server.commands;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -39,20 +28,19 @@ import java.util.stream.Collectors;
 /**
  * Exercises the registered command against real player skill data and proficiency callbacks.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class SkillProficiencyCommandGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("skill_proficiency_command_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("skill_proficiency_command_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(SkillProficiencyCommandGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("set_exp_max"), new Instance(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+                environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -62,8 +50,7 @@ public final class SkillProficiencyCommandGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(server, helper.getLevel(), profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
         try {
             var system = AbilitySystemServer.getSystem(player);
@@ -71,7 +58,7 @@ public final class SkillProficiencyCommandGameTests {
             var data = system.getPlayerData(uuid);
             var dispatcher = server.getCommands().getDispatcher();
             var source = server.createCommandSourceStack().withEntity(player)
-                    .withPermission(PermissionSet.ALL_PERMISSIONS);
+                    .withPermission(4);
             helper.assertTrue(data.getSkillDataMap().isEmpty(), "New test player must have no learned skills");
             helper.assertTrue(dispatcher.execute("academy set_exp max", source) == 0,
                     "Empty learned skill list must report zero affected skills");
@@ -118,10 +105,9 @@ public final class SkillProficiencyCommandGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -130,14 +116,5 @@ public final class SkillProficiencyCommandGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Skill proficiency command regression");
-        }
     }
 }

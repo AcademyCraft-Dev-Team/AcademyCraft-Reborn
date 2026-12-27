@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.entity;
 
+import java.util.function.UnaryOperator;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -19,78 +22,89 @@ import org.academy.internal.common.world.entity.vehicle.CleaningRobot;
 import static org.academy.AcademyCraft.MOD_ID;
 
 public class EntityTypes {
-    public static final DeferredRegister.Entities ENTITY_TYPES = DeferredRegister.createEntities(MOD_ID);
+    public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
+
+    private static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> registerEntityType(
+            String name, EntityType.EntityFactory<T> factory, MobCategory category) {
+        return registerEntityType(name, factory, category, UnaryOperator.identity());
+    }
+
+    private static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> registerEntityType(
+            String name, EntityType.EntityFactory<T> factory, MobCategory category,
+            UnaryOperator<EntityType.Builder<T>> configure) {
+        return ENTITY_TYPES.register(name, () -> configure.apply(EntityType.Builder.of(factory, category)).build(MOD_ID + ":" + name));
+    }
 
     public static final DeferredHolder<EntityType<?>, EntityType<ErosionFragment>> EROSION_FRAGMENT =
-            ENTITY_TYPES.registerEntityType("erosion_fragment", ErosionFragment::new,
+            registerEntityType("erosion_fragment", ErosionFragment::new,
                     MobCategory.MISC, builder -> builder.sized(.5f, .5f).clientTrackingRange(10).updateInterval(1).noSave().noSummon());
     public static final DeferredHolder<EntityType<?>, EntityType<ThrownCoin>> THROWN_COIN =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "thrown_coin", ThrownCoin::new, MobCategory.MISC,
                     thrownCoinBuilder ->
                             thrownCoinBuilder.sized(0.25f, 0.25f)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<PaperAirplane>> PAPER_AIRPLANE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "paper_airplane", PaperAirplane::new, MobCategory.MISC,
                     builder -> builder.sized(0.45f, 0.12f).clientTrackingRange(64).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<MagneticHook>> MAGNETIC_HOOK =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "magnetic_hook", MagneticHook::new, MobCategory.MISC,
                     builder -> builder.sized(0.55f, 0.55f).clientTrackingRange(96).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<HighSpeedJetNozzle>> HIGH_SPEED_JET_NOZZLE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "high_speed_jet_nozzle", HighSpeedJetNozzle::new, MobCategory.MISC,
                     builder -> builder.sized(0.4f, 0.4f)
                             .clientTrackingRange(96).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<RailgunRay>> RAILGUN_RAY =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "railgun_ray", RailgunRay::new, MobCategory.MISC
             );
     public static final DeferredHolder<EntityType<?>, EntityType<Plasma>> PLASMA =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "plasma", Plasma::new, MobCategory.MISC,
                     builder -> builder.sized(1.0f, 1.0f).clientTrackingRange(160).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<Arc>> ARC =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "arc", Arc::new, MobCategory.MISC
             );
     public static final DeferredHolder<EntityType<?>, EntityType<HighSpeedElectronBeam>> HIGH_SPEED_ELECTRON_BEAM =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "high_speed_electron_beam", HighSpeedElectronBeam::new, MobCategory.MISC,
                     builder -> builder.clientTrackingRange(10).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<MagneticWeaponBlade>> MAGNETIC_WEAPON_BLADE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "magnetic_weapon_blade", MagneticWeaponBlade::new, MobCategory.MISC,
                     builder -> builder.sized(0.25f, 0.25f).clientTrackingRange(48).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<LightOrb>> LIGHT_ORB =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "light_orb", LightOrb::new, MobCategory.MISC
             );
     public static final DeferredHolder<EntityType<?>, EntityType<GlowCircle>> GLOW_CIRCLE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "glow_circle", GlowCircle::new, MobCategory.MISC
             );
     public static final DeferredHolder<EntityType<?>, EntityType<KineticShockwave>> KINETIC_SHOCKWAVE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "kinetic_shockwave", KineticShockwave::new, MobCategory.MISC,
                     builder -> builder.sized(0.1f, 0.1f).clientTrackingRange(64).updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<Smoke>> SMOKE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "smoke", Smoke::new, MobCategory.MISC);
     public static final DeferredHolder<EntityType<?>, EntityType<CleaningRobot>> CLEANING_ROBOT =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "cleaning_robot", CleaningRobot::new, MobCategory.MISC
             );
     public static final DeferredHolder<EntityType<?>, EntityType<BlockStructureEntity>> BLOCK_STRUCTURE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "block_structure",
                     BlockStructureEntity::new,
                     MobCategory.MISC,
@@ -99,22 +113,22 @@ public class EntityTypes {
                             .updateInterval(1)
             );
     public static final DeferredHolder<EntityType<?>, EntityType<MisakaSisterEntity>> MISAKA_SISTER =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "misaka_sister", MisakaSisterEntity::new, MobCategory.CREATURE,
                     builder -> builder.sized(0.6f * MisakaSisterEntity.STEVE_SCALE, 1.8f * MisakaSisterEntity.STEVE_SCALE)
                             .clientTrackingRange(10).updateInterval(3));
     public static final DeferredHolder<EntityType<?>, EntityType<RelaySatelliteEntity>> RELAY_SATELLITE =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "relay_satellite", RelaySatelliteEntity::new, MobCategory.MISC,
                     builder -> builder.sized(0.8f, 0.8f).clientTrackingRange(256).updateInterval(2));
     public static final DeferredHolder<EntityType<?>, EntityType<OrbitalStrikeProxyEntity>> ORBITAL_STRIKE_PROXY =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "orbital_strike_proxy", OrbitalStrikeProxyEntity::new, MobCategory.MISC,
 
                     builder -> builder.sized(0.8f, 0.8f).clientTrackingRange(256).updateInterval(2));
 
     public static final DeferredHolder<EntityType<?>, EntityType<NativeStructureProjectionEntity>> NATIVE_STRUCTURE_PROJECTION =
-            ENTITY_TYPES.registerEntityType(
+            registerEntityType(
                     "native_structure_projection", NativeStructureProjectionEntity::new, MobCategory.MISC,
                     builder -> builder.sized(1.0f, 1.0f).noSave().noSummon()
                             .clientTrackingRange(10).updateInterval(1)

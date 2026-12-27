@@ -1,7 +1,7 @@
 package org.academy.api.common.structure.upgrade;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructurePose;
@@ -82,7 +82,7 @@ public interface StructureExtraction {
         }
     }
 
-    record CapturePlan(UUID planId, UUID actorId, Identifier hostDimension, String sourceContentDigest,
+    record CapturePlan(UUID planId, UUID actorId, ResourceLocation hostDimension, String sourceContentDigest,
                        long terrainRevision, long expiresAtGameTime, CaptureRequest request,
                        List<Vec3> worldPath, List<BlockPos> blockedCells) {
         public CapturePlan {

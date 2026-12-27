@@ -1,6 +1,6 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
 import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;

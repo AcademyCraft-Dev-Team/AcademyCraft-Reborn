@@ -12,12 +12,12 @@ void main() {
     vec2 grid = texCoord * size - 0.5;
     vec2 base = floor(grid), fraction = fract(grid);
     float depth = texture(SceneDepth, texCoord).r;
-    float distance = depth > 1e-7 ? length(reconstruct(texCoord, depth)) : 100000.0;
+    float distance = depth < 1.0 - 1e-7 ? length(reconstruct(texCoord, depth)) : 100000.0;
     float volume = 0.0, weight = 0.0;
     for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) {
         vec2 uv = (base + vec2(x, y) + 0.5) / size;
         float d = texture(SceneDepth, uv).r;
-        float other = d > 1e-7 ? length(reconstruct(uv, d)) : 100000.0;
+        float other = d < 1.0 - 1e-7 ? length(reconstruct(uv, d)) : 100000.0;
         vec2 bilinear = mix(1.0 - fraction, fraction, vec2(x, y));
         float w = bilinear.x * bilinear.y * exp(-abs(other - distance) / max(0.12, distance * 0.01));
         volume += texture(VolumeMask, uv).r * w; weight += w;

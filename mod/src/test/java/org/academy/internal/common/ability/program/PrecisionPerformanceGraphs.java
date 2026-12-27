@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -16,11 +16,11 @@ public final class PrecisionPerformanceGraphs {
     private PrecisionPerformanceGraphs() {}
 
     public static AbilityProgram editorGraph(int count) {
-        var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:accelerator"));
+        var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:accelerator"));
         if (count == 2) {
             var graph = new ProgramGraph(List.of(
                     node(definition, 0, BaseAbilityProgramDefinition.entryId(definition.category()), null),
-                    node(definition, 1, Identifier.parse("academy:program/accelerator/action/wing_sweep"), null)),
+                    node(definition, 1, ResourceLocation.parse("academy:program/accelerator/action/wing_sweep"), null)),
                     List.of(edge(0, "flow", 1, "flow")));
             return program(definition, "editor-2", graph, Map.of(0, new ProgramEditorLayout.NodePosition(24, 48),
                     1, new ProgramEditorLayout.NodePosition(320, 48)));
@@ -69,8 +69,8 @@ public final class PrecisionPerformanceGraphs {
         return result;
     }
 
-    public static Set<Identifier> capabilities(AbilityProgramDefinition definition) {
-        var result = new HashSet<Identifier>();
+    public static Set<ResourceLocation> capabilities(AbilityProgramDefinition definition) {
+        var result = new HashSet<ResourceLocation>();
         definition.editorCatalog().entries().forEach(entry -> result.addAll(entry.type().scope().requiredCapabilities()));
         return Set.copyOf(result);
     }
@@ -82,7 +82,7 @@ public final class PrecisionPerformanceGraphs {
                 "Precision C " + name, definition.category(), graph, new ProgramEditorLayout(positions));
     }
 
-    private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, @Nullable JsonObject config) {
+    private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, ResourceLocation type, @Nullable JsonObject config) {
         var entry = Objects.requireNonNull(definition.editorCatalog().entry(type), type.toString());
         var configuration = entry.defaultConfiguration().getAsJsonObject();
         if (config != null) config.entrySet().forEach(field -> configuration.add(field.getKey(), field.getValue().deepCopy()));

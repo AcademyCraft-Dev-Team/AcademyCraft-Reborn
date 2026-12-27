@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
@@ -21,7 +21,7 @@ import java.util.function.LongSupplier;
 public final class MeltdownerProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
-    private static final Map<Identifier, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
+    private static final Map<ResourceLocation, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
 
     private MeltdownerProgramExecutionBridge() {
     }
@@ -64,7 +64,7 @@ public final class MeltdownerProgramExecutionBridge {
                         transaction,
                         new ServerMeltdownerProgramRuntime(player, costMultiplier),
                         invocation,
-                        player.level()::getGameTime
+                        player.serverLevel()::getGameTime
                 ),
                 transaction,
                 invocation
@@ -102,14 +102,14 @@ public final class MeltdownerProgramExecutionBridge {
         );
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+    private static Map<ResourceLocation, ProgramNodeExecutor<?>> createExecutors() {
+        var result = new HashMap<ResourceLocation, ProgramNodeExecutor<?>>();
         put(result, MeltdownerProgramNodeIds.SPATIAL_ADDRESS,
                 (ProgramVmContext context, MeltdownerProgramNodeCatalog.AddressSource source, ProgramInputView inputs) ->
                         readAddress(runtime(context), source, inputs));
-        put(result, MeltdownerProgramNodeIds.CASTER, (context, _, _) -> data(
+        put(result, MeltdownerProgramNodeIds.CASTER, (context, unused, unused2) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
-        put(result, MeltdownerProgramNodeIds.LOOK_TARGET, (context, _, _) ->
+        put(result, MeltdownerProgramNodeIds.LOOK_TARGET, (context, unused, unused2) ->
                 runtime(context).lookTarget()
                         .map(value -> data(
                                 "entity", ProgramValueTypes.ENTITY_REFERENCE, value))
@@ -297,8 +297,8 @@ public final class MeltdownerProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
+            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {
         if (result.putIfAbsent(id, executor) != null) {

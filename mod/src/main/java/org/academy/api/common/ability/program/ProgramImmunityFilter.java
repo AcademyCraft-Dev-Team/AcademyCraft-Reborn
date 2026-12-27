@@ -2,7 +2,7 @@ package org.academy.api.common.ability.program;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 
 import java.util.ArrayList;
@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-public record ProgramImmunityFilter(Identifier category) implements ProgramNodeType<ProgramImmunityFilter.Configuration> {
+public record ProgramImmunityFilter(ResourceLocation category) implements ProgramNodeType<ProgramImmunityFilter.Configuration> {
     @Override
     public Codec<Configuration> configurationCodec() {
         return MapCodec.unit(Configuration.INSTANCE).codec();

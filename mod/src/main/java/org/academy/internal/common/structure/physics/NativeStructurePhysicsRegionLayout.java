@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.physics;
 
 import org.academy.nativebridge.physics.*;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
 
@@ -19,7 +19,7 @@ public final class NativeStructurePhysicsRegionLayout {
 
     private NativeStructurePhysicsRegionLayout() {}
 
-    public record Region(UUID id, Identifier host, AABB bounds) {
+    public record Region(UUID id, ResourceLocation host, AABB bounds) {
         public Region {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(host, "host");
@@ -47,7 +47,7 @@ public final class NativeStructurePhysicsRegionLayout {
         }
     }
 
-    public static UUID legacyId(Identifier host, AABB bounds) {
+    public static UUID legacyId(ResourceLocation host, AABB bounds) {
         Objects.requireNonNull(host, "host");
         validateBounds(bounds);
         var encodedHost = host.toString().getBytes(StandardCharsets.UTF_8);

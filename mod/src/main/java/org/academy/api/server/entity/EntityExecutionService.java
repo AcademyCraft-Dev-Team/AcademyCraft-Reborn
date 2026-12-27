@@ -1,6 +1,6 @@
 package org.academy.api.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,17 +16,17 @@ public final class EntityExecutionService {
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks) {
+            DamageSource source, ResourceLocation reason, int delayTicks) {
         return provider.authorize(actor, target, source, reason, delayTicks);
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+            DamageSource source, ResourceLocation reason, int delayTicks, BooleanSupplier authorizationStillValid) {
         return provider.authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
     public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
-            DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
+            DamageSource source, ResourceLocation reason, BooleanSupplier stillStalled) {
         return provider.finishStalledDeath(actor, target, source, reason, stillStalled);
     }
 
@@ -73,11 +73,11 @@ public final class EntityExecutionService {
 
     public interface Provider {
         @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks);
+            DamageSource source, ResourceLocation reason, int delayTicks);
         @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid);
+            DamageSource source, ResourceLocation reason, int delayTicks, BooleanSupplier authorizationStillValid);
         @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
-            DamageSource source, Identifier reason, BooleanSupplier stillStalled);
+            DamageSource source, ResourceLocation reason, BooleanSupplier stillStalled);
         AutoCloseable registerProvider(EntityExecutionProvider provider);
         @Nullable EntityExecutionHandle completeLethalDamage(
             HealthDamageObservations.LethalReceipt receipt);

@@ -8,8 +8,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.academy.api.client.hud.terminal.TerminalHud;
@@ -20,16 +20,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Hud.class)
+@Mixin(Gui.class)
 public abstract class MixinHud {
-    @WrapOperation(method = "extractHealthLevel", at = @At(value = "INVOKE",
+    @WrapOperation(method = "renderHealthLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;getHealth()F"))
     private float academy$ownerHealth(Player player, Operation<Float> original) {
         var snapshot = VectorHealthSnapshot.current(player);
         return snapshot.active() ? snapshot.health() : original.call(player);
     }
 
-    @WrapOperation(method = "extractHealthLevel", at = @At(value = "INVOKE",
+    @WrapOperation(method = "renderHealthLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
     private double academy$ownerMaximum(Player player, Holder<Attribute> attribute, Operation<Double> original) {
         var snapshot = VectorHealthSnapshot.current(player);
@@ -42,8 +42,8 @@ public abstract class MixinHud {
                 && translated.getKey().startsWith("message.academy.") ? AcademyTextStyle.apply(message) : message;
     }
 
-    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void extractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    private void renderCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (TerminalHud.Companion.isActive()) ci.cancel();
     }
 }

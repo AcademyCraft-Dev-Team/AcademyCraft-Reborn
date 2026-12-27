@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.jspecify.annotations.Nullable;
@@ -15,7 +15,7 @@ import static org.academy.internal.common.ability.accelerator.reflection.Externa
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExternalFieldFallbackTest {
-    private static final Identifier ID = Identifier.parse("fixture:stats");
+    private static final ResourceLocation ID = ResourceLocation.parse("fixture:stats");
     private static final String STAMINA = "fixture:attachment/stats/stamina";
     private static final String TEMP = "fixture:attachment/stats/temperature";
     private final Holder holder = new Holder();
@@ -32,7 +32,7 @@ class ExternalFieldFallbackTest {
     void discoversOrdinaryFieldsAndRestoresOnlyBlockedMutationsOncePerType() {
         assertEquals(Map.of("stamina", STAMINA, "temperature", TEMP, "free", "fixture:attachment/stats/free"),
                 ExternalAttachmentFields.fieldKeys(ID, holder.value));
-        assertTrue(ExternalAttachmentFields.fieldKeys(Identifier.parse("academy:stats"), holder.value).isEmpty());
+        assertTrue(ExternalAttachmentFields.fieldKeys(ResourceLocation.parse("academy:stats"), holder.value).isEmpty());
         holder.value.stamina = 63;
         holder.value.temperature = -0.0;
         holder.tick(STAMINA, TEMP);

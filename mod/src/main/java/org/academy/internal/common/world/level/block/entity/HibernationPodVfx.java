@@ -3,7 +3,7 @@ package org.academy.internal.common.world.level.block.entity;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -13,9 +13,9 @@ import org.academy.internal.common.network.SpawnVfxGraphPacket;
 public final class HibernationPodVfx {
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
-    private static final Identifier MIST_BURST = graph("aeromanip_mist_burst");
-    private static final Identifier MIST_FIELD = graph("aeromanip_mist_field");
-    private static final Identifier MIST_STREAM = graph("aeromanip_mist_stream");
+    private static final ResourceLocation MIST_BURST = graph("aeromanip_mist_burst");
+    private static final ResourceLocation MIST_FIELD = graph("aeromanip_mist_field");
+    private static final ResourceLocation MIST_STREAM = graph("aeromanip_mist_stream");
 
     private static final double TORSO_Y = 1.05;
     private static final double DOOR_MOUTH = 0.48;
@@ -89,13 +89,13 @@ public final class HibernationPodVfx {
         return new Vec3(door.getStepX(), 0.06, door.getStepZ()).normalize();
     }
 
-    private static void spawn(ServerLevel level, BlockPos mainPos, Identifier graph, Vec3 position,
+    private static void spawn(ServerLevel level, BlockPos mainPos, ResourceLocation graph, Vec3 position,
             Vec3 direction, float scale, float lifetimeSeconds) {
         var safe = direction.lengthSqr() > 1.0e-8 ? direction.normalize() : UP;
         SpawnVfxGraphPacket.broadcast(level, graph, position, safe, Vec3.ZERO, -1, scale, lifetimeSeconds, Map.of());
     }
 
-    private static Identifier graph(String name) {
+    private static ResourceLocation graph(String name) {
         return AcademyCraft.academy("vfxgraph/" + name);
     }
 }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:wireless_node"
+        "recipe": "academy:wireless_node"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

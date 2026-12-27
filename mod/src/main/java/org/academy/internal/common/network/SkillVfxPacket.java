@@ -1,10 +1,11 @@
 package org.academy.internal.common.network;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
@@ -19,12 +20,12 @@ import org.misaka.api.common.network.packet.PacketType;
 public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxPacket> {
     public static final StreamCodec<ByteBuf, SkillVfxPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> packet.write(buffer), SkillVfxPacket::read);
-    public final Identifier dimension;
+    public final ResourceLocation dimension;
     public final long id;
     public final long revision;
     public final SkillVfxState state;
 
-    public SkillVfxPacket(Identifier dimension, long id, long revision, SkillVfxState state) {
+    public SkillVfxPacket(ResourceLocation dimension, long id, long revision, SkillVfxState state) {
         this.dimension = dimension;
         this.id = id;
         this.revision = revision;
@@ -32,7 +33,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
     }
 
     private void write(ByteBuf b) {
-        Identifier.STREAM_CODEC.encode(b, dimension);
+        ResourceLocation.STREAM_CODEC.encode(b, dimension);
         ByteBufCodecs.VAR_LONG.encode(b, id);
         ByteBufCodecs.VAR_LONG.encode(b, revision);
         b.writeByte(switch (state) {
@@ -45,11 +46,11 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
             case SkillVfxState.DistortionRing ignored -> 6;
             case SkillVfxState.DimensionCut ignored -> 7;
         });
-        Vec3.STREAM_CODEC.encode(b, state.position());
+        AcademyStreamCodecs.VEC3.encode(b, state.position());
         switch (state) {
             case SkillVfxState.DimensionCut s -> {
-                Vec3.STREAM_CODEC.encode(b, s.origin());
-                Vec3.STREAM_CODEC.encode(b, s.across());
+                AcademyStreamCodecs.VEC3.encode(b, s.origin());
+                AcademyStreamCodecs.VEC3.encode(b, s.across());
                 ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
             }
             case SkillVfxState.Beam s -> {
@@ -70,19 +71,19 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
                 if (s.reflected()) {
                     b.writeFloat(s.reflectionDistance());
                     b.writeFloat(s.returnLength());
-                    Vec3.STREAM_CODEC.encode(b, s.returnDirection());
+                    AcademyStreamCodecs.VEC3.encode(b, s.returnDirection());
                 }
                 b.writeFloat(s.tickRate());
             }
             case SkillVfxState.Plasma s -> {
                 b.writeBoolean(s.launched());
                 if (s.launched()) {
-                    Vec3.STREAM_CODEC.encode(b, s.target());
+                    AcademyStreamCodecs.VEC3.encode(b, s.target());
                     b.writeFloat(s.speed());
                     ByteBufCodecs.VAR_INT.encode(b, s.launchDelay());
                     b.writeFloat(s.launchScale());
                 } else {
-                    Vec3.STREAM_CODEC.encode(b, s.chargeOrigin());
+                    AcademyStreamCodecs.VEC3.encode(b, s.chargeOrigin());
                     b.writeFloat(s.progress());
                     b.writeFloat(s.chargeRate());
                 }
@@ -90,7 +91,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
             }
             case SkillVfxState.Burst s -> {
                 b.writeBoolean(s.plasmaImpact());
-                if (!s.plasmaImpact()) Vec3.STREAM_CODEC.encode(b, s.direction());
+                if (!s.plasmaImpact()) AcademyStreamCodecs.VEC3.encode(b, s.direction());
                 b.writeFloat(s.radius());
                 b.writeFloat(s.intensity());
                 ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
@@ -119,7 +120,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
     }
 
     private static SkillVfxPacket read(ByteBuf b) {
-        var dimension = Identifier.STREAM_CODEC.decode(b);
+        var dimension = ResourceLocation.STREAM_CODEC.decode(b);
         long id = ByteBufCodecs.VAR_LONG.decode(b), revision = ByteBufCodecs.VAR_LONG.decode(b);
         int type = b.readUnsignedByte();
         var pos = vector(b);
@@ -226,7 +227,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
     }
 
     private static Vec3 vector(ByteBuf b) {
-        var v = Vec3.STREAM_CODEC.decode(b);
+        var v = AcademyStreamCodecs.VEC3.decode(b);
         if (!Double.isFinite(v.lengthSqr())) throw new IllegalArgumentException("Non-finite VFX position");
         return v;
     }

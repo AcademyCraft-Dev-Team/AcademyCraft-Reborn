@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.junit.jupiter.api.Test;
@@ -14,7 +14,7 @@ class ProgramStructureOrientationRuntimeTest {
     void unsupportedImplementationsCannotClaimCompletion() {
         var runtime = new ProgramStructureOrientationRuntime() { };
         var control = new ProgramStructureControl(new StructureRef(UUID.randomUUID(),
-                Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1),
+                ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 1),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         assertEquals(ProgramStructureOperationResult.Status.UNAVAILABLE,
                 runtime.rotateOrientation(control, null).result().status());

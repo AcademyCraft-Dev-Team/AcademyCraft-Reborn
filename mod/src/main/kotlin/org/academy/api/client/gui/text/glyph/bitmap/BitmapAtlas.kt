@@ -1,6 +1,6 @@
 package org.academy.api.client.gui.text.glyph.bitmap
 
-import com.mojang.renderpearl.api.GpuFormat
+import org.academy.api.client.render.gpu.GpuFormat
 import org.academy.api.client.gui.text.atlas.AtlasPage
 import org.academy.api.client.gui.text.atlas.AtlasRect
 import org.academy.api.client.gui.text.atlas.AtlasSpec

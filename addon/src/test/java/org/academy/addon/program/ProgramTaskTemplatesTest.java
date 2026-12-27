@@ -1,6 +1,6 @@
 package org.academy.addon.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.addon.program.AddonProgramFixture;
 import org.academy.addon.registry.AddonSkillNames;
@@ -36,7 +36,7 @@ class ProgramTaskTemplatesTest {
     @Test
     void everyTaskIsAnEditableStandardGraphForItsActualCategory() {
         assertEquals(21, ProgramEditors.Kind.values().length);
-        var categories = new HashSet<Identifier>();
+        var categories = new HashSet<ResourceLocation>();
         for (var kind : ProgramEditors.Kind.values()) {
             var definition = definition(kind);
             var capabilities = PROGRAM_EDITORS.requiredCapabilities(definition, kind);
@@ -71,7 +71,7 @@ class ProgramTaskTemplatesTest {
             categories.add(kind.category());
         }
         assertEquals(Set.of("accelerator", "electromaster", "aeromanip", "teleport", "meltdowner",
-                "darkmatter", "mentalout"), categories.stream().map(Identifier::getPath).collect(Collectors.toSet()));
+                "darkmatter", "mentalout"), categories.stream().map(ResourceLocation::getPath).collect(Collectors.toSet()));
     }
 
     @Test
@@ -168,7 +168,7 @@ class ProgramTaskTemplatesTest {
         return PROGRAM_EDITORS.create(empty(definition), definition, PROGRAM_EDITORS.requiredCapabilities(definition, kind), kind);
     }
 
-    private static ProgramGraph.Node node(AbilityProgram program, Identifier type) {
+    private static ProgramGraph.Node node(AbilityProgram program, ResourceLocation type) {
         return program.graph().nodes().stream().filter(node -> node.type().equals(type)).findFirst().orElseThrow();
     }
 

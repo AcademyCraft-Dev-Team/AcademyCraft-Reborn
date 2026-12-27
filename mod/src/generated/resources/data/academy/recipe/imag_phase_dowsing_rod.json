@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "minecraft:compass",
-    "I": "minecraft:iron_ingot",
-    "L": "minecraft:lightning_rod",
-    "Q": "minecraft:comparator"
+    "C": {
+      "item": "minecraft:compass"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "minecraft:lightning_rod"
+    },
+    "Q": {
+      "item": "minecraft:comparator"
+    }
   },
   "pattern": [
     " Q ",

@@ -3,7 +3,7 @@ package org.academy.api.server.ability.spatial;
 import org.academy.AcademySpatialServices;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -58,7 +58,7 @@ public final class BlockSpatialTransfers {
                                      BlockPos to, Rotation rotation, TransferBlockData payload);
     }
 
-    public static void registerAdapter(Identifier id, Adapter adapter) {
+    public static void registerAdapter(ResourceLocation id, Adapter adapter) {
         AcademySpatialServices.registerAdapter(id, adapter);
     }
 

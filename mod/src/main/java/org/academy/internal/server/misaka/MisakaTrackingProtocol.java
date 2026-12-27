@@ -33,7 +33,7 @@ public final class MisakaTrackingProtocol {
                 .findFirst().map(frame -> frame.getDeclaringClass() == MisakaLifecycleGuard.class
                         && frame.getMethodName().equals("serverStopped")).orElse(false));
         if (!owner) return;
-        SESSIONS.entrySet().removeIf(entry -> entry.getKey().player.level().getServer() == server);
+        SESSIONS.entrySet().removeIf(entry -> entry.getKey().player.serverLevel().getServer() == server);
     }
 
     public static Packet<?> start(ServerEntity sender, Entity entity, ServerPlayer player, Packet<?> vanilla) {
@@ -44,7 +44,7 @@ public final class MisakaTrackingProtocol {
         Session session = SESSIONS.computeIfAbsent(player.connection, ignored -> new Session());
         long generation = ++session.generation;
         session.leases.put(entity.getId(), new Lease(entity, generation));
-        return bundle(new MisakaTrackingPacket(true, session.id, entity.level().dimension().identifier(),
+        return bundle(new MisakaTrackingPacket(true, session.id, entity.level().dimension().location(),
                 entity.getUUID(), entity.getId(), generation, ++session.sequence), vanilla);
     }
 
@@ -57,12 +57,12 @@ public final class MisakaTrackingProtocol {
         Lease lease = session == null ? null : session.leases.get(entity.getId());
         if (lease == null || lease.entity != entity) return vanilla;
         session.leases.remove(entity.getId());
-        return bundle(new MisakaTrackingPacket(false, session.id, entity.level().dimension().identifier(),
+        return bundle(new MisakaTrackingPacket(false, session.id, entity.level().dimension().location(),
                 entity.getUUID(), entity.getId(), lease.generation, ++session.sequence), vanilla);
     }
 
     private static boolean nativePairing(ServerPlayer player, String method) {
-        if (!player.level().getServer().isSameThread()) return false;
+        if (!player.serverLevel().getServer().isSameThread()) return false;
         return WALKER.walk(frames -> frames.filter(frame -> frame.getDeclaringClass() != MisakaTrackingProtocol.class)
                 .findFirst().map(frame -> {
                     if (frame.getDeclaringClass() != ServerEntity.class || !frame.getMethodName().endsWith(method)) return false;

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -8,7 +9,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -109,8 +110,8 @@ public final class PlatinumWing extends Skill {
         Client.CONFIG.register(this);
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_U, InputConstants.RELEASE, InputConstants.MOD_ALT)
-        ), _ -> Client.toggle());
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_U, InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
+        ), unused -> Client.toggle());
         ToggleStatusHud.Companion.registerStateProvider(Skills.PLATINUM_WING.get(), () -> {
             var player = Minecraft.getInstance().player;
             return player != null && player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get());
@@ -144,7 +145,7 @@ public final class PlatinumWing extends Skill {
         public static final class PlatinumExecutionVfxClient {
             private static final Logger LOGGER = AcademyCraft.getLogger();
             public static final int DURATION_TICKS = 40;
-            private static final Identifier EXECUTION_ASSET = AcademyCraft.academy("vfxgraph/platinum_execution");
+            private static final ResourceLocation EXECUTION_ASSET = AcademyCraft.academy("vfxgraph/platinum_execution");
             private static final Map<UUID, ExecutionEffect> ACTIVE = new LinkedHashMap<>();
             private static final RandomSource RANDOM = RandomSource.create();
 
@@ -257,7 +258,7 @@ public final class PlatinumWing extends Skill {
                     var minecraft = Minecraft.getInstance();
                     var level = minecraft.level;
                     if (level == null) return 1f;
-                    var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                    var partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
                     return Mth.clamp(
                             (float) ((level.getGameTime() + partialTick - startTick) / durationTicks),
                             0f,
@@ -387,7 +388,7 @@ public final class PlatinumWing extends Skill {
                     || CtaFriendlyFireWhitelist.shouldProtect(player, living)) {
                 return;
             }
-            var level = player.level();
+            var level = player.serverLevel();
             var skill = Skills.PLATINUM_WING.get();
             if (skill.hasProficiencyMilestone(player, 3)
                     && AeromanipTargeting.isBoss(target)) {
@@ -427,7 +428,7 @@ public final class PlatinumWing extends Skill {
                     target.getBbHeight(),
                     Client.PlatinumExecutionVfxClient.DURATION_TICKS
             );
-            for (var other : player.level().players()) {
+            for (var other : player.serverLevel().players()) {
                 if (other.distanceToSqr(player) <= 256.0 * 256.0) {
                     MisakaNetworkServer.send(other, packet);
                 }
@@ -440,7 +441,7 @@ public final class PlatinumWing extends Skill {
             var end = start.add(player.getLookAngle().scale(reach));
             var search = player.getBoundingBox().expandTowards(player.getLookAngle().scale(reach)).inflate(1.0);
             var hit = ProjectileUtil.getEntityHitResult(
-                    player.level(), player, start, end, search,
+                    player.serverLevel(), player, start, end, search,
                     entity -> entity != player && entity.isAlive() && entity.isPickable(),
                     0.3f
             );
@@ -491,7 +492,7 @@ public final class PlatinumWing extends Skill {
                 if (!tombstone.controllerBacked
                         && level.getGameTime() - tombstone.gameTime > SIGNATURE_SUPPRESSION_TICKS) continue;
                 if (!tombstone.typeId.equals(typeId)) continue;
-                if (!tombstone.dimension.equals(level.dimension().identifier())) continue;
+                if (!tombstone.dimension.equals(level.dimension().location())) continue;
                 if (tombstone.controllerBacked && !tombstone.matchesControllerRespawn(entity)) continue;
                 if (tombstone.position.distanceToSqr(entity.position()) > 4.0) continue;
                 entity.discard();
@@ -500,7 +501,7 @@ public final class PlatinumWing extends Skill {
             }
         }
 
-        private record ExecutionTombstone(UUID entityId, Identifier typeId, Identifier dimension,
+        private record ExecutionTombstone(UUID entityId, ResourceLocation typeId, ResourceLocation dimension,
                                           Vec3 position, long gameTime,
                                           boolean controllerBacked, String className, String displayName,
                                           float width, float height) {

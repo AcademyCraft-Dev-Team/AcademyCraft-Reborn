@@ -1,13 +1,13 @@
 package org.academy.api.client.gui.dsl
 
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuSampler
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.animation.TimeInterpolator
 import org.academy.api.client.gui.widget.*
 import java.util.function.Consumer
 
-fun ImageWidget.texture(id: Identifier?): ImageWidget {
+fun ImageWidget.texture(id: ResourceLocation?): ImageWidget {
     setTexture(id)
     return this
 }

@@ -1,12 +1,12 @@
 package org.academy.desktop.grapheditor.viewport
 
+import org.academy.api.client.render.gpu.Graphics
+import net.minecraft.client.Minecraft
 import com.mojang.blaze3d.pipeline.TextureTarget
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.textures.AddressMode
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.AddressMode
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 import imgui.ImGui
 import imgui.extension.imguizmo.ImGuizmo
 import imgui.extension.imguizmo.flag.Mode
@@ -63,7 +63,7 @@ class ViewportPanel(
     /** 渲染预览的离屏目标（GraphEditorApp.renderBackground 调用）。带深度缓冲（useDepth=true）供粒子深度测试。 */
     fun renderTarget(): TextureTarget {
         if (target == null) {
-            target = TextureTarget("Graph Viewport", 1280, 720, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
+            target = Graphics.target("Graph Viewport", 1280, 720, true)
         }
         return target!!
     }
@@ -101,16 +101,16 @@ class ViewportPanel(
         val w = (winW * resolutionScale).toInt().coerceAtLeast(64)
         val h = (winH * resolutionScale).toInt().coerceAtLeast(64)
         if (t.width != w || t.height != h) {
-            t.resize(w, h)
+            t.resize(w, h, Minecraft.ON_OSX)
         }
     }
 
     private fun ensureTexture(): Long {
         val backend = environment.imguiBackend ?: return 0L
         val t = target ?: return 0L
-        val view = t.getColorTextureView() ?: return 0L
+        val view = Graphics.colorView(t)
         if (sampler == null) {
-            sampler = RenderSystem.getDevice().createSampler(
+            sampler = Graphics.getDevice().createSampler(
                 AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
                 FilterMode.LINEAR, FilterMode.LINEAR, 1, OptionalDouble.empty()
             )

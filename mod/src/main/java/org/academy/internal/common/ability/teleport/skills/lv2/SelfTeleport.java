@@ -107,14 +107,14 @@ public final class SelfTeleport extends Skill {
         public static void handleTeleport(SelfTeleportPacket packet) {
             var serverPlayer = packet.getPacketListener().getPlayer();
             var skill = Skills.SELF_TELEPORT.get();
-            var now = serverPlayer.level().getGameTime();
+            var now = serverPlayer.serverLevel().getGameTime();
             var anchor = skill.hasProficiencyMilestone(serverPlayer, 3)
                     ? RETURN_ANCHORS.get(serverPlayer.getUUID()) : null;
             var returning = serverPlayer.isShiftKeyDown() && anchor != null && anchor.expiresAt >= now;
             Vec3 destination;
             if (returning) {
                 destination = TeleportSafety.findSafe(
-                        serverPlayer, serverPlayer.level(), anchor.position);
+                        serverPlayer, serverPlayer.serverLevel(), anchor.position);
             } else {
                 var distance = packet.getDistance();
                 double maxDistance = CoordinatedEmpowermentQuery.isCoordinated(serverPlayer)
@@ -130,14 +130,14 @@ public final class SelfTeleport extends Skill {
             var origin = serverPlayer.position();
 
             skill.executeActive(serverPlayer, ctx -> returning ? 5.0f : 10.0f, (ctx, actualCost) -> {
-                SpatialSynergy.Server.teleportNearbyTeam(serverPlayer, serverPlayer.level(), destination);
+                SpatialSynergy.Server.teleportNearbyTeam(serverPlayer, serverPlayer.serverLevel(), destination);
                 if (TeleportSync.teleportInstantly(serverPlayer, destination)) {
                     AbilityCastPresentation.triggerPose(serverPlayer, SkillCastPoseId.TELEPORT_SNAP_BLINK, 8);
                 }
                 serverPlayer.resetFallDistance();
                 serverPlayer.setDeltaMovement(0, 0.25, 0);
                 serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer));
-                serverPlayer.level().playSound(null, serverPlayer.blockPosition(), SoundEvents.SELF_TELEPORT.get(),
+                serverPlayer.serverLevel().playSound(null, serverPlayer.blockPosition(), SoundEvents.SELF_TELEPORT.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 if (returning) {
                     RETURN_ANCHORS.remove(serverPlayer.getUUID());

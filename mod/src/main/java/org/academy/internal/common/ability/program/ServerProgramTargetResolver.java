@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -38,7 +38,7 @@ public final class ServerProgramTargetResolver implements Targets {
 
     public ServerProgramTargetResolver(
             ServerPlayer player,
-            Identifier category,
+            ResourceLocation category,
             int maximumResults
     ) {
         this(player, ProgramReach.query(player, category)::resolve, maximumResults);
@@ -91,7 +91,7 @@ public final class ServerProgramTargetResolver implements Targets {
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
-        return Optional.of(new ProgramWorldPosition(entity.level().dimension().identifier(), entity.getX(), entity.getY(), entity.getZ()));
+        return Optional.of(new ProgramWorldPosition(entity.level().dimension().location(), entity.getX(), entity.getY(), entity.getZ()));
     }
 
     @Override
@@ -128,7 +128,7 @@ public final class ServerProgramTargetResolver implements Targets {
             return Optional.empty();
         }
         var end = start.add(unitDirection.scale(clamped));
-        var clip = WorldBlockTargets.clip(level, player.level() == level ? player : null, start, end, ClipContext.Block.OUTLINE);
+        var clip = WorldBlockTargets.clip(level, player.serverLevel() == level ? player : null, start, end, ClipContext.Block.OUTLINE);
         if (clip.source() != WorldBlockTargets.Source.STRUCTURE) return Optional.empty();
         var hitPoint = clip.position();
         var hitDistance = start.distanceTo(hitPoint);
@@ -146,7 +146,7 @@ public final class ServerProgramTargetResolver implements Targets {
     public Optional<StructureDynamics.State> structureMotion(ProgramStructureReference reference) {
         Objects.requireNonNull(reference, "reference");
         if (!player.isAlive() || player.isRemoved()
-                || !reference.reference().dimension().equals(level().dimension().identifier())) return Optional.empty();
+                || !reference.reference().dimension().equals(level().dimension().location())) return Optional.empty();
         var handle = StructureSpaces.resolve(level().getServer(), reference.reference()).orElse(null);
         if (!reference.matches(handle) || handle.lifecycle() != StructureLifecycle.ACTIVE) return Optional.empty();
 
@@ -157,7 +157,7 @@ public final class ServerProgramTargetResolver implements Targets {
 
     @Override
     public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
-        return structuresAround(center, radius, _ -> true);
+        return structuresAround(center, radius, unused -> true);
     }
 
     @Override
@@ -340,7 +340,7 @@ public final class ServerProgramTargetResolver implements Targets {
             return Optional.empty();
         }
         return Optional.of(new ProgramBlockPosition(
-                level().dimension().identifier(), block.getX(), block.getY(), block.getZ()));
+                level().dimension().location(), block.getX(), block.getY(), block.getZ()));
     }
 
     @Override
@@ -454,7 +454,7 @@ public final class ServerProgramTargetResolver implements Targets {
 
     public Vec3 requireSameDimensionPosition(ProgramWorldPosition position) {
         Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().identifier())) {
+        if (!position.dimension().equals(level().dimension().location())) {
             throw new IllegalArgumentException("Position is in another dimension");
         }
         var value = new Vec3(position.x(), position.y(), position.z());
@@ -510,7 +510,7 @@ public final class ServerProgramTargetResolver implements Targets {
     }
 
     public ServerLevel level() {
-        return player.level();
+        return player.serverLevel();
     }
 
     public static boolean isWithinRadius(Vec3 center, Vec3 position, double radius) {
@@ -533,7 +533,7 @@ public final class ServerProgramTargetResolver implements Targets {
 
     private ProgramWorldPosition worldPosition(Vec3 position) {
         return new ProgramWorldPosition(
-                level().dimension().identifier(), position.x, position.y, position.z);
+                level().dimension().location(), position.x, position.y, position.z);
     }
 
     private static double requireRange(double range, ProgramReach.Area area) {

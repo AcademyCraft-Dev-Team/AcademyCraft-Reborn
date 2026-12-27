@@ -10,9 +10,9 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class ProgramCategoryHooks {
-    private static volatile Function<ServerPlayer, @Nullable UUID> attention = _ -> null;
-    private static volatile Predicate<Entity> generatedEntity = _ -> false;
-    private static volatile Predicate<Block> generatedBlock = _ -> false;
+    private static volatile Function<ServerPlayer, @Nullable UUID> attention = unused -> null;
+    private static volatile Predicate<Entity> generatedEntity = unused -> false;
+    private static volatile Predicate<Block> generatedBlock = unused -> false;
 
     private ProgramCategoryHooks() {}
 

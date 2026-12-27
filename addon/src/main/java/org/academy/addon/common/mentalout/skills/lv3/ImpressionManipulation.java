@@ -1,5 +1,7 @@
 package org.academy.addon.common.mentalout.skills.lv3;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
@@ -66,9 +68,9 @@ public final class ImpressionManipulation extends Skill {
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_H,
                         InputConstants.PRESS,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.use());
+        ), unused -> Client.use());
     }
 
     @Override
@@ -170,13 +172,13 @@ public final class ImpressionManipulation extends Skill {
         }
 
         private static void feedback(ServerPlayer player, String key, Object... arguments) {
-            player.sendOverlayMessage(Component.translatable(key, arguments));
+            player.displayClientMessage(Component.translatable(key, arguments), true);
         }
     }
 
     @PacketTarget(ThreadType.SERVER)
     public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
-        public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
+        public static final StreamCodec<ByteBuf, UsePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 UsePacket::new,
                 UsePacket::getRequestSequence
         );

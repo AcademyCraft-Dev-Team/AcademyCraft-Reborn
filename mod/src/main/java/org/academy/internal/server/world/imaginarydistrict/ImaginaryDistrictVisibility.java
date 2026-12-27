@@ -1,5 +1,6 @@
 package org.academy.internal.server.world.imaginarydistrict;
 
+import org.academy.internal.common.world.ChunkSections;
 import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -34,7 +35,7 @@ public final class ImaginaryDistrictVisibility {
         var sections = chunk.getSections().clone();
         for (var pos : phased) {
             int index = chunk.getSectionIndex(pos.getY());
-            if (sections[index] == chunk.getSection(index)) sections[index] = sections[index].copy();
+            if (sections[index] == chunk.getSection(index)) sections[index] = ChunkSections.copy(sections[index]);
             sections[index].setBlockState(SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getY()),
                     SectionPos.sectionRelative(pos.getZ()), Blocks.AIR.defaultBlockState());
         }
@@ -66,7 +67,7 @@ public final class ImaginaryDistrictVisibility {
                 || packet instanceof ClientboundBlockEntityDataPacket)
                 || ImaginaryDistrictPhase.canPerceive(player)) return packet;
 
-        var level = player.level();
+        var level = player.serverLevel();
         if (packet instanceof ClientboundBlockUpdatePacket update) {
             return ImaginaryDistrictPhase.isTemplateBlock(level, update.getPos())
                     ? new ClientboundBlockUpdatePacket(update.getPos(), Blocks.AIR.defaultBlockState()) : packet;
@@ -87,7 +88,7 @@ public final class ImaginaryDistrictVisibility {
         });
         if (mask.hidden.isEmpty() || mask.section == null || mask.chunk == null) return packet;
 
-        var section = mask.chunk.getSection(mask.chunk.getSectionIndexFromSectionY(mask.section.y())).copy();
+        var section = ChunkSections.copy(mask.chunk.getSection(mask.chunk.getSectionIndexFromSectionY(mask.section.y())));
         var changes = new ShortOpenHashSet();
         update.runUpdates((pos, state) -> {
             short relative = SectionPos.sectionRelativePos(pos);
@@ -100,8 +101,8 @@ public final class ImaginaryDistrictVisibility {
 
     static void reveal(ServerPlayer player) {
         player.getChunkTrackingView().forEach(pos -> {
-            if (player.connection.chunkSender.isPending(pos.pack())) return;
-            var chunk = player.level().getChunkSource().getChunkNow(pos.x(), pos.z());
+            if (player.connection.chunkSender.isPending(pos.toLong())) return;
+            var chunk = player.serverLevel().getChunkSource().getChunkNow(pos.x, pos.z);
             if (chunk == null) return;
             var phased = ImaginaryDistrictPhase.templateBlocks(chunk);
             if (phased.isEmpty()) return;

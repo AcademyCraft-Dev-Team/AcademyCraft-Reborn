@@ -1,10 +1,11 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.attribute.EnvironmentAttributeReader;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.LevelReader;
@@ -76,7 +77,8 @@ final class RestorationPlacementView implements LevelReader {
     @Override public DimensionType dimensionType() { return host.dimensionType(); }
     @Override public RegistryAccess registryAccess() { return host.registryAccess(); }
     @Override public FeatureFlagSet enabledFeatures() { return host.enabledFeatures(); }
-    @Override public EnvironmentAttributeReader environmentAttributes() { return host.environmentAttributes(); }
+    @Override public float getShade(Direction direction, boolean shade) { return host.getShade(direction, shade); }
+    @Override public int getBlockTint(BlockPos pos, ColorResolver resolver) { return host.getBlockTint(pos, resolver); }
     @Override public LevelLightEngine getLightEngine() { return host.getLightEngine(); }
     @Override public WorldBorder getWorldBorder() { return host.getWorldBorder(); }
     @Override public RestorationPlacementView getChunkForCollisions(int x, int z) { loaded(x, z); return this; }

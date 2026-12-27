@@ -1,11 +1,12 @@
 package org.academy.internal.client.render.effect;
 
+import org.academy.api.client.render.gpu.Graphics;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.CameraRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -54,7 +55,7 @@ public final class VfxContexts {
                 deltaTracker.getGameTimeDeltaTicks(),
                 projection,
                 new Matrix4f(cameraState.viewRotationMatrix),
-                RenderSystem.getProjectionMatrixBuffer()
+                Graphics.getProjectionMatrixBuffer()
         );
         tick(ctx);
         for (var sampler : SAMPLERS) sampler.sample(ctx);

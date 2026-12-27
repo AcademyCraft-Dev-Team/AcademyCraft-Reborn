@@ -1,13 +1,13 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.server.entity.VitalSuppressionService;
 
 import java.util.HashMap;
 import java.util.Map;
 
 final class VitalSuppressionState {
-    private final Map<Identifier, Contribution> sources = new HashMap<>();
+    private final Map<ResourceLocation, Contribution> sources = new HashMap<>();
     private long generation;
 
     synchronized void rebaseClock(long delta) {
@@ -16,7 +16,7 @@ final class VitalSuppressionState {
         }
     }
 
-    synchronized long acquire(Identifier source, float health, long now, int durationTicks) {
+    synchronized long acquire(ResourceLocation source, float health, long now, int durationTicks) {
         float bounded = Math.min(health, ceiling(now));
         var existing = sources.get(source);
         if (existing != null && existing.expires > now) bounded = Math.min(bounded, existing.ceiling);
@@ -25,19 +25,19 @@ final class VitalSuppressionState {
         return token;
     }
 
-    synchronized boolean active(Identifier source, long token, long now) {
+    synchronized boolean active(ResourceLocation source, long token, long now) {
         var contribution = sources.get(source);
         return contribution != null && contribution.token == token && contribution.expires > now;
     }
 
-    synchronized boolean refresh(Identifier source, long token, long now, int durationTicks) {
+    synchronized boolean refresh(ResourceLocation source, long token, long now, int durationTicks) {
         if (!active(source, token, now)) return false;
         var contribution = sources.get(source);
         contribution.expires = Math.max(contribution.expires, deadline(now, durationTicks));
         return true;
     }
 
-    synchronized void release(Identifier source, long token) {
+    synchronized void release(ResourceLocation source, long token) {
         var contribution = sources.get(source);
         if (contribution != null && contribution.token == token) sources.remove(source);
     }

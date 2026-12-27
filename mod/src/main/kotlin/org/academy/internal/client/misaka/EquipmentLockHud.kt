@@ -34,7 +34,7 @@ object EquipmentLockHud {
             val client = Minecraft.getInstance()
             val target = MisakaEquipmentClient.lockedTarget()
             val active = target != null && client.player?.isAlive == true &&
-                client.gui.screen() == null && !TerminalHud.isActive
+                client.screen == null && !TerminalHud.isActive
             mark.visibility = if (active) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
             targetLabel.visibility = mark.visibility
             targetLabel.text = if (active) Component.translatable("message.academy.equipment.lock_target", target.displayName).string else ""

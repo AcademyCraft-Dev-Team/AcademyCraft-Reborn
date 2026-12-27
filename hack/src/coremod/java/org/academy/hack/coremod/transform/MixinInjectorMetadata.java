@@ -1,14 +1,11 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.fml.loading.FMLLoader;
-import net.neoforged.neoforgespi.transformation.BytecodeProvider;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,28 +19,13 @@ final class MixinInjectorMetadata {
     private final BytecodeProvider bytecode;
     private final Map<String, ClassNode> sources = new ConcurrentHashMap<>();
 
-    MixinInjectorMetadata() { this(MixinInjectorMetadata::readSource); }
+    MixinInjectorMetadata() { this(BytecodeProvider::readSource); }
     MixinInjectorMetadata(BytecodeProvider bytecode) { this.bytecode = bytecode; }
 
     static Optional<String> mergedSource(MethodNode method) {
         var annotation = annotation(method.visibleAnnotations, MERGED);
         if (annotation == null) annotation = annotation(method.invisibleAnnotations, MERGED);
         return Optional.ofNullable(string(annotation, "mixin"));
-    }
-
-    private static byte[] readSource(String name) throws ClassNotFoundException {
-        try {
-            String path = name.replace('.', '/') + ".class";
-            var files = FMLLoader.getCurrent().getLoadingModList().getModFiles().stream()
-                    .filter(file -> file.getFile().getContents().containsFile(path)).toList();
-            if (files.size() != 1) throw new ClassNotFoundException("Ambiguous or absent Mixin resource: " + name);
-            try (var stream = files.getFirst().getFile().getContents().openFile(path)) {
-                if (stream == null) throw new ClassNotFoundException(name);
-                return stream.readAllBytes();
-            }
-        } catch (IOException | RuntimeException unavailable) {
-            throw new ClassNotFoundException(name, unavailable);
-        }
     }
 
     @Nullable AnnotationNode find(ClassNode target, MethodNode handler) {

@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -28,7 +28,7 @@ public final class OmniCraftingTableRenderer implements BlockEntityRenderer<Omni
     }
 
     @Override
-    public void extractRenderState(OmniCraftingTableBlockEntity blockEntity, OmniCraftingTableRenderState renderState, float partialTick, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+    public void extractRenderState(OmniCraftingTableBlockEntity blockEntity, OmniCraftingTableRenderState renderState, float partialTick, Vec3 cameraPosition, BlockEntityRenderState.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPosition, breakProgress);
         renderState.unfoldingState = blockEntity.unfoldingState;
         renderState.ageInTicks = blockEntity.ticks + partialTick;
@@ -46,7 +46,7 @@ public final class OmniCraftingTableRenderer implements BlockEntityRenderer<Omni
 
             poseStack.translate(0.5, 0, 0.5);
             poseStack.rotateAround(Axis.XP.rotationDegrees(180), 0, 0, 0);
-            poseStack.rotate(Axis.YP.rotationDegrees(yRot));
+            poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
             MODEL.setupAnim(renderState);
             MODEL.render(poseStack, nodeCollector, renderState.lightCoords, OverlayTexture.NO_OVERLAY);
         }

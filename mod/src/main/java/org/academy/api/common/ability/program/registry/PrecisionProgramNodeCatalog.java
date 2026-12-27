@@ -2,7 +2,7 @@ package org.academy.api.common.ability.program.registry;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
@@ -11,13 +11,13 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
-    public static final Identifier CONTROL = AcademyCraft.academy(ProgramBindings.CONTROL);
+    public static final ResourceLocation CONTROL = AcademyCraft.academy(ProgramBindings.CONTROL);
     public static final PrecisionProgramNodeCatalog INSTANCE = new PrecisionProgramNodeCatalog();
 
-    private final Map<Identifier, ProgramNodeType<?>> types;
+    private final Map<ResourceLocation, ProgramNodeType<?>> types;
 
     private PrecisionProgramNodeCatalog() {
-        var mutable = new HashMap<Identifier, ProgramNodeType<?>>();
+        var mutable = new HashMap<ResourceLocation, ProgramNodeType<?>>();
         mutable.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY, new ProgramImmunityFilter(CONTROL));
         mutable.put(PrecisionProgramNodeIds.ON_CAST, new EntryNodeType());
         mutable.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, new EmpowerActionNodeType(
@@ -31,11 +31,11 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
+    public @Nullable ProgramNodeType<?> find(ResourceLocation id) {
         return types.get(id);
     }
 
-    public Map<Identifier, ProgramNodeType<?>> types() {
+    public Map<ResourceLocation, ProgramNodeType<?>> types() {
         return types;
     }
 

@@ -1,11 +1,12 @@
 package org.academy.api.client.gui.environment
 
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.texture.DynamicTexture
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
 import java.io.ByteArrayInputStream
@@ -28,21 +29,21 @@ class MinecraftUiEnvironment : UiEnvironment {
     override fun isOnMainThread(): Boolean = mc.isSameThread
     override fun isOnRenderThread(): Boolean = RenderSystem.isOnRenderThread()
 
-    override fun frameDeltaTicks(): Float = mc.deltaTracker.gameTimeDeltaTicks
+    override fun frameDeltaTicks(): Float = mc.timer.gameTimeDeltaTicks
     override fun openResource(namespace: String, path: String): InputStream? =
-        mc.resourceManager.getResource(Identifier.fromNamespaceAndPath(namespace, path)).map { it.open() }.orElse(null)
+        mc.resourceManager.getResource(ResourceLocation.fromNamespaceAndPath(namespace, path)).map { it.open() }.orElse(null)
 
-    override fun loadTexture(identifier: Identifier): GpuTextureView =
-        mc.textureManager.getTexture(identifier).getTextureView()
+    override fun loadTexture(identifier: ResourceLocation): GpuTextureView =
+        Graphics.textureView(mc.textureManager.getTexture(identifier))
 
-    override fun resolveTexture(identifier: Identifier): ResolvedTexture? {
+    override fun resolveTexture(identifier: ResourceLocation): ResolvedTexture? {
         val texture = mc.textureManager.getTexture(identifier)
-        return ResolvedTexture(texture.getTextureView(), texture.getSampler())
+        return ResolvedTexture(Graphics.textureView(texture), Graphics.sampler(texture))
     }
 
-    override fun createDynamicTextureSource(identifier: Identifier, bytes: ByteArray): TextureSource {
+    override fun createDynamicTextureSource(identifier: ResourceLocation, bytes: ByteArray): TextureSource {
         val image = NativeImage.read(ByteArrayInputStream(bytes))
-        val texture = DynamicTexture({ "academy_${identifier.namespace}_${identifier.path}" }, image)
+        val texture = DynamicTexture(image)
         mc.textureManager.register(identifier, texture)
         return IdentifierTextureSource(identifier, this)
     }
@@ -50,9 +51,5 @@ class MinecraftUiEnvironment : UiEnvironment {
     override fun clipboard(): String = mc.keyboardHandler.clipboard
     override fun setClipboard(text: String) {
         mc.keyboardHandler.clipboard = text
-    }
-
-    override fun textInputFocusChanged(focused: Boolean) {
-        mc.textInputManager().onTextInputFocusChange(this, focused)
     }
 }

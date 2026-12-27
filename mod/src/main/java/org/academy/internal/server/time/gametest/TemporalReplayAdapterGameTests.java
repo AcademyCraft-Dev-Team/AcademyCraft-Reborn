@@ -1,19 +1,13 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 import org.jspecify.annotations.Nullable;
@@ -22,20 +16,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalReplayAdapterGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_replay_adapters");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("temporal_replay_adapters");
 
     private TemporalReplayAdapterGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalReplayAdapterGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("time_replay_adapters"), new Instance(org.academy.api.common.gametest.GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("time_replay_adapters"), new Instance(GameTestData.of(
+                environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -58,7 +53,7 @@ public final class TemporalReplayAdapterGameTests {
     }
 
     private static void verify(GameTestHelper helper) {
-        var target = helper.spawn(EntityTypes.HUSK, 2, 3, 2);
+        var target = helper.spawn(EntityType.HUSK, 2, 3, 2);
         target.setNoGravity(true);
         target.setNoAi(true);
         var service = TemporalApi.get(target);
@@ -75,12 +70,12 @@ public final class TemporalReplayAdapterGameTests {
         };
         helper.runAtTickTime(39, cleanup);
         var id = AcademyCraft.academy("test/rebind");
-        var owner = service.registerReplayAdapter(id, EntityTypes.HUSK, removed);
+        var owner = service.registerReplayAdapter(id, EntityType.HUSK, removed);
         registrations.add(owner);
         verifyOwnership(helper, owner);
-        registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/value"), EntityTypes.HUSK, normal));
-        registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/gap"), EntityTypes.HUSK, gap));
-        registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/conflict"), EntityTypes.HUSK, conflict));
+        registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/value"), EntityType.HUSK, normal));
+        registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/gap"), EntityType.HUSK, gap));
+        registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/conflict"), EntityType.HUSK, conflict));
         try (var motion = service.record(single, 8)) {
             helper.assertTrue(normal.reads == 0, "Motion profile called a world adapter");
         }
@@ -93,7 +88,7 @@ public final class TemporalReplayAdapterGameTests {
                 .thenExecuteAfter(1, () -> normal.value[0] = gap.value[0] = conflict.value[0] = removed.value[0] = 3)
                 .thenExecuteAfter(1, () -> {
                     owner.close();
-                    registrations.add(service.registerReplayAdapter(id, EntityTypes.HUSK, replacement));
+                    registrations.add(service.registerReplayAdapter(id, EntityType.HUSK, replacement));
                     session.pause();
                     conflict.value[0] = 9;
                     session.rewind(16, 4);
@@ -140,20 +135,17 @@ public final class TemporalReplayAdapterGameTests {
             }
         };
         var good = new Channel();
-        try (var a = service.registerReplayAdapter(AcademyCraft.academy("test/error"), EntityTypes.HUSK, broken);
-             var b = service.registerReplayAdapter(AcademyCraft.academy("test/limit"), EntityTypes.HUSK, oversized);
-             var c = service.registerReplayAdapter(AcademyCraft.academy("test/good"), EntityTypes.HUSK, good);
+        try (var a = service.registerReplayAdapter(AcademyCraft.academy("test/error"), EntityType.HUSK, broken);
+             var b = service.registerReplayAdapter(AcademyCraft.academy("test/limit"), EntityType.HUSK, oversized);
+             var c = service.registerReplayAdapter(AcademyCraft.academy("test/good"), EntityType.HUSK, good);
              var session = service.record(single, 4, TemporalTimeline.Profile.WORLD)) {
             helper.assertTrue(good.reads == 1 && session.skippedChanges() == 2
                     && session.mode() == TemporalTimeline.Mode.RECORDING, "Adapter failures escaped their channel");
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal replay adapters"); }
     }
 }

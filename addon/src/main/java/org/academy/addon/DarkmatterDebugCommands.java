@@ -9,7 +9,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.addon.common.darkmatter.Darkmatter;
@@ -57,7 +57,7 @@ final class DarkmatterDebugCommands {
                                                 BoolArgumentType.getBool(ctx, "active"))))))
                 .then(Commands.literal("proficiency")
                         .then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("skill", IdentifierArgument.id())
+                                .then(Commands.argument("skill", ResourceLocationArgument.id())
                                         .suggests(ABILITIES::suggestLearnedSkills)
                                         .then(Commands.argument("value", FloatArgumentType.floatArg(0, 3000))
                                                 .executes(DarkmatterDebugCommands::proficiency)))));
@@ -115,9 +115,9 @@ final class DarkmatterDebugCommands {
 
     private static int proficiency(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var player = EntityArgument.getPlayer(ctx, "target");
-        var id = IdentifierArgument.getId(ctx, "skill");
+        var id = ResourceLocationArgument.getId(ctx, "skill");
         var value = FloatArgumentType.getFloat(ctx, "value");
-        var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.get(id);
         if (skill == null || skill.getCategory() != AddonAbilityCategories.DARKMATTER.get()
                 || !ABILITIES.system(ctx).setPlayerSkillProficiency(player.getUUID(), skill, value)) {
             ctx.getSource().sendFailure(Component.literal("Unable to set darkmatter proficiency for " + id));

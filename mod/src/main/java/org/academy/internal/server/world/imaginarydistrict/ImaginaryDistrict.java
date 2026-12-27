@@ -22,14 +22,14 @@ public final class ImaginaryDistrict {
 
         var target = ImaginaryDistrictFragments.findLoaded(player, SCAN_RANGE);
         if (target == null) {
-            player.sendOverlayMessage(Component.translatable("message.academy.imaginary_district.no_signal"));
+            player.displayClientMessage(Component.translatable("message.academy.imaginary_district.no_signal"), true);
             return;
         }
         Vec3 offset = Vec3.atCenterOf(target).subtract(player.position());
         String strength = offset.lengthSqr() <= 256 ? "strong" : offset.lengthSqr() <= 4096 ? "medium" : "weak";
-        Direction heading = Direction.getApproximateNearest(offset.x, 0, offset.z);
-        player.sendOverlayMessage(Component.translatable("message.academy.imaginary_district.signal_depth",
+        Direction heading = Direction.getNearest(offset.x, 0, offset.z);
+        player.displayClientMessage(Component.translatable("message.academy.imaginary_district.signal_depth",
                 Component.translatable("message.academy.imaginary_district." + strength),
-                Component.translatable("message.academy.imaginary_district." + heading.getSerializedName()), target.getY()));
+                Component.translatable("message.academy.imaginary_district." + heading.getSerializedName()), target.getY()), true);
     }
 }

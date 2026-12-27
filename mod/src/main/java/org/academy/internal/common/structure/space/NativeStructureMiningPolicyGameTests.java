@@ -1,17 +1,15 @@
 package org.academy.internal.common.structure.space;
 
-import com.mojang.serialization.MapCodec;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -19,30 +17,25 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 
 import java.util.List;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class NativeStructureMiningPolicyGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("native_structure_mining_policy_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("native_structure_mining_policy_function");
 
     private NativeStructureMiningPolicyGameTests() {}
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(NativeStructureMiningPolicyGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("native_structure_mining_policy"),
-                new Instance(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+                new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                         40, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -105,10 +98,9 @@ public final class NativeStructureMiningPolicyGameTests {
         helper.succeed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -117,14 +109,5 @@ public final class NativeStructureMiningPolicyGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Native structure iron mining policy regression");
-        }
     }
 }

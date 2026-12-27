@@ -64,7 +64,7 @@ public final class TransferDeviceOwnerPacket
         @SubscribePacket
         public static void handle(TransferDeviceOwnerPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.serverLevel() instanceof ServerLevel level)) {
                 return;
             }
             var result = MisakaDeviceOwnership.transfer(

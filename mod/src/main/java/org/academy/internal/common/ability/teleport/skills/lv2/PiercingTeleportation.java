@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -80,12 +81,12 @@ public final class PiercingTeleportation extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.end());
     }
 
@@ -238,7 +239,7 @@ public final class PiercingTeleportation extends Skill {
                 var previousMovement = player.getDeltaMovement();
                 var direction = player.getLookAngle().normalize();
                 var destination = new Vec3(center.x, center.y - dimensions.height() / 2.0, center.z);
-                SpatialSynergy.Server.teleportNearbyTeam(player, player.level(), destination);
+                SpatialSynergy.Server.teleportNearbyTeam(player, player.serverLevel(), destination);
                 if (TeleportSync.teleportInstantly(player, destination)) {
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 8);
                 }
@@ -254,7 +255,7 @@ public final class PiercingTeleportation extends Skill {
                     player.setDeltaMovement(direction.scale(0.1));
                 }
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                player.level().playSound(null, player.blockPosition(), SoundEvents.PENETRATE_TELEPORT.get(),
+                player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PENETRATE_TELEPORT.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
             });
         }

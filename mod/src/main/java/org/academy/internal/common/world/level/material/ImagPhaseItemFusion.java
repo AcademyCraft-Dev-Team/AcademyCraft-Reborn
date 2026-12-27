@@ -1,7 +1,8 @@
 package org.academy.internal.common.world.level.material;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -72,7 +73,7 @@ public final class ImagPhaseItemFusion {
         }
 
         var data = item.getPersistentData();
-        var progress = data.getInt(PROGRESS_TAG).orElse(0) + 1;
+        var progress = TagValues.getInt(data, PROGRESS_TAG).orElse(0) + 1;
         if (progress < rule.intervalTicks()) {
             data.putInt(PROGRESS_TAG, progress);
             return;
@@ -137,7 +138,7 @@ public final class ImagPhaseItemFusion {
             ItemStack input,
             ItemStack output,
             int intervalTicks,
-            Identifier id
+            ResourceLocation id
     ) {
         public DisplayRecipe {
             input = input.copy();

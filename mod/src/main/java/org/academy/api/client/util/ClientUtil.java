@@ -1,12 +1,9 @@
 package org.academy.api.client.util;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.thread.ReentrantBlockableEventLoop;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.gui.environment.UiEnvironment;
@@ -17,11 +14,11 @@ public final class ClientUtil {
     }
 
     public static boolean hasScreen() {
-        return Minecraft.getInstance().gui.screen() != null;
+        return Minecraft.getInstance().screen != null;
     }
 
     public static boolean hasNoScreen() {
-        return Minecraft.getInstance().gui.screen() == null;
+        return Minecraft.getInstance().screen == null;
     }
 
     public static boolean lacksSkill(Skill skill) {
@@ -36,7 +33,7 @@ public final class ClientUtil {
         return UiEnvironment.get().frameDeltaTicks() / animationDuration;
     }
 
-    private static final Identifier UI_SELECT_SOUND = Identifier.fromNamespaceAndPath("academy", "select");
+    private static final ResourceLocation UI_SELECT_SOUND = ResourceLocation.fromNamespaceAndPath("academy", "select");
 
     public static void playDownSound() {
         var minecraft = Minecraft.getInstance();
@@ -55,25 +52,24 @@ public final class ClientUtil {
     }
 
     public static boolean isControlKey(
-            @InputConstants.Value int key, int scancode, @InputWithModifiers.Modifiers int modifiers
+            int key, int scancode, int modifiers
     ) {
         var options = Minecraft.getInstance().options;
-        var event = new KeyEvent(key, scancode, modifiers);
         var isHotbarKey = false;
         for (var hotbarKey : options.keyHotbarSlots) {
-            if (hotbarKey.matches(event)) {
+            if (hotbarKey.matches(key, scancode)) {
                 isHotbarKey = true;
                 break;
             }
         }
         var isMovementKey
-                = options.keyUp.matches(event)
-                || options.keyDown.matches(event)
-                || options.keyLeft.matches(event)
-                || options.keyRight.matches(event)
-                || options.keyJump.matches(event)
-                || options.keyShift.matches(event)
-                || options.keySprint.matches(event);
+                = options.keyUp.matches(key, scancode)
+                || options.keyDown.matches(key, scancode)
+                || options.keyLeft.matches(key, scancode)
+                || options.keyRight.matches(key, scancode)
+                || options.keyJump.matches(key, scancode)
+                || options.keyShift.matches(key, scancode)
+                || options.keySprint.matches(key, scancode);
         return isHotbarKey || isMovementKey;
     }
 }

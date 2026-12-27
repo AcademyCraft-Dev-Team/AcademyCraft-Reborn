@@ -1,35 +1,30 @@
 package org.academy.internal.server.world.level.storage;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.server.level.Ticket;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Unit;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TicketListRecoveryTest {
     @Test
     void rejectsMissingTicketData() {
-        var map = new Long2ObjectOpenHashMap<List<Ticket>>();
-        var tickets = new ObjectArrayList<Ticket>(3);
-        map.put(4L, tickets);
-        var entry = map.long2ObjectEntrySet().iterator().next();
-        tickets.add(null);
-        assertThrows(IllegalStateException.class, () -> TicketListRecovery.beforeIteration(entry, tickets));
-        assertSame(tickets, entry.getValue());
+        assertThrows(IllegalStateException.class, () -> TicketListRecovery.recoverSize(new Object[3], 4));
     }
 
     @Test
-    void preservesUnrelatedRemovalFailures() {
-        var tickets = new ObjectArrayList<Ticket>();
-        var map = new Long2ObjectOpenHashMap<List<Ticket>>();
-        map.put(4L, tickets);
-        var entry = map.long2ObjectEntrySet().iterator().next();
-        var failure = new ArrayIndexOutOfBoundsException();
-        assertSame(failure, assertThrows(ArrayIndexOutOfBoundsException.class, () ->
-                TicketListRecovery.afterFailedRemoval(entry, tickets.listIterator(), null, failure)));
-        assertSame(tickets, entry.getValue());
+    void recoversOnlyContiguousSortedTickets() {
+        var first = new Ticket<>(TicketType.START, 30, Unit.INSTANCE, false);
+        var second = new Ticket<>(TicketType.START, 31, Unit.INSTANCE, false);
+        var tickets = new Object[]{first, second, null};
+        assertEquals(2, TicketListRecovery.recoverSize(tickets, 4));
+        assertEquals(2, TicketListRecovery.recoverSize(tickets, 1));
+        assertEquals(2, TicketListRecovery.recoverSize(tickets, 2));
+        assertSame(first, tickets[0]);
+        assertSame(second, tickets[1]);
+        assertThrows(IllegalStateException.class, () -> TicketListRecovery.recoverSize(new Object[]{first, null, second}, 4));
+        assertThrows(IllegalStateException.class, () -> TicketListRecovery.recoverSize(new Object[]{first, "other"}, 3));
+        assertThrows(IllegalStateException.class, () -> TicketListRecovery.recoverSize(new Object[]{second, first}, 3));
     }
 }

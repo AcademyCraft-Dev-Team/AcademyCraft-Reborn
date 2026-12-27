@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.academy.api.common.ability.program.ProgramFactorStorage;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramNodePurity;
 import org.academy.api.common.ability.program.ProgramNodeRole;
@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramSpacePolicyTest {
     @Test
     void phaseAddressSurvivesPositionPortsOffsetsAndStorageWithoutPersistingAuthority() {
-        var nether = Identifier.parse("minecraft:the_nether");
+        var nether = ResourceLocation.parse("minecraft:the_nether");
         var origin = new ProgramWorldPosition(nether, 10, 11, 12);
         var phase = new ProgramFactor.Projection(UUID.randomUUID(), origin, Optional.empty());
         var point = (ProgramVector) ProgramValueTypes.bindFactor(new ProgramValue<>(ProgramValueTypes.FACTOR, phase),
@@ -33,7 +33,7 @@ class ProgramSpacePolicyTest {
         assertEquals(shifted, ProgramFactorStorage.decode(ProgramFactorStorage.encode(shifted)));
         assertEquals(new ProgramVector(1, 0, 0), shifted.value().subtract(point));
         assertThrows(IllegalArgumentException.class, () -> point.add(new ProgramVector(1, 0, 0,
-                Identifier.parse("minecraft:overworld"))));
+                ResourceLocation.parse("minecraft:overworld"))));
         assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.encode(phase));
     }
 
@@ -79,7 +79,7 @@ class ProgramSpacePolicyTest {
 
     @Test
     void forgedOrNestedHandlesCannotBecomeStoredCredentials() {
-        var position = new ProgramWorldPosition(Identifier.parse("minecraft:the_nether"), 7, 62, -4);
+        var position = new ProgramWorldPosition(ResourceLocation.parse("minecraft:the_nether"), 7, 62, -4);
         var factor = new ProgramFactor.Projection(UUID.randomUUID(), position, Optional.of(UUID.randomUUID()));
         var handles = new ProgramProjection.Handles();
         assertThrows(ProgramActionFailure.class, () -> handles.require(factor));
@@ -90,8 +90,8 @@ class ProgramSpacePolicyTest {
 
     @Test
     void sharedVariableStrippingDemotesProjectionsToPureCoordinatesAndEntityIds() {
-        var overworld = Identifier.parse("minecraft:overworld");
-        var nether = Identifier.parse("minecraft:the_nether");
+        var overworld = ResourceLocation.parse("minecraft:overworld");
+        var nether = ResourceLocation.parse("minecraft:the_nether");
         var distantBlock = new ProgramWorldPosition(overworld, 128.5, 64.5, -32.5);
         var blockHandle = new ProgramFactor.Projection(UUID.randomUUID(), distantBlock, Optional.empty());
         var entityId = UUID.randomUUID();
@@ -126,7 +126,7 @@ class ProgramSpacePolicyTest {
     @Test
     void cursorIsBoundToItsQueryFrameAndConsumedOnlyOnce() {
         var frame = new ProgramProjectionIndex.Cursors();
-        var filter = new ProgramProjectionIndex.Filter(Identifier.parse("minecraft:the_nether"), null);
+        var filter = new ProgramProjectionIndex.Filter(ResourceLocation.parse("minecraft:the_nether"), null);
         var cursor = new ProgramProjectionIndex.Cursor(filter, UUID.randomUUID());
         var id = frame.save(cursor);
         assertThrows(ProgramActionFailure.class, () -> new ProgramProjectionIndex.Cursors().resume(filter, id));

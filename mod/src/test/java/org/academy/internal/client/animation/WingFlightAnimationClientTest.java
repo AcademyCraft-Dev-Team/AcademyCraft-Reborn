@@ -1,6 +1,6 @@
 package org.academy.internal.client.animation;
 
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import org.academy.api.client.render.state.AvatarRenderState;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

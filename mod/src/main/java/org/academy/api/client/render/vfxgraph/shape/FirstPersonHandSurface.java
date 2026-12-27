@@ -1,6 +1,7 @@
 package org.academy.api.client.render.vfxgraph.shape;
 
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import org.academy.api.client.render.state.QuadData;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -42,8 +43,8 @@ public final class FirstPersonHandSurface {
         if (quads.isEmpty()) return new float[0];
         var out = new ArrayList<Float>(quads.size() * 18);
         for (var quad : quads) {
-            append(out, transform, quad.position0(), quad.position1(), quad.position2());
-            append(out, transform, quad.position0(), quad.position2(), quad.position3());
+            append(out, transform, QuadData.position(quad, 0), QuadData.position(quad, 1), QuadData.position(quad, 2));
+            append(out, transform, QuadData.position(quad, 0), QuadData.position(quad, 2), QuadData.position(quad, 3));
         }
         var triangles = toArray(out);
         var center = centroid(triangles);

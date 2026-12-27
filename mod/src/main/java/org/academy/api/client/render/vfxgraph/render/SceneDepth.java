@@ -1,9 +1,10 @@
 package org.academy.api.client.render.vfxgraph.render;
 
+import org.academy.api.client.render.gpu.Graphics;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuTexture;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,14 +31,14 @@ public final class SceneDepth {
             width = w;
             height = h;
             format = source.getFormat();
-            var device = RenderSystem.getDevice();
+            var device = Graphics.getDevice();
             texture = device.createTexture(
                     () -> "VfxGraph SceneDepth",
                     GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
                     format, width, height, 1, 1);
             view = device.createTextureView(texture);
         }
-        RenderSystem.getDevice().createCommandEncoder()
+        Graphics.getDevice().createCommandEncoder()
                 .copyTextureToTexture(source, texture, 0, 0, 0, 0, 0, width, height);
     }
 

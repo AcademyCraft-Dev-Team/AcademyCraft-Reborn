@@ -125,8 +125,7 @@ public final class SyncedShieldAnalysis {
                 && self.getOpcode() == Opcodes.ALOAD && self.var == 0)) return false;
         var key = resolve(call);
         return key != null && terminalMethods.contains(key)
-                || key == null && (call.name.equals("discard") && call.desc.equals("()V")
-                || call.name.equals("kill") && call.desc.equals("(Lnet/minecraft/server/level/ServerLevel;)V"));
+                || key == null && (call.name.equals("discard") || call.name.equals("kill")) && call.desc.equals("()V");
     }
 
     private static boolean onSelf(MethodInsnNode call) {

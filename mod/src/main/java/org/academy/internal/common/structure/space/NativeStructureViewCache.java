@@ -53,7 +53,7 @@ public final class NativeStructureViewCache {
             for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
                 var section = sections[sectionIndex];
                 if (section.hasOnlyAir()) continue;
-                int baseY = level.getMinY() + sectionIndex * 16;
+                int baseY = level.getMinBuildHeight() + sectionIndex * 16;
                 for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
                     var state = section.getBlockState(x, y, z);
                     if (state.isAir()) continue;

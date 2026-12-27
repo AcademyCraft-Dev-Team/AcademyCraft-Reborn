@@ -1,10 +1,10 @@
 package org.academy.api.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 
 public interface CombatHealthAdapter {
-    Identifier id();
+    ResourceLocation id();
     boolean supports(LivingEntity subject);
 
     float current(LivingEntity subject);

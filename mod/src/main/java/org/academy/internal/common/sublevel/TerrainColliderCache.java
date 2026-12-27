@@ -87,7 +87,7 @@ public final class TerrainColliderCache implements AutoCloseable {
 
     public Diagnostics update(Collection<AABB> activeBounds) {
         Objects.requireNonNull(activeBounds, "activeBounds");
-        var plan = coveragePlanner.plan(activeBounds, host.getMinY(), host.getMaxY());
+        var plan = coveragePlanner.plan(activeBounds, host.getMinBuildHeight(), (host.getMaxBuildHeight() - 1));
 
         if (plan == appliedPlan && !needsUpdate()) return diagnostics();
         updates = Math.incrementExact(updates);
@@ -228,17 +228,17 @@ public final class TerrainColliderCache implements AutoCloseable {
 
     private CoveragePlan requiredPlan(AABB bounds) {
         if (bounds == null || !finite(bounds)) return new CoveragePlan(List.of(), List.of(), false);
-        if (bounds.maxY <= host.getMinY() || bounds.minY >= host.getMaxY()) {
+        if (bounds.maxY <= host.getMinBuildHeight() || bounds.minY >= (host.getMaxBuildHeight() - 1)) {
             return new CoveragePlan(List.of(), List.of(), true);
         }
         var padded = bounds.inflate(0.1);
         var range = new SectionRange(floorSection(padded.minX), floorSection(padded.maxX),
-                Math.max(floorSection(host.getMinY()), floorSection(padded.minY)),
-                Math.min(floorSection(host.getMaxY() - 1.0), floorSection(padded.maxY)),
+                Math.max(floorSection(host.getMinBuildHeight()), floorSection(padded.minY)),
+                Math.min(floorSection((host.getMaxBuildHeight() - 1) - 1.0), floorSection(padded.maxY)),
                 floorSection(padded.minZ), floorSection(padded.maxZ));
         var cached = requiredPlans.get(range);
         if (cached != null) return cached;
-        var result = planRequiredCoverage(List.of(bounds), host.getMinY(), host.getMaxY());
+        var result = planRequiredCoverage(List.of(bounds), host.getMinBuildHeight(), (host.getMaxBuildHeight() - 1));
         requiredPlans.put(range, result);
         while (requiredPlans.size() > SubLevelPhysicsUniverse.MAX_ACTIVE * 2) {
             requiredPlans.remove(requiredPlans.keySet().iterator().next());
@@ -442,9 +442,9 @@ public final class TerrainColliderCache implements AutoCloseable {
 
         for (var position : wanted) {
             if (syncChunkLoads >= MAX_SYNC_CHUNK_LOADS_PER_TICK) break;
-            if (host.getChunkSource().getChunkNow(position.x(), position.z()) != null) continue;
+            if (host.getChunkSource().getChunkNow(position.x, position.z) != null) continue;
             syncChunkLoads++;
-            host.getChunk(position.x(), position.z());
+            host.getChunk(position.x, position.z);
         }
     }
 

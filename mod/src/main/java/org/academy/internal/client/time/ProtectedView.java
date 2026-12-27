@@ -2,25 +2,16 @@ package org.academy.internal.client.time;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.vehicle.minecart.Minecart;
-import net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.client.render.state.LivingEntityRenderState;
 
 public final class ProtectedView {
     private ProtectedView() {}
 
     public static Vec3 eye(Entity entity, float phase, float height) {
-        if (entity.getVehicle() instanceof Minecart cart && cart.getBehavior() instanceof NewMinecartBehavior behavior
-                && behavior.cartHasPosRotLerp()) {
-            var offset = cart.getPassengerRidingPosition(entity).subtract(cart.position())
-                    .subtract(entity.getVehicleAttachmentPoint(cart)).add(0, height, 0);
-            return behavior.getCartLerpPosition(phase).add(offset);
-        }
         return new Vec3(Mth.lerp(phase, entity.xo, entity.getX()),
                 Mth.lerp(phase, entity.yo, entity.getY()) + height,
                 Mth.lerp(phase, entity.zo, entity.getZ()));
@@ -32,13 +23,13 @@ public final class ProtectedView {
     }
 
     private static float distanceFor(LivingEntity entity) {
-        return (float) entity.getAttributeValue(Attributes.CAMERA_DISTANCE) * entity.getScale();
+        return 4.0F * entity.getScale();
     }
 
     public static float playerFrame(LocalPlayer player) {
         var mc = Minecraft.getInstance();
         return player.level().tickRateManager().isEntityFrozen(player)
-                ? 1.0F : mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+                ? 1.0F : mc.getTimer().getGameTimeDeltaPartialTick(true);
     }
 
     public static void restore(LocalPlayer player, LivingEntityRenderState state, float phase) {
@@ -53,7 +44,7 @@ public final class ProtectedView {
         float sign = state.isUpsideDown ? -1.0F : 1.0F;
         state.bodyRot = body;
         state.yRot = sign * Mth.wrapDegrees(head - body);
-        state.xRot = sign * player.getXRot(phase);
+        state.xRot = sign * Mth.lerp(phase, player.xRotO, player.getXRot());
     }
 
     static float ridingYaw(float head, float mount) {

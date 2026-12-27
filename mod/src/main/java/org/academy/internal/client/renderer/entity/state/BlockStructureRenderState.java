@@ -1,10 +1,11 @@
 package org.academy.internal.client.renderer.entity.state;
 
+import net.minecraft.world.level.EmptyBlockGetter;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import org.academy.api.client.render.state.MovingBlockRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
@@ -63,8 +64,7 @@ public final class BlockStructureRenderState extends EntityRenderState {
             );
             movingState.blockState = block.state();
             movingState.randomSeedPos = block.relativePosition();
-            movingState.cardinalLighting = level.cardinalLighting();
-            movingState.lightEngine = level.getLightEngine();
+            movingState.useLevel(level);
             blocks.add(new BlockRenderData(block.relativePosition(), movingState));
         }
     }
@@ -74,7 +74,7 @@ public final class BlockStructureRenderState extends EntityRenderState {
             var adjacent = position.relative(direction);
             var neighbor = localStates.get(adjacent.asLong());
             if (neighbor == null
-                    || neighbor.getFaceOcclusionShape(direction.getOpposite()) != Shapes.block()) {
+                    || neighbor.getFaceOcclusionShape(EmptyBlockGetter.INSTANCE, adjacent, direction.getOpposite()) != Shapes.block()) {
                 return false;
             }
         }
@@ -106,7 +106,7 @@ public final class BlockStructureRenderState extends EntityRenderState {
         private void updateSamplePosition(ClientLevel level, BlockPos origin) {
             sampleOrigin = origin;
             blockPos = origin.offset(relativePosition);
-            biome = level.getBiome(blockPos);
+            useLevel(level);
         }
 
         @Override

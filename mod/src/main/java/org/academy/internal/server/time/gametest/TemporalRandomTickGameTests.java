@@ -1,36 +1,26 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
-import org.academy.api.common.gametest.GameTestData;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -38,33 +28,24 @@ import java.util.Locale;
 /**
  * End-to-end validation for spatial random-tick pause and resume.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalRandomTickGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE =
-            AcademyCraft.academy("temporal_random_tick_function");
     private static final int RANDOM_TICK_ATTEMPTS = 4096;
 
     private TemporalRandomTickGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> TemporalRandomTickTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalRandomTickGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/random_tick_sphere_pause"),
-                new TestEnvironmentDefinition.AllOf(List.of())
-        );
+                AcademyCraft.academy("time/random_tick_sphere_pause"));
         var data = GameTestData.of(
                 environment,
-                Identifier.withDefaultNamespace("empty"),
+                ResourceLocation.withDefaultNamespace("empty"),
                 20,
                 0,
                 true,
@@ -103,7 +84,7 @@ public final class TemporalRandomTickGameTests {
                     String.format(
                             Locale.ROOT,
                             "academy debug tick field add sphere %s %.3f %.3f %.3f 4 0 random_tick",
-                            level.dimension().identifier(),
+                            level.dimension().location(),
                             center.x,
                             center.y,
                             center.z
@@ -219,9 +200,9 @@ public final class TemporalRandomTickGameTests {
             ServerLevel level,
             Vec3 commandPosition
     ) {
-        var first = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 7);
-        var second = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 7);
-        var outsider = helper.spawn(EntityTypes.ZOMBIE, 5, 2, 7);
+        var first = helper.spawn(EntityType.ZOMBIE, 1, 2, 7);
+        var second = helper.spawn(EntityType.ZOMBIE, 3, 2, 7);
+        var outsider = helper.spawn(EntityType.ZOMBIE, 5, 2, 7);
         first.addTag("academy_tick_debug_selected");
         second.addTag("academy_tick_debug_selected");
         try {
@@ -307,7 +288,7 @@ public final class TemporalRandomTickGameTests {
                     level.getServer().createCommandSourceStack()
                             .withLevel(level)
                             .withPosition(position)
-                            .withPermission(PermissionSet.ALL_PERMISSIONS)
+                            .withPermission(4)
             );
         } catch (Exception exception) {
             throw new AssertionError(
@@ -367,14 +348,10 @@ public final class TemporalRandomTickGameTests {
     }
 
     private static final class TemporalRandomTickTestInstance
-            extends GameTestInstance {
-        private static final MapCodec<TemporalRandomTickTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        TestData.CODEC.forGetter(TemporalRandomTickTestInstance::info)
-                ).apply(instance, TemporalRandomTickTestInstance::new));
+            extends GameTestData.Instance {
 
         private TemporalRandomTickTestInstance(
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
         }
@@ -384,14 +361,5 @@ public final class TemporalRandomTickGameTests {
             runRandomTickPauseTest(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporal random tick sphere pause");
-        }
     }
 }

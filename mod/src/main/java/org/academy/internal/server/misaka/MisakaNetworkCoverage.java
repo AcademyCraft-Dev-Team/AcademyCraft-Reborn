@@ -2,7 +2,7 @@ package org.academy.internal.server.misaka;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -142,7 +142,7 @@ public final class MisakaNetworkCoverage {
                 ? record.lastKnownDimension
                 : ResourceKey.create(
                         Registries.DIMENSION,
-                        Identifier.withDefaultNamespace("overworld")
+                        ResourceLocation.withDefaultNamespace("overworld")
                 );
         var level = server.getLevel(key);
         return level != null ? level : server.overworld();

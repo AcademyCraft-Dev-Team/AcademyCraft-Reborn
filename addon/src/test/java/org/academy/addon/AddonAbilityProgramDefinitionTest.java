@@ -1,7 +1,7 @@
 package org.academy.addon;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramCatalogs;
@@ -138,7 +138,7 @@ class AddonAbilityProgramDefinitionTest {
                 .map(ProgramCatalogs.Definition::category)
                 .collect(Collectors.toSet()));
 
-        var entryIds = new HashSet<Identifier>();
+        var entryIds = new HashSet<ResourceLocation>();
         for (var category : expected) {
             var definition = PROGRAM_CATALOGS.require(category);
             var entries = definition.categoryNodeTypes().entrySet().stream()

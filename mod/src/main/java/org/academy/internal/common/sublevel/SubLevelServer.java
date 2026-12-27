@@ -101,7 +101,7 @@ public final class SubLevelServer {
                 if (!NativeStructureDimensions.isStorageLevel(host.dimension())) hosts.add(host);
             }
             var manifests = SubLevelManifest.loadHosts(server.getWorldPath(LevelResource.ROOT)
-                    .resolve("data/academy/sublevels"), hosts.stream().map(host -> host.dimension().identifier()).toList());
+                    .resolve("data/academy/sublevels"), hosts.stream().map(host -> host.dimension().location()).toList());
             var reservations = new HashMap<SubLevelId, PlotStorage.Lease>();
             for (var saved : manifests.values()) for (var entry : saved.entries()) {
                 if (entry.state() == SubLevelState.REMOVED) continue;
@@ -111,12 +111,12 @@ public final class SubLevelServer {
             }
             int restored = 0;
             for (var host : hosts) {
-                var owned = HostRuntime.open(host, storage, manifests.get(host.dimension().identifier()));
+                var owned = HostRuntime.open(host, storage, manifests.get(host.dimension().location()));
                 owner.hosts.put(host.dimension(), owned);
                 if (host == server.overworld()) owner.runtime = owned.runtime;
                 restored += owned.runtime.restore(reservations);
                 AcademyCraft.LOGGER.info("SubLevel host ready: host={} stored={} active={}",
-                        host.dimension().identifier(), owned.runtime.size(), owned.runtime.universe().activeCount());
+                        host.dimension().location(), owned.runtime.size(), owned.runtime.universe().activeCount());
             }
             for (var owned : owner.hosts.values()) {
                 SubLevelCaptureJournal.recover(server, owned.runtime);
@@ -125,15 +125,15 @@ public final class SubLevelServer {
             }
             var runtime = owner.runtime;
             var universe = runtime.universe();
-            var manifest = manifests.get(server.overworld().dimension().identifier());
+            var manifest = manifests.get(server.overworld().dimension().location());
             for (var entry : manifest.entries()) {
                 AcademyCraft.LOGGER.debug("SubLevel manifest entry: id={} plot={} state={}",
                         entry.id().value(), entry.plot(), entry.state());
             }
             AcademyCraft.LOGGER.info("SubLevel backend ready: plot={} capacity={} stored={} active={} restored={}",
-                    plot.dimension().identifier(), storage.capacity(), runtime.size(), universe.activeCount(), restored);
+                    plot.dimension().location(), storage.capacity(), runtime.size(), universe.activeCount(), restored);
             if (Boolean.getBoolean("academy.sublevel.terrainProbeOnStart")) {
-                var spawn = server.overworld().getRespawnData().pos();
+                var spawn = server.overworld().getSharedSpawnPos();
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         server.overworld().getChunk((spawn.getX() >> 4) + dx, (spawn.getZ() >> 4) + dz);
@@ -147,7 +147,7 @@ public final class SubLevelServer {
                 }
             }
             if (Boolean.getBoolean("academy.sublevel.captureProbeOnStart")) {
-                var spawn = server.overworld().getRespawnData().pos();
+                var spawn = server.overworld().getSharedSpawnPos();
                 var base = spawn.above(20);
                 var result = captureProbe(server, server.overworld(), base);
                 AcademyCraft.LOGGER.info("SubLevel capture probe: {}", result);
@@ -254,7 +254,7 @@ public final class SubLevelServer {
         try {
             for (var entry : Map.copyOf(SENT_VIEWS).entrySet()) {
                 var player = entry.getKey();
-                if (player.level().getServer() != server) continue;
+                if (player.serverLevel().getServer() != server) continue;
                 try {
                     if (!player.hasDisconnected()) {
                         for (var id : List.copyOf(entry.getValue().keySet())) {
@@ -386,7 +386,7 @@ public final class SubLevelServer {
             var pose = subLevel.pose();
             var bounds = subLevel.worldBounds();
             for (var player : players) {
-                if (player.level() != host) continue;
+                if (player.serverLevel() != host) continue;
                 var known = SENT_VIEWS.get(player);
                 boolean tracked = known != null && known.containsKey(subLevel.id());
                 if (!SubLevelSnapshotVisibility.interested(player.position(), bounds, tracked)) continue;
@@ -442,7 +442,7 @@ public final class SubLevelServer {
         if (recipient == null || receipt == null || recipient.connection == null
                 || !recipient.connection.isAcceptingMessages()) return;
         try {
-            var server = recipient.level().getServer();
+            var server = recipient.serverLevel().getServer();
             ServerPlayer actor = server == null ? null
                     : server.getPlayerList().getPlayer(actorId);
             SubLevelMiningProgressPacket.send(recipient, receipt, actor == null ? 0 : actor.getId());
@@ -527,7 +527,7 @@ public final class SubLevelServer {
 
     private static String persistentProbe(MinecraftServer server, SubLevelRuntime runtime, int requested) {
         var level = server.overworld();
-        var base = server.overworld().getRespawnData().pos().above(30);
+        var base = server.overworld().getSharedSpawnPos().above(30);
         int active = 0;
         int created = 0;
         for (int index = 0; index < requested; index++) {

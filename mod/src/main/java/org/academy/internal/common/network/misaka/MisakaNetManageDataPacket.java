@@ -322,7 +322,7 @@ public final class MisakaNetManageDataPacket
         @SubscribePacket
         public static void handle(MisakaNetManageDataPacket packet) {
             Minecraft.getInstance().execute(() -> {
-                var screen = Minecraft.getInstance().gui.screen();
+                var screen = Minecraft.getInstance().screen;
                 if (screen instanceof MisakaNetworkPanelScreen panel) {
                     panel.applyManageData(packet);
                 }

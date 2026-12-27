@@ -1,30 +1,22 @@
 package org.academy.api.client.render.vfxgraph.render;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.renderpearl.api.textures.*;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.gui.environment.ResolvedTexture;
 import org.academy.api.client.gui.environment.UiEnvironment;
+import org.academy.api.client.render.gpu.*;
 import org.academy.api.client.render.post.PostEffect;
-import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
-import org.academy.api.client.render.vfxgraph.curve.TubeCurve;
-import org.academy.api.client.render.vfxgraph.curve.CurveToMeshBuilder;
+import org.academy.api.client.render.state.ChunkSectionLayer;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryBuffer;
+import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+import org.academy.api.client.render.vfxgraph.curve.CurveToMeshBuilder;
+import org.academy.api.client.render.vfxgraph.curve.TubeCurve;
 import org.academy.api.client.render.vfxgraph.instance.InstanceGeometryBuffer;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer;
@@ -50,16 +42,16 @@ public final class VfxGraphRenderer {
     private static final int NOISE_SIZE = 256;
     private static final int ARC_LIGHTNING_UBO_SIZE = 16;
     private static final int DISTORTION_UBO_SIZE = 16;
-    private static final VertexFormat DISTORTION_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat DISTORTION_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("UV0", GpuFormat.RG32_FLOAT)
             .build();
 
-    private static final VertexFormat TRAIL_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat TRAIL_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
             .build();
-    private static final VertexFormat INSTANCE_FORMAT = VertexFormat.builder(1)
+    private static final VertexFormat INSTANCE_FORMAT = VertexLayout.builder(1)
             .addAttribute("InstancePos", GpuFormat.RGB32_FLOAT)
             .addAttribute("InstanceVel", GpuFormat.RGB32_FLOAT)
             .addAttribute("InstanceSize", GpuFormat.R32_FLOAT)
@@ -68,7 +60,7 @@ public final class VfxGraphRenderer {
             .addAttribute("InstanceSeed", GpuFormat.R32_FLOAT)
             .addAttribute("InstanceAge", GpuFormat.R32_FLOAT)
             .build();
-    private static final VertexFormat MATERIAL_INSTANCE_FORMAT = VertexFormat.builder(1)
+    private static final VertexFormat MATERIAL_INSTANCE_FORMAT = VertexLayout.builder(1)
             .addAttribute("InstancePos", GpuFormat.RGB32_FLOAT)
             .addAttribute("InstanceVel", GpuFormat.RGB32_FLOAT)
             .addAttribute("InstanceSize", GpuFormat.R32_FLOAT)
@@ -80,28 +72,28 @@ public final class VfxGraphRenderer {
             .addAttribute("InstanceClipPlane", GpuFormat.RGBA32_FLOAT)
             .addAttribute("InstancePenetration", GpuFormat.R32_FLOAT)
             .build();
-    private static final VertexFormat POSITION_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat POSITION_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .build();
-    private static final VertexFormat SIMPLE_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat SIMPLE_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
             .build();
-    private static final VertexFormat SCREEN_FLASH_INSTANCE_FORMAT = VertexFormat.builder(1)
+    private static final VertexFormat SCREEN_FLASH_INSTANCE_FORMAT = VertexLayout.builder(1)
             .addAttribute("InstanceColor", GpuFormat.RGBA32_FLOAT)
             .build();
-    private static final VertexFormat TEX_VERTEX_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat TEX_VERTEX_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("UV0", GpuFormat.RG32_FLOAT)
             .build();
-    private static final VertexFormat INSTANCE_MAT_FORMAT = VertexFormat.builder(1)
+    private static final VertexFormat INSTANCE_MAT_FORMAT = VertexLayout.builder(1)
             .addAttribute("InstanceMat", GpuFormat.RGBA32_FLOAT, 4)
             .build();
-    private static final VertexFormat BLOCK_MESH_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat BLOCK_MESH_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("UV0", GpuFormat.RG32_FLOAT)
             .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
-            .addAttribute("UV2", DefaultVertexFormat.UV2_FORMAT)
+            .addAttribute("UV2", GpuFormat.RG16_SINT)
             .build();
     private static final BindGroupLayout BLOCK_BIND_GROUP = BindGroupLayout.builder()
             .withUniform("GraphCamera", UniformType.UNIFORM_BUFFER)
@@ -190,7 +182,7 @@ public final class VfxGraphRenderer {
     private GpuBuffer distortionVertexBuffer;
     private final GpuSampler distortionSampler;
     private final List<ArcBuffers> arcBuffers = new ArrayList<>();
-    private static final VertexFormat ARC_TUBE_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat ARC_TUBE_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("Normal", GpuFormat.RGB32_FLOAT)
             .addAttribute("UV0", GpuFormat.RG32_FLOAT)
@@ -217,7 +209,7 @@ public final class VfxGraphRenderer {
     private @Nullable ByteBuffer instancedParamsStaging;
 
     public VfxGraphRenderer() {
-        var device = RenderSystem.getDevice();
+        var device = Graphics.getDevice();
 
         quadBuffer = device.createBuffer(() -> "VfxGraph Quad", GpuBuffer.USAGE_VERTEX, buildQuad());
         for (int detail = 0; detail < materialGrids.length; detail++) {
@@ -242,7 +234,7 @@ public final class VfxGraphRenderer {
                 GpuFormat.R32_FLOAT, 1, 1, 1, 1);
         farView = device.createTextureView(farTexture);
         var farBytes = BufferUtils.createByteBuffer(4);
-        farBytes.putFloat(0f).flip();
+        farBytes.putFloat(1f).flip();
         device.createCommandEncoder().writeToTexture(farTexture, farBytes, 0, 0, 0, 0, 1, 1);
         depthSampler = device.createSampler(
                 AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.NEAREST, FilterMode.NEAREST, 1, OptionalDouble.empty());
@@ -284,7 +276,7 @@ public final class VfxGraphRenderer {
         var name = "vfx_graph_arc_tube_" + (bloomPass ? "bloom_" : "main_")
                 + spec.vertexShader().getPath() + "_" + spec.fragmentShader().getPath();
         return buildPipeline(name, spec.vertexShader(), spec.fragmentShader(), ARC_BIND_GROUP, ARC_TUBE_FORMAT,
-                null, bloomPass ? BlendFunction.ADDITIVE : BlendFunction.TRANSLUCENT, PrimitiveTopology.TRIANGLES, false);
+                null, bloomPass ? BlendFunction.ADDITIVE : BlendFunction.TRANSLUCENT, VertexFormat.Mode.TRIANGLES, false);
     }
 
     private RenderPipeline pipelineFor(RenderSpec spec, boolean ignoreDepthTest) {
@@ -309,19 +301,21 @@ public final class VfxGraphRenderer {
                 case MATERIAL_SURFACE -> MATERIAL_INSTANCE_FORMAT;
                 default -> INSTANCE_FORMAT;
             };
-            var topology = s.geometry() == RenderSpec.Geometry.ARC || s.geometry() == RenderSpec.Geometry.CURVE_STRIP
-                    ? PrimitiveTopology.TRIANGLES
-                    : s.geometry() == RenderSpec.Geometry.INSTANCED_TEX ? s.topology()
-                    : PrimitiveTopology.QUADS;
+            var topology = switch (s.geometry()) {
+                case LINE -> VertexFormat.Mode.DEBUG_LINES;
+                case ARC, CURVE_STRIP -> VertexFormat.Mode.TRIANGLES;
+                case INSTANCED_TEX -> s.topology();
+                default -> VertexFormat.Mode.QUADS;
+            };
             var locationName = "vfx_graph_" + (ignoreDepthTest ? "nodepth_" : "")
                     + s.geometry().name().toLowerCase(Locale.ROOT)
                     + "_" + s.blend().name().toLowerCase(Locale.ROOT)
                     + "_" + s.vertexShader().getPath() + "_" + s.fragmentShader().getPath()
-                    + (s.geometry() == RenderSpec.Geometry.INSTANCED_TEX && topology == PrimitiveTopology.TRIANGLES
+                    + (s.geometry() == RenderSpec.Geometry.INSTANCED_TEX && topology == VertexFormat.Mode.TRIANGLES
                     ? "_tri" : "");
             var pipeline = buildPipeline(locationName, s.vertexShader(), s.fragmentShader(),
                     bindGroup, vertexFormat, instanceFormat, blendFor(s), topology, ignoreDepthTest);
-            RenderSystem.getCompiledPipeline(pipeline);
+            Graphics.getCompiledPipeline(pipeline);
             return pipeline;
         });
     }
@@ -331,8 +325,8 @@ public final class VfxGraphRenderer {
             surfacePipeline = buildPipeline("vfx_graph_surface",
                     R.shaders.core.vfxgraph_surface, R.shaders.core.vfxgraph_surface,
                     CAMERA_BIND_GROUP, SIMPLE_FORMAT, null,
-                    BlendFunction.TRANSLUCENT, PrimitiveTopology.TRIANGLES, false);
-            RenderSystem.getCompiledPipeline(surfacePipeline);
+                    BlendFunction.TRANSLUCENT, VertexFormat.Mode.TRIANGLES, false);
+            Graphics.getCompiledPipeline(surfacePipeline);
         }
         return surfacePipeline;
     }
@@ -346,12 +340,12 @@ public final class VfxGraphRenderer {
     }
 
     private static RenderPipeline buildPipeline(
-            String name, Identifier vs, Identifier fs,
+            String name, ResourceLocation vs, ResourceLocation fs,
             BindGroupLayout bindGroup, VertexFormat vertexFormat, @Nullable VertexFormat instanceFormat,
-            BlendFunction blend, PrimitiveTopology topology, boolean ignoreDepthTest
+            BlendFunction blend, VertexFormat.Mode topology, boolean ignoreDepthTest
     ) {
         var builder = RenderPipeline.builder()
-                .withLocation(Identifier.fromNamespaceAndPath("academy", "pipeline/" + name))
+                .withLocation(ResourceLocation.fromNamespaceAndPath("academy", "pipeline/" + name))
                 .withVertexShader(vs)
                 .withFragmentShader(fs)
                 .withBindGroupLayout(bindGroup)
@@ -359,7 +353,7 @@ public final class VfxGraphRenderer {
                 .withColorTargetState(new ColorTargetState(blend))
                 .withPrimitiveTopology(topology)
                 .withVertexBinding(0, vertexFormat);
-        if (!ignoreDepthTest) builder.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
+        if (!ignoreDepthTest) builder.withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false));
         if (instanceFormat != null) {
             builder.withVertexBinding(1, instanceFormat);
         }
@@ -388,7 +382,7 @@ public final class VfxGraphRenderer {
 
         var vertices = buildDistortionVertices(buffer, spec, transform, camera);
 
-        var device = RenderSystem.getDevice();
+        var device = Graphics.getDevice();
         writeCamera(device, camera);
         var aspect = Math.abs(camera.projection().m11() / camera.projection().m00());
         try (var stack = MemoryStack.stackPush()) {
@@ -396,7 +390,7 @@ public final class VfxGraphRenderer {
             builder.putVec4(new Vector4f(ring.strength(), ring.width(), ring.edgeBlur(), aspect));
             device.createCommandEncoder().writeToBuffer(distortionUbo.slice(), builder.get());
         }
-        var scene = PostEffect.MAIN_SCENE.getColorTextureView();
+        var scene = Graphics.colorView(PostEffect.MAIN_SCENE);
         if (scene == null) return;
         var vertexCount = uploadDistortionVertices(vertices);
         var pipeline = distortionPipeline(spec);
@@ -404,15 +398,16 @@ public final class VfxGraphRenderer {
         try (var pass = encoder.createRenderPass(
                 () -> "VfxGraph distortion", target,
                 Optional.empty(), null, OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-            RenderSystem.bindDefaultUniforms(pass);
+            pass.setPipeline(Graphics.getCompiledPipeline(pipeline));
+            Graphics.bindDefaultUniforms(pass);
             pass.setUniform("GraphCamera", cameraUbo.slice());
             pass.setUniform("DistortionRing", distortionUbo.slice());
             pass.setUniform("Sampler0", scene, distortionSampler);
             pass.setVertexBuffer(0, distortionVertexBuffer.slice());
-            var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-            pass.setIndexBuffer(sequential.getBuffer(vertexCount), sequential.type());
-            pass.drawIndexed(vertexCount, 1, 0, 0, 0);
+            var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
+            int indexCount = VertexFormat.Mode.QUADS.indexCount(vertexCount);
+            pass.setIndexBuffer(sequential.getBuffer(indexCount), sequential.type());
+            pass.drawIndexed(indexCount, 1, 0, 0, 0);
         }
     }
 
@@ -423,11 +418,11 @@ public final class VfxGraphRenderer {
         var needed = (long) vertexSize * vertices;
         if (needed > distortionVertexBuffer.size()) {
             distortionVertexBuffer.close();
-            distortionVertexBuffer = RenderSystem.getDevice().createBuffer(
+            distortionVertexBuffer = Graphics.getDevice().createBuffer(
                     () -> "VfxGraph Distortion Vertices",
                     GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, needed);
         }
-        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(distortionVertexBuffer.slice(), data);
+        Graphics.getDevice().createCommandEncoder().writeToBuffer(distortionVertexBuffer.slice(), data);
         return vertices;
     }
 
@@ -492,16 +487,16 @@ public final class VfxGraphRenderer {
                     .withUniform("Globals", UniformType.UNIFORM_BUFFER)
                     .build();
             var pipeline = RenderPipeline.builder()
-                    .withLocation(Identifier.fromNamespaceAndPath("academy", "pipeline/vfx_graph_distortion_ring"))
+                    .withLocation(ResourceLocation.fromNamespaceAndPath("academy", "pipeline/vfx_graph_distortion_ring"))
                     .withVertexShader(s.vertexShader())
                     .withFragmentShader(s.fragmentShader())
                     .withBindGroupLayout(bindGroup)
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                     .withVertexBinding(0, DISTORTION_FORMAT)
                     .build();
-            RenderSystem.getCompiledPipeline(pipeline);
+            Graphics.getCompiledPipeline(pipeline);
             return pipeline;
         });
     }
@@ -537,7 +532,7 @@ public final class VfxGraphRenderer {
         var alpha = Math.min(sum, cap);
         if (alpha <= 0.001f) return;
 
-        var device = RenderSystem.getDevice();
+        var device = Graphics.getDevice();
         try (var stack = MemoryStack.stackPush()) {
             var color = stack.malloc(4 * Float.BYTES);
             color.putFloat(r).putFloat(g).putFloat(b).putFloat(alpha).flip();
@@ -552,10 +547,10 @@ public final class VfxGraphRenderer {
                 null,
                 OptionalDouble.empty()
         )) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            pass.setPipeline(Graphics.getCompiledPipeline(pipeline));
             pass.setVertexBuffer(0, quadBuffer.slice());
             pass.setVertexBuffer(1, screenFlashColorBuffer.slice());
-            var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+            var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
             pass.setIndexBuffer(sequential.getBuffer(6), sequential.type());
             pass.drawIndexed(6, 1, 0, 0, 0);
         }
@@ -565,17 +560,17 @@ public final class VfxGraphRenderer {
         return screenFlashPipelines.computeIfAbsent(spec, s -> {
             var additive = s.blend() != RenderSpec.Blend.TRANSLUCENT;
             var pipeline = RenderPipeline.builder()
-                    .withLocation(Identifier.fromNamespaceAndPath("academy", "pipeline/vfx_graph_screen_flash"))
+                    .withLocation(ResourceLocation.fromNamespaceAndPath("academy", "pipeline/vfx_graph_screen_flash"))
                     .withVertexShader(s.vertexShader())
                     .withFragmentShader(s.fragmentShader())
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(
                             additive ? BlendFunction.ADDITIVE : BlendFunction.TRANSLUCENT))
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                     .withVertexBinding(0, POSITION_FORMAT)
                     .withVertexBinding(1, SCREEN_FLASH_INSTANCE_FORMAT)
                     .build();
-            RenderSystem.getCompiledPipeline(pipeline);
+            Graphics.getCompiledPipeline(pipeline);
             return pipeline;
         });
     }
@@ -606,7 +601,7 @@ public final class VfxGraphRenderer {
     public void render(GpuTextureView target, @Nullable GpuTextureView depth, ParticleBuffer buffer,
                        GraphCamera camera, boolean clear, List<RenderSpec> specs, WorldTransform transform, boolean bloomPass,
                        List<SurfaceMesh> surfaces) {
-        var device = RenderSystem.getDevice();
+        var device = Graphics.getDevice();
         var particleSpecs = specs.stream()
                 .filter(s -> s.geometry() != RenderSpec.Geometry.DISTORTION_RING
                         && s.geometry() != RenderSpec.Geometry.SCREEN_FLASH).toList();
@@ -628,14 +623,16 @@ public final class VfxGraphRenderer {
         var encoder = device.createCommandEncoder();
         var preClearedDepth = false;
         var useSceneDepth = !transform.ignoreSceneDepth() && particleSpecs.stream().anyMatch(s -> sceneDepthUsable(s.geometry()));
+        var activeDepth = farView;
         if (useSceneDepth && depth != null) {
             if (clear) {
-                encoder.clearDepthTexture(depth.texture(), 0.0);
+                encoder.clearDepthTexture(depth.texture(), 1.0);
                 preClearedDepth = true;
             }
             sceneDepth.copyFrom(depth);
+            activeDepth = Objects.requireNonNull(sceneDepth.view());
         }
-        var clearDepth = depth != null && clear && !preClearedDepth ? OptionalDouble.of(0.0) : OptionalDouble.empty();
+        var clearDepth = depth != null && clear && !preClearedDepth ? OptionalDouble.of(1.0) : OptionalDouble.empty();
 
         var preparedArcs = prepareArcPass(arcBuffer, camera, transform, bloomPass, particleSpecs);
         var specTextures = resolveSpecTextures(particleSpecs, bloomPass);
@@ -661,12 +658,12 @@ public final class VfxGraphRenderer {
                     case MATERIAL_SURFACE -> {
                         for (int detail = 0; detail < materialGrids.length; detail++) {
                             drawInstanced(renderPass, buffer, camera, materialGrids[detail], transform, spec,
-                                    specTextures.get(spec), detail);
+                                    activeDepth, specTextures.get(spec), detail);
                         }
                     }
-                    case MESH -> drawInstanced(renderPass, buffer, camera, cubeBuffer, transform, spec, null);
-                    case LINE -> drawTrail(renderPass, buffer, camera, spec, PrimitiveTopology.LINES, transform);
-                    case RIBBON -> drawTrail(renderPass, buffer, camera, spec, PrimitiveTopology.QUADS, transform);
+                    case MESH -> drawInstanced(renderPass, buffer, camera, cubeBuffer, transform, spec, activeDepth, null, -1);
+                    case LINE -> drawTrail(renderPass, buffer, camera, spec, VertexFormat.Mode.DEBUG_LINES, transform);
+                    case RIBBON -> drawTrail(renderPass, buffer, camera, spec, VertexFormat.Mode.QUADS, transform);
                     case ARC -> {
                         var arc = preparedArcs.get(index);
                         if (arc != null) drawArcTubes(renderPass, arc);
@@ -683,13 +680,13 @@ public final class VfxGraphRenderer {
                         }
                     }
                     default ->
-                            drawInstanced(renderPass, buffer, camera, quadBuffer, transform, spec, specTextures.get(spec));
+                            drawInstanced(renderPass, buffer, camera, quadBuffer, transform, spec, activeDepth, specTextures.get(spec), -1);
                 }
             }
         }
     }
 
-    private static final VertexFormat STRIP_FORMAT = VertexFormat.builder(0)
+    private static final VertexFormat STRIP_FORMAT = VertexLayout.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("UV0", GpuFormat.RG32_FLOAT)
             .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
@@ -701,12 +698,12 @@ public final class VfxGraphRenderer {
         if (vertices == 0) return;
         instanceData = ensureScratch(instanceData, Math.multiplyExact(vertices, CurveStripMesh.VERTEX_BYTES));
         CurveStripMesh.write(strips, spec, transform, camera.position(), instanceData);
-        var slice = RenderSystem.getDevice().createCommandEncoder().transientMemory()
+        var slice = Graphics.getDevice().createCommandEncoder().transientMemory()
                 .uploadGpu(instanceData.flip(), 1L, GpuBuffer.USAGE_VERTEX);
-        pass.setPipeline(RenderSystem.getCompiledPipeline(pipelineFor(spec, transform.ignoreSceneDepth())));
+        pass.setPipeline(Graphics.getCompiledPipeline(pipelineFor(spec, transform.ignoreSceneDepth())));
         pass.setUniform("GraphCamera", cameraUbo.slice());
         pass.setVertexBuffer(0, slice);
-        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.TRIANGLES);
+        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
         pass.setIndexBuffer(sequential.getBuffer(vertices), sequential.type());
         pass.drawIndexed(vertices, 1, 0, 0, 0);
     }
@@ -755,7 +752,7 @@ public final class VfxGraphRenderer {
             GraphCamera camera, WorldTransform transform, boolean bloomPass,
             ArcOutput output
     ) {
-        var device = RenderSystem.getDevice();
+        var device = Graphics.getDevice();
         var spec = output.spec();
         var arcRender = spec.arc();
 
@@ -792,12 +789,12 @@ public final class VfxGraphRenderer {
     }
 
     private void drawArcTubes(RenderPass pass, PreparedArc prepared) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(prepared.pipeline()));
+        pass.setPipeline(Graphics.getCompiledPipeline(prepared.pipeline()));
         pass.setUniform("GraphCamera", cameraUbo.slice());
         pass.setUniform("ArcLightning", prepared.buffers().lightning().slice());
         pass.setVertexBuffer(0, prepared.buffers().vertices().slice(0, prepared.vertexBytes()));
         pass.setVertexBuffer(1, null);
-        pass.setIndexBuffer(prepared.buffers().indices(), IndexType.INT);
+        pass.setIndexBuffer(prepared.buffers().indices(), VertexFormat.IndexType.INT);
         pass.drawIndexed(prepared.indexCount(), 1, 0, 0, 0);
     }
 
@@ -894,7 +891,7 @@ public final class VfxGraphRenderer {
         var vertices = sourceVertices.duplicate().order(sourceVertices.order());
         vertices.position(0);
         vertices.limit((int) vertexBytes);
-        var writeEncoder = RenderSystem.getDevice().createCommandEncoder();
+        var writeEncoder = Graphics.getDevice().createCommandEncoder();
         writeEncoder.writeToBuffer(vertexBuffer.slice(0, vertexBytes), vertices);
         writeEncoder.writeToBuffer(instanceBuffer.slice(0, instanceBytes), staging);
         return new PreparedInstancedTex(vertexBytes, instanceBytes, vertexCount, instanceCount);
@@ -922,7 +919,7 @@ public final class VfxGraphRenderer {
 
     private void drawInstancedTex(RenderPass pass, PreparedInstancedTex prepared, RenderSpec spec, boolean ignoreDepthTest,
                                   @Nullable ResolvedTexture @Nullable [] textures, GpuBufferSlice params) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(pipelineFor(spec, ignoreDepthTest)));
+        pass.setPipeline(Graphics.getCompiledPipeline(pipelineFor(spec, ignoreDepthTest)));
         pass.setUniform("GraphCamera", cameraUbo.slice());
         pass.setUniform("InstancedParams", params);
         var primary = textures == null ? null : textures[0];
@@ -937,12 +934,12 @@ public final class VfxGraphRenderer {
         } else {
             pass.setUniform("Sampler1", noiseView, noiseSampler);
         }
-        RenderSystem.bindDefaultUniforms(pass);
+        Graphics.bindDefaultUniforms(pass);
         pass.setVertexBuffer(0, Objects.requireNonNull(instancedTexVertexBuffer).slice(0, prepared.vertexBytes()));
         pass.setVertexBuffer(1, Objects.requireNonNull(instancedTexInstanceBuffer).slice(0, prepared.instanceBytes()));
         var topology = spec.topology();
-        var sequential = RenderSystem.getSequentialBuffer(topology);
-        var indexCount = topology == PrimitiveTopology.TRIANGLES
+        var sequential = Graphics.getSequentialBuffer(topology);
+        var indexCount = topology == VertexFormat.Mode.TRIANGLES
                 ? prepared.vertexCount() : prepared.vertexCount() * 3 / 2;
         pass.setIndexBuffer(sequential.getBuffer(indexCount), sequential.type());
         pass.drawIndexed(indexCount, prepared.instanceCount(), 0, 0, 0);
@@ -985,7 +982,7 @@ public final class VfxGraphRenderer {
     private void growInstancedTexVertexBuffer(int requiredVertices) {
         var newCapacity = Math.max(requiredVertices, instancedTexVertexCapacity * 2);
         var old = instancedTexVertexBuffer;
-        instancedTexVertexBuffer = RenderSystem.getDevice().createBuffer(
+        instancedTexVertexBuffer = Graphics.getDevice().createBuffer(
                 () -> "VfxGraph Instanced Tex Vertices",
                 GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                 (long) TEX_VERTEX_FORMAT.getVertexSize() * newCapacity);
@@ -996,7 +993,7 @@ public final class VfxGraphRenderer {
     private void growInstancedTexInstanceBuffer(int requiredInstances) {
         var newCapacity = Math.max(requiredInstances, instancedTexInstanceCapacity * 2);
         var old = instancedTexInstanceBuffer;
-        instancedTexInstanceBuffer = RenderSystem.getDevice().createBuffer(
+        instancedTexInstanceBuffer = Graphics.getDevice().createBuffer(
                 () -> "VfxGraph Instanced Tex Instances",
                 GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                 (long) INSTANCE_MAT_FORMAT.getVertexSize() * newCapacity);
@@ -1028,7 +1025,7 @@ public final class VfxGraphRenderer {
         if (instancedParamsUbo == null || instancedParamsUbo.size() < bytes) {
             if (instancedParamsUbo != null) instancedParamsUbo.close();
             var capacity = Math.max(count, INSTANCED_PARAMS_CAPACITY);
-            instancedParamsUbo = RenderSystem.getDevice().createBuffer(
+            instancedParamsUbo = Graphics.getDevice().createBuffer(
                     () -> "VfxGraph Instanced Params",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
                     (long) stride * capacity);
@@ -1047,7 +1044,7 @@ public final class VfxGraphRenderer {
         }
         staging.position(0);
         staging.limit(Math.toIntExact(bytes));
-        RenderSystem.getDevice().createCommandEncoder()
+        Graphics.getDevice().createCommandEncoder()
                 .writeToBuffer(Objects.requireNonNull(instancedParamsUbo).slice(0, bytes), staging);
     }
 
@@ -1084,7 +1081,7 @@ public final class VfxGraphRenderer {
         var staging = blockMeshStaging;
         compactBlockMeshVertices(geometry, staging, camera.position());
         staging.flip();
-        var writeEncoder = RenderSystem.getDevice().createCommandEncoder();
+        var writeEncoder = Graphics.getDevice().createCommandEncoder();
         writeEncoder.writeToBuffer(Objects.requireNonNull(blockMeshVertexBuffer).slice(0, vertexBytes), staging);
         return new PreparedBlockMesh(vertexBytes, Objects.requireNonNull(geometry.layerVertexCounts()));
     }
@@ -1119,7 +1116,7 @@ public final class VfxGraphRenderer {
     private void growBlockMeshVertexBuffer(int requiredVertices) {
         var newCapacity = Math.max(requiredVertices, blockMeshVertexCapacity * 2);
         var old = blockMeshVertexBuffer;
-        blockMeshVertexBuffer = RenderSystem.getDevice().createBuffer(
+        blockMeshVertexBuffer = Graphics.getDevice().createBuffer(
                 () -> "VfxGraph Block Mesh Vertices",
                 GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                 (long) BLOCK_MESH_FORMAT.getVertexSize() * newCapacity);
@@ -1136,22 +1133,22 @@ public final class VfxGraphRenderer {
     }
 
     private void drawBlockMesh(RenderPass pass, PreparedBlockMesh prepared, RenderSpec spec) {
-        var samplers = RenderSystem.getSamplerCache();
+        var samplers = Graphics.getSamplerCache();
         var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         var atlasSampler = samplers.getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
                 FilterMode.LINEAR, FilterMode.NEAREST, true);
         var vertices = Objects.requireNonNull(blockMeshVertexBuffer).slice(0, prepared.vertexBytes());
-        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
         int offset = 0;
         for (var layer : ChunkSectionLayer.values()) {
             int count = prepared.layerCounts()[layer.ordinal()];
             if (count == 0) continue;
-            pass.setPipeline(RenderSystem.getCompiledPipeline(blockMeshPipeline(spec, layer)));
+            pass.setPipeline(Graphics.getCompiledPipeline(blockMeshPipeline(spec, layer)));
             pass.setUniform("GraphCamera", cameraUbo.slice());
-            pass.setUniform("Sampler0", atlas.getTextureView(), atlasSampler);
-            pass.setUniform("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(),
+            pass.setUniform("Sampler0", Graphics.textureView(atlas), atlasSampler);
+            pass.setUniform("Sampler2", Graphics.lightmap(),
                     samplers.getClampToEdge(FilterMode.LINEAR));
-            RenderSystem.bindDefaultUniforms(pass);
+            Graphics.bindDefaultUniforms(pass);
             pass.setVertexBuffer(0, vertices);
             int indexCount = count * 3 / 2;
             pass.setIndexBuffer(sequential.getBuffer(indexCount), sequential.type());
@@ -1167,21 +1164,21 @@ public final class VfxGraphRenderer {
                     .replace('/', '_') + "_" + layer.name().toLowerCase(Locale.ROOT);
             var additive = s.blend() != RenderSpec.Blend.TRANSLUCENT;
             var builder = RenderPipeline.builder()
-                    .withLocation(Identifier.fromNamespaceAndPath("academy",
+                    .withLocation(ResourceLocation.fromNamespaceAndPath("academy",
                             "pipeline/vfx_graph_block_mesh_" + shaderSuffix))
                     .withVertexShader(s.vertexShader())
                     .withFragmentShader(s.fragmentShader())
                     .withBindGroupLayout(BLOCK_BIND_GROUP)
                     .withCull(false)
-                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
+                    .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
                     .withColorTargetState(additive ? new ColorTargetState(BlendFunction.ADDITIVE)
                             : layer == ChunkSectionLayer.TRANSLUCENT ? new ColorTargetState(BlendFunction.TRANSLUCENT)
                             : ColorTargetState.DEFAULT)
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                     .withVertexBinding(0, BLOCK_MESH_FORMAT);
             if (layer == ChunkSectionLayer.CUTOUT) builder.withShaderDefine("ALPHA_CUTOUT", 0.5f);
             var pipeline = builder.build();
-            RenderSystem.getCompiledPipeline(pipeline);
+            Graphics.getCompiledPipeline(pipeline);
             return pipeline;
         });
     }
@@ -1202,16 +1199,8 @@ public final class VfxGraphRenderer {
     }
 
     private void drawInstanced(
-            RenderPass pass,
-            ParticleBuffer buffer, GraphCamera camera, GpuBuffer shapeBuffer, WorldTransform transform,
-            RenderSpec spec, @Nullable ResolvedTexture texture
-    ) {
-        drawInstanced(pass, buffer, camera, shapeBuffer, transform, spec, texture, -1);
-    }
-
-    private void drawInstanced(
             RenderPass pass, ParticleBuffer buffer, GraphCamera camera, GpuBuffer shapeBuffer,
-            WorldTransform transform, RenderSpec spec, @Nullable ResolvedTexture texture, int detail
+            WorldTransform transform, RenderSpec spec, GpuTextureView depthView, @Nullable ResolvedTexture texture, int detail
     ) {
         var material = detail >= 0;
         var count = buffer.count();
@@ -1239,14 +1228,13 @@ public final class VfxGraphRenderer {
             }
         }
         instanceData.flip();
-        var instances = RenderSystem.getDevice().createCommandEncoder().transientMemory()
+        var instances = Graphics.getDevice().createCommandEncoder().transientMemory()
                 .uploadGpu(instanceData, 1L, GpuBuffer.USAGE_VERTEX);
 
-        var depthView = !transform.ignoreSceneDepth() && sceneDepthUsable(spec.geometry())
-                && sceneDepth.view() != null ? sceneDepth.view() : farView;
         var billboard = sceneDepthUsable(spec.geometry());
+        var vertexCount = Math.toIntExact(shapeBuffer.size() / POSITION_FORMAT.getVertexSize());
         drawInstancedPass(pass, pipelineFor(spec, transform.ignoreSceneDepth()), shapeBuffer, cameraUbo.slice(),
-                instances, matched, billboard, depthView, texture, material ? SurfaceDetailSelector.indexCount(detail) : 6);
+                instances, matched, billboard, depthView, texture, VertexFormat.Mode.QUADS.indexCount(vertexCount));
     }
 
     private static ByteBuffer ensureScratch(@Nullable ByteBuffer buffer, int needed) {
@@ -1262,7 +1250,7 @@ public final class VfxGraphRenderer {
             GpuBufferSlice cameraSlice, GpuBufferSlice instanceSlice, int count,
             boolean billboard, GpuTextureView depthView, @Nullable ResolvedTexture texture, int indexCount
     ) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        pass.setPipeline(Graphics.getCompiledPipeline(pipeline));
         pass.setUniform("GraphCamera", cameraSlice);
         if (billboard) {
             if (texture == null) {
@@ -1274,7 +1262,7 @@ public final class VfxGraphRenderer {
         }
         pass.setVertexBuffer(0, shapeBuffer.slice());
         pass.setVertexBuffer(1, instanceSlice);
-        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
         pass.setIndexBuffer(sequential.getBuffer(indexCount), sequential.type());
         pass.drawIndexed(indexCount, count, 0, 0, 0);
     }
@@ -1346,7 +1334,7 @@ public final class VfxGraphRenderer {
 
     private void drawTrail(
             RenderPass pass,
-            ParticleBuffer buffer, GraphCamera camera, RenderSpec spec, PrimitiveTopology primitive,
+            ParticleBuffer buffer, GraphCamera camera, RenderSpec spec, VertexFormat.Mode primitive,
             WorldTransform transform
     ) {
         var line = spec.geometry() == RenderSpec.Geometry.LINE;
@@ -1363,17 +1351,18 @@ public final class VfxGraphRenderer {
             buildRibbonVertices(buffer, camera, lineData, transform, spec);
         }
         lineData.flip();
-        var vertices = RenderSystem.getDevice().createCommandEncoder().transientMemory()
+        var vertices = Graphics.getDevice().createCommandEncoder().transientMemory()
                 .uploadGpu(lineData, 1L, GpuBuffer.USAGE_VERTEX);
 
-        pass.setPipeline(RenderSystem.getCompiledPipeline(pipelineFor(spec, transform.ignoreSceneDepth())));
+        pass.setPipeline(Graphics.getCompiledPipeline(pipelineFor(spec, transform.ignoreSceneDepth())));
         pass.setUniform("GraphCamera", cameraUbo.slice());
         pass.setVertexBuffer(0, vertices);
         pass.setVertexBuffer(1, null);
-        var sequential = RenderSystem.getSequentialBuffer(primitive);
-        var indices = sequential.getBuffer(vertexCount);
+        var sequential = Graphics.getSequentialBuffer(primitive);
+        int indexCount = primitive.indexCount(vertexCount);
+        var indices = sequential.getBuffer(indexCount);
         pass.setIndexBuffer(indices, sequential.type());
-        pass.drawIndexed(vertexCount, 1, 0, 0, 0);
+        pass.drawIndexed(indexCount, 1, 0, 0, 0);
     }
 
     private static int countLineVertices(ParticleBuffer buffer, RenderSpec spec) {
@@ -1528,7 +1517,7 @@ public final class VfxGraphRenderer {
     private static void clearTarget(GpuDevice device, GpuTextureView target, @Nullable GpuTextureView depth) {
         var encoder = device.createCommandEncoder();
         encoder.clearColorTexture(target.texture(), CLEAR_COLOR);
-        if (depth != null) encoder.clearDepthTexture(depth.texture(), 0.0);
+        if (depth != null) encoder.clearDepthTexture(depth.texture(), 1.0);
     }
 
     private void drawSurfaces(RenderPass pass, List<SurfaceMesh> surfaces, GraphCamera camera) {
@@ -1549,14 +1538,14 @@ public final class VfxGraphRenderer {
             }
         }
         surfaceData.flip();
-        var vertices = RenderSystem.getDevice().createCommandEncoder().transientMemory()
+        var vertices = Graphics.getDevice().createCommandEncoder().transientMemory()
                 .uploadGpu(surfaceData, 1L, GpuBuffer.USAGE_VERTEX);
 
-        pass.setPipeline(RenderSystem.getCompiledPipeline(surfacePipeline()));
+        pass.setPipeline(Graphics.getCompiledPipeline(surfacePipeline()));
         pass.setUniform("GraphCamera", cameraUbo.slice());
         pass.setVertexBuffer(0, vertices);
         pass.setVertexBuffer(1, null);
-        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.TRIANGLES);
+        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
         var indices = sequential.getBuffer(totalVerts);
         pass.setIndexBuffer(indices, sequential.type());
         pass.drawIndexed(totalVerts, 1, 0, 0, 0);
@@ -1634,9 +1623,9 @@ public final class VfxGraphRenderer {
     }
 
     private static ByteBuffer buildCube() {
-        var format = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).build();
-        try (var byteBufferBuilder = ByteBufferBuilder.exactlySized(format.getVertexSize() * 24)) {
-            var builder = new BufferBuilder(byteBufferBuilder, PrimitiveTopology.QUADS, format);
+        var format = DefaultVertexFormat.POSITION;
+        try (var byteBufferBuilder = new ByteBufferBuilder(format.getVertexSize() * 24)) {
+            var builder = new BufferBuilder(byteBufferBuilder, VertexFormat.Mode.QUADS, format);
             builder.addVertex(1, 0, 0).addVertex(1, 1, 0).addVertex(1, 1, 1).addVertex(1, 0, 1);
             builder.addVertex(0, 0, 1).addVertex(0, 1, 1).addVertex(0, 1, 0).addVertex(0, 0, 0);
             builder.addVertex(0, 1, 0).addVertex(1, 1, 0).addVertex(1, 1, 1).addVertex(0, 1, 1);
@@ -1644,7 +1633,8 @@ public final class VfxGraphRenderer {
             builder.addVertex(0, 0, 1).addVertex(1, 0, 1).addVertex(1, 1, 1).addVertex(0, 1, 1);
             builder.addVertex(1, 0, 0).addVertex(0, 0, 0).addVertex(0, 1, 0).addVertex(1, 1, 0);
             try (var meshData = builder.buildOrThrow()) {
-                return meshData.vertexBuffer();
+                var vertices = meshData.vertexBuffer();
+                return BufferUtils.createByteBuffer(vertices.remaining()).put(vertices).flip();
             }
         }
     }

@@ -1,7 +1,7 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +37,7 @@ class StructureCaptureRequestTest {
     @Test
     void physicalSkillIntentIsExplicitImmutableAndAssignedTheCaptureOperation() {
         var owner = UUID.randomUUID();
-        var skill = Identifier.parse("academy:kinetic_throw");
+        var skill = ResourceLocation.parse("academy:kinetic_throw");
         var request = new StructureCaptureRequest(List.of(BlockPos.ZERO), 1, 1, StructureCaptureRequest.ALLOW, true);
         var marked = request.withSkillCreation(owner, skill);
         assertTrue(request.skillCreation().isEmpty());
@@ -59,7 +59,7 @@ class StructureCaptureRequestTest {
     void genericNonPhysicalCaptureCannotAccidentallyBecomeAnAutomaticRestorationTarget() {
         var request = StructureCaptureRequest.of(List.of(BlockPos.ZERO));
         assertThrows(IllegalArgumentException.class,
-                () -> request.withSkillCreation(UUID.randomUUID(), Identifier.parse("academy:kinetic_throw")));
+                () -> request.withSkillCreation(UUID.randomUUID(), ResourceLocation.parse("academy:kinetic_throw")));
     }
 
     @Test

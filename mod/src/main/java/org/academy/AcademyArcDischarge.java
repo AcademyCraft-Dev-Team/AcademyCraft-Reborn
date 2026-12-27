@@ -30,6 +30,6 @@ public final class AcademyArcDischarge {
         if (!EntityAbilityService.clearSightline(level, start, end)) return false;
         ElectromasterGraphEffects.spawnBolt(level, start, end, ElectromasterGraphEffects.BoltStyle.ARC);
         caster.playSound(SoundEvents.ARC_WEAK.get(), 1, 1);
-        return target.hurtServer(level, SkillDamageSource.of(caster, skill, DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1), damage);
+        return target.hurt(SkillDamageSource.of(caster, skill, DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1), damage);
     }
 }

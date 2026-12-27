@@ -1,8 +1,9 @@
 package org.academy.internal.client.renderer.entity.state;
 
-import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
+import net.minecraft.world.item.ItemStack;
+import org.academy.api.client.render.state.EntityRenderState;
 
-public class ThrownCoinRenderState extends ItemEntityRenderState {
+public class ThrownCoinRenderState extends EntityRenderState {
     public float angle;
-    public float yRot;
+    public ItemStack item = ItemStack.EMPTY;
 }

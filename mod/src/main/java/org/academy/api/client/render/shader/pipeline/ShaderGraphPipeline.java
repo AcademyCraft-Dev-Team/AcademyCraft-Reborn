@@ -1,10 +1,11 @@
 package org.academy.api.client.render.shader.pipeline;
 
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.*;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
+import org.academy.api.client.render.gpu.GpuDevice;
+import org.academy.api.client.render.gpu.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
 import org.academy.api.client.render.graph.compile.CompiledGraph;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.shader.codegen.GlslGenerator;
@@ -41,9 +42,9 @@ public final class ShaderGraphPipeline {
         return device.compilePipeline(result.pipeline(), shaderSource, Util.backgroundExecutor()).join().finishCompile();
     }
 
-    private static RenderPipeline buildPipeline(Identifier fragment, Identifier vertex, int samplerCount) {
+    private static RenderPipeline buildPipeline(ResourceLocation fragment, ResourceLocation vertex, int samplerCount) {
         var builder = RenderPipeline.builder()
-                .withLocation(Identifier.fromNamespaceAndPath(fragment.getNamespace(), "pipeline/" + fragment.getPath()))
+                .withLocation(ResourceLocation.fromNamespaceAndPath(fragment.getNamespace(), "pipeline/" + fragment.getPath()))
                 .withVertexShader(vertex)
                 .withFragmentShader(fragment)
                 .withBindGroupLayout(BindGroupLayout.builder()
@@ -59,7 +60,7 @@ public final class ShaderGraphPipeline {
         return builder
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION)
                 .build();
     }

@@ -1,30 +1,21 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
@@ -36,29 +27,25 @@ import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
 import java.util.List;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaFriendlyFireGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_friendly_fire_function");
 
     private MisakaFriendlyFireGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> FriendlyFireTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaFriendlyFireGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("misaka/friendly_fire"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+                AcademyCraft.academy("misaka/friendly_fire"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 100, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("misaka_friendly_fire"), new FriendlyFireTest(data));
     }
@@ -82,7 +69,7 @@ public final class MisakaFriendlyFireGameTests {
         try {
             var record = sister.rosterRecord().orElseThrow();
             record.awakened = awakened;
-            record.favorByPlayerName.put(player.getGameProfile().name(), -20);
+            record.favorByPlayerName.put(player.getGameProfile().getName(), -20);
             sister.bindToRecord(record);
 
             sister.setTarget(player);
@@ -101,13 +88,13 @@ public final class MisakaFriendlyFireGameTests {
                 var source = SkillDamageSource.of(player, skill, type);
                 require(!SkillDamageUtil.apply(player, sister, skill, type, 2), "Category apply: " + type);
                 require(!SkillDamageUtil.apply(player, sister, skill, type, 2, 1), "Percent apply: " + type);
-                require(!SkillDamageUtil.applyDirect(player.level(), sister, source, 2), "Direct apply: " + type);
-                require(!sister.hurtServer(player.level(), source, 2), "Entity hurt: " + type);
+                require(!SkillDamageUtil.applyDirect(player.serverLevel(), sister, source, 2), "Direct apply: " + type);
+                require(!sister.hurt(source, 2), "Entity hurt: " + type);
                 var plain = new DamageSource(source.typeHolder(), player);
-                require(!SkillDamageUtil.applyDirect(player.level(), sister, plain, 2), "Plain category: " + type);
-                require(!sister.hurtServer(player.level(), plain, 2), "Plain entity hurt: " + type);
+                require(!SkillDamageUtil.applyDirect(player.serverLevel(), sister, plain, 2), "Plain category: " + type);
+                require(!sister.hurt(plain, 2), "Plain entity hurt: " + type);
                 var reflected = ReflectedSkillDamageSource.from(source, player, skill, null);
-                require(!SkillDamageUtil.applyDirect(player.level(), sister, reflected, 2), "Reflected hit: " + type);
+                require(!SkillDamageUtil.applyDirect(player.serverLevel(), sister, reflected, 2), "Reflected hit: " + type);
                 if (DamageTypes.usesVerifiedTrueHealth(type)) {
                     require(!SkillDamageUtil.applyVerifiedTrueHealth(sister, source, 2), "True health: " + type);
                 }
@@ -116,10 +103,10 @@ public final class MisakaFriendlyFireGameTests {
             require(!record.incapacitated, "Protected sister must not be incapacitated");
             require(sister.getLastHurtByMob() == null, "Protected hits must not mark an attacker");
 
-            record.favorByPlayerName.put(player.getGameProfile().name(), 10);
+            record.favorByPlayerName.put(player.getGameProfile().getName(), 10);
             var source = SkillDamageSource.of(player, skill, DamageTypes.ELECTRO_DAMAGE);
-            require(!sister.hurtServer(player.level(), source, 2), "Protect positive favor");
-            require(record.favorByPlayerName.get(player.getGameProfile().name()) == 10,
+            require(!sister.hurt(source, 2), "Protect positive favor");
+            require(record.favorByPlayerName.get(player.getGameProfile().getName()) == 10,
                     "Rejected skill hits must not lower favor");
         } finally {
             parkSisterUntilWorldUnload(sister);
@@ -144,10 +131,10 @@ public final class MisakaFriendlyFireGameTests {
     private static void verifyOrdinaryDamage(ServerPlayer player) {
         var sister = spawnSister(player);
         try {
-            require(sister.hurtServer(player.level(), player.damageSources().playerAttack(player), 2),
+            require(sister.hurt(player.damageSources().playerAttack(player), 2),
                     "Ordinary melee remains outside skill friendly-fire policy");
-            sister.damageCooldownTime = 0;
-            require(sister.hurtServer(player.level(), player.damageSources().generic(), 2),
+            sister.invulnerableTime = 0;
+            require(sister.hurt(player.damageSources().generic(), 2),
                     "Environmental damage remains available");
         } finally {
             parkSisterUntilWorldUnload(sister);
@@ -157,7 +144,7 @@ public final class MisakaFriendlyFireGameTests {
         try {
             var source = SkillDamageSource.of(caster, Skills.ARC_GENERATE.get(),
                     org.academy.internal.common.world.damagesource.DamageTypes.ELECTRO_DAMAGE);
-            require(target.hurtServer(player.level(), source, 2), "Non-player skill damage remains available");
+            require(target.hurt(source, 2), "Non-player skill damage remains available");
         } finally {
             parkSisterUntilWorldUnload(caster);
             parkSisterUntilWorldUnload(target);
@@ -165,11 +152,11 @@ public final class MisakaFriendlyFireGameTests {
     }
 
     private static MisakaSisterEntity spawnSister(ServerPlayer player) {
-        var sister = EntityTypes.MISAKA_SISTER.get().create(player.level(), EntitySpawnReason.COMMAND);
+        var sister = EntityTypes.MISAKA_SISTER.get().create(player.serverLevel());
         require(sister != null, "Sister factory");
-        sister.snapTo(player.getX() + 2, player.getY(), player.getZ(), 0, 0);
+        sister.moveTo(player.getX() + 2, player.getY(), player.getZ(), 0, 0);
         sister.setNoAi(true);
-        require(player.level().addFreshEntity(sister), "Add sister");
+        require(player.serverLevel().addFreshEntity(sister), "Add sister");
         require(sister.rosterRecord().isPresent(), "Sister roster registration");
         return sister;
     }
@@ -190,9 +177,9 @@ public final class MisakaFriendlyFireGameTests {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 profile, cookie.clientInformation());
         var position = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
-        player.snapTo(position.x, position.y, position.z, 0, 0);
+        player.moveTo(position.x, position.y, position.z, 0, 0);
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(GameType.SURVIVAL);
         try {
@@ -203,11 +190,9 @@ public final class MisakaFriendlyFireGameTests {
         }
     }
 
-    private static final class FriendlyFireTest extends GameTestInstance {
-        private static final MapCodec<FriendlyFireTest> CODEC =
-                TestData.CODEC.xmap(FriendlyFireTest::new, FriendlyFireTest::info);
+    private static final class FriendlyFireTest extends GameTestData.Instance {
 
-        private FriendlyFireTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private FriendlyFireTest(GameTestData info) {
             super(info);
         }
 
@@ -216,14 +201,5 @@ public final class MisakaFriendlyFireGameTests {
             MisakaFriendlyFireGameTests.run(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Misaka sister skill friendly-fire protection");
-        }
     }
 }

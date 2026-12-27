@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +15,7 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
     private int nodeId = -1;
     @Nullable SpatialSelection selection;
     private String flowInput = "flow";
-    private @Nullable Identifier nodeType;
+    private @Nullable ResourceLocation nodeType;
     private @Nullable PackageRunner packageRunner;
     private @Nullable PackageFrame packageFrame;
     private List<String> packagePath = List.of();
@@ -42,7 +42,7 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
         return nodeId;
     }
 
-    public Identifier nodeType() {
+    public ResourceLocation nodeType() {
         if (nodeType == null) throw new IllegalStateException("No program node is currently executing");
         return nodeType;
     }
@@ -157,7 +157,7 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
         return type.isInstance(attachment) ? Optional.of(type.cast(attachment)) : Optional.empty();
     }
 
-    void enterNode(int nodeId, Identifier nodeType) {
+    void enterNode(int nodeId, ResourceLocation nodeType) {
         this.nodeId = nodeId;
         this.nodeType = nodeType;
     }

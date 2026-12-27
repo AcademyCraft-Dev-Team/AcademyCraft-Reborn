@@ -36,7 +36,7 @@ public final class StructureStaticizationRunner {
     ) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(structure, "structure");
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramStructureOperationResult.unavailable("host_unavailable");
         }
         var handle = StructureSpaces.resolve(level.getServer(), structure.reference()).orElse(null);
@@ -46,7 +46,7 @@ public final class StructureStaticizationRunner {
         if (!handle.runtimeId().equals(structure.runtimeId())) {
             return ProgramStructureOperationResult.rejected("stale_structure_epoch");
         }
-        if (!level.dimension().identifier().equals(structure.reference().dimension())) {
+        if (!level.dimension().location().equals(structure.reference().dimension())) {
             return ProgramStructureOperationResult.rejected("structure_dimension_mismatch");
         }
         if (capturedCells == null || capturedCells.isEmpty()) {
@@ -99,7 +99,7 @@ public final class StructureStaticizationRunner {
             @Nullable ProgramBlockPosition target
     ) {
         if (target == null) return BlockPos.containing(pose.worldOrigin());
-        var dimension = level.dimension().identifier();
+        var dimension = level.dimension().location();
         if (!dimension.equals(target.dimension())) return null;
         return new BlockPos(target.x(), target.y(), target.z());
     }

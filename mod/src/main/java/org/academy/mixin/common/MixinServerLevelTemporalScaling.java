@@ -1,14 +1,19 @@
 package org.academy.mixin.common;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.raid.Raids;
 import net.minecraft.world.level.BlockEventData;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
-import net.minecraft.world.level.dimension.end.EnderDragonFight;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.dimension.end.EndDragonFight;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.ticks.LevelTicks;
@@ -86,6 +91,15 @@ public abstract class MixinServerLevelTemporalScaling {
         if (runtime.dispatchLevelClockTicks(level, this::tickTime)) ci.cancel();
     }
 
+    @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"))
+    private boolean academy$useSharedDaylightClock(GameRules rules, GameRules.Key<GameRules.BooleanValue> key,
+                                                   Operation<Boolean> original) {
+        var level = (ServerLevel) (Object) this;
+        if (key == GameRules.RULE_DAYLIGHT && ((MinecraftServerContext) level.getServer()).hasAcademyCraftServer()) return false;
+        return original.call(rules, key);
+    }
+
     @Inject(method = "tickTime", at = @At("TAIL"))
     private void academy$advanceDerivedDimensionTime(CallbackInfo ci) {
         if (!tickTime && serverLevelData instanceof TemporalDimensionClock.DerivedData) {
@@ -107,6 +121,7 @@ public abstract class MixinServerLevelTemporalScaling {
             border.tick();
             return;
         }
+        ((TemporalDimensionClock.Border) border).academy$enableLogicalClock();
         ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService())
                 .dispatchWorldBorderTicks(level, border::tick);
     }
@@ -135,27 +150,28 @@ public abstract class MixinServerLevelTemporalScaling {
             method = "tick",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/entity/raid/Raids;tick(Lnet/minecraft/server/level/ServerLevel;)V"
+                    target = "Lnet/minecraft/world/entity/raid/Raids;tick()V"
             )
     )
-    private void academy$dispatchRaidTicks(Raids raids, ServerLevel level) {
+    private void academy$dispatchRaidTicks(Raids raids) {
+        var level = (ServerLevel) (Object) this;
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) {
-            raids.tick(level);
+            raids.tick();
             return;
         }
         ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService())
-                .dispatchRaidTicks(level, () -> raids.tick(level));
+                .dispatchRaidTicks(level, raids::tick);
     }
 
     @Redirect(
             method = "tick",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/dimension/end/EnderDragonFight;tick()V"
+                    target = "Lnet/minecraft/world/level/dimension/end/EndDragonFight;tick()V"
             )
     )
-    private void academy$dispatchDragonFightTicks(EnderDragonFight fight) {
+    private void academy$dispatchDragonFightTicks(EndDragonFight fight) {
         var level = (ServerLevel) (Object) this;
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) {
@@ -173,6 +189,7 @@ public abstract class MixinServerLevelTemporalScaling {
     )
     private void academy$dispatchCustomSpawnerTicks(
             boolean spawnEnemies,
+            boolean spawnFriendlies,
             CallbackInfo ci
     ) {
         var level = (ServerLevel) (Object) this;
@@ -182,7 +199,7 @@ public abstract class MixinServerLevelTemporalScaling {
                 .getTemporalService();
         if (runtime.dispatchCustomSpawnerTicks(
                 level,
-                () -> level.tickCustomSpawners(spawnEnemies)
+                () -> level.tickCustomSpawners(spawnEnemies, spawnFriendlies)
         )) {
             ci.cancel();
         }
@@ -259,22 +276,22 @@ public abstract class MixinServerLevelTemporalScaling {
             method = "tickChunk",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/material/FluidState;randomTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V"
+                    target = "Lnet/minecraft/world/level/material/FluidState;randomTick(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V"
             )
     )
     private void academy$dispatchRandomFluidTick(
             FluidState state,
-            ServerLevel level,
+            Level level,
             BlockPos position,
             RandomSource random
     ) {
-        var context = (MinecraftServerContext) level.getServer();
-        if (!context.hasAcademyCraftServer()) {
+        if (!(level instanceof ServerLevel serverLevel)
+                || !(serverLevel.getServer() instanceof MinecraftServerContext context) || !context.hasAcademyCraftServer()) {
             state.randomTick(level, position, random);
             return;
         }
         ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService())
-                .dispatchRandomFluidTick(state, level, position, random);
+                .dispatchRandomFluidTick(state, serverLevel, position, random);
     }
 
     @Redirect(
@@ -299,5 +316,20 @@ public abstract class MixinServerLevelTemporalScaling {
                         position,
                         () -> level.tickPrecipitation(position)
                 );
+    }
+
+    @WrapOperation(method = "tickChunk", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/util/RandomSource;nextInt(I)I"))
+    private int academy$sampleThunder(RandomSource random, int bound, Operation<Integer> original, LevelChunk chunk, int speed) {
+        var level = (ServerLevel) (Object) this;
+        var context = (MinecraftServerContext) level.getServer();
+        if (!context.hasAcademyCraftServer()) return original.call(random, bound);
+        var runtime = (TemporalRuntime) context.getAcademyCraftServer().getTemporalService();
+        var center = chunk.getPos().getMiddleBlockPosition(level.getSeaLevel());
+        int attempts = runtime.thunderAttempts(level, center);
+        for (int i = 0; i < attempts; i++) {
+            if (original.call(random, bound) == 0) return 0;
+        }
+        return 1;
     }
 }

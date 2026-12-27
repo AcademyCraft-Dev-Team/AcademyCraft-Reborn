@@ -18,7 +18,7 @@ public final class TeamRelations {
         if (ControlTerminal.shareFaction(first, second)) return true;
         if (!(first instanceof ServerPlayer firstPlayer)
                 || !(second instanceof ServerPlayer secondPlayer)) return false;
-        var server = firstPlayer.level().getServer();
+        var server = firstPlayer.serverLevel().getServer();
         return AcademyTeamData.get(server).areTeammates(
                 firstPlayer.getUUID(), secondPlayer.getUUID());
     }

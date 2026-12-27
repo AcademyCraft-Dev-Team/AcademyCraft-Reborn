@@ -1,30 +1,21 @@
 package org.academy.internal.common.ability.meltdowner.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -34,29 +25,25 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
  * Verify the actual projectile pipeline, not only the skill's formula helper.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class MaxHealthDamageGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("max_health_damage_function");
 
     private MaxHealthDamageGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> DamageTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MaxHealthDamageGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("max_health_damage"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("max_health_damage"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("max_health_damage_beam"), new DamageTest(data));
     }
@@ -67,7 +54,7 @@ public final class MaxHealthDamageGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(GameType.SURVIVAL);
         var beam = new HighSpeedElectronBeam(
@@ -81,12 +68,12 @@ public final class MaxHealthDamageGameTests {
             if (!Skills.DISINTEGRATE.get().isEnabled(player)) Skills.DISINTEGRATE.get().toggle(player);
             helper.assertTrue(Skills.DISINTEGRATE.get().isEnabled(player),
                     "Test caster must have Disintegrate enabled before launching its beam");
-            var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
+            var target = helper.spawn(EntityType.COW, 3, 2, 5);
             target.setNoAi(true);
             target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
             target.setHealth(1000.0f);
             var origin = helper.absoluteVec(new Vec3(3.5, 2.5, 1.5));
-            player.snapTo(origin.x, origin.y, origin.z - 2, 0, 0);
+            player.moveTo(origin.x, origin.y, origin.z - 2, 0, 0);
             var damage = Disintegrate.Server.DAMAGE;
             beam.configure(player, Skills.DISINTEGRATE.get(), damage.baseDamage(),
                     damage.maxHealthRatio(), 2.0f, false, false);
@@ -109,10 +96,9 @@ public final class MaxHealthDamageGameTests {
         helper.succeed();
     }
 
-    private static final class DamageTest extends GameTestInstance {
-        private static final MapCodec<DamageTest> CODEC = TestData.CODEC.xmap(DamageTest::new, DamageTest::info);
+    private static final class DamageTest extends GameTestData.Instance {
 
-        private DamageTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private DamageTest(GameTestData info) {
             super(info);
         }
 
@@ -121,14 +107,5 @@ public final class MaxHealthDamageGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Maximum-health skill damage balance");
-        }
     }
 }

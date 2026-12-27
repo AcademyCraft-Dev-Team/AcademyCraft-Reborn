@@ -1,7 +1,7 @@
 package org.academy.addon.common.network;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.util.DirectionalArea;
 import org.academy.addon.common.darkmatter.RepairVisualParts;
@@ -16,7 +16,7 @@ class DarkmatterVisualPacketTest {
         var area = new DirectionalArea(origin, new Vec3(0, 0.6, 0.8),
                 new DirectionalArea.Cone(18.4, Math.cos(Math.toRadians(23))),
                 new DirectionalArea.Cone(13.8, Math.cos(Math.toRadians(64))));
-        var packet = new DarkmatterVisualPacket(Identifier.withDefaultNamespace("overworld"),
+        var packet = new DarkmatterVisualPacket(ResourceLocation.withDefaultNamespace("overworld"),
                 DarkmatterVisualPacket.Kind.INTERFERENCE, 42, true, origin, 0.6f, 1.8f, 18.4f, 0, false, 1, area);
         var buffer = Unpooled.buffer();
         try {
@@ -33,7 +33,7 @@ class DarkmatterVisualPacketTest {
     void everyKindAndTerminalStateSurvivesTheWire() {
         for (var kind : DarkmatterVisualPacket.Kind.values())
             for (var active : new boolean[]{true, false}) {
-                var packet = new DarkmatterVisualPacket(Identifier.withDefaultNamespace("overworld"), kind, 42, active,
+                var packet = new DarkmatterVisualPacket(ResourceLocation.withDefaultNamespace("overworld"), kind, 42, active,
                         new Vec3(-12, 81.5, 600), 0.6f, 1.8f, 18, RepairVisualParts.MAIN_HAND | RepairVisualParts.BODY, true, 42);
                 var buffer = Unpooled.buffer();
                 try {
@@ -71,7 +71,7 @@ class DarkmatterVisualPacketTest {
 
     @Test
     void rejectsUnboundedOrNonFiniteVisualInputs() {
-        var dimension = Identifier.withDefaultNamespace("overworld");
+        var dimension = ResourceLocation.withDefaultNamespace("overworld");
         for (var width : new float[]{Float.NaN, Float.POSITIVE_INFINITY, -1, 100}) {
             assertThrows(IllegalArgumentException.class, () -> new DarkmatterVisualPacket(dimension,
                     DarkmatterVisualPacket.Kind.REPAIR, 0, true, Vec3.ZERO, width, 2, 16, 1, false, 42));

@@ -1,6 +1,6 @@
 package org.academy.internal.client.animation;
 
-import com.geckolib.animation.state.BoneSnapshot;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix4f;
@@ -17,14 +17,31 @@ public final class GeckoPlayerModelAdapter {
     }
 
     public static void apply(HumanoidModel<?> model, Map<String, BoneSnapshot> snapshots) {
-        var root = snapshots.get("all");
-        if (root != null) applyTransform(model.root(), deformation(root, pivot(root)));
+        applyLocal(model, snapshots);
+        applyRoot(model, snapshots);
+    }
+
+    public static void applyLocal(HumanoidModel<?> model, Map<String, BoneSnapshot> snapshots) {
         applyPart(model.head, snapshots.get("head"), snapshots);
         applyPart(model.body, snapshots.get("body"), snapshots);
         applyPart(model.rightArm, snapshots.get("rightArm"), snapshots);
         applyPart(model.leftArm, snapshots.get("leftArm"), snapshots);
         applyPart(model.rightLeg, snapshots.get("ringhtLeg"), snapshots);
         applyPart(model.leftLeg, snapshots.get("leftLeg"), snapshots);
+    }
+
+    public static void applyRoot(HumanoidModel<?> model, Map<String, BoneSnapshot> snapshots) {
+        var root = snapshots.get("all");
+        if (root == null) return;
+        var transform = deformation(root, pivot(root));
+        for (var part : new ModelPart[]{model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg}) {
+            var local = new Matrix4f(transform).translate(part.x, part.y, part.z)
+                    .rotateZYX(part.zRot, part.yRot, part.xRot)
+                    .scale(part.xScale, part.yScale, part.zScale);
+            part.setPos(0, 0, 0);
+            applyTransform(part, local);
+        }
+        model.hat.copyFrom(model.head);
     }
 
     private static void applyPart(ModelPart part, @Nullable BoneSnapshot snapshot, Map<String, BoneSnapshot> snapshots) {
@@ -35,33 +52,32 @@ public final class GeckoPlayerModelAdapter {
     }
 
     private static Matrix4f ancestors(BoneSnapshot snapshot, Map<String, BoneSnapshot> snapshots) {
-        var parent = snapshot.getBone().parent();
-        if (parent == null || parent.name().equals("all")) return new Matrix4f();
-        var parentSnapshot = snapshots.get(parent.name());
+        var parent = snapshot.getBone().getParent();
+        if (parent == null || parent.getName().equals("all")) return new Matrix4f();
+        var parentSnapshot = snapshots.get(parent.getName());
         if (parentSnapshot == null) return new Matrix4f();
         return ancestors(parentSnapshot, snapshots).mul(deformation(parentSnapshot, pivot(parentSnapshot)));
     }
 
     static Vector3f pivot(BoneSnapshot snapshot) {
         var bone = snapshot.getBone();
-        return new Vector3f(bone.pivotX(), ROOT_PIVOT_Y - bone.pivotY(), bone.pivotZ());
+        return new Vector3f(bone.getPivotX(), ROOT_PIVOT_Y - bone.getPivotY(), bone.getPivotZ());
     }
 
     static Matrix4f deformation(BoneSnapshot snapshot, Vector3f pivot) {
-        var bone = snapshot.getBone();
         return new Matrix4f()
-                .translation(snapshot.getTranslateX(), -snapshot.getTranslateY(), snapshot.getTranslateZ())
+                .translation(snapshot.getOffsetX(), -snapshot.getOffsetY(), snapshot.getOffsetZ())
                 .translate(pivot)
-                .rotateZYX(bone.baseRotZ() + snapshot.getRotZ(),
-                        bone.baseRotY() + snapshot.getRotY(), bone.baseRotX() + snapshot.getRotX())
+                .rotateZYX(snapshot.getRotZ(),
+                        snapshot.getRotY(), snapshot.getRotX())
                 .scale(snapshot.getScaleX(), snapshot.getScaleY(), snapshot.getScaleZ())
                 .translate(-pivot.x, -pivot.y, -pivot.z);
     }
 
     private static void applyTransform(ModelPart part, Matrix4f transform) {
         var position = transform.transformPosition(new Vector3f(part.x, part.y, part.z));
-        var rotation = transform.getUnnormalizedRotation(new Quaternionf()).getEulerAnglesZYX(new Vector3f());
         var scale = transform.getScale(new Vector3f());
+        var rotation = transform.normalize3x3().getEulerAnglesZYX(new Vector3f());
         part.x = position.x;
         part.y = position.y;
         part.z = position.z;

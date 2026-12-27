@@ -1,10 +1,10 @@
 package org.academy.hack.coremod.transform;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -146,20 +146,20 @@ class ExternalVitalRestrictionTest {
         static int visibleExternalRestriction(int value) { return active ? 0 : value; }
     }
 
-    record Payload(Identifier channel, int id, Vec3 position, Vec3 vector) implements CustomPacketPayload {
+    record Payload(ResourceLocation channel, int id, Vec3 position, Vec3 vector) implements CustomPacketPayload {
         @Override public CustomPacketPayload.Type<Payload> type() { throw new UnsupportedOperationException(); }
     }
 
     static final class State {
-        static Identifier channel;
-        static Identifier other;
+        static ResourceLocation channel;
+        static ResourceLocation other;
         static void send(ServerPlayer player, CustomPacketPayload payload) {}
         static int read(ServerPlayer player) {
-            for (var tag : player.entityTags()) if (tag.startsWith("x:")) return Integer.parseInt(tag.substring(2));
+            for (var tag : player.getTags()) if (tag.startsWith("x:")) return Integer.parseInt(tag.substring(2));
             return 0;
         }
         static void write(ServerPlayer player, int next) {
-            for (var tag : new ArrayList<>(player.entityTags())) if (tag.startsWith("x:")) player.removeTag(tag);
+            for (var tag : new ArrayList<>(player.getTags())) if (tag.startsWith("x:")) player.removeTag(tag);
             if (next > 0) player.addTag("x:" + next);
             send(player, new Payload(channel, player.getId(), player.position(), new Vec3(next, 0, 0)));
         }
@@ -222,14 +222,14 @@ class ExternalVitalRestrictionTest {
     }
 
     static final class Registry {
-        static void bind(Map<Identifier, BiConsumer<ClientLevel, Payload>> map) {
+        static void bind(Map<ResourceLocation, BiConsumer<ClientLevel, Payload>> map) {
             map.put(State.channel, Overlay::receive);
             map.put(State.other, Other::receive);
         }
     }
 
     static final class SharedHandler {
-        static void bind(Map<Identifier, BiConsumer<ClientLevel, Payload>> map) {
+        static void bind(Map<ResourceLocation, BiConsumer<ClientLevel, Payload>> map) {
             map.put(State.channel, Overlay::receive);
             map.put(State.other, Overlay::receive);
         }
@@ -252,6 +252,6 @@ class ExternalVitalRestrictionTest {
             if (amount <= 0 || heart >= count) return 0;
             return heart * 2 >= max - amount ? 1 : 0;
         }
-        static boolean render(GuiGraphicsExtractor graphics, int count, int max) { return part(0, count, max) > 0; }
+        static boolean render(GuiGraphics graphics, int count, int max) { return part(0, count, max) > 0; }
     }
 }

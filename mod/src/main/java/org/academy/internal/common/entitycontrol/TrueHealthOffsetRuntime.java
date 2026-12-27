@@ -1,5 +1,6 @@
 package org.academy.internal.common.entitycontrol;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -221,18 +222,18 @@ public final class TrueHealthOffsetRuntime {
     public static void join(EntityJoinLevelEvent event) {
         if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel)
                 || !(event.getEntity() instanceof LivingEntity entity)) return;
-        var saved = entity.getPersistentData().getCompound(SAVE_KEY).orElse(null);
+        var saved = TagValues.getCompound(entity.getPersistentData(), SAVE_KEY).orElse(null);
         if (saved == null || MisakaVitalState.protects(entity)
                 || !overridesHealth(entity) && !supports(entity)) return;
-        double maximum = saved.getDoubleOr("maximum", Double.NaN);
-        double offset = Double.longBitsToDouble(saved.getLongOr("value", 0) ^ saved.getLongOr("mask", 0));
+        double maximum = TagValues.getDouble(saved, "maximum").orElse(Double.NaN);
+        double offset = Double.longBitsToDouble(TagValues.getLong(saved, "value").orElse(0L) ^ TagValues.getLong(saved, "mask").orElse(0L));
         long now = entity.level().getGameTime();
-        long hit = saved.getLongOr("hit", now - 400);
+        long hit = TagValues.getLong(saved, "hit").orElse(now - 400);
         if (!Double.isFinite(maximum) || maximum <= 0 || !Double.isFinite(offset)
                 || offset < 0 || offset > maximum || hit > now) { clear(entity); return; }
         var state = new HealthOffsetState(maximum, maximum - offset, hit);
-        state.advancedAt = Math.clamp(saved.getLongOr("advanced", hit), hit, now);
-        state.dead = saved.getBooleanOr("dead", false);
+        state.advancedAt = Math.clamp(TagValues.getLong(saved, "advanced").orElse(hit), hit, now);
+        state.dead = saved.getBoolean("dead");
         ((HealthOffsetAccess) entity).academy$setHealthOffset(state);
         ACTIVE.add(entity);
         reconcile(entity);

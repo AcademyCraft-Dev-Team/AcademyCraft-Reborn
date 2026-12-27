@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:misaka_dining_table"
+        "recipe": "academy:misaka_dining_table"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -164,7 +164,7 @@ public final class MagneticStructureService {
 
     private static @Nullable String admit(ServerPlayer player, BlockPos pos, boolean allowNonMagnetic,
                                           boolean preparationEnabled) {
-        var level = player.level();
+        var level = player.serverLevel();
         if (AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) {
             return "destruction_denied";
         }
@@ -339,7 +339,7 @@ public final class MagneticStructureService {
         if (budget < 0 || budget > MAXIMUM_PROGRAM_BUDGET) {
             return ProgramResult.rejected("invalid_budget");
         }
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var backendProblem = StructurePhysics.physicalBackendProblem(level.getServer());
@@ -399,7 +399,7 @@ public final class MagneticStructureService {
                 return ProgramResult.rejected("structure_controlled");
             }
         }
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         if (SubLevelStructureRefs.isSubLevel(reference)) {
@@ -433,7 +433,7 @@ public final class MagneticStructureService {
     }
 
     private static ProgramResult controlSubLevelExisting(ServerPlayer player, ProgramControl existing, UUID runtimeId) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var session = existing.session;
@@ -501,7 +501,7 @@ public final class MagneticStructureService {
         var control = matchingProgram(player, reference, controlId);
         if (control == null) return ProgramResult.rejected("no_matching_control");
         control.moving = false;
-        control.moveExpiresAt = player.level().getGameTime() + MAXIMUM_PROGRAM_MOVE_TICKS;
+        control.moveExpiresAt = player.serverLevel().getGameTime() + MAXIMUM_PROGRAM_MOVE_TICKS;
         return ProgramResult.completed("movement_window_completed", reference);
     }
 
@@ -516,7 +516,7 @@ public final class MagneticStructureService {
             return ProgramResult.rejected("not_movable:capturing");
         }
         if (!isFiniteVector(target)) return ProgramResult.rejected("invalid_target");
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var block = BlockPos.containing(target);
@@ -593,7 +593,7 @@ public final class MagneticStructureService {
 
     private static ProgramResult launchSubLevel(ServerPlayer player, ProgramControl control,
                                              Vec3 direction, double speedScale) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        if (!(player.serverLevel() instanceof ServerLevel level)) {
             return ProgramResult.rejected("host_unavailable");
         }
         var session = control.session;
@@ -680,7 +680,7 @@ public final class MagneticStructureService {
             if (control == null) continue;
             var player = control.controller;
             if (player.hasDisconnected() || !player.isAlive()
-                    || !(player.level() instanceof ServerLevel level)
+                    || !(player.serverLevel() instanceof ServerLevel level)
                     || level.getServer() != server) {
                 releaseProgram(playerId, "controller_unavailable");
                 continue;
@@ -752,7 +752,7 @@ public final class MagneticStructureService {
 
     private static void registerProgram(ServerPlayer player, Session session, int magneticCells,
                                         boolean forceMagnetize) {
-        var gameTime = player.level().getGameTime();
+        var gameTime = player.serverLevel().getGameTime();
         releaseProgram(player.getUUID(), "replaced");
         var overlay = forceMagnetize && magneticCells < session.blockCount()
                 ? gameTime + MAGNETIZATION_TICKS : 0L;
@@ -774,7 +774,7 @@ public final class MagneticStructureService {
 
     private static boolean programControlUsable(ServerPlayer player, Session session, UUID runtimeId) {
         if (session.stage() == Stage.CAPTURING) return false;
-        if (!(player.level() instanceof ServerLevel level)) return false;
+        if (!(player.serverLevel() instanceof ServerLevel level)) return false;
         var handle = StructureSpaces.resolve(level.getServer(), session.reference()).orElse(null);
         return handle != null && handle.lifecycle() == StructureLifecycle.ACTIVE
                 && handle.runtimeId().equals(runtimeId);
@@ -800,7 +800,7 @@ public final class MagneticStructureService {
 
     private static void requireThread(ServerPlayer player) {
         Objects.requireNonNull(player, "player");
-        if (!player.level().getServer().isSameThread()) {
+        if (!player.serverLevel().getServer().isSameThread()) {
             throw new IllegalStateException("Magnetic structure service requires the owning server thread");
         }
     }
@@ -881,8 +881,8 @@ public final class MagneticStructureService {
     private static void reject(ServerPlayer player, String detail, boolean report) {
         AcademyCraft.LOGGER.info("Magnetic pull rejected for {}: {}", player.getUUID(), detail);
         if (report) {
-            player.sendOverlayMessage(Component.translatable(
-                    "message.academy.magnet_manipulation.structure_pull_rejected"));
+            player.displayClientMessage(Component.translatable(
+                    "message.academy.magnet_manipulation.structure_pull_rejected"), true);
         }
     }
 
@@ -918,7 +918,7 @@ public final class MagneticStructureService {
 
         private Session trackExtraction(ServerPlayer actor) {
             captureActor = actor;
-            captureHost = (ServerLevel) actor.level();
+            captureHost = (ServerLevel) actor.serverLevel();
             captureOperationId = transactionId;
             if (reference != null) observeCapture(actor, reference);
             return this;
@@ -985,19 +985,19 @@ public final class MagneticStructureService {
                             double stopDistance, double range, int milestone) {
             if (closed) return false;
             if (requiresMagnetization) {
-                if (reference == null || !MagneticImbuement.active(player.level(), reference)) {
+                if (reference == null || !MagneticImbuement.active(player.serverLevel(), reference)) {
                     close();
                     return false;
                 }
                 participation = 1.0;
             }
-            if (captureHost != null && (captureHost != player.level() || captureActor != player
+            if (captureHost != null && (captureHost != player.serverLevel() || captureActor != player
                     || !player.isAlive() || player.hasDisconnected())) {
                 close();
                 return false;
             }
             if (transactionId != null) {
-                if (!(player.level() instanceof ServerLevel level)) {
+                if (!(player.serverLevel() instanceof ServerLevel level)) {
                     close();
                     return false;
                 }
@@ -1050,7 +1050,7 @@ public final class MagneticStructureService {
                     stage = Stage.SUBLEVEL_RETAINED;
                     return true;
                 }
-                if (!(player.level() instanceof ServerLevel level)) {
+                if (!(player.serverLevel() instanceof ServerLevel level)) {
                     close();
                     return false;
                 }
@@ -1062,7 +1062,7 @@ public final class MagneticStructureService {
                 return true;
             }
             if (stage == Stage.SUBLEVEL_RETAINED) {
-                if (!(player.level() instanceof ServerLevel level)) return false;
+                if (!(player.serverLevel() instanceof ServerLevel level)) return false;
                 var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
                 return handle != null && handle.lifecycle() == StructureLifecycle.ACTIVE;
             }
@@ -1077,7 +1077,7 @@ public final class MagneticStructureService {
 
         private boolean startSubLevelSkillPull(ServerPlayer player, Vec3 destination, Vec3 fallback,
                                             double maxSpeedPerTick, double stopDistance, double range) {
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.serverLevel() instanceof ServerLevel level)) {
                 close();
                 return false;
             }
@@ -1097,7 +1097,7 @@ public final class MagneticStructureService {
 
         private boolean tickSubLevelPull(ServerPlayer player, Vec3 destination, Vec3 fallback,
                                       double maxSpeedPerTick, double stopDistance, double range) {
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.serverLevel() instanceof ServerLevel level)) {
                 close();
                 return false;
             }
@@ -1156,9 +1156,9 @@ public final class MagneticStructureService {
                 region = prepared;
                 return true;
             }
-            var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
-                    level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
-            var bounds = regionBounds(positions, level.getMinY(), level.getMaxY(), limits);
+            var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(), level.getWorldBorder().getMinZ(),
+                    level.getWorldBorder().getMaxX(), (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
+            var bounds = regionBounds(positions, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
             if (bounds == null) {
                 fail(player, "region_cannot_fit_structure");
                 return false;
@@ -1264,7 +1264,7 @@ public final class MagneticStructureService {
             var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
             if (Double.isFinite(range)
                     ? player.getEyePosition().distanceToSqr(center) > range * range
-                    : (!(player.level() instanceof ServerLevel hostLevel)
+                    : (!(player.serverLevel() instanceof ServerLevel hostLevel)
                             || !hostLevel.hasChunkAt(BlockPos.containing(center))
                             || !hostLevel.mayInteract(player, BlockPos.containing(center)))) {
                 close();
@@ -1292,7 +1292,7 @@ public final class MagneticStructureService {
         }
 
         private boolean followRegion(ServerPlayer player, StructureMotionState motion) {
-            if (!(player.level() instanceof ServerLevel level) || region == null) return true;
+            if (!(player.serverLevel() instanceof ServerLevel level) || region == null) return true;
             var projection = projection(level, reference, region.bounds().inflate(16.0));
             if (projection == null) return true;
             var occupied = union(projection.worldCollisionBoxes());
@@ -1304,14 +1304,14 @@ public final class MagneticStructureService {
                     .inflate(motion.angularVelocity().length() * halfDiagonal * ANGULAR_MARGIN_SECONDS);
             var bounds = region.bounds();
             if (edgeDistance(bounds, predicted) >= FOLLOW_TRIGGER) return true;
-            var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
-                    level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
+            var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinBuildHeight(), level.getWorldBorder().getMinZ(),
+                    level.getWorldBorder().getMaxX(), (level.getMaxBuildHeight() - 1), level.getWorldBorder().getMaxZ());
             var candidate = followBounds(bounds, predicted, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                    FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+                    FOLLOW_TRAILING_MARGIN, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
             if (candidate == null || candidate.equals(bounds) || !tryRebind(candidate)) {
 
                 var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                        FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+                        FOLLOW_TRAILING_MARGIN, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1), limits);
                 if (conservative == null || conservative.equals(bounds) || !tryRebind(conservative)) {
                     AcademyCraft.LOGGER.warn("Magnetic pull region follow could not rebase {}; ending safely",
                             reference);

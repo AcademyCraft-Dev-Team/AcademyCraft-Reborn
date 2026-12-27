@@ -4,8 +4,8 @@ import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -42,7 +42,7 @@ public final class ZombieErosion {
     private ZombieErosion() {}
 
     public static boolean supported(Entity entity) {
-        return entity.getType() == EntityTypes.ZOMBIE && entity instanceof Zombie z && !z.isBaby();
+        return entity.getType() == EntityType.ZOMBIE && entity instanceof Zombie z && !z.isBaby();
     }
 
     private static Pose pose(Zombie z, Part part) {
@@ -52,7 +52,7 @@ public final class ZombieErosion {
         if (part == Part.HEAD) rot.rotateY((z.getYHeadRot()-z.yBodyRot)*angle).rotateX(z.getXRot()*angle);
         if (part == Part.RIGHT_ARM || part == Part.LEFT_ARM) {
             int side = part == Part.RIGHT_ARM ? 1 : -1;
-            double attack = z.getSwingAnimation(1), swing = Math.sin(attack*Math.PI);
+            double attack = z.getAttackAnim(1), swing = Math.sin(attack*Math.PI);
             float pitch = (float)(-Math.PI/(z.isAggressive()?1.5:2.25) + swing*1.2
                     - Math.sin((1-(1-attack)*(1-attack))*Math.PI)*.4 + side*Math.sin(z.tickCount*.067)*.05);
             rot.rotateZ((float)(side*(Math.cos(z.tickCount*.09)*.05+.05)))

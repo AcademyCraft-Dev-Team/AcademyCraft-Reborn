@@ -5,7 +5,7 @@ import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 
 import java.nio.charset.StandardCharsets;
@@ -70,8 +70,8 @@ public final class ProgramRunStatusCodec {
         } catch (IllegalArgumentException invalid) { throw new DecoderException("Invalid program status", invalid); }
     }
 
-    private static Identifier identifier(ByteBuf buffer) {
-        var value = Identifier.tryParse(readText(buffer, 128));
+    private static ResourceLocation identifier(ByteBuf buffer) {
+        var value = ResourceLocation.tryParse(readText(buffer, 128));
         if (value == null) throw new DecoderException("Invalid program status identifier");
         return value;
     }

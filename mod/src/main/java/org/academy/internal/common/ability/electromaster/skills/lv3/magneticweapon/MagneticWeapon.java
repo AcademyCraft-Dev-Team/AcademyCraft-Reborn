@@ -5,7 +5,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -95,7 +95,7 @@ public class MagneticWeapon extends Skill {
         InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G,
                                 InputConstants.PRESS, 0)),
-                _ -> Client.onToggle());
+                unused -> Client.onToggle());
         ToggleStatusHud.Companion.registerStateProvider(Skills.MAGNETIC_WEAPON.get(), Client::isActive);
     }
 
@@ -148,7 +148,7 @@ public class MagneticWeapon extends Skill {
                 var adapter = new MagneticWeaponBladeArcVfx(blade);
                 var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/magnetic_weapon"),
                         blade.position().toVector3f());
-                effect.bindArcs("paths", (out, _) -> adapter.emitPaths(out));
+                effect.bindArcs("paths", (out, unused) -> adapter.emitPaths(out));
                 effect.bindGameTime("time");
                 effect.bindFrame(adapter::sample);
                 effect.setRenderDistance(48);
@@ -294,7 +294,7 @@ public class MagneticWeapon extends Skill {
             private void emitActivation(CurveEmission out, Quality quality,
                                         Vec3 bladePosition, long seed, float fade) {
                 var owner = blade.level().getEntity(blade.getOwnerId());
-                if (!(owner instanceof Avatar avatar)) return;
+                if (!(owner instanceof Player avatar)) return;
                 var forward = Vec3.directionFromRotation(0.0f, avatar.getYRot()).normalize();
                 var right = new Vec3(-forward.z, 0.0, forward.x);
                 var handSign = avatar.getMainArm() == HumanoidArm.RIGHT ? 1.0 : -1.0;
@@ -725,15 +725,15 @@ public class MagneticWeapon extends Skill {
                 super(player);
                 this.weaponSlot = weaponSlot;
                 bindWeapon(weaponSlot);
-                blade = new MagneticWeaponBlade(EntityTypes.MAGNETIC_WEAPON_BLADE.get(), player.level());
+                blade = new MagneticWeaponBlade(EntityTypes.MAGNETIC_WEAPON_BLADE.get(), player.serverLevel());
                 blade.configure(player, player.getInventory().getItem(weaponSlot));
-                player.level().addFreshEntity(blade);
+                player.serverLevel().addFreshEntity(blade);
                 syncData();
             }
 
             private boolean hasRoute(LivingEntity target) {
                 return Routing.hasRoute(
-                        player.level(), blade.position(), target.getBoundingBox().getCenter(), player,
+                        player.serverLevel(), blade.position(), target.getBoundingBox().getCenter(), player,
                         MagneticWeaponBladeMotion.Phase.STRIKE, blade.sweep());
             }
 
@@ -744,7 +744,7 @@ public class MagneticWeapon extends Skill {
                         && (target.isCreative() || target.isSpectator())) return false;
                 return HostileTargets.isMarked(player, entity)
                         || player.getLastHurtByMob() == entity
-                        || player.getLastHurtByPlayer() == entity
+                        || player.lastHurtByPlayer == entity
                         || entity instanceof Mob mob && mob.getTarget() == player;
             }
 
@@ -768,7 +768,7 @@ public class MagneticWeapon extends Skill {
                 }
 
                 if (attackCooldown > 0) attackCooldown--;
-                if (pendingAttack != null && player.level() instanceof ServerLevel level) {
+                if (pendingAttack != null && player.serverLevel() instanceof ServerLevel level) {
                     advanceAttack(level, system);
                 }
 
@@ -788,7 +788,7 @@ public class MagneticWeapon extends Skill {
                 var stack = player.getInventory().getItem(weaponSlot);
 
                 if (pendingAttack == null && attackCooldown <= 0
-                        && player.level() instanceof ServerLevel level) {
+                        && player.serverLevel() instanceof ServerLevel level) {
                     var milestone = skill.getEffectiveProficiencyMilestone(player);
                     if (milestone >= 3 && player.tickCount % 20 == 0 && interceptProjectile(level, stack)) {
                         syncData();
@@ -903,9 +903,9 @@ public class MagneticWeapon extends Skill {
                     return;
                 }
 
-                try (var _ = MagneticWeaponPlayerState.open(
+                try (var playerScope = MagneticWeaponPlayerState.open(
                         player, pending.weaponSlot, -1.0f);
-                     var _ = MagneticWeaponAttackContext.open(
+                     var attackScope = MagneticWeaponAttackContext.open(
                              player,
                              target,
                              system.getPlayerDamageMultiplier(player.getUUID())
@@ -921,7 +921,7 @@ public class MagneticWeapon extends Skill {
 
             private void syncData() {
                 var hideMainHand = weaponSlot >= 0
-                        && player.getInventory().getSelectedSlot() == weaponSlot
+                        && player.getInventory().selected == weaponSlot
                         && isSupportedWeapon(player.getInventory().getItem(weaponSlot));
                 var data = new Data(true, weaponSlot, hideMainHand);
                 if (data.equals(player.getData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get()))) return;

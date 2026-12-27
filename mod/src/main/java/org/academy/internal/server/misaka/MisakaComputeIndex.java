@@ -1,11 +1,13 @@
 package org.academy.internal.server.misaka;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
@@ -41,6 +43,11 @@ public final class MisakaComputeIndex extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     private boolean dirty;
     private boolean topologyDirty;
     private final Map<BlockPos, UUID> nodeToNetworkId = new HashMap<>();
@@ -69,7 +76,7 @@ public final class MisakaComputeIndex extends SavedData {
         if (override != null) {
             return override;
         }
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public void markDirty() {

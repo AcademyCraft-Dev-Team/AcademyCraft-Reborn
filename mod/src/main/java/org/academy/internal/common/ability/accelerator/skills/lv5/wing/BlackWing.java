@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -85,8 +86,8 @@ public final class BlackWing extends Skill {
         Client.CONFIG.register(this);
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_B, InputConstants.RELEASE, InputConstants.MOD_ALT)
-        ), _ -> Client.toggle());
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_B, InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
+        ), unused -> Client.toggle());
         ToggleStatusHud.Companion.registerStateProvider(Skills.BLACK_WING.get(), () -> {
             var player = Minecraft.getInstance().player;
             return player != null && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get());
@@ -184,7 +185,7 @@ public final class BlackWing extends Skill {
             @Nullable BlackWingAttackPacket lastAttack;
 
             AttackSession(ServerPlayer player) {
-                level = player.level();
+                level = player.serverLevel();
             }
         }
 
@@ -193,7 +194,7 @@ public final class BlackWing extends Skill {
             var observers = OBSERVERS.get(player);
             if (observers == null) return;
             for (var observer : observers) {
-                if (observer != player && !observer.hasDisconnected() && observer.level() == player.level()
+                if (observer != player && !observer.hasDisconnected() && observer.serverLevel() == player.serverLevel()
                         && observer.distanceToSqr(player) <= 128.0 * 128.0) send.accept(observer);
             }
         }
@@ -201,7 +202,7 @@ public final class BlackWing extends Skill {
         private static @Nullable AttackSession refreshSession(ServerPlayer player) {
             var session = ATTACK_SESSIONS.get(player);
             var active = isActive(player) && player.isAlive() && !player.hasDisconnected();
-            if (session != null && (!active || session.level != player.level())) {
+            if (session != null && (!active || session.level != player.serverLevel())) {
                 var ended = new BlackWingStatePacket(player.getId(), session.epoch, session.sequence, false);
                 sendObservers(player, observer -> MisakaNetworkServer.send(observer, ended));
                 ATTACK_SESSIONS.remove(player);
@@ -217,11 +218,11 @@ public final class BlackWing extends Skill {
         }
 
         private static void startTracking(ServerPlayer observer, ServerPlayer target) {
-            OBSERVERS.computeIfAbsent(target, _ -> Collections.newSetFromMap(new WeakHashMap<>())).add(observer);
+            OBSERVERS.computeIfAbsent(target, unused -> Collections.newSetFromMap(new WeakHashMap<>())).add(observer);
             var session = refreshSession(target);
             if (session == null) return;
             var last = session.lastAttack;
-            var progress = last == null ? 1f : last.pattern().progress(last.startTick(), target.level().getGameTime(), 0f);
+            var progress = last == null ? 1f : last.pattern().progress(last.startTick(), target.serverLevel().getGameTime(), 0f);
             var snapshot = progress >= 0f && progress < 1f;
             MisakaNetworkServer.send(observer, new BlackWingStatePacket(target.getId(), session.epoch,
                     snapshot ? session.sequence - 1 : session.sequence, true));
@@ -289,11 +290,11 @@ public final class BlackWing extends Skill {
             if (!isActive(player)) return;
             var session = refreshSession(player);
             if (session == null) return;
-            var pattern = session.attacks.tryBegin(player.level().getGameTime(),
+            var pattern = session.attacks.tryBegin(player.serverLevel().getGameTime(),
                     () -> WingFlightSupport.trySweepCost(player, Skills.BLACK_WING.get()));
             if (pattern == null) return;
             var packet = new BlackWingAttackPacket(player.getId(), pattern,
-                    player.level().getGameTime(), attackTargets(player, pattern), session.epoch, ++session.sequence, 0f);
+                    player.serverLevel().getGameTime(), attackTargets(player, pattern), session.epoch, ++session.sequence, 0f);
             session.lastAttack = packet;
             sendObservers(player, observer -> MisakaNetworkServer.send(observer, packet));
             WingFlightSupport.fanAttack(player, Skills.BLACK_WING.get());
@@ -312,8 +313,8 @@ public final class BlackWing extends Skill {
 
         private static Vec3 groundTarget(ServerPlayer player, Vec3 corner) {
             var top = corner.add(0, 16, 0);
-            var ground = player.level().clip(new ClipContext(top,
-                    new Vec3(corner.x, player.level().getMinY(), corner.z),
+            var ground = player.serverLevel().clip(new ClipContext(top,
+                    new Vec3(corner.x, player.serverLevel().getMinBuildHeight(), corner.z),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             return ground.getType() == HitResult.Type.MISS ? corner : ground.getLocation().add(0, 0.05, 0);
         }
@@ -326,7 +327,7 @@ public final class BlackWing extends Skill {
             var distance = origin.distanceToSqr(target);
             // Use the nearest entity along the aim ray, stopping at the first block.
             var rayBounds = player.getBoundingBox().expandTowards(target.subtract(origin)).inflate(1.0);
-            for (var entity : player.level().getEntitiesOfClass(LivingEntity.class, rayBounds,
+            for (var entity : player.serverLevel().getEntitiesOfClass(LivingEntity.class, rayBounds,
                     e -> e != player && e.isAlive())) {
                 var intersection = entity.getBoundingBox().inflate(0.15).clip(origin, target);
                 if (intersection.isPresent() && origin.distanceToSqr(intersection.get()) < distance) {

@@ -1,32 +1,23 @@
 package org.academy.internal.server.config.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -40,29 +31,25 @@ import org.academy.internal.server.ability.AbilityBlockDrops;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.internal.server.config.DimensionEffectsConfig;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class DimensionEffectsGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("dimension_effects_function");
 
     private DimensionEffectsGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> PolicyTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(DimensionEffectsGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("dimension_effects"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+                AcademyCraft.academy("dimension_effects"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("dimension_effects_authority"), new PolicyTest(data));
     }
@@ -76,7 +63,7 @@ public final class DimensionEffectsGameTests {
         var attacker = createPlayer(helper, "policy-attacker");
         var target = createPlayer(helper, "policy-target");
         try {
-            var dimension = level.dimension().identifier().toString();
+            var dimension = level.dimension().location().toString();
             var skill = Skills.MINING_BEAM.get();
             config.pvp = new DimensionEffectsConfig.DimensionRule();
             config.blockDestruction = new DimensionEffectsConfig.DimensionRule();
@@ -118,8 +105,8 @@ public final class DimensionEffectsGameTests {
                     "Block whitelist must override global and independent per-skill switches");
 
             config.pvp.whitelist = Set.of(dimension);
-            config.pvp.blacklist = Set.of(Level.NETHER.identifier().toString());
-            config.blockDestruction.blacklist = Set.of(Level.NETHER.identifier().toString());
+            config.pvp.blacklist = Set.of(Level.NETHER.location().toString());
+            config.blockDestruction.blacklist = Set.of(Level.NETHER.location().toString());
             var nether = level.getServer().getLevel(Level.NETHER);
             helper.assertTrue(nether != null, "Nether level must be present");
             helper.assertTrue(AbilityEffectPolicy.blockDestruction(nether) == AbilityEffectPolicy.Decision.DENY,
@@ -170,7 +157,7 @@ public final class DimensionEffectsGameTests {
             helper.assertTrue(!SkillDamageUtil.apply(attacker, target, skill, DamageTypes.CTA, 5.0f),
                     "Forbidden true-health skill damage was accepted");
             helper.assertTrue(target.getHealth() == beforeHealth, "Forbidden damage changed target health");
-            var cow = helper.spawn(EntityTypes.COW, 5, 2, 1);
+            var cow = helper.spawn(EntityType.COW, 5, 2, 1);
             helper.assertTrue(PvpSetting.protectionReason(attacker, cow) == PvpSetting.ProtectionReason.NONE,
                     "PVP dimension restrictions must not reject PVE");
             helper.assertTrue(PvpSetting.protectionReason(attacker, attacker) == PvpSetting.ProtectionReason.NONE,
@@ -226,18 +213,17 @@ public final class DimensionEffectsGameTests {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 profile, cookie.clientInformation());
         var position = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
-        player.snapTo(position.x, position.y, position.z, 0, 0);
+        player.moveTo(position.x, position.y, position.z, 0, 0);
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(GameType.SURVIVAL);
         return player;
     }
 
-    private static final class PolicyTest extends GameTestInstance {
-        private static final MapCodec<PolicyTest> CODEC = TestData.CODEC.xmap(PolicyTest::new, PolicyTest::info);
+    private static final class PolicyTest extends GameTestData.Instance {
 
-        private PolicyTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private PolicyTest(GameTestData info) {
             super(info);
         }
 
@@ -246,14 +232,5 @@ public final class DimensionEffectsGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Server dimension effect authority");
-        }
     }
 }

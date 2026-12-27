@@ -45,7 +45,7 @@ public final class MisakaDailyTicker {
         var namesToRefresh = new HashSet<String>();
         var onlineNames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (var player : server.getPlayerList().getPlayers()) {
-            onlineNames.add(player.getGameProfile().name());
+            onlineNames.add(player.getGameProfile().getName());
         }
         for (var record : roster.all()) {
             if (record.lastDailyResetDay == day) {

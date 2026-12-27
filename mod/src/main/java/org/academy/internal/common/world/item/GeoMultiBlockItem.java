@@ -1,12 +1,12 @@
 package org.academy.internal.common.world.item;
 
-import com.geckolib.animatable.GeoItem;
-import com.geckolib.animatable.client.GeoRenderProvider;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.renderer.GeoItemRenderer;
-import com.geckolib.util.GeckoLibUtil;
-import net.minecraft.resources.Identifier;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.util.GeckoLibUtil;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.client.renderer.item.GeoBlockItemRenderer;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.jspecify.annotations.Nullable;
@@ -15,22 +15,22 @@ import java.util.function.Consumer;
 
 public class GeoMultiBlockItem extends MultiBlockItem implements GeoItem {
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
-    private final Identifier geoModelId;
+    private final ResourceLocation geoModelId;
     private final float renderScale;
 
-    public GeoMultiBlockItem(MultiBlock block, Properties properties, Identifier geoModelId) {
+    public GeoMultiBlockItem(MultiBlock block, Properties properties, ResourceLocation geoModelId) {
         this(block, properties, geoModelId, 1.0F);
     }
 
     public GeoMultiBlockItem(
-            MultiBlock block, Properties properties, Identifier geoModelId, float renderScale
+            MultiBlock block, Properties properties, ResourceLocation geoModelId, float renderScale
     ) {
         super(block, properties);
         this.geoModelId = geoModelId;
         this.renderScale = renderScale;
     }
 
-    public Identifier geoModelId() {
+    public ResourceLocation geoModelId() {
         return geoModelId;
     }
 

@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,7 +17,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 public final class ProgramVm {
-    private static final Identifier FACTOR_SELECT = AcademyCraft.academy("program/core/logic/factor_select");
+    private static final ResourceLocation FACTOR_SELECT = AcademyCraft.academy("program/core/logic/factor_select");
     private static final ProgramInputView NO_INPUTS = new ProgramInputView(Map.of());
     private static final ProgramValue<?> EMPTY_COLLECTION = new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION,
             new ProgramFactor.Collection(List.of()));
@@ -443,7 +443,7 @@ public final class ProgramVm {
                             || kind == ProgramRunStatus.WaitKind.RETRY ? wakeAt : -1, kind);
         }
 
-        record ObservationView(int sourceNodeId, @Nullable Identifier nodeType, long logicalTick, long wakeAt,
+        record ObservationView(int sourceNodeId, @Nullable ResourceLocation nodeType, long logicalTick, long wakeAt,
                                ProgramRunStatus.WaitKind kind) {}
 
         private ProgramInputView resolveInputs(
@@ -704,7 +704,7 @@ public final class ProgramVm {
                 || !(targets.caster() instanceof ServerPlayer player)) return null;
         var uuid = invocation.consumeAttention();
         if (uuid == null) return null;
-        var target = player.level().getEntity(uuid);
+        var target = player.serverLevel().getEntity(uuid);
         return target != null && target.isAlive() && targets.positionOf(target).isPresent() ? target : null;
     }
 
@@ -763,7 +763,7 @@ public final class ProgramVm {
         }
     }
 
-    private static boolean blockEventAction(Identifier id) {
+    private static boolean blockEventAction(ResourceLocation id) {
         if (id.getNamespace().equals("academy") && (id.getPath().equals(ProgramBindings.path("dismantle"))
                 || id.getPath().equals(ProgramBindings.path("summon"))
                 || id.getPath().equals(ProgramBindings.path("settle")))) return true;
@@ -779,7 +779,7 @@ public final class ProgramVm {
         };
     }
 
-    static synchronized long recordFailure(@Nullable UUID programId, int nodeId, Identifier nodeType,
+    static synchronized long recordFailure(@Nullable UUID programId, int nodeId, ResourceLocation nodeType,
                                           Throwable failure, long tick) {
         var key = FailureKey.from(programId, nodeId, nodeType, failure);
         var window = FAILURE_LOGS.get(key);
@@ -800,9 +800,9 @@ public final class ProgramVm {
         return -1;
     }
 
-    private record FailureKey(@Nullable UUID programId, int nodeId, Identifier nodeType,
+    private record FailureKey(@Nullable UUID programId, int nodeId, ResourceLocation nodeType,
                               Class<? extends Throwable> exceptionType, String reason) {
-        private static FailureKey from(@Nullable UUID programId, int nodeId, Identifier nodeType,
+        private static FailureKey from(@Nullable UUID programId, int nodeId, ResourceLocation nodeType,
                                        Throwable failure) {
             var root = failure;
             String reason = null;

@@ -4,7 +4,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.academy.api.common.structure.StructurePose;
@@ -68,8 +68,8 @@ class NativeStructureViewTest {
 
     @Test
     void smallHeaderPreservesPersistentAndRuntimeIdentitiesAndArbitraryPose() {
-        var reference = new StructureRef(STRUCTURE_ID, Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 7);
+        var reference = new StructureRef(STRUCTURE_ID, ResourceLocation.withDefaultNamespace("overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "native_level"), 7);
         var pose = new StructurePose(new Vec3(-29_000_000.25, -63.75, 29_000_000.5),
                 new Quaterniond().rotationXYZ(0.731, -1.257, 2.311));
         var expected = new NativeStructureViewState(reference, RUNTIME_ID, 1_234, pose);
@@ -112,8 +112,8 @@ class NativeStructureViewTest {
     private static void writeHeader(RegistryFriendlyByteBuf buffer, long generation, long revision,
                                     double originX, double rotationX, double rotationW) {
         buffer.writeUUID(STRUCTURE_ID);
-        buffer.writeIdentifier(Identifier.withDefaultNamespace("overworld"));
-        buffer.writeIdentifier(Identifier.fromNamespaceAndPath("academy", "native_level"));
+        buffer.writeResourceLocation(ResourceLocation.withDefaultNamespace("overworld"));
+        buffer.writeResourceLocation(ResourceLocation.fromNamespaceAndPath("academy", "native_level"));
         buffer.writeVarLong(generation);
         buffer.writeUUID(RUNTIME_ID);
         buffer.writeVarLong(revision);

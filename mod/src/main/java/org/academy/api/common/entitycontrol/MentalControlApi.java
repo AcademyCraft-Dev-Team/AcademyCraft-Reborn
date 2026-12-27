@@ -1,6 +1,6 @@
 package org.academy.api.common.entitycontrol;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +16,7 @@ public final class MentalControlApi {
     public interface Backend {
         ControlHandle apply(ControlRequest request);
 
-        void registerAdapter(Identifier id, int priority, MentalControlAdapter adapter);
+        void registerAdapter(ResourceLocation id, int priority, MentalControlAdapter adapter);
 
         Optional<MentalControlAdapter> findAdapter(LivingEntity subject);
 
@@ -55,7 +55,7 @@ public final class MentalControlApi {
         void releaseByControllerSourceAndSubject(
                 MinecraftServer server,
                 UUID controllerId,
-                Identifier source,
+                ResourceLocation source,
                 UUID subjectId
         );
     }
@@ -77,7 +77,7 @@ public final class MentalControlApi {
         return requireBackend().apply(request);
     }
 
-    public static void registerAdapter(Identifier id, int priority, MentalControlAdapter adapter) {
+    public static void registerAdapter(ResourceLocation id, int priority, MentalControlAdapter adapter) {
         var current = backend;
         if (current != null) current.registerAdapter(id, priority, adapter);
     }
@@ -209,7 +209,7 @@ public final class MentalControlApi {
     public static void releaseByControllerSourceAndSubject(
             @Nullable MinecraftServer server,
             UUID controllerId,
-            Identifier source,
+            ResourceLocation source,
             UUID subjectId
     ) {
         var current = backend;

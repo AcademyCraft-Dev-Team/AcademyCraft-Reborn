@@ -384,7 +384,7 @@ final class LiveExtractionMotion {
         if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
                 || actor instanceof ServerPlayer player && player.hasDisconnected()
                 || host.getServer().getLevel(host.dimension()) != host
-                || !context.reference().dimension().equals(host.dimension().identifier())
+                || !context.reference().dimension().equals(host.dimension().location())
                 || !StructureDirectControl.matches(context.reference(), actor.getUUID(), control, context.runtimeId())) return Optional.empty();
         var body = StructureBackendRouter.orientationAccess(host, context.reference())
                 .flatMap(access -> access.observeLinear(host, context.reference()));

@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -47,7 +47,7 @@ public record ProgramBook(
         );
     }
 
-    public boolean hasCompatiblePrograms(Identifier category) {
+    public boolean hasCompatiblePrograms(ResourceLocation category) {
         for (var item : packages.values()) {
             if (!item.program().category().equals(category)) return false;
         }

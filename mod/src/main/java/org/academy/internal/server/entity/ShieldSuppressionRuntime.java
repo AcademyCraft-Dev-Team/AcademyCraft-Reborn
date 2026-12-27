@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -27,9 +27,9 @@ import java.util.function.Supplier;
 
 @EventBusSubscriber
 public final class ShieldSuppressionRuntime {
-    private static final Map<Entity, Map<Identifier, VitalSuppressionState>> STATES = new IdentityHashMap<>();
-    private static final Map<Identifier, ShieldPoolAdapter> POOLS = new LinkedHashMap<>();
-    private static final Map<ShieldPoolAdapter, Identifier> IDS = new IdentityHashMap<>();
+    private static final Map<Entity, Map<ResourceLocation, VitalSuppressionState>> STATES = new IdentityHashMap<>();
+    private static final Map<ResourceLocation, ShieldPoolAdapter> POOLS = new LinkedHashMap<>();
+    private static final Map<ShieldPoolAdapter, ResourceLocation> IDS = new IdentityHashMap<>();
     private static volatile List<RegisteredPool> poolSnapshot = List.of();
     private static volatile Set<ShieldPoolAdapter> disabled = Set.of();
     private static final ShieldSuppressionLease INACTIVE = new ShieldSuppressionLease() {
@@ -44,7 +44,7 @@ public final class ShieldSuppressionRuntime {
     static {
         register(AnalyzedShieldPools.ADAPTER);
         register(new ShieldPoolAdapter() {
-            public Identifier id() { return ShieldSuppressionService.ABSORPTION; }
+            public ResourceLocation id() { return ShieldSuppressionService.ABSORPTION; }
             public boolean supports(Entity subject) { return subject instanceof LivingEntity; }
             public float current(Entity subject) { return absorption((LivingEntity) subject); }
             public void writeCurrent(Entity subject, float amount) { ((LivingEntity) subject).setAbsorptionAmount(amount); }
@@ -68,12 +68,12 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private static synchronized ShieldPoolAdapter pool(Identifier id) {
+    private static synchronized ShieldPoolAdapter pool(ResourceLocation id) {
         var pool = POOLS.get(id);
         if (pool == null) throw new IllegalArgumentException("Unknown shield pool " + id);
         return pool;
     }
-    private static synchronized Identifier id(ShieldPoolAdapter adapter) { return IDS.get(adapter); }
+    private static synchronized ResourceLocation id(ShieldPoolAdapter adapter) { return IDS.get(adapter); }
     private static boolean enabled(ShieldPoolAdapter adapter) { return !disabled.contains(adapter); }
 
     private static <T extends @Nullable Object> T provider(ShieldPoolAdapter adapter, Supplier<T> call, T fallback) {
@@ -117,18 +117,18 @@ public final class ShieldSuppressionRuntime {
                 : subject.absorptionAmount;
     }
 
-    public static ShieldSuppressionLease acquireCommitted(Entity target, Identifier source, int duration,
-                                                           Identifier poolId, float remaining) {
+    public static ShieldSuppressionLease acquireCommitted(Entity target, ResourceLocation source, int duration,
+                                                           ResourceLocation poolId, float remaining) {
         return acquire(target, source, duration, poolId, remaining, true);
     }
 
-    public static ShieldSuppressionLease acquireExpected(Entity target, Identifier source, int duration,
-                                                          Identifier poolId, float remaining) {
+    public static ShieldSuppressionLease acquireExpected(Entity target, ResourceLocation source, int duration,
+                                                          ResourceLocation poolId, float remaining) {
         return acquire(target, source, duration, poolId, remaining, false);
     }
 
-    private static ShieldSuppressionLease acquire(Entity target, Identifier source, int duration,
-                                                   Identifier poolId, float remaining, boolean requirePhysicalWrite) {
+    private static ShieldSuppressionLease acquire(Entity target, ResourceLocation source, int duration,
+                                                   ResourceLocation poolId, float remaining, boolean requirePhysicalWrite) {
         var adapter = pool(poolId);
         requireServer(target);
         Objects.requireNonNull(source);
@@ -173,7 +173,7 @@ public final class ShieldSuppressionRuntime {
         return List.copyOf(result);
     }
 
-    public static void declareDamage(Entity target, Identifier poolId, DamageSource source, float damage) {
+    public static void declareDamage(Entity target, ResourceLocation poolId, DamageSource source, float damage) {
         if (!Float.isFinite(damage) || damage <= 0 || source == null || target.level().isClientSide()
                 || isHurtNotification(target)) return;
         requireServer(target);
@@ -188,7 +188,7 @@ public final class ShieldSuppressionRuntime {
         declareDamage(subject, poolId, source, before, damage);
     }
 
-    public static void declareDamage(Entity target, Identifier poolId, DamageSource source, float before, float damage) {
+    public static void declareDamage(Entity target, ResourceLocation poolId, DamageSource source, float before, float damage) {
         if (!valid(before) || before <= 0 || !Float.isFinite(damage) || damage <= 0 || source == null
                 || target.level().isClientSide() || isReconciling(target) || isHurtNotification(target)) return;
         requireServer(target);
@@ -200,7 +200,7 @@ public final class ShieldSuppressionRuntime {
     }
 
     public static ShieldSuppressionService.Scope beginExpectedDamage(Entity target, DamageSource source,
-                                                                      Identifier poolId, float damage) {
+                                                                      ResourceLocation poolId, float damage) {
         if (target.level().isClientSide() || isReconciling(target) || isHurtNotification(target)) return () -> {};
         var before = snapshot(target).stream().filter(pool -> pool.pool().equals(poolId)).findFirst().orElse(null);
         if (before != null && (isReconciling(before.subject()) || isHurtNotification(before.subject()))) return () -> {};
@@ -218,7 +218,7 @@ public final class ShieldSuppressionRuntime {
         };
     }
 
-    public static float projected(Entity subject, Identifier pool, float observed) {
+    public static float projected(Entity subject, ResourceLocation pool, float observed) {
         if (subject == null || isRawRead(subject)) return Float.NaN;
         var state = state(subject, pool);
         if (state == null || !enabled(pool(pool))) return Float.NaN;
@@ -283,7 +283,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    public static void recordCommitted(Entity subject, Identifier pool, float accepted) {
+    public static void recordCommitted(Entity subject, ResourceLocation pool, float accepted) {
         if (!valid(accepted) || subject instanceof LivingEntity living && TrueDamageCompatibility.isHurtNotification(living)) return;
         if (isReconciling(subject)) reconcileObservations(subject, pool, accepted);
         var state = state(subject, pool);
@@ -324,7 +324,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private static void notifyLoss(Entity subject, Identifier pool, float before, float remaining, @Nullable DamageSource source) {
+    private static void notifyLoss(Entity subject, ResourceLocation pool, float before, float remaining, @Nullable DamageSource source) {
         if (!valid(before) || !valid(remaining) || remaining >= before) return;
         if (isReconciling(subject)) { reconcileObservations(subject, pool, remaining); return; }
         var observations = OBSERVATIONS.get();
@@ -343,23 +343,23 @@ public final class ShieldSuppressionRuntime {
         if (source != null) NeoForge.EVENT_BUS.post(new ShieldDamageCommitEvent(subject, source, pool, before, remaining));
     }
 
-    private static void reconcileObservations(Entity subject, Identifier pool, float remaining) {
+    private static void reconcileObservations(Entity subject, ResourceLocation pool, float remaining) {
         var observations = OBSERVATIONS.get();
         if (observations == null) return;
         for (var observation : observations) if (observation.subject == subject && observation.pool.id().equals(pool))
             observation.notified = Math.min(observation.notified, remaining);
     }
 
-    private static @Nullable VitalSuppressionState state(Entity subject, Identifier pool) {
+    private static @Nullable VitalSuppressionState state(Entity subject, ResourceLocation pool) {
         synchronized (STATES) { var states = STATES.get(subject); return states == null ? null : states.get(pool); }
     }
-    static Map<Identifier, VitalSuppressionState> captureTransfer(Entity subject) {
+    static Map<ResourceLocation, VitalSuppressionState> captureTransfer(Entity subject) {
         synchronized (STATES) {
             var states = STATES.get(subject);
             return states == null ? Map.of() : Map.copyOf(states);
         }
     }
-    static void bindTransfer(Entity previous, Entity replacement, Map<Identifier, VitalSuppressionState> states, long delta) {
+    static void bindTransfer(Entity previous, Entity replacement, Map<ResourceLocation, VitalSuppressionState> states, long delta) {
         if (states.isEmpty()) return;
         synchronized (STATES) {
             STATES.remove(previous);
@@ -401,7 +401,7 @@ public final class ShieldSuppressionRuntime {
         subjects.forEach(ShieldSuppressionRuntime::clear);
     }
     static void clear(Entity subject) {
-        Map<Identifier, VitalSuppressionState> states;
+        Map<ResourceLocation, VitalSuppressionState> states;
         synchronized (STATES) { states = STATES.remove(subject); }
         if (states != null) for (var id : states.keySet()) {
             var adapter = pool(id);
@@ -432,7 +432,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private record RegisteredPool(Identifier id, ShieldPoolAdapter adapter) {}
+    private record RegisteredPool(ResourceLocation id, ShieldPoolAdapter adapter) {}
 
     private static final class Observation {
         final Entity subject;
@@ -467,7 +467,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private record Lease(SuppressionSubject owner, Identifier source, long token, Identifier poolId,
+    private record Lease(SuppressionSubject owner, ResourceLocation source, long token, ResourceLocation poolId,
                          VitalSuppressionState state) implements ShieldSuppressionLease {
         @Override public @Nullable Entity subject() { return owner.get(); }
         public boolean isActive() {

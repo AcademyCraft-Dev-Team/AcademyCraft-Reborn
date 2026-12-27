@@ -6,11 +6,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.academy.internal.common.world.level.block.entity.InertAimDiffusionFieldBlockEntity;
@@ -32,7 +32,7 @@ final class InertAimDiffusionFieldRenderer
 
     @Override
     public void extractRenderState(InertAimDiffusionFieldBlockEntity blockEntity, State state,
-                                   float partialTick, Vec3 camera, ModelFeatureRenderer.@Nullable CrumblingOverlay overlay) {
+                                   float partialTick, Vec3 camera, BlockEntityRenderState.@Nullable CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, state, partialTick, camera, overlay);
         var level = blockEntity.getLevel();
         state.visible = level != null && ImaginaryDistrictPhase.canPerceive(Minecraft.getInstance().player);
@@ -44,7 +44,7 @@ final class InertAimDiffusionFieldRenderer
         if (!state.visible) return;
         pose.pushPose();
         pose.translate(0.5, 0.53 + Math.sin(state.age * Math.PI / 40) * 0.035, 0.5);
-        pose.rotate(Axis.YP.rotationDegrees(state.age * 1.5F));
+        pose.mulPose(Axis.YP.rotationDegrees(state.age * 1.5F));
         WorldLineOverlayPass.blockEffects(collector).submitCustomGeometry(pose, Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE, (transform, vertices) -> {
             Matrix4f matrix = transform.pose();
             for (int side = 0; side < 3; side++) {

@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -9,11 +9,11 @@ import org.jspecify.annotations.Nullable;
 final class PropsStructureCheckState {
     static final int MOVING_INTERVAL = 20;
     static final int STATIONARY_INTERVAL = 200;
-    private @Nullable Identifier dimension;
+    private @Nullable ResourceLocation dimension;
     private long position;
     private long lastCheckTick;
 
-    boolean shouldCheck(long tick, Identifier currentDimension, long currentPosition, int phase) {
+    boolean shouldCheck(long tick, ResourceLocation currentDimension, long currentPosition, int phase) {
         if (Math.floorMod(tick, MOVING_INTERVAL) != Math.floorMod(phase, MOVING_INTERVAL)) return false;
         if (currentDimension.equals(dimension) && position == currentPosition
                 && tick >= lastCheckTick && tick - lastCheckTick < STATIONARY_INTERVAL) return false;

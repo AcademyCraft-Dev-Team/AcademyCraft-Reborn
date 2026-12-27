@@ -67,7 +67,7 @@ public class MixinPlugin implements IMixinConfigPlugin {
             int entity = switch (wrapper < 0 ? method.name : method.name.substring(0, wrapper)) {
                 case "tickNonPassenger" -> 1;
                 case "tickPassenger" -> 2;
-                case "keyPress", "onButton", "onScroll", "turnPlayer",
+                case "keyPress", "onPress", "onScroll", "turnPlayer",
                      "handleKey", "handleMouseButton", "handleMouseScroll" -> 0;
                 default -> -1;
             };

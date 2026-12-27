@@ -1,7 +1,7 @@
 package org.academy;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -125,7 +125,7 @@ public final class AcademySpatialServices {
         return VectorTimeRuntime.record(actor, target, redirect);
     }
 
-    public static void registerAdapter(Identifier id, BlockSpatialTransfers.Adapter adapter) {
+    public static void registerAdapter(ResourceLocation id, BlockSpatialTransfers.Adapter adapter) {
         BlockTransferRuntime.register(id, adapter);
     }
 

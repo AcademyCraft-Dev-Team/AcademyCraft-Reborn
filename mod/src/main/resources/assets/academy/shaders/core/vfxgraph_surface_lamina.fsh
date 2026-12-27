@@ -27,7 +27,7 @@ void main() {
     float grain = texture(Sampler0, texCoord * 0.065 + materialPhase * 0.03).r;
     vec3 whiteMatter = vec3(0.98, 0.978, 0.967) * (light - margin * 0.025 + (grain - 0.5) * 0.012);
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
-    alpha *= smoothstep(0.0, 0.000008, gl_FragCoord.z - texture(Sampler1, screenUv).r);
+    alpha *= smoothstep(0.0, 0.000008, texture(Sampler1, screenUv).r - gl_FragCoord.z);
     if (alpha < 0.003) discard;
     fragColor = vec4(vertexColor.rgb * whiteMatter, alpha);
 }

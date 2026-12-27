@@ -8,14 +8,13 @@ import net.minecraft.world.level.Level;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 public class LightOrb extends RenderOnlyEntity {
     public static final EntityDataAccessor<Float> SCALE = SynchedEntityData.defineId(
             LightOrb.class, EntityDataSerializers.FLOAT
     );
-    public static final EntityDataAccessor<Vector3fc> COLOR = SynchedEntityData.defineId(
+    public static final EntityDataAccessor<Vector3f> COLOR = SynchedEntityData.defineId(
             LightOrb.class, EntityDataSerializers.VECTOR3
     );
     private int lifeTime = -1;
@@ -65,7 +64,7 @@ public class LightOrb extends RenderOnlyEntity {
     }
 
     public Vector3f getColor() {
-        return (Vector3f) entityData.get(COLOR);
+        return entityData.get(COLOR);
     }
 
     public int getLifeTime() {

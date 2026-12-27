@@ -1,23 +1,15 @@
 package org.academy.internal.server.ability.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -30,29 +22,24 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
-import java.util.List;
-
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.player;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class VectorHealthProtectionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("vector_health_coremod_test_function");
 
     private VectorHealthProtectionGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(VectorHealthProtectionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("vector_health_coremod"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("vector_health_coremod"));
         event.registerTest(AcademyCraft.academy("vector_health_coremod"), new Instance(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 80, 0, true,
+                environment, ResourceLocation.withDefaultNamespace("empty"), 80, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -78,12 +65,12 @@ public final class VectorHealthProtectionGameTests {
         skill.toggle(player);
         check(helper, VectorReflection.Server.usesFullInstanceProtection(player),
                 "Vector Reflection did not activate");
-        player.damageCooldownTime = 20;
-        player.setInvulnerableTime(12);
+        player.invulnerableTime = 20;
+        player.setInvulnerable(true);
         VectorReflection.Server.maintainProtection(player);
-        check(helper, player.damageCooldownTime == 0 && player.getInvulnerableTime() == 12,
-                "Vector maintenance must clear hurt cooldown without removing temporary invulnerability");
-        player.setInvulnerableTime(0);
+        check(helper, player.invulnerableTime == 0 && player.isInvulnerable(),
+                "Vector maintenance must clear hurt cooldown without removing invulnerability");
+        player.setInvulnerable(false);
         near(helper, 20, player.getHealth(), "initial guarded health");
         var initial = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
         check(helper, initial.active() && initial.health() == 20 && initial.maximum() == 40, "missing initial owner state");
@@ -150,7 +137,7 @@ public final class VectorHealthProtectionGameTests {
                     VectorAttackScope.blockRejectedHit(victim, attacker, source)
                             && !VectorAttackScope.blockRejectedHit(attacker, victim, source)
                             && !VectorAttackScope.blockRejectedHit(victim, attacker, victim.damageSources().generic())
-                            && !VectorReflection.Server.hurtServer(victim, victim.level(), source, 20).getLeft()),
+                            && !VectorReflection.Server.hurtServer(victim, victim.serverLevel(), source, 20).getLeft()),
                     "query did not isolate the rejected hit");
             check(helper, !VectorAttackScope.blockRejectedHit(victim, attacker, source), "query scope leaked");
             var failure = new IllegalStateException("interrupted query");
@@ -159,7 +146,7 @@ public final class VectorHealthProtectionGameTests {
             } catch (IllegalStateException expected) {
                 check(helper, expected == failure && !VectorAttackScope.readOnly(victim, source), "failed query leaked");
             }
-            TrueDamageCompatibility.notifyCustomHurt(victim, victim.level(), victim.damageSources().generic(), 20);
+            TrueDamageCompatibility.notifyCustomHurt(victim, victim.serverLevel(), victim.damageSources().generic(), 20);
             near(helper, cp, system.getPlayerAvailableCP(victim.getUUID()), "probe or query charged CP");
             near(helper, 20, victim.getHealth(), "probe or query changed health");
             var calls = new int[1];
@@ -178,10 +165,9 @@ public final class VectorHealthProtectionGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -197,14 +183,5 @@ public final class VectorHealthProtectionGameTests {
             }
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Player health protection");
-        }
     }
 }

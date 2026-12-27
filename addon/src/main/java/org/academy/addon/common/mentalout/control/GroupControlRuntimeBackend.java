@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.control;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.*;
@@ -11,7 +11,7 @@ import java.util.UUID;
 
 public final class GroupControlRuntimeBackend implements GroupControlApi.Backend {
     @Override
-    public void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter) {
+    public void registerAdapter(ResourceLocation id, int priority, GroupControlAdapter adapter) {
         GroupControlRuntime.registerAdapter(id, priority, adapter);
     }
 
@@ -36,12 +36,12 @@ public final class GroupControlRuntimeBackend implements GroupControlApi.Backend
     }
 
     @Override
-    public void cancelByControllerAndSource(UUID controllerId, Identifier source) {
+    public void cancelByControllerAndSource(UUID controllerId, ResourceLocation source) {
         GroupControlRuntime.cancelByControllerAndSource(controllerId, source);
     }
 
     @Override
-    public void cancelSubjects(UUID controllerId, Identifier source, Set<UUID> subjectIds) {
+    public void cancelSubjects(UUID controllerId, ResourceLocation source, Set<UUID> subjectIds) {
         GroupControlRuntime.cancelSubjects(controllerId, source, subjectIds);
     }
 }

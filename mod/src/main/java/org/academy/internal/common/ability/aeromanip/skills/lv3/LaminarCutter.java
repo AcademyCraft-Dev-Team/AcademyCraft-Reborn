@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -7,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -91,7 +92,7 @@ public final class LaminarCutter extends Skill {
     private static final double BLADE_HALF_WIDTH = 2.5;
     private static final double BLADE_HALF_THICKNESS = 0.55;
     private static final double ENTITY_BLADE_HALF_THICKNESS = 0.8;
-    private static final Identifier LAMINAR_FRACTURE_ID = AcademyCraft.academy("laminar_fracture");
+    private static final ResourceLocation LAMINAR_FRACTURE_ID = AcademyCraft.academy("laminar_fracture");
 
     public LaminarCutter() {
         super(Builder.of(AbilityCategories.AEROMANIP.get()).damage().level(AbilityLevel.LEVEL3).energyCost(30_000)
@@ -109,12 +110,12 @@ public final class LaminarCutter extends Skill {
                 InputSystem.InputType.MOUSE,
                 InputConstants.MOUSE_BUTTON_RIGHT,
                 InputSystem.ANY_ACTION,
-                InputConstants.MOD_ALT);
+                GLFW.GLFW_MOD_ALT);
         var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_CAST,
                 defaultBinding,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
-                        InputSystem.ANY_ACTION, InputConstants.MOD_ALT));
+                        InputSystem.ANY_ACTION, GLFW.GLFW_MOD_ALT));
         if (binding.action() != InputSystem.ANY_ACTION) {
             binding = new InputSystem.KeyCombination(
                     binding.type(), binding.keys(), InputSystem.ANY_ACTION, binding.modifiers(),
@@ -123,10 +124,10 @@ public final class LaminarCutter extends Skill {
             AcademyCraftClient.Config.INSTANCE.save();
         }
         InputSystem.addMaintainedKeyBinding(
-                Client.KEY_NAME_CAST, binding, _ -> Client.start(), _ -> Client.stop());
+                Client.KEY_NAME_CAST, binding, unused -> Client.start(), unused -> Client.stop());
         InputSystem.addKeyBinding(Client.KEY_DOWNGRADE, Client.CONFIG.getKeyBinding(Client.KEY_DOWNGRADE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V, InputConstants.PRESS,
-                        InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)), _ -> Client.toggleDowngrade());
+                        GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SHIFT)), unused -> Client.toggleDowngrade());
         AcademyCraftClient.Config.INSTANCE.save();
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),
@@ -159,9 +160,9 @@ public final class LaminarCutter extends Skill {
             CONFIG.downgrade = !CONFIG.downgrade;
             AcademyCraftClient.Config.INSTANCE.save();
             var player = Minecraft.getInstance().player;
-            if (player != null) player.sendOverlayMessage(Component.translatable(
+            if (player != null) player.displayClientMessage(Component.translatable(
                     CONFIG.downgrade ? "message.academy.aeromanip.downgrade_enabled"
-                            : "message.academy.aeromanip.downgrade_disabled"));
+                            : "message.academy.aeromanip.downgrade_disabled"), true);
         }
 
         private static void stop() {
@@ -466,8 +467,8 @@ public final class LaminarCutter extends Skill {
             var tierAir = baseAirCost(tier);
             return skill.executeActiveWithResource(player, context -> (baseCost < 0.0f
                             ? tierCp : baseCost),
-                    _ -> tierAir * airCostMultiplier,
-                    (context, _) -> executeCut(
+                    unused -> tierAir * airCostMultiplier,
+                    (context, unused) -> executeCut(
                             player,
                             origin,
                             normalizedDirection,
@@ -489,7 +490,7 @@ public final class LaminarCutter extends Skill {
                 AeromanipChargeTier tier,
                 @Nullable Vec3 bladePlaneDirection, @Nullable ProgramProjection projection
         ) {
-            var level = projection == null ? player.level() : projection.level();
+            var level = projection == null ? player.serverLevel() : projection.level();
             var skill = Skills.LAMINAR_CUTTER.get();
             var cutterLevel = Math.clamp(skill.getLevel(player), 0, 2);
             var length = (24.0 + cutterLevel * 4.0)
@@ -736,7 +737,7 @@ public final class LaminarCutter extends Skill {
             TimedSkillEffectRuntime.put(owner, target.getUUID(), skill, "fracture", 100, (float) -amount);
             TimedSkillEffectRuntime.schedule(owner, 100, () -> {
                 if (TimedSkillEffectRuntime.get(owner.getUUID(), target.getUUID(), skill,
-                        "fracture", owner.level().getGameTime()).isEmpty()) {
+                        "fracture", owner.serverLevel().getGameTime()).isEmpty()) {
                     var targetArmor = target.getAttribute(Attributes.ARMOR);
                     if (targetArmor != null) targetArmor.removeModifier(LAMINAR_FRACTURE_ID);
                 }

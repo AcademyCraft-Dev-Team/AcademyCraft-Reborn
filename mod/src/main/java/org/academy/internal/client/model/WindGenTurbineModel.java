@@ -1,17 +1,18 @@
 package org.academy.internal.client.model;
 
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.Model;
+import org.academy.api.client.render.state.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.util.Unit;
 import org.academy.api.client.resources.R;
 
@@ -27,7 +28,7 @@ public class WindGenTurbineModel extends Model<Unit> {
     public final ModelPart tip_li;
 
     private WindGenTurbineModel(ModelPart root) {
-        super(root.getChild("all"), RenderTypes::entityCutoutCull);
+        super(root.getChild("all"), RenderType::entityCutout);
         all = root.getChild("all");
         main = all.getChild("main");
         tip_li = all.getChild("tip_li");

@@ -4,7 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -103,8 +103,8 @@ public final class FavorRuleRegistry {
         if (!(killer instanceof Player)) {
             return;
         }
-        String killerName = ((Player) killer).getGameProfile().name();
-        String victimName = victim.getGameProfile().name();
+        String killerName = ((Player) killer).getGameProfile().getName();
+        String victimName = victim.getGameProfile().getName();
         List<MisakaSisterRecord> seeds = new ArrayList<>();
         for (var record : MisakaSisterRoster.get(server).all()) {
             if (!record.awakened) {
@@ -146,7 +146,7 @@ public final class FavorRuleRegistry {
             seeds.add(record);
         }
         if (!seeds.isEmpty()) {
-            FavorService.modifyFavorLan(level.getServer(), seeds, player.getGameProfile().name(), delta);
+            FavorService.modifyFavorLan(level.getServer(), seeds, player.getGameProfile().getName(), delta);
         }
         MisakaSisterRoster.get(level.getServer()).setDirty();
     }

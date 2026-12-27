@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyServices;
 import org.academy.api.server.ability.AbilityPlayerData;
@@ -17,14 +17,14 @@ public final class ProgramSharedVariables {
     private ProgramSharedVariables() {
     }
 
-    public static Identifier category(ServerPlayer player) {
+    public static ResourceLocation category(ServerPlayer player) {
         var category = AcademyServices.ABILITIES.system(player)
                 .getPlayerAbilityCategory(player.getUUID());
         if (category == null) throw new IllegalStateException("Program owner has no ability category");
         return category.getKey();
     }
 
-    public static Optional<ProgramValue<?>> read(ServerPlayer player, Identifier category, String name) {
+    public static Optional<ProgramValue<?>> read(ServerPlayer player, ResourceLocation category, String name) {
         validateName(name);
         var saved = data(player).getProgramSharedVariables(category.toString()).get(name);
         if (saved == null) return Optional.empty();
@@ -35,11 +35,11 @@ public final class ProgramSharedVariables {
         }
     }
 
-    public static Map<String, SavedValue> snapshot(ServerPlayer player, Identifier category) {
+    public static Map<String, SavedValue> snapshot(ServerPlayer player, ResourceLocation category) {
         return data(player).getProgramSharedVariables(category.toString());
     }
 
-    public static void write(ServerPlayer player, Identifier category, String name, ProgramValue<?> value) {
+    public static void write(ServerPlayer player, ResourceLocation category, String name, ProgramValue<?> value) {
         validateName(name);
         var saved = encode(value);
         var data = data(player);
@@ -89,16 +89,16 @@ public final class ProgramSharedVariables {
         };
     }
 
-    public static void restore(ServerPlayer player, Identifier category, String name, SavedValue value) {
+    public static void restore(ServerPlayer player, ResourceLocation category, String name, SavedValue value) {
         data(player).setProgramSharedVariable(category.toString(), name, value);
     }
 
-    public static void remove(ServerPlayer player, Identifier category, String name) {
+    public static void remove(ServerPlayer player, ResourceLocation category, String name) {
         validateName(name);
         data(player).removeProgramSharedVariable(category.toString(), name);
     }
 
-    public static void clear(ServerPlayer player, Identifier category) {
+    public static void clear(ServerPlayer player, ResourceLocation category) {
         data(player).clearProgramSharedVariables(category.toString());
     }
 
@@ -161,7 +161,7 @@ public final class ProgramSharedVariables {
         if (saved == null || saved.type() == null || saved.value() == null) {
             throw new IllegalArgumentException("Invalid saved shared variable");
         }
-        var id = Identifier.parse(saved.type());
+        var id = ResourceLocation.parse(saved.type());
         var value = saved.value();
         if (id.equals(ProgramValueTypes.FACTOR.id())) {
             return new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactorStorage.decode(value));

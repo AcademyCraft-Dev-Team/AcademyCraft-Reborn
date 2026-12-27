@@ -1,9 +1,10 @@
 package org.academy.internal.common.ability.spatial;
 
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,7 +40,7 @@ import static org.academy.api.server.ability.spatial.BlockSpatialTransfers.Statu
 @EventBusSubscriber
 public final class BlockTransferRuntime {
     private static final Map<UUID, Plan> PLANS = new HashMap<>();
-    private static final Map<Identifier, BlockSpatialTransfers.Adapter> ADAPTERS = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, BlockSpatialTransfers.Adapter> ADAPTERS = new LinkedHashMap<>();
     private static final Set<String> VANILLA_ENTITIES = Set.of("chest", "trapped_chest", "barrel", "furnace",
             "blast_furnace", "smoker", "hopper", "dispenser", "dropper", "shulker_box");
 
@@ -47,7 +48,7 @@ public final class BlockTransferRuntime {
 
     private enum Preparation { SELECTION, TRANSLATION, DIRECT_PREVIEW, DIRECT }
 
-    public static synchronized void register(Identifier id, BlockSpatialTransfers.Adapter adapter) {
+    public static synchronized void register(ResourceLocation id, BlockSpatialTransfers.Adapter adapter) {
         if (ADAPTERS.putIfAbsent(Objects.requireNonNull(id), Objects.requireNonNull(adapter)) != null) {
             throw new IllegalArgumentException("Duplicate spatial block adapter " + id);
         }
@@ -259,10 +260,10 @@ public final class BlockTransferRuntime {
 
     private static boolean permitted(LivingEntity actor, ServerLevel level, BlockPos position,
                                      BiPredicate<ServerLevel, BlockPos> permission) {
-        return position.getY() >= level.getMinY() && position.getY() < level.getMaxY()
+        return position.getY() >= level.getMinBuildHeight() && position.getY() < (level.getMaxBuildHeight() - 1)
                 && level.getWorldBorder().isWithinBounds(position)
                 && (!(actor instanceof ServerPlayer player) || player.getAbilities().mayBuild)
-                && actor.mayInteract(level, position) && level.mayInteract(actor, position) && permission.test(level, position);
+                && actor.mayInteract(level, position) && (!(actor instanceof Player actingPlayer) || level.mayInteract(actingPlayer, position)) && permission.test(level, position);
     }
 
     private static boolean replaceable(TransferBlockData data) {

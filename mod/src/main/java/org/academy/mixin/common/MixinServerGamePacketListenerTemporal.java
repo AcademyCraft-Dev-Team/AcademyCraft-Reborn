@@ -29,7 +29,7 @@ public abstract class MixinServerGamePacketListenerTemporal {
             "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
     @Redirect(
-            method = "tickPlayer",
+            method = "tick",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/server/level/ServerPlayer;doTick()V"
@@ -50,7 +50,8 @@ public abstract class MixinServerGamePacketListenerTemporal {
             method = "handleMovePlayer",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;hasClientLoaded()Z"
+                    target = ENSURE_MAIN_THREAD,
+                    shift = At.Shift.AFTER
             ),
             cancellable = true
     )
@@ -71,7 +72,7 @@ public abstract class MixinServerGamePacketListenerTemporal {
         ci.cancel();
     }
 
-    @Inject(method = "handlePlayerPositionChange(DDDFFZZ)V", at = @At(value = "INVOKE",
+    @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
             shift = At.Shift.AFTER), cancellable = true)
     private void academy$correctTemporalBoundary(CallbackInfo ci) {
@@ -80,7 +81,7 @@ public abstract class MixinServerGamePacketListenerTemporal {
         var runtime = academy$runtime(player);
         if (runtime == null || !runtime.isPlayerSimulationPaused(player)) return;
         academy$correctTemporalPosition(listener, player);
-        player.level().getChunkSource().move(player);
+        player.serverLevel().getChunkSource().move(player);
         ci.cancel();
     }
 

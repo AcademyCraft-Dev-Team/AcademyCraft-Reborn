@@ -1,11 +1,13 @@
 package org.academy.api.client.gui.text
 
-import net.minecraft.resources.Identifier
+import net.minecraft.util.profiling.ProfilerFiller
+import net.minecraft.server.packs.resources.ResourceManager
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.PreparableReloadListener
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.text.atlas.GlyphSignal
 import org.academy.api.client.gui.text.font.AwtFaceCache
@@ -23,18 +25,19 @@ private val LOGGER = AcademyCraft.getLogger()
 @EventBusSubscriber(Dist.CLIENT)
 object TextReloadListener : PreparableReloadListener {
     @SubscribeEvent
-    fun onAddReloadListener(event: AddClientReloadListenersEvent) {
-        event.addListener(AcademyCraft.academy("font_loader"), this)
+    fun onAddReloadListener(event: RegisterClientReloadListenersEvent) {
+        event.registerReloadListener(this)
         LOGGER.info("[TextReloadListener] registered as '{}'", AcademyCraft.academy("font_loader"))
     }
 
     override fun reload(
-        currentReload: PreparableReloadListener.SharedState,
-        taskExecutor: Executor,
         preparationBarrier: PreparableReloadListener.PreparationBarrier,
+        manager: ResourceManager,
+        preparationProfiler: ProfilerFiller,
+        reloadProfiler: ProfilerFiller,
+        taskExecutor: Executor,
         reloadExecutor: Executor
     ): CompletableFuture<Void> {
-        val manager = currentReload.resourceManager()
         val resources = manager.listResources("fonts") { FontRepository.isFont(it) }.keys
         LOGGER.info(
             "[TextReloadListener] reload start: discovered {} font resource(s) {}; fontsReady(before)={}",
@@ -48,7 +51,7 @@ object TextReloadListener : PreparableReloadListener {
                 LOGGER.error("[TextReloadListener] one or more fonts failed to load", error)
             }
         }
-        return all.thenComposeAsync({ future ->
+        return all.thenCompose { preparationBarrier.wait(it) }.thenRunAsync({
             FontRepository.setFontSearchOrder(resources.toList())
 
             GlyphStrikeCache.clear()
@@ -62,12 +65,10 @@ object TextReloadListener : PreparableReloadListener {
             GlyphSignal.bump()
             GlyphPrewarm.onFontsReady()
             LOGGER.info("[TextReloadListener] reload prepared; state={}", FontRepository.snapshot())
-
-            preparationBarrier.wait(future)
         }, reloadExecutor)
     }
 
-    private fun loadFont(resource: Identifier, taskExecutor: Executor): CompletableFuture<Void> =
+    private fun loadFont(resource: ResourceLocation, taskExecutor: Executor): CompletableFuture<Void> =
         CompletableFuture.runAsync({
             try {
                 LOGGER.info("[TextReloadListener] loading font face '{}'", resource)

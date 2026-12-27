@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.model.WirelessNodeModel;
@@ -36,7 +36,7 @@ public final class WirelessNodeRenderer implements BlockEntityRenderer<WirelessN
     }
 
     @Override
-    public void extractRenderState(WirelessNodeBlockEntity blockEntity, WirelessNodeRenderState renderState, float partialTick, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+    public void extractRenderState(WirelessNodeBlockEntity blockEntity, WirelessNodeRenderState renderState, float partialTick, Vec3 cameraPosition, BlockEntityRenderState.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPosition, breakProgress);
         renderState.ageInTicks = blockEntity.ticks + partialTick;
         renderState.coreState = blockEntity.coreState;

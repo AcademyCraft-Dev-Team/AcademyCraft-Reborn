@@ -1,13 +1,15 @@
 package org.academy.internal.common.entitycontrol;
 
+import java.util.Arrays;
+import org.objectweb.asm.tree.*;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.ClassReader;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.lang.classfile.*;
-import java.lang.classfile.instruction.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.List;
@@ -32,38 +34,38 @@ final class HealthGetterStorage {
         String resource = "/" + owner.getName().replace('.', '/') + ".class";
         try (var stream = owner.getResourceAsStream(resource)) {
             if (stream == null) return UNKNOWN;
-            var model = ClassFile.of().parse(stream.readAllBytes());
+            var model = new ClassNode();
+            new ClassReader(stream).accept(model, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             var code = instructions(model, "getHealth");
-            if (code.size() == 2 && code.getFirst() instanceof ConstantInstruction constant
-                    && constant.constantValue() instanceof Float && code.getLast().opcode() == Opcode.FRETURN) {
+            if (code.size() == 2 && constantFloat(code.getFirst()) && code.getLast().getOpcode() == Opcodes.FRETURN) {
                 return new Shape(true, null);
             }
-            if (code.size() == 3 && loadsThis(code.getFirst()) && code.get(1) instanceof InvokeInstruction call
-                    && (call.opcode() == Opcode.INVOKESPECIAL || call.opcode() == Opcode.INVOKEVIRTUAL)
-                    && call.owner().asInternalName().equals(model.thisClass().asInternalName())
-                    && call.type().equalsString("()F") && code.getLast().opcode() == Opcode.FRETURN) {
-                if (!Modifier.isPrivate(owner.getDeclaredMethod(call.name().stringValue()).getModifiers())) return UNKNOWN;
-                code = instructions(model, call.name().stringValue());
+            if (code.size() == 3 && loadsThis(code.getFirst()) && code.get(1) instanceof MethodInsnNode call
+                    && (call.getOpcode() == Opcodes.INVOKESPECIAL || call.getOpcode() == Opcodes.INVOKEVIRTUAL)
+                    && call.owner.equals(model.name)
+                    && call.desc.equals("()F") && code.getLast().getOpcode() == Opcodes.FRETURN) {
+                if (!Modifier.isPrivate(owner.getDeclaredMethod(call.name).getModifiers())) return UNKNOWN;
+                code = instructions(model, call.name);
             }
             if ((code.size() != 4 && code.size() != 7) || !loadsThis(code.getFirst())
-                    || !invokes(code.get(code.size() - 2), Opcode.INVOKESTATIC, "Ljava/lang/Float;",
-                    "parseFloat", "(Ljava/lang/String;)F") || code.getLast().opcode() != Opcode.FRETURN) return UNKNOWN;
+                    || !invokes(code.get(code.size() - 2), Opcodes.INVOKESTATIC, "Ljava/lang/Float;",
+                    "parseFloat", "(Ljava/lang/String;)F") || code.getLast().getOpcode() != Opcodes.FRETURN) return UNKNOWN;
 
-            if (code.size() == 4 && code.get(1) instanceof FieldInstruction field
-                    && field.opcode() == Opcode.GETFIELD && field.type().equalsString(STRING)) {
+            if (code.size() == 4 && code.get(1) instanceof FieldInsnNode field
+                    && field.getOpcode() == Opcodes.GETFIELD && field.desc.equals(STRING)) {
                 var storage = field(owner, field);
                 if (storage.getType() == String.class && !Modifier.isStatic(storage.getModifiers())
                         && storage.trySetAccessible()) return new Shape(false, new StringSlot(storage, null));
             }
-            if (code.size() == 7 && code.get(1) instanceof InvokeInstruction data
-                    && data.opcode() == Opcode.INVOKEVIRTUAL && data.name().equalsString("getEntityData")
-                    && data.type().equalsString("()" + ENTITY_DATA)
-                    && code.get(2) instanceof FieldInstruction key && key.opcode() == Opcode.GETSTATIC
-                    && key.type().equalsString(ACCESSOR)
-                    && invokes(code.get(3), Opcode.INVOKEVIRTUAL, ENTITY_DATA, "get",
+            if (code.size() == 7 && code.get(1) instanceof MethodInsnNode data
+                    && data.getOpcode() == Opcodes.INVOKEVIRTUAL && data.name.equals("getEntityData")
+                    && data.desc.equals("()" + ENTITY_DATA)
+                    && code.get(2) instanceof FieldInsnNode key && key.getOpcode() == Opcodes.GETSTATIC
+                    && key.desc.equals(ACCESSOR)
+                    && invokes(code.get(3), Opcodes.INVOKEVIRTUAL, ENTITY_DATA, "get",
                     "(" + ACCESSOR + ")Ljava/lang/Object;")
-                    && code.get(4) instanceof TypeCheckInstruction cast && cast.opcode() == Opcode.CHECKCAST
-                    && cast.type().asSymbol().descriptorString().equals(STRING)) {
+                    && code.get(4) instanceof TypeInsnNode cast && cast.getOpcode() == Opcodes.CHECKCAST
+                    && ("L" + cast.desc + ";").equals(STRING)) {
                 var storage = field(owner, key);
                 if (Modifier.isStatic(storage.getModifiers()) && Modifier.isFinal(storage.getModifiers())
                         && storage.trySetAccessible()
@@ -77,31 +79,35 @@ final class HealthGetterStorage {
         }
     }
 
-    private static List<Instruction> instructions(ClassModel model, String name) {
-        return model.methods().stream()
-                .filter(method -> method.methodName().equalsString(name) && method.methodType().equalsString("()F"))
-                .findFirst().flatMap(MethodModel::code).stream()
-                .flatMap(CodeModel::elementStream)
-                .filter(Instruction.class::isInstance).map(Instruction.class::cast).toList();
+    private static boolean constantFloat(AbstractInsnNode instruction) {
+        return instruction instanceof LdcInsnNode constant && constant.cst instanceof Float
+                || instruction.getOpcode() >= Opcodes.FCONST_0 && instruction.getOpcode() <= Opcodes.FCONST_2;
     }
 
-    private static Field field(Class<?> type, FieldInstruction reference) throws NoSuchFieldException {
+    private static List<AbstractInsnNode> instructions(ClassNode model, String name) {
+        return model.methods.stream()
+                .filter(method -> method.name.equals(name) && method.desc.equals("()F"))
+                .findFirst().stream().flatMap(method -> Arrays.stream(method.instructions.toArray()))
+                .filter(instruction -> instruction.getOpcode() >= 0).toList();
+    }
+
+    private static Field field(Class<?> type, FieldInsnNode reference) throws NoSuchFieldException {
         for (var owner = type; owner != null; owner = owner.getSuperclass()) {
-            if (owner.getName().replace('.', '/').equals(reference.owner().asInternalName())) {
-                return owner.getDeclaredField(reference.name().stringValue());
+            if (owner.getName().replace('.', '/').equals(reference.owner)) {
+                return owner.getDeclaredField(reference.name);
             }
         }
-        throw new NoSuchFieldException(reference.name().stringValue());
+        throw new NoSuchFieldException(reference.name);
     }
 
-    private static boolean loadsThis(Instruction instruction) {
-        return instruction instanceof LoadInstruction load && load.slot() == 0;
+    private static boolean loadsThis(AbstractInsnNode instruction) {
+        return instruction instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD && load.var == 0;
     }
 
-    private static boolean invokes(Instruction instruction, Opcode opcode, String owner, String name, String type) {
-        return instruction instanceof InvokeInstruction call && call.opcode() == opcode
-                && call.owner().asSymbol().descriptorString().equals(owner)
-                && call.name().equalsString(name) && call.type().equalsString(type);
+    private static boolean invokes(AbstractInsnNode instruction, int opcode, String owner, String name, String type) {
+        return instruction instanceof MethodInsnNode call && call.getOpcode() == opcode
+                && ("L" + call.owner + ";").equals(owner)
+                && call.name.equals(name) && call.desc.equals(type);
     }
 
     record Shape(boolean constant, @Nullable StringSlot slot) {}

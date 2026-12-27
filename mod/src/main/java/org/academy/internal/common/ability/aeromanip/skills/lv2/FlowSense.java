@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -81,13 +82,13 @@ public final class FlowSense extends Skill {
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_N,
                 InputConstants.RELEASE,
-                InputConstants.MOD_ALT);
+                GLFW.GLFW_MOD_ALT);
         var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_TOGGLE,
                 defaultBinding,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT));
-        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, _ -> Client.toggle());
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
+        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(

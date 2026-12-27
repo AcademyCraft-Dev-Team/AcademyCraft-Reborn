@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -46,7 +46,7 @@ final class SpatialSelection implements Predicate<Entity> {
     void type(String name) {
         if (name.isEmpty()) return;
         if (name.contains(":")) {
-            var id = Identifier.parse(name);
+            var id = ResourceLocation.parse(name);
             if (name.equals("minecraft:player")) narrow(Player.class);
             if (name.equals("minecraft:item")) narrow(ItemEntity.class);
             if (name.equals("minecraft:experience_orb")) narrow(ExperienceOrb.class);
@@ -77,13 +77,13 @@ final class SpatialSelection implements Predicate<Entity> {
     static List<? extends Entity> local(ServerPlayer actor, AABB box, Predicate<Entity> selection, Predicate<Entity> accepts) {
         if (selection instanceof SpatialSelection query && query.entityClass != Entity.class) {
             if (query.entityClass == Player.class) {
-                return actor.level().players().stream().filter(e -> e != actor && box.intersects(e.getBoundingBox())
+                return actor.serverLevel().players().stream().filter(e -> e != actor && box.intersects(e.getBoundingBox())
                         && selection.test(e) && accepts.test(e)).toList();
             }
-            return actor.level().getEntitiesOfClass(query.entityClass, box,
+            return actor.serverLevel().getEntitiesOfClass(query.entityClass, box,
                     e -> e != actor && selection.test(e) && accepts.test(e));
         }
-        return actor.level().getEntities(actor, box, selection.and(accepts));
+        return actor.serverLevel().getEntities(actor, box, selection.and(accepts));
     }
 
     void entity(Predicate<Entity> condition) {

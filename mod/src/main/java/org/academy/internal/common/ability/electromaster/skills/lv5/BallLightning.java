@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -80,7 +81,7 @@ public class BallLightning extends Skill {
 
         var newDefault = InputSystem.combo(
                 InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                InputConstants.PRESS, InputConstants.MOD_CONTROL
+                InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL
         );
         var configured = Client.CONFIG.getKeyBinding(KEY_NAME_ACTIVATE, newDefault);
         AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
@@ -108,7 +109,7 @@ public class BallLightning extends Skill {
 
         public static void handler() {
             var minecraft = Minecraft.getInstance();
-            if (minecraft.gui.screen() != null
+            if (minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.BALL_LIGHTNING.get())) return;
             MisakaNetworkClient.send(ActivatePacket.INSTANCE);
         }
@@ -146,7 +147,7 @@ public class BallLightning extends Skill {
         public static void handle(ActivatePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             if (ACTIVE.containsKey(player)) return;
-            Skills.BALL_LIGHTNING.get().executeActive(player, (skillContext, _) -> {
+            Skills.BALL_LIGHTNING.get().executeActive(player, (skillContext, unused) -> {
                 var context = new Context(player, skillContext.milestone());
                 ACTIVE.put(player, context);
                 AbilitySystemServer.registerContext(context);
@@ -337,7 +338,7 @@ public class BallLightning extends Skill {
                         }
                         case STAY -> {
                             var t = existedTicks * 0.15 + timeSeed;
-                            var noise = new Vec3(Mth.sin(t), Mth.cos(t * 0.8), Mth.sin(t * 1.2)).scale(0.04);
+                            var noise = new Vec3(Math.sin(t), Math.cos(t * 0.8), Math.sin(t * 1.2)).scale(0.04);
                             force = noise.add(toTarget.normalize().scale(0.015));
                             drag = 0.85f;
                             maxSpeed = 0.1;
@@ -414,11 +415,11 @@ public class BallLightning extends Skill {
                     super(player);
                     this.position = position;
                     velocity = direction.scale(0.8);
-                    orb = new LightOrb(player.level(), 100, 0.08f, () -> {
+                    orb = new LightOrb(player.serverLevel(), 100, 0.08f, () -> {
                     });
                     orb.setColor(0.25f, 0.55f, 1.0f);
                     orb.setPos(position);
-                    player.level().addFreshEntity(orb);
+                    player.serverLevel().addFreshEntity(orb);
                 }
 
                 @SubscribeEvent

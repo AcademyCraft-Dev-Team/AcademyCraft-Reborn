@@ -95,7 +95,7 @@ public final class NativeStructureMiningClient {
 
         input.gameMode().stopDestroyBlock();
         var hit = picked.structureHit();
-        session = new Session(nextRequestId++, hit, input.player().getInventory().getSelectedSlot(),
+        session = new Session(nextRequestId++, hit, input.player().getInventory().selected,
                 input.player().getMainHandItem().copy(), Block.getId(picked.projection().view().getBlockState(picked.localPosition())), ticks);
         lastStartedRequest = session.requestId;
         lastStartedHit = hit;
@@ -157,7 +157,7 @@ public final class NativeStructureMiningClient {
         if (mc.getConnection() == null || packet.getPacketListener() != mc.getConnection()) return;
         synchronizeLevel(mc);
         if (mc.level == null || mc.player == null
-                || !packet.reference().dimension().equals(mc.level.dimension().identifier())
+                || !packet.reference().dimension().equals(mc.level.dimension().location())
                 || Block.getId(Block.stateById(packet.stateId())) != packet.stateId()) return;
         boolean own = packet.breakerEntityId() == mc.player.getId();
         boolean lastRequest = own && packet.requestId() == lastStartedRequest && lastStartedHit != null
@@ -212,7 +212,7 @@ public final class NativeStructureMiningClient {
                 && session.hit.runtimeId().equals(picked.runtimeId())
                 && session.hit.block().localPosition().equals(picked.localPosition())
                 && session.stateId == Block.getId(picked.projection().view().getBlockState(picked.localPosition()))
-                && session.slot == input.player().getInventory().getSelectedSlot()
+                && session.slot == input.player().getInventory().selected
                 && ItemStack.matches(session.tool, input.player().getMainHandItem());
     }
 

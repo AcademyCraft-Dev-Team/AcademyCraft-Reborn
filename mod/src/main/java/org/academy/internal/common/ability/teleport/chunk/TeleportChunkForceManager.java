@@ -40,7 +40,7 @@ public final class TeleportChunkForceManager {
         for (var x = minX; x <= maxX && keys.size() < 64; x++) {
             for (var z = minZ; z <= maxZ && keys.size() < 64; z++) {
                 var pos = new ChunkPos(x, z);
-                var key = new ChunkKey(level, pos.pack());
+                var key = new ChunkKey(level, pos.toLong());
                 acquire(key, pos);
                 keys.add(key);
             }
@@ -51,7 +51,7 @@ public final class TeleportChunkForceManager {
     private static void acquire(ChunkKey key, ChunkPos pos) {
         var ref = REFS.get(key);
         if (ref == null) {
-            var owned = key.level.setChunkForced(pos.x(), pos.z(), true);
+            var owned = key.level.setChunkForced(pos.x, pos.z, true);
             ref = new Ref(0, owned);
             REFS.put(key, ref);
         }
@@ -70,8 +70,8 @@ public final class TeleportChunkForceManager {
         if (--ref.count > 0) return;
         REFS.remove(key);
         if (ref.owned) {
-            var pos = ChunkPos.unpack(key.chunk);
-            key.level.setChunkForced(pos.x(), pos.z(), false);
+            var pos = new ChunkPos(key.chunk);
+            key.level.setChunkForced(pos.x, pos.z, false);
         }
     }
 

@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.upgrade.control;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -17,7 +17,7 @@ class OrientationSessionTest {
     private static final StructureOrientation.Limits LIMITS = new StructureOrientation.Limits(2, 6, 100,
             100, .005, .01, 0, 1_000);
     private final OrientationSession.Binding binding = new OrientationSession.Binding(new StructureRef(UUID.randomUUID(),
-            Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 0),
+            ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 0),
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 3);
 
     @Test

@@ -48,7 +48,7 @@ class BlockStructureSettlementMotionTest {
     void fixedUpperRegionDoesNotDelegateToFallingPolicy() {
         var policy = BlockStructureSettlementPolicy.fixedAbove(
                 20,
-                (_, _, _, _) -> BlockStructureSettlementMode.FALLING
+                (unused, unused2, unused3, unused4) -> BlockStructureSettlementMode.FALLING
         );
 
         assertEquals(BlockStructureSettlementMode.FALLING,

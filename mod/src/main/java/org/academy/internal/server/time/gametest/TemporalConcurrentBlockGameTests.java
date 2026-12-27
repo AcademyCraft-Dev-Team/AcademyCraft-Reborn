@@ -1,48 +1,40 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalConcurrentBlockGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_concurrent_blocks_function");
     private static final BlockPos LEFT = new BlockPos(1, 3, 3);
     private static final BlockPos MIDDLE = new BlockPos(3, 3, 3);
     private static final BlockPos RIGHT = new BlockPos(5, 3, 3);
 
     private TemporalConcurrentBlockGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalConcurrentBlockGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("time/concurrent_blocks"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("time/concurrent_blocks"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_concurrent_blocks"), new Instance(data));
     }
@@ -55,7 +47,7 @@ public final class TemporalConcurrentBlockGameTests {
         var level = helper.getLevel();
         var cell = helper.absolutePos(pos);
         helper.assertTrue(level.destroyBlock(cell, true), "Expected dirt to break");
-        var drops = level.getEntities(EntityTypes.ITEM, new AABB(cell),
+        var drops = level.getEntities(EntityType.ITEM, new AABB(cell),
                 item -> item.isAlive() && item.getItem().is(Items.DIRT));
         helper.assertValueEqual(drops.size(), 1, "Expected one original dirt drop");
         var item = drops.getFirst();
@@ -151,11 +143,8 @@ public final class TemporalConcurrentBlockGameTests {
                 .thenSucceed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Concurrent and dimension block replay"); }
     }
 }

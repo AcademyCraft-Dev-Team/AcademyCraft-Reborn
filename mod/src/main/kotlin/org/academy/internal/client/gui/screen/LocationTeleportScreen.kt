@@ -1,9 +1,9 @@
 package org.academy.internal.client.gui.screen
 
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.input.KeyEvent
-import net.minecraft.client.input.MouseButtonEvent
+import org.academy.api.client.input.KeyEvent
+import org.academy.api.client.gui.event.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
@@ -111,8 +111,8 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         }
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
+        super.render(graphics, mouseX, mouseY, a)
         if (!::layout.isInitialized) return
         val panel = layout.panel
         if (layout.title.width <= 0 || panel.height < 48) return
@@ -147,7 +147,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         else guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
     }
 
-    private fun renderMarks(graphics: GuiGraphicsExtractor, list: LocationTeleportListLayout, mouseX: Int, mouseY: Int) {
+    private fun renderMarks(graphics: GuiGraphics, list: LocationTeleportListLayout, mouseX: Int, mouseY: Int) {
         text(graphics, list.heading, label("marks"), MUTED, mouseX, mouseY)
         val hint = when {
             book.awaitingRemoval -> label("waiting_update")
@@ -215,7 +215,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         }
     }
 
-    private fun renderDetail(graphics: GuiGraphicsExtractor, detail: LocationTeleportDetailLayout, mouseX: Int, mouseY: Int) {
+    private fun renderDetail(graphics: GuiGraphics, detail: LocationTeleportDetailLayout, mouseX: Int, mouseY: Int) {
         val index = book.selectedIndex
         val mark = index?.let { book.marks[it] }
         if (index == null || mark == null) {
@@ -252,7 +252,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun toggleDetailRow(
-        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, title: Component,
+        graphics: GuiGraphics, bounds: LocationTeleportRect, title: Component,
         checked: Boolean, mouseX: Int, mouseY: Int
     ) {
         val hovered = contains(bounds, mouseX, mouseY)
@@ -268,7 +268,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun detailRow(
-        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, value: Component,
+        graphics: GuiGraphics, bounds: LocationTeleportRect, value: Component,
         mouseX: Int, mouseY: Int, interactive: Boolean = false
     ) {
         fill(graphics, bounds, if (interactive && contains(bounds, mouseX, mouseY)) HOVER else ROW)
@@ -299,7 +299,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         return LocationTeleportRect(left, top, right - left, bottom - top)
     }
 
-    private fun renderForm(graphics: GuiGraphicsExtractor, form: LocationTeleportFormLayout, mouseX: Int, mouseY: Int, a: Float) {
+    private fun renderForm(graphics: GuiGraphics, form: LocationTeleportFormLayout, mouseX: Int, mouseY: Int, a: Float) {
         text(graphics, form.heading, label("form_title"), TEXT, mouseX, mouseY)
         action(graphics, form.mode[0], label("current_position"), mouseX, mouseY, selected = useCurrent)
         action(graphics, form.mode[1], label("manual_coordinates"), mouseX, mouseY, selected = !useCurrent)
@@ -313,18 +313,18 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun renderInput(
-        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, box: EditBox,
+        graphics: GuiGraphics, bounds: LocationTeleportRect, box: EditBox,
         mouseX: Int, mouseY: Int, a: Float, axis: String? = null, invalid: Boolean = false
     ) {
         SkillChromeDraw.drawUnderlineInput(graphics, bounds.x, bounds.y, bounds.width, bounds.height, box.isFocused, invalid, ACCENT)
-        if (axis != null) graphics.text(uiFont, axis, bounds.x + 5, box.y, if (invalid) ERROR else MUTED, false)
+        if (axis != null) graphics.drawString(uiFont, axis, bounds.x + 5, box.y, if (invalid) ERROR else MUTED, false)
         val content = bounds.inset(2, 1)
         graphics.enableScissor(content.x, content.y, content.right, content.bottom)
-        box.extractRenderState(graphics, mouseX, mouseY, a)
+        box.render(graphics, mouseX, mouseY, a)
         graphics.disableScissor()
     }
 
-    private fun renderFooter(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderFooter(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         if (book.multiSelected && layout.form == null) {
             layout.footerSecondary?.let {
                 action(graphics, it, Component.translatable("gui.cancel"), mouseX, mouseY, quiet = true, leftAligned = true)
@@ -345,7 +345,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun action(
-        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, label: Component, mouseX: Int, mouseY: Int,
+        graphics: GuiGraphics, bounds: LocationTeleportRect, label: Component, mouseX: Int, mouseY: Int,
         enabled: Boolean = true, selected: Boolean = false, primary: Boolean = false,
         quiet: Boolean = false, leftAligned: Boolean = false
     ) {
@@ -359,12 +359,12 @@ class LocationTeleportScreen : UiScreen(label("title")) {
             else -> MUTED
         }
         val x = if (leftAligned) bounds.x else bounds.x + (bounds.width - uiFont.width(text)) / 2
-        graphics.text(uiFont, text, x, baseline(bounds), color, false)
-        if (hovered && text != label.string) graphics.setTooltipForNextFrame(uiFont, label, mouseX, mouseY)
+        graphics.drawString(uiFont, text, x, baseline(bounds), color, false)
+        if (hovered && text != label.string) graphics.renderTooltip(uiFont, label, mouseX, mouseY)
     }
 
     private fun controlSurface(
-        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, enabled: Boolean,
+        graphics: GuiGraphics, bounds: LocationTeleportRect, enabled: Boolean,
         selected: Boolean, hovered: Boolean, primary: Boolean = false
     ) {
         SkillChromeDraw.drawPlaneControl(
@@ -374,13 +374,13 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun text(
-        graphics: GuiGraphicsExtractor, frame: LocationTeleportRect, label: Component,
+        graphics: GuiGraphics, frame: LocationTeleportRect, label: Component,
         color: Int, mouseX: Int, mouseY: Int
     ) {
         val text = clipped(label.string, frame.width)
-        graphics.text(uiFont, text, frame.x, frame.y, color, false)
+        graphics.drawString(uiFont, text, frame.x, frame.y, color, false)
         if (text != label.string && contains(frame, mouseX, mouseY)) {
-            graphics.setTooltipForNextFrame(uiFont, label, mouseX, mouseY)
+            graphics.renderTooltip(uiFont, label, mouseX, mouseY)
         }
     }
 
@@ -684,7 +684,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
 
         private fun hit(rect: LocationTeleportRect, e: MouseButtonEvent): Boolean = rect.contains(e.x(), e.y())
 
-        private fun fill(graphics: GuiGraphicsExtractor, rect: LocationTeleportRect, color: Int) {
+        private fun fill(graphics: GuiGraphics, rect: LocationTeleportRect, color: Int) {
             graphics.fill(rect.x, rect.y, rect.right, rect.bottom, color)
         }
     }

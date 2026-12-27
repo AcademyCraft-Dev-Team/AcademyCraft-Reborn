@@ -1,10 +1,10 @@
 package org.academy.api.client.gui.widget
 
-import com.mojang.blaze3d.buffers.Std140Builder
-import com.mojang.blaze3d.buffers.Std140SizeCalculator
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
+import org.academy.api.client.render.gpu.Std140SizeCalculator
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.DynamicGpuData
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.command.PosTexRectDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
@@ -126,7 +126,7 @@ class BlendQuadWidget : AbstractWidget() {
     }
 
     private fun renderLines(context: Canvas, finalAlpha: Float, paddedWidth: Float, paddedHeight: Float) {
-        val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+        val sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
         val lineTextureView = UiEnvironment.get().loadTexture(R.textures.gui.element.line)
         val lineH = 4.0f
         run {

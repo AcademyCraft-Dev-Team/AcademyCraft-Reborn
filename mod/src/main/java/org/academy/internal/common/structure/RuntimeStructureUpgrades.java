@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -34,13 +34,13 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
     }
 
     @Override
-    public void registerPolicy(MinecraftServer server, Identifier id, int version, StructureLaunches.Policy policy) {
+    public void registerPolicy(MinecraftServer server, ResourceLocation id, int version, StructureLaunches.Policy policy) {
         LiveStructureLaunches.registerPolicy(server, id, version, policy);
     }
 
     @Override
     public StructureOperation.Result<StructureImpactFeed.LaunchAuthority> issue(
-            StructureOperation.ActorContext actor, Identifier policy, Optional<UUID> owner,
+            StructureOperation.ActorContext actor, ResourceLocation policy, Optional<UUID> owner,
             int lifetimeTicks, Optional<StructureRef> source) {
         return LiveStructureLaunches.issue(actor, policy, owner, lifetimeTicks, source);
     }

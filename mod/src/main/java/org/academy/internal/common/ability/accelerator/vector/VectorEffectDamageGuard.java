@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.vector;
 
+import org.academy.api.server.damage.HealthDamageObservations;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -28,13 +29,13 @@ public final class VectorEffectDamageGuard {
     private static void cancelRejected(LivingIncomingDamageEvent event) {
         if (!rejected(event.getSource(), event.getEntity())) return;
         event.setCanceled(true);
-        event.getContainer().setShouldCauseSideEffects(false);
+        HealthDamageObservations.suppressSideEffects(event.getEntity(), event.getSource());
     }
 
     private static void neutralizeRejected(LivingDamageEvent.Pre event) {
         if (!rejected(event.getSource(), event.getEntity())) return;
         event.setNewDamage(0);
-        event.getContainer().setShouldCauseSideEffects(false);
+        HealthDamageObservations.suppressSideEffects(event.getEntity(), event.getSource());
     }
 
     private static boolean rejected(DamageSource source, Entity target) {

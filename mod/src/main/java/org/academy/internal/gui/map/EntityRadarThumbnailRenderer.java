@@ -1,29 +1,16 @@
 package org.academy.internal.gui.map;
 
 import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
+import org.academy.api.client.gui.GuiRenderTarget;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -31,11 +18,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Creates and submits type-cached, head-focused entity textures for the chunk-map radar.
- */
-@EventBusSubscriber(Dist.CLIENT)
-public final class EntityRadarThumbnailRenderer {
+public final class EntityRadarThumbnailRenderer implements AutoCloseable {
     static final int MIN_DIAMETER = 6;
     private static final int MAX_SCALE = 32;
     private static final int CONTENT_INSET = 2;
@@ -43,15 +26,22 @@ public final class EntityRadarThumbnailRenderer {
     private static final float VERTICAL_NUDGE_PIXELS = 1.0f;
 
     private final Map<Integer, LivingEntity> prototypes = new HashMap<>();
+    private final Map<Integer, GuiRenderTarget> thumbnails = new HashMap<>();
     private final Set<Integer> unavailableTypes = new HashSet<>();
     private final Set<MarkerKey> admittedMarkers = new HashSet<>();
     private final Set<MarkerKey> visibleMarkers = new HashSet<>();
     private @Nullable ClientLevel prototypeLevel;
     private int newThumbnailsThisFrame;
 
-    @SubscribeEvent
-    public static void onRegisterPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
-        event.register(ThumbnailState.class, ThumbnailPictureInPictureRenderer::new);
+    @Override
+    public void close() {
+        thumbnails.values().forEach(GuiRenderTarget::close);
+        thumbnails.clear();
+        prototypes.clear();
+        unavailableTypes.clear();
+        admittedMarkers.clear();
+        visibleMarkers.clear();
+        prototypeLevel = null;
     }
 
     void beginFrame() {
@@ -66,7 +56,7 @@ public final class EntityRadarThumbnailRenderer {
     /**
      * Renders a front-facing entity thumbnail, or returns false so the caller can draw its category square.
      */
-    boolean render(GuiGraphicsExtractor graphics, ChunkLeapPackets.Marker marker,
+    boolean render(GuiGraphics graphics, ChunkLeapPackets.Marker marker,
                    int centerX, int centerY, int diameter, boolean priority) {
         if (graphics == null || marker == null || marker.playerId() != null || diameter < MIN_DIAMETER
                 || marker.category() == ChunkLeapPackets.CAT_ITEM
@@ -85,23 +75,36 @@ public final class EntityRadarThumbnailRenderer {
             newThumbnailsThisFrame++;
         }
 
-        var half = diameter / 2;
-        var left = centerX - half;
-        var top = centerY - half;
-        var scale = fitScale(entity.getBbWidth(), entity.getBbHeight(), diameter);
-        graphics.submitPictureInPictureRenderState(new ThumbnailState(
-                marker.entityId(),
-                marker.typeId(),
-                entity,
-                adjustedFocusHeight(entity.getBbHeight(), entity.getEyeHeight(), scale),
-                left,
-                top,
-                left + diameter,
-                top + diameter,
-                scale,
-                graphics.peekScissorStack()
-        ));
+        var thumbnail = thumbnails.computeIfAbsent(marker.typeId(), type -> new GuiRenderTarget("Chunk map entity"));
+        var pixels = (int) Math.ceil(diameter * Minecraft.getInstance().getWindow().getGuiScale());
+        if (!thumbnail.hasSize(pixels)) {
+            try {
+                thumbnail.render(pixels, diameter, target -> drawEntity(entity, diameter));
+            } catch (RuntimeException ignored) {
+                unavailableTypes.add(marker.typeId());
+                thumbnail.close();
+                return false;
+            }
+        }
+        thumbnail.blit(graphics, centerX - diameter / 2, centerY - diameter / 2, diameter);
         return true;
+    }
+
+    private static void drawEntity(LivingEntity entity, int diameter) {
+        var minecraft = Minecraft.getInstance();
+        var graphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
+        var dispatcher = minecraft.getEntityRenderDispatcher();
+        var orientation = dispatcher.cameraOrientation();
+        var scale = fitScale(entity.getBbWidth(), entity.getBbHeight(), diameter);
+        var focus = adjustedFocusHeight(entity.getBbHeight(), entity.getEyeHeight(), scale);
+        try {
+            InventoryScreen.renderEntityInInventory(graphics, diameter / 2f, diameter / 2f, scale,
+                    new Vector3f(0, focus, 0), new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), entity);
+        } finally {
+            dispatcher.overrideCameraOrientation(orientation);
+            dispatcher.setRenderShadow(true);
+            Lighting.setupFor3DItems();
+        }
     }
 
     private @Nullable LivingEntity entityFor(ChunkLeapPackets.Marker marker) {
@@ -109,10 +112,7 @@ public final class EntityRadarThumbnailRenderer {
         var level = minecraft.level;
         if (level == null) return null;
         if (prototypeLevel != level) {
-            prototypes.clear();
-            unavailableTypes.clear();
-            admittedMarkers.clear();
-            visibleMarkers.clear();
+            close();
             prototypeLevel = level;
         }
         if (unavailableTypes.contains(marker.typeId())) return null;
@@ -121,9 +121,13 @@ public final class EntityRadarThumbnailRenderer {
         if (cached != null) return cached;
         try {
             var type = BuiltInRegistries.ENTITY_TYPE.byId(marker.typeId());
-            var created = type == null ? null : type.create(level, EntitySpawnReason.LOAD);
+            var created = type == null ? null : type.create(level);
             if (created instanceof LivingEntity living) {
                 living.setId(-1);
+                living.yBodyRot = living.yBodyRotO = 180;
+                living.yHeadRot = living.yHeadRotO = 180;
+                living.setYRot(180);
+                living.setXRot(0);
                 prototypes.put(marker.typeId(), living);
                 return living;
             }
@@ -161,87 +165,5 @@ public final class EntityRadarThumbnailRenderer {
     }
 
     private record MarkerKey(int entityId, int typeId) {
-    }
-
-    /**
-     * Includes the server entity id so two same-type mobs at the same coordinates remain distinct PIP states.
-     * The cached prototype identity is deliberately stable for the lifetime of one client level.
-     */
-    private record ThumbnailState(int markerId, int typeId, LivingEntity prototype, float focusHeight,
-                                  int x0, int y0, int x1, int y1, float scale,
-                                  @Nullable ScreenRectangle scissorArea,
-                                  @Nullable ScreenRectangle bounds) implements PictureInPictureRenderState {
-        private ThumbnailState(int markerId, int typeId, LivingEntity prototype, float focusHeight,
-                               int x0, int y0, int x1, int y1, float scale,
-                               @Nullable ScreenRectangle scissorArea) {
-            this(markerId, typeId, prototype, focusHeight, x0, y0, x1, y1, scale, scissorArea,
-                    PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissorArea));
-        }
-    }
-
-    /**
-     * NeoForge pools one instance per visible PIP state. Remembering the prototype turns subsequent frames into
-     * texture blits, including while the map pans, instead of resubmitting every entity model on every frame.
-     */
-    private static final class ThumbnailPictureInPictureRenderer
-            extends PictureInPictureRenderer<ThumbnailState> {
-        private final EntityRenderDispatcher dispatcher =
-                Minecraft.getInstance().getEntityRenderDispatcher();
-        private @Nullable LivingEntity cachedPrototype;
-
-        @Override
-        public Class<ThumbnailState> getRenderStateClass() {
-            return ThumbnailState.class;
-        }
-
-        @Override
-        protected void renderToTexture(ThumbnailState state, PoseStack poseStack,
-                                       SubmitNodeCollector submitNodeCollector) {
-            cachedPrototype = state.prototype();
-            try {
-                Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
-                var renderState = extractRenderState(state.prototype());
-                poseStack.translate(0.0f, state.focusHeight(), 0.0f);
-                poseStack.rotate(new Quaternionf().rotateZ((float) Math.PI));
-                dispatcher.submit(renderState, new CameraRenderState(), 0.0, 0.0, 0.0,
-                        poseStack, submitNodeCollector);
-            } catch (RuntimeException ignored) {
-                // The category marker underneath remains visible when a third-party renderer cannot be previewed.
-            }
-        }
-
-        @SuppressWarnings({"rawtypes", "unchecked"})
-        private EntityRenderState extractRenderState(LivingEntity entity) {
-            EntityRenderer renderer = dispatcher.getRenderer(entity);
-            var renderState = renderer.createRenderState(entity, 1.0f);
-            renderState.shadowPieces.clear();
-            renderState.outlineColor = 0;
-            renderState.lightCoords = LightCoordsUtil.FULL_BRIGHT;
-            if (renderState instanceof LivingEntityRenderState livingState) {
-                livingState.bodyRot = 180.0f;
-                livingState.yRot = 0.0f;
-                livingState.xRot = 0.0f;
-                livingState.boundingBoxWidth /= livingState.scale;
-                livingState.boundingBoxHeight /= livingState.scale;
-                livingState.scale = 1.0f;
-            }
-            return renderState;
-        }
-
-        @Override
-        protected boolean textureIsReadyToBlit(ThumbnailState state) {
-            return cachedPrototype == state.prototype();
-        }
-
-        @Override
-        public boolean canBeReusedFor(ThumbnailState state, int textureWidth, int textureHeight) {
-            return (cachedPrototype == null || cachedPrototype == state.prototype())
-                    && super.canBeReusedFor(state, textureWidth, textureHeight);
-        }
-
-        @Override
-        protected String getTextureLabel() {
-            return "academy_chunk_map_entity";
-        }
     }
 }

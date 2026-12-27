@@ -1,16 +1,13 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.SectionPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -21,13 +18,10 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.entity.EntityInLevelCallback;
 import net.minecraft.world.level.entity.EntityLookup;
-import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -40,23 +34,20 @@ import java.util.List;
 import java.util.Map;
 
 @EventBusSubscriber
+@GameTestHolder("academy")
 public final class MisakaProtectionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("misaka_protection_function");
     private static @Nullable MisakaSisterEntity attackedDuringEvent;
 
     private MisakaProtectionGameTests() {}
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(MisakaProtectionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("misaka_protection"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("misaka_protection"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("misaka_protection"));
+        event.registerTest(AcademyCraft.academy("misaka_protection"), new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 160, 0, true,
                 Rotation.NONE, false, 1, 1, false, 32)));
     }
 
@@ -101,7 +92,7 @@ public final class MisakaProtectionGameTests {
 
         attackedDuringEvent = sister;
         try {
-            helper.assertTrue(sister.hurtServer(helper.getLevel(), sister.damageSources().generic(), 5), "ordinary damage accepted");
+            helper.assertTrue(sister.hurt(sister.damageSources().generic(), 5), "ordinary damage accepted");
         } finally {
             attackedDuringEvent = null;
         }
@@ -109,10 +100,10 @@ public final class MisakaProtectionGameTests {
         sister.heal(2);
         near(helper, 17, sister.getHealth(), "legitimate healing");
         var carrier = FakePlayerFactory.getMinecraft(helper.getLevel());
-        carrier.snapTo(sister.position());
-        helper.assertTrue(sister.startRiding(carrier, true, true), "Pick up before incapacitation");
-        sister.damageCooldownTime = 0;
-        helper.assertTrue(sister.hurtServer(helper.getLevel(), sister.damageSources().generic(), 100), "lethal damage accepted");
+        carrier.moveTo(sister.position());
+        helper.assertTrue(sister.startRiding(carrier, true), "Pick up before incapacitation");
+        sister.invulnerableTime = 0;
+        helper.assertTrue(sister.hurt(sister.damageSources().generic(), 100), "lethal damage accepted");
         near(helper, 1, sister.getHealth(), "lethal damage reaches floor");
         helper.assertTrue(sister.isIncapacitated(), "only accepted 1 HP enters incap");
         helper.assertFalse(sister.isPassenger() || carrier.hasPassenger(sister), "Incapacitation releases the passenger");
@@ -121,7 +112,7 @@ public final class MisakaProtectionGameTests {
     }
 
     private static void unrelatedAttributes(GameTestHelper helper) {
-        var cow = helper.spawn(net.minecraft.world.entity.EntityTypes.COW, 7, 2, 2);
+        var cow = helper.spawn(net.minecraft.world.entity.EntityType.COW, 7, 2, 2);
         cow.setNoAi(true);
         var sister = spawn(helper, 9);
         var modifier = new AttributeModifier(AcademyCraft.academy("misaka_attribute_regression"),
@@ -181,7 +172,7 @@ public final class MisakaProtectionGameTests {
         near(helper, 10, sister.getHealth(), "command recovery commits half maximum");
         helper.assertFalse(sister.isIncapacitated(), "committed recovery leaves incap");
         helper.assertFalse(sister.rosterRecord().orElseThrow().incapacitated, "recovery syncs the roster");
-        var restored = EntityTypes.MISAKA_SISTER.get().create(helper.getLevel(), net.minecraft.world.entity.EntitySpawnReason.DIMENSION_TRAVEL);
+        var restored = EntityTypes.MISAKA_SISTER.get().create(helper.getLevel());
         helper.assertTrue(restored != null, "dimension replacement factory");
         restored.restoreFrom(sister);
         near(helper, 10, restored.getHealth(), "save and restore preserve accepted health without an implicit heal");
@@ -235,7 +226,7 @@ public final class MisakaProtectionGameTests {
             assertActive(helper, sister, "direct setRemoved " + reason);
         }
         sister.discard();
-        sister.kill(helper.getLevel());
+        sister.kill();
         sister.die(sister.damageSources().genericKill());
         assertActive(helper, sister, "discard/kill/die");
         near(helper, 20, sister.getHealth(), "death API cannot consume health");
@@ -318,10 +309,9 @@ public final class MisakaProtectionGameTests {
                 reason + ": expected=" + expected + ", actual=" + actual);
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+        private Instance(GameTestData info) { super(info); }
 
         @Override
         public void run(GameTestHelper helper) {
@@ -340,7 +330,5 @@ public final class MisakaProtectionGameTests {
             });
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka survival protection"); }
     }
 }

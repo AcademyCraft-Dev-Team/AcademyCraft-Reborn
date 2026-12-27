@@ -3,7 +3,7 @@ package org.academy.internal.server.commands;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.internal.server.time.TemporalTickDiagnostics;
@@ -108,7 +108,7 @@ class TemporalTickDebugCommandsTest {
                 ))
                 .toList();
         var snapshot = new TemporalTickDiagnostics(
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
                 BlockPos.ZERO,
                 20L,
                 20L,

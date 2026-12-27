@@ -2,13 +2,12 @@ package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.spongepowered.asm.mixin.Mixin;
-
-import java.util.Collection;
 
 @Mixin(AttributeInstance.class)
 public abstract class MixinMisakaMaximumAttribute {
@@ -31,15 +30,6 @@ public abstract class MixinMisakaMaximumAttribute {
         finally { MisakaVitalState.afterAttributeMutation(self, success); }
     }
 
-    @WrapMethod(method = "addPermanentModifiers")
-    private void academy$misakaMaximumModifiers(Collection<AttributeModifier> modifiers, Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
-        if (!MisakaVitalState.beforeAttributeMutation(self)) return;
-        boolean success = false;
-        try { original.call(modifiers); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
-    }
-
     @WrapMethod(method = "removeModifiers")
     private void academy$misakaMaximumClear(Operation<Void> original) {
         AttributeInstance self = (AttributeInstance) (Object) this;
@@ -49,8 +39,8 @@ public abstract class MixinMisakaMaximumAttribute {
         finally { MisakaVitalState.afterAttributeMutation(self, success); }
     }
 
-    @WrapMethod(method = "removeModifier(Lnet/minecraft/resources/Identifier;)Z")
-    private boolean academy$misakaMaximumRemove(Identifier id, Operation<Boolean> original) {
+    @WrapMethod(method = "removeModifier(Lnet/minecraft/resources/ResourceLocation;)Z")
+    private boolean academy$misakaMaximumRemove(ResourceLocation id, Operation<Boolean> original) {
         AttributeInstance self = (AttributeInstance) (Object) this;
         if (!MisakaVitalState.beforeAttributeMutation(self)) return false;
         boolean success = false;
@@ -67,8 +57,8 @@ public abstract class MixinMisakaMaximumAttribute {
         finally { MisakaVitalState.afterAttributeMutation(self, success); }
     }
 
-    @WrapMethod(method = "apply")
-    private void academy$misakaMaximumLoad(AttributeInstance.Packed packed, Operation<Void> original) {
+    @WrapMethod(method = "load")
+    private void academy$misakaMaximumLoad(CompoundTag packed, Operation<Void> original) {
         AttributeInstance self = (AttributeInstance) (Object) this;
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;

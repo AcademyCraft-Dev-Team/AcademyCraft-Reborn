@@ -1,9 +1,10 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -103,13 +104,13 @@ public final class CrossingTheAbyss extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_L, RELEASE, MOD_ALT)
-        ), _ -> Client.toggle());
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_L, RELEASE, GLFW.GLFW_MOD_ALT)
+        ), unused -> Client.toggle());
         InputSystem.addKeyBinding(Client.KEY_NAME_SEPARATE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_SEPARATE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_L, RELEASE,
-                        MOD_ALT | MOD_CONTROL)
-        ), _ -> Client.separate());
+                        GLFW.GLFW_MOD_ALT | MOD_CONTROL)
+        ), unused -> Client.separate());
         ToggleStatusHud.Companion.registerStateProvider(Skills.CROSSING_THE_ABYSS.get(), () -> {
             var player = Minecraft.getInstance().player;
             return player != null && player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get());
@@ -270,13 +271,13 @@ public final class CrossingTheAbyss extends Skill {
             if (precision) {
                 var binding = PrecisionTarget.current(player);
                 if (binding != null) return binding.entity() == target && binding.valid();
-                return target.level() == player.level()
+                return target.level() == player.serverLevel()
                         && ProgramReach.action(player).contains(target.position());
             }
-            if (target.level() != player.level()) return false;
+            if (target.level() != player.serverLevel()) return false;
             var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
             return player.distanceToSqr(target) <= range * range
-                    && StructureQueries.clearSightline(player.level(), player.getEyePosition(),
+                    && StructureQueries.clearSightline(player.serverLevel(), player.getEyePosition(),
                     target.getBoundingBox().getCenter());
         }
 
@@ -287,7 +288,7 @@ public final class CrossingTheAbyss extends Skill {
             var direction = player.getLookAngle();
             var end = WorldBlockTargets.clip(player, origin, origin.add(direction.scale(range)),
                     ClipContext.Block.COLLIDER).position();
-            var hit = ProjectileUtil.getEntityHitResult(player.level(), player, origin, end,
+            var hit = ProjectileUtil.getEntityHitResult(player.serverLevel(), player, origin, end,
                     player.getBoundingBox().expandTowards(direction.scale(range)).inflate(1),
                     entity -> entity instanceof LivingEntity living && living != player && living.isAlive(), 0.3f);
             return hit != null && hit.getEntity() instanceof LivingEntity living ? living : null;
@@ -330,7 +331,7 @@ public final class CrossingTheAbyss extends Skill {
 
         private static void commitDamage(LivingDamageEvent.Post event) {
             var target = event.getEntity();
-            if (!(target.level() instanceof ServerLevel) || !(event.getHealthDamage() > 0)) return;
+            if (!(target.level() instanceof ServerLevel) || !(event.getNewDamage() > 0)) return;
             float committedHealth = HealthDamageObservations
                     .committedDamageHealth(target, event.getSource());
             suppressCommittedDamage(target, event.getSource(), committedHealth);
@@ -357,7 +358,7 @@ public final class CrossingTheAbyss extends Skill {
                 }
                 if (SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
                 var lease = VitalSuppressionService.acquireCommitted(target,
-                        Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                        ResourceLocation.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
                         duration, committedHealth);
                 SUPPRESSIONS.put(key, new Suppression(attacker, target, lease));
             }
@@ -380,7 +381,7 @@ public final class CrossingTheAbyss extends Skill {
             var existing = SHIELD_SUPPRESSIONS.get(key);
             if (existing == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
             var lease = ShieldSuppressionService.acquireCommitted(target,
-                    Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                    ResourceLocation.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
                     duration, event.pool(), event.remaining());
             if (existing != null) existing.lease.close();
             if (lease.isActive()) SHIELD_SUPPRESSIONS.put(key, new ShieldSuppression(attacker, target, lease));
@@ -403,8 +404,8 @@ public final class CrossingTheAbyss extends Skill {
             var previous = SUPPRESSIONS.get(key);
             if (previous == null && SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
             var lease = VitalSuppressionService.suppressDamageIntent(event,
-                    Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
-                    duration, attacker, () -> isActive(attacker) && target.level() == attacker.level()
+                    ResourceLocation.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                    duration, attacker, () -> isActive(attacker) && target.level() == attacker.serverLevel()
                             && !CtaFriendlyFireWhitelist.shouldProtect(attacker, target)
                             && !PvpSetting.shouldPrevent(attacker, target));
             if (lease == null) return;
@@ -428,7 +429,7 @@ public final class CrossingTheAbyss extends Skill {
                     : event.damage();
             if (!(damage > 0)) return;
             var lease = ShieldSuppressionService.acquireExpected(target,
-                    Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                    ResourceLocation.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
                     duration, event.pool(), Math.max(0, event.before() - damage));
             if (previous != null) previous.lease.close();
             if (lease.isActive()) SHIELD_SUPPRESSIONS.put(key, new ShieldSuppression(attacker, target, lease));
@@ -510,7 +511,7 @@ public final class CrossingTheAbyss extends Skill {
                 return lease.subject() instanceof LivingEntity current ? current : originalTarget;
             }
         }
-        private record ShieldKey(UUID attacker, UUID target, Identifier pool) {}
+        private record ShieldKey(UUID attacker, UUID target, ResourceLocation pool) {}
         private record ShieldSuppression(ServerPlayer attacker, Entity originalTarget,
                                          ShieldSuppressionLease lease) {
             Entity target() {

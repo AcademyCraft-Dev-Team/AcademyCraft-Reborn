@@ -18,8 +18,8 @@ final class VectorHealthFieldIndex {
     private static final Set<String> ENTITIES = Set.of("net/minecraft/world/entity/Entity",
             "net/minecraft/world/entity/LivingEntity", "net/minecraft/world/entity/player/Player",
             "net/minecraft/server/level/ServerPlayer");
-    private static final FieldKey CLIENT_LOAD_TIMEOUT = new FieldKey(
-            "net/minecraft/server/network/ServerGamePacketListenerImpl", "clientLoadedTimeoutTimer", "I");
+    private static final FieldKey SPAWN_IMMUNITY = new FieldKey(
+            "net/minecraft/server/level/ServerPlayer", "spawnInvulnerableTime", "I");
     record FieldKey(String owner, String name, String descriptor) {}
     private record MethodKey(String owner, String name, String descriptor) {}
     private record Candidate(String owner, MethodNode method) {}
@@ -96,7 +96,7 @@ final class VectorHealthFieldIndex {
                 analyze(query, policies, analyses);
         }
         policies.keySet().removeIf(field -> field.owner.equals("@argument"));
-        policies.remove(CLIENT_LOAD_TIMEOUT);
+        policies.remove(SPAWN_IMMUNITY);
         protectedFields = Map.copyOf(policies);
     }
 

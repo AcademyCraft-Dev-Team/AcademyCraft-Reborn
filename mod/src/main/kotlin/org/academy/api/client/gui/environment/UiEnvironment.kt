@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.environment
 
-import com.mojang.renderpearl.api.textures.GpuTextureView
-import net.minecraft.resources.Identifier
+import org.academy.api.client.render.gpu.GpuTextureView
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.texture.TextureSource
 import org.academy.api.client.gui.unit.Density
 import java.io.InputStream
@@ -34,15 +34,15 @@ interface UiEnvironment {
 
     fun openResource(namespace: String, path: String): InputStream?
 
-    fun loadTexture(identifier: Identifier): GpuTextureView
+    fun loadTexture(identifier: ResourceLocation): GpuTextureView
 
     /**
      * 解析 [identifier] 对应的可绑定贴图（视图 + 采样器）。
      * 游戏环境走 `TextureManager`，桌面编辑器走自带加载器。找不到时返回 null。
      */
-    fun resolveTexture(identifier: Identifier): ResolvedTexture?
+    fun resolveTexture(identifier: ResourceLocation): ResolvedTexture?
 
-    fun createDynamicTextureSource(identifier: Identifier, bytes: ByteArray): TextureSource
+    fun createDynamicTextureSource(identifier: ResourceLocation, bytes: ByteArray): TextureSource
 
     fun clipboard(): String = ""
 

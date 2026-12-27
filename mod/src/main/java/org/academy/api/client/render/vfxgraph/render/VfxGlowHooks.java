@@ -1,6 +1,6 @@
 package org.academy.api.client.render.vfxgraph.render;
 
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import org.jspecify.annotations.Nullable;
 
 public final class VfxGlowHooks {

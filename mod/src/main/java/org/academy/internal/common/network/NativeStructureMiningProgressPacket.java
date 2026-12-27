@@ -5,7 +5,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
@@ -31,8 +31,8 @@ public final class NativeStructureMiningProgressPacket extends Packet<ClientPack
             long requestId = buffer.readLong();
             long updateSequence = buffer.readLong();
             int breaker = buffer.readInt();
-            var reference = new StructureRef(buffer.readUUID(), Identifier.parse(buffer.readUtf(256)),
-                    Identifier.parse(buffer.readUtf(256)), buffer.readLong());
+            var reference = new StructureRef(buffer.readUUID(), ResourceLocation.parse(buffer.readUtf(256)),
+                    ResourceLocation.parse(buffer.readUtf(256)), buffer.readLong());
             var runtimeId = buffer.readUUID();
             var position = buffer.readBlockPos();
             int stateId = buffer.readInt();

@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +27,7 @@ public final class CatEngineRenderer implements BlockEntityRenderer<CatEngineBlo
     }
 
     @Override
-    public void extractRenderState(CatEngineBlockEntity blockEntity, CatEngineRenderState renderState, float partialTick, Vec3 cameraPos, ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay) {
+    public void extractRenderState(CatEngineBlockEntity blockEntity, CatEngineRenderState renderState, float partialTick, Vec3 cameraPos, BlockEntityRenderState.@Nullable CrumblingOverlay crumblingOverlay) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
         renderState.enable = blockEntity.enable;
         renderState.oRot = blockEntity.oRot;
@@ -57,7 +57,7 @@ public final class CatEngineRenderer implements BlockEntityRenderer<CatEngineBlo
             poseStack.rotateAround(Axis.XN.rotation(renderState.rH += 0.2F), 0.5f, 0.5f, 0.5f);
         }
         poseStack.translate(sizeHalf, sizeHalf, sizeHalf);
-        poseStack.rotate(Axis.XP.rotationDegrees(90));
+        poseStack.mulPose(Axis.XP.rotationDegrees(90));
         var packedLight = renderState.lightCoords;
         submitNodeCollector.submitCustomGeometry(poseStack, Render.RenderTypes.CAT_ENGINE, (pose, vertexConsumer) -> {
             var matrix = pose.pose();

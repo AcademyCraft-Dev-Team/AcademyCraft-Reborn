@@ -1,23 +1,22 @@
 package org.academy.internal.common.world.item;
 
+import net.minecraft.world.InteractionResultHolder;
+import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.ability.AbilityResourceItem;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.PortableAbilityResources;
 
 import java.util.Locale;
-import java.util.function.Consumer;
 
 public final class ResourceContainerItem extends Item implements AbilityResourceItem {
     public static final int CAPACITY = 2048;
@@ -54,19 +53,19 @@ public final class ResourceContainerItem extends Item implements AbilityResource
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.FAIL;
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) return InteractionResultHolder.fail(player.getItemInHand(hand));
         if (player instanceof ServerPlayer serverPlayer) {
             if (!PortableAbilityResources.canFill(serverPlayer, stack)) {
-                player.sendOverlayMessage(Component.translatable(type == Type.COMPRESSED_AIR
-                        ? "message.academy.resource_container.requires_air" : "message.academy.resource_container.requires_electro"));
-                return InteractionResult.FAIL;
+                player.displayClientMessage(Component.translatable(type == Type.COMPRESSED_AIR
+                        ? "message.academy.resource_container.requires_air" : "message.academy.resource_container.requires_electro"), true);
+                return InteractionResultHolder.fail(player.getItemInHand(hand));
             }
-            if (!fill(serverPlayer, stack, INITIAL_FILL)) return InteractionResult.FAIL;
+            if (!fill(serverPlayer, stack, INITIAL_FILL)) return InteractionResultHolder.fail(player.getItemInHand(hand));
         }
         player.startUsingItem(hand);
-        return InteractionResult.CONSUME;
+        return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 
     @Override
@@ -83,28 +82,27 @@ public final class ResourceContainerItem extends Item implements AbilityResource
     private boolean fill(ServerPlayer player, ItemStack stack, float limit) {
         float received = PortableAbilityResources.fill(player, stack, limit);
         if (received <= 0) {
-            player.sendOverlayMessage(Component.translatable(getResourceStored(stack) >= CAPACITY
-                    ? "message.academy.resource_container.full" : "message.academy.resource_container.no_cp", CAPACITY));
+            player.displayClientMessage(Component.translatable(getResourceStored(stack) >= CAPACITY
+                    ? "message.academy.resource_container.full" : "message.academy.resource_container.no_cp", CAPACITY), true);
             return false;
         }
-        player.getCooldowns().addCooldown(stack, FILL_INTERVAL_TICKS);
-        player.sendOverlayMessage(Component.translatable("message.academy.resource_container.filled",
-                stack.getHoverName(), String.format(Locale.ROOT, "%.1f", getResourceStored(stack)), CAPACITY));
+        player.getCooldowns().addCooldown(stack.getItem(), FILL_INTERVAL_TICKS);
+        player.displayClientMessage(Component.translatable("message.academy.resource_container.filled",
+                stack.getHoverName(), String.format(Locale.ROOT, "%.1f", getResourceStored(stack)), CAPACITY), true);
         return true;
     }
 
     @Override public int getUseDuration(ItemStack stack, LivingEntity entity) { return 72000; }
-    @Override public ItemUseAnimation getUseAnimation(ItemStack stack) { return ItemUseAnimation.NONE; }
+    @Override public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.NONE; }
     @Override public boolean isBarVisible(ItemStack stack) { return true; }
     @Override public int getBarWidth(ItemStack stack) { return Math.round(13f * getResourceStored(stack) / CAPACITY); }
     @Override public int getBarColor(ItemStack stack) { return type == Type.COMPRESSED_AIR ? 0x82CBD9 : 0xA2A9B0; }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.academy.resource_container.stored",
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("tooltip.academy.resource_container.stored",
                 String.format(Locale.ROOT, "%.1f", getResourceStored(stack)), CAPACITY));
-        tooltip.accept(Component.translatable("tooltip.academy.resource_container.fill"));
-        tooltip.accept(Component.translatable("tooltip.academy.resource_container.order"));
+        tooltip.add(Component.translatable("tooltip.academy.resource_container.fill"));
+        tooltip.add(Component.translatable("tooltip.academy.resource_container.order"));
     }
 }

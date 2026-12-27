@@ -1,5 +1,6 @@
 package org.academy.internal.server.time;
 
+import org.academy.api.common.util.ScopedBinding;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -16,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 
 public final class TemporalLifecycleHooks {
-    private static final ScopedValue<TemporalDeath> ACTIVE = ScopedValue.newInstance();
-    private static final ScopedValue<TemporalDeath> AWARD = ScopedValue.newInstance();
+    private static final ScopedBinding<TemporalDeath> ACTIVE = ScopedBinding.newInstance();
+    private static final ScopedBinding<TemporalDeath> AWARD = ScopedBinding.newInstance();
 
     private TemporalLifecycleHooks() {}
 
@@ -39,7 +40,7 @@ public final class TemporalLifecycleHooks {
             original.call(actor, level, source);
             return;
         }
-        ScopedValue.where(ACTIVE, entry).run(() -> original.call(actor, level, source));
+        ScopedBinding.where(ACTIVE, entry).run(() -> original.call(actor, level, source));
     }
 
     public static void drops(LivingEntity actor, Collection<ItemEntity> items) {
@@ -60,7 +61,7 @@ public final class TemporalLifecycleHooks {
             return;
         }
         entry.experience(amount);
-        ScopedValue.where(AWARD, entry).run(() -> original.call(level, position, amount));
+        ScopedBinding.where(AWARD, entry).run(() -> original.call(level, position, amount));
     }
 
     public static void spawned(Entity entity) {

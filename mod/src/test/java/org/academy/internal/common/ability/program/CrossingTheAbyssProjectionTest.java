@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class CrossingTheAbyssProjectionTest {
     @Test
     void routesDistantAndCrossDimensionAddressesWithoutTruncatingCoordinates() {
-        var home = Identifier.parse("minecraft:overworld");
-        var other = Identifier.parse("minecraft:the_nether");
+        var home = ResourceLocation.parse("minecraft:overworld");
+        var other = ResourceLocation.parse("minecraft:the_nether");
         var area = new ProgramReach.Area(List.of(new Sphere(Vec3.ZERO, 128)));
         assertFalse(ProgramProjection.remote(home, new ProgramWorldPosition(home, 100, 0, 0), area));
         assertTrue(ProgramProjection.remote(home, new ProgramWorldPosition(other, 0, 0, 0), area));

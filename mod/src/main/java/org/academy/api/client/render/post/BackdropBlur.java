@@ -1,10 +1,11 @@
 package org.academy.api.client.render.post;
 
-import com.mojang.blaze3d.resource.RenderTargetDescriptor;
+import org.academy.api.client.render.gpu.Graphics;
+import org.academy.api.client.render.gpu.RenderTargetDescriptor;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
@@ -78,11 +79,11 @@ public final class BackdropBlur {
         );
         var swap = Render.Buffers.getResourcePool().acquire(desc);
         try {
-            var swapView = swap.getColorTextureView();
+            var swapView = Graphics.colorView(swap);
             if (swapView == null) return;
 
             var blurUboSlice = Render.BlurUniforms.getBlurUniformsBuffer().slice();
-            var gpuSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            var gpuSampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             var uniforms = List.of(new UniformBinding("BlurInfo", blurUboSlice));
             var size = new Vector2f(width, height);
             var quad = Render.Buffers.getInstance().getFSQuadVBNDC();

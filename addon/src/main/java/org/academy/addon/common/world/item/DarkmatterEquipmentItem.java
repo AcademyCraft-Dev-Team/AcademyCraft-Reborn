@@ -5,21 +5,19 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
-import org.academy.addon.common.darkmatter.DarkmatterShape;
 
-public class DarkmatterEquipmentItem extends Item implements DarkmatterShapedItem {
-    public DarkmatterEquipmentItem(Properties properties) {
-
+public abstract class DarkmatterEquipmentItem extends Item implements DarkmatterShapedItem {
+    protected DarkmatterEquipmentItem(Properties properties) {
         super(DarkmatterNativeItemSupport.equipmentProperties(properties));
     }
 
     @Override
-    public DarkmatterShape darkmatterShape() {
-        return DarkmatterShape.ARMOR;
+    public int getEnchantmentValue() {
+        return DarkmatterNativeItemSupport.ENCHANTABILITY;
     }
 
     @Override
-    public boolean isCombineRepairable(ItemStack stack) {
+    public boolean isRepairable(ItemStack stack) {
         return false;
     }
 

@@ -1,7 +1,7 @@
 package org.academy.internal.server.time;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.jspecify.annotations.Nullable;
@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public record TemporalTickDiagnostics(
-        Identifier dimension,
+        ResourceLocation dimension,
         BlockPos position,
         long gameTime,
         long clockTime,

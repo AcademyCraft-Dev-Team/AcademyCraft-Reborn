@@ -1,5 +1,5 @@
 {
-  "parent": "academy:builtin/coin",
+  "loader": "academy:builtin/coin",
   "display": {
     "firstperson_righthand": {
       "rotation": [
@@ -75,6 +75,7 @@
   "gui_light": "front",
   "textures": {
     "back": "academy:item/coin_back",
-    "front": "academy:item/coin"
+    "front": "academy:item/coin",
+    "particle": "#front"
   }
 }

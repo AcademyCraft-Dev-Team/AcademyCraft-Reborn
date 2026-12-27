@@ -1,5 +1,7 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Keyable;
@@ -8,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
@@ -57,6 +59,11 @@ public final class WirelessNetworkData extends SavedData {
             WirelessNetworkData::new,
             CODEC
     );
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
     public static final String DEFAULT_PASSWORD = "";
@@ -77,7 +84,7 @@ public final class WirelessNetworkData extends SavedData {
     }
 
     public static WirelessNetworkData get(ServerLevel level) {
-        var data = level.getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        var data = SAVED_DATA_TYPE.get(level.getDataStorage());
         data.owningServer = level.getServer();
         return data;
     }

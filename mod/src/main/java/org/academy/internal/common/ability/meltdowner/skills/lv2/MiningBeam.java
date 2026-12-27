@@ -211,7 +211,7 @@ public final class MiningBeam extends Skill {
 
         private Context(ServerPlayer player) {
             super(player);
-            initialLevel = player.level();
+            initialLevel = player.serverLevel();
             proficiencyMilestone = Skills.MINING_BEAM.get().getEffectiveProficiencyMilestone(player);
             maximumLength = Skills.MINING_BEAM.get().scaledRange(player,
                     proficiencyMilestone >= 2 ? 56.0f : MAX_LENGTH);
@@ -223,7 +223,7 @@ public final class MiningBeam extends Skill {
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
             var skill = Skills.MINING_BEAM.get();
-            if (player.level() != initialLevel
+            if (player.serverLevel() != initialLevel
                     || !skill.isEnabled(player)
                     || !player.isAlive()
                     || player.hasDisconnected()) {
@@ -241,7 +241,7 @@ public final class MiningBeam extends Skill {
             var start = player.getEyePosition();
             visual.setPos(start);
             if (ticks % CP_INTERVAL_TICKS == 0
-                    && !skill.executeContinuous(player, (_, _) -> {
+                    && !skill.executeContinuous(player, (unused, unused2) -> {
             }, false)) {
                 end();
                 return;
@@ -284,7 +284,7 @@ public final class MiningBeam extends Skill {
                                     proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.2f : DAMAGE_RADIUS)
                     )
                     .targetFilter(MiningBeam::canDamageEntity)
-                    .damage(_ -> damage)
+                    .damage(unused -> damage)
                     .build();
             var attack = ContinuousBeamReflection.resolve(
                     initialLevel,
@@ -365,7 +365,7 @@ public final class MiningBeam extends Skill {
         return LevelUtil.destroyBlocksAlongPath(
                 level, segment.start(), segment.end(), radius, SkillTuning.miningLevel(level, Skills.MINING_BEAM.get()),
                 true, true, true, simulate, breaker,
-                (world, pos, state, blockEntity, _) ->
+                (world, pos, state, blockEntity, unused) ->
                         dropConfiguredResources(world, pos, state, blockEntity, harvester)
         ).getRight();
     }
@@ -435,14 +435,14 @@ public final class MiningBeam extends Skill {
                 Block.popResource(level, pos, drop);
                 continue;
             }
-            var output = recipe.value().assemble(input);
+            var output = recipe.value().assemble(input, level.registryAccess());
             if (output.isEmpty()) {
                 Block.popResource(level, pos, drop);
                 continue;
             }
             output.setCount(output.getCount() * drop.getCount());
             Block.popResource(level, pos, output);
-            var experience = Math.round(recipe.value().experience() * drop.getCount());
+            var experience = Math.round(recipe.value().getExperience() * drop.getCount());
             if (experience > 0) ExperienceOrb.award(level,
                     Vec3.atCenterOf(pos), experience);
         }

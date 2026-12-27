@@ -114,12 +114,12 @@ public final class LinearAttackPayload {
         private final Skill skill;
         private final DamageSource outgoingDamageSource;
         private final float radius;
-        private DamageCalculator damageCalculator = _ -> 0.0f;
-        private DamageCalculator maximumHealthCalculator = _ -> 0.0f;
-        private Predicate<Entity> targetFilter = _ -> true;
-        private Predicate<Entity> outboundTargetFilter = _ -> true;
-        private Predicate<Entity> returnTargetFilter = _ -> true;
-        private HitEffect hitEffect = (_, _, _) -> {
+        private DamageCalculator damageCalculator = unused -> 0.0f;
+        private DamageCalculator maximumHealthCalculator = unused -> 0.0f;
+        private Predicate<Entity> targetFilter = unused -> true;
+        private Predicate<Entity> outboundTargetFilter = unused -> true;
+        private Predicate<Entity> returnTargetFilter = unused -> true;
+        private HitEffect hitEffect = (unused, unused2, unused3) -> {
         };
 
         private Builder(

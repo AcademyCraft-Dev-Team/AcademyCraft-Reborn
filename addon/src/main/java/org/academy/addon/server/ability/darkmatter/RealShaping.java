@@ -43,8 +43,8 @@ public final class RealShaping {
         var id = profile.behavior().template().orElseThrow();
         var block = BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
         if (block == null || !(block.asItem() instanceof BlockItem item) || item.getBlock() != block
-                || !block.isEnabled(player.level().enabledFeatures())) return false;
-        var config = ABILITIES.settings((MinecraftServerContext) player.level().getServer())
+                || !block.isEnabled(player.serverLevel().enabledFeatures())) return false;
+        var config = ABILITIES.settings((MinecraftServerContext) player.serverLevel().getServer())
                 .extension("darkmatter", Settings.class, Settings::new).realShaping;
         return id.getNamespace().equals("minecraft")
                 ? config.allowVanillaSurvivalBlocks && !UNOBTAINABLE.contains(id.getPath()) && !id.getPath().startsWith("infested_")
@@ -52,7 +52,7 @@ public final class RealShaping {
     }
 
     public static boolean placeAt(ServerPlayer player, BlockPos pos, Direction face, DarkmatterBlockProfile profile, BooleanSupplier settle) {
-        return placeAt(player.level(), player, pos, face, profile, settle);
+        return placeAt(player.serverLevel(), player, pos, face, profile, settle);
     }
 
     public static boolean placeAt(ServerLevel level, ServerPlayer player, BlockPos pos,
@@ -64,7 +64,7 @@ public final class RealShaping {
 
     public static boolean place(ServerPlayer player, InteractionHand hand, BlockHitResult hit,
                                 DarkmatterBlockProfile profile, BooleanSupplier settle) {
-        return place(player.level(), player, hand, hit, profile, settle);
+        return place(player.serverLevel(), player, hand, hit, profile, settle);
     }
 
     private static boolean place(ServerLevel level, ServerPlayer player, InteractionHand hand,

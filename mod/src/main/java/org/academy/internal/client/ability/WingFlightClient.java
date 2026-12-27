@@ -38,7 +38,7 @@ public final class WingFlightClient {
         var player = mc.player;
         if (player == null) return new WingControlIntent(0, 0, 0);
         var buttons = 0;
-        if (mc.gui.screen() == null) {
+        if (mc.screen == null) {
             if (down(InputConstants.KEY_W)) buttons |= WingControlIntent.FRONT;
             if (down(InputConstants.KEY_S)) buttons |= WingControlIntent.BACK;
             if (down(InputConstants.KEY_A)) buttons |= WingControlIntent.LEFT;

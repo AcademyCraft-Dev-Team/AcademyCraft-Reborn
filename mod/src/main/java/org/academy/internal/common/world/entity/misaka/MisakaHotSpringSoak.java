@@ -36,7 +36,7 @@ public final class MisakaHotSpringSoak {
             reset();
             return;
         }
-        String name = partner.getGameProfile().name();
+        String name = partner.getGameProfile().getName();
         if (!name.equals(soakPlayerName)) {
             soakPlayerName = name;
             soakTicks = 0;

@@ -23,13 +23,12 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
     private static final TemporalStatusFrame EMPTY = new TemporalStatusFrame(Map.of());
 
     private static final Set<Holder<MobEffect>> SUPPORTED = Set.of(
-            MobEffects.SPEED, MobEffects.SLOWNESS, MobEffects.HASTE, MobEffects.MINING_FATIGUE, MobEffects.STRENGTH,
-            MobEffects.JUMP_BOOST, MobEffects.NAUSEA, MobEffects.REGENERATION, MobEffects.RESISTANCE,
+            MobEffects.MOVEMENT_SPEED, MobEffects.MOVEMENT_SLOWDOWN, MobEffects.DIG_SPEED, MobEffects.DIG_SLOWDOWN, MobEffects.DAMAGE_BOOST,
+            MobEffects.JUMP, MobEffects.CONFUSION, MobEffects.REGENERATION, MobEffects.DAMAGE_RESISTANCE,
             MobEffects.FIRE_RESISTANCE, MobEffects.WATER_BREATHING, MobEffects.INVISIBILITY, MobEffects.BLINDNESS,
             MobEffects.NIGHT_VISION, MobEffects.HUNGER, MobEffects.WEAKNESS, MobEffects.POISON, MobEffects.WITHER,
             MobEffects.HEALTH_BOOST, MobEffects.ABSORPTION, MobEffects.GLOWING, MobEffects.LUCK, MobEffects.UNLUCK,
-            MobEffects.SLOW_FALLING, MobEffects.CONDUIT_POWER, MobEffects.DOLPHINS_GRACE, MobEffects.DARKNESS,
-            MobEffects.BREATH_OF_THE_NAUTILUS);
+            MobEffects.SLOW_FALLING, MobEffects.CONDUIT_POWER, MobEffects.DOLPHINS_GRACE, MobEffects.DARKNESS);
 
     static boolean supportsDeath(LivingEntity actor) {
         return SUPPORTED.containsAll(actor.getActiveEffectsMap().keySet());
@@ -90,7 +89,8 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
         }
         if (changed) {
             entity.updateEffectVisibility();
-            entity.updateDirtyEffects();
+            entity.updateInvisibilityStatus();
+            entity.updateGlowingStatus();
         }
         return restored;
     }

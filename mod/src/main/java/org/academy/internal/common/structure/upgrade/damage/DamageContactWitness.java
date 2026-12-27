@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
@@ -22,7 +22,7 @@ public final class DamageContactWitness {
     private DamageContactWitness() {}
 
     public static Optional<List<AABB>> resolve(ServerLevel host, ServerPlayer actor, StructureDamage.Cell cell, AABB area) {
-        if (!host.getServer().isSameThread() || actor.level() != host || !actor.isAlive() || actor.hasDisconnected()
+        if (!host.getServer().isSameThread() || actor.serverLevel() != host || !actor.isAlive() || actor.hasDisconnected()
                 || !DestroyBlocksSetting.canDestroyBlocks(actor)
                 || AbilityEffectPolicy.blockDestruction(host) == AbilityEffectPolicy.Decision.DENY) return Optional.empty();
         DamageDomain domain = null;
@@ -46,7 +46,7 @@ public final class DamageContactWitness {
         String digest = Integer.toHexString(payload.state().hashCode()) + ":" + StructureCellPayload.digest(payload);
         if (!digest.equals(cell.expectedStateDigest()) || !host.mayInteract(actor, world)
                 || !host.getWorldBorder().isWithinBounds(world) || actor.isSpectator() || !actor.getAbilities().mayBuild) return Optional.empty();
-        if (NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, position, payload.state(), actor)).isCanceled()) return Optional.empty();
+        if (NeoForge.EVENT_BUS.post(new BreakEvent(level, position, payload.state(), actor)).isCanceled()) return Optional.empty();
         if (!StructureCellPayload.read(level, position).equals(payload) || !host.mayInteract(actor, world)
                 || !DestroyBlocksSetting.canDestroyBlocks(actor)) return Optional.empty();
         var shape = payload.state().getCollisionShape(new DamageShapeView(level, domain), position);

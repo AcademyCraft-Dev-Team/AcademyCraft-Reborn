@@ -1,20 +1,20 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
-public record ProgramVector(double x, double y, double z, @Nullable Identifier dimension) {
+public record ProgramVector(double x, double y, double z, @Nullable ResourceLocation dimension) {
     private static final double MIN_LENGTH_SQUARED = 1.0E-12;
 
     public ProgramVector(double x, double y, double z) {
         this(x, y, z, null);
     }
 
-    public ProgramWorldPosition position(Identifier local) {
+    public ProgramWorldPosition position(ResourceLocation local) {
         return new ProgramWorldPosition(dimension == null ? local : dimension, x, y, z);
     }
 
-    private @Nullable Identifier commonDimension(ProgramVector other) {
+    private @Nullable ResourceLocation commonDimension(ProgramVector other) {
         if (dimension != null && other.dimension != null && !dimension.equals(other.dimension)) {
             throw new IllegalArgumentException("Cannot combine coordinates from different dimensions");
         }

@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv4;
 
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectCategory;
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter;
 import org.junit.jupiter.api.Test;
@@ -77,7 +77,7 @@ class ReflectionFilterTest {
 
     @Test
     void registeredStatusesUseTheSameRulesAsEffects() {
-        var status = new ExternalStatusFilter.Status(Identifier.parse("fixture:exposure"),
+        var status = new ExternalStatusFilter.Status(ResourceLocation.parse("fixture:exposure"),
                 MobEffectCategory.HARMFUL, "fixture.exposure");
         assertSame(status, ExternalStatusFilter.register(status));
         assertTrue(ReflectionFilter.shouldBlockExternalStatus(data("NEUTRAL_FILTER", "[]", "[]"), status));

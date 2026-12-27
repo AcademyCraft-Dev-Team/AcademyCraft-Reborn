@@ -21,18 +21,17 @@ import static org.academy.AcademyServices.COMBAT;
 @Mixin(value = LivingEntity.class, priority = 1100)
 public abstract class MixinAddonLivingEntity {
     @Inject(
-            method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+            method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z",
             at = @At("HEAD"),
             cancellable = true
     )
     private void academy$checkControlledDamage(
-            ServerLevel level,
             DamageSource source,
             float damage,
             CallbackInfoReturnable<Boolean> cir
     ) {
         var victim = (LivingEntity) (Object) this;
-        if (!COMBAT.isHurtProbe(victim, source)
+        if (victim.level() instanceof ServerLevel && !COMBAT.isHurtProbe(victim, source)
                 && source.getEntity() instanceof LivingEntity attacker
                 && attacker != victim
                 && MentalControlRuntime.damageDecision(attacker, victim) == AttackDecision.DENY) {
@@ -56,7 +55,7 @@ public abstract class MixinAddonLivingEntity {
         }
     }
 
-    @Inject(method = "canAttack", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
     private void academy$allowMentalControlTarget(
             LivingEntity target,
             CallbackInfoReturnable<Boolean> cir

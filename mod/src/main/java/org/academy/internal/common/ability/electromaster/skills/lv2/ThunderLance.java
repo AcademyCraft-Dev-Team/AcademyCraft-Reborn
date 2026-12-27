@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -91,9 +92,9 @@ public final class ThunderLance extends Skill {
                         InputSystem.InputType.MOUSE,
                         InputConstants.MOUSE_BUTTON_RIGHT,
                         InputConstants.RELEASE,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.onQuickUse());
+        ), unused -> Client.onQuickUse());
     }
 
     @Override
@@ -144,18 +145,18 @@ public final class ThunderLance extends Skill {
         @SubscribePacket
         public static void handle(StartPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            Skills.THUNDER_LANCE.get().executeActive(player, (context, _) -> fireQuick(player, context.milestone()));
+            Skills.THUNDER_LANCE.get().executeActive(player, (context, unused) -> fireQuick(player, context.milestone()));
         }
 
         @SubscribePacket
         public static void handle(QuickPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            Skills.THUNDER_LANCE.get().executeActive(player, _ -> QUICK_CP_COST,
-                    (context, _) -> fireQuick(player, context.milestone()));
+            Skills.THUNDER_LANCE.get().executeActive(player, unused -> QUICK_CP_COST,
+                    (context, unused) -> fireQuick(player, context.milestone()));
         }
 
         private static void fireQuick(ServerPlayer player, int milestone) {
-            var level = player.level();
+            var level = player.serverLevel();
             var look = player.getLookAngle();
             var handPos = calculateHandPosition(player.position(), look);
             var targetPos = player.getEyePosition().add(look.scale(Skills.THUNDER_LANCE.get()
@@ -173,7 +174,7 @@ public final class ThunderLance extends Skill {
                             source,
                             milestone >= 2 ? QUICK_RADIUS * 1.2f : QUICK_RADIUS
                     )
-                    .damage(_ -> damage)
+                    .damage(unused -> damage)
                     .targetFilter(ElectromasterArcTargeting::canDamageAlongArc)
                     .build();
             var resolved = LinearReflectionResolver.resolve(

@@ -1,6 +1,33 @@
 {
-  "parent": "minecraft:item/crossbow",
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
   "textures": {
-    "layer0": "academy:item/darkmatter_crossbow_pulling_1"
+    "particle": "academy:item/darkmatter_crossbow"
+  },
+  "base": {
+    "parent": "minecraft:item/crossbow",
+    "textures": {
+      "layer0": "academy:item/darkmatter_crossbow_pulling_1"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/crossbow",
+      "textures": {
+        "layer0": "academy:item/darkmatter_crossbow"
+      }
+    },
+    "ground": {
+      "parent": "minecraft:item/crossbow",
+      "textures": {
+        "layer0": "academy:item/darkmatter_crossbow"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/crossbow",
+      "textures": {
+        "layer0": "academy:item/darkmatter_crossbow"
+      }
+    }
   }
 }

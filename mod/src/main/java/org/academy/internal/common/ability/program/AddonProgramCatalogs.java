@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonElement;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
@@ -21,12 +21,12 @@ import java.util.Set;
 public final class AddonProgramCatalogs implements ProgramCatalogs {
     private record DefinitionView(AbilityProgramDefinition delegate) implements Definition {
         @Override
-        public Identifier category() {
+        public ResourceLocation category() {
             return delegate.category();
         }
 
         @Override
-        public Map<Identifier, ProgramNodeType<?>> categoryNodeTypes() {
+        public Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes() {
             return delegate.categoryNodeTypes();
         }
 
@@ -61,12 +61,12 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
         }
 
         @Override
-        public ProgramCompileResult compile(AbilityProgram program, Set<Identifier> capabilities) {
+        public ProgramCompileResult compile(AbilityProgram program, Set<ResourceLocation> capabilities) {
             return delegate.compile(program, capabilities);
         }
 
         @Override
-        public ProgramCompileResult compile(ProgramGraph graph, Set<Identifier> capabilities) {
+        public ProgramCompileResult compile(ProgramGraph graph, Set<ResourceLocation> capabilities) {
             return delegate.compile(graph, capabilities);
         }
     }
@@ -79,44 +79,44 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
         return executor == null ? null : (context, config, inputs) -> executor.execute((ProgramVmContext) context, config, inputs);
     }
 
-    private static Map<Identifier, ProgramEditorNodeCatalog.Entry> nativeEntries(Map<Identifier, Entry> entries) {
-        var result = new LinkedHashMap<Identifier, ProgramEditorNodeCatalog.Entry>();
+    private static Map<ResourceLocation, ProgramEditorNodeCatalog.Entry> nativeEntries(Map<ResourceLocation, Entry> entries) {
+        var result = new LinkedHashMap<ResourceLocation, ProgramEditorNodeCatalog.Entry>();
         entries.forEach((id, entry) -> result.put(id, (ProgramEditorNodeCatalog.Entry) entry));
         return result;
     }
 
     @Override
-    public Catalog catalog(Identifier category, Map<Identifier, Entry> entries) {
+    public Catalog catalog(ResourceLocation category, Map<ResourceLocation, Entry> entries) {
         return new ProgramEditorNodeCatalog(category, nativeEntries(entries));
     }
 
     @Override
-    public Builder builder(Identifier category) {
+    public Builder builder(ResourceLocation category) {
         return ProgramEditorNodeCatalog.builder(category);
     }
 
     @Override
-    public Entry entry(Identifier id, ProgramNodeType<?> type, JsonElement defaultConfiguration, ProgramNodeSchema defaultSchema, Group group, String displayName, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata) {
+    public Entry entry(ResourceLocation id, ProgramNodeType<?> type, JsonElement defaultConfiguration, ProgramNodeSchema defaultSchema, Group group, String displayName, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata) {
         return new ProgramEditorNodeCatalog.Entry(id, type, defaultConfiguration, defaultSchema, group, displayName, translationKey, portTranslationPrefix, visible, metadata);
     }
 
     @Override
-    public Document document(AbilityProgram program, Catalog catalog, Set<Identifier> capabilities) {
+    public Document document(AbilityProgram program, Catalog catalog, Set<ResourceLocation> capabilities) {
         return new ProgramEditorDocument(program, (ProgramEditorNodeCatalog) catalog, capabilities);
     }
 
     @Override
-    public Document document(AbilityProgram program, Definition definition, Set<Identifier> capabilities) {
+    public Document document(AbilityProgram program, Definition definition, Set<ResourceLocation> capabilities) {
         return new ProgramEditorDocument(program, unwrap(definition), capabilities);
     }
 
     @Override
-    public Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits) {
+    public Definition define(ResourceLocation category, Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits) {
         return new DefinitionView(new AbilityProgramDefinition(category, categoryNodeTypes, AddonProgramRuntime.lookup(categoryExecutors), (ProgramEditorNodeCatalog) editorCatalog, limits));
     }
 
     @Override
-    public Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits, ProgramSpatialLimits spatialLimits) {
+    public Definition define(ResourceLocation category, Map<ResourceLocation, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits, ProgramSpatialLimits spatialLimits) {
         return new DefinitionView(new AbilityProgramDefinition(category, categoryNodeTypes, AddonProgramRuntime.lookup(categoryExecutors), (ProgramEditorNodeCatalog) editorCatalog, limits, spatialLimits));
     }
 
@@ -126,7 +126,7 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
     }
 
     @Override
-    public Definition require(Identifier category) {
+    public Definition require(ResourceLocation category) {
         return new DefinitionView(AbilityProgramDefinitions.require(category));
     }
 
@@ -141,17 +141,17 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
     }
 
     @Override
-    public @Nullable Identifier variant(Identifier id) {
+    public @Nullable ResourceLocation variant(ResourceLocation id) {
         return ProgramFactorCatalog.variant(id);
     }
 
     @Override
-    public @Nullable ProgramNodeType<?> commonNode(Identifier id) {
+    public @Nullable ProgramNodeType<?> commonNode(ResourceLocation id) {
         return CommonProgramNodeCatalog.INSTANCE.find(id);
     }
 
     @Override
-    public Map<Identifier, ProgramNodeType<?>> commonTypes() {
+    public Map<ResourceLocation, ProgramNodeType<?>> commonTypes() {
         return CommonProgramNodeCatalog.INSTANCE.types();
     }
 

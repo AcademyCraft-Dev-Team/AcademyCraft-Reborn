@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -52,7 +53,7 @@ public final class VectorAttackAttributionResolver {
 
     public static @Nullable UUID originalProjectileOwnerId(Projectile projectile) {
         if (projectile == null) return null;
-        var value = projectile.getPersistentData().getString(ORIGINAL_OWNER_TAG).orElse("");
+        var value = TagValues.getString(projectile.getPersistentData(), ORIGINAL_OWNER_TAG).orElse("");
         if (!value.isBlank()) {
             try {
                 return UUID.fromString(value);

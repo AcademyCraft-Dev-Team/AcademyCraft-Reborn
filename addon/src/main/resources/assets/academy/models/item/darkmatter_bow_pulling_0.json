@@ -1,6 +1,33 @@
 {
-  "parent": "minecraft:item/bow",
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
   "textures": {
-    "layer0": "academy:item/darkmatter_bow_pulling_0"
+    "particle": "academy:item/darkmatter_bow"
+  },
+  "base": {
+    "parent": "minecraft:item/bow",
+    "textures": {
+      "layer0": "academy:item/darkmatter_bow_pulling_0"
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/bow",
+      "textures": {
+        "layer0": "academy:item/darkmatter_bow"
+      }
+    },
+    "ground": {
+      "parent": "minecraft:item/bow",
+      "textures": {
+        "layer0": "academy:item/darkmatter_bow"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/bow",
+      "textures": {
+        "layer0": "academy:item/darkmatter_bow"
+      }
+    }
   }
 }

@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramPackage;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
@@ -15,7 +15,7 @@ public final class ProgramPackageValidation {
     }
 
     static boolean valid(Map<String, ProgramPackage> packages, AbilityProgramDefinition definition,
-                         Set<Identifier> capabilities) {
+                         Set<ResourceLocation> capabilities) {
         for (var entry : packages.values()) {
             if (!validBody(entry, definition, capabilities)) return false;
         }
@@ -27,7 +27,7 @@ public final class ProgramPackageValidation {
     }
 
     public static boolean validReplacement(ProgramPackage item, Map<String, ProgramPackage> packages,
-                                           AbilityProgramDefinition definition, Set<Identifier> capabilities) {
+                                           AbilityProgramDefinition definition, Set<ResourceLocation> capabilities) {
         var original = packages.get(item.name());
         if (original == null || !ProgramPackageNodes.Signature.of(item).equals(ProgramPackageNodes.Signature.of(original))
                 || !validBody(item, definition, capabilities)) return false;
@@ -37,7 +37,7 @@ public final class ProgramPackageValidation {
     }
 
     private static boolean validBody(ProgramPackage item, AbilityProgramDefinition definition,
-                                     Set<Identifier> capabilities) {
+                                     Set<ResourceLocation> capabilities) {
         try {
             if (!item.program().category().equals(definition.category())) return false;
             var expected = ProgramPackageNodes.signatureConfig(ProgramPackageNodes.Signature.of(item));

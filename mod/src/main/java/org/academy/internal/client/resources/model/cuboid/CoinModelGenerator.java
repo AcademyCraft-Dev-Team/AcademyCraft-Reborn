@@ -1,65 +1,48 @@
 package org.academy.internal.client.resources.model.cuboid;
 
-import com.mojang.math.Quadrant;
-import net.minecraft.client.renderer.block.dispatch.ModelState;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.Material;
 import net.minecraft.client.resources.model.ModelBaker;
-import net.minecraft.client.resources.model.ModelDebugName;
-import net.minecraft.client.resources.model.UnbakedModel;
-import net.minecraft.client.resources.model.cuboid.FaceBakery;
-import net.minecraft.client.resources.model.cuboid.ItemModelGenerator;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.QuadCollection;
-import net.minecraft.client.resources.model.geometry.UnbakedGeometry;
-import net.minecraft.client.resources.model.sprite.TextureSlots;
+import net.minecraft.client.resources.model.ModelState;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.model.ExtraFaceData;
-import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.model.IModelBuilder;
+import net.neoforged.neoforge.client.model.geometry.IGeometryBakingContext;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
+import net.neoforged.neoforge.client.model.geometry.SimpleUnbakedGeometry;
+import net.neoforged.neoforge.client.model.geometry.UnbakedGeometryHelper;
+
+import java.util.function.Function;
 
 import static org.academy.AcademyCraft.academy;
 
-public class CoinModelGenerator implements UnbakedModel {
-    public static final Identifier COIN_ITEM_MODEL_ID = academy("builtin/coin");
-    public static final CoinModelGenerator INSTANCE = new CoinModelGenerator();
-
-    public static final String TEXTURE_KEY_FRONT = "front";
-    public static final String TEXTURE_KEY_BACK = "back";
+@EventBusSubscriber(Dist.CLIENT)
+public final class CoinModelGenerator extends SimpleUnbakedGeometry<CoinModelGenerator> {
+    public static final ResourceLocation COIN_ITEM_MODEL_ID = academy("builtin/coin");
 
     private CoinModelGenerator() {
     }
 
-    private static QuadCollection bake(TextureSlots textureSlots, ModelBaker modelBaker, ModelState modelState, ModelDebugName name) {
-        var singleResult = QuadCollection.EMPTY;
-
-        var frontMaterial = textureSlots.getMaterial(TEXTURE_KEY_FRONT);
-        var backMaterial = textureSlots.getMaterial(TEXTURE_KEY_BACK);
-        if (frontMaterial != null && backMaterial != null) {
-            singleResult = modelBaker.compute(modelBakery -> {
-                var builder = new QuadCollection.Builder();
-
-                var front = modelBaker.materials().get(frontMaterial, name);
-                var back = modelBaker.materials().get(backMaterial, name);
-                var frontInfo = modelBakery.interner().materialInfo(BakedQuad.MaterialInfo.of(front, front.sprite().transparency(), 0, null, 0, true));
-                var backInfo = modelBakery.interner().materialInfo(BakedQuad.MaterialInfo.of(back, back.sprite().transparency(), 0, null, 0, true));
-                var interner = modelBakery.interner();
-                var from = new Vector3f(0.0F, 0.0F, ItemModelGenerator.MIN_Z);
-                var to = new Vector3f(16.0F, 16.0F, ItemModelGenerator.MAX_Z);
-                builder.addUnculledFace(
-                        FaceBakery.bakeQuad(interner, from, to, ItemModelGenerator.SOUTH_FACE_UVS, Quadrant.R0, frontInfo, Direction.SOUTH, modelState, null, ExtraFaceData.DEFAULT)
-                );
-                builder.addUnculledFace(
-                        FaceBakery.bakeQuad(interner, from, to, ItemModelGenerator.NORTH_FACE_UVS, Quadrant.R0, backInfo, Direction.NORTH, modelState, null, ExtraFaceData.DEFAULT)
-                );
-                ItemModelGenerator.bakeSideFaces(builder, interner, modelState, frontInfo, ExtraFaceData.DEFAULT);
-                return builder.build();
-            });
-        }
-        return singleResult;
+    @SubscribeEvent
+    public static void register(ModelEvent.RegisterGeometryLoaders event) {
+        IGeometryLoader<CoinModelGenerator> loader = (json, context) -> new CoinModelGenerator();
+        event.register(COIN_ITEM_MODEL_ID, loader);
     }
 
     @Override
-    public @Nullable UnbakedGeometry geometry() {
-        return CoinModelGenerator::bake;
+    protected void addQuads(IGeometryBakingContext context, IModelBuilder<?> builder, ModelBaker baker,
+                            Function<Material, TextureAtlasSprite> spriteGetter, ModelState state) {
+        var front = spriteGetter.apply(context.getMaterial("front"));
+        var back = spriteGetter.apply(context.getMaterial("back"));
+        for (var element : UnbakedGeometryHelper.createUnbakedItemElements(0, front)) {
+            element.faces.forEach((direction, face) -> {
+                var sprite = direction == Direction.NORTH ? back : front;
+                builder.addUnculledFace(UnbakedGeometryHelper.bakeElementFace(element, face, sprite, direction, state));
+            });
+        }
     }
 }

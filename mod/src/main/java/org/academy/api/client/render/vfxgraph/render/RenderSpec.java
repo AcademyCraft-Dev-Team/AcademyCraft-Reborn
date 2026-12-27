@@ -1,7 +1,7 @@
 package org.academy.api.client.render.vfxgraph.render;
 
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import net.minecraft.resources.Identifier;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.resources.R;
@@ -12,16 +12,16 @@ import java.util.Map;
 public record RenderSpec(
         Geometry geometry,
         Blend blend,
-        Identifier vertexShader,
-        Identifier fragmentShader,
-        @Nullable Identifier texture,
-        @Nullable Identifier texture1,
+        ResourceLocation vertexShader,
+        ResourceLocation fragmentShader,
+        @Nullable ResourceLocation texture,
+        @Nullable ResourceLocation texture1,
         String layer,
         ArcRender arc,
         float particleBoundsScale,
         @Nullable DistortionRing distortionRing,
         float flashCap,
-        PrimitiveTopology topology,
+        VertexFormat.Mode topology,
         Scale scale,
         Color color,
         CurveStripRender curveStrip
@@ -48,22 +48,22 @@ public record RenderSpec(
     public static final Scale UNIT_SCALE = new Scale(1f, 1f, 1f);
     public static final Color WHITE = new Color(1f, 1f, 1f, 1f);
 
-    public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
-                      @Nullable Identifier texture, String layer, ArcRender arc) {
+    public RenderSpec(Geometry geometry, Blend blend, ResourceLocation vertexShader, ResourceLocation fragmentShader,
+                      @Nullable ResourceLocation texture, String layer, ArcRender arc) {
         this(geometry, blend, vertexShader, fragmentShader, texture, null, layer, arc, 0f, null, 1f,
-                PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
+                VertexFormat.Mode.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
     }
 
-    public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
-                      @Nullable Identifier texture, String layer, ArcRender arc, float particleBoundsScale) {
+    public RenderSpec(Geometry geometry, Blend blend, ResourceLocation vertexShader, ResourceLocation fragmentShader,
+                      @Nullable ResourceLocation texture, String layer, ArcRender arc, float particleBoundsScale) {
         this(geometry, blend, vertexShader, fragmentShader, texture, null, layer, arc, particleBoundsScale, null, 1f,
-                PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
+                VertexFormat.Mode.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
     }
 
     public static final RenderSpec DEFAULT = new RenderSpec(
             Geometry.QUAD, Blend.TRANSLUCENT,
             R.shaders.core.vfxgraph_particle, R.shaders.core.vfxgraph_particle, null, null, "",
-            ArcRender.DEFAULT, 0f, null, 1f, PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
+            ArcRender.DEFAULT, 0f, null, 1f, VertexFormat.Mode.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
 
     public enum Geometry {
         QUAD, MESH, LINE, RIBBON, ARC, DISTORTION_RING, SCREEN_FLASH, INSTANCED_TEX, BLOCK_QUADS, MATERIAL_SURFACE, CURVE_STRIP
@@ -142,14 +142,14 @@ public record RenderSpec(
         var layer = node.properties().getOrDefault("layer", "").trim();
         var arc = arcRender(node);
         var topology = switch (node.properties().getOrDefault("topology", "").trim()) {
-            case "triangles" -> PrimitiveTopology.TRIANGLES;
-            default -> PrimitiveTopology.QUADS;
+            case "triangles" -> VertexFormat.Mode.TRIANGLES;
+            default -> VertexFormat.Mode.QUADS;
         };
         return new RenderSpec(geometry, blend, vertex, fragment, texture, texture1, layer,
                 arc, Math.max(0f, floatProp(node.properties(), "bounds_scale", 0f)),
                 distortion ? distortionRing(node) : null,
                 Math.max(0f, floatProp(node.properties(), "cap", 1f)),
-                geometry == Geometry.INSTANCED_TEX ? topology : PrimitiveTopology.QUADS,
+                geometry == Geometry.INSTANCED_TEX ? topology : VertexFormat.Mode.QUADS,
                 scaleProp(node), colorProp(node), geometry == Geometry.CURVE_STRIP
                         ? curveStripRender(node.properties()) : CurveStripRender.DEFAULT);
     }
@@ -257,14 +257,14 @@ public record RenderSpec(
         }
     }
 
-    private static Identifier id(GraphNode node, String key, Identifier fallback) {
+    private static ResourceLocation id(GraphNode node, String key, ResourceLocation fallback) {
         var v = node.properties().getOrDefault(key, "").trim();
-        return v.isEmpty() ? fallback : Identifier.parse(v);
+        return v.isEmpty() ? fallback : ResourceLocation.parse(v);
     }
 
-    private static @Nullable Identifier optionalId(GraphNode node, String key) {
+    private static @Nullable ResourceLocation optionalId(GraphNode node, String key) {
         var value = node.properties().getOrDefault(key, "").trim();
-        return value.isEmpty() ? null : Identifier.parse(value);
+        return value.isEmpty() ? null : ResourceLocation.parse(value);
     }
 
     public boolean matchesLayer(byte particleLayer) {

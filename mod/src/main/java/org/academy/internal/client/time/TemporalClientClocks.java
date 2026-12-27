@@ -15,13 +15,12 @@ public final class TemporalClientClocks {
     private static double dimensionRate = 1.0D;
     private static double serverRate = 1.0D;
     private static double clientRate = 1.0D;
-    private static long serverTime;
     private static @Nullable FrameClock frameClock;
 
     private TemporalClientClocks() {}
 
     public static void receive(ClientLevel current, TemporalClockState packet) {
-        if (!current.dimension().identifier().equals(packet.dimension())) return;
+        if (!current.dimension().location().equals(packet.dimension())) return;
         level = current;
         if (dimensionRate != packet.dimensionRate()) DIMENSION_TICKS.reset();
         if (serverRate != packet.serverRate()) SERVER_TICKS.reset();
@@ -29,8 +28,6 @@ public final class TemporalClientClocks {
         serverRate = packet.serverRate();
         clientRate = packet.clientRate();
         ((ClientLevel.ClientLevelData) current.getLevelData()).setGameTime(packet.dimensionTime());
-        serverTime = packet.serverTime();
-        current.clockManager().tick(serverTime);
     }
 
     public static void unload(ClientLevel current) {
@@ -42,18 +39,12 @@ public final class TemporalClientClocks {
         frameClock = null;
     }
 
-    public static boolean synchronizeServerCursor(ClientLevel current, long time) {
-        serverTime = time;
-        return current == level;
-    }
-
     public static int dimensionTicks(ClientLevel current) {
         return current == level ? DIMENSION_TICKS.advance(dimensionRate, MAX_LOGICAL_TICKS) : 1;
     }
 
-    public static long advanceServerCursor(ClientLevel current, long vanillaTime) {
-        if (current != level) return serverTime = vanillaTime;
-        return serverTime += SERVER_TICKS.advance(serverRate, MAX_LOGICAL_TICKS);
+    public static int serverTicks(ClientLevel current) {
+        return current == level ? SERVER_TICKS.advance(serverRate, MAX_LOGICAL_TICKS) : 1;
     }
 
     public static void beginFrame(Minecraft minecraft, DeltaTracker tracker, boolean advanceGameTime) {

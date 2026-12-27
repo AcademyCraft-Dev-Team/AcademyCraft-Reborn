@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -79,8 +79,8 @@ public final class CategoryDamageRuntime {
 
     public static void applyRadiation(LivingEntity target) {
         if (!(target.level() instanceof ServerLevel) || !target.isAlive()) return;
-        for (var effect : List.of(MobEffects.NAUSEA, MobEffects.SLOWNESS,
-                MobEffects.MINING_FATIGUE, MobEffects.WEAKNESS)) {
+        for (var effect : List.of(MobEffects.CONFUSION, MobEffects.MOVEMENT_SLOWDOWN,
+                MobEffects.DIG_SLOWDOWN, MobEffects.WEAKNESS)) {
             target.addEffect(new MobEffectInstance(effect, RADIATION_TICKS, 0));
         }
     }
@@ -88,7 +88,7 @@ public final class CategoryDamageRuntime {
     public static void damageEquipment(LivingEntity target, int amount, boolean includeHands) {
         if (!(target.level() instanceof ServerLevel) || !target.isAlive() || amount <= 0) return;
         var now = now(target);
-        var state = WEAR.computeIfAbsent(target.getUUID(), _ -> new WearState());
+        var state = WEAR.computeIfAbsent(target.getUUID(), unused -> new WearState());
         if (now >= state.expires) {
             state.used.clear();
             state.expires = now + 10L;
@@ -147,16 +147,16 @@ public final class CategoryDamageRuntime {
     public static ItemStack headFor(LivingEntity target) {
         if (target instanceof Player player) {
             var head = new ItemStack(Items.PLAYER_HEAD);
-            head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
+            head.set(DataComponents.PROFILE, new ResolvableProfile(player.getGameProfile()));
             return head;
         }
         var type = target.getType();
-        if (type == EntityTypes.SKELETON) return new ItemStack(Items.SKELETON_SKULL);
-        if (type == EntityTypes.WITHER_SKELETON) return new ItemStack(Items.WITHER_SKELETON_SKULL);
-        if (type == EntityTypes.ZOMBIE) return new ItemStack(Items.ZOMBIE_HEAD);
-        if (type == EntityTypes.CREEPER) return new ItemStack(Items.CREEPER_HEAD);
-        if (type == EntityTypes.PIGLIN) return new ItemStack(Items.PIGLIN_HEAD);
-        if (type == EntityTypes.ENDER_DRAGON) return new ItemStack(Items.DRAGON_HEAD);
+        if (type == EntityType.SKELETON) return new ItemStack(Items.SKELETON_SKULL);
+        if (type == EntityType.WITHER_SKELETON) return new ItemStack(Items.WITHER_SKELETON_SKULL);
+        if (type == EntityType.ZOMBIE) return new ItemStack(Items.ZOMBIE_HEAD);
+        if (type == EntityType.CREEPER) return new ItemStack(Items.CREEPER_HEAD);
+        if (type == EntityType.PIGLIN) return new ItemStack(Items.PIGLIN_HEAD);
+        if (type == EntityType.ENDER_DRAGON) return new ItemStack(Items.DRAGON_HEAD);
         return ItemStack.EMPTY;
     }
 

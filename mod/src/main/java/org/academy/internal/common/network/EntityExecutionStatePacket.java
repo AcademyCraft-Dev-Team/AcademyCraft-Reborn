@@ -1,9 +1,10 @@
 package org.academy.internal.common.network;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.entity.EntityExecutionContext;
 import org.academy.internal.client.ability.EntityExecutionClient;
@@ -25,7 +26,7 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
             (buffer, packet) -> packet.write(buffer), EntityExecutionStatePacket::read);
     public final UUID executionId;
     public final UUID targetId;
-    public final Identifier dimension;
+    public final ResourceLocation dimension;
     public final int entityId;
     public final int phase;
     public final Vec3 position;
@@ -34,7 +35,7 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
     public final float height;
     public final int delayTicks;
 
-    public EntityExecutionStatePacket(UUID executionId, UUID targetId, Identifier dimension, int entityId,
+    public EntityExecutionStatePacket(UUID executionId, UUID targetId, ResourceLocation dimension, int entityId,
             int phase, Vec3 position, float yaw, float width, float height, int delayTicks) {
         this.executionId = executionId;
         this.targetId = targetId;
@@ -51,26 +52,26 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
     public static EntityExecutionStatePacket of(EntityExecutionContext context, int phase, int ticks) {
         var target = context.target();
         return new EntityExecutionStatePacket(context.executionId(), target.getUUID(),
-                target.level().dimension().identifier(), target.getId(), phase, target.position(),
+                target.level().dimension().location(), target.getId(), phase, target.position(),
                 target.getYRot(), target.getBbWidth(), target.getBbHeight(), ticks);
     }
 
     private void write(ByteBuf buffer) {
         writeUuid(buffer, executionId);
         writeUuid(buffer, targetId);
-        Identifier.STREAM_CODEC.encode(buffer, dimension);
+        ResourceLocation.STREAM_CODEC.encode(buffer, dimension);
         buffer.writeInt(entityId).writeByte(phase);
-        Vec3.STREAM_CODEC.encode(buffer, position);
+        AcademyStreamCodecs.VEC3.encode(buffer, position);
         buffer.writeFloat(yaw).writeFloat(width).writeFloat(height).writeInt(delayTicks);
     }
 
     private static EntityExecutionStatePacket read(ByteBuf buffer) {
         var executionId = readUuid(buffer);
         var targetId = readUuid(buffer);
-        var dimension = Identifier.STREAM_CODEC.decode(buffer);
+        var dimension = ResourceLocation.STREAM_CODEC.decode(buffer);
         int entityId = buffer.readInt();
         int phase = buffer.readUnsignedByte();
-        var position = Vec3.STREAM_CODEC.decode(buffer);
+        var position = AcademyStreamCodecs.VEC3.decode(buffer);
         float yaw = buffer.readFloat(), width = buffer.readFloat(), height = buffer.readFloat();
         int ticks = buffer.readInt();
         if (phase > CANCELLED || !Double.isFinite(position.lengthSqr()) || !Float.isFinite(yaw)

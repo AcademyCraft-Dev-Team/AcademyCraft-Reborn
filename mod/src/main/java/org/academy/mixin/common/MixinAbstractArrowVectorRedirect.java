@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.VectorGuardActions;
@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AbstractArrow.class)
 public abstract class MixinAbstractArrowVectorRedirect {
     @WrapOperation(method = "tick", at = @At(value = "INVOKE", ordinal = 0,
-            target = "Lnet/minecraft/world/entity/projectile/arrow/AbstractArrow;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))
+            target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 academy$clipTemporalArrow(AbstractArrow arrow, Operation<Vec3> original) {
         return TemporalEntityTracking.clipMotion(arrow, original.call(arrow));
     }
@@ -34,7 +34,7 @@ public abstract class MixinAbstractArrowVectorRedirect {
         var arrow = (AbstractArrow) (Object) this;
         var accessor = arrow;
         if (arrow.level().isClientSide()
-                || !(accessor.isInGround() || arrow.isNoPhysics())
+                || !(accessor.inGround || arrow.isNoPhysics())
                 || arrow.shakeTime > 0
                 || !VectorProjectileRedirects.allowsOriginalOwnerPickup(arrow, player)) {
             return;

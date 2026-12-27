@@ -1,5 +1,7 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.commands.Commands;
@@ -7,7 +9,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.jspecify.annotations.Nullable;
@@ -110,6 +112,11 @@ public final class MisakaNetworkGovernance extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     private int dataVersion = CURRENT_DATA_VERSION;
     private final Map<UUID, MutableGov> byNetwork = new HashMap<>();
 
@@ -138,7 +145,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         if (override != null) {
             return override;
         }
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public boolean hasEverIntegrated(UUID networkId) {
@@ -201,9 +208,7 @@ public final class MisakaNetworkGovernance extends SavedData {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer
-                && Commands.hasPermission(
-                        Commands.LEVEL_GAMEMASTERS)
-                .test(serverPlayer.createCommandSourceStack())) {
+                && serverPlayer.createCommandSourceStack().hasPermission(Commands.LEVEL_GAMEMASTERS)) {
             return true;
         }
         return hasPermission(player.getUUID(), networkId, required);
@@ -289,7 +294,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         if (player == null) {
             return false;
         }
-        return onFirstIntegration(networkId, player.getUUID(), player.getGameProfile().name());
+        return onFirstIntegration(networkId, player.getUUID(), player.getGameProfile().getName());
     }
 
     public List<String> listAdminDisplayNames(@Nullable UUID networkId) {

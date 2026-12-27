@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -35,7 +35,7 @@ public final class ProgramValueSnapshots {
             ProgramValueTypes.ENTITY_SET,
             ProgramValueTypes.LIVING_ENTITY_SET
     );
-    private static final Map<Identifier, ProgramValueType> TYPES_BY_ID = SUPPORTED_TYPES.stream()
+    private static final Map<ResourceLocation, ProgramValueType> TYPES_BY_ID = SUPPORTED_TYPES.stream()
             .collect(Collectors.toUnmodifiableMap(ProgramValueType::id, Function.identity()));
 
     private ProgramValueSnapshots() {
@@ -49,7 +49,7 @@ public final class ProgramValueSnapshots {
         return type != null && TYPES_BY_ID.containsKey(type.id());
     }
 
-    public static ProgramValueType requireType(Identifier id) {
+    public static ProgramValueType requireType(ResourceLocation id) {
         var type = TYPES_BY_ID.get(Objects.requireNonNull(id, "id"));
         if (type == null) throw new IllegalArgumentException("Unsupported program snapshot type " + id);
         return type;
@@ -88,7 +88,7 @@ public final class ProgramValueSnapshots {
         }
         if (type.equals(ProgramValueTypes.TEXT)) return cast(raw, String.class);
         if (type.equals(ProgramValueTypes.TAG)) return cast(raw, ProgramTag.class);
-        if (type.equals(ProgramValueTypes.IDENTIFIER)) return cast(raw, Identifier.class);
+        if (type.equals(ProgramValueTypes.IDENTIFIER)) return cast(raw, ResourceLocation.class);
         if (type.equals(ProgramValueTypes.VECTOR)) return cast(raw, ProgramVector.class);
         if (type.equals(ProgramValueTypes.DIRECTION)) return cast(raw, ProgramDirection.class);
         if (type.equals(ProgramValueTypes.WORLD_POSITION)) return cast(raw, ProgramWorldPosition.class);

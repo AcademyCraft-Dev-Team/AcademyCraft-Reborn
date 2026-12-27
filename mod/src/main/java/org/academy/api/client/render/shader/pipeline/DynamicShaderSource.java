@@ -1,8 +1,8 @@
 package org.academy.api.client.render.shader.pipeline;
 
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
-import com.mojang.renderpearl.api.pipeline.ShaderType;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.gpu.ShaderSource;
+import org.academy.api.client.render.gpu.ShaderType;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -21,20 +21,20 @@ public final class DynamicShaderSource implements ShaderSource {
     /**
      * 注册源码，返回其唯一 Identifier（内容哈希，相同源码去重）。
      */
-    public Identifier register(String source) {
+    public ResourceLocation register(String source) {
         var path = "graph/" + sha256(source);
         sources.put(path, source);
-        return Identifier.fromNamespaceAndPath("academy", path);
+        return ResourceLocation.fromNamespaceAndPath("academy", path);
     }
 
     @Override
     @Nullable
-    public String getShader(Identifier id, ShaderType type) {
+    public String getShader(ResourceLocation id, ShaderType type) {
         return sources.get(id.getPath());
     }
 
     @Override
-    public ShaderSource.@Nullable CachedIncludeSource getInclude(Identifier id) {
+    public ShaderSource.@Nullable CachedIncludeSource getInclude(ResourceLocation id) {
         return null;
     }
 

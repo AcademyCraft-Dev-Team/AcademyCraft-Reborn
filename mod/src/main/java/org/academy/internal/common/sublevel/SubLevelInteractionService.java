@@ -150,7 +150,7 @@ public final class SubLevelInteractionService {
             int rows = 3;
             var title = Component.translatable("container.chest");
             if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
-                var otherPos = ChestBlock.getConnectedBlockPos(local, state);
+                var otherPos = local.relative(ChestBlock.getConnectedDirection(state));
                 if (runtime.storage().blockEntity(subLevel.plot(), otherPos) instanceof ChestBlockEntity other) {
                     if (PayloadIsolation.denied(other)
                             || !other.canOpen(player)) return InteractionResult.FAIL;
@@ -207,10 +207,9 @@ public final class SubLevelInteractionService {
         var result = plotHit(storage, subLevel, local, face, hit);
         var stack = player.getItemInHand(hand);
         var before = level.getBlockState(world);
-        var interaction = before.useItemOn(stack, level, player, hand, result);
-        if (!interaction.consumesAction()) {
-            interaction = before.useWithoutItem(level, player, result);
-        }
+        var itemResult = before.useItemOn(stack, level, player, hand, result);
+            var interaction = itemResult == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION && hand == InteractionHand.MAIN_HAND
+                    ? before.useWithoutItem(level, player, result) : itemResult.result();
         var after = level.getBlockState(world);
         AcademyCraft.LOGGER.debug("SubLevel use {}: {} -> {} result={}", world, before, after, interaction);
         if (interaction.consumesAction()) runtime.refreshGeometry(id);

@@ -2,17 +2,15 @@ package org.academy.addon.common.world.level.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
@@ -90,9 +88,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         falling = true;
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
+    public void removeEndpoint() {
         if (!falling && owner != null && endpoint != null && level instanceof ServerLevel server) {
             DarkmatterEntanglementData.get(server.getServer()).remove(owner, endpoint);
         }
@@ -142,34 +138,43 @@ public final class DarkmatterBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putInt("hardness_milli", Math.round(profile.hardness() * 1_000.0f));
         output.putInt("explosion_resistance_milli",
                 Math.round(profile.explosionResistance() * 1_000.0f));
         output.putBoolean("gravity", profile.gravity());
-        output.store("profile", DarkmatterBlockProfile.CODEC, profile);
-        if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
-        if (endpoint != null) output.store("endpoint", UUIDUtil.CODEC, endpoint);
+        output.put("profile", DarkmatterBlockProfile.CODEC.encodeStart(NbtOps.INSTANCE, profile).getOrThrow());
+        if (owner != null) output.putUUID("owner", owner);
+        if (endpoint != null) output.putUUID("endpoint", endpoint);
         output.putBoolean("powered", powered);
         output.putLong("delay_until", delayUntil);
         output.putLong("signal_until", signalUntil);
         output.putBoolean("emitting", emitting);
     }
 
+    public static Optional<DarkmatterBlockProfile> readProfile(CompoundTag input) {
+        return Optional.ofNullable(input.get("profile"))
+                .flatMap(tag -> DarkmatterBlockProfile.CODEC.parse(NbtOps.INSTANCE, tag).result());
+    }
+
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        profile = input.read("profile", DarkmatterBlockProfile.CODEC).orElseGet(() -> new DarkmatterBlockProfile(
-                input.getFloatOr("hardness", input.getIntOr("hardness_milli", 5_000) / 1_000.0f),
-                input.getFloatOr("explosion_resistance", input.getIntOr("explosion_resistance_milli", 30_000) / 1_000.0f),
-                input.getBooleanOr("gravity", false)));
-        owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
-        endpoint = input.read("endpoint", UUIDUtil.CODEC).orElse(null);
-        powered = input.getBooleanOr("powered", false);
-        delayUntil = input.getLongOr("delay_until", -1);
-        signalUntil = input.getLongOr("signal_until", -1);
-        emitting = input.getBooleanOr("emitting", false);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        profile = readProfile(input).orElseGet(() -> new DarkmatterBlockProfile(
+                input.contains("hardness", Tag.TAG_ANY_NUMERIC) ? input.getFloat("hardness")
+                        : (input.contains("hardness_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("hardness_milli") : 5_000) / 1_000.0f,
+                input.contains("explosion_resistance", Tag.TAG_ANY_NUMERIC) ? input.getFloat("explosion_resistance")
+                        : (input.contains("explosion_resistance_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("explosion_resistance_milli") : 30_000) / 1_000.0f,
+                input.getBoolean("gravity")));
+        owner = input.hasUUID("owner") ? input.getUUID("owner") : null;
+        endpoint = input.hasUUID("endpoint") ? input.getUUID("endpoint") : null;
+        powered = input.getBoolean("powered");
+        delayUntil = input.contains("delay_until", Tag.TAG_ANY_NUMERIC)
+                ? input.getLong("delay_until") : -1;
+        signalUntil = input.contains("signal_until", Tag.TAG_ANY_NUMERIC)
+                ? input.getLong("signal_until") : -1;
+        emitting = input.getBoolean("emitting");
     }
 
     @Override

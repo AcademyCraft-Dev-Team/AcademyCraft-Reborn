@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "academy:imag_phase_circuit",
-    "H": "minecraft:hopper",
-    "I": "minecraft:iron_ingot",
-    "P": "academy:imag_phase_plate",
-    "T": "academy:misaka_tower"
+    "C": {
+      "item": "academy:imag_phase_circuit"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "academy:imag_phase_plate"
+    },
+    "T": {
+      "item": "academy:misaka_tower"
+    }
   },
   "pattern": [
     "PTP",

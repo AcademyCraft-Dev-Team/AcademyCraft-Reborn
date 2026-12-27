@@ -3,7 +3,7 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceQuotaSync;
@@ -53,7 +53,7 @@ public final class SetMisakaDeviceAllocationPacket
         var list = new ArrayList<DevicePercent>(count);
         var idCodec = ByteBufCodecs.stringUtf8(MAX_ID_LENGTH);
         for (int i = 0; i < count; i++) {
-            var id = Identifier.tryParse(idCodec.decode(buf));
+            var id = ResourceLocation.tryParse(idCodec.decode(buf));
             if (id == null) {
                 throw new IllegalArgumentException("Invalid Misaka device identifier");
             }
@@ -87,7 +87,7 @@ public final class SetMisakaDeviceAllocationPacket
         @SubscribePacket
         public static void handle(SetMisakaDeviceAllocationPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            Map<Identifier, Integer> map = new LinkedHashMap<>();
+            Map<ResourceLocation, Integer> map = new LinkedHashMap<>();
             for (var entry : packet.percents()) {
                 if (entry.id() != null) {
                     map.put(entry.id(), entry.percent());
@@ -98,6 +98,6 @@ public final class SetMisakaDeviceAllocationPacket
         }
     }
 
-    public record DevicePercent(Identifier id, int percent) {
+    public record DevicePercent(ResourceLocation id, int percent) {
     }
 }

@@ -178,7 +178,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 actions.add(disassembleEntity(living, power, handle));
             } else if (member instanceof ProgramFactor.Vector || handle != null) {
                 var block = ProgramBlockPosition.containing(member instanceof ProgramFactor.Vector vector
-                        ? vector.value().position(level.dimension().identifier()) : ((ProgramFactor.Projection) member).address());
+                        ? vector.value().position(level.dimension().location()) : ((ProgramFactor.Projection) member).address());
                 if (!positions.add(block)) continue;
                 if (handle == null) handle = actionReach.projection(block.center());
                 var pos = checkedBlock(block, handle);
@@ -312,7 +312,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         var handle = actionReach.projection(position);
         var level = handle == null ? targets.level() : handle.level();
         var point = handle == null ? beetlePosition(position) : handle.origin();
-        if (blockEvent != null && !blockEvent.dimension().equals(level.dimension().identifier())) throw PROGRAM_RUNTIME.unavailable();
+        if (blockEvent != null && !blockEvent.dimension().equals(level.dimension().location())) throw PROGRAM_RUNTIME.unavailable();
         requireInBlockRange(point);
         Predicate<Vec3> reachable = handle == null ? actionReach::contains
                 : pos -> handle.validOrigin(player) && PROGRAM_RUNTIME.loadedArea(level,
@@ -374,14 +374,14 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     private BlockPos checkedBlock(ProgramBlockPosition block, @Nullable Projection projection) {
         if (projection != null) {
             var pos = projection.requireBlock(player);
-            if (blockEvent != null && !projection.level().dimension().identifier().equals(blockEvent.dimension())
+            if (blockEvent != null && !projection.level().dimension().location().equals(blockEvent.dimension())
                     || !PROGRAM_RUNTIME.loadedArea(projection.level(), new AABB(pos).inflate(1)))
                 throw PROGRAM_RUNTIME.unavailable();
             requireInBlockRange(Vec3.atCenterOf(pos));
             return pos;
         }
         Objects.requireNonNull(block, "block");
-        if (!block.dimension().equals(targets.level().dimension().identifier())) {
+        if (!block.dimension().equals(targets.level().dimension().location())) {
             throw new IllegalArgumentException("Block is in another dimension");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
@@ -407,7 +407,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     private void requireInBlockRange(Vec3 position) {
-        if (blockEvent != null && (!targets.level().dimension().identifier().equals(blockEvent.dimension())
+        if (blockEvent != null && (!targets.level().dimension().location().equals(blockEvent.dimension())
                 || !blockEvent.position().closerToCenterThan(position, blockEvent.range()))) {
             throw new IllegalArgumentException("Target is outside the darkmatter block influence range");
         }

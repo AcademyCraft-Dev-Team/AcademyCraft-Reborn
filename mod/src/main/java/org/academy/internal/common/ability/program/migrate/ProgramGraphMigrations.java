@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program.migrate;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramGraphMigrations;
@@ -19,12 +19,12 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class ProgramGraphMigrations {
-    private static final Map<Identifier, ProgramGraphMigrator> MIGRATORS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, ProgramGraphMigrator> MIGRATORS = new ConcurrentHashMap<>();
 
     private ProgramGraphMigrations() {
     }
 
-    public static void register(Identifier category, ProgramGraphMigrator migrator) {
+    public static void register(ResourceLocation category, ProgramGraphMigrator migrator) {
         Objects.requireNonNull(migrator);
         MIGRATORS.compute(category, (key, current) -> {
             if (current != null && current != ProgramGraphMigrator.EMPTY && current != migrator)
@@ -33,7 +33,7 @@ public final class ProgramGraphMigrations {
         });
     }
 
-    public static ProgramGraphMigrator forCategory(Identifier category) {
+    public static ProgramGraphMigrator forCategory(ResourceLocation category) {
         Objects.requireNonNull(category, "category");
         return MIGRATORS.computeIfAbsent(category, ProgramGraphMigrations::create);
     }
@@ -57,7 +57,7 @@ public final class ProgramGraphMigrations {
 
     public static ProgramBook migrateBook(
             ProgramBook book,
-            Identifier category,
+            ResourceLocation category,
             ProgramNodeLookup lookup
     ) {
         Objects.requireNonNull(book, "book");
@@ -77,7 +77,7 @@ public final class ProgramGraphMigrations {
                 book.schemaVersion(), book.revision(), book.selectedSlot(), slots, book.packages()) : book;
     }
 
-    private static ProgramGraphMigrator create(Identifier category) {
+    private static ProgramGraphMigrator create(ResourceLocation category) {
         if (category.equals(AeromanipProgramNodeCatalog.AEROMANIP)) {
             return AeromanipProgramGraphMigrations.create();
         }
@@ -90,7 +90,7 @@ public final class ProgramGraphMigrations {
         return ProgramGraphMigrator.EMPTY;
     }
 
-    public static List<Identifier> registeredCategories() {
+    public static List<ResourceLocation> registeredCategories() {
         forCategory(AeromanipProgramNodeCatalog.AEROMANIP);
         forCategory(AcceleratorProgramNodeCatalog.ACCELERATOR);
         forCategory(ElectromasterProgramNodeCatalog.ELECTROMASTER);

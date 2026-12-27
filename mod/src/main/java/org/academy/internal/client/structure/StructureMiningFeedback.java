@@ -22,7 +22,7 @@ public final class StructureMiningFeedback {
         var event = ClientHooks.onClickInput(0, minecraft.options.keyAttack, InteractionHand.MAIN_HAND);
         if (minecraft.player == null || minecraft.level == null) return false;
         if (event.shouldSwingHand()) {
-            minecraft.player.swing(InteractionHand.MAIN_HAND, minecraft.player.getMainHandItem().getAttackAnimation(), false);
+            minecraft.player.swing(InteractionHand.MAIN_HAND);
 
             MisakaNetworkClient.send(PlayerLeftClickSwingPacket.INSTANCE);
             if (!state.isAir()) {

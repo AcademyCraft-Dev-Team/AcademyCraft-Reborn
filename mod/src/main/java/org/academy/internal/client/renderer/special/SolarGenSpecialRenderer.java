@@ -1,57 +1,42 @@
 package org.academy.internal.client.renderer.special;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.mojang.serialization.MapCodec;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+
 import org.academy.api.client.resources.R;
 import org.academy.internal.client.renderer.blockentity.WirelessNodeRenderer;
 import org.academy.internal.client.renderer.blockentity.state.SolarGenRenderState;
-import org.joml.Vector3fc;
 
-import java.util.function.Consumer;
 
 import static org.academy.internal.client.renderer.blockentity.SolarGenRenderer.MODEL;
 
-public final class SolarGenSpecialRenderer implements NoDataSpecialModelRenderer {
+public final class SolarGenSpecialRenderer extends BlockEntityWithoutLevelRenderer {
     public static final SolarGenSpecialRenderer INSTANCE = new SolarGenSpecialRenderer();
 
     private SolarGenSpecialRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
     }
 
     @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        var poseStack = new PoseStack();
-        poseStack.translate(0.5f, 1.5f, 0.5f);
-        poseStack.rotateAround(Axis.XP.rotationDegrees(180), 0, 0, 0);
-        WirelessNodeRenderer.MODEL.root().getExtentsForGui(poseStack, output);
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+                             int light, int overlay) {
+        submit(pose, new SubmitNodeCollector(buffers), light, overlay, stack.hasFoil(), 0);
     }
 
-    @Override
     public void submit(PoseStack poseStack, SubmitNodeCollector nodeCollector, int packedLight, int packedOverlay, boolean p_387131_, int p_451703_) {
         poseStack.pushPose();
         poseStack.translate(0.5f, 1.5f, 0.5f);
-        poseStack.rotate(Axis.XP.rotationDegrees(180));
+        poseStack.mulPose(Axis.XP.rotationDegrees(180));
         MODEL.resetPose();
-        nodeCollector.submitModel(MODEL, new SolarGenRenderState(), poseStack, RenderTypes.entityCutout(R.textures.model.solar_gen), packedLight, packedOverlay, 0);
+        nodeCollector.submitModel(MODEL, new SolarGenRenderState(), poseStack, RenderType.entityCutoutNoCull(R.textures.model.solar_gen), packedLight, packedOverlay, 0);
         poseStack.popPose();
     }
 
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<Void> {
-        public static final SolarGenSpecialRenderer.Unbaked INSTANCE = new SolarGenSpecialRenderer.Unbaked();
-        public static final MapCodec<SolarGenSpecialRenderer.Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
-
-        @Override
-        public SpecialModelRenderer<Void> bake(SpecialModelRenderer.BakingContext context) {
-            return SolarGenSpecialRenderer.INSTANCE;
-        }
-
-        @Override
-        public MapCodec<SolarGenSpecialRenderer.Unbaked> type() {
-            return MAP_CODEC;
-        }
-    }
 }

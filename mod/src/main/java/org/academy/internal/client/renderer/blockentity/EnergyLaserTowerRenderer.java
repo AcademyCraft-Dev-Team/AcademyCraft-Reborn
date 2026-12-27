@@ -1,14 +1,13 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import com.geckolib.model.DefaultedBlockGeoModel;
-import com.geckolib.renderer.GeoBlockRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import software.bernie.geckolib.model.DefaultedBlockGeoModel;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -24,7 +23,7 @@ import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_G
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE;
 
 public final class EnergyLaserTowerRenderer
-        extends GeoBlockRenderer<EnergyLaserTowerBlockEntity, EnergyLaserTowerRenderState> {
+        extends GeoBlockRenderer<EnergyLaserTowerBlockEntity> {
     private static final double DEFAULT_BEAM_HEIGHT = 64.0;
     private static final Vec3 BEAM_START = new Vec3(
             EnergyLaserTowerBlock.BEAM_ORIGIN_XZ,
@@ -33,23 +32,23 @@ public final class EnergyLaserTowerRenderer
     );
 
     public EnergyLaserTowerRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, new DefaultedBlockGeoModel<>(AcademyCraft.academy("energy_laser_tower")));
+        super(new DefaultedBlockGeoModel<>(AcademyCraft.academy("energy_laser_tower")));
     }
 
     @Override
-    public EnergyLaserTowerRenderState createRenderState() {
-        return new EnergyLaserTowerRenderState();
+    public void render(EnergyLaserTowerBlockEntity blockEntity, float partialTick, PoseStack poseStack,
+                       MultiBufferSource buffers, int light, int overlay) {
+        if (!blockEntity.isMain()) return;
+        super.render(blockEntity, partialTick, poseStack, buffers, light, overlay);
+        var renderState = new EnergyLaserTowerRenderState();
+        extractBeam(blockEntity, renderState, partialTick);
+        if (renderState.beamActive) {
+            submitBeam(renderState, poseStack, WorldLineOverlayPass.blockEffects(new SubmitNodeCollector(buffers)));
+        }
     }
 
-    @Override
-    public void extractRenderState(
-            EnergyLaserTowerBlockEntity blockEntity,
-            EnergyLaserTowerRenderState renderState,
-            float partialTick,
-            Vec3 cameraPosition,
-            ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress
-    ) {
-        super.extractRenderState(blockEntity, renderState, partialTick, cameraPosition, breakProgress);
+    private static void extractBeam(EnergyLaserTowerBlockEntity blockEntity, EnergyLaserTowerRenderState renderState,
+                                    float partialTick) {
         renderState.main = blockEntity.isMain();
         renderState.beamActive = false;
         renderState.beamEndRelative = new Vec3(
@@ -90,21 +89,6 @@ public final class EnergyLaserTowerRenderer
         }
         var relative = tip.subtract(Vec3.atLowerCornerOf(blockEntity.getBlockPos()));
         renderState.beamEndRelative = clampBeamEnd(relative);
-    }
-
-    @Override
-    public void submit(
-            EnergyLaserTowerRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector nodeCollector,
-            CameraRenderState cameraRenderState
-    ) {
-        if (renderState.main) {
-            super.submit(renderState, poseStack, nodeCollector, cameraRenderState);
-        }
-        if (renderState.beamActive) {
-            submitBeam(renderState, poseStack, WorldLineOverlayPass.blockEffects(nodeCollector));
-        }
     }
 
     private static Vec3 clampBeamEnd(Vec3 relativeEnd) {
@@ -186,7 +170,7 @@ public final class EnergyLaserTowerRenderer
     }
 
     @Override
-    public boolean shouldRenderOffScreen() {
+    public boolean shouldRenderOffScreen(EnergyLaserTowerBlockEntity entity) {
         return true;
     }
 

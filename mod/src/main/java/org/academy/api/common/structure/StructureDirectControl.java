@@ -138,7 +138,7 @@ public final class StructureDirectControl {
                 if (lease == null) { ACTORS.remove(reference); continue; }
                 boolean disconnected = actor instanceof ServerPlayer player && player.hasDisconnected();
                 if (actorLeaseEnded(actor.isAlive(), actor.isRemoved(), disconnected,
-                        reference.dimension().equals(host.dimension().identifier()))) {
+                        reference.dimension().equals(host.dimension().location()))) {
                     release(reference, lease.controlId());
                     continue;
                 }

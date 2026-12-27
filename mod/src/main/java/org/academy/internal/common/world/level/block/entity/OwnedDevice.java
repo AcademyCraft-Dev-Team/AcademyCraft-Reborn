@@ -1,10 +1,10 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -22,23 +22,21 @@ public interface OwnedDevice {
             return false;
         }
         if (player instanceof ServerPlayer serverPlayer
-                && Commands.hasPermission(
-                        Commands.LEVEL_GAMEMASTERS)
-                .test(serverPlayer.createCommandSourceStack())) {
+                && serverPlayer.createCommandSourceStack().hasPermission(Commands.LEVEL_GAMEMASTERS)) {
             return true;
         }
         UUID owner = getOwnerUuid();
         return owner != null && owner.equals(player.getUUID());
     }
 
-    default void saveOwner(ValueOutput output) {
+    default void saveOwner(TagWriter output) {
         UUID owner = getOwnerUuid();
         if (owner != null) {
             output.putString(OWNER_NBT_KEY, owner.toString());
         }
     }
 
-    default void loadOwner(ValueInput input) {
+    default void loadOwner(TagReader input) {
         setOwnerUuid(input.getString(OWNER_NBT_KEY)
                 .map(id -> {
                     try {

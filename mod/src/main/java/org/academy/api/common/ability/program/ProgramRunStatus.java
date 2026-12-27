@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public record ProgramRunStatus(
         UUID token, Target target, long runSequence, long updateSequence, Phase phase, WaitKind waitKind,
-        int nodeId, int sourceNodeId, @Nullable Identifier nodeType,
+        int nodeId, int sourceNodeId, @Nullable ResourceLocation nodeType,
         long logicalTick, long wakeAtLogicalTick, long worldGameTick, long observedServerTick,
         String diagnosticCode, String port, String reasonCode, boolean rollbackIncomplete
 ) {
@@ -37,7 +37,7 @@ public record ProgramRunStatus(
     public enum Phase { IDLE, PREPARING, WAITING, RUNNING, COMPLETED, FAILED, CANCELLED, EXPIRED }
     public enum WaitKind { NONE, WAIT, RETRY, FUEL }
 
-    public record Target(Identifier dimension, Identifier category, int slot, UUID programId, long bookRevision) {
+    public record Target(ResourceLocation dimension, ResourceLocation category, int slot, UUID programId, long bookRevision) {
         public Target {
             Objects.requireNonNull(dimension); Objects.requireNonNull(category); Objects.requireNonNull(programId);
             if (dimension.toString().length() > MAX_IDENTIFIER_LENGTH || category.toString().length() > MAX_IDENTIFIER_LENGTH

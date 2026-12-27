@@ -1,6 +1,6 @@
 package org.academy.api.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 public final class ShieldSuppressionService {
     public static final int UNTIL_RELEASED = VitalSuppressionService.UNTIL_RELEASED;
-    public static final Identifier ABSORPTION = Identifier.fromNamespaceAndPath("minecraft", "absorption");
+    public static final ResourceLocation ABSORPTION = ResourceLocation.fromNamespaceAndPath("minecraft", "absorption");
     private ShieldSuppressionService() {}
     public interface Scope extends AutoCloseable { @Override void close(); }
 
@@ -21,29 +21,29 @@ public final class ShieldSuppressionService {
         provider.register(adapter);
     }
 
-    public static ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
+    public static ShieldSuppressionLease acquireCommitted(Entity subject, ResourceLocation source,
                                                            int durationTicks, float remaining) {
         return acquireCommitted(subject, source, durationTicks, ABSORPTION, remaining);
     }
 
-    public static ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
-                                                           int durationTicks, Identifier pool, float remaining) {
+    public static ShieldSuppressionLease acquireCommitted(Entity subject, ResourceLocation source,
+                                                           int durationTicks, ResourceLocation pool, float remaining) {
         return provider.acquireCommitted(subject, source, durationTicks, pool, remaining);
     }
 
-    public static ShieldSuppressionLease acquireExpected(Entity subject, Identifier source,
-                                                          int durationTicks, Identifier pool, float remaining) {
+    public static ShieldSuppressionLease acquireExpected(Entity subject, ResourceLocation source,
+                                                          int durationTicks, ResourceLocation pool, float remaining) {
         return provider.acquireExpected(subject, source, durationTicks, pool, remaining);
     }
     public static List<ShieldPoolSnapshot> snapshot(Entity subject) {
         return provider.snapshot(subject);
     }
 
-    public static void declareDamage(Entity subject, Identifier pool, DamageSource source, float damage) {
+    public static void declareDamage(Entity subject, ResourceLocation pool, DamageSource source, float damage) {
         provider.declareDamage(subject, pool, source, damage);
     }
 
-    public static void declareDamage(Entity subject, Identifier pool, DamageSource source, float before, float damage) {
+    public static void declareDamage(Entity subject, ResourceLocation pool, DamageSource source, float before, float damage) {
         provider.declareDamage(subject, pool, source, before, damage);
     }
 
@@ -53,7 +53,7 @@ public final class ShieldSuppressionService {
     public static float projectedAbsorption(LivingEntity subject, float observed) {
         return projected(subject, ABSORPTION, observed);
     }
-    public static float projected(Entity subject, Identifier pool, float observed) {
+    public static float projected(Entity subject, ResourceLocation pool, float observed) {
         return provider.projected(subject, pool, observed);
     }
     public static float clampAbsorptionWrite(LivingEntity subject, float requested) {
@@ -75,7 +75,7 @@ public final class ShieldSuppressionService {
     public static void recordCommittedAbsorption(LivingEntity subject, float accepted) {
         provider.recordCommittedAbsorption(subject, accepted);
     }
-    public static void recordCommitted(Entity subject, Identifier pool, float accepted) {
+    public static void recordCommitted(Entity subject, ResourceLocation pool, float accepted) {
         provider.recordCommitted(subject, pool, accepted);
     }
 
@@ -86,29 +86,29 @@ public final class ShieldSuppressionService {
         return provider.beginDamage(subject, source);
     }
 
-    public static Scope beginDamage(Entity subject, DamageSource source, Identifier pool, float damage) {
+    public static Scope beginDamage(Entity subject, DamageSource source, ResourceLocation pool, float damage) {
         return provider.beginDamage(subject, source, pool, damage);
     }
 
     public interface Provider {
         void register(ShieldPoolAdapter adapter);
-        ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
-                                                           int durationTicks, Identifier pool, float remaining);
-        ShieldSuppressionLease acquireExpected(Entity subject, Identifier source,
-                                                          int durationTicks, Identifier pool, float remaining);
+        ShieldSuppressionLease acquireCommitted(Entity subject, ResourceLocation source,
+                                                           int durationTicks, ResourceLocation pool, float remaining);
+        ShieldSuppressionLease acquireExpected(Entity subject, ResourceLocation source,
+                                                          int durationTicks, ResourceLocation pool, float remaining);
         List<ShieldPoolSnapshot> snapshot(Entity subject);
-        void declareDamage(Entity subject, Identifier pool, DamageSource source, float damage);
-        void declareDamage(Entity subject, Identifier pool, DamageSource source, float before, float damage);
+        void declareDamage(Entity subject, ResourceLocation pool, DamageSource source, float damage);
+        void declareDamage(Entity subject, ResourceLocation pool, DamageSource source, float before, float damage);
         float authoritativeAbsorption(LivingEntity subject);
-        float projected(Entity subject, Identifier pool, float observed);
+        float projected(Entity subject, ResourceLocation pool, float observed);
         boolean isRawRead(Entity subject);
         <T> T rawRead(Entity subject, Supplier<T> reader);
         void writeAbsorption(LivingEntity subject, float requested, DoubleConsumer writer);
         void recordCommittedAbsorption(LivingEntity subject, float accepted);
-        void recordCommitted(Entity subject, Identifier pool, float accepted);
+        void recordCommitted(Entity subject, ResourceLocation pool, float accepted);
         <T> T observeDamage(Entity subject, DamageSource source, Supplier<T> action);
         Scope beginDamage(Entity subject, DamageSource source);
-        Scope beginDamage(Entity subject, DamageSource source, Identifier pool, float damage);
+        Scope beginDamage(Entity subject, DamageSource source, ResourceLocation pool, float damage);
     }
 
     private static volatile @Nullable Provider provider;

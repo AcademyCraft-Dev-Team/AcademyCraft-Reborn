@@ -1,10 +1,12 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 
 import java.util.HashMap;
@@ -33,6 +35,11 @@ public final class MisakaNetworkAllocations extends SavedData {
             MisakaNetworkAllocations::new,
             CODEC
     );
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
 
     private int dataVersion = CURRENT_DATA_VERSION;
     private final Map<UUID, Map<UUID, Integer>> byNetworkId = new HashMap<>();
@@ -103,7 +110,7 @@ public final class MisakaNetworkAllocations extends SavedData {
     }
 
     public static MisakaNetworkAllocations get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public Map<UUID, Integer> get(UUID networkId) {

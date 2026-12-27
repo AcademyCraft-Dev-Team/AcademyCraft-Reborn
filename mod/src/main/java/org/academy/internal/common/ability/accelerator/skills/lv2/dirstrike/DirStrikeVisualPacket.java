@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -22,22 +23,22 @@ import org.misaka.api.common.network.packet.PacketType;
 public final class DirStrikeVisualPacket extends Packet<ClientPacketListener, DirStrikeVisualPacket> {
     public static final StreamCodec<ByteBuf, DirStrikeVisualPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
-                Vec3.STREAM_CODEC.encode(buffer, packet.center);
+                AcademyStreamCodecs.VEC3.encode(buffer, packet.center);
                 BlockPos.STREAM_CODEC.encode(buffer, packet.origin);
                 ByteBufCodecs.VAR_INT.encode(buffer, packet.radius);
                 ByteBufCodecs.BOOL.encode(buffer, packet.airborne);
                 ByteBufCodecs.FLOAT.encode(buffer, packet.lookX);
                 ByteBufCodecs.FLOAT.encode(buffer, packet.lookZ);
-                ByteBufCodecs.LONG.encode(buffer, packet.seed);
+                AcademyStreamCodecs.LONG.encode(buffer, packet.seed);
             },
             buffer -> new DirStrikeVisualPacket(
-                    Vec3.STREAM_CODEC.decode(buffer),
+                    AcademyStreamCodecs.VEC3.decode(buffer),
                     BlockPos.STREAM_CODEC.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
-                    ByteBufCodecs.LONG.decode(buffer)
+                    AcademyStreamCodecs.LONG.decode(buffer)
             )
     );
     private static final double BROADCAST_RANGE = 96.0;

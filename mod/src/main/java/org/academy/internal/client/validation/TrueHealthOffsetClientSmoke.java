@@ -3,9 +3,9 @@ package org.academy.internal.client.validation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -48,7 +48,7 @@ public final class TrueHealthOffsetClientSmoke {
                 try {
                     var player = server.getPlayerList().getPlayer(playerId);
                     if (player == null) throw new IllegalStateException("Missing integrated player");
-                    var level = player.level();
+                    var level = player.serverLevel();
                     var cow = new LockedCow(level);
                     cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
                     cow.setHealth(100);
@@ -102,7 +102,7 @@ public final class TrueHealthOffsetClientSmoke {
         private boolean locked;
 
         private LockedCow(Level level) {
-            super(EntityTypes.COW, level);
+            super(EntityType.COW, level);
         }
 
         @Override

@@ -14,7 +14,7 @@ public final class BlockEntityRenderers {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(BlockEntityTypes.INERT_AIM_DIFFUSION_FIELD.get(),
-                _ -> new InertAimDiffusionFieldRenderer());
+                unused -> new InertAimDiffusionFieldRenderer());
         event.registerBlockEntityRenderer(BlockEntityTypes.HIBERNATION_POD.get(), HibernationPodRenderer::new);
         event.registerBlockEntityRenderer(BlockEntityTypes.ENERGY_LASER_TOWER.get(),
                 EnergyLaserTowerRenderer::new);
@@ -25,21 +25,21 @@ public final class BlockEntityRenderers {
         event.registerBlockEntityRenderer(BlockEntityTypes.SATELLITE_LAUNCH_PAD.get(),
                 SatelliteLaunchPadRenderer::new);
         event.registerBlockEntityRenderer(BlockEntityTypes.WIND_GEN_TOP.get(),
-                _ -> WindGenTopRenderer.INSTANCE);
+                unused -> WindGenTopRenderer.INSTANCE);
         event.registerBlockEntityRenderer(BlockEntityTypes.ABILITY_DEVELOPER.get(),
-                _ -> AbilityDeveloperRenderer.INSTANCE
+                unused -> AbilityDeveloperRenderer.INSTANCE
         );
         event.registerBlockEntityRenderer(BlockEntityTypes.WIRELESS_NODE.get(),
-                _ -> WirelessNodeRenderer.INSTANCE);
+                unused -> WirelessNodeRenderer.INSTANCE);
         event.registerBlockEntityRenderer(BlockEntityTypes.OMNI_CRAFTING_TABLE.get(),
-                _ -> OmniCraftingTableRenderer.INSTANCE);
+                unused -> OmniCraftingTableRenderer.INSTANCE);
         event.registerBlockEntityRenderer(BlockEntityTypes.CAT_ENGINE.get(),
-                _ -> CatEngineRenderer.INSTANCE);
+                unused -> CatEngineRenderer.INSTANCE);
         event.registerBlockEntityRenderer(BlockEntityTypes.WIND_GEN_BASE.get(),
-                _ -> WindGenBaseRenderer.INSTANCE);
+                unused -> WindGenBaseRenderer.INSTANCE);
         event.registerBlockEntityRenderer(BlockEntityTypes.WIND_GEN_PILLAR.get(),
-                _ -> WindGenPillarRenderer.INSTANCE);
+                unused -> WindGenPillarRenderer.INSTANCE);
         event.registerBlockEntityRenderer(BlockEntityTypes.SOLAR_GEN.get(),
-                _ -> SolarGenRenderer.INSTANCE);
+                unused -> SolarGenRenderer.INSTANCE);
     }
 }

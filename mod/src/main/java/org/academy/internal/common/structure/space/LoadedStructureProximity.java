@@ -56,7 +56,7 @@ public final class LoadedStructureProximity {
     public static Optional<StructureProximity> proximity(ServerLevel host, StructureRef reference, Vec3 point) {
         try (var profile = ProgramQueryProfiling.begin(PROXIMITY)) {
             requireQuery(host, point);
-            if (!host.dimension().identifier().equals(reference.dimension())) return Optional.empty();
+            if (!host.dimension().location().equals(reference.dimension())) return Optional.empty();
             var result = StructureBackendRouter.orientationAccess(host, reference)
                     .flatMap(backend -> backend.observe(host, reference)).map(body -> measure(body, point));
             profile.count(result.isPresent() ? RESULTS : UNAVAILABLE, 1);

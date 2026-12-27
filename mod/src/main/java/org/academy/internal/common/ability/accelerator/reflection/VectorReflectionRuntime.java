@@ -51,7 +51,7 @@ public final class VectorReflectionRuntime {
 
     public static void maintain(ServerPlayer player) {
         if (player == null) return;
-        var runtime = existing(player.level().getServer());
+        var runtime = existing(player.serverLevel().getServer());
         if (runtime != null) runtime.maintainPlayer(player);
     }
 
@@ -93,7 +93,7 @@ public final class VectorReflectionRuntime {
 
     private static void restoreOriginalInstance(ServerPlayer player) {
         ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
-        var runtime = existing(player.level().getServer());
+        var runtime = existing(player.serverLevel().getServer());
         if (runtime == null) return;
         runtime.requireServerThread();
         var anchor = runtime.anchors.remove(player.getUUID());
@@ -222,14 +222,14 @@ public final class VectorReflectionRuntime {
         } else if (anchor.lastSafePosition != null) {
             EntityMotionGuard.runInternalCorrection(
                     player,
-                    () -> player.snapTo(anchor.lastSafePosition)
+                    () -> player.moveTo(anchor.lastSafePosition)
             );
             anchor.observerRebuildRequested = true;
         }
     }
 
     private static void recoverLevelRegistration(ServerPlayer player, Anchor anchor) {
-        var level = player.level();
+        var level = player.serverLevel();
         var registered = level.getEntity(player.getUUID());
         if (registered == null) {
             try {
@@ -244,30 +244,30 @@ public final class VectorReflectionRuntime {
             logRecoveryFailure(player, "duplicate UUID registration", null, anchor);
         }
 
-        if (!level.getChunkSource().hasEntityWithId(player.getId())) {
+        if (!level.getChunkSource().chunkMap.entityMap.containsKey(player.getId())) {
             anchor.observerRebuildRequested = true;
         }
     }
 
     private static void rebuildObserversIfRequested(ServerPlayer player, Anchor anchor) {
         if (!anchor.observerRebuildRequested) return;
-        var level = player.level();
+        var level = player.serverLevel();
         var registered = level.getEntity(player.getUUID());
         var registeredAsPlayer = registered == player;
         var conflictingRegistration = registered != null && !registeredAsPlayer;
-        var chunkTracked = level.getChunkSource().hasEntityWithId(player.getId());
+        var chunkTracked = level.getChunkSource().chunkMap.entityMap.containsKey(player.getId());
         if (!shouldRebuildObservers(
                 player.isRemoved(), registeredAsPlayer, conflictingRegistration, chunkTracked)) {
 
             anchor.observerRebuildRequested = false;
             return;
         }
-        var now = player.level().getGameTime();
+        var now = player.serverLevel().getGameTime();
         if (now - anchor.lastObserverRebuildTick < OBSERVER_REBUILD_COOLDOWN) return;
 
         try {
-            var chunkSource = player.level().getChunkSource();
-            if (chunkSource.hasEntityWithId(player.getId())) chunkSource.removeEntity(player);
+            var chunkSource = player.serverLevel().getChunkSource();
+            if (chunkSource.chunkMap.entityMap.containsKey(player.getId())) chunkSource.removeEntity(player);
             chunkSource.addEntity(player);
             chunkSource.move(player);
             anchor.observerRebuildRequested = false;
@@ -290,10 +290,10 @@ public final class VectorReflectionRuntime {
         anchor.lastFailureLogNanos = now;
         if (error == null) {
             LOGGER.warn("Vector Reflection could not repair {} for {}",
-                    operation, player.getGameProfile().name());
+                    operation, player.getGameProfile().getName());
         } else {
             LOGGER.warn("Vector Reflection failed to repair {} for {}",
-                    operation, player.getGameProfile().name(), error);
+                    operation, player.getGameProfile().getName(), error);
         }
     }
 

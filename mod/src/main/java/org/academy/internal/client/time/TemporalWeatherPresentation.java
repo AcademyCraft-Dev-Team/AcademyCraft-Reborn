@@ -54,7 +54,7 @@ public final class TemporalWeatherPresentation {
 
     private static double effectiveRate(ClientLevel current) {
         if (!current.tickRateManager().runsNormally()) return 0.0D;
-        Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         return TemporalSpatialPresentation.scale(current, TemporalVisualFields.WEATHER, camera.x, camera.y, camera.z);
     }
 

@@ -1,6 +1,6 @@
 package org.academy.api.client.gui.text.font
 
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.AcademyCraft
 import java.awt.Font
 import java.awt.font.FontRenderContext
@@ -12,14 +12,14 @@ private val LOGGER = AcademyCraft.getLogger()
 object AwtFaceCache {
     val renderContext: FontRenderContext = FontRenderContext(null, true, true)
 
-    private data class SizedKey(val fontId: Identifier, val millis: Int, val awtStyle: Int)
+    private data class SizedKey(val fontId: ResourceLocation, val millis: Int, val awtStyle: Int)
 
-    private val baseFonts = ConcurrentHashMap<Identifier, Font>()
+    private val baseFonts = ConcurrentHashMap<ResourceLocation, Font>()
     private val sizedFonts = ConcurrentHashMap<SizedKey, Font>()
 
-    private val failed = ConcurrentHashMap.newKeySet<Identifier>()
+    private val failed = ConcurrentHashMap.newKeySet<ResourceLocation>()
 
-    fun font(fontId: Identifier, size: Float, awtStyle: Int = Font.PLAIN): Font? {
+    fun font(fontId: ResourceLocation, size: Float, awtStyle: Int = Font.PLAIN): Font? {
         if (fontId in failed) return null
         val base = baseFonts[fontId] ?: loadBase(fontId) ?: return null
         val key = SizedKey(fontId, (size * 1000f).toInt(), awtStyle)
@@ -28,7 +28,7 @@ object AwtFaceCache {
         }
     }
 
-    private fun loadBase(fontId: Identifier): Font? {
+    private fun loadBase(fontId: ResourceLocation): Font? {
         val data = FontBytes.bytes(fontId) ?: return null
         return try {
             Font.createFont(Font.TRUETYPE_FONT, ByteArrayInputStream(data))

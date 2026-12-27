@@ -3,7 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,7 +34,7 @@ class SubLevelFractureImagesTest {
         assertEquals(4096, restored.size());
         for (int i = 0; i < 4096; i++) {
             assertEquals(cells.get(i).position(), restored.get(i).position());
-            assertEquals(i % 4, restored.get(i).payload().getInt("inventory_count").orElseThrow());
+            assertEquals(i % 4, restored.get(i).payload().getInt("inventory_count"));
         }
         assertEquals(256, StructureTransactionJournal.MAX_CELLS);
     }
@@ -73,8 +73,8 @@ class SubLevelFractureImagesTest {
     }
 
     private static StructureTransactionJournal.Record record(List<StructureTransactionJournal.Cell> cells) {
-        return new StructureTransactionJournal.Record(UUID.randomUUID(), Identifier.parse("academy:sublevel_fracture"),
-                Identifier.parse("minecraft:overworld"), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
+        return new StructureTransactionJournal.Record(UUID.randomUUID(), ResourceLocation.parse("academy:sublevel_fracture"),
+                ResourceLocation.parse("minecraft:overworld"), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 UUID.randomUUID(), cells, null);
     }
 }

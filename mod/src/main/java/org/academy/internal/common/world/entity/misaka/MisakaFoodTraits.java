@@ -1,9 +1,10 @@
 package org.academy.internal.common.world.entity.misaka;
 
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
@@ -16,8 +17,8 @@ public final class MisakaFoodTraits {
     public static final TagKey<Block> FORAGE_CONTAINERS =
             TagKey.create(Registries.BLOCK, AcademyCraft.academy("misaka/forage_containers"));
 
-    private static final Identifier MISAKA_TOWER_ID = AcademyCraft.academy("misaka_tower");
-    private static final Identifier MISAKA_TOWER_PROMAX_ID = AcademyCraft.academy("misaka_tower_promax");
+    private static final ResourceLocation MISAKA_TOWER_ID = AcademyCraft.academy("misaka_tower");
+    private static final ResourceLocation MISAKA_TOWER_PROMAX_ID = AcademyCraft.academy("misaka_tower_promax");
 
     private MisakaFoodTraits() {
     }
@@ -74,12 +75,14 @@ public final class MisakaFoodTraits {
         if (sister.level().isClientSide()) {
             return;
         }
-        var consumable = stack.get(DataComponents.CONSUMABLE);
+        var consumable = stack.getFoodProperties(sister);
         if (consumable == null) {
             return;
         }
-        for (var effect : consumable.onConsumeEffects()) {
-            effect.apply(sister.level(), stack, sister);
+        for (var effect : consumable.effects()) {
+            if (sister.getRandom().nextFloat() < effect.probability()) {
+                sister.addEffect(new MobEffectInstance(effect.effect()));
+            }
         }
     }
 

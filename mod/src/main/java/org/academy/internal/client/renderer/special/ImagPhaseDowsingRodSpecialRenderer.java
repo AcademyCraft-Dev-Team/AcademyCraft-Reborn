@@ -1,13 +1,15 @@
 package org.academy.internal.client.renderer.special;
 
+import org.academy.api.client.render.state.CameraRenderState;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,17 +21,14 @@ import org.academy.internal.client.world.item.ImagPhaseDowsingRodClient;
 import org.academy.internal.common.world.item.Items;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.List;
-import java.util.function.Consumer;
 
 import static org.academy.internal.client.model.ImagPhaseDowsingRodModel.MODEL;
 
-public final class ImagPhaseDowsingRodSpecialRenderer
-        implements SpecialModelRenderer<ImagPhaseDowsingRodRenderState> {
+public final class ImagPhaseDowsingRodSpecialRenderer extends BlockEntityWithoutLevelRenderer {
     public static final ImagPhaseDowsingRodSpecialRenderer INSTANCE =
             new ImagPhaseDowsingRodSpecialRenderer();
     private static final float MAP_SCALE = 0.00065F;
@@ -41,6 +40,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     private static final ThreadLocal<@Nullable ArrayDeque<RenderInvocation>> RENDER_QUEUE = new ThreadLocal<>();
 
     private ImagPhaseDowsingRodSpecialRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
     }
 
     public static void prepareItemRender(
@@ -65,27 +65,31 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     public static void prepareThirdPersonRender(LivingEntity entity) {
         var showMap = entity == Minecraft.getInstance().player;
         var queue = new ArrayDeque<RenderInvocation>(2);
-        if (entity.getItemHeldByArm(HumanoidArm.RIGHT).is(Items.IMAG_PHASE_DOWSING_ROD.get())) {
+        if ((entity.getMainArm() == HumanoidArm.RIGHT ? entity.getMainHandItem() : entity.getOffhandItem()).is(Items.IMAG_PHASE_DOWSING_ROD.get())) {
             queue.add(new RenderInvocation(showMap, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND));
         }
-        if (entity.getItemHeldByArm(HumanoidArm.LEFT).is(Items.IMAG_PHASE_DOWSING_ROD.get())) {
+        if ((entity.getMainArm() == HumanoidArm.LEFT ? entity.getMainHandItem() : entity.getOffhandItem()).is(Items.IMAG_PHASE_DOWSING_ROD.get())) {
             queue.add(new RenderInvocation(showMap, ItemDisplayContext.THIRD_PERSON_LEFT_HAND));
         }
         if (queue.isEmpty()) RENDER_QUEUE.remove();
         else RENDER_QUEUE.set(queue);
     }
 
-    @Override
-    public ImagPhaseDowsingRodRenderState extractArgument(ItemStack stack) {
+    public ImagPhaseDowsingRodRenderState extractArgument(ItemStack stack, ItemDisplayContext displayContext) {
         var queue = RENDER_QUEUE.get();
         var invocation = queue == null ? null : queue.pollFirst();
         if (queue == null || queue.isEmpty()) RENDER_QUEUE.remove();
         return invocation == null
-                ? new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI)
+                ? new ImagPhaseDowsingRodRenderState(false, displayContext)
                 : new ImagPhaseDowsingRodRenderState(invocation.showMap(), invocation.displayContext());
     }
 
     @Override
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+                             int light, int overlay) {
+        submit(extractArgument(stack, context), pose, new SubmitNodeCollector(buffers), light, overlay, stack.hasFoil(), 0);
+    }
+
     public void submit(
             @Nullable ImagPhaseDowsingRodRenderState renderState,
             PoseStack poseStack,
@@ -102,7 +106,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
                 MODEL,
                 renderState,
                 poseStack,
-                RenderTypes.entityCutout(R.textures.IMAG_PHASE_DOWSING_ROD),
+                RenderType.entityCutoutNoCull(R.textures.IMAG_PHASE_DOWSING_ROD),
                 packedLight,
                 packedOverlay,
                 outlineColor
@@ -116,9 +120,9 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     private static void applyModelTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
         if (isHeld(displayContext)) {
             poseStack.translate(0.5F, 0.5F, 0.5F);
-            poseStack.rotate(Axis.XP.rotationDegrees(180.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
             if (!displayContext.firstPerson()) {
-                poseStack.rotate(Axis.YP.rotationDegrees(90.0F));
+                poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
             }
             var modelScale = displayContext.firstPerson()
                     ? FIRST_PERSON_SCALE
@@ -143,7 +147,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
         var player = Minecraft.getInstance().player;
         if (player == null) return;
 
-        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        var camera = CameraRenderState.current();
         var offset = camera.viewRotationMatrix.invert(new Matrix4f())
                 .transformDirection(new Vector3f(0.0F, -0.065F, -0.65F));
         var mapPose = new PoseStack();
@@ -152,7 +156,7 @@ public final class ImagPhaseDowsingRodSpecialRenderer
 
         collector.submitCustomGeometry(
                 mapPose,
-                RenderTypes.debugFilledBox(),
+                RenderType.debugFilledBox(),
                 (pose, consumer) -> renderMap(consumer, pose.pose(), targets, playerPosition)
         );
     }
@@ -230,28 +234,4 @@ public final class ImagPhaseDowsingRodSpecialRenderer
         consumer.addVertex(matrix, x3, y3, z3).setColor(red, green, blue, alpha);
     }
 
-    @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        var poseStack = new PoseStack();
-        poseStack.translate(0.5F, 1.5F, 0.5F);
-        poseStack.scale(1.0F, -1.0F, -1.0F);
-        MODEL.root().getExtentsForGui(poseStack, output);
-    }
-
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<ImagPhaseDowsingRodRenderState> {
-        public static final Unbaked INSTANCE = new Unbaked();
-        public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
-
-        @Override
-        public SpecialModelRenderer<ImagPhaseDowsingRodRenderState> bake(
-                SpecialModelRenderer.BakingContext context
-        ) {
-            return ImagPhaseDowsingRodSpecialRenderer.INSTANCE;
-        }
-
-        @Override
-        public MapCodec<Unbaked> type() {
-            return MAP_CODEC;
-        }
-    }
 }

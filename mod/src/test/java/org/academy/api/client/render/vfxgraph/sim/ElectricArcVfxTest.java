@@ -103,7 +103,7 @@ class ElectricArcVfxTest {
     @Test
     void boundPathsReplacePreviewPreserveEndpointsAndClearWithoutAccumulating() throws Exception {
         var sim = simulator("magnetic_weapon");
-        sim.setArcSource("paths", (out, _) -> {
+        sim.setArcSource("paths", (out, unused) -> {
             for (var i = 0; i < 40; i++) {
                 ArcCurveBuilder.blueWhiteLine(out, 2, 3, 4, 2, 25, 4,
                         0.01f, 8, 1f, 1f, i, 0, 0, 0, 0, 0);
@@ -119,7 +119,7 @@ class ElectricArcVfxTest {
             assertEquals(0.12f, arc.r());
             assertEquals(0.78f, sim.arcBuffer().arc(1).r());
         }
-        sim.setArcSource("paths", (out, _) -> {
+        sim.setArcSource("paths", (out, unused) -> {
         });
         at(sim, 2);
         assertEquals(0, sim.arcBuffer().count(), "An inactive blade must not show the editor demo");

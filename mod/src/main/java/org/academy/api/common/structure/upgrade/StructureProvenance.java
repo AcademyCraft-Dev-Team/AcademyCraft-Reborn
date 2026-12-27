@@ -1,6 +1,6 @@
 package org.academy.api.common.structure.upgrade;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface StructureProvenance {
-    Identifier SKILL_REST_POLICY = Identifier.fromNamespaceAndPath("academy", "marked_rest");
+    ResourceLocation SKILL_REST_POLICY = ResourceLocation.fromNamespaceAndPath("academy", "marked_rest");
     int MAX_POLICY_PARAMETERS = 16;
     int MAX_PARAMETER_NAME_LENGTH = 64;
     double MAX_PARAMETER_MAGNITUDE = 1_000_000.0;
@@ -20,14 +20,14 @@ public interface StructureProvenance {
 
     StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata);
 
-    record SkillCreation(UUID ownerId, Identifier skillId, RestorePolicy restorePolicy) {
+    record SkillCreation(UUID ownerId, ResourceLocation skillId, RestorePolicy restorePolicy) {
         public SkillCreation {
             Objects.requireNonNull(ownerId, "ownerId");
             Objects.requireNonNull(skillId, "skillId");
             Objects.requireNonNull(restorePolicy, "restorePolicy");
         }
 
-        public static SkillCreation resting(UUID ownerId, Identifier skillId) {
+        public static SkillCreation resting(UUID ownerId, ResourceLocation skillId) {
             return new SkillCreation(ownerId, skillId, new RestorePolicy(SKILL_REST_POLICY, 1, Map.of()));
         }
 
@@ -52,7 +52,7 @@ public interface StructureProvenance {
         }
     }
 
-    record RestorePolicy(Identifier id, int version, Map<String, Double> parameters) {
+    record RestorePolicy(ResourceLocation id, int version, Map<String, Double> parameters) {
         public RestorePolicy {
             Objects.requireNonNull(id, "id");
             if (version < 1) throw new IllegalArgumentException("policy version must be positive");
@@ -75,7 +75,7 @@ public interface StructureProvenance {
     }
 
     record Metadata(CreationKind source, UUID creationOperationId, UUID rootLineageId,
-                    Optional<StructureRef> parent, Optional<UUID> ownerId, Identifier skillId,
+                    Optional<StructureRef> parent, Optional<UUID> ownerId, ResourceLocation skillId,
                     GridRotation sourceGridRotation, RestorePolicy restorePolicy, long createdGameTime) {
         public Metadata {
             Objects.requireNonNull(source, "source");

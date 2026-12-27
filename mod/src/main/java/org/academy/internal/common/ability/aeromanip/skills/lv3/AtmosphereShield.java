@@ -1,9 +1,10 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.DamageTypeTags;
@@ -61,9 +62,9 @@ import java.util.*;
 
 public final class AtmosphereShield extends Skill {
     private static final float[] REDUCTION = {0.20f, 0.28f, 0.35f};
-    private static final Identifier ATTACK_KNOCKBACK_MODIFIER_ID =
+    private static final ResourceLocation ATTACK_KNOCKBACK_MODIFIER_ID =
             AcademyCraft.academy("atmosphere_shield_attack_knockback");
-    private static final Identifier TRUE_RESISTANCE_MODIFIER_ID =
+    private static final ResourceLocation TRUE_RESISTANCE_MODIFIER_ID =
             AcademyCraft.academy("atmosphere_shield_true_resistance");
     private static final Map<UUID, StoppedProjectile> STOPPED_PROJECTILES = new HashMap<>();
 
@@ -126,13 +127,13 @@ public final class AtmosphereShield extends Skill {
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_R,
                 InputConstants.RELEASE,
-                InputConstants.MOD_CONTROL);
+                GLFW.GLFW_MOD_CONTROL);
         var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_TOGGLE,
                 defaultBinding,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT));
-        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, _ -> Client.toggle());
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
+        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
     }
 
     @Override
@@ -211,7 +212,7 @@ public final class AtmosphereShield extends Skill {
 
             HealthDamageObservations.freezeIntendedDamage(player, source, 0.0f, false);
             var budget = NEGATIONS.computeIfAbsent(player, ignored -> new NegationBudget());
-            double cost = budget.due(player.level().getGameTime(), capacity);
+            double cost = budget.due(player.serverLevel().getGameTime(), capacity);
             if (cost > 0 && cp.current() > 0) {
                 var payment = cp.debit(Math.min(cost, cp.current()));
                 if (payment != null) {
@@ -273,8 +274,8 @@ public final class AtmosphereShield extends Skill {
             if (!enabled) clearTransientEffects(player);
             if (enabled && Server.isActive(player)) {
                 stopNearbyProjectiles(player);
-                if (player.level().getGameTime() % 12 == 0) {
-                    AeromanipVfx.ring(player.level(),
+                if (player.serverLevel().getGameTime() % 12 == 0) {
+                    AeromanipVfx.ring(player.serverLevel(),
                             player.position().add(0.0, player.getBbHeight() * 0.45, 0.0), 1.05);
                 }
             }
@@ -343,7 +344,7 @@ public final class AtmosphereShield extends Skill {
         private static void stopNearbyProjectiles(ServerPlayer player) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(player).maxBonusEntitiesPerTick();
-            for (var projectile : player.level().getEntitiesOfClass(
+            for (var projectile : player.serverLevel().getEntitiesOfClass(
                     Projectile.class,
                     player.getBoundingBox().inflate(1.0),
                     projectile -> projectile.isAlive() && projectile.getOwner() != player
@@ -358,7 +359,7 @@ public final class AtmosphereShield extends Skill {
                 Projectile projectile,
                 Skill skill
         ) {
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             var ticket = STOPPED_PROJECTILES.get(projectile.getUUID());
             var alreadyStopped = ticket != null
                     && ticket.ownerId().equals(player.getUUID())
@@ -371,7 +372,7 @@ public final class AtmosphereShield extends Skill {
                 SkillSounds.ATMOSPHERE_SHIELD_STOP.pulse(player, projectile.position(), 3);
             }
             projectile.setDeltaMovement(Vec3.ZERO);
-            projectile.needsSync = true;
+            projectile.hasImpulse = true;
             return true;
         }
 
@@ -432,7 +433,7 @@ public final class AtmosphereShield extends Skill {
 
         private static void expireStoppedProjectile(ServerPlayer player, Projectile projectile, Skill skill) {
             if (!skill.hasProficiencyMilestone(player, 2)) return;
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             if (TimedSkillEffectRuntime.get(player.getUUID(), projectile.getUUID(), skill,
                     "stopped_projectile", now).isPresent()) return;
             if (!TimedSkillEffectRuntime.put(player, projectile.getUUID(), skill,
@@ -447,7 +448,7 @@ public final class AtmosphereShield extends Skill {
 
         private static void syncModifier(
                 @Nullable AttributeInstance attribute,
-                Identifier id,
+                ResourceLocation id,
                 double amount,
                 boolean enabled
         ) {

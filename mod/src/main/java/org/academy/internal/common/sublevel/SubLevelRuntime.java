@@ -309,9 +309,9 @@ public final class SubLevelRuntime {
         var managed = subLevels.get(id);
         if (managed == null || !SubLevelServer.published(managed.subLevel) || restorationIsolation.containsKey(id)
                 || StructureCaptureCoordinator.isPending(host.getServer(), budgetReference(managed.subLevel))
-                || target.getY() < storage.level().getMinY() || target.getY() >= storage.level().getMaxY()) return false;
-        var bounds = SubLevelGrowth.include(managed.subLevel.localBounds(), target, padding, storage.level().getMinY(), storage.level().getMaxY());
-        if (!SubLevelGrowth.valid(bounds, storage.level().getMinY(), storage.level().getMaxY())) return false;
+                || target.getY() < storage.level().getMinBuildHeight() || target.getY() >= (storage.level().getMaxBuildHeight() - 1)) return false;
+        var bounds = SubLevelGrowth.include(managed.subLevel.localBounds(), target, padding, storage.level().getMinBuildHeight(), (storage.level().getMaxBuildHeight() - 1));
+        if (!SubLevelGrowth.valid(bounds, storage.level().getMinBuildHeight(), (storage.level().getMaxBuildHeight() - 1))) return false;
         int count = 0;
         int limit = LiveStructureProvenance.metadata(host.getServer(), budgetReference(managed.subLevel)).isPresent()
                 ? StructureCaptureRequest.MAXIMUM_BLOCKS
@@ -442,7 +442,7 @@ public final class SubLevelRuntime {
         SubLevelTerrainBreaker.forget(id);
         SubLevelActivationRegistry.find(id).ifPresent(activation ->
                 SubLevelEnhancementBootstrap.INTERACTIONS.cancelStructure(host.getServer(),
-                        SubLevelStructureRefs.of(managed.subLevel, host.dimension().identifier(),
+                        SubLevelStructureRefs.of(managed.subLevel, host.dimension().location(),
                                 activation.generation()), activation.runtimeId(),
                         StructureInteractionController.CancelReason
                                 .STRUCTURE_UNAVAILABLE, SubLevelServer.MINING_FEEDBACK));
@@ -479,7 +479,7 @@ public final class SubLevelRuntime {
     }
 
     private void retireCreationMark(SubLevel subLevel) {
-        var reference = new StructureRef(subLevel.id().value(), host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
+        var reference = new StructureRef(subLevel.id().value(), host.dimension().location(), SubLevelStructureRefs.BACKEND, 0);
         var server = host.getServer();
 
         if (StructureCaptureCoordinator.isPending(server, reference)
@@ -681,14 +681,14 @@ public final class SubLevelRuntime {
             if (!terrainBlocked || serverTick >= nextTerrainWarning) {
                 AcademyCraft.LOGGER.warn("SubLevel terrain admission paused {}/{} structures in {}: {};"
                                 + " cache={}, paused_ids={}; covered structures continue simulating",
-                        blocked.size(), terrainRequests.size(), host.dimension().identifier(),
+                        blocked.size(), terrainRequests.size(), host.dimension().location(),
                         terrain.coverageFailure(), terrain.diagnostics(), blocked.stream().limit(8).toList());
                 nextTerrainWarning = serverTick + 100;
             }
             terrainBlocked = true;
         } else if (terrainBlocked) {
             AcademyCraft.LOGGER.info("SubLevel terrain admission restored in {}; paused structures resumed",
-                    host.dimension().identifier());
+                    host.dimension().location());
             terrainBlocked = false;
         }
         if (LiveStructureOrientation.hasActive(host) || LiveStructureExtraction.hasActive(host)) {
@@ -762,7 +762,7 @@ public final class SubLevelRuntime {
             if (managed.localBoxes.isEmpty()) continue;
             var current = managed.subLevel.worldBounds();
 
-            if (belowVoid(current, host.getMinY())) {
+            if (belowVoid(current, host.getMinBuildHeight())) {
                 deactivate(managed.subLevel.id());
                 continue;
             }
@@ -861,7 +861,7 @@ public final class SubLevelRuntime {
     private StructureRef budgetReference(SubLevel subLevel) {
         long generation = SubLevelActivationRegistry.find(subLevel.id())
                 .map(SubLevelActivationRegistry.Activation::generation).orElse(0L);
-        return SubLevelStructureRefs.of(subLevel, host.dimension().identifier(), generation);
+        return SubLevelStructureRefs.of(subLevel, host.dimension().location(), generation);
     }
 
     public int restore() {
@@ -884,7 +884,7 @@ public final class SubLevelRuntime {
                 continue;
             }
             try {
-                var reference = new StructureRef(entry.id().value(), host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
+                var reference = new StructureRef(entry.id().value(), host.dimension().location(), SubLevelStructureRefs.BACKEND, 0);
                 if (MarkedGridRestoration.pending(host.getServer(), reference)
                         || SubLevelFractures.pending(host, entry.id())) {
 
@@ -920,7 +920,7 @@ public final class SubLevelRuntime {
                 var subLevel = new SubLevel(entry.id(), entry.plot(), entry.localBounds(), entry.pose());
                 boolean shouldSimulate = entry.state() == SubLevelState.ACTIVE
                         || entry.state() == SubLevelState.SLEEPING;
-                boolean parked = shouldSimulate && belowVoid(subLevel.worldBounds(), host.getMinY());
+                boolean parked = shouldSimulate && belowVoid(subLevel.worldBounds(), host.getMinBuildHeight());
                 boolean active = shouldSimulate && !parked && addBody(entry.id(), physicsPose(entry.pose()), geometry.boxes());
                 SubLevelActivationRegistry.activation(entry.id());
                 subLevel.setState(active ? entry.state() : SubLevelState.INACTIVE);
@@ -942,7 +942,7 @@ public final class SubLevelRuntime {
     private void resumeRestorationSources() {
         if (restorationIsolation.isEmpty()) return;
         for (var id : List.copyOf(restorationIsolation.keySet())) {
-            var reference = new StructureRef(id.value(), host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
+            var reference = new StructureRef(id.value(), host.dimension().location(), SubLevelStructureRefs.BACKEND, 0);
             if (MarkedGridRestoration.pending(host.getServer(), reference)) continue;
             if (SubLevelFractures.pending(host, id)) continue;
             var managed = subLevels.get(id);
@@ -970,7 +970,7 @@ public final class SubLevelRuntime {
         for (var managed : List.copyOf(subLevels.values())) {
             SubLevelActivationRegistry.find(managed.subLevel.id()).ifPresent(activation ->
                     SubLevelEnhancementBootstrap.INTERACTIONS.cancelStructure(host.getServer(),
-                            SubLevelStructureRefs.of(managed.subLevel, host.dimension().identifier(),
+                            SubLevelStructureRefs.of(managed.subLevel, host.dimension().location(),
                                     activation.generation()), activation.runtimeId(),
                             StructureInteractionController.CancelReason
                                     .SERVER_STOPPED, SubLevelServer.MINING_FEEDBACK));

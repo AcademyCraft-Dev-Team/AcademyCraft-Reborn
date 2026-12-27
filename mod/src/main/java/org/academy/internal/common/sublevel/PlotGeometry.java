@@ -29,7 +29,7 @@ public final class PlotGeometry {
         int maxZ = (int) Math.ceil(localBounds.maxZ);
         if (!storage.layout().containsLocal(plot, minX, minZ)
                 || !storage.layout().containsLocal(plot, maxX - 1, maxZ - 1)
-                || minY < storage.level().getMinY() || maxY > storage.level().getMaxY()) {
+                || minY < storage.level().getMinBuildHeight() || maxY > (storage.level().getMaxBuildHeight() - 1)) {
             throw new IllegalArgumentException("Geometry bounds are outside the plot footprint or build height");
         }
         var boxes = new ArrayList<PhysicsBox>();

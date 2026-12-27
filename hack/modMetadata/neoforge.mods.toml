@@ -2,6 +2,9 @@ modLoader = "javafml"
 loaderVersion = "${loaderVersion}"
 license = "${license}"
 
+[[mixins]]
+config = "academy_hack.mixins.json"
+
 [[mods]]
 modId = "${modId}"
 version = "${version}"
@@ -19,7 +22,7 @@ side = "BOTH"
 [[dependencies.${modId}]]
 modId = "minecraft"
 type = "required"
-versionRange = "${minecraftVersion}"
+versionRange = "[${minecraftVersion}]"
 ordering = "NONE"
 side = "BOTH"
 

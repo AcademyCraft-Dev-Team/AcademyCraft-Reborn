@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,19 +16,19 @@ import java.util.function.BooleanSupplier;
 public final class EntityExecutionServiceBinding implements Provider {
     @Override
     public @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks) {
+            DamageSource source, ResourceLocation reason, int delayTicks) {
         return EntityExecutionRuntime.authorize(actor, target, source, reason, delayTicks);
     }
 
     @Override
     public @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+            DamageSource source, ResourceLocation reason, int delayTicks, BooleanSupplier authorizationStillValid) {
         return EntityExecutionRuntime.authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
     @Override
     public @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
-            DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
+            DamageSource source, ResourceLocation reason, BooleanSupplier stillStalled) {
         return EntityExecutionRuntime.prepare(actor, target, source, reason, 1, stillStalled, true);
     }
 

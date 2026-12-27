@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.electromaster.program;
 
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.electromaster.MagneticStructureControl;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.LegacyMotionUnits;
@@ -25,8 +25,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class ElectromasterProgramStructureNodesTest {
     private static final StructureRef STRUCTURE = new StructureRef(
             UUID.fromString("11111111-2222-3333-4444-555555555555"),
-            Identifier.parse("minecraft:overworld"),
-            Identifier.parse("academy:native"),
+            ResourceLocation.parse("minecraft:overworld"),
+            ResourceLocation.parse("academy:native"),
             0L);
 
     @Test
@@ -814,7 +814,7 @@ class ElectromasterProgramStructureNodesTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         var nodeType = DeclaredProgramDefinitionFixture.require(

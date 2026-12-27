@@ -1,6 +1,6 @@
 package org.academy.api.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyServices;
@@ -12,7 +12,7 @@ import java.util.Objects;
 public final class WingFlightService {
     private WingFlightService() {}
 
-    public static Session start(AbilityActorContext actor, Identifier source, double movementScale,
+    public static Session start(AbilityActorContext actor, ResourceLocation source, double movementScale,
                                  float remainingMomentum) {
         if (!actor.level().getServer().isSameThread()) throw new IllegalStateException("Flight requires the server thread");
         if (!Double.isFinite(movementScale) || movementScale <= 0) throw new IllegalArgumentException("movementScale");
@@ -23,7 +23,7 @@ public final class WingFlightService {
     public static final class Session implements AbilityExecutionHandle {
         private final AbilityActorContext actor;
         private final ServerLevel level;
-        private final Identifier source;
+        private final ResourceLocation source;
         private final double scale;
         private final WingControlIntent.Mailbox mailbox = new WingControlIntent.Mailbox();
         private long sequence;
@@ -31,7 +31,7 @@ public final class WingFlightService {
         private int previousButtons;
         private boolean stopped;
 
-        private Session(AbilityActorContext actor, Identifier source, double scale, float momentum) {
+        private Session(AbilityActorContext actor, ResourceLocation source, double scale, float momentum) {
             this.actor = actor;
             level = actor.level();
             this.source = source;

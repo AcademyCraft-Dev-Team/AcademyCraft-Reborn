@@ -80,7 +80,7 @@ public final class MusicRoomManager {
             return;
         }
         boolean hostTransferred;
-        room.members.put(player.getUUID(), player.getGameProfile().name());
+        room.members.put(player.getUUID(), player.getGameProfile().getName());
         hostTransferred = !room.host.equals(player.getUUID())
                 && server.getPlayerList().getPlayer(room.host) == null;
         if (hostTransferred) {
@@ -88,7 +88,7 @@ public final class MusicRoomManager {
         }
         if (hostTransferred) {
             announce(room, Component.translatable(
-                    "message.academy.music_room.host_transferred", player.getGameProfile().name()
+                    "message.academy.music_room.host_transferred", player.getGameProfile().getName()
             ).withStyle(ChatFormatting.GOLD));
         }
         broadcastRoom(room);
@@ -214,10 +214,10 @@ public final class MusicRoomManager {
             return;
         }
         var token = newToken(new PendingAction(
-                PendingAction.Kind.APPLY, room.code, player.getUUID(), player.getGameProfile().name(),
+                PendingAction.Kind.APPLY, room.code, player.getUUID(), player.getGameProfile().getName(),
                 room.host, System.currentTimeMillis()
         ));
-        var applicantName = player.getGameProfile().name();
+        var applicantName = player.getGameProfile().getName();
         var roomName = room.name;
         ChatConfirmLinks.sendChoice(
                 host,
@@ -229,7 +229,7 @@ public final class MusicRoomManager {
         );
         pushPendingNotices(room.host);
         player.sendSystemMessage(Component.translatable(
-                "message.academy.music_room.apply_sent", host.getGameProfile().name()
+                "message.academy.music_room.apply_sent", host.getGameProfile().getName()
         ));
     }
 
@@ -251,14 +251,14 @@ public final class MusicRoomManager {
             return;
         }
         var token = newToken(new PendingAction(
-                PendingAction.Kind.INVITE, room.code, target.getUUID(), target.getGameProfile().name(),
+                PendingAction.Kind.INVITE, room.code, target.getUUID(), target.getGameProfile().getName(),
                 player.getUUID(), System.currentTimeMillis()
         ));
         ChatConfirmLinks.sendChoice(
                 target,
                 Component.translatable(
                         "message.academy.music_room.invite_prompt",
-                        player.getGameProfile().name(), room.name
+                        player.getGameProfile().getName(), room.name
                 ),
                 label("ui.academy.music_room.accept"),
                 COMMAND_ROOT + "accept " + token,
@@ -267,7 +267,7 @@ public final class MusicRoomManager {
         );
         pushPendingNotices(target.getUUID());
         player.sendSystemMessage(Component.translatable(
-                "message.academy.music_room.invite_sent", target.getGameProfile().name()
+                "message.academy.music_room.invite_sent", target.getGameProfile().getName()
         ));
     }
 
@@ -331,7 +331,7 @@ public final class MusicRoomManager {
                 var inviter = server.getPlayerList().getPlayer(room.host);
                 if (inviter != null) {
                     inviter.sendSystemMessage(Component.translatable(
-                            "message.academy.music_room.invite_declined", player.getGameProfile().name()
+                            "message.academy.music_room.invite_declined", player.getGameProfile().getName()
                     ).withStyle(ChatFormatting.RED));
                 }
             }
@@ -358,8 +358,8 @@ public final class MusicRoomManager {
             newHostName = room.members.get(nextHost);
         }
         announce(room, offline
-                ? Component.translatable("message.academy.music_room.member_offline", player.getGameProfile().name())
-                : Component.translatable("message.academy.music_room.member_left", player.getGameProfile().name()));
+                ? Component.translatable("message.academy.music_room.member_offline", player.getGameProfile().getName())
+                : Component.translatable("message.academy.music_room.member_left", player.getGameProfile().getName()));
         if (disbanded) {
             ROOMS.remove(code);
             AcademyCraft.LOGGER.debug("Music room {} disbanded", code);
@@ -417,7 +417,7 @@ public final class MusicRoomManager {
             sendError(player, "message.academy.music_room.invalid_track");
             return;
         }
-        room.channel.playNow(new QueueSnapshot.QueueEntry(entry, player.getGameProfile().name()), gameTime());
+        room.channel.playNow(new QueueSnapshot.QueueEntry(entry, player.getGameProfile().getName()), gameTime());
         broadcastRoom(room);
     }
 
@@ -471,7 +471,7 @@ public final class MusicRoomManager {
             sendError(player, "message.academy.music_room.queue_full");
             return;
         }
-        room.channel.enqueue(new QueueSnapshot.QueueEntry(entry, player.getGameProfile().name()));
+        room.channel.enqueue(new QueueSnapshot.QueueEntry(entry, player.getGameProfile().getName()));
         if (room.channel.timeline().isEmpty()) {
             room.channel.skipToNext(gameTime());
         }
@@ -544,7 +544,7 @@ public final class MusicRoomManager {
         boolean joined;
         joined = room.members.size() < maxMembers;
         if (joined) {
-            room.members.put(player.getUUID(), player.getGameProfile().name());
+            room.members.put(player.getUUID(), player.getGameProfile().getName());
         }
         if (!joined) {
             sendError(player, "message.academy.music_room.room_full");
@@ -555,7 +555,7 @@ public final class MusicRoomManager {
                 "message.academy.music_room.joined", room.name
         ).withStyle(ChatFormatting.GOLD));
         announce(room, Component.translatable(
-                "message.academy.music_room.member_joined", player.getGameProfile().name()
+                "message.academy.music_room.member_joined", player.getGameProfile().getName()
         ));
         broadcastRoom(room);
         broadcastRoomList();
@@ -590,7 +590,7 @@ public final class MusicRoomManager {
         do {
             code = randomCode();
         } while (ROOMS.containsKey(code));
-        return new Room(code, name, host.getUUID(), host.getGameProfile().name());
+        return new Room(code, name, host.getUUID(), host.getGameProfile().getName());
     }
 
     private static String randomCode() {
@@ -813,7 +813,7 @@ public final class MusicRoomManager {
     private static String nameOf(@Nullable MinecraftServer server, UUID uuid) {
         if (server == null) return "?";
         var player = server.getPlayerList().getPlayer(uuid);
-        if (player != null) return player.getGameProfile().name();
+        if (player != null) return player.getGameProfile().getName();
         return "?";
     }
 

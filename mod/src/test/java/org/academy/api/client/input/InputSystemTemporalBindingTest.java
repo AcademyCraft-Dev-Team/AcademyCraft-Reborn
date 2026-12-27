@@ -1,6 +1,7 @@
 package org.academy.api.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.glfw.GLFW;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,11 +33,11 @@ class InputSystemTemporalBindingTest {
         try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
             assertEquals(1, escapeCalls.get());
             assertEquals(0, ordinaryCalls.get(), "A canceled raw event must not dispatch ordinary skills");
-            InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
+            InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
             assertEquals(1, escapeCalls.get());
             assertEquals(1, ordinaryCalls.get());
         }
-        InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
+        InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
         assertEquals(2, escapeCalls.get(), "Deduplication must end with the raw event");
     }
 
@@ -51,11 +52,11 @@ class InputSystemTemporalBindingTest {
             assertEquals(1, calls.get());
         }
         InputSystem.updateKeyBinding(ESCAPE, InputSystem.combo(InputSystem.InputType.MOUSE,
-                InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.PRESS, InputConstants.MOD_ALT, true));
+                InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.PRESS, GLFW.GLFW_MOD_ALT, true));
         try (var ignored = InputSystem.beginTimeIndependentInput(InputSystem.InputType.MOUSE,
-                InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.PRESS, InputConstants.MOD_ALT, true)) {
+                InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.PRESS, GLFW.GLFW_MOD_ALT, true)) {
             InputSystem.dispatch(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_RIGHT,
-                    InputConstants.PRESS, InputConstants.MOD_ALT);
+                    InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
             assertEquals(2, calls.get());
         }
     }
@@ -66,12 +67,12 @@ class InputSystemTemporalBindingTest {
         registerEscape(independent);
         InputSystem.addKeyBinding(ORDINARY, combo(InputConstants.KEY_R), ignored -> ordinary.incrementAndGet());
         try (var ignored = InputSystem.beginTimeIndependentInput(KEYBOARD, InputConstants.KEY_R,
-                InputConstants.PRESS, InputConstants.MOD_ALT, true, true)) {
-            InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
+                InputConstants.PRESS, GLFW.GLFW_MOD_ALT, true, true)) {
+            InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
             assertEquals(1, independent.get());
             assertEquals(0, ordinary.get());
         }
-        InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
+        InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
         assertEquals(2, independent.get());
         assertEquals(1, ordinary.get());
     }
@@ -111,16 +112,16 @@ class InputSystemTemporalBindingTest {
     @Test void releaseRetainsPressModifiersAndNestedScopesRestoreTheOuterDeduplication() {
         var phases = new ArrayList<Integer>();
         InputSystem.addKeyBinding(ESCAPE, InputSystem.combo(KEYBOARD, InputConstants.KEY_R,
-                InputSystem.ANY_ACTION, InputConstants.MOD_ALT, true), event -> phases.add(event.action()));
+                InputSystem.ANY_ACTION, GLFW.GLFW_MOD_ALT, true), event -> phases.add(event.action()));
         InputSystem.markTimeIndependentKeyBinding(ESCAPE, () -> true);
         try (var outer = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
             try (var inner = InputSystem.beginTimeIndependentInput(KEYBOARD, InputConstants.KEY_R,
                     InputConstants.RELEASE, 0, true)) {
-                assertEquals(InputConstants.MOD_ALT, InputSystem.modifiersForDispatch(
+                assertEquals(GLFW.GLFW_MOD_ALT, InputSystem.modifiersForDispatch(
                         KEYBOARD, InputConstants.KEY_R, InputConstants.RELEASE, 0));
-                InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.RELEASE, InputConstants.MOD_ALT);
+                InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.RELEASE, GLFW.GLFW_MOD_ALT);
             }
-            InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
+            InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
             assertEquals(List.of(InputConstants.PRESS, InputConstants.RELEASE), phases);
         }
     }
@@ -133,7 +134,7 @@ class InputSystemTemporalBindingTest {
         assertThrows(IllegalStateException.class, () -> raw(InputConstants.KEY_R, InputConstants.PRESS, true));
         var calls = new AtomicInteger();
         InputSystem.addKeyBinding(ESCAPE, combo(InputConstants.KEY_R), ignored -> calls.incrementAndGet());
-        InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
+        InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
         assertEquals(1, calls.get());
     }
 
@@ -143,10 +144,10 @@ class InputSystemTemporalBindingTest {
     }
 
     private static InputSystem.KeyCombination combo(int key) {
-        return InputSystem.combo(KEYBOARD, key, InputConstants.PRESS, InputConstants.MOD_ALT, true);
+        return InputSystem.combo(KEYBOARD, key, InputConstants.PRESS, GLFW.GLFW_MOD_ALT, true);
     }
 
     private static InputSystem.TemporalDispatchScope raw(int key, int action, boolean gameplay) {
-        return InputSystem.beginTimeIndependentInput(KEYBOARD, key, action, InputConstants.MOD_ALT, gameplay);
+        return InputSystem.beginTimeIndependentInput(KEYBOARD, key, action, GLFW.GLFW_MOD_ALT, gameplay);
     }
 }

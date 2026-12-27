@@ -1,8 +1,8 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:builtin/entity",
   "gui_light": "front",
   "textures": {
-    "layer0": "academy:block/air"
+    "particle": "academy:model/imag_phase_dowsing_rod"
   },
   "display": {
     "thirdperson_righthand": {

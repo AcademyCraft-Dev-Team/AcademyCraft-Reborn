@@ -1,67 +1,35 @@
 package org.academy.addon.client.renderer.special;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.serialization.MapCodec;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.TridentModel;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.object.projectile.TridentModel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Unit;
-import net.minecraft.util.context.ContextKey;
-import org.joml.Vector3fc;
-
-import java.util.function.Consumer;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
 import static org.academy.AcademyCraft.academy;
 
-public final class DarkmatterTridentSpecialRenderer implements NoDataSpecialModelRenderer {
-
-    public static final Identifier TEXTURE =
-            academy("textures/entity/darkmatter_trident.png");
-    public static final ContextKey<Boolean> PROJECTILE_CONTEXT_KEY =
-            new ContextKey<>(academy("darkmatter_trident_projectile"));
+public final class DarkmatterTridentSpecialRenderer extends BlockEntityWithoutLevelRenderer {
+    public static final ResourceLocation TEXTURE = academy("textures/entity/darkmatter_trident.png");
 
     private final TridentModel model;
 
-    private DarkmatterTridentSpecialRenderer(TridentModel model) {
-        this.model = model;
+    public DarkmatterTridentSpecialRenderer(Minecraft client) {
+        super(client.getBlockEntityRenderDispatcher(), client.getEntityModels());
+        model = new TridentModel(client.getEntityModels().bakeLayer(ModelLayers.TRIDENT));
     }
 
     @Override
-    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int lightCoords,
-                       int overlayCoords, boolean hasFoil, int outlineColor) {
-        collector.order(0).submitModel(model, Unit.INSTANCE, poseStack,
-                TEXTURE, lightCoords, overlayCoords,
-                outlineColor);
-        if (hasFoil) {
-            collector.order(1).submitModel(model, Unit.INSTANCE, poseStack,
-                    RenderTypes.entitySolidGlint(TEXTURE), lightCoords, overlayCoords,
-                    outlineColor);
-        }
-    }
-
-    @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        var poseStack = new PoseStack();
-        model.root().getExtentsForGui(poseStack, output);
-    }
-
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<Void> {
-        public static final Unbaked INSTANCE = new Unbaked();
-        public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
-
-        @Override
-        public SpecialModelRenderer<Void> bake(BakingContext context) {
-            return new DarkmatterTridentSpecialRenderer(new TridentModel(
-                    context.entityModelSet().bakeLayer(ModelLayers.TRIDENT)));
-        }
-
-        @Override
-        public MapCodec<Unbaked> type() {
-            return MAP_CODEC;
-        }
+    public void renderByItem(ItemStack stack, ItemDisplayContext display, PoseStack poses,
+                             MultiBufferSource buffers, int light, int overlay) {
+        poses.pushPose();
+        poses.scale(1, -1, -1);
+        var consumer = ItemRenderer.getFoilBufferDirect(buffers, model.renderType(TEXTURE), false, stack.hasFoil());
+        model.renderToBuffer(poses, consumer, light, overlay);
+        poses.popPose();
     }
 }

@@ -3,12 +3,12 @@ package org.academy.internal.client.renderer.blockentity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.RenderType;
+
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.renderer.CylinderRenderer;
@@ -21,7 +21,7 @@ import static org.academy.api.client.resources.R.textures.block.wind_gen_pillar;
 
 public final class WindGenPillarRenderer implements BlockEntityRenderer<WindGenPillarBlockEntity, WindGenPillarRenderState> {
     public static final WindGenPillarRenderer INSTANCE = new WindGenPillarRenderer();
-    public static final RenderType PILLAR_RENDER_TYPE = RenderTypes.entitySolid(wind_gen_pillar);
+    public static final RenderType PILLAR_RENDER_TYPE = RenderType.entitySolid(wind_gen_pillar);
     public static final float[][] PILLAR_VERTEX_BUFFER = VertexUtil.Cylinder.getCylinderVertexBuffer(0, 1, 0.3f, 8, true);
     public static final float[][] PILLAR_OUTLINE_VERTEX_BUFFER = VertexUtil.Cylinder.getCylinderWireframeBuffer(0, 1, 0.3f, 8);
 
@@ -31,7 +31,7 @@ public final class WindGenPillarRenderer implements BlockEntityRenderer<WindGenP
     public static void renderPillar(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, int upperLight) {
         poseStack.pushPose();
         poseStack.translate(0.5f, 0, 0.5f);
-        poseStack.rotate(Axis.YN.rotationDegrees(22.5f));
+        poseStack.mulPose(Axis.YN.rotationDegrees(22.5f));
         submitNodeCollector.submitCustomGeometry(poseStack, PILLAR_RENDER_TYPE,
                 (pose, consumer) ->
                         CylinderRenderer.renderCylinder(
@@ -50,7 +50,7 @@ public final class WindGenPillarRenderer implements BlockEntityRenderer<WindGenP
 
     @Override
     public void extractRenderState(WindGenPillarBlockEntity blockEntity, WindGenPillarRenderState state, float partialTick,
-                                   Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+                                   Vec3 cameraPosition, BlockEntityRenderState.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, state, partialTick, cameraPosition, breakProgress);
         state.extractUpperLight(blockEntity);
     }
@@ -61,7 +61,7 @@ public final class WindGenPillarRenderer implements BlockEntityRenderer<WindGenP
     }
 
     @Override
-    public boolean shouldRenderOffScreen() {
+    public boolean shouldRenderOffScreen(WindGenPillarBlockEntity blockEntity) {
         return true;
     }
 

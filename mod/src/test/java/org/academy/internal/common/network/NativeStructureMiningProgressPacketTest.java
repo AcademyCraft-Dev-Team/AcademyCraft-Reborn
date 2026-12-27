@@ -2,7 +2,7 @@ package org.academy.internal.common.network;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
@@ -71,8 +71,8 @@ class NativeStructureMiningProgressPacketTest {
     }
 
     private static NativeStructureMiningProgressPacket packet(int stage, NativeStructureMiningProgressPacket.Status status) {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 3);
+        var reference = new StructureRef(new UUID(1, 2), ResourceLocation.withDefaultNamespace("overworld"),
+                ResourceLocation.fromNamespaceAndPath("academy", "native_level"), 3);
         return new NativeStructureMiningProgressPacket(19, 82, 13, reference, new UUID(3, 4),
                 new BlockPos(-12, 89, 7), 82, stage, status);
     }

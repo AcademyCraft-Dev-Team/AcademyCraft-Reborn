@@ -62,7 +62,7 @@ final class SubLevelDebugCommands {
             context.getSource().sendFailure(Component.literal("[AC SubLevel] capture requires a player"));
             return 0;
         }
-        var result = SubLevelServer.captureProbe(context.getSource().getServer(), player.level(),
+        var result = SubLevelServer.captureProbe(context.getSource().getServer(), player.serverLevel(),
                 player.blockPosition().above(5));
         context.getSource().sendSuccess(() -> Component.literal("[AC SubLevel] " + result), true);
         return result.startsWith("captured ") ? 1 : 0;

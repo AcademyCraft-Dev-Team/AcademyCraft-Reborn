@@ -1,11 +1,13 @@
 package org.academy.internal.server.team;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 
 import java.util.*;
@@ -39,6 +41,11 @@ public final class AcademyTeamData extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     private final Map<String, Team> teams;
 
     public AcademyTeamData() {
@@ -50,7 +57,7 @@ public final class AcademyTeamData extends SavedData {
     }
 
     public static AcademyTeamData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public Optional<String> teamFor(UUID playerId) {

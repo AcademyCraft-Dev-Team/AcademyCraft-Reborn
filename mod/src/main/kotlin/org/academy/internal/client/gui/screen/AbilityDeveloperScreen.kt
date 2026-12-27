@@ -1,14 +1,14 @@
 package org.academy.internal.client.gui.screen
 
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.platform.InputConstants
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.client.Minecraft
-import net.minecraft.client.input.KeyEvent
+import org.academy.api.client.input.KeyEvent
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import net.neoforged.neoforge.common.NeoForge
 import org.academy.api.client.ability.AbilityDescriptionResolver
@@ -55,7 +55,7 @@ internal fun parsePropsConfirmation(input: String): PropsConfirmationAnswer = wh
 class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScreen(Component.empty()) {
     private val blockEntity: AbilityDeveloperBlockEntity? = when (developmentSource) {
         is DevelopmentSource.TabletDevelopmentSource -> {
-            val player = minecraft.player ?: throw RuntimeException("Player is null")
+            val player = Minecraft.getInstance().player ?: throw RuntimeException("Player is null")
             if (!player.getItemInHand(developmentSource.hand).`is`(Items.ABILITY_CONTROL_TABLET.get())) {
                 throw RuntimeException("Ability control tablet is no longer held")
             }
@@ -63,7 +63,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
 
         is DevelopmentSource.BlockDevelopmentSource -> {
-            val level = minecraft.level ?: throw RuntimeException("Level is null")
+            val level = Minecraft.getInstance().level ?: throw RuntimeException("Level is null")
             val entity = level.getBlockEntity(developmentSource.blockPos)
             if (entity is AbilityDeveloperBlockEntity) {
                 entity.setOpen(true)
@@ -78,7 +78,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     private var isConsoleMode: Boolean = false
     private lateinit var consoleOutputs: LinearLayoutWidget
     private lateinit var consoleScrollPanel: ScrollPanelWidget
-    private var pendingPropsRecommendation: Identifier? = null
+    private var pendingPropsRecommendation: ResourceLocation? = null
     private var activeCover: FrameLayoutWidget? = null
     private val skillLineBindings = mutableListOf<SkillLineBinding>()
     private var coursePage = CoursePage.ABILITY
@@ -91,7 +91,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     private fun currentEnergy(): Int {
         val developer = blockEntity
         if (developer != null) return developer.energyStored
-        val player = minecraft.player ?: return 0
+        val player = Minecraft.getInstance().player ?: return 0
         return AbilityControlTabletItem.storedEnergy(
             player.getItemInHand((developmentSource as DevelopmentSource.TabletDevelopmentSource).hand)
         )
@@ -223,7 +223,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             }
             if (!isLevel0 && icon.path.endsWith("/icon.png")) {
                 val overlay = icon.withPath(icon.path.removeSuffix("icon.png") + "icon_overlay.png")
-                if (minecraft.resourceManager.getResource(overlay).isPresent) {
+                if (Minecraft.getInstance().resourceManager.getResource(overlay).isPresent) {
                     image(overlay, "icon_overlay") {
                         gravity(Gravity.CENTER)
                         size(32f, 32f)
@@ -469,7 +469,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
 
     private fun addOutput(outputs: LinearLayoutWidget, text: String, onEnd: () -> Unit = {}) {
         val label = outputs.add(
-            "label_${text.hashCode()}_${RandomStringUtils.insecure().nextAlphabetic(4)}",
+            "label_${text.hashCode()}_${RandomStringUtils.randomAlphabetic(4)}",
             TextWidget(text)
         ) {
             gravity(Gravity.BOTTOM_LEFT)
@@ -654,8 +654,8 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         poll()
     }
 
-    private fun localizedAbilityCategoryName(category: Identifier): String {
-        val key = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.getValue(category)?.descriptionId
+    private fun localizedAbilityCategoryName(category: ResourceLocation): String {
+        val key = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.get(category)?.descriptionId
             ?: "ability_category.${category.namespace}.${category.path}"
         return Language.getInstance().getOrDefault(key).takeUnless { it == key }
             ?: category.path
@@ -944,8 +944,8 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         val mc = Minecraft.getInstance()
         val mh = mc.mouseHandler
         val w = mc.window
-        val mouseX = mh.getScaledXPos(w)
-        val mouseY = mh.getScaledYPos(w)
+        val mouseX = mh.xpos() * w.guiScaledWidth / w.screenWidth
+        val mouseY = mh.ypos() * w.guiScaledHeight / w.screenHeight
         val skillTreeMouseX = (mouseX / w.width).toFloat().coerceIn(0f, 1f)
         val skillTreeMouseY = (mouseY / w.height).toFloat().coerceIn(0f, 1f)
         widget.translationX = -((skillTreeMouseX - 0.5f) * maxDuSkills)
@@ -1037,10 +1037,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
 
                     val texManager = Minecraft.getInstance().textureManager
                     if (!::outlineTexView.isInitialized || outlineTexView.isClosed) {
-                        outlineTexView = texManager.getTexture(skill_outline).getTextureView()
+                        outlineTexView = Graphics.textureView(texManager.getTexture(skill_outline))
                     }
                     if (!::maskTexView.isInitialized || maskTexView.isClosed) {
-                        maskTexView = texManager.getTexture(skill_radial_mask).getTextureView()
+                        maskTexView = Graphics.textureView(texManager.getTexture(skill_radial_mask))
                     }
 
                     if (!hasPaddedArea()) return
@@ -1343,14 +1343,14 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         return button
     }
 
-    private fun renderSkillIcon(context: Canvas, finalAlpha: Float, progress: Float, iconTexture: Identifier) {
+    private fun renderSkillIcon(context: Canvas, finalAlpha: Float, progress: Float, iconTexture: ResourceLocation) {
         val texManager = Minecraft.getInstance().textureManager
         val outlineTex = if (progress >= 1.0f) skill_view_outline_glow else skill_view_outline
-        val backView = texManager.getTexture(skill_back).getTextureView()
-        val outlineView = texManager.getTexture(outlineTex).getTextureView()
-        val maskView = texManager.getTexture(skill_radial_mask).getTextureView()
-        val iconView = texManager.getTexture(iconTexture).getTextureView()
-        val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+        val backView = Graphics.textureView(texManager.getTexture(skill_back))
+        val outlineView = Graphics.textureView(texManager.getTexture(outlineTex))
+        val maskView = Graphics.textureView(texManager.getTexture(skill_radial_mask))
+        val iconView = Graphics.textureView(texManager.getTexture(iconTexture))
+        val sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
 
         context.pose().pushPose()
         context.submit(

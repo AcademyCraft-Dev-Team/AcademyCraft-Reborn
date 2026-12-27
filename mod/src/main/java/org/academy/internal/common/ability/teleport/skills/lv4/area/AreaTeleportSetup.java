@@ -31,10 +31,10 @@ public final class AreaTeleportSetup {
             if (packet.action == MarkPacket.ACTION_SWAP) {
                 if (milestone >= 3 && policy.allowAreaTeleportSwap()) {
                     var enabled = AreaTeleportState.toggleSwap(player.getUUID());
-                    player.sendOverlayMessage(Component.translatable(
+                    player.displayClientMessage(Component.translatable(
                             enabled
                                     ? "message.academy.area_teleport.swap_enabled"
-                                    : "message.academy.area_teleport.swap_disabled"));
+                                    : "message.academy.area_teleport.swap_disabled"), true);
                     AreaTeleportSelect.Server.sync(player);
                 }
                 return;
@@ -47,7 +47,7 @@ public final class AreaTeleportSetup {
             }
             var pos = AreaTeleportSelect.Server.pickBlock(player);
             if (pos == null) return;
-            AreaTeleportState.setDestination(player.getUUID(), player.level().dimension(), pos);
+            AreaTeleportState.setDestination(player.getUUID(), player.serverLevel().dimension(), pos);
             SkillSounds.AREA_TELEPORT_SELECT_ANCHOR.play(player);
             AreaTeleportSelect.Server.sync(player);
         }

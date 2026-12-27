@@ -32,7 +32,7 @@ public final class SubLevelDirectControl {
 
     public static StructureDirectControl.Probe probe(ServerLevel host, StructureRef reference) {
         var handle = SubLevelQueries.resolve(host.getServer(), reference).orElse(null);
-        if (handle == null || !host.dimension().identifier().equals(reference.dimension())
+        if (handle == null || !host.dimension().location().equals(reference.dimension())
                 || SubLevelQueries.motion(host, reference).isEmpty()) {
             return StructureDirectControl.Probe.unavailable("sublevel_unavailable");
         }

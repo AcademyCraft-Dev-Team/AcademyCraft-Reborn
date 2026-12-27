@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.entity.VitalSuppressionLease;
 import org.academy.api.server.entity.VitalSuppressionService.Provider;
@@ -16,18 +16,18 @@ public final class VitalSuppressionServiceBinding implements Provider {
     }
 
     @Override
-    public VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
+    public VitalSuppressionLease acquire(LivingEntity subject, ResourceLocation source, int durationTicks) {
         return VitalSuppressionRuntime.acquire(subject, source, durationTicks);
     }
 
     @Override
-    public VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+    public VitalSuppressionLease acquireCommitted(LivingEntity subject, ResourceLocation source,
                                                          int durationTicks, float committedHealth) {
         return VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
     }
 
     @Override
-    public VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+    public VitalSuppressionLease acquireExpected(LivingEntity subject, ResourceLocation source,
                                                         int durationTicks, float remainingHealth) {
         return VitalSuppressionRuntime.acquireExpected(subject, source, durationTicks, remainingHealth);
     }

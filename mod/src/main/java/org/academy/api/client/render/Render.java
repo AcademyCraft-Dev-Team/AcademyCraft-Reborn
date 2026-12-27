@@ -1,38 +1,18 @@
 package org.academy.api.client.render;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.resource.CrossFrameResourcePool;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.UiLightmap;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
-import net.neoforged.neoforge.client.stencil.StencilOperation;
-import net.neoforged.neoforge.client.stencil.StencilPerFaceTest;
-import net.neoforged.neoforge.client.stencil.StencilTest;
 import org.academy.AcademyCraft;
 import org.academy.api.client.gui.environment.UiEnvironment;
+import org.academy.api.client.render.gpu.*;
+import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.GlowEffect;
 import org.academy.api.client.render.post.PostEffect;
 import org.academy.api.client.resources.R;
@@ -44,18 +24,19 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
 
-import java.lang.reflect.Modifier;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Supplier;
 
-import static com.mojang.renderpearl.api.pipeline.RenderPipeline.builder;
-import static net.minecraft.client.renderer.rendertype.RenderType.create;
+import static net.minecraft.client.renderer.RenderType.entitySolid;
+import static net.minecraft.client.renderer.RenderType.entityTranslucent;
 import static org.academy.AcademyCraft.academy;
 import static org.academy.api.client.render.Render.GaussianSamples.MAX_GAUSSIAN_SAMPLES;
 import static org.academy.api.client.render.Render.GaussianSamples.getGaussianSamples;
+import static org.academy.api.client.render.gpu.RenderPipeline.builder;
+import static org.academy.api.client.render.gpu.RenderSetup.create;
 
 public final class Render {
     private static final Logger LOGGER = AcademyCraft.getLogger();
@@ -93,7 +74,7 @@ public final class Render {
 
     public static RenderTarget getOutputTarget(RenderType type) {
         var target = OUTPUT_TARGETS.get(type);
-        return target != null ? target.get() : Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        return target != null ? target.get() : Minecraft.getInstance().getMainRenderTarget();
     }
 
     public static void runBlitPass(
@@ -102,7 +83,7 @@ public final class Render {
             RenderPipeline pipeline, GpuBuffer fullscreenQuadVertexBuffer,
             List<TextureBinding> textures, List<UniformBinding> uniforms
     ) {
-        var commandEncoder = RenderSystem.getDevice().createCommandEncoder();
+        var commandEncoder = Graphics.getDevice().createCommandEncoder();
 
         try (
                 var renderPass = depth == null
@@ -121,7 +102,7 @@ public final class Render {
                                 clearDepth ? OptionalDouble.of(1) : OptionalDouble.empty()
                         )
         ) {
-            renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            renderPass.setPipeline(Graphics.getCompiledPipeline(pipeline));
 
             for (var texture : textures) {
                 renderPass.setUniform(texture.name(), texture.view(), texture.sampler());
@@ -131,19 +112,22 @@ public final class Render {
             }
 
             renderPass.setVertexBuffer(0, fullscreenQuadVertexBuffer.slice());
-            var sequentialBuffer = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+            var sequentialBuffer = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
             renderPass.setIndexBuffer(sequentialBuffer.getBuffer(6), sequentialBuffer.type());
             renderPass.drawIndexed(6, 1, 0, 0, 0);
         }
     }
 
     public static void close() {
+        DirectionalFieldRenderer.close();
+        Buffers.getResourcePool().close();
         Buffers.close();
         TextureViews.close();
+        Graphics.close();
     }
 
     public static final class SamplerCaches {
-        public static final GpuSampler LINEAR_CLAMP_TO_EDGE = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        public static final GpuSampler LINEAR_CLAMP_TO_EDGE = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
     }
 
     public record GaussianSamples(int sampleCount, Vector4f[] samples) {
@@ -196,7 +180,7 @@ public final class Render {
                 var builder = Std140Builder.onStack(memoryStack, UBO_SIZE);
                 new Render.BlurUniforms(outSize, new Vector2f(dirX, dirY), samples.sampleCount(), samples.samples()).write(builder);
                 var byteBuffer = builder.get();
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(getBlurUniformsBuffer().slice(), byteBuffer);
+                Graphics.getDevice().createCommandEncoder().writeToBuffer(getBlurUniformsBuffer().slice(), byteBuffer);
             }
         }
 
@@ -236,7 +220,7 @@ public final class Render {
             createSDC();
             projectionUB = createProjection();
 
-            var device = RenderSystem.getDevice();
+            var device = Graphics.getDevice();
             var uboUsage = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
             blurUniformsBuffer = device.createBuffer(() -> "Blur UBO", uboUsage, Render.BlurUniforms.UBO_SIZE);
         }
@@ -291,12 +275,12 @@ public final class Render {
             var height = environment.getGuiScaledHeight();
 
             try (
-                    var byteBufferBuilder = ByteBufferBuilder.exactlySized(
+                    var byteBufferBuilder = new ByteBufferBuilder(
                             DefaultVertexFormat.POSITION_TEX.getVertexSize() * 4
                     )
             ) {
                 var bufferBuilder = new BufferBuilder(
-                        byteBufferBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX
+                        byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX
                 );
                 bufferBuilder.addVertex(0, 0, 0.0F).setUv(0.0F, 0.0F);
                 bufferBuilder.addVertex(width, 0, 0.0F).setUv(1.0F, 0.0F);
@@ -304,19 +288,19 @@ public final class Render {
                 bufferBuilder.addVertex(0, height, 0.0F).setUv(0.0F, 1.0F);
 
                 try (var meshData = bufferBuilder.buildOrThrow()) {
-                    fullScreenQuadUvVBSDC = RenderSystem.getDevice().createBuffer(
+                    fullScreenQuadUvVBSDC = Graphics.getDevice().createBuffer(
                             () -> "Fullscreen Quad SDC", GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer()
                     );
                 }
             }
 
             try (
-                    var byteBufferBuilder = ByteBufferBuilder.exactlySized(
+                    var byteBufferBuilder = new ByteBufferBuilder(
                             DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize() * 4
                     )
             ) {
                 var bufferBuilder = new BufferBuilder(
-                        byteBufferBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
+                        byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
                 );
                 var white = -1;
                 bufferBuilder.addVertex(0, height, 0.0F).setUv(0.0F, 1.0F).setColor(white);
@@ -325,7 +309,7 @@ public final class Render {
                 bufferBuilder.addVertex(width, height, 0.0F).setUv(1.0F, 1.0F).setColor(white);
 
                 try (var meshData = bufferBuilder.buildOrThrow()) {
-                    fullScreenQuadUvColorVBSDC = RenderSystem.getDevice().createBuffer(
+                    fullScreenQuadUvColorVBSDC = Graphics.getDevice().createBuffer(
                             () -> "Fullscreen Quad Color SDC", GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer()
                     );
                 }
@@ -334,12 +318,12 @@ public final class Render {
 
         private GpuBuffer createNDC() {
             try (
-                    var byteBufferBuilder = ByteBufferBuilder.exactlySized(
+                    var byteBufferBuilder = new ByteBufferBuilder(
                             DefaultVertexFormat.POSITION.getVertexSize() * 4
                     )
             ) {
                 var bufferBuilder = new BufferBuilder(
-                        byteBufferBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION
+                        byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION
                 );
                 bufferBuilder.addVertex(-1.0F, -1.0F, 0.0F);
                 bufferBuilder.addVertex(1.0F, -1.0F, 0.0F);
@@ -347,7 +331,7 @@ public final class Render {
                 bufferBuilder.addVertex(-1.0F, 1.0F, 0.0F);
 
                 try (var meshData = bufferBuilder.buildOrThrow()) {
-                    return RenderSystem.getDevice().createBuffer(
+                    return Graphics.getDevice().createBuffer(
                             () -> "Fullscreen Quad NDC", GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer()
                     );
                 }
@@ -356,12 +340,12 @@ public final class Render {
 
         private GpuBuffer createUvNDC() {
             try (
-                    var byteBufferBuilder = ByteBufferBuilder.exactlySized(
+                    var byteBufferBuilder = new ByteBufferBuilder(
                             DefaultVertexFormat.POSITION_TEX.getVertexSize() * 4
                     )
             ) {
                 var bufferBuilder = new BufferBuilder(
-                        byteBufferBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX
+                        byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX
                 );
                 bufferBuilder.addVertex(-1.0F, -1.0F, 0.0F).setUv(0.0F, 0.0F);
                 bufferBuilder.addVertex(1.0F, -1.0F, 0.0F).setUv(1.0F, 0.0F);
@@ -369,7 +353,7 @@ public final class Render {
                 bufferBuilder.addVertex(-1.0F, 1.0F, 0.0F).setUv(0.0F, 1.0F);
 
                 try (var meshData = bufferBuilder.buildOrThrow()) {
-                    return RenderSystem.getDevice().createBuffer(
+                    return Graphics.getDevice().createBuffer(
                             () -> "Fullscreen Quad NDC", GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer()
                     );
                 }
@@ -378,12 +362,12 @@ public final class Render {
 
         private GpuBuffer createUvColorNDC() {
             try (
-                    var byteBufferBuilder = ByteBufferBuilder.exactlySized(
+                    var byteBufferBuilder = new ByteBufferBuilder(
                             DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize() * 4
                     )
             ) {
                 var bufferBuilder = new BufferBuilder(
-                        byteBufferBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
+                        byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR
                 );
                 var white = -1;
                 bufferBuilder.addVertex(-1.0F, -1.0F, 0.0F).setUv(0.0F, 0.0F).setColor(white);
@@ -392,7 +376,7 @@ public final class Render {
                 bufferBuilder.addVertex(-1.0F, 1.0F, 0.0F).setUv(0.0F, 1.0F).setColor(white);
 
                 try (var meshData = bufferBuilder.buildOrThrow()) {
-                    return RenderSystem.getDevice().createBuffer(
+                    return Graphics.getDevice().createBuffer(
                             () -> "Fullscreen Quad NDC", GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer()
                     );
                 }
@@ -400,7 +384,7 @@ public final class Render {
         }
 
         private GpuBuffer createProjection() {
-            var device = RenderSystem.getDevice();
+            var device = Graphics.getDevice();
             var uboUsage = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
             return device.createBuffer(
                     () -> "Projection UBO", uboUsage, PROJECTION_UBO_SIZE
@@ -413,7 +397,7 @@ public final class Render {
                 var builder = Std140Builder.onStack(memoryStack, PROJECTION_UBO_SIZE);
                 builder.putMat4f(projection);
                 var byteBuffer = builder.get();
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(projectionUB.slice(), byteBuffer);
+                Graphics.getDevice().createCommandEncoder().writeToBuffer(projectionUB.slice(), byteBuffer);
             }
             lastProjection = new Matrix4f(projection);
             return projectionUB;
@@ -481,8 +465,20 @@ public final class Render {
         }
     }
 
-    @EventBusSubscriber(Dist.CLIENT)
-    public static final class RenderPipelines extends net.minecraft.client.renderer.RenderPipelines {
+    public static final class RenderPipelines {
+        private static final RenderPipeline.Snippet MATRICES_FOG_LIGHT_DIR_SNIPPET = builder()
+                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+                .buildSnippet();
+        private static final RenderPipeline.Snippet LINES_SNIPPET = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
+                .withVertexShader(R.shaders.position_color)
+                .withFragmentShader(R.shaders.position_color)
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_NORMAL)
+                .withPrimitiveTopology(VertexFormat.Mode.DEBUG_LINES)
+                .withCull(false)
+                .buildSnippet();
+
         public static final RenderPipeline.Snippet PROJECTION_SNIPPET = builder()
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .buildSnippet();
@@ -491,13 +487,13 @@ public final class Render {
                 .withLocation(R.shaders.core.imgui)
                 .withVertexShader(R.shaders.core.imgui)
                 .withFragmentShader(R.shaders.core.imgui)
-                .withVertexBinding(0, VertexFormat.builder(0)
+                .withVertexBinding(0, VertexLayout.builder(0)
                         .addAttribute("Position", GpuFormat.RG32_FLOAT)
                         .addAttribute("UV", GpuFormat.RG32_FLOAT)
                         .addAttribute("Color", GpuFormat.RGBA8_UNORM)
                         .build()
                 )
-                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                 .withColorTargetState(
                         new ColorTargetState(
                                 new BlendFunction(
@@ -534,11 +530,11 @@ public final class Render {
                 )
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withVertexBinding(0, VertexFormat.builder(0)
+                .withVertexBinding(0, VertexLayout.builder(0)
                         .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                         .build()
                 )
-                .withVertexBinding(1, VertexFormat.builder(1)
+                .withVertexBinding(1, VertexLayout.builder(1)
                         .addAttribute("InstPos", GpuFormat.RGB32_FLOAT)
                         .addAttribute("InstSize", GpuFormat.RG32_FLOAT)
                         .addAttribute("InstUVStart", GpuFormat.RG32_FLOAT)
@@ -547,7 +543,7 @@ public final class Render {
                         .addAttribute("InstFade", GpuFormat.RG32_FLOAT)
                         .build()
                 )
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .build();
 
         public static final RenderPipeline BITMAP_TEXT = builder()
@@ -559,11 +555,11 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withVertexBinding(0, VertexFormat.builder(0)
+                .withVertexBinding(0, VertexLayout.builder(0)
                         .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                         .build()
                 )
-                .withVertexBinding(1, VertexFormat.builder(1)
+                .withVertexBinding(1, VertexLayout.builder(1)
                         .addAttribute("InstPos", GpuFormat.RGB32_FLOAT)
                         .addAttribute("InstSize", GpuFormat.RG32_FLOAT)
                         .addAttribute("InstUVStart", GpuFormat.RG32_FLOAT)
@@ -572,14 +568,14 @@ public final class Render {
                         .addAttribute("InstFade", GpuFormat.RG32_FLOAT)
                         .build()
                 )
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .build();
 
         public static final RenderPipeline.Snippet BLIT_SCREEN_SNIPPET = builder()
                 .withVertexShader(R.shaders.core.screen_blit)
                 .withFragmentShader(R.shaders.core.screen_blit)
                 .withCull(false)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION)
                 .buildSnippet();
 
@@ -703,7 +699,7 @@ public final class Render {
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE))
                 .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
-                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .build();
 
@@ -722,7 +718,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
@@ -735,7 +731,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_COLOR))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
@@ -748,7 +744,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
@@ -761,7 +757,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
@@ -774,7 +770,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
@@ -792,7 +788,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
@@ -805,7 +801,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withDepthStencilState(
                         new DepthStencilState(
@@ -836,7 +832,7 @@ public final class Render {
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .build();
 
@@ -853,7 +849,7 @@ public final class Render {
                 )
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
                 .build();
 
@@ -870,7 +866,7 @@ public final class Render {
                 )
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
                 .build();
 
@@ -887,7 +883,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
                 .build();
 
@@ -898,7 +894,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .build();
@@ -913,7 +909,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(true)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                 .build();
@@ -925,7 +921,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                 .build();
@@ -937,9 +933,9 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
                 .build();
 
         public static final RenderPipeline IMAG_PHASE_PARTICLE_POST = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
@@ -949,7 +945,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withDepthStencilState(Optional.empty())
                 .build();
@@ -964,7 +960,7 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .build();
@@ -979,9 +975,9 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
                 .build();
 
         public static final RenderPipeline LEVEL_POS_COLOR_QUADS = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
@@ -990,17 +986,17 @@ public final class Render {
                 .withFragmentShader(R.shaders.position_color)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .build();
 
         public static final RenderPipeline LEVEL_POS_COLOR_QUADS_NO_DEPTH_WRITE =
-                selectionPipeline("level_pos_color_quads_no_depth_write", CompareOp.GREATER_THAN_OR_EQUAL);
+                selectionPipeline("level_pos_color_quads_no_depth_write", CompareOp.LESS_THAN_OR_EQUAL);
         public static final RenderPipeline TARGET_SELECTION =
-                selectionPipeline("target_selection", CompareOp.GREATER_THAN_OR_EQUAL);
+                selectionPipeline("target_selection", CompareOp.LESS_THAN_OR_EQUAL);
         public static final RenderPipeline TARGET_SELECTION_OCCLUDED =
-                selectionPipeline("target_selection_occluded", CompareOp.LESS_THAN);
+                selectionPipeline("target_selection_occluded", CompareOp.GREATER_THAN);
 
         private static RenderPipeline selectionPipeline(String name, CompareOp comparison) {
             return builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
@@ -1009,7 +1005,7 @@ public final class Render {
                     .withFragmentShader(R.shaders.position_color)
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                     .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                     .withDepthStencilState(new DepthStencilState(comparison, false))
                     .build();
@@ -1021,9 +1017,9 @@ public final class Render {
                 .withFragmentShader(R.shaders.position_color)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
                 .build();
 
         public static final RenderPipeline LEVEL_POS_COLOR_TRANGLES = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
@@ -1032,7 +1028,7 @@ public final class Render {
                 .withFragmentShader(R.shaders.position_color)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .build();
@@ -1047,12 +1043,12 @@ public final class Render {
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                 .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withVertexBinding(0, VertexFormat.builder(0)
-                        .addAttribute("Position", DefaultVertexFormat.POSITION_FORMAT)
-                        .addAttribute("UV0", DefaultVertexFormat.UV0_FORMAT)
-                        .addAttribute("Normal", DefaultVertexFormat.NORMAL_FORMAT)
-                        .build())
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
+                .withVertexBinding(0, VertexFormat.builder()
+                        .add("Position", VertexFormatElement.POSITION)
+                        .add("UV0", VertexFormatElement.UV0)
+                        .add("Normal", VertexFormatElement.NORMAL)
+                        .padding(1).build())
                 .build();
 
         public static final RenderPipeline SPATIAL_DISTORTION = builder()
@@ -1068,32 +1064,16 @@ public final class Render {
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
                 .build();
 
         private RenderPipelines() {
         }
 
-        @SubscribeEvent
-        public static void onRegisterRenderPipelinesEvent(RegisterRenderPipelinesEvent event) {
-            for (var field : RenderPipelines.class.getDeclaredFields()) {
-                var modifiers = field.getModifiers();
-                if (!Modifier.isPublic(modifiers) || !Modifier.isStatic(modifiers) || !Modifier.isFinal(modifiers)) {
-                    continue;
-                }
-                if (field.getType() != RenderPipeline.class) continue;
-                try {
-                    var pipeline = (RenderPipeline) field.get(null);
-                    event.registerPipeline(pipeline);
-                } catch (IllegalAccessException e) {
-                    LOGGER.warn(e.getMessage());
-                }
-            }
-        }
     }
 
-    public abstract static class RenderTypes extends net.minecraft.client.renderer.rendertype.RenderTypes {
+    public abstract static class RenderTypes {
         public static final RenderType MINE_DETECT_LINES = create(
                 "mine_detect_lines",
                 RenderSetup.builder(RenderPipelines.MINE_DETECT_LINES)
@@ -1105,7 +1085,7 @@ public final class Render {
                 RenderSetup.builder(RenderPipelines.TELEPORT_CURSOR)
                         .withTexture(
                                 "Sampler0", R.textures.teleport_cursor,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1116,7 +1096,7 @@ public final class Render {
                 RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR)
                         .withTexture(
                                 "Sampler0", R.textures.ability.accelerator.skill.storm_wing.effect.tornado_ring,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1127,7 +1107,7 @@ public final class Render {
                 RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.black_wing,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1146,7 +1126,7 @@ public final class Render {
                 RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.white_wing,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1157,11 +1137,11 @@ public final class Render {
                 RenderSetup.builder(Render.RenderPipelines.PLATINUM_COSMIC_WING_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.white_wing,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .withTexture(
                                 "Sampler1", R.textures.platinum_wing_starfield,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1172,11 +1152,11 @@ public final class Render {
                 RenderSetup.builder(Render.RenderPipelines.PLATINUM_COSMIC_WING_NO_DEPTH_WRITE)
                         .withTexture(
                                 "Sampler0", R.textures.white_wing,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .withTexture(
                                 "Sampler1", R.textures.platinum_wing_starfield,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1188,7 +1168,7 @@ public final class Render {
                 RenderSetup.builder(RenderPipelines.IMAG_PHASE_PARTICLE_POST)
                         .withTexture(
                                 "Sampler0", TextureAtlas.LOCATION_PARTICLES,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                         )
                         .createRenderSetup()
         );
@@ -1198,7 +1178,7 @@ public final class Render {
                 RenderSetup.builder(RenderPipelines.LEVEL_POS_TEX_COLOR)
                         .withTexture(
                                 "Sampler0", R.textures.ability.electromaster.skill.arc_generate.effect.line_segment,
-                                () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                                () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                         )
                         .sortOnUpload()
                         .createRenderSetup()
@@ -1276,45 +1256,11 @@ public final class Render {
         public static final RenderType CLEANING_ROBOT = entitySolid(R.textures.model.cleaning_robot);
 
         static {
-            var id = academy("render/distortion_ring");
-            Minecraft.getInstance().getTextureManager().register(
-                    id,
-                    new AbstractTexture() {
-                        {
-                            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-                        }
-
-                        @Override
-                        public GpuTexture getTexture() {
-                            var tex = PostEffect.MAIN_SCENE.getColorTexture();
-                            return tex
-                                    == null
-                                    ?
-                                    Minecraft.getInstance().getTextureManager().getTexture(
-                                            MissingTextureAtlasSprite.getLocation()
-                                    ).getTexture()
-                                    :
-                                    tex;
-                        }
-
-                        @Override
-                        public GpuTextureView getTextureView() {
-                            var tex = PostEffect.MAIN_SCENE.getColorTextureView();
-                            return tex
-                                    == null
-                                    ?
-                                    Minecraft.getInstance().getTextureManager().getTexture(
-                                            MissingTextureAtlasSprite.getLocation()
-                                    ).getTextureView()
-                                    :
-                                    tex;
-                        }
-                    }
-            );
             DISTORTION_RING = create(
                     "distortion_ring",
                     RenderSetup.builder(RenderPipelines.DISTORTION_RING)
-                            .withTexture("Sampler0", id)
+                            .withTexture("Sampler0", () -> Graphics.colorView(PostEffect.MAIN_SCENE),
+                                    () -> Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
                             .createRenderSetup()
             );
         }

@@ -18,7 +18,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.api.server.ability.SkillTuning;
@@ -30,14 +30,14 @@ public final class AcademyMagneticTransfer {
     private AcademyMagneticTransfer() {}
 
     public static Plan plan(ServerPlayer player, BlockPos pos, int hotbarSlot, boolean collect) {
-        return plan(player.level(), player, pos, hotbarSlot, collect);
+        return plan(player.serverLevel(), player, pos, hotbarSlot, collect);
     }
 
     public static Plan plan(ServerLevel level, ServerPlayer player, BlockPos pos, int hotbarSlot, boolean collect) {
         var inventory = player.getInventory();
         if (hotbarSlot < 1 || hotbarSlot > 9) throw new IllegalArgumentException("Hotbar slot must be between 1 and 9");
         int slot = hotbarSlot - 1;
-        if (level.getServer() != player.level().getServer() || !level.getServer().isSameThread()
+        if (level.getServer() != player.serverLevel().getServer() || !level.getServer().isSameThread()
                 || !player.mayBuild() || !level.mayInteract(player, pos)
                 || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                 || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())) {
@@ -85,7 +85,7 @@ public final class AcademyMagneticTransfer {
             var item = new ItemStack(block.asItem());
             if (space(stored, item) < 1) throw new IllegalArgumentException("Hotbar slot cannot hold the collected block");
             return new Plan(MagneticTargets.isMagnetic(state), () -> {
-                if (NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, state, player)).isCanceled()
+                if (NeoForge.EVENT_BUS.post(new BreakEvent(level, pos, state, player)).isCanceled()
                         || level.getBlockState(pos) != state || inventory.getItem(slot) != stored
                         || !level.destroyBlock(pos, false, player)) return false;
                 insert(player, slot, stored, item);

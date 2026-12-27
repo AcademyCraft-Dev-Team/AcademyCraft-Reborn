@@ -1,15 +1,16 @@
 package org.academy.internal.common.world.entity.projectile;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -60,14 +61,16 @@ public class ThrownCoin extends AbstractArrow implements ItemSupplier {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
-        super.addAdditionalSaveData(output);
+    public void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
+        super.addAdditionalSaveData(tag);
         output.putBoolean(HEADS_TAG, heads);
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
-        super.readAdditionalSaveData(input);
+    public void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
+        super.readAdditionalSaveData(tag);
         heads = input.getBooleanOr(HEADS_TAG, false);
     }
 
@@ -83,7 +86,7 @@ public class ThrownCoin extends AbstractArrow implements ItemSupplier {
     @Override
     protected void onHitBlock(BlockHitResult blockHitResult) {
         if (level() instanceof ServerLevel serverLevel) {
-            var droppedCoin = spawnAtLocation(serverLevel, getPickupItem(), 0.1F);
+            var droppedCoin = spawnAtLocation(getPickupItem(), 0.1F);
             var owner = getOwner();
             if (droppedCoin != null) {
                 droppedCoin.getPersistentData().putBoolean(CoinItem.HEADS_TAG, heads);

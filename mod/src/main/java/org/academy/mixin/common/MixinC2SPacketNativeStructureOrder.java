@@ -26,7 +26,7 @@ public abstract class MixinC2SPacketNativeStructureOrder {
                 || id == PacketTypes.ZERO_DIMENSION_TRANSFER_REQUEST.get().getPacketId()
                 || type != null && OrderedPlayerInput.class.isAssignableFrom(type.packetClass())) {
 
-            PacketUtils.ensureRunningOnSameThread((C2SPacket) (Object) this, listener, listener.player.level());
+            PacketUtils.ensureRunningOnSameThread((C2SPacket) (Object) this, listener, listener.player.serverLevel());
         }
     }
 }

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.phys.Vec3;
@@ -31,7 +31,7 @@ public final class Teleport extends AbilityCategory {
     }
 
     @Override
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return R.textures.ability.teleport.icon;
     }
 
@@ -94,7 +94,7 @@ public final class Teleport extends AbilityCategory {
                 var player = minecraft.player;
                 if (player == null) return;
 
-                var camera = minecraft.gameRenderer.mainCamera().position();
+                var camera = minecraft.gameRenderer.getMainCamera().getPosition();
                 var playerPosition = player.getPosition(event.getPartialTick());
                 var toPlayerX = playerPosition.x - feetPosition.x;
                 var toPlayerZ = playerPosition.z - feetPosition.z;
@@ -107,13 +107,14 @@ public final class Teleport extends AbilityCategory {
 
                 event.submitPoseGeometry(Render.RenderTypes.TELEPORT_CURSOR, (pose, consumer) -> {
                     var poseStack = new PoseStack();
-                    poseStack.last().set(pose);
+                    poseStack.last().pose().set(pose.pose());
+            poseStack.last().normal().set(pose.normal());
                     poseStack.translate(
                             feetPosition.x - camera.x,
                             feetPosition.y - camera.y,
                             feetPosition.z - camera.z
                     );
-                    poseStack.rotate(new Quaternionf().rotationY(facingRotation));
+                    poseStack.mulPose(new Quaternionf().rotationY(facingRotation));
                     renderModel(poseStack, consumer, animationTime, red, green, blue);
                 });
             }
@@ -161,7 +162,7 @@ public final class Teleport extends AbilityCategory {
                         (element.origin.y - boneOrigin.y) * MODEL_SCALE,
                         (element.origin.z - boneOrigin.z) * MODEL_SCALE
                 );
-                poseStack.rotate(new Quaternionf().rotationZYX(
+                poseStack.mulPose(new Quaternionf().rotationZYX(
                         element.rotation.z * (float) (Math.PI / 180.0),
                         element.rotation.y * (float) (Math.PI / 180.0),
                         element.rotation.x * (float) (Math.PI / 180.0)

@@ -31,15 +31,15 @@ class ProgramImmunityFilterTest {
 
     @Test
     void emptyAndFullyProtectedCollectionsProduceUsableEmptyOutputs() {
-        var empty = ProgramImmunityFilter.execute(inputs(List.of()), _ -> fail("Empty input must not query protection"));
+        var empty = ProgramImmunityFilter.execute(inputs(List.of()), unused -> fail("Empty input must not query protection"));
         assertEquals(List.of(), empty.outputs().get("entities").value());
         assertEquals(List.of(), empty.outputs().get("immune_entities").value());
         assertEquals(false, empty.outputs().get("result").value());
-        var all = ProgramImmunityFilter.execute(inputs(List.of("a", "b")), _ -> true);
+        var all = ProgramImmunityFilter.execute(inputs(List.of("a", "b")), unused -> true);
         assertEquals(List.of(), all.outputs().get("entities").value());
         assertEquals(List.of("a", "b"), all.outputs().get("immune_entities").value());
         assertEquals(true, all.outputs().get("result").value());
-        var none = ProgramImmunityFilter.execute(inputs(List.of("a", "b")), _ -> false);
+        var none = ProgramImmunityFilter.execute(inputs(List.of("a", "b")), unused -> false);
         assertEquals(List.of("a", "b"), none.outputs().get("entities").value());
         assertEquals(false, none.outputs().get("result").value());
     }

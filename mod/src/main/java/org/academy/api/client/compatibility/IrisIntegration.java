@@ -10,7 +10,7 @@ public final class IrisIntegration {
     }
 
     public static void init() {
-        hasIris = FMLLoader.getCurrent().getLoadingModList().getModFileById("iris") != null;
+        hasIris = FMLLoader.getLoadingModList().getModFileById("iris") != null;
     }
 
     public static boolean hasIris() {

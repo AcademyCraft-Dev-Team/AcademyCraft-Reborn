@@ -103,11 +103,11 @@ public class AbilityConfig implements AbilitySettings {
     }
 
     public Map<String, SkillSettings> group(String category) {
-        return skills.computeIfAbsent(category == null ? UNCATEGORIZED : category, _ -> new TreeMap<>());
+        return skills.computeIfAbsent(category == null ? UNCATEGORIZED : category, unused -> new TreeMap<>());
     }
 
     public SkillSettings ensureSkill(String category, String skillPath) {
-        return group(category).computeIfAbsent(skillPath, _ -> new SkillSettings());
+        return group(category).computeIfAbsent(skillPath, unused -> new SkillSettings());
     }
 
     public SkillSettings seed(String skillPath) {

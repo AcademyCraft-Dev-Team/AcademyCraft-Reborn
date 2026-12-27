@@ -24,7 +24,7 @@ public final class VectorContinuousInterceptionLeases {
         var playerLeases = LEASES.get(defender.getUUID());
         if (playerLeases == null) return false;
         var lease = playerLeases.get(leaseKey);
-        var gameTime = defender.level().getGameTime();
+        var gameTime = defender.serverLevel().getGameTime();
         if (lease == null
                 || lease.kind != kind
                 || lease.expiresAt < gameTime
@@ -46,10 +46,10 @@ public final class VectorContinuousInterceptionLeases {
     ) {
         var remaining = Math.max(0.0f, prepaidDamage - firstHitDamage);
         if (!(remaining > 0.0f) || !Float.isFinite(remaining)) return;
-        LEASES.computeIfAbsent(defender.getUUID(), _ -> new HashMap<>())
+        LEASES.computeIfAbsent(defender.getUUID(), unused -> new HashMap<>())
                 .put(leaseKey, new Lease(
                         kind,
-                        defender.level().getGameTime() + LEASE_TICKS,
+                        defender.serverLevel().getGameTime() + LEASE_TICKS,
                         remaining
                 ));
     }

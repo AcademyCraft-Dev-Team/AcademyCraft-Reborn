@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:empty_unit"
+        "recipe": "academy:empty_unit"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

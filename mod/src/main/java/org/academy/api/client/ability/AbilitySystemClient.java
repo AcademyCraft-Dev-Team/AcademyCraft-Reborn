@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -46,7 +46,7 @@ public final class AbilitySystemClient {
     private static final long SKILL_DENIAL_MESSAGE_INTERVAL_MS = 1_500L;
     private static final long TOGGLE_REQUEST_TIMEOUT_MS = 750L;
     public static AbilityCategory category = Registries.ABILITY_CATEGORIES
-            .get(AcademyKeys.LEVEL0).orElseThrow().value();
+            .getOrThrow(AcademyKeys.LEVEL0);
     private static boolean activeHUD = false;
     private static AbilityData cpData = new AbilityData();
     private static float calculationIntensity = 1.0f;
@@ -216,10 +216,10 @@ public final class AbilitySystemClient {
         return false;
     }
 
-    private static Identifier resolveFallbackTexture(Skill skill) {
+    private static ResourceLocation resolveFallbackTexture(Skill skill) {
         var skillKey = skill.getKey();
         var categoryPath = skill.getCategory().getKey().getPath();
-        var inferred = Identifier.fromNamespaceAndPath(
+        var inferred = ResourceLocation.fromNamespaceAndPath(
                 skillKey.getNamespace(),
                 "textures/ability/" + categoryPath + "/skill/" + skillKey.getPath() + "/icon.png"
         );
@@ -312,7 +312,7 @@ public final class AbilitySystemClient {
         SKILL_DATA.putAll(newData);
 
         LEARNED_SKILLS.clear();
-        newData.keySet().forEach(skillId -> Registries.SKILLS.get(Identifier.parse(skillId))
+        newData.keySet().forEach(skillId -> Registries.SKILLS.getHolder(ResourceLocation.parse(skillId))
                 // Hidden skills keep their persisted data but stay out of every learned-skill UI gate.
                 .filter(holder -> !holder.value().isHidden())
                 .ifPresent(holder -> LEARNED_SKILLS.add(holder.value())));
@@ -426,7 +426,7 @@ public final class AbilitySystemClient {
             case OVERLOAD -> Component.translatable("message.academy.skill_use.overload", skillName);
             default -> Component.translatable("message.academy.skill_use.unavailable", skillName);
         };
-        player.sendOverlayMessage(message.withStyle(ChatFormatting.RED));
+        player.displayClientMessage(message.withStyle(ChatFormatting.RED), true);
     }
 
     private static String formatCp(float value) {
@@ -472,7 +472,7 @@ public final class AbilitySystemClient {
         var level = getLevel().getLevelCode();
         if (level >= 5) return false;
         if (getCategory() == Registries.ABILITY_CATEGORIES
-                .get(AcademyKeys.LEVEL0).orElseThrow().value()) return level == 0;
+                .getOrThrow(AcademyKeys.LEVEL0)) return level == 0;
         return getAbilityExp() >= LearningHelper.getAbilityExpRequirement(getCategory(), level);
     }
 
@@ -542,7 +542,7 @@ public final class AbilitySystemClient {
         if (base == Skill.NO_STACK_LIMIT) return Skill.NO_STACK_LIMIT;
         if (!getCategory().supportsCommonSkills()) return base;
         var stackData = SKILL_DATA.get(
-                AcademyKeys.skill("multiple_brain_domain_segmentation").identifier().toString()
+                AcademyKeys.skill("multiple_brain_domain_segmentation").location().toString()
         );
         var bonus = stackData == null
                 ? 0
@@ -615,7 +615,7 @@ public final class AbilitySystemClient {
         }
     }
 
-    public record SkillInfo(Skill skill, List<SkillInfo> dependencies, Identifier texture, float x, float y) {
+    public record SkillInfo(Skill skill, List<SkillInfo> dependencies, ResourceLocation texture, float x, float y) {
     }
 
     public record SkillUseStatus(

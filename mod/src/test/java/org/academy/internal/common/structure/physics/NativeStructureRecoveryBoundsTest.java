@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.physics;
 
 import org.academy.nativebridge.physics.*;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +11,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureRecoveryBoundsTest {
-    private static final Identifier HOST = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation HOST = ResourceLocation.parse("minecraft:overworld");
     private static final UUID ID = new UUID(0, 1);
     private static final UUID OTHER_ID = new UUID(0, 2);
     private static final AABB LIMITS = new AABB(-1000, -64, -1000, 1000, 320, 1000);

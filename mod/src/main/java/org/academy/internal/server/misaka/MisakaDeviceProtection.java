@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
@@ -24,7 +24,7 @@ public final class MisakaDeviceProtection {
     }
 
     @SubscribeEvent
-    public static void onBreak(BreakBlockEvent event) {
+    public static void onBreak(BreakEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer player)) {
             return;
         }

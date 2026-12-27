@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.util.ScopedBinding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public final class CheckedProgramTarget implements PrecisionTarget {
-    private static final ScopedValue<CheckedProgramTarget> ACTIVE = ScopedValue.newInstance();
+    private static final ScopedBinding<CheckedProgramTarget> ACTIVE = ScopedBinding.newInstance();
     private final ServerPlayer player;
     private final ServerLevel home;
     private final ServerLevel level;
@@ -26,7 +27,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
     private CheckedProgramTarget(ServerPlayer player, Vec3 origin, @Nullable Entity entity,
                                  @Nullable ProgramProjection projection, boolean query) {
         this.player = player;
-        home = player.level();
+        home = player.serverLevel();
         level = projection == null ? home : projection.level();
         this.origin = origin;
         this.entity = entity;
@@ -44,18 +45,18 @@ public final class CheckedProgramTarget implements PrecisionTarget {
             if (handle.entity().isPresent()) entity = projection.requireEntity(player);
             point = projection.origin();
         } else if (factor instanceof ProgramFactor.Vector(var vector)) {
-            var address = vector.position(player.level().dimension().identifier());
+            var address = vector.position(player.serverLevel().dimension().location());
             point = new Vec3(vector.x(), vector.y(), vector.z());
-            if (!address.dimension().equals(player.level().dimension().identifier()) || !local(player, point, query)) {
+            if (!address.dimension().equals(player.serverLevel().dimension().location()) || !local(player, point, query)) {
                 projection = ProgramProjection.at(player, address);
                 if (projection == null) return null;
             }
         } else if (factor instanceof ProgramFactor.Entity ref) {
-            entity = player.level().getEntity(ref.id());
+            entity = player.serverLevel().getEntity(ref.id());
             if (entity == null) return null;
             point = entity.position();
             if (!local(player, point, query)) {
-                projection = ProgramProjection.targetAny(player, player.level(), point, entity);
+                projection = ProgramProjection.targetAny(player, player.serverLevel(), point, entity);
                 if (projection == null) return null;
             }
         } else return null;
@@ -88,7 +89,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
     @Override public Vec3 origin() { return origin; }
 
     @Override public boolean valid() {
-        if (player.level() != home || !player.isAlive() || player.hasDisconnected() || player.isSpectator()) return false;
+        if (player.serverLevel() != home || !player.isAlive() || player.hasDisconnected() || player.isSpectator()) return false;
         if (projection != null && !projection.available(player, false)) return false;
         return entity == null ? allowed(origin) : entity.level() == level && entity.isAlive() && !entity.isRemoved()
                 && !entity.isSpectator() && level.getEntity(entity.getUUID()) == entity && allowed(entity.position());
@@ -105,7 +106,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
 
     @Override public <T extends @Nullable Object> T within(Supplier<T> operation) {
         if (!valid()) throw ProgramProjection.unavailable();
-        return ScopedValue.where(ACTIVE, this).call(operation::get);
+        return ScopedBinding.where(ACTIVE, this).call(operation::get);
     }
 
     public static @Nullable PrecisionTarget current(Entity actor) {

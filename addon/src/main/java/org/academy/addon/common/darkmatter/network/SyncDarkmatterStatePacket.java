@@ -1,11 +1,11 @@
 package org.academy.addon.common.darkmatter.network;
 
-import org.academy.addon.registry.AddonPacketTypes;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.packet.Packet;
@@ -13,7 +13,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 @PacketTarget(ThreadType.CLIENT)
 public final class SyncDarkmatterStatePacket extends Packet<ClientPacketListener, SyncDarkmatterStatePacket> {
-    public static final StreamCodec<ByteBuf, SyncDarkmatterStatePacket> CODEC = StreamCodec.composite(
+    public static final StreamCodec<ByteBuf, SyncDarkmatterStatePacket> CODEC = AcademyStreamCodecs.composite(
             ByteBufCodecs.VAR_INT, SyncDarkmatterStatePacket::abilityLevel,
             ByteBufCodecs.VAR_INT, SyncDarkmatterStatePacket::totalPoints,
             ByteBufCodecs.VAR_INT, SyncDarkmatterStatePacket::alphaPoints,

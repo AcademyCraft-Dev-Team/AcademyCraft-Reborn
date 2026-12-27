@@ -1,8 +1,6 @@
 package org.academy.mixin.common;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.clock.ServerClockManager;
 import org.academy.AcademyCraftConfig;
 import org.academy.AcademyCraftServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -12,7 +10,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.BooleanSupplier;
@@ -20,14 +17,6 @@ import java.util.function.BooleanSupplier;
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(value = MinecraftServer.class, priority = 2000)
 public abstract class MixinMinecraftServer implements MinecraftServerContext {
-    @Redirect(method = "forceGameTimeSynchronization", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerLevel;getGameTime()J"))
-    private long academy$syncGlobalClockCursor(ServerLevel overworld) {
-        var runtime = academy$temporalRuntime();
-        long fallback = overworld.getGameTime();
-        return runtime == null ? fallback : runtime.serverClockTime(fallback);
-    }
-
     @Unique
     @Nullable
     private AcademyCraftServer academyCraftServer;
@@ -67,22 +56,6 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
     ) {
         var runtime = academy$temporalRuntime();
         if (runtime != null) runtime.finishServerHeartbeat();
-    }
-
-    @Redirect(
-            method = "tickChildren",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/world/clock/ServerClockManager;tick()V"
-            )
-    )
-    private void academy$dispatchServerClockTicks(ServerClockManager manager) {
-        var runtime = academy$temporalRuntime();
-        if (runtime == null) {
-            manager.tick();
-            return;
-        }
-        runtime.dispatchServerClockTicks(manager::tick);
     }
 
     @Inject(method = "waitUntilNextTick", at = @At("RETURN"), require = 0)

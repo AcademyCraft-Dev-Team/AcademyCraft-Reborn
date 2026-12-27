@@ -1,7 +1,8 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.Container;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
@@ -28,6 +29,22 @@ public final class MisakaDiningTableBlock extends BaseEntityBlock {
             box(2, 0, 2, 14, 2, 14),
             box(6, 2, 6, 10, 11, 10),
             box(0, 11, 0, 16, 13, 16));
+
+    @Override
+    protected MapCodec<MisakaDiningTableBlock> codec() {
+        return simpleCodec(MisakaDiningTableBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                Containers.dropContents(level, pos, container);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
 
     public MisakaDiningTableBlock(Properties properties) {
         super(properties);
@@ -69,12 +86,8 @@ public final class MisakaDiningTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
     }
 
-    @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        Containers.updateNeighboursAfterDestroy(state, level, pos);
-    }
 }

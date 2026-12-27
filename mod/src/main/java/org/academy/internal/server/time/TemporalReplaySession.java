@@ -1,10 +1,10 @@
 package org.academy.internal.server.time;
 
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -194,8 +194,8 @@ final class TemporalReplaySession implements TemporalTimeline {
             var entity = level.getEntity(uuid);
             if (!eligible(entity)) continue;
             if (entity instanceof ServerPlayer player) {
-                player.connection.teleport(new PositionMoveRotation(player.position(), player.getDeltaMovement(),
-                        player.getYRot(), player.getXRot()), Set.of());
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
             }
             runtime.entityTracking().update(entity, runtime.effectiveScale(entity, TemporalChannel.ENTITY));
         }
@@ -372,7 +372,7 @@ final class TemporalReplaySession implements TemporalTimeline {
     void sync() {
         if (level.players().isEmpty()) return;
         var sphere = scope instanceof TemporalScope.Sphere s ? s : null;
-        var packet = new TemporalReplayState(level.dimension().identifier(), id, mode, history.firstTick(),
+        var packet = new TemporalReplayState(level.dimension().location(), id, mode, history.firstTick(),
                 history.time(), subject, sphere == null ? Vec3.ZERO : sphere.center(), sphere == null ? 0 : sphere.radius(),
                 profile);
         for (var player : level.players()) {

@@ -29,14 +29,14 @@ public final class MagneticImbuement {
 
     public static boolean active(ServerLevel level, StructureRef reference) {
         var server = level.getServer();
-        return server.isSameThread() && reference.dimension().equals(level.dimension().identifier())
+        return server.isSameThread() && reference.dimension().equals(level.dimension().location())
                 && STRUCTURES.upgrades().magnetic(server, reference);
     }
 
     public static void apply(ServerLevel level, StructureRef reference) {
         var server = level.getServer();
         if (!server.isSameThread()) return;
-        if (reference.dimension().equals(level.dimension().identifier()) && StructureSpaces.resolve(server, reference).isPresent()) {
+        if (reference.dimension().equals(level.dimension().location()) && StructureSpaces.resolve(server, reference).isPresent()) {
             STRUCTURES.upgrades().magnetize(server, reference);
         }
     }

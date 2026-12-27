@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -10,8 +10,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureCaptureClaimsTest {
-    private static final Identifier OVERWORLD = Identifier.fromNamespaceAndPath("minecraft", "overworld");
-    private static final Identifier NETHER = Identifier.fromNamespaceAndPath("minecraft", "the_nether");
+    private static final ResourceLocation OVERWORLD = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
+    private static final ResourceLocation NETHER = ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether");
 
     private static List<BlockPos> cells(int count) {
         var result = new java.util.ArrayList<BlockPos>(count);

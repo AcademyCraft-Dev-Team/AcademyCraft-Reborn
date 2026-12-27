@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.program.PrecisionTarget;
@@ -14,7 +14,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
     private final ProgramVmContext vm;
     private final ProgramNodeExtension<?> extension;
     private final int nodeId;
-    private final Identifier nodeType;
+    private final ResourceLocation nodeType;
     private boolean active = true;
     private final List<PrecisionTarget> bindings = new ArrayList<>();
 
@@ -27,7 +27,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
 
     @Override public long gameTime() { return vm.gameTime(); }
     @Override public int nodeId() { return nodeId; }
-    @Override public Identifier nodeType() { return nodeType; }
+    @Override public ResourceLocation nodeType() { return nodeType; }
     @Override public Optional<ProgramTargetResolver> targetResolver() { return vm.targetResolver(); }
     @Override public Optional<UUID> launchedProjectile() { return active ? vm.launchedProjectile() : Optional.empty(); }
 
@@ -35,7 +35,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
         if (!active || !(targetResolver().map(ProgramTargetResolver::caster).orElse(null)
                 instanceof ServerPlayer player)) return Optional.empty();
         var projection = ProgramProjection.handles(vm).find(handle);
-        if (projection == null || projection.level() != player.level() || !projection.available(player, false)) {
+        if (projection == null || projection.level() != player.serverLevel() || !projection.available(player, false)) {
             return Optional.empty();
         }
         return Optional.of(handle.entity().isPresent() ? new ProgramFactor.Entity(handle.entity().get())

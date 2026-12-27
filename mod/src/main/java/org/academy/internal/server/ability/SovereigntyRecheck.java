@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -19,7 +20,6 @@ import net.neoforged.neoforge.common.CommonHooks;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Objects;
 import java.util.function.Supplier;
 
 public final class SovereigntyRecheck {
@@ -40,7 +40,7 @@ public final class SovereigntyRecheck {
         CURRENT.set(probe);
         try {
             var result = original.get();
-            if (!(result instanceof InteractionResult.Fail) || probe.reached) return result;
+            if (result != InteractionResult.FAIL || probe.reached) return result;
             try {
                 if (player.isSpectator() || !player.mayBuild() || player.isRemoved() || !player.isAlive()
                         || !ControlSovereignty.serverRecheck(player)) return result;
@@ -56,7 +56,7 @@ public final class SovereigntyRecheck {
 
     private static boolean valid(ServerPlayer player, InteractionHand hand, ItemStack stack) {
         return player.getItemInHand(hand) == stack && !stack.isEmpty() && !player.isUsingItem()
-                && stack.isItemEnabled(player.level().enabledFeatures()) && !player.getCooldowns().isOnCooldown(stack);
+                && stack.isItemEnabled(player.serverLevel().enabledFeatures()) && !player.getCooldowns().isOnCooldown(stack.getItem());
     }
 
     public static InteractionResult use(ServerPlayer player, InteractionHand hand, ItemStack stack) {
@@ -65,13 +65,12 @@ public final class SovereigntyRecheck {
         if (cancelled != null) return cancelled;
         int count = stack.getCount();
         int damage = stack.getDamageValue();
-        var result = stack.use(player.level(), player, hand);
-        var replacement = result instanceof InteractionResult.Success success
-                ? Objects.requireNonNullElse(success.heldItemTransformedTo(), player.getItemInHand(hand))
-                : player.getItemInHand(hand);
+        var outcome = stack.use(player.serverLevel(), player, hand);
+        var replacement = outcome.getObject();
+        var result = outcome.getResult();
         if (replacement == stack && count == stack.getCount() && damage == stack.getDamageValue()
                 && stack.getUseDuration(player) <= 0) return result;
-        if (result instanceof InteractionResult.Fail && replacement.getUseDuration(player) > 0 && !player.isUsingItem())
+        if (result == InteractionResult.FAIL && replacement.getUseDuration(player) > 0 && !player.isUsingItem())
             return result;
         if (replacement != stack || replacement.isEmpty())
             player.setItemInHand(hand, replacement.isEmpty() ? ItemStack.EMPTY : replacement);
@@ -80,8 +79,8 @@ public final class SovereigntyRecheck {
     }
 
     private static boolean allowed(ServerPlayer player, BlockPos pos) {
-        var level = player.level();
-        return player.isWithinBlockInteractionRange(pos, 1.0) && !level.isOutsideBuildHeight(pos)
+        var level = player.serverLevel();
+        return player.canInteractWithBlock(pos, 1.0) && !level.isOutsideBuildHeight(pos)
                 && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player, pos)
                 && !level.getServer().isUnderSpawnProtection(level, pos, player);
     }
@@ -89,7 +88,7 @@ public final class SovereigntyRecheck {
     public static InteractionResult useOn(ServerPlayer player, InteractionHand hand, ItemStack stack, BlockHitResult hit) {
         var pos = hit.getBlockPos();
         if (!valid(player, hand, stack) || !allowed(player, pos)) return InteractionResult.FAIL;
-        var level = player.level();
+        var level = player.serverLevel();
         var state = level.getBlockState(pos);
         if (!state.getBlock().isEnabled(level.enabledFeatures())) return InteractionResult.FAIL;
         var event = CommonHooks.onRightClickBlock(player, hand, pos, hit);
@@ -106,9 +105,9 @@ public final class SovereigntyRecheck {
             var block = state.useItemOn(player.getItemInHand(hand), level, player, hand, hit);
             if (block.consumesAction()) {
                 CriteriaTriggers.ITEM_USED_ON_BLOCK.trigger(player, pos, before);
-                return block;
+                return block.result();
             }
-            if (block instanceof InteractionResult.TryEmptyHandInteraction && hand == InteractionHand.MAIN_HAND) {
+            if (block == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION && hand == InteractionHand.MAIN_HAND) {
                 var empty = state.useWithoutItem(level, player, hit);
                 if (empty.consumesAction()) {
                     CriteriaTriggers.DEFAULT_BLOCK_USE.trigger(player, pos);
@@ -121,8 +120,6 @@ public final class SovereigntyRecheck {
         int count = stack.getCount();
         var result = stack.useOn(context);
         if (player.hasInfiniteMaterials()) stack.setCount(count);
-        else if (result instanceof InteractionResult.Success success && success.heldItemTransformedTo() != null)
-            player.setItemInHand(hand, success.heldItemTransformedTo());
         if (result.consumesAction()) CriteriaTriggers.ITEM_USED_ON_BLOCK.trigger(player, pos, before);
         return result;
     }
@@ -130,7 +127,7 @@ public final class SovereigntyRecheck {
     public static InteractionResult mine(ServerPlayerGameMode mode, BlockPos pos, Action action, Direction face,
                                          int height, int sequence) {
         var player = mode.player;
-        var level = player.level();
+        var level = player.serverLevel();
         if (!allowed(player, pos) || pos.getY() > height || player.blockActionRestricted(level, pos, mode.getGameModeForPlayer()))
             return InteractionResult.FAIL;
         var event = CommonHooks.onLeftClickBlock(player, pos, face, action);
@@ -154,13 +151,15 @@ public final class SovereigntyRecheck {
                         player.connection.send(new ClientboundBlockUpdatePacket(mode.destroyPos, level.getBlockState(mode.destroyPos)));
                     mode.isDestroyingBlock = true;
                     mode.destroyPos = pos.immutable();
-                    mode.destroyDirection = face;
                     mode.lastSentState = (int) (10 * progress);
                     level.destroyBlockProgress(player.getId(), pos, mode.lastSentState);
                 }
             }
-            case CHANGE_DESTROY_DIRECTION -> mode.destroyDirection = face;
-            case ABORT_DESTROY_BLOCK -> mode.abortDestroyBlock(pos, sequence);
+            case ABORT_DESTROY_BLOCK -> {
+                mode.isDestroyingBlock = false;
+                if (!mode.destroyPos.equals(pos)) level.destroyBlockProgress(player.getId(), mode.destroyPos, -1);
+                level.destroyBlockProgress(player.getId(), pos, -1);
+            }
             case STOP_DESTROY_BLOCK -> {
                 var state = level.getBlockState(pos);
                 if (!pos.equals(mode.destroyPos) || state.isAir()) return InteractionResult.FAIL;

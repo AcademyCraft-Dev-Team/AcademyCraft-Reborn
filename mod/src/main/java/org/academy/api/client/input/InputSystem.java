@@ -3,9 +3,8 @@ package org.academy.api.client.input;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -17,10 +16,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.sdl.SDLKeyboard;
-import org.lwjgl.sdl.SDLKeycode;
-import org.lwjgl.sdl.SDLMouse;
-import org.lwjgl.sdl.SDLScancode;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.*;
@@ -37,6 +33,10 @@ public final class InputSystem {
     public static final int SIDE_ANY = 0;
     public static final int SIDE_LEFT = 1;
     public static final int SIDE_RIGHT = 2;
+
+    private static final int MODIFIER_MASK = GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER;
+    private static final int LEFT_BITS = 8;
+    private static final int RIGHT_BITS = 12;
 
     private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
     private static final ThreadLocal<@Nullable RawInputScope> RAW_INPUT = new ThreadLocal<>();
@@ -100,12 +100,12 @@ public final class InputSystem {
             action.run();
         } else {
             var client = Minecraft.getInstance();
-            var screen = client.gui.screen();
-            var overlay = client.gui.overlay();
+            var screen = client.screen;
+            var overlay = client.getOverlay();
             var player = client.player;
             var level = client.level;
             raw.afterInput.add(() -> {
-                if (client.isWindowActive() && client.gui.screen() == screen && client.gui.overlay() == overlay
+                if (client.isWindowActive() && client.screen == screen && client.getOverlay() == overlay
                         && client.player == player && client.level == level) {
                     action.run();
                 }
@@ -142,7 +142,7 @@ public final class InputSystem {
             Consumer<BindingContext> onStart,
             Consumer<BindingContext> onStop
     ) {
-        addMaintainedKeyBinding(keyName, combo, onStart, onStop, _ -> {
+        addMaintainedKeyBinding(keyName, combo, onStart, onStop, unused -> {
         }, () -> true);
     }
 
@@ -153,7 +153,7 @@ public final class InputSystem {
             Consumer<BindingContext> onStop,
             BooleanSupplier canRemainActive
     ) {
-        addMaintainedKeyBinding(keyName, combo, onStart, onStop, _ -> {
+        addMaintainedKeyBinding(keyName, combo, onStart, onStop, unused -> {
         }, canRemainActive);
     }
 
@@ -250,36 +250,35 @@ public final class InputSystem {
         if (combo.unbound) return "None";
         var parts = new ArrayList<String>();
         if (combo.modifiers != ANY_MODIFIER) {
-            addModifierName(parts, combo.modifiers, InputConstants.MOD_CONTROL, SDLKeycode.SDL_KMOD_LCTRL, "Ctrl");
-            addModifierName(parts, combo.modifiers, InputConstants.MOD_SHIFT, SDLKeycode.SDL_KMOD_LSHIFT, "Shift");
-            addModifierName(parts, combo.modifiers, InputConstants.MOD_ALT, SDLKeycode.SDL_KMOD_LALT, "Alt");
-            addModifierName(parts, combo.modifiers, InputConstants.MOD_SUPER, SDLKeycode.SDL_KMOD_LGUI, "Super");
+            addModifierName(parts, combo.modifiers, GLFW.GLFW_MOD_CONTROL, "Ctrl");
+            addModifierName(parts, combo.modifiers, GLFW.GLFW_MOD_SHIFT, "Shift");
+            addModifierName(parts, combo.modifiers, GLFW.GLFW_MOD_ALT, "Alt");
+            addModifierName(parts, combo.modifiers, GLFW.GLFW_MOD_SUPER, "Super");
         }
         combo.keys.stream().sorted().map(key -> displayName(combo.type, key)).forEach(parts::add);
         return parts.isEmpty() ? "None" : String.join(" + ", parts);
     }
 
     private static void addModifierName(
-            List<String> parts, int modifiers, int combined, int left, String base
+            List<String> parts, int modifiers, int combined, String base
     ) {
-        var name = modifierName(modifiers, combined, left, base);
+        var name = modifierName(modifiers, combined, base);
         if (name != null) parts.add(name);
     }
 
     private static void appendModifierName(
-            StringBuilder builder, int modifiers, int combined, int left, String base
+            StringBuilder builder, int modifiers, int combined, String base
     ) {
-        var name = modifierName(modifiers, combined, left, base);
+        var name = modifierName(modifiers, combined, base);
         if (name != null) builder.append(name).append('+');
     }
 
-    private static @Nullable String modifierName(int modifiers, int combined, int left, String base) {
-        var held = modifiers & combined;
-        if (held == 0) return null;
-        if (held == combined) return base;
-        if (held == left) return "L" + base;
-        if (held == (combined ^ left)) return "R" + base;
-        return base;
+    private static @Nullable String modifierName(int modifiers, int combined, String base) {
+        if ((canonicalizeModifiers(modifiers) & combined) == 0) return null;
+        boolean left = (modifiers & (combined << LEFT_BITS)) != 0;
+        boolean right = (modifiers & (combined << RIGHT_BITS)) != 0;
+        if (left == right) return base;
+        return (left ? "L" : "R") + base;
     }
 
     public static String formatBindingsForSkill(Skill skill) {
@@ -294,7 +293,7 @@ public final class InputSystem {
         return isBindingForSkill(keyName, skill.getKey());
     }
 
-    static boolean isBindingForSkill(String keyName, Identifier skillKey) {
+    static boolean isBindingForSkill(String keyName, ResourceLocation skillKey) {
         var skillName = skillKey.getPath();
         var namespacedSkillName = Util.makeDescriptionId("key", skillKey);
         return keyName.equals(skillName)
@@ -326,7 +325,7 @@ public final class InputSystem {
         return triggerPrimaryBindingForSkill(skill.getKey(), context);
     }
 
-    static boolean triggerPrimaryBindingForSkill(Identifier skill, BindingContext context) {
+    static boolean triggerPrimaryBindingForSkill(ResourceLocation skill, BindingContext context) {
         var skillName = skill.getPath();
         var primaryPriority = KEY_BINDINGS.entrySet().stream()
                 .filter(entry -> entry.getValue().enabled && isBindingForSkill(entry.getKey(), skill))
@@ -419,7 +418,7 @@ public final class InputSystem {
 
     static boolean isUiContext() {
         var minecraft = Minecraft.getInstance();
-        return minecraft != null && minecraft.gui.screen() != null;
+        return minecraft != null && minecraft.screen != null;
     }
 
     public static boolean isDown(InputType type, int key) {
@@ -427,12 +426,16 @@ public final class InputSystem {
     }
 
     public static boolean rawDown(InputType type, int key) {
-        if (key <= 0) return false;
+        if (key < 0) return false;
         try {
-            if (type == InputType.MOUSE)
-                return key <= 32 && (SDLMouse.SDL_GetMouseState(null, null) & (1 << (key - 1))) != 0;
-            var keys = SDLKeyboard.SDL_GetKeyboardState();
-            return keys != null && key < keys.limit() && keys.get(key) != 0;
+            var minecraft = Minecraft.getInstance();
+            if (minecraft == null || minecraft.getWindow() == null) return isDown(type, key);
+            long handle = minecraft.getWindow().getWindow();
+            if (handle == 0L) return isDown(type, key);
+            if (type == InputType.MOUSE) {
+                return key <= GLFW.GLFW_MOUSE_BUTTON_LAST && GLFW.glfwGetMouseButton(handle, key) == GLFW.GLFW_PRESS;
+            }
+            return key >= GLFW.GLFW_KEY_SPACE && key <= GLFW.GLFW_KEY_LAST && GLFW.glfwGetKey(handle, key) == GLFW.GLFW_PRESS;
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("raw input", failure);
             return isDown(type, key);
@@ -451,7 +454,7 @@ public final class InputSystem {
             if (isDown(key.type, key.key) == down) continue;
             int action = down ? InputConstants.PRESS : InputConstants.RELEASE;
             stateOf(key.type).put(key.key, action);
-            dispatch(key.type, key.key, action, modifiersForDispatch(key.type, key.key, action, SDLKeyboard.SDL_GetModState()));
+            dispatch(key.type, key.key, action, modifiersForDispatch(key.type, key.key, action, physicalModifiers()));
         }
     }
 
@@ -536,47 +539,53 @@ public final class InputSystem {
     }
 
     public static int pinModifierSides(int modifiers, int side) {
-        var masked = normalizeModifiers(modifiers);
-        if (side != SIDE_LEFT && side != SIDE_RIGHT) return canonicalizeModifiers(masked);
-        var pinned = 0;
-        pinned |= pinModifierClass(masked, InputConstants.MOD_SHIFT, SDLKeycode.SDL_KMOD_LSHIFT, SDLKeycode.SDL_KMOD_RSHIFT, side);
-        pinned |= pinModifierClass(masked, InputConstants.MOD_CONTROL, SDLKeycode.SDL_KMOD_LCTRL, SDLKeycode.SDL_KMOD_RCTRL, side);
-        pinned |= pinModifierClass(masked, InputConstants.MOD_ALT, SDLKeycode.SDL_KMOD_LALT, SDLKeycode.SDL_KMOD_RALT, side);
-        pinned |= pinModifierClass(masked, InputConstants.MOD_SUPER, SDLKeycode.SDL_KMOD_LGUI, SDLKeycode.SDL_KMOD_RGUI, side);
-        return pinned;
+        if (modifiers == ANY_MODIFIER) return ANY_MODIFIER;
+        int canonical = canonicalizeModifiers(modifiers);
+        return switch (side) {
+            case SIDE_LEFT -> canonical << LEFT_BITS;
+            case SIDE_RIGHT -> canonical << RIGHT_BITS;
+            default -> canonical;
+        };
     }
 
-    private static int pinModifierClass(int modifiers, int combined, int left, int right, int side) {
-        if ((modifiers & combined) == 0) return 0;
-        return side == SIDE_LEFT ? left : right;
+    private static int physicalModifiers() {
+        return physicalModifier(GLFW.GLFW_MOD_SHIFT, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT)
+                | physicalModifier(GLFW.GLFW_MOD_CONTROL, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL)
+                | physicalModifier(GLFW.GLFW_MOD_ALT, InputConstants.KEY_LALT, InputConstants.KEY_RALT)
+                | physicalModifier(GLFW.GLFW_MOD_SUPER, InputConstants.KEY_LWIN, InputConstants.KEY_RWIN);
+    }
+
+    private static int physicalModifier(int mask, int left, int right) {
+        int modifiers = 0;
+        if (rawDown(InputType.KEYBOARD, left)) modifiers |= mask << LEFT_BITS;
+        if (rawDown(InputType.KEYBOARD, right)) modifiers |= mask << RIGHT_BITS;
+        return modifiers;
+    }
+
+    private static int withModifierSides(int modifiers) {
+        int combined = modifiers & MODIFIER_MASK;
+        if (combined == 0) return modifiers;
+        int held = physicalModifiers() & ((combined << LEFT_BITS) | (combined << RIGHT_BITS));
+        return held | (modifiers & ~canonicalizeModifiers(held));
     }
 
     static boolean modifiersMatch(int comboModifiers, int eventModifiers) {
         if (comboModifiers == ANY_MODIFIER) return true;
-        var combo = normalizeModifiers(comboModifiers);
-        var event = normalizeModifiers(eventModifiers);
-        return matchModifierClass(combo, event, InputConstants.MOD_SHIFT)
-                && matchModifierClass(combo, event, InputConstants.MOD_CONTROL)
-                && matchModifierClass(combo, event, InputConstants.MOD_ALT)
-                && matchModifierClass(combo, event, InputConstants.MOD_SUPER);
-    }
-
-    private static boolean matchModifierClass(int combo, int event, int combined) {
-        var configured = combo & combined;
-        var pressed = event & combined;
-        if (configured == combined) return pressed != 0;
-        if (configured != 0) return (pressed & configured) == configured;
-        return pressed == 0;
+        if (canonicalizeModifiers(comboModifiers) != canonicalizeModifiers(eventModifiers)) return false;
+        int requiredSides = normalizeModifiers(comboModifiers) & ~MODIFIER_MASK;
+        int unspecified = eventModifiers & MODIFIER_MASK;
+        int sides = eventModifiers | (unspecified << LEFT_BITS) | (unspecified << RIGHT_BITS);
+        return (requiredSides & sides) == requiredSides;
     }
 
     public static void tickMaintainedKeyBindings() {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null
-                || minecraft.gui.screen() != null || !minecraft.isWindowActive()) {
+                || minecraft.screen != null || !minecraft.isWindowActive()) {
             cancelMaintainedKeyBindings();
             return;
         }
-        if (minecraft.gui.overlay() == null && !minecraft.isPaused()) {
+        if (minecraft.getOverlay() == null && !minecraft.isPaused()) {
             try {
                 reconcilePhysicalInputs();
             } catch (RuntimeException | LinkageError failure) {
@@ -620,11 +629,11 @@ public final class InputSystem {
         }
     }
 
-    public static void handleKey(@KeyEvent.Action int action, KeyEvent event, CallbackInfo ci) {
+    public static void handleKey(int action, KeyEvent event, CallbackInfo ci) {
         var key = event.key();
         if (Dev.HAS_IM_GUI
                 && ImGuiUtilApi.INSTANCE.wantCaptureKeyboard()
-                && key != SDLScancode.SDL_SCANCODE_ESCAPE) {
+                && key != InputConstants.KEY_ESCAPE) {
             ci.cancel();
             return;
         }
@@ -632,13 +641,13 @@ public final class InputSystem {
 
         if (handleRebindInput(InputType.KEYBOARD, key, action, event.modifiers(), ci)) return;
 
-        var dispatchModifiers = modifiersForDispatch(InputType.KEYBOARD, key, action, event.modifiers());
+        var dispatchModifiers = modifiersForDispatch(InputType.KEYBOARD, key, action, withModifierSides(event.modifiers()));
 
         var inputEvent = new KeyInputEvent(key, event.keycode(), action, event.modifiers());
         NeoForge.EVENT_BUS.post(inputEvent);
 
         if (inputEvent.isCanceled()) {
-            if (action == InputConstants.RELEASE) KeyMapping.set(InputConstants.getKey(event), false);
+            if (action == InputConstants.RELEASE) KeyMapping.set(InputConstants.getKey(event.key(), event.scancode()), false);
             ci.cancel();
             return;
         }
@@ -654,7 +663,7 @@ public final class InputSystem {
 
         if (handleRebindInput(InputType.MOUSE, button, action, modifiers, ci)) return;
 
-        var dispatchModifiers = modifiersForDispatch(InputType.MOUSE, button, action, modifiers);
+        var dispatchModifiers = modifiersForDispatch(InputType.MOUSE, button, action, withModifierSides(modifiers));
 
         var event = new MouseButtonEvent(button, action, modifiers);
         NeoForge.EVENT_BUS.post(event);
@@ -695,7 +704,7 @@ public final class InputSystem {
             }
         } else if (imguiReleasedMouse) {
             imguiReleasedMouse = false;
-            if (minecraft.gui.screen() == null && minecraft.gameMode != null && !mouseHandler.isMouseGrabbed()) {
+            if (minecraft.screen == null && minecraft.gameMode != null && !mouseHandler.isMouseGrabbed()) {
                 mouseHandler.grabMouse();
             }
         }
@@ -939,37 +948,33 @@ public final class InputSystem {
         return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
                 || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
                 || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT
-                || key == InputConstants.KEY_LGUI || key == InputConstants.KEY_RGUI;
+                || key == InputConstants.KEY_LWIN || key == InputConstants.KEY_RWIN;
     }
 
     private static int normalizeModifiers(int modifiers) {
-        return modifiers & (
-                InputConstants.MOD_SHIFT | InputConstants.MOD_CONTROL | InputConstants.MOD_ALT | InputConstants.MOD_SUPER
-        );
+        return modifiers & (MODIFIER_MASK | (MODIFIER_MASK << LEFT_BITS) | (MODIFIER_MASK << RIGHT_BITS));
     }
 
     public static int canonicalizeModifiers(int modifiers) {
         if (modifiers == ANY_MODIFIER) return ANY_MODIFIER;
-        var masked = normalizeModifiers(modifiers);
-        var canonical = 0;
-        if ((masked & InputConstants.MOD_SHIFT) != 0) canonical |= InputConstants.MOD_SHIFT;
-        if ((masked & InputConstants.MOD_CONTROL) != 0) canonical |= InputConstants.MOD_CONTROL;
-        if ((masked & InputConstants.MOD_ALT) != 0) canonical |= InputConstants.MOD_ALT;
-        if ((masked & InputConstants.MOD_SUPER) != 0) canonical |= InputConstants.MOD_SUPER;
-        return canonical;
+        return (modifiers | (modifiers >>> LEFT_BITS) | (modifiers >>> RIGHT_BITS)) & MODIFIER_MASK;
     }
 
     private static void releaseVanillaKey(InputType type, int input) {
         if (type == InputType.KEYBOARD) {
-            KeyMapping.set(InputConstants.Type.KEYBOARD.getOrCreate(input), false);
+            KeyMapping.set(InputConstants.Type.KEYSYM.getOrCreate(input), false);
         } else {
             KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(input), false);
         }
     }
 
     private static String displayName(InputType type, int key) {
+        if (type == InputType.KEYBOARD && Minecraft.getInstance() == null
+                && (key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z || key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9)) {
+            return String.valueOf((char) key);
+        }
         var inputKey = type == InputType.KEYBOARD
-                ? InputConstants.Type.KEYBOARD.getOrCreate(key)
+                ? InputConstants.Type.KEYSYM.getOrCreate(key)
                 : InputConstants.Type.MOUSE.getOrCreate(key);
         return inputKey.getDisplayName().getString();
     }
@@ -1033,9 +1038,9 @@ public final class InputSystem {
             InputType type, int input, int action, int modifiers, boolean gameplayInput, boolean frozen
     ) {
         stateOf(type).put(input, action);
-        var dispatchModifiers = modifiersForDispatch(type, input, action, modifiers);
+        var dispatchModifiers = modifiersForDispatch(type, input, action, withModifierSides(modifiers));
         var client = Minecraft.getInstance();
-        var screenBlocksBindings = client != null && (client.gui.screen() != null || client.gui.overlay() != null);
+        var screenBlocksBindings = client != null && (client.screen != null || client.getOverlay() != null);
         var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get(),
                 screenBlocksBindings, frozen && gameplayInput && !screenBlocksBindings && !UiInputContext.isActive());
         RAW_INPUT.set(scope);
@@ -1113,14 +1118,6 @@ public final class InputSystem {
             boolean availableWhenScreen,
             boolean unbound
     ) {
-        private static String keyName(InputType type, int key) {
-            return switch (type) {
-                case MOUSE -> InputConstants.Type.MOUSE.getOrCreate(key).getDisplayName().getString();
-                case KEYBOARD -> InputConstants.getKey(new KeyEvent(key, -1, 0))
-                        .getDisplayName().getString();
-            };
-        }
-
         public String displayName() {
             if (unbound) {
                 return "None";
@@ -1129,14 +1126,14 @@ public final class InputSystem {
                 return "Any";
             }
             var builder = new StringBuilder();
-            appendModifierName(builder, modifiers, InputConstants.MOD_SHIFT, SDLKeycode.SDL_KMOD_LSHIFT, "Shift");
-            appendModifierName(builder, modifiers, InputConstants.MOD_CONTROL, SDLKeycode.SDL_KMOD_LCTRL, "Ctrl");
-            appendModifierName(builder, modifiers, InputConstants.MOD_ALT, SDLKeycode.SDL_KMOD_LALT, "Alt");
-            appendModifierName(builder, modifiers, InputConstants.MOD_SUPER, SDLKeycode.SDL_KMOD_LGUI, "Super");
+            appendModifierName(builder, modifiers, GLFW.GLFW_MOD_SHIFT, "Shift");
+            appendModifierName(builder, modifiers, GLFW.GLFW_MOD_CONTROL, "Ctrl");
+            appendModifierName(builder, modifiers, GLFW.GLFW_MOD_ALT, "Alt");
+            appendModifierName(builder, modifiers, GLFW.GLFW_MOD_SUPER, "Super");
             var keyCodes = keys.stream().sorted().toList();
             for (var i = 0; i < keyCodes.size(); i++) {
                 if (i > 0) builder.append('+');
-                builder.append(keyName(type, keyCodes.get(i)));
+                builder.append(InputSystem.displayName(type, keyCodes.get(i)));
             }
             return builder.toString();
         }

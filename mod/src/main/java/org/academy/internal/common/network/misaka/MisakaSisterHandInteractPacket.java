@@ -72,7 +72,7 @@ public final class MisakaSisterHandInteractPacket
         @SubscribePacket
         public static void handle(MisakaSisterHandInteractPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (player == null || !player.isAlive() || !(player.level() instanceof ServerLevel level)) {
+            if (player == null || !player.isAlive() || !(player.serverLevel() instanceof ServerLevel level)) {
                 return;
             }
             var sister = MisakaPanelSupport.findLoadedEntity(level, packet.entityUuid()).orElse(null);

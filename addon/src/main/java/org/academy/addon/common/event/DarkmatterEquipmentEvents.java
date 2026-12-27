@@ -1,6 +1,6 @@
 package org.academy.addon.common.event;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -38,6 +38,7 @@ import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.common.world.item.DarkmatterSpearItem;
 import org.academy.addon.registry.AddonAbilityCategories;
 import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
@@ -49,7 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static org.academy.AcademyServices.*;
 
 public final class DarkmatterEquipmentEvents {
-    private static final Identifier ENCHANTMENT_PENETRATION_ID =
+    private static final ResourceLocation ENCHANTMENT_PENETRATION_ID =
             AcademyCraft.academy("darkmatter_enchantment_penetration");
     private static final Set<LivingIncomingDamageEvent> CONVERTED_DAMAGE_EVENTS =
             Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
@@ -130,8 +131,16 @@ public final class DarkmatterEquipmentEvents {
                     damage, DarkmatterShaping.Server.penetration(shape, beta));
             if (nativeEffects && shape != DarkmatterShape.MACE) event.setCanceled(true);
             if (nativeEffects || coating) DarkmatterModifierRuntime.applyMelee(player, target, held);
-            if (held.is(AddonItems.DARKMATTER_SPEAR.get())
-                    && phase.gamma() > 0.0f) {
+            if (held.is(AddonItems.DARKMATTER_SPEAR.get())) {
+                for (var other : DarkmatterSpearItem.targets(level, player)) {
+                    if (other == target) continue;
+                    hurtWithPenetration(level, other,
+                            SkillDamageSource.of(player, AddonSkills.DARKMATTER_SHAPING.get()),
+                            damage, DarkmatterShaping.Server.penetration(shape, beta));
+                    other.knockback(.38, player.getX() - other.getX(), player.getZ() - other.getZ());
+                    DarkmatterModifierRuntime.applyMelee(player, other, held);
+                }
+                if (phase.gamma() <= 0.0f) return;
                 var source = SkillDamageSource.of(player, AddonSkills.DARKMATTER_SHAPING.get());
                 var shapingMilestone = AddonSkills.DARKMATTER_SHAPING.get()
                         .getEffectiveProficiencyMilestone(player);
@@ -277,7 +286,7 @@ public final class DarkmatterEquipmentEvents {
         @SubscribeEvent
         public static void onDamageApplied(LivingDamageEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(event.getHealthDamage() > 0.0f)) return;
+                    || !(event.getNewDamage() > 0.0f)) return;
             var phase = DarkmatterPhase.snapshot(player);
             if (!(phase.activeGammaPower() > 0.0f) || !hasOperationalNativeArmorSet(player)) return;
             var now = player.level().getGameTime();
@@ -309,7 +318,7 @@ public final class DarkmatterEquipmentEvents {
             if (result.isEmpty()) return;
             event.setOutput(result);
             event.setMaterialCost(1);
-            event.setXpCost(3);
+            event.setCost(3);
         }
 
         @SubscribeEvent
@@ -321,7 +330,7 @@ public final class DarkmatterEquipmentEvents {
             var lifetime = integrityLifetimeTicks(milestone);
             var repairEnabled = AddonSkills.DARKMATTER_REPAIR.get().isEnabled(player);
             var changed = false;
-            for (var stack : player.getInventory().getNonEquipmentItems()) {
+            for (var stack : player.getInventory().items) {
                 changed |= tickNativeStack(player, stack, lifetime, repairEnabled);
             }
             for (var slot : new EquipmentSlot[]{
@@ -390,7 +399,7 @@ public final class DarkmatterEquipmentEvents {
                 float penetration
         ) {
             var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null || penetration <= 0.0f) return target.hurtServer(level, source, damage);
+            if (armor == null || penetration <= 0.0f) return target.hurt(source, damage);
             var existing = armor.getModifier(ENCHANTMENT_PENETRATION_ID);
             if (existing != null) armor.removeModifier(ENCHANTMENT_PENETRATION_ID);
             armor.addTransientModifier(new AttributeModifier(
@@ -398,7 +407,7 @@ public final class DarkmatterEquipmentEvents {
                     -Math.clamp(penetration, 0.0f, 0.50f),
                     AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
             try {
-                return target.hurtServer(level, source, damage);
+                return target.hurt(source, damage);
             } finally {
                 armor.removeModifier(ENCHANTMENT_PENETRATION_ID);
                 if (existing != null) armor.addTransientModifier(existing);

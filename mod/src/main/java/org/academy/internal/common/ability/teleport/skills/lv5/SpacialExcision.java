@@ -1,35 +1,26 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import org.lwjgl.glfw.GLFW;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import org.academy.api.client.render.gpu.*;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.Continuation;
+import net.minecraft.util.AbortableIterationConsumer.Continuation;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -39,7 +30,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -97,7 +87,7 @@ import java.lang.Math;
 import java.nio.ByteBuffer;
 import java.util.*;
 
-import static com.mojang.renderpearl.api.pipeline.RenderPipeline.builder;
+import static org.academy.api.client.render.gpu.RenderPipeline.builder;
 import static org.academy.AcademyCraft.academy;
 
 public final class SpacialExcision extends Skill {
@@ -125,7 +115,7 @@ public final class SpacialExcision extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_X,
-                                InputConstants.PRESS, InputConstants.MOD_ALT)),
+                                InputConstants.PRESS, GLFW.GLFW_MOD_ALT)),
                 ctx -> Client.onUse());
     }
 
@@ -189,13 +179,6 @@ public final class SpacialExcision extends Skill {
         @SubscribeEvent
         public static void onLevelUnload(LevelEvent.Unload event) {
             if (event.getLevel() instanceof ClientLevel) {
-                Vfx.releaseTransientResources();
-            }
-        }
-
-        @SubscribeEvent
-        public static void onResourceLoadFinished(ClientResourceLoadFinishedEvent event) {
-            if (!event.isInitial()) {
                 Vfx.releaseTransientResources();
             }
         }
@@ -635,13 +618,13 @@ public final class SpacialExcision extends Skill {
         }
 
         public static final class CutPipelines {
-            private static final VertexFormat MASK_FORMAT = VertexFormat.builder(0)
+            private static final VertexFormat MASK_FORMAT = VertexLayout.builder(0)
                     .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                     .addAttribute("WorldDisplacement", GpuFormat.RGB32_FLOAT)
                     .addAttribute("Coverage", GpuFormat.R32_FLOAT)
                     .build();
 
-            static final VertexFormat LINE_FORMAT = VertexFormat.builder(0)
+            static final VertexFormat LINE_FORMAT = VertexLayout.builder(0)
                     .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                     .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
                     .addAttribute("Flow", GpuFormat.R32_FLOAT)
@@ -663,8 +646,8 @@ public final class SpacialExcision extends Skill {
                             .build())
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
+                    .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                     .withVertexBinding(0, LINE_FORMAT)
                     .build();
 
@@ -683,8 +666,8 @@ public final class SpacialExcision extends Skill {
                             .build())
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE))
-                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
+                    .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                     .withVertexBinding(0, LINE_FORMAT)
                     .build();
 
@@ -698,9 +681,9 @@ public final class SpacialExcision extends Skill {
                     .withColorTargetState(new ColorTargetState(
                             Optional.of(BlendFunction.ADDITIVE),
                             GpuFormat.RGBA16_FLOAT,
-                            ColorTargetState.WRITE_ALL))
-                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                            ColorTargetState.DEFAULT.writeMask()))
+                    .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
+                    .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                     .withVertexBinding(0, MASK_FORMAT)
                     .build();
 
@@ -713,9 +696,9 @@ public final class SpacialExcision extends Skill {
                     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(
-                            Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
-                    .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
-                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                            Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.DEFAULT.writeMask()))
+                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
+                    .withPrimitiveTopology(VertexFormat.Mode.TRIANGLES)
                     .withVertexBinding(0, MASK_FORMAT)
                     .build();
 
@@ -742,8 +725,8 @@ public final class SpacialExcision extends Skill {
                     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                     .withCull(false)
                     .withColorTargetState(new ColorTargetState(
-                            Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                            Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.DEFAULT.writeMask()))
+                    .withPrimitiveTopology(VertexFormat.Mode.QUADS)
                     .withVertexBinding(0, DefaultVertexFormat.POSITION)
                     .build();
 
@@ -782,10 +765,10 @@ public final class SpacialExcision extends Skill {
             private static final int SOURCE_VALIDATION_IDLE_FRAME_LIMIT = 120;
             private static final int FLOW_UNIFORM_SIZE = new Std140SizeCalculator().putVec4().get();
             private static final int POST_UNIFORM_SIZE = postUniformSize();
-            private static final Identifier END_SKY_TEXTURE =
-                    Identifier.withDefaultNamespace("textures/environment/end_sky.png");
-            private static final Identifier END_PORTAL_TEXTURE =
-                    Identifier.withDefaultNamespace("textures/entity/end_portal/end_portal.png");
+            private static final ResourceLocation END_SKY_TEXTURE =
+                    ResourceLocation.withDefaultNamespace("textures/environment/end_sky.png");
+            private static final ResourceLocation END_PORTAL_TEXTURE =
+                    ResourceLocation.withDefaultNamespace("textures/entity/end_portal/end_portal.png");
             private static final boolean DEBUG_POST_CLASSIFICATION =
                     Boolean.getBoolean("academy.spatialCut.debugClassification");
             private static final Map<UUID, Session> SESSIONS = new LinkedHashMap<>();
@@ -978,7 +961,7 @@ public final class SpacialExcision extends Skill {
             }
 
             public static void init() {
-                var device = RenderSystem.getDevice();
+                var device = Graphics.getDevice();
                 RENDERER.init(device);
                 MATERIAL_RENDERER.init(device);
                 GLOW_RENDERER.init(device);
@@ -1011,7 +994,7 @@ public final class SpacialExcision extends Skill {
                     long sessionStartTick,
                     long createdTick,
                     long endTick,
-                    Identifier dimension,
+                    ResourceLocation dimension,
                     Vec3 start,
                     Vec3 end,
                     float preTeleportYaw,
@@ -1035,7 +1018,7 @@ public final class SpacialExcision extends Skill {
                 var center = start.add(end).scale(0.5);
                 var requestedFalloffWidth = CutSimulation.displacementFalloffWidth(basis);
                 var clientNow = (double) level.getGameTime()
-                        + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                        + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
                 pruneEndedSessions(clientNow);
                 if (ENDED_SESSIONS.containsKey(sessionId)) return;
                 var session = SESSIONS.get(sessionId);
@@ -1179,7 +1162,7 @@ public final class SpacialExcision extends Skill {
 
                 var selectedIds = RenderMath.selectBackgroundIds(
                         candidates, MAX_SOURCE_VALIDATION_CUTS);
-                var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+                var main = Minecraft.getInstance().getMainRenderTarget();
                 var readySlot = 0;
                 for (var selectedId : selectedIds) {
                     if (readySlot >= MAX_SOURCE_VALIDATION_CUTS) break;
@@ -1315,10 +1298,10 @@ public final class SpacialExcision extends Skill {
             ) {
                 var target = sourceValidationDepthTargets[slot];
                 if (target == null) {
-                    target = new TextureTarget(null, width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+                    target = Graphics.target(null, width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
                     sourceValidationDepthTargets[slot] = target;
                 } else if (target.width != width || target.height != height) {
-                    target.resize(width, height);
+                    target.resize(width, height, Minecraft.ON_OSX);
                 }
                 return target;
             }
@@ -1328,10 +1311,10 @@ public final class SpacialExcision extends Skill {
             ) {
                 var target = sourceValidationMaskTargets[slot];
                 if (target == null) {
-                    target = new TextureTarget(null, width, height, GpuFormat.RGBA16_FLOAT, null);
+                    target = Graphics.target(null, width, height, GpuFormat.RGBA16_FLOAT, null);
                     sourceValidationMaskTargets[slot] = target;
                 } else if (target.width != width || target.height != height) {
-                    target.resize(width, height);
+                    target.resize(width, height, Minecraft.ON_OSX);
                 }
                 return target;
             }
@@ -1339,22 +1322,22 @@ public final class SpacialExcision extends Skill {
             public static void renderPost() {
                 var minecraft = Minecraft.getInstance();
                 var camera = VFX.latestCamera;
-                var mainTarget = minecraft.gameRenderer.mainRenderTarget();
-                var main = mainTarget.getColorTextureView();
-                var mainDepth = mainTarget.getDepthTextureView();
-                var scene = PostEffect.MAIN_SCENE.getColorTextureView();
+                var mainTarget = minecraft.getMainRenderTarget();
+                var main = Graphics.colorView(mainTarget);
+                var mainDepth = Graphics.depthView(mainTarget);
+                var scene = Graphics.colorView(PostEffect.MAIN_SCENE);
                 if (sourceValidationReady[0] && camera != null && postUniforms != null
                         && main != null && mainDepth != null && scene != null) {
                     var validationDepth0 = sourceValidationDepthTargets[0] == null
-                            ? null : sourceValidationDepthTargets[0].getDepthTextureView();
+                            ? null : Graphics.depthView(sourceValidationDepthTargets[0]);
                     var validationMask0 = sourceValidationMaskTargets[0] == null
-                            ? null : sourceValidationMaskTargets[0].getColorTextureView();
+                            ? null : Graphics.colorView(sourceValidationMaskTargets[0]);
                     if (validationDepth0 != null && validationMask0 != null) {
-                        var sceneSampler = RenderSystem.getSamplerCache()
+                        var sceneSampler = Graphics.getSamplerCache()
                                 .getClampToEdge(FilterMode.LINEAR);
-                        var maskSampler = RenderSystem.getSamplerCache()
+                        var maskSampler = Graphics.getSamplerCache()
                                 .getClampToEdge(FilterMode.LINEAR);
-                        var depthSampler = RenderSystem.getSamplerCache()
+                        var depthSampler = Graphics.getSamplerCache()
                                 .getClampToEdge(FilterMode.NEAREST);
                         writePostUniforms();
                         var textures = new ArrayList<TextureBinding>(3 + MAX_SOURCE_VALIDATION_CUTS * 2);
@@ -1365,10 +1348,10 @@ public final class SpacialExcision extends Skill {
                             var slotDepthTarget = sourceValidationDepthTargets[slot];
                             var slotMaskTarget = sourceValidationMaskTargets[slot];
                             var validationDepth = sourceValidationReady[slot] && slotDepthTarget != null
-                                    ? slotDepthTarget.getDepthTextureView()
+                                    ? Graphics.depthView(slotDepthTarget)
                                     : validationDepth0;
                             var validationMask = sourceValidationReady[slot] && slotMaskTarget != null
-                                    ? slotMaskTarget.getColorTextureView()
+                                    ? Graphics.colorView(slotMaskTarget)
                                     : validationMask0;
                             if (validationDepth == null || validationMask == null) {
                                 validBindings = false;
@@ -1390,7 +1373,7 @@ public final class SpacialExcision extends Skill {
                                 textures,
                                 List.of(
                                         new UniformBinding("DynamicTransforms",
-                                                RenderSystem.getDynamicUniforms().writeTransform(
+                                                Graphics.getDynamicUniforms().writeTransform(
                                                         camera.viewRotationMatrix())),
                                         new UniformBinding("Projection", projectionFor(camera)),
                                         new UniformBinding("SpatialCutPost", postUniforms.slice())
@@ -1412,13 +1395,13 @@ public final class SpacialExcision extends Skill {
                     }
                     builder.putVec4(new Vector4f(
                             selectedCount,
-                            RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1.0f : 0.0f,
+                            Graphics.getDevice().getDeviceInfo().isZZeroToOne() ? 1.0f : 0.0f,
                             DEBUG_POST_CLASSIFICATION ? 1.0f : 0.0f,
                             0.0f));
                     for (var plane : sourceValidationPlanes) builder.putVec4(plane);
                     for (var offset : sourceValidationOffsets) builder.putVec4(offset);
                     builder.putMat4f(sourceValidationInverseProjection);
-                    RenderSystem.getDevice().createCommandEncoder()
+                    Graphics.getDevice().createCommandEncoder()
                             .writeToBuffer(postUniforms.slice(), builder.get());
                 }
             }
@@ -1447,7 +1430,7 @@ public final class SpacialExcision extends Skill {
 
             private record Segment(
                     double localCreatedTick,
-                    Identifier dimension,
+                    ResourceLocation dimension,
                     Vec3 start,
                     Vec3 end,
                     Vec3 delta,
@@ -1504,7 +1487,7 @@ public final class SpacialExcision extends Skill {
                         return;
                     }
                     var now = gameTime;
-                    var dimension = level.dimension().identifier();
+                    var dimension = level.dimension().location();
                     List<Session> snapshot;
                     pruneEndedSessions(now);
                     var iterator = SESSIONS.entrySet().iterator();
@@ -1523,7 +1506,7 @@ public final class SpacialExcision extends Skill {
                     lineVertexData.clear();
                     var lineData = lineVertexData;
                     var lineVertices = 0;
-                    var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+                    var mainTarget = Minecraft.getInstance().getMainRenderTarget();
                     var visibleCuts = new ArrayList<VisibleCut>();
                     for (var session : snapshot) {
                         for (var segment : session.segments) {
@@ -2457,32 +2440,31 @@ public final class SpacialExcision extends Skill {
                     if (vertexCount > capacityVertices) grow(vertexCount);
                     if (vertexBuffer == null) return -1.0f;
                     var totalBytes = (long) vertexCount * VERTEX_STRIDE;
-                    RenderSystem.getDevice().createCommandEncoder()
+                    Graphics.getDevice().createCommandEncoder()
                             .writeToBuffer(vertexBuffer.slice(0, totalBytes), vertices);
 
-                    var maskColor = maskTarget.getColorTextureView();
-                    var depthColor = depthTarget.getColorTextureView();
-                    var targetDepth = depthTarget.getDepthTextureView();
-                    var mainDepth = Minecraft.getInstance().gameRenderer.mainRenderTarget()
-                            .getDepthTextureView();
+                    var maskColor = Graphics.colorView(maskTarget);
+                    var depthColor = Graphics.colorView(depthTarget);
+                    var targetDepth = Graphics.depthView(depthTarget);
+                    var mainDepth = Graphics.depthView(Minecraft.getInstance().getMainRenderTarget());
                     if (maskColor == null || depthColor == null
                             || targetDepth == null || mainDepth == null) return -1.0f;
-                    var device = RenderSystem.getDevice();
+                    var device = Graphics.getDevice();
                     device.createCommandEncoder().clearColorTexture(
                             maskColor.texture(), new Vector4f(0));
-                    device.createCommandEncoder().clearDepthTexture(targetDepth.texture(), 1.0);
+                    device.createCommandEncoder().clearDepthTexture(targetDepth.texture(), 0.0);
 
                     var maskEncoder = device.createCommandEncoder();
                     try (var pass = maskEncoder.createRenderPass(
                             () -> "Spatial Cut Selected Mask", maskColor, Optional.empty(),
                             mainDepth, OptionalDouble.empty())) {
-                        pass.setPipeline(RenderSystem.getCompiledPipeline(CutPipelines.SPATIAL_CUT_MASK));
+                        pass.setPipeline(Graphics.getCompiledPipeline(CutPipelines.SPATIAL_CUT_MASK));
                         pass.setUniform("Projection", projectionFor(camera));
                         pass.setUniform("DynamicTransforms",
-                                RenderSystem.getDynamicUniforms().writeTransform(
+                                Graphics.getDynamicUniforms().writeTransform(
                                         camera.viewRotationMatrix()));
                         pass.setVertexBuffer(0, vertexBuffer.slice(0, totalBytes));
-                        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.TRIANGLES);
+                        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
                         pass.setIndexBuffer(sequential.getBuffer(vertexCount), sequential.type());
                         pass.drawIndexed(vertexCount, 1, 0, 0, 0);
                     }
@@ -2491,15 +2473,15 @@ public final class SpacialExcision extends Skill {
                     try (var pass = encoder.createRenderPass(
                             () -> "Spatial Cut Selected Depth", depthColor, Optional.empty(),
                             targetDepth, OptionalDouble.empty())) {
-                        pass.setPipeline(RenderSystem.getCompiledPipeline(CutPipelines.SPATIAL_CUT_DEPTH));
+                        pass.setPipeline(Graphics.getCompiledPipeline(CutPipelines.SPATIAL_CUT_DEPTH));
                         pass.setUniform("Projection", projectionFor(camera));
                         pass.setUniform("DynamicTransforms",
-                                RenderSystem.getDynamicUniforms().writeTransform(
+                                Graphics.getDynamicUniforms().writeTransform(
                                         camera.viewRotationMatrix()));
                         pass.setUniform("Sampler0", mainDepth,
-                                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+                                Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                         pass.setVertexBuffer(0, vertexBuffer.slice(0, totalBytes));
-                        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.TRIANGLES);
+                        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
                         pass.setIndexBuffer(sequential.getBuffer(vertexCount), sequential.type());
                         pass.drawIndexed(vertexCount, 1, 0, 0, 0);
                     }
@@ -2510,7 +2492,7 @@ public final class SpacialExcision extends Skill {
                     if (vertexBuffer == null) return;
                     var old = vertexBuffer;
                     capacityVertices = Math.max(requiredVertices, capacityVertices * 2);
-                    vertexBuffer = RenderSystem.getDevice().createBuffer(
+                    vertexBuffer = Graphics.getDevice().createBuffer(
                             () -> "Spatial Cut Mask Vertices",
                             GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                             (long) capacityVertices * VERTEX_STRIDE
@@ -2582,7 +2564,7 @@ public final class SpacialExcision extends Skill {
                     vertexData.put(copy);
                     vertexData.flip();
                     draw(
-                            RenderSystem.getDevice(), color, depth, projectionFor(camera),
+                            Graphics.getDevice(), color, depth, projectionFor(camera),
                             camera.viewRotationMatrix(), gameTime, vertexData, vertexCount);
                 }
 
@@ -2594,8 +2576,8 @@ public final class SpacialExcision extends Skill {
                 ) {
                     if (vertexBuffer == null || vertexCount <= 0) return;
                     var minecraft = Minecraft.getInstance();
-                    var color = minecraft.gameRenderer.mainRenderTarget().getColorTextureView();
-                    var depth = minecraft.gameRenderer.mainRenderTarget().getDepthTextureView();
+                    var color = Graphics.colorView(minecraft.getMainRenderTarget());
+                    var depth = Graphics.depthView(minecraft.getMainRenderTarget());
                     if (color == null || depth == null) return;
                     if (vertexCount > capacityVertices) grow(vertexCount);
                     var totalBytes = (long) vertexCount * LINE_VERTEX_STRIDE;
@@ -2610,7 +2592,7 @@ public final class SpacialExcision extends Skill {
                     vertexData.put(copy);
                     vertexData.flip();
                     draw(
-                            RenderSystem.getDevice(), color, depth, projectionFor(camera),
+                            Graphics.getDevice(), color, depth, projectionFor(camera),
                             camera.viewRotationMatrix(), gameTime, vertexData, vertexCount);
                 }
 
@@ -2644,18 +2626,18 @@ public final class SpacialExcision extends Skill {
                             () -> "Spatial Cut " + kind,
                             color, Optional.empty(), depth, OptionalDouble.empty()
                     )) {
-                        pass.setPipeline(RenderSystem.getCompiledPipeline(switch (kind) {
+                        pass.setPipeline(Graphics.getCompiledPipeline(switch (kind) {
                             case MATERIAL -> CutPipelines.SPATIAL_CUT_MATERIAL;
                             case GLOW -> CutPipelines.SPATIAL_CUT_GLOW;
                         }));
                         pass.setUniform("Projection", projection);
                         pass.setUniform("DynamicTransforms",
-                                RenderSystem.getDynamicUniforms().writeTransform(viewRotation));
+                                Graphics.getDynamicUniforms().writeTransform(viewRotation));
                         pass.setUniform("SpatialCutFlow", flowUniforms.slice());
-                        pass.setUniform("Sampler0", endSky.getTextureView(), endSky.getSampler());
-                        pass.setUniform("Sampler1", endPortal.getTextureView(), endPortal.getSampler());
+                        pass.setUniform("Sampler0", Graphics.textureView(endSky), Graphics.sampler(endSky));
+                        pass.setUniform("Sampler1", Graphics.textureView(endPortal), Graphics.sampler(endPortal));
                         pass.setVertexBuffer(0, vertexBuffer.slice(0, totalBytes));
-                        var sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.TRIANGLES);
+                        var sequential = Graphics.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
                         pass.setIndexBuffer(sequential.getBuffer(totalVertices), sequential.type());
                         pass.drawIndexed(totalVertices, 1, 0, 0, 0);
                     }
@@ -2665,7 +2647,7 @@ public final class SpacialExcision extends Skill {
                     if (vertexBuffer == null) return;
                     var old = vertexBuffer;
                     capacityVertices = Math.max(requiredVertices, capacityVertices * 2);
-                    vertexBuffer = RenderSystem.getDevice().createBuffer(
+                    vertexBuffer = Graphics.getDevice().createBuffer(
                             () -> "Spatial Cut " + kind + " Vertices",
                             GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                             (long) capacityVertices * LINE_VERTEX_STRIDE
@@ -2717,7 +2699,7 @@ public final class SpacialExcision extends Skill {
 
             var skill = Skills.SPACIAL_EXCISION.get();
             skill.executeActive(player, (ctx, actualCost) -> {
-                var server = player.level().getServer();
+                var server = player.serverLevel().getServer();
                 var startTick = server.getTickCount();
                 var context = new Context(player, UUID.randomUUID(), startTick,
                         startTick + DURATION_TICKS);
@@ -2777,7 +2759,7 @@ public final class SpacialExcision extends Skill {
 
         private Context(ServerPlayer player, UUID sessionId, long startTick, long endTick) {
             super(player);
-            server = player.level().getServer();
+            server = player.serverLevel().getServer();
             this.sessionId = sessionId;
             this.startTick = startTick;
             this.endTick = endTick;
@@ -2889,7 +2871,7 @@ public final class SpacialExcision extends Skill {
             target.setDeltaMovement(Field.pulledVelocity(
                     target.getDeltaMovement(), bounds,
                     segment.start(), segment.end(), distance));
-            target.syncVelocity = true;
+            target.hurtMarked = true;
             target.resetFallDistance();
             if (target instanceof ServerPlayer targetPlayer) {
                 targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
@@ -2930,7 +2912,7 @@ public final class SpacialExcision extends Skill {
 
             var segment = new RecordedSegment(
                     event.origin(), event.destination(), event.preTeleportYaw(),
-                    event.sourceLevel().dimension().identifier(),
+                    event.sourceLevel().dimension().location(),
                     event.sourceLevel().getRandom().nextLong(), now, new HashSet<>(),
                     new HashMap<>()
             );
@@ -2987,7 +2969,7 @@ public final class SpacialExcision extends Skill {
                 Vec3 start,
                 Vec3 end,
                 float preTeleportYaw,
-                Identifier dimension,
+                ResourceLocation dimension,
                 long seed,
                 long createdTick,
                 Set<UUID> spawnStrikeClaims,
@@ -3243,25 +3225,25 @@ public final class SpacialExcision extends Skill {
         public static final StreamCodec<ByteBuf, SegmentPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     writeUuid(buffer, packet.sessionId);
-                    ByteBufCodecs.LONG.encode(buffer, packet.startTick);
-                    ByteBufCodecs.LONG.encode(buffer, packet.createdTick);
-                    ByteBufCodecs.LONG.encode(buffer, packet.endTick);
+                    AcademyStreamCodecs.LONG.encode(buffer, packet.startTick);
+                    AcademyStreamCodecs.LONG.encode(buffer, packet.createdTick);
+                    AcademyStreamCodecs.LONG.encode(buffer, packet.endTick);
                     ByteBufCodecs.STRING_UTF8.encode(buffer, packet.dimension.toString());
-                    Vec3.STREAM_CODEC.encode(buffer, packet.start);
-                    Vec3.STREAM_CODEC.encode(buffer, packet.end);
+                    AcademyStreamCodecs.VEC3.encode(buffer, packet.start);
+                    AcademyStreamCodecs.VEC3.encode(buffer, packet.end);
                     ByteBufCodecs.FLOAT.encode(buffer, packet.preTeleportYaw);
-                    ByteBufCodecs.LONG.encode(buffer, packet.seed);
+                    AcademyStreamCodecs.LONG.encode(buffer, packet.seed);
                 },
                 buffer -> new SegmentPacket(
                         readUuid(buffer),
-                        ByteBufCodecs.LONG.decode(buffer),
-                        ByteBufCodecs.LONG.decode(buffer),
-                        ByteBufCodecs.LONG.decode(buffer),
+                        AcademyStreamCodecs.LONG.decode(buffer),
+                        AcademyStreamCodecs.LONG.decode(buffer),
+                        AcademyStreamCodecs.LONG.decode(buffer),
                         Objects.requireNonNull(parseIdentifier(ByteBufCodecs.STRING_UTF8.decode(buffer))),
-                        Vec3.STREAM_CODEC.decode(buffer),
-                        Vec3.STREAM_CODEC.decode(buffer),
+                        AcademyStreamCodecs.VEC3.decode(buffer),
+                        AcademyStreamCodecs.VEC3.decode(buffer),
                         ByteBufCodecs.FLOAT.decode(buffer),
-                        ByteBufCodecs.LONG.decode(buffer)
+                        AcademyStreamCodecs.LONG.decode(buffer)
                 )
         );
 
@@ -3269,13 +3251,13 @@ public final class SpacialExcision extends Skill {
         private final long startTick;
         private final long createdTick;
         private final long endTick;
-        private final Identifier dimension;
+        private final ResourceLocation dimension;
         private final Vec3 start;
         private final Vec3 end;
         private final float preTeleportYaw;
         private final long seed;
 
-        public SegmentPacket(UUID sessionId, long startTick, long createdTick, long endTick, Identifier dimension,
+        public SegmentPacket(UUID sessionId, long startTick, long createdTick, long endTick, ResourceLocation dimension,
                              Vec3 start, Vec3 end, float preTeleportYaw, long seed) {
             this.sessionId = sessionId;
             this.startTick = startTick;
@@ -3304,7 +3286,7 @@ public final class SpacialExcision extends Skill {
             return endTick;
         }
 
-        public Identifier dimension() {
+        public ResourceLocation dimension() {
             return dimension;
         }
 
@@ -3362,7 +3344,7 @@ public final class SpacialExcision extends Skill {
         return new UUID(buffer.readLong(), buffer.readLong());
     }
 
-    private static @Nullable Identifier parseIdentifier(String value) {
-        return Identifier.tryParse(value);
+    private static @Nullable ResourceLocation parseIdentifier(String value) {
+        return ResourceLocation.tryParse(value);
     }
 }

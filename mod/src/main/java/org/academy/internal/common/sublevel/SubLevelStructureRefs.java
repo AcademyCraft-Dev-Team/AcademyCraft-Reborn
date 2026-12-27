@@ -1,6 +1,6 @@
 package org.academy.internal.common.sublevel;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureRef;
 
@@ -8,12 +8,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class SubLevelStructureRefs {
-    public static final Identifier BACKEND = AcademyCraft.academy("sublevel");
+    public static final ResourceLocation BACKEND = AcademyCraft.academy("sublevel");
 
     private SubLevelStructureRefs() {
     }
 
-    public static StructureRef of(SubLevel subLevel, Identifier dimension, long generation) {
+    public static StructureRef of(SubLevel subLevel, ResourceLocation dimension, long generation) {
         Objects.requireNonNull(subLevel, "subLevel");
         Objects.requireNonNull(dimension, "dimension");
         if (generation < 0) throw new IllegalArgumentException("generation cannot be negative");

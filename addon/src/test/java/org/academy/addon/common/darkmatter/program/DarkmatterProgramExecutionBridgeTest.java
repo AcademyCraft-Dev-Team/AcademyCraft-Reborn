@@ -1,7 +1,7 @@
 package org.academy.addon.common.darkmatter.program;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.addon.program.AddonProgramFixture;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
@@ -136,7 +136,7 @@ class DarkmatterProgramExecutionBridgeTest {
         var transaction = new ProgramActionTransaction();
 
         var result = PROGRAM_RUNTIME.session(compiled.program()).run(100L, 64,
-                id -> id.equals(collection) ? (_, _, _) -> ProgramNodeStep.data(
+                id -> id.equals(collection) ? (unused, unused2, unused3) -> ProgramNodeStep.data(
                         Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, targets)))
                         : definition.executors().find(id), PROGRAM_RUNTIME.frame(transaction, runtime));
 
@@ -150,7 +150,7 @@ class DarkmatterProgramExecutionBridgeTest {
 
     private static ProgramGraph.Node node(
             int id,
-            Identifier type,
+            ResourceLocation type,
             JsonObject configuration
     ) {
         var nodeType = AddonProgramFixture.require(
@@ -161,7 +161,7 @@ class DarkmatterProgramExecutionBridgeTest {
 
     private static ProgramGraph.Node powerNode(
             int id,
-            Identifier type,
+            ResourceLocation type,
             int power
     ) {
         var configuration = new JsonObject();

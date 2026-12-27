@@ -1,5 +1,6 @@
 package org.academy.internal.client.app.music.backend
 
+import net.minecraft.util.profiling.ProfilerFiller
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
@@ -9,7 +10,7 @@ import net.minecraft.server.packs.resources.ResourceManager
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent
 import org.academy.AcademyCraft
 import org.academy.internal.client.app.music.data.MusicData
 import java.io.InputStreamReader
@@ -28,12 +29,13 @@ object MusicLoader : PreparableReloadListener {
     private const val FILE_PATH = "musics/music_player.json"
 
     override fun reload(
-        currentReload: PreparableReloadListener.SharedState,
-        taskExecutor: Executor,
         preparationBarrier: PreparableReloadListener.PreparationBarrier,
+        manager: ResourceManager,
+        preparationProfiler: ProfilerFiller,
+        reloadProfiler: ProfilerFiller,
+        taskExecutor: Executor,
         reloadExecutor: Executor
     ): CompletableFuture<Void> {
-        val manager = currentReload.resourceManager()
         val future = CompletableFuture.supplyAsync({ loadAllMusicData(manager) }, taskExecutor)
         return future
             .thenCompose { preparationBarrier.wait(it) }
@@ -74,7 +76,7 @@ object MusicLoader : PreparableReloadListener {
     }
 
     @SubscribeEvent
-    fun onAddReloadListener(event: AddClientReloadListenersEvent) {
-        event.addListener(AcademyCraft.academy("music_loader"), MusicLoader)
+    fun onAddReloadListener(event: RegisterClientReloadListenersEvent) {
+        event.registerReloadListener(this)
     }
 }

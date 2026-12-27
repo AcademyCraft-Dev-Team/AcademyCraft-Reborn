@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import org.academy.api.common.structure.StructureBlockSummary;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
@@ -36,7 +36,7 @@ public final class ProgramStructureFilters {
             if (tokens.isEmpty() || tokens.size() > 64) throw new IllegalArgumentException("Invalid selector count");
             return tokens.stream().map(value -> {
                 boolean tag = value.startsWith("#");
-                var id = Identifier.parse(tag ? value.substring(1) : value);
+                var id = ResourceLocation.parse(tag ? value.substring(1) : value);
                 if (id.getPath().isEmpty()) throw new IllegalArgumentException("Empty block identifier");
                 return new Selector(id, tag);
             }).toList();
@@ -52,18 +52,18 @@ public final class ProgramStructureFilters {
                 throw new IllegalArgumentException("Unknown structure source filter");
             }
             if (skill == null || skill.length() > 256) throw new IllegalArgumentException("Invalid skill identifier");
-            if (Identifier.parse(skill).getPath().isEmpty()) throw new IllegalArgumentException("Empty skill identifier");
+            if (ResourceLocation.parse(skill).getPath().isEmpty()) throw new IllegalArgumentException("Empty skill identifier");
         }
         public boolean matches(ProgramStructureSource source) {
             return switch (sourceMode) {
                 case "marked" -> source.metadata().isPresent();
                 case "unmarked" -> source.metadata().isEmpty();
                 case "owned_by_caster" -> source.ownedByCaster();
-                case "skill" -> source.metadata().filter(value -> value.skillId().equals(Identifier.parse(skill))).isPresent();
+                case "skill" -> source.metadata().filter(value -> value.skillId().equals(ResourceLocation.parse(skill))).isPresent();
                 case "fragment" -> source.metadata().filter(value -> value.source() == StructureProvenance.CreationKind.SKILL_FRAGMENT).isPresent();
                 default -> throw new IllegalStateException("Invalid source filter");
             };
         }
     }
-    private record Selector(Identifier id, boolean tag) {}
+    private record Selector(ResourceLocation id, boolean tag) {}
 }

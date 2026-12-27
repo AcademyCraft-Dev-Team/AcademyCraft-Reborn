@@ -1,11 +1,12 @@
 package org.academy.addon.common.mentalout.skills.lv3;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
@@ -76,7 +77,7 @@ public final class CommandPositioning extends Skill {
                         InputConstants.PRESS,
                         0
                 )
-        ), _ -> Client.use());
+        ), unused -> Client.use());
     }
 
     @Override
@@ -85,14 +86,14 @@ public final class CommandPositioning extends Skill {
     }
 
     private boolean executeCommand(ServerPlayer player, float cost, Runnable action) {
-        return executeActive(player, _ -> cost, (_, _) -> action.run());
+        return executeActive(player, unused -> cost, (unused, unused2) -> action.run());
     }
 
     public static PositioningResult applyToSubjects(
             ServerPlayer player,
             Collection<? extends LivingEntity> requestedSubjects,
             ControlDestination destination,
-            Identifier source,
+            ResourceLocation source,
             int priority,
             boolean formationEnabled
     ) {
@@ -263,7 +264,7 @@ public final class CommandPositioning extends Skill {
                             : MentaloutTargeting.MAX_SIGHT_RANGE
             );
             if (destination instanceof ControlDestination.Entity(var uuid)
-                    && player.level().getEntity(uuid) instanceof LivingEntity living
+                    && player.serverLevel().getEntity(uuid) instanceof LivingEntity living
                     && COMBAT.preventsPvp(player, living)) return;
             if (destination == null) {
                 feedback(player, "message.academy.mentalout.command_positioning.no_destination");
@@ -339,7 +340,7 @@ public final class CommandPositioning extends Skill {
                 if (destination instanceof ControlDestination.Position point) {
                     MentaloutVisualEffects.commandPing(player, point.value());
                 } else if (destination instanceof ControlDestination.Entity entity
-                        && player.level().getEntity(entity.uuid()) instanceof LivingEntity target) {
+                        && player.serverLevel().getEntity(entity.uuid()) instanceof LivingEntity target) {
                     MentaloutVisualEffects.commandPing(player, target.position());
                 }
             }
@@ -356,13 +357,13 @@ public final class CommandPositioning extends Skill {
         }
 
         private static void feedback(ServerPlayer player, String key, Object... arguments) {
-            player.sendOverlayMessage(Component.translatable(key, arguments));
+            player.displayClientMessage(Component.translatable(key, arguments), true);
         }
     }
 
     @PacketTarget(ThreadType.SERVER)
     public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
-        public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
+        public static final StreamCodec<ByteBuf, UsePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 UsePacket::new,
                 UsePacket::getRequestSequence
         );

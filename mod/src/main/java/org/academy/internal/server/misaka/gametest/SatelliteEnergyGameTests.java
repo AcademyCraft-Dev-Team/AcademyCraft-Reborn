@@ -1,15 +1,13 @@
 package org.academy.internal.server.misaka.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,12 +20,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
-import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.academy.api.common.energy.StackEnergyStorage;
+import net.neoforged.neoforge.energy.EnergyStorage;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.wireless.EquipmentEnergy;
 import org.academy.internal.server.wireless.SatelliteEnergyService;
@@ -45,37 +39,35 @@ import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
 @EventBusSubscriber
+@GameTestHolder("academy")
 public final class SatelliteEnergyGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("satellite_energy_function");
-    private static final Map<BlockEntity, SimpleEnergyHandler> FE_RECEIVERS = new WeakHashMap<>();
+    private static final ResourceLocation TYPE = AcademyCraft.academy("satellite_energy_function");
+    private static final Map<BlockEntity, EnergyStorage> FE_RECEIVERS = new WeakHashMap<>();
 
     @SubscribeEvent
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerItem(Capabilities.Energy.ITEM,
-                (_, access) -> new ItemAccessEnergyHandler(access, ItemDataComponents.ENERGY.get(), 150, 150, 150),
+        event.registerItem(Capabilities.EnergyStorage.ITEM,
+                (access, unused) -> new StackEnergyStorage(access, ItemDataComponents.ENERGY.get(), 150, 150, 150),
                 net.minecraft.world.item.Items.SNOWBALL);
-        event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, furnace, side) ->
+        event.registerBlock(Capabilities.EnergyStorage.BLOCK, (level, pos, state, furnace, side) ->
                         furnace != null && side == Direction.WEST
-                                ? FE_RECEIVERS.computeIfAbsent(furnace, key -> new SimpleEnergyHandler(4000)) : null,
+                                ? FE_RECEIVERS.computeIfAbsent(furnace, key -> new EnergyStorage(4000)) : null,
                 net.minecraft.world.level.block.Blocks.FURNACE);
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(SatelliteEnergyGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("satellite_energy"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 200, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("satellite_energy"), new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"), 200, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -97,15 +89,14 @@ public final class SatelliteEnergyGameTests {
                 position, sourceLevel.dimension(), position.offset(2, 0, 0), null, MisakaRelayEntry.Phase.ORBIT);
         MisakaRelayRegistry.get(sourceLevel.getServer()).testingPutOrbit(entry);
         MisakaNetworkGovernance.get(sourceLevel.getServer()).grant(network, receiver.getUUID(),
-                receiver.getGameProfile().name(), MisakaNetworkPermission.ENERGY_USE);
+                receiver.getGameProfile().getName(), MisakaNetworkPermission.ENERGY_USE);
         tower.setEnergyStored(200_000);
         return new Fixture(network, satellite, sourceLevel, tower);
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) {
+        private Instance(GameTestData data) {
             super(data);
         }
 
@@ -116,7 +107,7 @@ public final class SatelliteEnergyGameTests {
             var nether = server.getLevel(Level.NETHER);
             helper.assertTrue(nether != null, "The remote receiver uses the real Nether dimension");
             var receiver = FakePlayerFactory.get(nether, new GameProfile(UUID.randomUUID(), "energy-remote"));
-            receiver.snapTo(1_000_000, 100, -1_000_000, 0, 0);
+            receiver.moveTo(1_000_000, 100, -1_000_000, 0, 0);
             var tablet = new ItemStack(Items.ABILITY_CONTROL_TABLET.get());
             var second = new ItemStack(Items.ABILITY_CONTROL_TABLET.get());
             receiver.setItemSlot(EquipmentSlot.HEAD, tablet);
@@ -139,7 +130,7 @@ public final class SatelliteEnergyGameTests {
                 var other = FakePlayerFactory.get(nether, new GameProfile(UUID.randomUUID(), "energy-peer" + index));
                 other.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ABILITY_CONTROL_TABLET.get()));
                 MisakaNetworkGovernance.get(server).grant(fixture.network(), other.getUUID(),
-                        other.getGameProfile().name(), MisakaNetworkPermission.ENERGY_USE);
+                        other.getGameProfile().getName(), MisakaNetworkPermission.ENERGY_USE);
                 shared += SatelliteEnergyService.chargeEquipment(other, other, fixture.network(), 1000);
             }
             helper.assertTrue(shared == 4000, "All receivers share the satellite's output cap");
@@ -158,8 +149,8 @@ public final class SatelliteEnergyGameTests {
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 300,
                         "A stack exposing only FE can receive paid satellite energy");
                 var chargedStack = receiver.getInventory().getItem(21);
-                var fe = ItemAccess.forStack(chargedStack).getCapability(Capabilities.Energy.ITEM);
-                helper.assertTrue(chargedStack.getCount() == 2 && fe != null && fe.getAmountAsInt() == 300
+                var fe = chargedStack.getCapability(Capabilities.EnergyStorage.ITEM);
+                helper.assertTrue(chargedStack.getCount() == 2 && fe != null && fe.getEnergyStored() == 300
                                 && before - fixture.tower().getEnergyStored() == 300,
                         "FE is written back to the inventory slot without losing items or energy");
                 receiver.getInventory().setItem(21, ItemStack.EMPTY);
@@ -171,12 +162,12 @@ public final class SatelliteEnergyGameTests {
                 org.academy.internal.server.misaka.MisakaEquipmentCharging.configure(receiver, fixture.network(), false);
                 helper.assertTrue(!preferences.settings(receiver.getUUID()).enabled(),
                         "A player can disable charging after energy permission has been revoked");
-                governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().name(), MisakaNetworkPermission.ACCESS);
+                governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().getName(), MisakaNetworkPermission.ACCESS);
                 before = fixture.tower().getEnergyStored();
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 0,
                         "Compute access does not permit energy withdrawal after revocation");
                 helper.assertTrue(fixture.tower().getEnergyStored() == before, "Unauthorized requests do not drain the tower");
-                governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().name(), MisakaNetworkPermission.ENERGY_USE);
+                governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().getName(), MisakaNetworkPermission.ENERGY_USE);
                 var entry = MisakaRelayRegistry.get(server).get(fixture.satellite());
                 entry.phase = MisakaRelayEntry.Phase.LAUNCHING;
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 0,
@@ -201,15 +192,6 @@ public final class SatelliteEnergyGameTests {
             });
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Satellite energy routing and equipment charging");
-        }
     }
 
     private static void verifyWirelessFe(GameTestHelper helper) {
@@ -219,25 +201,17 @@ public final class SatelliteEnergyGameTests {
         level.setBlockAndUpdate(pos.east(), net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState());
         var node = (WirelessNodeBlockEntity) level.getBlockEntity(pos);
         node.setEnergyStored(30_000);
-        var top = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.UP);
-        var bottom = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.DOWN);
+        var top = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.UP);
+        var bottom = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.DOWN);
         helper.assertTrue(top != null && top == bottom, "All node faces expose the same FE output");
-        try (var transaction = Transaction.openRoot()) {
-            helper.assertTrue(top.extract(20_000, transaction) == 20_000, "Pipes can extract through a face");
-        }
-        helper.assertTrue(node.getEnergyStored() == 30_000, "Aborted pipe extraction restores energy");
-        try (var transaction = Transaction.openRoot()) {
-            helper.assertTrue(top.extract(6000, transaction) == 6000, "Aborted extraction also restores the output budget");
-            transaction.commit();
-        }
+        helper.assertTrue(top.extractEnergy(20_000, true) == 20_000, "Pipes can extract through a face");
+        helper.assertTrue(node.getEnergyStored() == 30_000, "Simulated pipe extraction preserves energy");
+        helper.assertTrue(top.extractEnergy(6000, false) == 6000, "Simulation preserves the output budget");
         node.serverTick(level, pos);
-        var receiver = level.getCapability(Capabilities.Energy.BLOCK, pos.east(), Direction.WEST);
-        helper.assertTrue(receiver != null && receiver.getAmountAsInt() == 4000,
+        var receiver = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.east(), Direction.WEST);
+        helper.assertTrue(receiver != null && receiver.getEnergyStored() == 4000,
                 "The node pushes FE through the adjacent receiver's touching face");
-        try (var transaction = Transaction.openRoot()) {
-            helper.assertTrue(bottom.extract(20_000, transaction) == 10_000, "Push and pull share one per-tick cap");
-            transaction.commit();
-        }
+        helper.assertTrue(bottom.extractEnergy(20_000, false) == 10_000, "Push and pull share one per-tick cap");
         helper.assertTrue(node.getEnergyStored() == 10_000, "All committed FE output is deducted exactly once");
         verifyGeothermalCharging(helper, pos.south(4));
     }

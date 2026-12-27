@@ -9,12 +9,12 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.AcademyCraft;
 
 import java.util.*;
 
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+@EventBusSubscriber
 public final class PayloadIsolation {
     private record Cell(ServerLevel level, BlockPos pos) {}
     private static final Map<Cell, Set<UUID>> LOCKS = new HashMap<>();
@@ -44,7 +44,7 @@ public final class PayloadIsolation {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void breakBlock(BreakBlockEvent event) {
+    public static void breakBlock(BreakEvent event) {
         if (event.getLevel() instanceof ServerLevel level && locked(level, event.getPos())) event.setCanceled(true);
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST)

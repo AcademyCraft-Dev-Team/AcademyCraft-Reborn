@@ -1,7 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
@@ -36,22 +36,22 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     private final Map<UUID, Long> allocationRevision = new HashMap<>();
     private long nextRevision;
 
-    private final ConcurrentHashMap<UUID, Map<Identifier, Integer>> effectiveByPlayer = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Map<ResourceLocation, Integer>> effectiveByPlayer = new ConcurrentHashMap<>();
 
-    private final ConcurrentHashMap<UUID, Set<Identifier>> previouslyPresent = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Set<ResourceLocation>> previouslyPresent = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<UUID, Float> actualRemaining = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Map<Identifier, Float>> forceReserved = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Set<Identifier>> touchedThisTick = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Map<ResourceLocation, Float>> forceReserved = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Set<ResourceLocation>> touchedThisTick = new ConcurrentHashMap<>();
 
-    private final ConcurrentHashMap<UUID, LinkedHashMap<Identifier, Float>> pendingCalls = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, LinkedHashMap<ResourceLocation, Float>> pendingCalls = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<UUID, Float> pendingPoolStart = new ConcurrentHashMap<>();
 
-    private final ConcurrentHashMap<UUID, Map<Identifier, Float>> grantedThisTick = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Map<ResourceLocation, Float>> grantedThisTick = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<UUID, Float> actualShareAtOpen = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Identifier, Long> lastErrorLogTick = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<ResourceLocation, Long> lastErrorLogTick = new ConcurrentHashMap<>();
 
     private final ThreadLocal<Boolean> reentrantOnCompute = ThreadLocal.withInitial(() -> false);
 
@@ -146,7 +146,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
                 return true;
             }
         }
-        var stored = MisakaPlayerDeviceAllocations.get(player.level().getServer());
+        var stored = MisakaPlayerDeviceAllocations.get(player.serverLevel().getServer());
         return stored.neverConfigured(player.getUUID()) && !MisakaDevicePresence.presentDevices(player).isEmpty();
     }
 
@@ -184,7 +184,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public float consumeRate(ServerPlayer player, Identifier deviceId, float mskPerSecond) {
+    public float consumeRate(ServerPlayer player, ResourceLocation deviceId, float mskPerSecond) {
         if (Boolean.TRUE.equals(reentrantOnCompute.get())) {
             return 0.0f;
         }
@@ -206,7 +206,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
                 && !MisakaDevicePresence.isActivelyUsing(player, device)) {
             return 0.0f;
         }
-        boolean neverConfigured = MisakaPlayerDeviceAllocations.get(player.level().getServer())
+        boolean neverConfigured = MisakaPlayerDeviceAllocations.get(player.serverLevel().getServer())
                 .neverConfigured(player.getUUID());
         int effective = effectivePercent(player, deviceId);
         if (effective <= 0 && !neverConfigured) {
@@ -261,7 +261,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         openWindow(player);
     }
 
-    public float grantedThisTick(ServerPlayer player, Identifier deviceId) {
+    public float grantedThisTick(ServerPlayer player, ResourceLocation deviceId) {
         if (player == null || deviceId == null) {
             return 0.0f;
         }
@@ -286,7 +286,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         var grants = MisakaComputeWindowMath.flushActualCalls(pool, calls);
         float used = MisakaComputeWindowMath.totalGranted(grants);
         actualRemaining.put(uuid, Math.max(0.0f, pool - used));
-        var grantMap = new HashMap<Identifier, Float>();
+        var grantMap = new HashMap<ResourceLocation, Float>();
         for (var grant : grants) {
             grantMap.put(grant.id(), grant.amount());
         }
@@ -324,8 +324,8 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public Snapshot snapshot(ServerPlayer player, UUID network, Identifier deviceId) {
-        if (server == null || player.level().getServer() != server || NO_NETWORK.equals(network)) {
+    public Snapshot snapshot(ServerPlayer player, UUID network, ResourceLocation deviceId) {
+        if (server == null || player.serverLevel().getServer() != server || NO_NETWORK.equals(network)) {
             return Snapshot.DENIED;
         }
         var governance = MisakaNetworkGovernance.get(server);
@@ -350,11 +350,11 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
 
     @Override
     public boolean trySelectNetwork(ServerPlayer player, UUID network) {
-        if (server == null || player.level().getServer() != server || NO_NETWORK.equals(network)
+        if (server == null || player.serverLevel().getServer() != server || NO_NETWORK.equals(network)
                 || Boolean.TRUE.equals(reentrantOnCompute.get())) return false;
         var governance = MisakaNetworkGovernance.get(server);
         if (!governance.hasPermission(player, network, MisakaNetworkPermission.ACCESS)
-                || !MisakaNetworkCoverage.canUseMisakaService(player.level(), network, player.blockPosition())) {
+                || !MisakaNetworkCoverage.canUseMisakaService(player.serverLevel(), network, player.blockPosition())) {
             return false;
         }
         return MisakaActiveNetworkData.get(server).trySetActive(player, network, server.overworld().getGameTime());
@@ -369,7 +369,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int effectivePercent(ServerPlayer player, Identifier deviceId) {
+    public int effectivePercent(ServerPlayer player, ResourceLocation deviceId) {
         if (player == null || deviceId == null) {
             return 0;
         }
@@ -381,7 +381,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int lastPercent(ServerPlayer player, Identifier deviceId) {
+    public int lastPercent(ServerPlayer player, ResourceLocation deviceId) {
         if (player == null || deviceId == null || server == null) {
             return 0;
         }
@@ -408,7 +408,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return MisakaComputeContribution.cpPerMsk(server);
     }
 
-    public Map<Identifier, Integer> effectiveSnapshot(ServerPlayer player) {
+    public Map<ResourceLocation, Integer> effectiveSnapshot(ServerPlayer player) {
         if (player == null) {
             return Map.of();
         }
@@ -416,13 +416,13 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return map == null ? Map.of() : Map.copyOf(map);
     }
 
-    public void setDeviceAllocations(ServerPlayer player, Map<Identifier, Integer> percents) {
+    public void setDeviceAllocations(ServerPlayer player, Map<ResourceLocation, Integer> percents) {
         if (player == null || server == null) {
             return;
         }
         MisakaPlayerDeviceAllocations.get(server).setLastPercents(player.getUUID(), percents);
         var present = MisakaDevicePresence.presentDevices(player);
-        var next = new LinkedHashMap<Identifier, Integer>();
+        var next = new LinkedHashMap<ResourceLocation, Integer>();
         int sum = 0;
         for (var device : present) {
             int last = MisakaPlayerDeviceAllocations.get(server).lastPercent(player.getUUID(), device.id());
@@ -441,12 +441,12 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             if (!next.containsKey(device.id())) {
                 int last = MisakaPlayerDeviceAllocations.get(server).lastPercent(player.getUUID(), device.id());
                 if (last > 0) {
-                    player.sendOverlayMessage(Component.translatable(
+                    player.displayClientMessage(Component.translatable(
                             "message.academy.misaka_device_quota_insufficient",
                             device.displayName(),
                             last,
                             100 - sum
-                    ));
+                    ), true);
                 }
             }
         }
@@ -460,7 +460,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         }
         UUID uuid = player.getUUID();
         var present = MisakaDevicePresence.presentDevices(player);
-        var presentIds = new HashSet<Identifier>();
+        var presentIds = new HashSet<ResourceLocation>();
         for (var device : present) {
             presentIds.add(device.id());
         }
@@ -479,7 +479,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         current.keySet().removeIf(id -> !presentIds.contains(id));
 
         for (var device : present) {
-            Identifier id = device.id();
+            ResourceLocation id = device.id();
             if (prev.contains(id)) {
                 continue;
             }
@@ -493,18 +493,18 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
                 current.put(id, last);
             } else {
                 current.put(id, 0);
-                player.sendOverlayMessage(Component.translatable(
+                player.displayClientMessage(Component.translatable(
                         "message.academy.misaka_device_quota_insufficient",
                         device.displayName(),
                         last,
                         Math.max(0, 100 - others)
-                ));
+                ), true);
                 syncNeeded = true;
             }
         }
 
         for (var device : present) {
-            Identifier id = device.id();
+            ResourceLocation id = device.id();
             if (!current.containsKey(id)) {
                 current.put(id, 0);
             }
@@ -524,7 +524,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             return;
         }
         float expectedActual = 0.0f;
-        var expectedForce = new HashMap<Identifier, Float>();
+        var expectedForce = new HashMap<ResourceLocation, Float>();
         for (var device : MisakaDevicePresence.presentDevices(player)) {
             int percent = effectivePercent(player, device.id());
             if (percent <= 0) {
@@ -555,8 +555,8 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         }
     }
 
-    private static Map<Identifier, Integer> equalSplit(List<MisakaComputeDevice> present) {
-        var next = new LinkedHashMap<Identifier, Integer>();
+    private static Map<ResourceLocation, Integer> equalSplit(List<MisakaComputeDevice> present) {
+        var next = new LinkedHashMap<ResourceLocation, Integer>();
         int n = present.size();
         if (n == 0) {
             return next;
@@ -572,7 +572,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return next;
     }
 
-    private static int sumExcept(Map<Identifier, Integer> map, Identifier except) {
+    private static int sumExcept(Map<ResourceLocation, Integer> map, ResourceLocation except) {
         int sum = 0;
         for (var entry : map.entrySet()) {
             if (entry.getKey().equals(except)) {
@@ -587,7 +587,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         UUID uuid = player.getUUID();
         allocationRevision.put(uuid, ++nextRevision);
         float budget = budgetMskPerSec.getOrDefault(uuid, 0.0f);
-        var force = new HashMap<Identifier, Float>();
+        var force = new HashMap<ResourceLocation, Float>();
         float actualSum = 0.0f;
         for (var device : MisakaDevicePresence.presentDevices(player)) {
             int percent = effectivePercent(player, device.id());

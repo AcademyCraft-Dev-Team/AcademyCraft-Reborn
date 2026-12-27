@@ -1,14 +1,17 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
-import net.minecraft.resources.FileToIdConverter;
-import net.minecraft.resources.Identifier;
+import java.util.HashMap;
+import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonElement;
+import com.google.gson.Gson;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.damagesource.DamageSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.academy.AcademyCraft;
 
 import java.util.Comparator;
@@ -17,21 +20,18 @@ import java.util.Map;
 import java.util.Optional;
 
 @EventBusSubscriber
-public final class VectorCompatProfileRegistry extends SimpleJsonResourceReloadListener<VectorCompatProfile> {
+public final class VectorCompatProfileRegistry extends SimpleJsonResourceReloadListener {
     private static final VectorCompatProfileRegistry INSTANCE = new VectorCompatProfileRegistry();
     private static volatile List<ProfileEntry> profiles = List.of();
     private static volatile VectorCompatibilityMode mode = VectorCompatibilityMode.SAFE;
 
     private VectorCompatProfileRegistry() {
-        super(
-                VectorCompatProfile.CODEC,
-                FileToIdConverter.json("academy_vector_compat")
-        );
+        super(new Gson(), "academy_vector_compat");
     }
 
     @SubscribeEvent
-    public static void registerReloadListener(AddServerReloadListenersEvent event) {
-        event.addListener(AcademyCraft.academy("vector_compat_profiles"), INSTANCE);
+    public static void registerReloadListener(AddReloadListenerEvent event) {
+        event.addListener(INSTANCE);
     }
 
     public static Optional<ProfileEntry> find(DamageSource source) {
@@ -54,10 +54,14 @@ public final class VectorCompatProfileRegistry extends SimpleJsonResourceReloadL
 
     @Override
     protected void apply(
-            Map<Identifier, VectorCompatProfile> prepared,
+            Map<ResourceLocation, JsonElement> resources,
             ResourceManager resourceManager,
             ProfilerFiller profiler
     ) {
+        var prepared = new HashMap<ResourceLocation, VectorCompatProfile>();
+        resources.forEach((id, json) -> VectorCompatProfile.CODEC.parse(JsonOps.INSTANCE, json)
+                .resultOrPartial(message -> AcademyCraft.LOGGER.error("Invalid vector profile {}: {}", id, message))
+                .ifPresent(profile -> prepared.put(id, profile)));
         profiles = prepared.entrySet().stream()
                 .map(entry -> new ProfileEntry(entry.getKey(), entry.getValue()))
                 .sorted(Comparator
@@ -71,6 +75,6 @@ public final class VectorCompatProfileRegistry extends SimpleJsonResourceReloadL
         AcademyCraft.LOGGER.info("Loaded {} vector compatibility profiles", profiles.size());
     }
 
-    public record ProfileEntry(Identifier id, VectorCompatProfile profile) {
+    public record ProfileEntry(ResourceLocation id, VectorCompatProfile profile) {
     }
 }

@@ -1,34 +1,18 @@
 package org.academy.internal.client.renderer.entity;
 
-import com.geckolib.animation.object.LoopType;
-import com.geckolib.animation.state.AnimationPoint;
-import com.geckolib.animation.state.ControllerState;
-import com.geckolib.cache.GeckoLibResources;
-import com.geckolib.constant.DataTickets;
-import com.geckolib.constant.DefaultAnimations;
-import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.renderer.GeoEntityRenderer;
-import com.geckolib.renderer.base.BoneSnapshots;
-import com.geckolib.renderer.base.GeoRenderState;
-import com.geckolib.renderer.base.RenderPassInfo;
-import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.model.DefaultedEntityGeoModel;
+import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
-public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEntity, LivingEntityRenderState> {
-    private static final Identifier ANIMATIONS = AcademyCraft.academy("entity/misaka_sister");
-    private static final DataTicket<Boolean> CARRIED = DataTicket.create("academy_misaka_carried", Boolean.class);
-    private static final DataTicket<Boolean> INCAPACITATED = DataTicket.create("academy_misaka_incap", Boolean.class);
-
+public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEntity> {
     private static final float CARRY_WHOLE_PITCH = 0.45f;
 
     private static final float ALL_PIVOT_Y = 26.8f;
@@ -38,45 +22,35 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
     private static final float INCAP_GROUND_DROP_Y = -(ALL_PIVOT_Y - 3.5f);
 
     public MisakaSisterRenderer(EntityRendererProvider.Context context) {
-        super(context, EntityTypes.MISAKA_SISTER.get());
+        super(context, new SisterModel());
         withScale(MisakaSisterEntity.MODEL_RENDER_SCALE);
         this.shadowRadius = 0.4f * MisakaSisterEntity.MODEL_RENDER_SCALE;
     }
 
     @Override
-    public void extractRenderState(MisakaSisterEntity entity, LivingEntityRenderState state, float partialTick) {
-        super.extractRenderState(entity, state, partialTick);
-
-        if (entity.isAlive()) {
-            state.deathTime = 0.0f;
-            if (state.pose == Pose.DYING || (state.pose == Pose.SLEEPING && !entity.isSleeping())) {
-                clearSleepFlip(state);
-            }
-        }
-        if (entity.isIncapacitated()) {
-            state.deathTime = 0.0f;
-            if (state.pose == Pose.DYING || state.pose == Pose.SLEEPING) {
-                clearSleepFlip(state);
-            }
+    protected void applyRotations(MisakaSisterEntity entity, PoseStack pose, float age, float yaw, float tick, float scale) {
+        if (entity.isIncapacitated() || entity.isAlive() && !entity.isSleeping() && entity.deathTime > 0) {
+            pose.mulPose(Axis.YP.rotationDegrees(180F - yaw));
+        } else {
+            super.applyRotations(entity, pose, age, yaw, tick, scale);
         }
     }
 
-    private static void clearSleepFlip(LivingEntityRenderState state) {
-        state.pose = Pose.STANDING;
-        state.bedOrientation = null;
-        asGeo(state).addGeckolibData(DataTickets.ENTITY_POSE, Pose.STANDING);
-    }
+    private static final class SisterModel extends DefaultedEntityGeoModel<MisakaSisterEntity> {
+        private SisterModel() {
+            super(AcademyCraft.academy("misaka_sister"), "Head");
+        }
 
-    @Override
-    public void addRenderData(
-            MisakaSisterEntity animatable,
-            @Nullable Void relatedObject,
-            LivingEntityRenderState renderState,
-            float partialTick
-    ) {
-        boolean carried = animatable.isPassenger() && animatable.getVehicle() instanceof Player;
-        asGeo(renderState).addGeckolibData(CARRIED, carried);
-        asGeo(renderState).addGeckolibData(INCAPACITATED, !carried && animatable.isIncapacitated());
+        @Override
+        public void setCustomAnimations(MisakaSisterEntity entity, long instanceId, AnimationState<MisakaSisterEntity> state) {
+            super.setCustomAnimations(entity, instanceId, state);
+            getBone("All").ifPresent(root -> root.setPosY(0));
+            if (entity.isPassenger() && entity.getVehicle() instanceof Player) {
+                applyCarriedPose(this);
+            } else if (entity.isIncapacitated()) {
+                applyIncapacitatedPose(this);
+            }
+        }
     }
 
     public record Motion(@Nullable String clip, double seconds, boolean incapacitated) {
@@ -87,33 +61,6 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             return new Motion(clip, age / 20.0, false);
         }
 
-        public static Motion capture(LivingEntityRenderState state) {
-            var geo = asGeo(state);
-            boolean down = Boolean.TRUE.equals(geo.getGeckolibData(INCAPACITATED));
-            var controllers = geo.getGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES);
-            if (down || controllers == null || controllers.length == 0) return new Motion(null, 0, down);
-            var point = controllers[0].animationPoint();
-            return new Motion(point.animation().name(), point.animTime(), false);
-        }
-
-        public void apply(LivingEntityRenderState state, Motion next, float phase) {
-            var chosen = phase < 0.5F ? this : next;
-            var geo = asGeo(state);
-            geo.addGeckolibData(INCAPACITATED, chosen.incapacitated);
-            geo.addGeckolibData(DataTickets.ENTITY_POSE, state.pose);
-            geo.addGeckolibData(DataTickets.PACKED_OVERLAY, OverlayTexture.pack(0.0F, state.hasRedOverlay));
-            var animations = GeckoLibResources.getBakedAnimations().cache().get(ANIMATIONS);
-            var animation = animations == null || chosen.clip == null ? null : animations.getAnimation(chosen.clip);
-            if (animation == null || animation.length() <= 0) {
-                geo.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[0]);
-                return;
-            }
-            double time = secondsAt(next, phase, animation.length());
-            var point = AnimationPoint.createFor(animation, null, LoopType.LOOP, time);
-            var controller = new ControllerState(point, null, -1.0, 0, false, null, geo, Reference2DoubleMaps.emptyMap());
-            geo.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[]{controller});
-        }
-
         double secondsAt(Motion next, float phase, double length) {
             if (clip == null || !clip.equals(next.clip)) return (phase < 0.5F ? seconds : next.seconds) % length;
             double start = seconds % length;
@@ -122,22 +69,7 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         }
     }
 
-    @Override
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    public void adjustModelBonesForRender(RenderPassInfo renderPassInfo, BoneSnapshots snapshots) {
-        GeoRenderState geoState = (GeoRenderState) renderPassInfo.renderState();
-        if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(CARRIED, false))) {
-            applyCarriedPose(snapshots);
-            return;
-        }
-        if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(INCAPACITATED, false))) {
-            applyIncapacitatedPose(snapshots);
-            return;
-        }
-        DefaultAnimations.hardcodedHeadRotation(renderPassInfo, snapshots, "Head");
-    }
-
-    private static void applyCarriedPose(BoneSnapshots snapshots) {
+    private static void applyCarriedPose(SisterModel snapshots) {
         setRot(snapshots, "All", CARRY_WHOLE_PITCH, 0.0f, 0.0f);
         setRot(snapshots, "TopBody", -0.35f, 0.0f, -0.08f);
         setRot(snapshots, "LeftArm", 0.95f, 0.0f, -0.45f);
@@ -148,11 +80,13 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         setRot(snapshots, "RightLowerLeg", 0.48f, 0.0f, 0.0f);
     }
 
-    private static void applyIncapacitatedPose(BoneSnapshots snapshots) {
+    private static void applyIncapacitatedPose(SisterModel snapshots) {
 
-        snapshots.ifPresent("All", snapshot -> {
-            snapshot.setTranslation(0.0f, INCAP_GROUND_DROP_Y, 0.0f);
-            snapshot.setRotation(0.08f, 0.0f, INCAP_WHOLE_ROLL);
+        snapshots.getBone("All").ifPresent(snapshot -> {
+            snapshot.setPosY(INCAP_GROUND_DROP_Y);
+            snapshot.setRotX(0.08f);
+            snapshot.setRotY(0F);
+            snapshot.setRotZ(INCAP_WHOLE_ROLL);
         });
         setRot(snapshots, "TopBody", 0.20f, 0.0f, 0.05f);
         setRot(snapshots, "Head", 0.40f, 0.20f, 0.0f);
@@ -164,11 +98,12 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         setRot(snapshots, "RightLowerLeg", 0.70f, 0.0f, 0.0f);
     }
 
-    private static void setRot(BoneSnapshots snapshots, String bone, float x, float y, float z) {
-        snapshots.ifPresent(bone, snapshot -> snapshot.setRotation(x, y, z));
+    private static void setRot(SisterModel snapshots, String bone, float x, float y, float z) {
+        snapshots.getBone(bone).ifPresent(part -> {
+            part.setRotX(x);
+            part.setRotY(y);
+            part.setRotZ(z);
+        });
     }
 
-    private static GeoRenderState asGeo(LivingEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
-    }
 }

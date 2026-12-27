@@ -1,11 +1,11 @@
 package org.academy.api.server.ability.external;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.server.ability.spell.SpatialCastRequest;
 
 import java.util.Objects;
 
-public record ExternalAbilityRequest(Identifier provider, String abilityId, SpatialCastRequest spatial,
+public record ExternalAbilityRequest(ResourceLocation provider, String abilityId, SpatialCastRequest spatial,
                                      int durationTicks) {
     public ExternalAbilityRequest {
         Objects.requireNonNull(provider, "provider");

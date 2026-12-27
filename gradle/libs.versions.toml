@@ -1,24 +1,23 @@
 [versions]
 academy = "0.0.5"
 
-java = "25"
-minecraft = "26.3"
-neoforge = "26.3.0.103"
-loader = "[6.4.0,)"
+java = "21"
+minecraft = "1.21.1"
+neoforge = "21.1.269"
+loader = "[5.13,6)"
 
 renderdoc = "1.46"
-lwjgl = "3.4.3"
+lwjgl = "3.3.3"
 jspecify = "1.0.1"
 
-kotlinforforge = "6.6.0"
-geckolib = "5.5.7"
-sodium = "mc26.3-0.9.3-beta.5-neoforge"
-iris = "1.11.7+26.3-neoforge"
-vitrail = "0.13.0-beta+mc26.3"
-jei = "31.17.0.109"
-curios = "17.0.0-beta.2+26.3"
-jade = "26.3.5+neoforge"
-misaka = "26.3.0.0"
+kotlinforforge = "5.13.0"
+geckolib = "k7D9pAsm"
+sodium = "mc1.21.1-0.8.15-neoforge"
+iris = "1.8.12+1.21.1-neoforge"
+jei = "19.76.1.484"
+curios = "9.6.1+1.21.1"
+jade = "15.10.6+neoforge"
+misaka = "1.21.1.0"
 
 jflac = "1.5.2"
 jlayer = "1.0.3"
@@ -33,17 +32,15 @@ junit = "6.1.3"
 jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
 lwjgl-freetype = { group = "org.lwjgl", name = "lwjgl-freetype", version.ref = "lwjgl" }
 kotlinforforge = { group = "thedarkcolour", name = "kotlinforforge-neoforge", version.ref = "kotlinforforge" }
-geckolib = { group = "com.geckolib", name = "geckolib-neoforge-26.3", version.ref = "geckolib" }
+geckolib = { group = "maven.modrinth", name = "geckolib", version.ref = "geckolib" }
 sodium = { group = "maven.modrinth", name = "sodium", version.ref = "sodium" }
-beyonddimensions = { group = "maven.modrinth", name = "beyonddimensions", version = "0.7.32-26.3-neoforge" }
+beyonddimensions = { group = "maven.modrinth", name = "beyonddimensions", version = "0.7.30-1.21.1-neoforge" }
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
-vitrail = { group = "maven.modrinth", name = "vitrail-shaders", version.ref = "vitrail" }
 
-jei = { group = "mezz.jei", name = "jei-26.3-neoforge", version.ref = "jei" }
-jei-api = { group = "mezz.jei", name = "jei-26.3-neoforge-api", version.ref = "jei" }
+jei = { group = "mezz.jei", name = "jei-1.21.1-neoforge", version.ref = "jei" }
+jei-api = { group = "mezz.jei", name = "jei-1.21.1-neoforge-api", version.ref = "jei" }
 curios = { group = "top.theillusivec4.curios", name = "curios-neoforge", version.ref = "curios" }
 jade = { group = "maven.modrinth", name = "jade", version.ref = "jade" }
-misaka = { group = "org.academy", name = "misaka-network", version.ref = "misaka" }
 
 jflac = { group = "org.jflac", name = "jflac-codec", version.ref = "jflac" }
 jlayer = { group = "com.github.umjammer", name = "jlayer", version.ref = "jlayer" }

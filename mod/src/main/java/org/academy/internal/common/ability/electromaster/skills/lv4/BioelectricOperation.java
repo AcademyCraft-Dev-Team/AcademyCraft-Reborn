@@ -1,15 +1,15 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -64,7 +64,7 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.util.*;
 
 public final class BioelectricOperation extends Skill {
-    private static final Identifier MODIFIER_ID = AcademyCraft.academy(SkillNames.BIOELECTRIC_OPERATION);
+    private static final ResourceLocation MODIFIER_ID = AcademyCraft.academy(SkillNames.BIOELECTRIC_OPERATION);
     private static final String LEGACY_BIOELECTRIC_SURGE = "academy:bioelectric_surge";
 
     static {
@@ -107,7 +107,7 @@ public final class BioelectricOperation extends Skill {
                                 0
                         )
                 ),
-                _ -> Client.toggle()
+                unused -> Client.toggle()
         );
     }
 
@@ -140,7 +140,7 @@ public final class BioelectricOperation extends Skill {
 
         @EventBusSubscriber(Dist.CLIENT)
         public static final class SurfaceVisuals {
-            private static final Identifier ASSET = AcademyCraft.academy("vfxgraph/bioelectric_surface");
+            private static final ResourceLocation ASSET = AcademyCraft.academy("vfxgraph/bioelectric_surface");
             private static final long LEASE_TICKS = 40L;
             private static final int MAX_EFFECTS = 64;
             private static final Map<Integer, Visual> VISUALS = new HashMap<>();
@@ -156,7 +156,7 @@ public final class BioelectricOperation extends Skill {
                     return;
                 }
                 resetWorld();
-                if (world == null || !world.dimension().identifier().equals(packet.dimension)) return;
+                if (world == null || !world.dimension().location().equals(packet.dimension)) return;
                 if (!packet.active) {
                     remove(packet.entityId);
                     return;
@@ -253,7 +253,7 @@ public final class BioelectricOperation extends Skill {
         }
 
         public static final class HandVisuals {
-            private static final Identifier ASSET = AcademyCraft.academy("vfxgraph/bioelectric_hand");
+            private static final ResourceLocation ASSET = AcademyCraft.academy("vfxgraph/bioelectric_hand");
             private static boolean enabled;
             private static @Nullable FirstPersonVfxEffect effect;
 
@@ -372,7 +372,7 @@ public final class BioelectricOperation extends Skill {
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var overload = false;
             if (enabled && milestone >= 3 && player.getHealth() < player.getMaxHealth() * 0.3f) {
-                var now = player.level().getGameTime();
+                var now = player.serverLevel().getGameTime();
                 if (player.tickCount % 20 == 0 && system.tryTimedOccupation(
                         player.getUUID(), 5.0f, skill, 10)) {
                     TimedSkillEffectRuntime.put(player, player.getUUID(), skill,
@@ -467,30 +467,30 @@ public final class BioelectricOperation extends Skill {
     public static final class SurfacePacket extends Packet<ClientPacketListener, SurfacePacket> {
         public static final StreamCodec<ByteBuf, SurfacePacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
-                    Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
+                    ResourceLocation.STREAM_CODEC.encode(buffer, packet.dimension);
                     ByteBufCodecs.VAR_INT.encode(buffer, packet.entityId);
                     buffer.writeBoolean(packet.active);
                 },
                 buffer -> new SurfacePacket(
-                        Identifier.STREAM_CODEC.decode(buffer),
+                        ResourceLocation.STREAM_CODEC.decode(buffer),
                         ByteBufCodecs.VAR_INT.decode(buffer),
                         buffer.readBoolean()
                 )
         );
 
-        private final Identifier dimension;
+        private final ResourceLocation dimension;
         private final int entityId;
         private final boolean active;
 
-        private SurfacePacket(Identifier dimension, int entityId, boolean active) {
+        private SurfacePacket(ResourceLocation dimension, int entityId, boolean active) {
             this.dimension = dimension;
             this.entityId = entityId;
             this.active = active;
         }
 
         public static void broadcast(ServerPlayer source, boolean active) {
-            if (!(source.level() instanceof ServerLevel level)) return;
-            var dimension = level.dimension().identifier();
+            if (!(source.serverLevel() instanceof ServerLevel level)) return;
+            var dimension = level.dimension().location();
             var packet = new SurfacePacket(dimension, source.getId(), active);
             var center = source.position();
             var range = 64.0 * 64.0;

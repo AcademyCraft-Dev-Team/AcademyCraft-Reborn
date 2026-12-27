@@ -1,6 +1,6 @@
 package org.academy.api.common.structure.upgrade;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureRef;
@@ -14,7 +14,7 @@ public interface StructureImpactFeed {
 
     StructureOperation.Result<Batch> drain(LaunchAccess access, Cursor cursor);
 
-    record LaunchAuthority(ServerLevel host, UUID launchId, Optional<UUID> ownerId, Identifier policyId) {
+    record LaunchAuthority(ServerLevel host, UUID launchId, Optional<UUID> ownerId, ResourceLocation policyId) {
         public LaunchAuthority {
             Objects.requireNonNull(host, "host");
             Objects.requireNonNull(launchId, "launchId");

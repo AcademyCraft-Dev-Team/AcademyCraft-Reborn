@@ -1,8 +1,9 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 
@@ -52,14 +53,14 @@ public final class StructureProvenanceCodec {
             throw new IllegalArgumentException("Too many provenance parameters");
         }
         var parameters = new LinkedHashMap<String, Double>();
-        for (var key : parametersTag.keySet()) parameters.put(key, number(parametersTag, key));
+        for (var key : parametersTag.getAllKeys()) parameters.put(key, number(parametersTag, key));
         return new StructureProvenance.Metadata(StructureProvenance.CreationKind.valueOf(string(tag, "source")),
                 UUID.fromString(string(tag, "operation")), UUID.fromString(string(tag, "lineage")),
                 tag.contains("parent") ? Optional.of(decodeParent(compound(tag, "parent"))) : Optional.empty(),
                 tag.contains("owner") ? Optional.of(UUID.fromString(string(tag, "owner"))) : Optional.empty(),
-                Identifier.parse(string(tag, "skill")), new StructureProvenance.GridRotation(
+                ResourceLocation.parse(string(tag, "skill")), new StructureProvenance.GridRotation(
                         number(rotation, "x"), number(rotation, "y"), number(rotation, "z"), number(rotation, "w")),
-                new StructureProvenance.RestorePolicy(Identifier.parse(string(policy, "id")),
+                new StructureProvenance.RestorePolicy(ResourceLocation.parse(string(policy, "id")),
                         integer(policy, "version"), parameters), longNumber(tag, "created"));
     }
 
@@ -72,8 +73,8 @@ public final class StructureProvenanceCodec {
     }
 
     public static StructureRef decodeReference(CompoundTag tag) {
-        return new StructureRef(UUID.fromString(string(tag, "id")), Identifier.parse(string(tag, "dimension")),
-                Identifier.parse(string(tag, "backend")), 0);
+        return new StructureRef(UUID.fromString(string(tag, "id")), ResourceLocation.parse(string(tag, "dimension")),
+                ResourceLocation.parse(string(tag, "backend")), 0);
     }
 
     private static StructureRef decodeParent(CompoundTag tag) {
@@ -88,26 +89,26 @@ public final class StructureProvenanceCodec {
 
     private static String string(CompoundTag tag, String key) {
         require(tag, key, Tag.TAG_STRING);
-        return tag.getString(key).orElseThrow();
+        return TagValues.getString(tag, key).orElseThrow();
     }
 
     private static int integer(CompoundTag tag, String key) {
         require(tag, key, Tag.TAG_INT);
-        return tag.getInt(key).orElseThrow();
+        return TagValues.getInt(tag, key).orElseThrow();
     }
 
     private static long longNumber(CompoundTag tag, String key) {
         require(tag, key, Tag.TAG_LONG);
-        return tag.getLong(key).orElseThrow();
+        return TagValues.getLong(tag, key).orElseThrow();
     }
 
     private static double number(CompoundTag tag, String key) {
         require(tag, key, Tag.TAG_DOUBLE);
-        return tag.getDouble(key).orElseThrow();
+        return TagValues.getDouble(tag, key).orElseThrow();
     }
 
     private static CompoundTag compound(CompoundTag tag, String key) {
         require(tag, key, Tag.TAG_COMPOUND);
-        return tag.getCompound(key).orElseThrow();
+        return TagValues.getCompound(tag, key).orElseThrow();
     }
 }

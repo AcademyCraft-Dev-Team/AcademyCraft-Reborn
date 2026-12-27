@@ -195,6 +195,6 @@ public final class MisakaInteractionFeedback {
     }
 
     private static void actionBar(ServerPlayer player, String key) {
-        player.sendOverlayMessage(Component.translatable(key));
+        player.displayClientMessage(Component.translatable(key), true);
     }
 }

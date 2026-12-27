@@ -58,7 +58,7 @@ public final class MisakaOrbitalChargeHud {
         lastOverlayTick = tick;
         String statusKey = MisakaOrbitalChargeDisplay.statusKey();
         if (statusKey != null && !statusKey.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable(statusKey));
+            player.displayClientMessage(Component.translatable(statusKey), true);
             return;
         }
         float progress = MisakaOrbitalChargeDisplay.progress();
@@ -68,19 +68,19 @@ public final class MisakaOrbitalChargeHud {
             bar.append(i < filled ? '|' : '.');
         }
         bar.append(']');
-        player.sendOverlayMessage(Component.translatable(
+        player.displayClientMessage(Component.translatable(
                 "message.academy.laser_designator_charging_hud",
                 bar.toString(),
                 String.format("%.2f", progress * 100.0f),
                 Math.round(MisakaOrbitalChargeDisplay.rate())
-        ));
+        ), true);
     }
 
     private static void clearOverlay() {
         lastOverlayTick = Integer.MIN_VALUE;
         var player = Minecraft.getInstance().player;
         if (player != null) {
-            player.sendOverlayMessage(Component.empty());
+            player.displayClientMessage(Component.empty(), true);
         }
     }
 }

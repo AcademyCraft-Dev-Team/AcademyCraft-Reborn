@@ -2,7 +2,7 @@ package org.academy.internal.client.app.misaka
 
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.app.App
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
@@ -41,16 +41,16 @@ object MisakaDeviceQuotaApp : App.Targeted {
     private const val PRIMARY = 0xFFE8EEF5.toInt()
 
     override fun createContext(): WidgetContext = Context()
-    override fun createContext(target: Identifier): WidgetContext = Context(target)
+    override fun createContext(target: ResourceLocation): WidgetContext = Context(target)
 
     override fun name(): String = L10n["app.academy.misaka_device_quota.name"]
 
-    override fun icon(): Identifier = R.textures.gui.app.ability_settings.ability_settings
+    override fun icon(): ResourceLocation = R.textures.gui.app.ability_settings.ability_settings
 
-    private class Context(private var targetDevice: Identifier? = null) : WidgetContext {
-        private val localPercents = linkedMapOf<Identifier, Int>()
-        private val seekBars = linkedMapOf<Identifier, SeekBarWidget>()
-        private val inputs = linkedMapOf<Identifier, TextInputWidget>()
+    private class Context(private var targetDevice: ResourceLocation? = null) : WidgetContext {
+        private val localPercents = linkedMapOf<ResourceLocation, Int>()
+        private val seekBars = linkedMapOf<ResourceLocation, SeekBarWidget>()
+        private val inputs = linkedMapOf<ResourceLocation, TextInputWidget>()
         private var suppress = false
         private var lastSyncRevision = -1
         private var lastEnergyState: MisakaEquipmentEnergyPacket? = null
@@ -515,7 +515,7 @@ object MisakaDeviceQuotaApp : App.Targeted {
             return frame
         }
 
-        private fun setPercent(id: Identifier, requested: Int, presentOnly: Boolean) {
+        private fun setPercent(id: ResourceLocation, requested: Int, presentOnly: Boolean) {
 
             if (!presentOnly) {
                 localPercents[id] = max(0, minOf(100, requested))

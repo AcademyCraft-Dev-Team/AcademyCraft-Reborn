@@ -2,6 +2,7 @@ package org.academy.addon.client.model;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.client.model.geom.ModelPart;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCreatureRenderState;
 import org.junit.jupiter.api.Test;
 
@@ -9,8 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,14 +101,14 @@ class DarkmatterCreatureModelTest {
             for (var limbs = 0; limbs < 3; limbs++) for (var additional = 0; additional < 4; additional++) {
                 var a = pose(head, torso, limbs, additional, distance);
                 var b = pose((head + 1) % 3, (torso + 1) % 3, (limbs + 1) % 3, (additional + 1) % 4, distance == 8 ? 28 : 8);
-                reference.resetPose(); reference.setupAnim(a);
+                referenceRoot.getAllParts().forEach(ModelPart::resetPose); reference.setupAnim(a);
                 var expected = selectedPose(referenceRoot, a);
                 shared.setupAnim(a); shared.setupAnim(b); shared.setupAnim(a);
                 assertEquals(expected, selectedPose(root, a), "A -> B -> A with shared detailed rig");
                 low.setupAnim(b); low.setupAnim(a);
                 assertEquals(expected, selectedPose(lowRoot, a), "Low-detail geometry keeps identical joints and pose");
                 if (distance == 8) {
-                    reference.resetPose();
+                    referenceRoot.getAllParts().forEach(ModelPart::resetPose);
                     reference.applyLocomotion(a.torsoModel, a.walkAnimationPos, a.walkAnimationSpeed, a.ageInTicks, a.swimming);
                     reference.applyHeadPose(a.headModel, a.aimYaw, a.aimPitch, a.attackProgress, a.ageInTicks);
                     reference.applyModulePose(a.additionalModel, a.aimYaw, a.attackProgress, a.ageInTicks, a.gammaCatalyzed);
@@ -126,7 +125,7 @@ class DarkmatterCreatureModelTest {
         assertEquals(95, source.getAsJsonArray("elements").size());
         var full = DarkmatterCreatureModel.createBodyLayer().bakeRoot();
         var low = DarkmatterCreatureModel.createLowDetailBodyLayer().bakeRoot();
-        assertEquals(full.getAllParts().size(), low.getAllParts().size());
+        assertEquals(full.getAllParts().count(), low.getAllParts().count());
         var count = new int[1];
         low.visit(new com.mojang.blaze3d.vertex.PoseStack(), (pose, path, index, cube) -> count[0]++);
         assertEquals(95, count[0]);
@@ -141,12 +140,22 @@ class DarkmatterCreatureModelTest {
         return state;
     }
 
-    private static List<PartPose> selectedPose(ModelPart root, DarkmatterCreatureRenderState state) {
-        var result = new ArrayList<PartPose>(); var all = root.getChild("all");
-        result.add(root.storePose()); result.add(all.storePose());
+    private record Pose(float x, float y, float z, float xRot, float yRot, float zRot,
+                        float xScale, float yScale, float zScale) {
+        static Pose of(ModelPart part) {
+            return new Pose(part.x, part.y, part.z, part.xRot, part.yRot, part.zRot,
+                    part.xScale, part.yScale, part.zScale);
+        }
+    }
+
+    private static List<Pose> selectedPose(ModelPart root, DarkmatterCreatureRenderState state) {
+        var result = new ArrayList<Pose>();
+        var all = root.getChild("all");
+        result.add(Pose.of(root));
+        result.add(Pose.of(all));
         for (var branch : new ModelPart[]{all.getChild("head_" + state.headModel), all.getChild("torso_" + state.torsoModel),
                 all.getChild("limbs_" + state.limbsModel), all.getChild("additional_" + state.additionalModel)}) {
-            for (var part : branch.getAllParts()) result.add(part.storePose());
+            branch.getAllParts().map(Pose::of).forEach(result::add);
         }
         return result;
     }

@@ -84,13 +84,13 @@ public final class TemporalEntityTracking {
         var packets = new HashMap<ServerLevel, TemporalClockState>();
         for (var player : players) {
             if (player.connection.hasChannel(TemporalClockState.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level(), this::clockPacket));
+                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.serverLevel(), this::clockPacket));
             }
         }
     }
 
     private TemporalClockState clockPacket(ServerLevel level) {
-        return new TemporalClockState(level.dimension().identifier(), level.getGameTime(),
+        return new TemporalClockState(level.dimension().location(), level.getGameTime(),
                 runtime.serverClockTime(level.getServer().overworld().getGameTime()),
                 runtime.effectiveScale(level, TemporalChannel.LEVEL_CLOCK),
                 runtime.effectiveScale(level, TemporalChannel.SERVER_CLOCK),
@@ -103,7 +103,7 @@ public final class TemporalEntityTracking {
         var packets = new HashMap<ResourceKey<Level>, TemporalVisualFields>();
         for (var player : players) {
             if (player.connection.hasChannel(TemporalVisualFields.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level().dimension(), this::visualPacket));
+                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.serverLevel().dimension(), this::visualPacket));
             }
         }
     }
@@ -126,7 +126,7 @@ public final class TemporalEntityTracking {
                 case TemporalScope.Entities ignored -> {}
             }
         }
-        return new TemporalVisualFields(dimension.identifier(), List.copyOf(fields));
+        return new TemporalVisualFields(dimension.location(), List.copyOf(fields));
     }
 
     private static int visualChannels(TemporalField field) {
@@ -318,10 +318,10 @@ public final class TemporalEntityTracking {
         var tracking = get(player);
         if (tracking == null) return;
         if (player.connection.hasChannel(TemporalClockState.TYPE)) {
-            PacketDistributor.sendToPlayer(player, tracking.clockPacket(player.level()));
+            PacketDistributor.sendToPlayer(player, tracking.clockPacket(player.serverLevel()));
         }
         if (!tracking.visualFields.isEmpty() && player.connection.hasChannel(TemporalVisualFields.TYPE)) {
-            PacketDistributor.sendToPlayer(player, tracking.visualPacket(player.level().dimension()));
+            PacketDistributor.sendToPlayer(player, tracking.visualPacket(player.serverLevel().dimension()));
         }
     }
 

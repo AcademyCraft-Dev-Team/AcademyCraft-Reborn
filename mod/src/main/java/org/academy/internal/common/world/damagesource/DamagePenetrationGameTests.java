@@ -1,46 +1,37 @@
 package org.academy.internal.common.world.damagesource;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.TagKey;
-import net.minecraft.tags.TagLoader;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.attribute.PlayerAttributes;
@@ -64,9 +55,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class DamagePenetrationGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("damage_penetration_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("damage_penetration_function");
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
@@ -74,16 +65,15 @@ public final class DamagePenetrationGameTests {
     private DamagePenetrationGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(DamagePenetrationGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("damage_penetration"), new Instance(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                environment, ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -93,9 +83,9 @@ public final class DamagePenetrationGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         return player;
     }
@@ -106,7 +96,7 @@ public final class DamagePenetrationGameTests {
         EntityControlApi.clearTemporaryTrueHealthCap(target);
         target.removeAllEffects();
         target.stopUsingItem();
-        target.damageCooldownTime = 0;
+        target.invulnerableTime = 0;
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(1000);
         target.getAttribute(Attributes.ARMOR).setBaseValue(30);
@@ -140,7 +130,7 @@ public final class DamagePenetrationGameTests {
 
         reset(target, true, 50);
         var electric = SkillDamageSource.of(attacker, Skills.ELECTRICAL_CONTACT.get());
-        target.hurtServer(helper.getLevel(), electric, 20);
+        target.hurt(electric, 20);
         closeTo(helper, target.getHealth(), 1000, "Electric control retains absorption");
         helper.assertTrue(target.getAbsorptionAmount() > 30 && target.getAbsorptionAmount() < 50,
                 "Electric control must still be reduced by Protection and consume absorption");
@@ -152,16 +142,16 @@ public final class DamagePenetrationGameTests {
             var label = target.getType() + " " + hit.type;
             reset(target, true, 50);
             var source = SkillDamageSource.of(attacker, hit.skill, hit.type);
-            helper.assertTrue(target.hurtServer(helper.getLevel(), source, 20), label + " must hit");
+            helper.assertTrue(target.hurt(source, 20), label + " must hit");
             closeTo(helper, target.getHealth(), melt ? 1000 : 980, label + " armor/enchantment bypass");
             closeTo(helper, target.getAbsorptionAmount(), melt ? 30 : 50, label + " absorption policy");
             if (melt) {
-                helper.assertTrue(!target.hasEffect(MobEffects.NAUSEA),
+                helper.assertTrue(!target.hasEffect(MobEffects.CONFUSION),
                         "Absorption-only melt damage must not apply radiation");
             }
 
             reset(target, true, 0);
-            target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
+            target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 0));
             helper.assertTrue(SkillDamageUtil.apply(attacker, target, hit.skill, hit.type, 20),
                     label + " public direct entry must hit");
             closeTo(helper, target.getHealth(), melt ? 980 : 984, label + " resistance potion policy");
@@ -169,7 +159,7 @@ public final class DamagePenetrationGameTests {
             if (target instanceof ServerPlayer defender) {
                 reset(target, true, 50);
                 defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
-                target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
+                target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 0));
                 if (melt) target.setAbsorptionAmount(0);
                 helper.assertTrue(SkillDamageUtil.apply(attacker, target, hit.skill, hit.type, 20, 10),
                         label + " composed damage must hit");
@@ -188,13 +178,13 @@ public final class DamagePenetrationGameTests {
                 new Hit(DamageTypes.ADIABATIC_COMPRESSION, Skills.ADIABATIC_COMPRESSION.get()))) {
             var label = target.getType() + " " + hit.type;
             reset(target, false, 0);
-            target.damageCooldownTime = 20;
+            target.invulnerableTime = 20;
             target.lastHurt = 20;
             var source = SkillDamageSource.of(attacker, hit.skill, hit.type);
             for (var index = 0; index < 2; index++) {
                 helper.assertTrue(DamageComposition.hurt(target, helper.getLevel(), source, 20, 20),
                         label + " must bypass hurt cooldown on consecutive hits");
-                helper.assertTrue(target.damageCooldownTime == 0, label + " must clear the hurt cooldown");
+                helper.assertTrue(target.invulnerableTime == 0, label + " must clear the hurt cooldown");
             }
             var compression = hit.type == DamageTypes.ADIABATIC_COMPRESSION;
             closeTo(helper, AeromanipSuffocationRuntime.value(target), compression ? 360 : 0,
@@ -207,17 +197,17 @@ public final class DamagePenetrationGameTests {
             }
 
             reset(target, true, 50);
-            target.hurtServer(helper.getLevel(), source, 20);
+            target.hurt(source, 20);
             closeTo(helper, target.getHealth(), 1000, label + " retains absorption");
             helper.assertTrue(target.getAbsorptionAmount() > 30 && target.getAbsorptionAmount() < 50,
                     label + " retains Protection enchantment");
 
             reset(target, false, 0);
-            target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 0));
+            target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 0));
             if (target instanceof ServerPlayer defender) {
                 defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
             }
-            target.hurtServer(helper.getLevel(), source, 20);
+            target.hurt(source, 20);
             var firstHit = compression ? 23.6f : 20;
             var reduction = target instanceof ServerPlayer ? 0.64f : 0.8f;
             closeTo(helper, target.getHealth(), 1000 - firstHit * reduction,
@@ -226,14 +216,14 @@ public final class DamagePenetrationGameTests {
     }
 
     private static void verifyDischarge(GameTestHelper helper, ServerPlayer attacker) {
-        var target = helper.spawn(EntityTypes.COW, 4, 2, 5);
+        var target = helper.spawn(EntityType.COW, 4, 2, 5);
         target.setNoAi(true);
         reset(target, false, 0);
         try {
             var arc = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
             for (var index = 0; index < 5; index++) {
-                target.damageCooldownTime = 0;
-                target.hurtServer(helper.getLevel(), arc, 1);
+                target.invulnerableTime = 0;
+                target.hurt(arc, 1);
             }
             closeTo(helper, target.getHealth(), 985, "Five one-damage hits add one percent discharge damage");
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(target) == 0,
@@ -256,8 +246,8 @@ public final class DamagePenetrationGameTests {
 
             var heavy = arc.withElectricalChargePoints(3);
             for (var index = 0; index < 2; index++) {
-                target.damageCooldownTime = 0;
-                target.hurtServer(helper.getLevel(), heavy, 1);
+                target.invulnerableTime = 0;
+                target.hurt(heavy, 1);
             }
             closeTo(helper, target.getHealth(), 973, "Six more points trigger one percent discharge damage");
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(target) == 1,
@@ -316,7 +306,7 @@ public final class DamagePenetrationGameTests {
                 settings.paralysisMaxHealthFraction = previousFraction;
             }
             reset(target, false, 0);
-            target.damageCooldownTime = 20;
+            target.invulnerableTime = 20;
             AbilityCategories.ELECTROMASTER.get().addCharge(target, 5);
             closeTo(helper, target.getHealth(), 990,
                     "Unattributed public charge API also uses VEC-grade settlement");
@@ -334,7 +324,7 @@ public final class DamagePenetrationGameTests {
     }
 
     private static void verifyParalysisImmunity(GameTestHelper helper, ServerPlayer attacker) {
-        var target = helper.spawn(EntityTypes.COW, 6, 2, 5);
+        var target = helper.spawn(EntityType.COW, 6, 2, 5);
         target.setNoAi(true);
         var source = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
         var settings = ((MinecraftServerContext) helper.getLevel().getServer())
@@ -343,9 +333,9 @@ public final class DamagePenetrationGameTests {
         var registry = BuiltInRegistries.ENTITY_TYPE;
         var originalTags = new HashMap<TagKey<EntityType<?>>,
                 List<Holder<EntityType<?>>>>();
-        registry.listTags().forEach(tag -> originalTags.put(tag.key(), tag.stream().toList()));
+        registry.getTags().forEach(pair -> originalTags.put(pair.getFirst(), pair.getSecond().stream().toList()));
         try {
-            target.setPermanentlyInvulnerable(true);
+            target.setInvulnerable(true);
             for (var enabled : new boolean[]{true, false}) {
                 settings.paralysisDamageEnabled = enabled;
                 helper.assertTrue(AbilityCategories.ELECTROMASTER.get().addCharge(target, 5, source) == 0,
@@ -355,7 +345,7 @@ public final class DamagePenetrationGameTests {
                         "Rejected damage must not install either paralysis timer");
                 closeTo(helper, target.getHealth(), 10, "Invulnerability must preserve health");
             }
-            target.setPermanentlyInvulnerable(false);
+            target.setInvulnerable(false);
             try (var defense = SurvivalDefense.acquire(target,
                     SurvivalDefenseProfile.absolute(target.getHealth()))) {
                 for (var enabled : new boolean[]{true, false}) {
@@ -382,9 +372,9 @@ public final class DamagePenetrationGameTests {
             var testTags = new HashMap<>(originalTags);
             var immuneTypes = new ArrayList<>(originalTags.getOrDefault(
                     MentalControlTags.IMMUNE, List.of()));
-            immuneTypes.add(BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.COW));
+            immuneTypes.add(BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.COW));
             testTags.put(MentalControlTags.IMMUNE, immuneTypes);
-            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), testTags)).apply();
+            registry.bindTags(testTags);
             helper.assertTrue(target.getType().builtInRegistryHolder().is(MentalControlTags.IMMUNE),
                     "Fixture must be immune to mental control");
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().addCharge(target, 5, source) == 1,
@@ -394,7 +384,7 @@ public final class DamagePenetrationGameTests {
                     "Mentally protected targets still use the stupor action gate after electrical damage");
         } finally {
             settings.paralysisDamageEnabled = previousEnabled;
-            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), originalTags)).apply();
+            registry.bindTags(originalTags);
             target.discard();
         }
     }
@@ -421,7 +411,7 @@ public final class DamagePenetrationGameTests {
                     "The first hit must enter actuallyHurt once and finish vanilla death");
 
             for (var index = 0; index < 3; index++) {
-                helper.assertTrue(!target.hurtServer(level, source, 20),
+                helper.assertTrue(!target.hurt(source, 20),
                         "Forwarded damage to a dead parent must be rejected");
                 helper.assertTrue(!SkillDamageUtil.applyDirect(level, target, source, 20),
                         "A lingering direct-damage mark must not hit a corpse");
@@ -442,7 +432,7 @@ public final class DamagePenetrationGameTests {
             for (var amount : new float[]{0, -1, Float.NaN, Float.POSITIVE_INFINITY}) {
                 helper.assertTrue(!SkillDamageUtil.applyDirect(level, target, source, amount),
                         "Invalid direct damage must be rejected: " + amount);
-                helper.assertTrue(!target.hurtServer(level, source, amount),
+                helper.assertTrue(!target.hurt(source, amount),
                         "Invalid forwarded damage must be rejected: " + amount);
             }
             helper.assertTrue(target.damageCalls == 0 && target.getHealth() == 20,
@@ -450,14 +440,14 @@ public final class DamagePenetrationGameTests {
             helper.assertTrue(SkillDamageUtil.applyDirect(level, target, source, 2),
                     "A living target must still accept a valid hit after rejected calls");
             closeTo(helper, target.getHealth(), 18, "Valid damage after rejected calls");
-            target.setInvulnerableTime(12);
-            target.damageCooldownTime = 20;
+            target.setInvulnerable(true);
+            target.invulnerableTime = 20;
             SkillDamageUtil.completeDamageFeedback(target, source, false);
-            helper.assertTrue(target.damageCooldownTime == 0 && target.getInvulnerableTime() == 12,
+            helper.assertTrue(target.invulnerableTime == 0 && target.isInvulnerable(),
                     "Damage feedback must reset only the damage cooldown");
-            helper.assertTrue(!target.hurtServer(level, target.damageSources().generic(), 2),
-                    "Temporary invulnerability must still block ordinary damage after feedback");
-            closeTo(helper, target.getHealth(), 18, "Temporary invulnerability preserves health");
+            helper.assertTrue(!target.hurt(target.damageSources().generic(), 2),
+                    "Invulnerability must still block ordinary damage after feedback");
+            closeTo(helper, target.getHealth(), 18, "Invulnerability preserves health");
         } finally {
             target.discard();
         }
@@ -467,20 +457,20 @@ public final class DamagePenetrationGameTests {
         private int damageCalls;
 
         private CountingCow(ServerLevel level) {
-            super(EntityTypes.COW, level);
+            super(EntityType.COW, level);
         }
 
         @Override
-        public void actuallyHurt(ServerLevel level, DamageSource source, float amount) {
+        public void actuallyHurt(DamageSource source, float amount) {
             damageCalls++;
-            super.actuallyHurt(level, source, amount);
+            super.actuallyHurt(source, amount);
         }
     }
 
     private static void verify(GameTestHelper helper) {
         var attacker = player(helper, "penetration-owner");
         var defender = player(helper, "penetration-target");
-        var cow = helper.spawn(EntityTypes.COW, 3, 2, 5);
+        var cow = helper.spawn(EntityType.COW, 3, 2, 5);
         cow.setNoAi(true);
         try {
             for (var target : List.<LivingEntity>of(cow, defender)) {
@@ -502,10 +492,9 @@ public final class DamagePenetrationGameTests {
     public record Hit(ResourceKey<DamageType> type, Skill skill) {
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
+    private static final class Instance extends GameTestData.Instance {
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private Instance(GameTestData info) {
             super(info);
         }
 
@@ -514,14 +503,5 @@ public final class DamagePenetrationGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Category penetration and direct air damage");
-        }
     }
 }

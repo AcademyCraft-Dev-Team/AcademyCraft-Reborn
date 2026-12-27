@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.spatial;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Rotation;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SpatialTransferOperationsTest {
     @Test void translatingEitherHalfPreservesTheOffsetOfEveryAssociatedBlock() {
-        var level = ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:overworld"));
+        var level = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
         var selected = new BlockPos(-12, 64, 21);
         var offset = new BlockPos(8, -3, -6);
         var request = new BlockSpatialTransfers.Request(level, List.of(selected), level, selected.offset(offset), Rotation.NONE);

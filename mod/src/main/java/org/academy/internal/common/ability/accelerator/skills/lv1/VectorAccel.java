@@ -6,8 +6,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -125,7 +124,7 @@ public final class VectorAccel extends Skill {
 
         public static void onChargeStart() {
             var player = Minecraft.getInstance().player;
-            if (player == null || currentContext != null || Minecraft.getInstance().gui.screen() != null) {
+            if (player == null || currentContext != null || Minecraft.getInstance().screen != null) {
                 return;
             }
             if (!AbilitySystemClient.canUseSkill(Skills.VECTOR_ACCEL.get())) return;
@@ -173,14 +172,10 @@ public final class VectorAccel extends Skill {
             public Context(LocalPlayer player) {
                 this.player = player;
                 chargeStartTick = TemporalEntityPresentation.sampleAge(player,
-                        Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+                        Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
             }
 
-            private static float modifiedFriction(float friction, float modifier) {
-                return Mth.clamp(1.0f - (1.0f - friction) * modifier, 0.0f, 1.0f);
-            }
-
-            public void release() {
+                    public void release() {
                 if (released) return;
                 released = true;
                 MisakaNetworkClient.send(DashPacket.INSTANCE);
@@ -281,21 +276,14 @@ public final class VectorAccel extends Skill {
                     movementY -= gravity;
                 }
 
-                var frictionModifier = (float) player.getAttributeValue(Attributes.FRICTION_MODIFIER);
                 var blockFriction = 1.0f;
-                if (onGround) {
-                    var below = BlockPos.containing(position.x, boundingBox.minY - 0.500001, position.z);
-                    blockFriction = modifiedFriction(
-                            player.level().getBlockState(below).getBlock().getFriction(),
-                            frictionModifier
-                    );
-                }
-
-                var airDragModifier = (float) player.getAttributeValue(Attributes.AIR_DRAG_MODIFIER);
-                var airDrag = modifiedFriction(0.91f, airDragModifier);
-                var horizontalFriction = blockFriction * airDrag;
-                var verticalFriction = modifiedFriction(0.98f, airDragModifier);
-                return new Vec3(
+        if (onGround) {
+            var below = player.getBlockPosBelowThatAffectsMyMovement();
+            blockFriction = player.level().getBlockState(below).getFriction(player.level(), below, player);
+        }
+        var horizontalFriction = blockFriction * 0.91f;
+        var verticalFriction = 0.98f;
+        return new Vec3(
                         movement.x * horizontalFriction,
                         movementY * verticalFriction,
                         movement.z * horizontalFriction
@@ -323,7 +311,7 @@ public final class VectorAccel extends Skill {
                     var p2 = trajectoryPath.get(i + 1).add(renderOffset);
 
                     var dir = p2.subtract(p1).normalize();
-                    var cross = dir.cross(p1.subtract(camera.position())).normalize();
+                    var cross = dir.cross(p1.subtract(camera.getPosition())).normalize();
 
                     var width = 0.025f * (1 - (float) i / trajectoryPath.size());
                     var v1 = p1.add(cross.scale(width));
@@ -345,7 +333,7 @@ public final class VectorAccel extends Skill {
 
                 if (lastHitResult instanceof BlockHitResult blockHitResult) {
                     var hitPos = blockHitResult.getLocation().add(renderOffset);
-                    var normal = Vec3.atLowerCornerOf(blockHitResult.getDirection().getUnitVec3i());
+                    var normal = Vec3.atLowerCornerOf(blockHitResult.getDirection().getNormal());
 
                     var lerpFactor = ClientUtil.animationFactor(1.5f);
                     final var ringRadius = 0.4f;
@@ -392,7 +380,7 @@ public final class VectorAccel extends Skill {
 
             @SubscribeEvent
             public void onLevelRender(LevelRenderEvent event) {
-                if (player.isRemoved() || Minecraft.getInstance().gui.screen() != null) {
+                if (player.isRemoved() || Minecraft.getInstance().screen != null) {
                     cleanup();
                     return;
                 }
@@ -407,14 +395,14 @@ public final class VectorAccel extends Skill {
                 simulatePath(TemporalEntityPresentation.samplePosition(player, partialTick, phase));
 
                 var matrixStack = event.getMatrixStack();
-                var camera = Minecraft.getInstance().gameRenderer.mainCamera();
-                var camPos = camera.position();
+                var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+                var camPos = camera.getPosition();
                 var renderOffset = calculateLeftHandOffset(phase);
 
                 matrixStack.pushPose();
                 matrixStack.translate((float) -camPos.x, (float) -camPos.y, (float) -camPos.z);
 
-                event.submitCustomGeometry(RenderTypes.lightning(), (matrices, consumer) -> {
+                event.submitCustomGeometry(RenderType.lightning(), (matrices, consumer) -> {
                     renderTrajectoryPath(matrices, consumer, camera, renderOffset);
                     renderLandingPoint(matrices, consumer, renderOffset);
                 });
@@ -470,7 +458,7 @@ public final class VectorAccel extends Skill {
         public static void handleStart(StartPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             if (!Skills.VECTOR_ACCEL.get().isEnabled(player)) return;
-            CHARGES.put(player, new Charge(player.level()));
+            CHARGES.put(player, new Charge(player.serverLevel()));
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class, 0.0f);
             SkillSounds.VECTOR_ACCEL_CHARGE.start(player);
         }
@@ -480,7 +468,7 @@ public final class VectorAccel extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var charge = CHARGES.remove(player);
             if (charge == null) return;
-            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
+            if (charge.level != player.serverLevel() || !player.isAlive() || player.hasDisconnected()) {
                 endChargePose(player);
                 return;
             }
@@ -490,7 +478,7 @@ public final class VectorAccel extends Skill {
             var launchPose = player.onGround()
                     ? SkillCastPoseId.VECTOR_GROUND_STOMP : SkillCastPoseId.VECTOR_PALM_SNAP;
             try {
-                skill.executeActive(player, (_, _) -> {
+                skill.executeActive(player, (unused, unused2) -> {
                     var origin = player.position().add(0.0, player.getBbHeight() * 0.5, 0.0);
                     var direction = normalizeDashDirection(player.getLookAngle());
                     EntityMotionGuard.runWithMotionSource(
@@ -520,7 +508,7 @@ public final class VectorAccel extends Skill {
             var charge = CHARGES.get(player);
             if (charge == null) return;
             var skill = Skills.VECTOR_ACCEL.get();
-            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
+            if (charge.level != player.serverLevel() || !player.isAlive() || player.hasDisconnected()) {
                 clearCharge(player);
                 return;
             }
@@ -568,11 +556,11 @@ public final class VectorAccel extends Skill {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             Server.tickCharge(player);
             var skill = Skills.VECTOR_ACCEL.get();
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             var impact = TimedSkillEffectRuntime.get(
                     player.getUUID(), player.getUUID(), skill, "dash_impact", now).orElse(null);
             if (impact == null) return;
-            var target = player.level().getEntitiesOfClass(
+            var target = player.serverLevel().getEntitiesOfClass(
                     LivingEntity.class,
                     player.getBoundingBox().inflate(0.45),
                     entity -> entity != player && entity.isAlive()
@@ -593,7 +581,7 @@ public final class VectorAccel extends Skill {
             );
             var direction = Server.normalizeDashDirection(player.getLookAngle());
             target.setDeltaMovement(target.getDeltaMovement().add(direction.scale(1.2)));
-            target.syncVelocity = true;
+            target.hurtMarked = true;
             player.setDeltaMovement(player.getDeltaMovement().scale(0.5));
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
         }

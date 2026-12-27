@@ -164,10 +164,10 @@ public final class NativeStructureTraction {
                 if (!acceptsTarget(host, region, body, point, targetPosition, targetVelocity)) {
 
                     var border = host.getWorldBorder();
-                    var limits = new AABB(border.getMinX(), host.getMinY(), border.getMinZ(),
-                            border.getMaxX(), host.getMaxY(), border.getMaxZ());
+                    var limits = new AABB(border.getMinX(), host.getMinBuildHeight(), border.getMinZ(),
+                            border.getMaxX(), (host.getMaxBuildHeight() - 1), border.getMaxZ());
                     var candidate = NativeStructureTractionBounds.recentered(region.bounds(), body, point,
-                            targetPosition, targetVelocity, host.getMinY(), host.getMaxY(), limits);
+                            targetPosition, targetVelocity, host.getMinBuildHeight(), (host.getMaxBuildHeight() - 1), limits);
                     if (candidate == null || !region.rebind(candidate)
                             || !acceptsTarget(host, region, body, point, targetPosition, targetVelocity)) {
                         return finish(OUT_OF_BOUNDS);
@@ -241,7 +241,7 @@ public final class NativeStructureTraction {
     }
 
     private static boolean insideHost(ServerLevel host, AABB bounds) {
-        return bounds.minY >= host.getMinY() && bounds.maxY <= host.getMaxY()
+        return bounds.minY >= host.getMinBuildHeight() && bounds.maxY <= (host.getMaxBuildHeight() - 1)
                 && host.getWorldBorder().isWithinBounds(bounds);
     }
 

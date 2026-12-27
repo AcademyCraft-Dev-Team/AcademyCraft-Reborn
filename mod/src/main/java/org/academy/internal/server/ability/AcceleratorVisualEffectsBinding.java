@@ -46,7 +46,7 @@ public final class AcceleratorVisualEffectsBinding implements AcceleratorVisualE
                              Vec3 origin, Vec3 direction, float scale, int durationTicks) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
                 || target != null && target.level() != level) return;
-        AbilityVisualBroadcast.send(level, origin, new AcceleratorVisualPacket(level.dimension().identifier(),
+        AbilityVisualBroadcast.send(level, origin, new AcceleratorVisualPacket(level.dimension().location(),
                 kind, actor.getId(), target == null ? -1 : target.getId(), origin, direction, scale, durationTicks));
     }
 }

@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,7 +28,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.api.common.structure.upgrade.StructureDropHandler;
 import org.academy.api.common.util.ViewTargetScanner;
@@ -78,8 +78,8 @@ public class LevelUtil {
     }
 
     static final int SILENT_BLOCK_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    private static final Identifier HIGH_SPEED_ELECTRON_BEAM =
-            Identifier.fromNamespaceAndPath("academy", "high_speed_electron_beam");
+    private static final ResourceLocation HIGH_SPEED_ELECTRON_BEAM =
+            ResourceLocation.fromNamespaceAndPath("academy", "high_speed_electron_beam");
 
     public static double getValidViewDistance(Entity entity, double targetDistance) {
         var startPos = entity.getEyePosition();
@@ -443,7 +443,7 @@ public class LevelUtil {
     }
 
     private static BlockState getBlockStateFast(ChunkAccess chunk, Level level, int x, int y, int z) {
-        if (y < level.getMinY() || y >= level.getMaxY()) {
+        if (y < level.getMinBuildHeight() || y >= (level.getMaxBuildHeight() - 1)) {
             return Blocks.AIR.defaultBlockState();
         }
         var sectionIndex = level.getSectionIndex(y);
@@ -674,7 +674,7 @@ public class LevelUtil {
                 pos,
                 breaker.gameMode.getGameModeForPlayer()
         ) || state.getBlock() instanceof GameMasterBlock && !breaker.canUseGameMasterBlocks();
-        var event = new BreakBlockEvent(level, pos, state, breaker);
+        var event = new BreakEvent(level, pos, state, breaker);
         event.setCanceled(restricted);
         NeoForge.EVENT_BUS.post(event);
         return !event.isCanceled();
@@ -713,7 +713,7 @@ public class LevelUtil {
                         && !HIGH_SPEED_ELECTRON_BEAM.equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()))
         )) {
             ShieldSuppressionService.observeDamage(entity, damageSource,
-                    () -> entity.hurtServer(serverLevel, damageSource, damage));
+                    () -> entity.hurt(damageSource, damage));
         }
     }
 

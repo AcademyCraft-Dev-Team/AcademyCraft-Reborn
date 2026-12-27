@@ -1,6 +1,6 @@
 package org.academy.api.common.entitycontrol;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public final class GroupControlApi {
     public interface Backend {
-        void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter);
+        void registerAdapter(ResourceLocation id, int priority, GroupControlAdapter adapter);
 
         GroupControlResult dispatch(GroupControlRequest request);
 
@@ -23,9 +23,9 @@ public final class GroupControlApi {
 
         Optional<GroupControlInspection> inspect(LivingEntity subject);
 
-        void cancelByControllerAndSource(UUID controllerId, Identifier source);
+        void cancelByControllerAndSource(UUID controllerId, ResourceLocation source);
 
-        void cancelSubjects(UUID controllerId, Identifier source, Set<UUID> subjectIds);
+        void cancelSubjects(UUID controllerId, ResourceLocation source, Set<UUID> subjectIds);
     }
 
     private static volatile @Nullable Backend backend;
@@ -37,7 +37,7 @@ public final class GroupControlApi {
         GroupControlApi.backend = Objects.requireNonNull(backend);
     }
 
-    public static void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter) {
+    public static void registerAdapter(ResourceLocation id, int priority, GroupControlAdapter adapter) {
         var current = backend;
         if (current != null) current.registerAdapter(id, priority, adapter);
     }
@@ -71,7 +71,7 @@ public final class GroupControlApi {
 
     public static void cancelByControllerAndSource(
             UUID controllerId,
-            Identifier source
+            ResourceLocation source
     ) {
         var current = backend;
         if (current != null) current.cancelByControllerAndSource(controllerId, source);
@@ -79,7 +79,7 @@ public final class GroupControlApi {
 
     public static void cancelSubjects(
             UUID controllerId,
-            Identifier source,
+            ResourceLocation source,
             Set<UUID> subjectIds
     ) {
         var current = backend;

@@ -8,16 +8,13 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.InterpolationHandler;
-import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
-import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.jspecify.annotations.Nullable;
 
-public final class MagneticWeaponBlade extends RenderOnlyEntity {
+public final class MagneticWeaponBlade extends InterpolatedRenderEntity {
     private static final EntityDataAccessor<ItemStack> WEAPON = SynchedEntityData.defineId(
             MagneticWeaponBlade.class, EntityDataSerializers.ITEM_STACK
     );
@@ -84,11 +81,6 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
 
     public static Vec3 idlePosition(ServerPlayer owner) {
         return MagneticWeaponBladeMotion.idlePosition(owner.position(), owner.getYRot(), owner.tickCount);
-    }
-
-    @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        return LinearInterpolationHandler.create(this);
     }
 
     @Override

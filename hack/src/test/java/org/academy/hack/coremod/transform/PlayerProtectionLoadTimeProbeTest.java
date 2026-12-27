@@ -1,9 +1,10 @@
 package org.academy.hack.coremod.transform;
 
-import net.neoforged.neoforgespi.transformation.ClassProcessor;
-import net.neoforged.neoforgespi.transformation.ProcessorName;
-import net.neoforged.neoforgespi.transformation.SimpleClassProcessor;
-import net.neoforged.neoforgespi.transformation.SimpleTransformationContext;
+import cpw.mods.modlauncher.api.ITransformer;
+import cpw.mods.modlauncher.api.ITransformerVotingContext;
+import cpw.mods.modlauncher.api.TargetType;
+import cpw.mods.modlauncher.api.TransformerVoteResult;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -108,10 +109,8 @@ class PlayerProtectionLoadTimeProbeTest {
                 if (input == null) throw new ClassNotFoundException(name);
                 var node = new ClassNode();
                 new ClassReader(input).accept(node, ClassReader.EXPAND_FRAMES);
-                var type = Type.getObjectType(node.name);
-                if (processor.handlesClass(new ClassProcessor.SelectionContext(type, false))) {
-                    processor.processClass(new ClassProcessor.TransformationContext(
-                            type, node, false, (message, args) -> {}, () -> new byte[32]));
+                if (processor.targets().contains(ITransformer.Target.targetClass(name))) {
+                    processor.transform(node, null);
                 }
                 var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
                 node.accept(writer);
@@ -123,25 +122,30 @@ class PlayerProtectionLoadTimeProbeTest {
         }
     }
 
-    private static final class GuardProcessor extends SimpleClassProcessor {
-        private final Set<Target> targets;
+    private static final class GuardProcessor implements ITransformer<ClassNode> {
+        private final Set<Target<ClassNode>> targets;
 
         private GuardProcessor(Set<String> names) {
-            targets = names.stream().map(Target::new).collect(java.util.stream.Collectors.toSet());
+            targets = names.stream().map(Target::targetClass).collect(java.util.stream.Collectors.toSet());
         }
 
         @Override
-        public ProcessorName name() {
-            return new ProcessorName("academy_hack", "player_protection_probe");
+        public TargetType<ClassNode> getTargetType() {
+            return TargetType.CLASS;
         }
 
         @Override
-        public Set<Target> targets() {
+        public TransformerVoteResult castVote(ITransformerVotingContext context) {
+            return TransformerVoteResult.YES;
+        }
+
+        @Override
+        public Set<Target<ClassNode>> targets() {
             return targets;
         }
 
         @Override
-        public void transform(ClassNode input, SimpleTransformationContext context) {
+        public ClassNode transform(ClassNode input, @Nullable ITransformerVotingContext context) {
             var getter = input.methods.stream().filter(method -> method.name.equals("getHealth")
                     && method.desc.equals("()F")).findFirst().orElseThrow();
             for (var instruction : getter.instructions.toArray()) {
@@ -155,6 +159,7 @@ class PlayerProtectionLoadTimeProbeTest {
                 getter.instructions.insertBefore(instruction, guard);
                 getter.maxLocals++;
             }
+            return input;
         }
     }
 

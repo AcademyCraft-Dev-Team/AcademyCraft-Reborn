@@ -3,7 +3,7 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.internal.common.network.PacketTypes;
@@ -40,7 +40,7 @@ public final class SetMisakaAbilityPacket extends Packet<ServerGamePacketListene
         public static void handle(SetMisakaAbilityPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var session = MisakaPanelSupport.load(player, packet.entityUuid);
-            var skill = Identifier.tryParse(packet.skill);
+            var skill = ResourceLocation.tryParse(packet.skill);
             if (session == null || skill == null || !session.inRange(MisakaSisterEntity.PANEL_RANGE_SQR)
                     || !session.allow(InteractionGate.Intent.STATE)) return;
             var state = EntityAbilityService.inspect(session.sister()).orElse(null);

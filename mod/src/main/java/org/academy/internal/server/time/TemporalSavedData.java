@@ -1,11 +1,13 @@
 package org.academy.internal.server.time;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 
@@ -60,6 +62,11 @@ public final class TemporalSavedData extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     private final Map<UUID, EnumSet<TemporalPauseSource>> persistentImmunities;
 
     public TemporalSavedData() {
@@ -78,7 +85,7 @@ public final class TemporalSavedData extends SavedData {
     }
 
     public static TemporalSavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     synchronized boolean isImmune(UUID entityId, TemporalPauseSource source) {

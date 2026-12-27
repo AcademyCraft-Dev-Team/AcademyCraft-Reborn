@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.ability.program.*;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 import java.util.*;
@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureMovementExecutorTest {
     private static final ProgramStructureControl CONTROL = new ProgramStructureControl(new StructureRef(UUID.randomUUID(),
-            Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1),
+            ResourceLocation.parse("minecraft:overworld"), ResourceLocation.parse("academy:test"), 1),
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
     @Test void waitsForTheForceWindowSubmitsOnceAndDoesNotRereadTargetsOrChargeOnPoll() {
         var clock = new AtomicLong(100);
@@ -27,7 +27,7 @@ class ProgramStructureMovementExecutorTest {
         };
         var context = new ProgramVmContext(100,new HashMap<>(),state,
                 new ProgramExecutionFrame(new ProgramActionTransaction(),runtime,null,clock::get));
-        context.enterNode(2,Identifier.parse("academy:program/accelerator/action/structure/move"));
+        context.enterNode(2,ResourceLocation.parse("academy:program/accelerator/action/structure/move"));
         var step=ProgramStructureMovementExecutors.run(context,runtime,
                 () -> new ProgramStructureMovementExecutors.Request(CONTROL,null,null,1),
                 request -> { starts.incrementAndGet(); return ProgramStructureOperationResult.completed("accepted"); });
@@ -53,7 +53,7 @@ class ProgramStructureMovementExecutorTest {
             }
         };
         var context=new ProgramVmContext(0,new HashMap<>(),state,new ProgramExecutionFrame(new ProgramActionTransaction(),runtime));
-        context.enterNode(2,Identifier.parse("academy:test"));
+        context.enterNode(2,ResourceLocation.parse("academy:test"));
         assertThrows(IllegalArgumentException.class,() -> new ProgramStructureMovementExecutors.Request(CONTROL,null,null,0));
         ProgramStructureMovementExecutors.run(context,runtime,() -> new ProgramStructureMovementExecutors.Request(CONTROL,null,null,.1),
                 request -> ProgramStructureOperationResult.completed("accepted"));

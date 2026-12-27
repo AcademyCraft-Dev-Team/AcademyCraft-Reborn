@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -30,7 +30,7 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
 
     public static final StreamCodec<ByteBuf, SubLevelPoseBatchPacket> CODEC = new StreamCodec<>() {
         @Override public SubLevelPoseBatchPacket decode(ByteBuf input) {
-            var dimension = Identifier.STREAM_CODEC.decode(input);
+            var dimension = ResourceLocation.STREAM_CODEC.decode(input);
             int count = input.readUnsignedShort();
             if (count < 1 || count > MAX_ENTRIES) throw new IllegalArgumentException("Invalid pose batch size");
             var entries = new ArrayList<Entry>(count);
@@ -45,7 +45,7 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
         }
 
         @Override public void encode(ByteBuf output, SubLevelPoseBatchPacket packet) {
-            Identifier.STREAM_CODEC.encode(output, packet.dimension);
+            ResourceLocation.STREAM_CODEC.encode(output, packet.dimension);
             output.writeShort(packet.entries.size());
             for (var entry : packet.entries) {
                 output.writeLong(entry.id().value().getMostSignificantBits());
@@ -60,10 +60,10 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
     };
 
     private static boolean initialized;
-    private final Identifier dimension;
+    private final ResourceLocation dimension;
     private final List<Entry> entries;
 
-    public SubLevelPoseBatchPacket(Identifier dimension, List<Entry> entries) {
+    public SubLevelPoseBatchPacket(ResourceLocation dimension, List<Entry> entries) {
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.entries = List.copyOf(entries);
         if (entries.isEmpty() || entries.size() > MAX_ENTRIES
@@ -72,12 +72,12 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
         }
     }
 
-    public Identifier dimension() { return dimension; }
+    public ResourceLocation dimension() { return dimension; }
     public List<Entry> entries() { return entries; }
 
     public static void send(ServerPlayer recipient, List<Entry> entries) {
         for (int start = 0; start < entries.size(); start += MAX_ENTRIES) {
-            MisakaNetworkServer.send(recipient, new SubLevelPoseBatchPacket(recipient.level().dimension().identifier(),
+            MisakaNetworkServer.send(recipient, new SubLevelPoseBatchPacket(recipient.serverLevel().dimension().location(),
                     entries.subList(start, Math.min(entries.size(), start + MAX_ENTRIES))));
         }
     }

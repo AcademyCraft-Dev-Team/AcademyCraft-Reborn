@@ -56,7 +56,7 @@ public class SkillDamageSource extends DamageSource {
         if (directEntity == null) throw new IllegalArgumentException("directEntity cannot be null");
         var categoryType = SkillDamageTypeResolver.resolve(skill);
         if (categoryType != null) {
-            var registry = player.level().registryAccess()
+            var registry = player.serverLevel().registryAccess()
                     .lookupOrThrow(Registries.DAMAGE_TYPE);
             return new SkillDamageSource(
                     registry.getOrThrow(categoryType), directEntity, player, skill);
@@ -67,7 +67,7 @@ public class SkillDamageSource extends DamageSource {
     }
 
     public static SkillDamageSource of(ServerPlayer player, Skill skill, ResourceKey<DamageType> typeKey) {
-        var registry = player.level().registryAccess()
+        var registry = player.serverLevel().registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE);
         Holder<DamageType> typeHolder = registry.getOrThrow(typeKey);
         return new SkillDamageSource(typeHolder, player, player, skill);

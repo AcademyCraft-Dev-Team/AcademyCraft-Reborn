@@ -1,9 +1,9 @@
 package org.academy.api.client.gui.render
 
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.pipeline.RenderTarget
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.post.BackdropBlurEngine
@@ -31,7 +31,7 @@ object UiCompositor {
         blur: BackdropBlurEngine,
     ) {
         if (regions.isEmpty()) {
-            val targetView = target.getColorTextureView() ?: return
+            val targetView = Graphics.colorView(target)
             blitSource(targetView, source)
             return
         }
@@ -46,7 +46,7 @@ object UiCompositor {
         regions: List<BlurRegion>,
         blur: BackdropBlurEngine,
     ): GpuTextureView? {
-        val targetView = target.getColorTextureView() ?: return null
+        val targetView = Graphics.colorView(target)
 
         blur.capture(targetView, regions.maxOf { it.radius })
 
@@ -69,7 +69,7 @@ object UiCompositor {
             listOf(
                 TextureBinding(
                     "Sampler0", source,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                    Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                 )
             ),
             emptyList()

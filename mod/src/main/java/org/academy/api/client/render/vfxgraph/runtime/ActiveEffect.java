@@ -1,6 +1,6 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.type.Value;

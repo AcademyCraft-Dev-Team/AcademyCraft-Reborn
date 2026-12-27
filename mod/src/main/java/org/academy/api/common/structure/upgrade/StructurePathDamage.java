@@ -92,7 +92,7 @@ public final class StructurePathDamage {
             if (geometryRevision < 0) throw new IllegalArgumentException("Invalid source geometry revision");
         }
         public boolean current(ServerLevel host) {
-            if (!host.dimension().identifier().equals(reference.dimension())) return false;
+            if (!host.dimension().location().equals(reference.dimension())) return false;
             try { return StructureSpaces.resolve(host.getServer(), reference).filter(this::matches).isPresent(); }
             catch (IllegalArgumentException | IllegalStateException unavailable) { return false; }
         }

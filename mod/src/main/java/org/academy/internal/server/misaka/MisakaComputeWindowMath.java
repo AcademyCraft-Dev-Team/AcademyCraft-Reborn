@@ -1,6 +1,6 @@
 package org.academy.internal.server.misaka;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,10 +9,10 @@ public final class MisakaComputeWindowMath {
     private MisakaComputeWindowMath() {
     }
 
-    public record Call(Identifier id, float want, int weight) {
+    public record Call(ResourceLocation id, float want, int weight) {
     }
 
-    public record Grant(Identifier id, float amount) {
+    public record Grant(ResourceLocation id, float amount) {
     }
 
     public static List<Grant> flushActualCalls(float remaining, List<Call> calls) {

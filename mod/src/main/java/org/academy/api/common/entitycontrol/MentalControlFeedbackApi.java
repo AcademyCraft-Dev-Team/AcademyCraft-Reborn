@@ -1,7 +1,7 @@
 package org.academy.api.common.entitycontrol;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
@@ -10,7 +10,7 @@ public final class MentalControlFeedbackApi {
     private MentalControlFeedbackApi() {
     }
 
-    public static void registerImmuneFeedback(Identifier entityTypeId, ImmuneFeedbackProvider provider) {
+    public static void registerImmuneFeedback(ResourceLocation entityTypeId, ImmuneFeedbackProvider provider) {
         MentalControlFeedbackRegistry.register(entityTypeId, provider);
     }
 

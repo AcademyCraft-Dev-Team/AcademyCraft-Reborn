@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "key": {
-    "D": "minecraft:black_dye",
-    "I": "minecraft:iron_nugget"
+    "D": {
+      "item": "minecraft:black_dye"
+    },
+    "I": {
+      "item": "minecraft:iron_nugget"
+    }
   },
   "pattern": [
     "III",

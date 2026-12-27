@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.AbilityDefenseEffects;
 
@@ -8,7 +8,7 @@ public final class MentaloutDefenseEffects {
     private MentaloutDefenseEffects() {
     }
 
-    public static void setTrueResistance(LivingEntity subject, Identifier source, double points, boolean enabled) {
+    public static void setTrueResistance(LivingEntity subject, ResourceLocation source, double points, boolean enabled) {
         AbilityDefenseEffects.setTrueResistance(subject, source, points, enabled);
     }
 

@@ -1,5 +1,6 @@
 package org.academy.api.common.ability;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -14,7 +15,7 @@ public class LearnSkillPacket extends RequestPacket<ServerGamePacketListenerImpl
     public static final StreamCodec<ByteBuf, LearnSkillPacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8,
             LearnSkillPacket::getSkillName,
-            ByteBufCodecs.LONG,
+            AcademyStreamCodecs.LONG,
             LearnSkillPacket::getUserPos,
             LearnSkillPacket::new
     );

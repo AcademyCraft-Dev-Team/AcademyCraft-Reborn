@@ -3,7 +3,7 @@ package org.academy.addon.client.gui.screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
@@ -182,7 +182,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         }
 
         label(panel, "template", pad, y + 3, labelW);
-        template = field(panel, "template_input", current.template().map(Identifier::toString).orElse(""), ctrlX, y, ctrlW, 96);
+        template = field(panel, "template_input", current.template().map(ResourceLocation::toString).orElse(""), ctrlX, y, ctrlW, 96);
         hint(template, "template", "minecraft:oak_fence");
         y += 20;
         label(panel, "package", pad, y + 3, labelW);
@@ -243,7 +243,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         var effectButton = DarkmatterShapingScreen.textButton("", ctrlW, 18);
         effectButton.setLayoutParams(at(ctrlX, y, ctrlW, 18));
         effectButton.setTooltipText(Component.translatable(KEY + "effect_hint").getString());
-        effectButton.setOnClickListener(_ -> {
+        effectButton.setOnClickListener(unused -> {
             var values = DarkmatterBlockBehavior.Effect.values();
             effect = values[(effect.ordinal() + 1) % values.length];
             effectLabel.setText(effectName());
@@ -265,7 +265,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         var fundingButton = DarkmatterShapingScreen.textButton("", ctrlW, 18);
         fundingButton.setLayoutParams(at(ctrlX, y, ctrlW, 18));
         fundingButton.setTooltipText(Component.translatable(KEY + "funding_hint").getString());
-        fundingButton.setOnClickListener(_ -> {
+        fundingButton.setOnClickListener(unused -> {
             var values = DarkmatterBlockBehavior.Funding.values();
             funding = values[(funding.ordinal() + 1) % values.length];
             fundingLabel.setText(fundingName());
@@ -310,7 +310,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         separator(frame, formHeight + 5, frameWidth, pad);
         var button = DarkmatterShapingScreen.textButton(Component.translatable("gui.done").getString(), doneW, 18, true);
         button.setLayoutParams(at(frameWidth - pad - doneW, formHeight + 11, doneW, 18));
-        button.setOnClickListener(_ -> save());
+        button.setOnClickListener(unused -> save());
         frame.addChild("done", button);
         updateBehaviorControls(panel);
     }
@@ -325,13 +325,13 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().gui.setScreen(parent);
+        Minecraft.getInstance().setScreen(parent);
     }
 
     private void save() {
         try {
             var rawTemplate = template.getText().strip();
-            var templateId = rawTemplate.isEmpty() ? null : Identifier.tryParse(rawTemplate);
+            var templateId = rawTemplate.isEmpty() ? null : ResourceLocation.tryParse(rawTemplate);
             if (!rawTemplate.isEmpty() && (templateId == null || BuiltInRegistries.BLOCK.getOptional(templateId)
                     .filter(block -> !(block instanceof DarkmatterConfigurableBlock) && !block.defaultBlockState().isAir()).isEmpty())) {
                 status.setText(Component.translatable(KEY + "invalid_template").getString());
@@ -393,7 +393,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         toggle.updateChecked(checked);
         toggle.updateTrackColors(SkillGuiTokens.TOGGLE_TRACK_OFF, SkillGuiTokens.TOGGLE_TRACK_ON);
         toggle.setLayoutParams(at(x, y, TOGGLE_WIDTH, 10));
-        toggle.updateOnCheckedChangeListener((_, value) -> changed.accept(value));
+        toggle.updateOnCheckedChangeListener((unused, value) -> changed.accept(value));
         panel.addChild(key + "_toggle", toggle);
         return toggle;
     }

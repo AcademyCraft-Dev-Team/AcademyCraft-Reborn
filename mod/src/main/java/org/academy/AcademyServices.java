@@ -8,7 +8,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +18,6 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -117,7 +116,7 @@ public final class AcademyServices {
         }
 
         @Override
-        public void registerSubsystem(AbilitySubsystem subsystem, Identifier syncType) {
+        public void registerSubsystem(AbilitySubsystem subsystem, ResourceLocation syncType) {
             AbilitySystemServer.SubsystemRegistry.registerSubsystem(subsystem, syncType);
         }
 
@@ -189,7 +188,7 @@ public final class AcademyServices {
 
     public static final Combat COMBAT = new Combat() {
         @Override
-        public void syncTrueResistanceModifier(Player player, Identifier id, double amount, boolean enabled) {
+        public void syncTrueResistanceModifier(Player player, ResourceLocation id, double amount, boolean enabled) {
             PlayerAttributeRuntime.syncTrueResistanceModifier(player, id, amount, enabled);
         }
 
@@ -334,7 +333,7 @@ public final class AcademyServices {
         }
 
         @Override
-        public void setLossGuard(LivingEntity subject, Identifier source, AbilityResourceAccount account, double costPerHealth, boolean enabled) {
+        public void setLossGuard(LivingEntity subject, ResourceLocation source, AbilityResourceAccount account, double costPerHealth, boolean enabled) {
             HealthLossGuards.set(subject, source, account, costPerHealth, enabled);
         }
 
@@ -359,7 +358,7 @@ public final class AcademyServices {
         }
 
         @Override
-        public boolean bypassesMentalProtection(ServerPlayer actor, Identifier source) {
+        public boolean bypassesMentalProtection(ServerPlayer actor, ResourceLocation source) {
             return ControlTerminal.bypassesMentalProtection(actor, source);
         }
 
@@ -391,7 +390,7 @@ public final class AcademyServices {
         }
 
         @Override
-        public boolean harvestBlock(ServerLevel level, BlockPos pos, ServerPlayer controller, Entity breaker, ItemInstance tool, Consumer<List<ItemStack>> onDrops) {
+        public boolean harvestBlock(ServerLevel level, BlockPos pos, ServerPlayer controller, Entity breaker, ItemStack tool, Consumer<List<ItemStack>> onDrops) {
             return AbilityBlockDrops.harvestBlock(level, pos, controller, breaker, tool, onDrops);
         }
 

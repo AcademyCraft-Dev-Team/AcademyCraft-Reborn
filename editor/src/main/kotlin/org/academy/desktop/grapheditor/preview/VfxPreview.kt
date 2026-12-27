@@ -1,5 +1,6 @@
 package org.academy.desktop.grapheditor.preview
 
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.pipeline.RenderTarget
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry
@@ -152,8 +153,8 @@ class VfxPreview(
 
     fun render(target: RenderTarget, camera: GraphCamera) {
         sync()
-        val color = target.getColorTextureView() ?: return
-        val depth = target.getDepthTextureView()
+        val color = Graphics.colorView(target)
+        val depth = Graphics.depthView(target)
 
         if (renderer == null) {
             renderer = VfxGraphRenderer()

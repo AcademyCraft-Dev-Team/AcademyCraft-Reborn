@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -29,7 +29,7 @@ public final class AbilityDeveloperRenderer implements BlockEntityRenderer<Abili
     }
 
     @Override
-    public void extractRenderState(AbilityDeveloperBlockEntity blockEntity, AbilityDeveloperRenderState renderState, float partialTick, Vec3 cameraPos, ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay) {
+    public void extractRenderState(AbilityDeveloperBlockEntity blockEntity, AbilityDeveloperRenderState renderState, float partialTick, Vec3 cameraPos, BlockEntityRenderState.@Nullable CrumblingOverlay crumblingOverlay) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
         renderState.closingState = blockEntity.closingState;
         renderState.openingState = blockEntity.openingState;
@@ -48,13 +48,12 @@ public final class AbilityDeveloperRenderer implements BlockEntityRenderer<Abili
             var yRot = facing.getOpposite().toYRot();
 
             poseStack.translate(0.5f, 1.5f, 0.5f);
-            poseStack.rotate(Axis.XP.rotationDegrees(180));
-            poseStack.rotate(Axis.YP.rotationDegrees(yRot + 180));
+            poseStack.mulPose(Axis.XP.rotationDegrees(180));
+            poseStack.mulPose(Axis.YP.rotationDegrees(yRot + 180));
             poseStack.translate(0, 0, 1);
 
             submitNodeCollector.submitModel(MODEL, renderState, poseStack, Render.RenderTypes.ABILITY_DEVELOPER, renderState.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             if (renderState.breakProgress != null) {
-                submitNodeCollector.submitCrumblingOverlay(MODEL, renderState, poseStack, Render.RenderTypes.ABILITY_DEVELOPER, renderState.lightCoords, OverlayTexture.NO_OVERLAY, 0, renderState.breakProgress);
             }
 
             poseStack.popPose();

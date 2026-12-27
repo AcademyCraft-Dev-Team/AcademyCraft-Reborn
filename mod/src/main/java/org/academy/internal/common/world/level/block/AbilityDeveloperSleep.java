@@ -3,8 +3,7 @@ package org.academy.internal.common.world.level.block;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.TriState;
-import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.neoforged.neoforge.common.util.TriState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -40,24 +39,25 @@ public final class AbilityDeveloperSleep {
         if (mainDeveloper == null) return;
 
         var sleepPosition = getSleepPosition(mainDeveloper);
-        var occupied = player.level().players().stream()
+        var occupied = player.serverLevel().players().stream()
                 .filter(other -> other != player && other.isSleeping())
                 .anyMatch(other -> other.getSleepingPos()
                         .map(sleepPosition::equals)
                         .orElse(false));
         if (occupied) {
-            player.sendOverlayMessage(Component.translatable("block.minecraft.bed.occupied"));
+            player.displayClientMessage(Component.translatable("block.minecraft.bed.occupied"), true);
             return;
         }
 
         if (findExit(player, mainDeveloper) == null) {
-            player.sendOverlayMessage(Component.translatable("academy.ability_developer.blocked_exit"));
+            player.displayClientMessage(Component.translatable("academy.ability_developer.blocked_exit"), true);
             return;
         }
-        if (!player.startSleeping(sleepPosition)) return;
+        player.startSleeping(sleepPosition);
+        if (!player.isSleeping()) return;
         player.sleepCounter = 0;
         if (canSkipTime(player)) {
-            player.level().updateSleepingPlayerList();
+            player.serverLevel().updateSleepingPlayerList();
         }
     }
 
@@ -82,16 +82,13 @@ public final class AbilityDeveloperSleep {
         if (player.tickCount % SP_RECOVERY_INTERVAL_TICKS == 0
                 && isSleepingAtDeveloper(player)
                 && canSkipTime(player)) {
-            player.level().updateSleepingPlayerList();
+            player.serverLevel().updateSleepingPlayerList();
         }
     }
 
     public static boolean canSkipTime(ServerPlayer player) {
-        var level = player.level();
-        var sleepingPosition = player.getSleepingPos().orElse(player.blockPosition());
-        var bedRule = level.environmentAttributes()
-                .getValue(EnvironmentAttributes.BED_RULE, sleepingPosition);
-        return level.dimensionType().defaultClock().isPresent() && bedRule.canSleep(level);
+        var level = player.serverLevel();
+        return level.dimensionType().natural() && level.dimensionType().bedWorks() && !level.isDay();
     }
 
     @Nullable
@@ -175,6 +172,6 @@ public final class AbilityDeveloperSleep {
 
         player.setPose(Pose.SLEEPING);
         player.setDeltaMovement(Vec3.ZERO);
-        player.walkAnimation.stop();
+        player.walkAnimation.setSpeed(0.0F);
     }
 }

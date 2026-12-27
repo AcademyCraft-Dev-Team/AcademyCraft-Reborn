@@ -1,6 +1,6 @@
 package org.academy.internal.client.render.entitycut;
 
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
@@ -24,7 +24,7 @@ class CutVertexCaptureTest {
     void delayedVertexAttributesAndCubeBoundariesSurviveCapture() {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 7, PrimitiveTopology.QUADS, components::getAndIncrement);
+        var capture = new CutVertexCapture(triangles, 7, Mode.QUADS, components::getAndIncrement);
         for (int cube = 0; cube < 2; cube++) {
             CutVertexCapture.beginComponent(capture);
             for (var xy : new float[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}) {
@@ -45,18 +45,18 @@ class CutVertexCaptureTest {
 
     @Test
     void partialOrUnsupportedGeometryCannotBecomeAReplacement() {
-        var capture = new CutVertexCapture(new ArrayList<>(), 0, PrimitiveTopology.QUADS, () -> 0);
+        var capture = new CutVertexCapture(new ArrayList<>(), 0, Mode.QUADS, () -> 0);
         capture.addVertex(0, 0, 0).setColor(-1);
         assertThrows(IllegalArgumentException.class, capture::finish);
         assertThrows(IllegalArgumentException.class, () -> new CutVertexCapture(
-                new ArrayList<>(), 0, PrimitiveTopology.LINES, () -> 0));
+                new ArrayList<>(), 0, Mode.LINES, () -> 0));
     }
 
     @Test
     void implicitThirdPartyCubesSplitIntoWatertightCappableComponents() {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 1, PrimitiveTopology.QUADS, components::getAndIncrement);
+        var capture = new CutVertexCapture(triangles, 1, Mode.QUADS, components::getAndIncrement);
 
         emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1, false);
         emitCube(capture, new Matrix4f(), 1, 0, 0, 2, 1, 1, false);
@@ -84,7 +84,7 @@ class CutVertexCaptureTest {
     void openSheetBeforeClosedCubeDoesNotPreventCubeSealingAndCapping() {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 2, PrimitiveTopology.QUADS, components::getAndIncrement);
+        var capture = new CutVertexCapture(triangles, 2, Mode.QUADS, components::getAndIncrement);
 
         emitQuad(capture, new Matrix4f(),
                 new Vector3f(-2, 0, 0), new Vector3f(-1, 0, 0),
@@ -110,7 +110,7 @@ class CutVertexCaptureTest {
     void coincidentOpposingOpenQuadDoesNotStealCubeFace() {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 3, PrimitiveTopology.QUADS, components::getAndIncrement);
+        var capture = new CutVertexCapture(triangles, 3, Mode.QUADS, components::getAndIncrement);
 
         emitQuad(capture, new Matrix4f(),
                 new Vector3f(1, 0, 0), new Vector3f(1, 0, 1),
@@ -138,7 +138,7 @@ class CutVertexCaptureTest {
     void mixedImplicitAndExplicitSegmentsWithinSingleBatchBothSplitCorrectly() {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 4, PrimitiveTopology.QUADS, components::getAndIncrement);
+        var capture = new CutVertexCapture(triangles, 4, Mode.QUADS, components::getAndIncrement);
 
         emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1, false);
         emitCube(capture, new Matrix4f(), 1, 0, 0, 2, 1, 1, false);
@@ -178,7 +178,7 @@ class CutVertexCaptureTest {
     private static List<CutTriangle> captureTwoCubes(Matrix4f poseA, Matrix4f poseB) {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 0, PrimitiveTopology.QUADS, components::getAndIncrement);
+        var capture = new CutVertexCapture(triangles, 0, Mode.QUADS, components::getAndIncrement);
         emitCube(capture, poseA, 0, 0, 0, 1, 1, 1, false);
         emitCube(capture, poseB, 0, 0, 0, 1, 1, 1, false);
         capture.finish();

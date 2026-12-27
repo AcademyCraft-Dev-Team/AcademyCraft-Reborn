@@ -1,6 +1,5 @@
 package org.academy.mixin.common;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -8,16 +7,17 @@ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ThrowableProjectile;
-import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.space.VectorFlightGate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 import java.util.function.Predicate;
 
@@ -48,12 +48,11 @@ public abstract class MixinVectorSpaceProjectile {
         return flight.trace(() -> original.call(source, filter, block));
     }
 
-    @ModifyExpressionValue(method = "tick", at = {
-            @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/ThrowableProjectile;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"),
-            @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/hurtingprojectile/AbstractHurtingProjectile;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;")
-    })
-    private Vec3 academy$remainingMotion(Vec3 motion, @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
-        return shared.get() == null ? motion : shared.get().remainder();
+    @ModifyArgs(method = "tick", at = @At(value = "INVOKE", target = "setPos(DDD)V"))
+    private void academy$remainingMotion(Args args, @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
+        if (shared.get() == null) return;
+        var target = shared.get().moveTarget(args.get(0), args.get(1), args.get(2));
+        args.setAll(target.x, target.y, target.z);
     }
 
     @Inject(method = "tick", at = @At("RETURN"))

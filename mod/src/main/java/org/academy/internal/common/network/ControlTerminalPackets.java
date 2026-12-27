@@ -4,13 +4,14 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalTimeline;
+import org.academy.internal.client.terminal.ControlTerminalClient;
 import org.academy.internal.server.terminal.ControlTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -129,8 +130,8 @@ public final class ControlTerminalPackets {
     }
 
     public record State(Mode mode, Ai ai, int dimensionStep, int entityStep, boolean drops, boolean group, boolean bypassProtection,
-                        String faction, List<String> factions, List<Identifier> dimensions,
-                        Identifier dimension, double rate, double x, double y, double z, boolean open)
+                        String faction, List<String> factions, List<ResourceLocation> dimensions,
+                        ResourceLocation dimension, double rate, double x, double y, double z, boolean open)
             implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(AcademyCraft.academy("control_terminal_state"));
         public static final StreamCodec<FriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
@@ -143,8 +144,8 @@ public final class ControlTerminalPackets {
             buf.writeBoolean(value.bypassProtection);
             buf.writeUtf(value.faction, 32);
             writeList(buf, value.factions, (output, name) -> output.writeUtf(name, 32));
-            writeList(buf, value.dimensions, FriendlyByteBuf::writeIdentifier);
-            buf.writeIdentifier(value.dimension);
+            writeList(buf, value.dimensions, FriendlyByteBuf::writeResourceLocation);
+            buf.writeResourceLocation(value.dimension);
             buf.writeDouble(value.rate);
             buf.writeDouble(value.x);
             buf.writeDouble(value.y);
@@ -152,7 +153,7 @@ public final class ControlTerminalPackets {
             buf.writeBoolean(value.open);
         }, buf -> new State(buf.readEnum(Mode.class), buf.readEnum(Ai.class), buf.readVarInt(), buf.readVarInt(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(32), readList(buf, input -> input.readUtf(32)),
-                readList(buf, FriendlyByteBuf::readIdentifier), buf.readIdentifier(), buf.readDouble(),
+                readList(buf, FriendlyByteBuf::readResourceLocation), buf.readResourceLocation(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean()));
 
         @Override public Type<State> type() { return TYPE; }
@@ -164,7 +165,8 @@ public final class ControlTerminalPackets {
             if (context.player() instanceof ServerPlayer player) ControlTerminal.handle(player, packet);
         }).playToServer(RewindRequest.TYPE, RewindRequest.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) ControlTerminal.handle(player, packet);
-        }).playToClient(State.TYPE, State.CODEC).playToClient(RewindState.TYPE, RewindState.CODEC);
+        }).playToClient(State.TYPE, State.CODEC, (packet, context) -> ControlTerminalClient.handle(packet))
+                .playToClient(RewindState.TYPE, RewindState.CODEC, (packet, context) -> ControlTerminalClient.handle(packet));
     }
 
     private static <T> void writeList(FriendlyByteBuf buffer, List<T> values,

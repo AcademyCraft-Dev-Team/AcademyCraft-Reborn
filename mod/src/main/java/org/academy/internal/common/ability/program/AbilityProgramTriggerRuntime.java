@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.util.ScopedBinding;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +16,7 @@ import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -30,8 +31,8 @@ public final class AbilityProgramTriggerRuntime {
     private static final Map<UUID, Object> MELEE_TARGETS = new HashMap<>();
     private static final Map<UUID, String> CHAT_MESSAGES = new HashMap<>();
     private static final Map<UUID, UUID> CHAT_SENDERS = new HashMap<>();
-    private static final Map<UUID, Identifier> TRIGGER_SKILLS = new HashMap<>();
-    private static final ScopedValue<Launch> LAUNCH = ScopedValue.newInstance();
+    private static final Map<UUID, ResourceLocation> TRIGGER_SKILLS = new HashMap<>();
+    private static final ScopedBinding<Launch> LAUNCH = ScopedBinding.newInstance();
 
     private AbilityProgramTriggerRuntime() {
     }
@@ -42,7 +43,7 @@ public final class AbilityProgramTriggerRuntime {
 
     static void launch(ServerPlayer player, Projectile shot) {
         var launch = new Launch(player, shot.getUUID());
-        ScopedValue.where(LAUNCH, launch).run(() -> dispatch(player, ProgramTriggers.Type.OWNED_PROJECTILE, null));
+        ScopedBinding.where(LAUNCH, launch).run(() -> dispatch(player, ProgramTriggers.Type.OWNED_PROJECTILE, null));
     }
 
     static Optional<UUID> currentLaunch(Object caster) {
@@ -67,7 +68,7 @@ public final class AbilityProgramTriggerRuntime {
         }
     }
 
-    static @Nullable Identifier currentTriggerSkill(UUID player) {
+    static @Nullable ResourceLocation currentTriggerSkill(UUID player) {
         return TRIGGER_SKILLS.get(player);
     }
 
@@ -85,7 +86,7 @@ public final class AbilityProgramTriggerRuntime {
                 ProgramChatHistory.MAX_CODE_POINTS);
         var privateMessage = ProgramChatActions.privateForSender(player.getUUID(), message);
         var recipients = privateMessage ? List.of(player)
-                : List.copyOf(player.level().getServer().getPlayerList().getPlayers());
+                : List.copyOf(player.serverLevel().getServer().getPlayerList().getPlayers());
         if (privateMessage) {
             event.setCanceled(true);
             player.sendSystemMessage(event.getMessage());

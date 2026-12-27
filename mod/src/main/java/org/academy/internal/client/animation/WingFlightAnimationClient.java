@@ -2,14 +2,13 @@ package org.academy.internal.client.animation;
 
 import org.academy.api.common.ability.WingPose;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
-import com.geckolib.animation.state.BoneSnapshot;
-import com.geckolib.renderer.base.GeoRenderState;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.util.context.ContextKey;
-import net.minecraft.world.entity.Avatar;
+import org.academy.api.client.render.state.AvatarRenderState;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,16 +30,16 @@ import java.util.Map;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class WingFlightAnimationClient {
-    private static final Map<Avatar, TrackedTimeline> TIMELINES = new IdentityHashMap<>();
+    private static final Map<Player, TrackedTimeline> TIMELINES = new IdentityHashMap<>();
     private static final Map<Integer, WingFlightAnimationTimeline.Playback> PLAYBACKS = new HashMap<>();
-    private static final ContextKey<BonePose> BONE_POSE =
-            new ContextKey<>(AcademyCraft.academy("wing_flight_pose"));
+    private static final LootContextParam<BonePose> BONE_POSE =
+            new LootContextParam<>(AcademyCraft.academy("wing_flight_pose"));
 
     private WingFlightAnimationClient() {
     }
 
     public static void prepareRenderState(
-            Avatar avatar,
+            Player avatar,
             AvatarRenderState state,
             float partialTick
     ) {
@@ -49,14 +48,13 @@ public final class WingFlightAnimationClient {
     }
 
     public static void apply(
-            Avatar avatar,
+            Player avatar,
             AvatarRenderState state,
             WingFlightAnimationTimeline.Playback playback,
             boolean compact
     ) {
         PLAYBACKS.put(avatar.getId(), playback);
-        var geoState = state instanceof GeoRenderState geo ? geo : new GeoRenderState.Impl();
-        var bones = WingFlightAnimations.sample(playback, geoState);
+        var bones = WingFlightAnimations.sample(playback);
         state.setRenderData(BONE_POSE, bones == null ? null : new BonePose(bones));
         if (compact) suppressVanillaCompactPoseAnimation(state);
     }
@@ -67,7 +65,7 @@ public final class WingFlightAnimationClient {
     }
 
     public static WingFlightAnimationTimeline.Playback sample(
-            Avatar avatar,
+            Player avatar,
             float partialTick
     ) {
         var tracked = TIMELINES.get(avatar);
@@ -101,7 +99,7 @@ public final class WingFlightAnimationClient {
 
     @SubscribeEvent
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
-        if (event.getLevel() instanceof ClientLevel && event.getEntity() instanceof Avatar avatar) {
+        if (event.getLevel() instanceof ClientLevel && event.getEntity() instanceof Player avatar) {
             TIMELINES.remove(avatar);
             PLAYBACKS.remove(avatar.getId());
         }
@@ -138,12 +136,12 @@ public final class WingFlightAnimationClient {
     private record BonePose(Map<String, BoneSnapshot> bones) {
     }
 
-    private static WingPose requestedPose(Avatar avatar) {
+    private static WingPose requestedPose(Player avatar) {
         var override = ClientAddonHooks.wingFlightPoseOverride(avatar);
         if (override != null) return override;
         var minecraft = Minecraft.getInstance();
         if (avatar == minecraft.player && WingFlightPose.hasActiveWing(avatar)) {
-            if (minecraft.gui.screen() != null) return WingPose.IDLE;
+            if (minecraft.screen != null) return WingPose.IDLE;
             if (down(InputConstants.KEY_SPACE)) return WingPose.FAST;
             var forward = down(InputConstants.KEY_W);
             var backward = down(InputConstants.KEY_S);

@@ -1,7 +1,7 @@
 package org.academy.internal.common.network.misaka;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MisakaDeviceQuotaSyncPacketTest {
     @Test
     void codecRoundTrips() {
-        var id = Identifier.parse("academy:laser_designator");
+        var id = ResourceLocation.parse("academy:laser_designator");
         var original = new MisakaDeviceQuotaSyncPacket(
                 42.5f,
                 35,

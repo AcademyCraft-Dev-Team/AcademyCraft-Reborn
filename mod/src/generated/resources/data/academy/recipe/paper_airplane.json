@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:paper"
+    {
+      "item": "minecraft:paper"
+    }
   ],
   "result": {
     "id": "academy:paper_airplane"

@@ -1,8 +1,8 @@
 package org.academy.api.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.util.VertexUtil;
 import org.joml.Quaternionf;
@@ -25,7 +25,7 @@ public final class OrientedCylinderBeam {
         var normalized = direction.normalize();
         poseStack.pushPose();
         poseStack.translate(start.x, start.y, start.z);
-        poseStack.rotate(new Quaternionf().rotationTo(
+        poseStack.mulPose(new Quaternionf().rotationTo(
                 new Vector3f(0.0f, 1.0f, 0.0f),
                 new Vector3f((float) normalized.x, (float) normalized.y, (float) normalized.z)
         ));

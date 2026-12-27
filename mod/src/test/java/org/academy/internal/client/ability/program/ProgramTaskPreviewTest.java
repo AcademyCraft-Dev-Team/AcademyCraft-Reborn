@@ -3,7 +3,7 @@ package org.academy.internal.client.ability.program;
 import org.academy.api.client.ability.program.ProgramEditors;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -160,7 +160,7 @@ class ProgramTaskPreviewTest {
     private static ProgramTaskPreview.InputPreview input(ProgramTaskPreview.NodePreview node, String port) {
         return node.inputs().stream().filter(input -> input.port().equals(port)).findFirst().orElseThrow();
     }
-    private static AbilityProgram empty(Identifier category) {
+    private static AbilityProgram empty(ResourceLocation category) {
         return new AbilityProgram(1, UUID.randomUUID(), "preview", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
     }
 }

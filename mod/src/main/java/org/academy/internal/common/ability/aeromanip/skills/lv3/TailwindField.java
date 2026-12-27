@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -96,7 +97,7 @@ public final class TailwindField extends Skill {
         var binding = Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G,
-                        InputSystem.ANY_ACTION, InputConstants.MOD_ALT));
+                        InputSystem.ANY_ACTION, GLFW.GLFW_MOD_ALT));
         if (binding.action() != InputSystem.ANY_ACTION) {
             binding = new InputSystem.KeyCombination(
                     binding.type(), binding.keys(), InputSystem.ANY_ACTION, binding.modifiers(),
@@ -105,7 +106,7 @@ public final class TailwindField extends Skill {
             AcademyCraftClient.Config.INSTANCE.save();
         }
         InputSystem.addMaintainedKeyBinding(
-                Client.KEY_NAME_CAST, binding, _ -> Client.start(), _ -> Client.stop());
+                Client.KEY_NAME_CAST, binding, unused -> Client.start(), unused -> Client.stop());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
@@ -220,15 +221,15 @@ public final class TailwindField extends Skill {
                 };
                 skill.executeActiveWithResource(
                         player,
-                        _ -> cp,
-                        _ -> air,
-                        (_, _) -> createField(player, skill, mode));
+                        unused -> cp,
+                        unused -> air,
+                        (unused, unused2) -> createField(player, skill, mode));
             }
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
                 (tier == AeromanipChargeTier.FULL ? SkillSounds.TAILWIND_FIELD_FULL : SkillSounds.TAILWIND_FIELD_HALF).play(player);
-                AeromanipVfx.ring(player.level(),
+                AeromanipVfx.ring(player.serverLevel(),
                         player.position().add(0.0, 0.2, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.4 : 0.8);
             }
@@ -258,7 +259,7 @@ public final class TailwindField extends Skill {
                     * AeromanipConfig.durationMultiplier(player, SkillNames.TAILWIND_FIELD)));
             var facing = player.getLookAngle().normalize();
             var field = new AirflowField(
-                    UUID.randomUUID(), player.getUUID(), player.level().dimension(),
+                    UUID.randomUUID(), player.getUUID(), player.serverLevel().dimension(),
                     AirflowField.Type.TAILWIND, AirflowField.Shape.SPHERE,
                     player.getBoundingBox().getCenter(), facing,
                     radius, 0.0, milestone >= 3 ? 0.26f : 0.22f,
@@ -288,7 +289,7 @@ public final class TailwindField extends Skill {
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
             EntityMotionGuard.runWithMotionSource(owner, () -> {
                 var localHandled = 0;
-                for (var target : owner.level().getEntities(owner, box, Entity::isAlive)) {
+                for (var target : owner.serverLevel().getEntities(owner, box, Entity::isAlive)) {
                     if (localHandled++ >= cap) break;
                     if (target.getBoundingBox().getCenter().distanceToSqr(center)
                             > Math.pow(field.radius() + target.getBbWidth() * 0.5, 2.0)) continue;
@@ -317,10 +318,10 @@ public final class TailwindField extends Skill {
                 ServerPlayer owner, Mode mode, Vec3 center, Vec3 facing, double radius
         ) {
             if (mode == Mode.FOLLOW_RADIAL) {
-                AeromanipVfx.ring(owner.level(), center.add(0.0, 0.25, 0.0), radius * 0.82);
+                AeromanipVfx.ring(owner.serverLevel(), center.add(0.0, 0.25, 0.0), radius * 0.82);
             } else {
                 var direction = facing.lengthSqr() > 1.0e-8 ? facing.normalize() : new Vec3(0, 0, 1);
-                AeromanipVfx.stream(owner.level(),
+                AeromanipVfx.stream(owner.serverLevel(),
                         center.subtract(direction.scale(radius * 0.72)).add(0.0, 0.25, 0.0),
                         direction, radius * 1.44);
             }

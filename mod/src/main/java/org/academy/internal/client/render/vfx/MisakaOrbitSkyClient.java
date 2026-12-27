@@ -3,10 +3,9 @@ package org.academy.internal.client.render.vfx;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -40,8 +39,8 @@ public final class MisakaOrbitSkyClient {
     private static final int PRUNE_INTERVAL = 40;
 
     private static final Map<BlockPos, OrbitMark> ORBITS = new ConcurrentHashMap<>();
-    private static final ItemStackRenderState CACHED_NORMAL = new ItemStackRenderState();
-    private static final ItemStackRenderState CACHED_HYPER = new ItemStackRenderState();
+    private static ItemStack cachedNormal = ItemStack.EMPTY;
+    private static ItemStack cachedHyper = ItemStack.EMPTY;
     private static @Nullable ClientLevel itemCacheLevel;
     private static boolean itemCacheReady;
     private static int pruneTicker;
@@ -170,7 +169,7 @@ public final class MisakaOrbitSkyClient {
             }
             double dist = camera.distanceTo(slot);
             float scale = (float) Mth.clamp(Math.max(32.0, dist) * 0.028, SCALE_MIN, SCALE_MAX);
-            var item = mark.hyper ? CACHED_HYPER : CACHED_NORMAL;
+            var item = mark.hyper ? cachedHyper : cachedNormal;
             if (item.isEmpty()) {
                 continue;
             }
@@ -180,15 +179,10 @@ public final class MisakaOrbitSkyClient {
                     slot.y - camera.y,
                     slot.z - camera.z
             );
-            poseStack.rotate(Axis.YP.rotationDegrees((time + partial) * 4.0f));
+            poseStack.mulPose(Axis.YP.rotationDegrees((time + partial) * 4.0f));
             poseStack.scale(scale, scale, scale);
-            item.submit(
-                    poseStack,
-                    collector,
-                    LightCoordsUtil.FULL_BRIGHT,
-                    OverlayTexture.NO_OVERLAY,
-                    0
-            );
+            Minecraft.getInstance().getItemRenderer().renderStatic(item, ItemDisplayContext.GROUND,
+                    LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, poseStack, collector.buffers(), level, mark.seed);
             poseStack.popPose();
         }
     }
@@ -197,25 +191,8 @@ public final class MisakaOrbitSkyClient {
         if (itemCacheReady && itemCacheLevel == level) {
             return;
         }
-        CACHED_NORMAL.clear();
-        CACHED_HYPER.clear();
-        var resolver = Minecraft.getInstance().getItemModelResolver();
-        resolver.updateForTopItem(
-                CACHED_NORMAL,
-                new ItemStack(Items.NETWORK_RELAY_SATELLITE.get()),
-                ItemDisplayContext.GROUND,
-                level,
-                null,
-                0
-        );
-        resolver.updateForTopItem(
-                CACHED_HYPER,
-                new ItemStack(Items.HYPER_NETWORK_RELAY_SATELLITE.get()),
-                ItemDisplayContext.GROUND,
-                level,
-                null,
-                1
-        );
+        cachedNormal = new ItemStack(Items.NETWORK_RELAY_SATELLITE.get());
+        cachedHyper = new ItemStack(Items.HYPER_NETWORK_RELAY_SATELLITE.get());
         itemCacheLevel = level;
         itemCacheReady = true;
     }

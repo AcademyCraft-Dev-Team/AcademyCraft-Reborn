@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
@@ -41,13 +41,13 @@ public final class MisakaSavedDataCodecs {
             pos -> DataResult.success(pos.getX() + "," + pos.getY() + "," + pos.getZ())
     );
 
-    public static final Codec<ResourceKey<Level>> DIMENSION_CODEC = Identifier.CODEC.flatXmap(
+    public static final Codec<ResourceKey<Level>> DIMENSION_CODEC = ResourceLocation.CODEC.flatXmap(
             id -> DataResult.success(ResourceKey.create(Registries.DIMENSION, id)),
-            key -> DataResult.success(key.identifier())
+            key -> DataResult.success(key.location())
     );
 
     public static final ResourceKey<Level> DEFAULT_OVERWORLD =
-            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("overworld"));
 
     private MisakaSavedDataCodecs() {
     }

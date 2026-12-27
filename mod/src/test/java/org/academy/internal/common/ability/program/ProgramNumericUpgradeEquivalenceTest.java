@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
@@ -21,9 +21,9 @@ import java.util.function.LongSupplier;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramNumericUpgradeEquivalenceTest {
-    private static final Identifier CATEGORY = AcademyCraft.academy("accelerator");
+    private static final ResourceLocation CATEGORY = AcademyCraft.academy("accelerator");
     private record Operation(String kind, String operator, boolean comparison) {
-        Identifier legacy() { return AcademyCraft.academy("program/core/logic/" + kind + "/" + operator); }
+        ResourceLocation legacy() { return AcademyCraft.academy("program/core/logic/" + kind + "/" + operator); }
         ProgramValueType output() { return comparison ? ProgramValueTypes.BOOLEAN : type(kind); }
     }
     private static List<Operation> operations() {
@@ -138,7 +138,7 @@ class ProgramNumericUpgradeEquivalenceTest {
         }
     }
 
-    private static <C> ProgramNodeExecutor<C> recording(ProgramNodeExecutor<C> executor, Identifier id, List<Integer> log) {
+    private static <C> ProgramNodeExecutor<C> recording(ProgramNodeExecutor<C> executor, ResourceLocation id, List<Integer> log) {
         return (context, config, inputs) -> {
             if (id.equals(CommonProgramNodeIds.RANDOM_NUMBER)) log.add(context.nodeId());
             return executor.execute(context, config, inputs);
@@ -196,7 +196,7 @@ class ProgramNumericUpgradeEquivalenceTest {
     private static ProgramGraph.Node variable(int id, String name, ProgramValueType type) {
         var config = new JsonObject(); config.addProperty("name", name); config.addProperty("type", type.id().toString()); return node(id, CommonProgramNodeIds.VARIABLE_SET, config);
     }
-    private static ProgramGraph.Node node(int id, Identifier type, JsonObject config) { return new ProgramGraph.Node(id, type, 1, config); }
+    private static ProgramGraph.Node node(int id, ResourceLocation type, JsonObject config) { return new ProgramGraph.Node(id, type, 1, config); }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) { return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input)); }
     private static ProgramValueType type(String kind) { return switch (kind) { case "integer" -> ProgramValueTypes.INTEGER;
         case "big_integer" -> ProgramValueTypes.BIG_INTEGER; case "float" -> ProgramValueTypes.FLOAT; default -> throw new IllegalArgumentException(); }; }

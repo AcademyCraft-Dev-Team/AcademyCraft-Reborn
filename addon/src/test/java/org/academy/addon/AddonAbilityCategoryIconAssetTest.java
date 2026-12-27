@@ -1,6 +1,6 @@
 package org.academy.addon;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.mentalout.Mentalout;
 import org.academy.api.client.resources.R;
@@ -49,7 +49,7 @@ class AddonAbilityCategoryIconAssetTest {
         }
     }
 
-    private byte[] iconBytes(Identifier icon) throws Exception {
+    private byte[] iconBytes(ResourceLocation icon) throws Exception {
         var resourcePath = "/assets/" + icon.getNamespace() + "/" + icon.getPath();
         try (var stream = getClass().getResourceAsStream(resourcePath)) {
             assertNotNull(stream, "missing category icon " + resourcePath);
@@ -57,9 +57,9 @@ class AddonAbilityCategoryIconAssetTest {
         }
     }
 
-    private record IconExpectation(AbilityCategory category, Identifier icon) {
+    private record IconExpectation(AbilityCategory category, ResourceLocation icon) {
     }
 
-    private record IconAlias(Identifier canonical, Identifier legacy) {
+    private record IconAlias(ResourceLocation canonical, ResourceLocation legacy) {
     }
 }

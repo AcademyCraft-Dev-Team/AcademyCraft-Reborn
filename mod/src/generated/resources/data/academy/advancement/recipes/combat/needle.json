@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:needle"
+        "recipe": "academy:needle"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -30,13 +30,13 @@ import java.util.*;
 
 @EventBusSubscriber
 public final class RealShapingOrigins {
-    public record Origin(UUID instance, UUID owner, DarkmatterBlockProfile profile, Identifier block,
+    public record Origin(UUID instance, UUID owner, DarkmatterBlockProfile profile, ResourceLocation block,
                          List<Long> parts, boolean refunded) {
         public static final Codec<Origin> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("instance").forGetter(Origin::instance),
                 UUIDUtil.CODEC.fieldOf("owner").forGetter(Origin::owner),
                 DarkmatterBlockProfile.CODEC.fieldOf("profile").forGetter(Origin::profile),
-                Identifier.CODEC.fieldOf("block").forGetter(Origin::block),
+                ResourceLocation.CODEC.fieldOf("block").forGetter(Origin::block),
                 Codec.LONG.listOf().optionalFieldOf("parts", List.of()).forGetter(Origin::parts),
                 Codec.BOOL.optionalFieldOf("refunded", false).forGetter(Origin::refunded)
         ).apply(i, Origin::new));
@@ -106,7 +106,7 @@ public final class RealShapingOrigins {
         var map = new HashMap<>(chunk.getData(AddonAttachmentTypes.REAL_SHAPES));
         if (origin == null) map.remove(pos.asLong()); else map.put(pos.asLong(), origin);
         chunk.setData(AddonAttachmentTypes.REAL_SHAPES, Map.copyOf(map));
-        chunk.markUnsaved();
+        chunk.setUnsaved(true);
     }
 
     public static void changed(LevelChunk chunk, BlockPos pos, BlockState before, BlockState after) {
@@ -144,7 +144,7 @@ public final class RealShapingOrigins {
             var stack = drop.getItem();
             if (!stack.is(bodyItem)) continue;
             var container = stack.get(DataComponents.CONTAINER);
-            if (container != null) container.nonEmptyItemCopyStream().forEach(contents::add);
+            if (container != null) container.nonEmptyStream().forEach(contents::add);
         }
 
         drops.clear();

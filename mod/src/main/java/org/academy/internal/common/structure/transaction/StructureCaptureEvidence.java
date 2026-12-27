@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureRef;
 
@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-public record StructureCaptureEvidence(Identifier hostDimension, StructureRef target,
+public record StructureCaptureEvidence(ResourceLocation hostDimension, StructureRef target,
                                        StructureCaptureRequest request, List<Cell> cells,
                                        UUID runtimeId, long contentRevision) {
     public record Cell(BlockPos position, String state, String payloadDigest) {
@@ -34,7 +34,7 @@ public record StructureCaptureEvidence(Identifier hostDimension, StructureRef ta
         }
     }
 
-    public boolean matches(Identifier host, StructureRef reference, StructureCaptureRequest previewRequest) {
+    public boolean matches(ResourceLocation host, StructureRef reference, StructureCaptureRequest previewRequest) {
         return hostDimension.equals(host) && target.equals(reference) && request == previewRequest
                 && request.physical();
     }

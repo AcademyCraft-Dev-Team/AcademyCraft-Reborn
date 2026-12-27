@@ -14,9 +14,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -51,7 +51,7 @@ import java.util.concurrent.CompletableFuture;
 public final class AcademyCraftCommand {
     static final int MIN_COMMAND_ABILITY_LEVEL = 0;
     static final int MAX_COMMAND_ABILITY_LEVEL = 5;
-    static final Identifier SELF_SERVICE_CATEGORY =
+    static final ResourceLocation SELF_SERVICE_CATEGORY =
             AcademyCraft.academy(AbilityCategoryNames.LEVEL0);
 
     @SubscribeEvent
@@ -62,32 +62,32 @@ public final class AcademyCraftCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("academy")
                 .then(Commands.literal("learn_all")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(AcademyCraftCommand::learnAllSkills))
                 .then(Commands.literal("learned")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(AcademyCraftCommand::listLearnedSkills))
                 .then(Commands.literal("learn")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        .then(Commands.argument("skill_name", IdentifierArgument.id())
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("skill_name", ResourceLocationArgument.id())
                                 .suggests(AcademyCraftCommand::suggestLearnableSkills)
                                 .executes(AcademyCraftCommand::learnSingleSkill)))
                 .then(Commands.literal("set_category")
-                        .then(Commands.argument("category_name", IdentifierArgument.id())
+                        .then(Commands.argument("category_name", ResourceLocationArgument.id())
                                 .suggests(AcademyCraftCommand::suggestAbilityCategories)
                                 .executes(AcademyCraftCommand::setAbilityCategory)))
                 .then(Commands.literal("level")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.argument(
                                         "level",
                                         abilityLevelArgument()
                                 )
                                 .executes(AcademyCraftCommand::setAbilityLevel)))
                 .then(Commands.literal("set_exp")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("max")
                                 .executes(AcademyCraftCommand::maxSkillExp))
-                        .then(Commands.argument("skill_name", IdentifierArgument.id())
+                        .then(Commands.argument("skill_name", ResourceLocationArgument.id())
                                 .suggests(AcademyCraftCommand::suggestLearnedSkills)
                                 .then(Commands.argument("amount", FloatArgumentType.floatArg(0, 3000))
                                         .executes(AcademyCraftCommand::setSkillExp)))
@@ -95,12 +95,12 @@ public final class AcademyCraftCommand {
                 .then(propsCommands())
                 .then(debugCommands())
                 .then(Commands.literal("dev")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("state", BoolArgumentType.bool())
                                 .executes(AcademyCraftCommand::toggleDevMode))
                 )
                 .then(Commands.literal("ability_exp")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("get")
                                 .executes(ctx -> AbilityExpCommands.get(ctx, ctx.getSource().getPlayerOrException()))
                                 .then(Commands.argument("target", EntityArgument.player())
@@ -132,7 +132,7 @@ public final class AcademyCraftCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> debugCommands() {
         var builder = Commands.literal("debug")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("god")
                         .executes(AcademyCraftCommand::toggleSkillDebugMode))
                 .then(Commands.literal("vfxstats").executes(ctx -> {
@@ -198,7 +198,7 @@ public final class AcademyCraftCommand {
 
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
-        var serverContext = player.level().getServer();
+        var serverContext = player.serverLevel().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
         var currentCategory = abilitySystemServer.getPlayerAbilityCategory(playerUuid);
         var categoryKey = Registries.ABILITY_CATEGORIES.getKey(currentCategory);
@@ -222,7 +222,7 @@ public final class AcademyCraftCommand {
     private static int listLearnedSkills(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
-        var serverContext = player.level().getServer();
+        var serverContext = player.serverLevel().getServer();
 
         var learnedSkills = serverContext.getAcademyCraftServer()
                 .getAbilitySystemServer().getPlayerData(playerUuid).getSkillDataMap();
@@ -239,16 +239,16 @@ public final class AcademyCraftCommand {
     private static int learnSingleSkill(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
-        var skillIdentifier = IdentifierArgument.getId(context, "skill_name");
+        var skillIdentifier = ResourceLocationArgument.getId(context, "skill_name");
 
-        var skillToLearn = Registries.SKILLS.get(skillIdentifier);
+        var skillToLearn = Registries.SKILLS.getHolder(skillIdentifier);
 
         if (skillToLearn.isEmpty()) {
             context.getSource().sendFailure(Component.literal("Skill '" + skillIdentifier + "' not found."));
             return 0;
         }
 
-        var serverContext = player.level().getServer();
+        var serverContext = player.serverLevel().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
 
         if (!skillToLearn.get().value().isAccessible(player)) {
@@ -279,17 +279,16 @@ public final class AcademyCraftCommand {
     private static int setAbilityCategory(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
-        var categoryIdentifier = IdentifierArgument.getId(context, "category_name");
+        var categoryIdentifier = ResourceLocationArgument.getId(context, "category_name");
 
-        var categoryToSet = Registries.ABILITY_CATEGORIES.get(categoryIdentifier);
+        var categoryToSet = Registries.ABILITY_CATEGORIES.getHolder(categoryIdentifier);
 
         if (categoryToSet.isEmpty()) {
             context.getSource().sendFailure(Component.literal("Ability category '" + categoryIdentifier + "' not found."));
             return 0;
         }
 
-        var isGameMaster = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)
-                .test(context.getSource());
+        var isGameMaster = context.getSource().hasPermission(Commands.LEVEL_GAMEMASTERS);
         if (!canSetAbilityCategory(categoryIdentifier, isGameMaster)) {
             context.getSource().sendFailure(Component.literal(
                     "Operator permission is required to set an ability category other than "
@@ -297,7 +296,7 @@ public final class AcademyCraftCommand {
             return 0;
         }
 
-        var serverContext = player.level().getServer();
+        var serverContext = player.serverLevel().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
         abilitySystemServer.replacePlayerAbilityCategory(playerUuid, categoryToSet.get().value());
 
@@ -329,7 +328,7 @@ public final class AcademyCraftCommand {
         try {
             var player = context.getSource().getPlayerOrException();
             var playerUuid = player.getUUID();
-            var serverContext = player.level().getServer();
+            var serverContext = player.serverLevel().getServer();
             var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
             var currentCategory = abilitySystemServer.getPlayerAbilityCategory(playerUuid);
             var learnedSkills = abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap();
@@ -348,10 +347,10 @@ public final class AcademyCraftCommand {
     private static int setSkillExp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var playerUuid = player.getUUID();
-        var skillIdentifier = IdentifierArgument.getId(context, "skill_name");
+        var skillIdentifier = ResourceLocationArgument.getId(context, "skill_name");
         var amount = FloatArgumentType.getFloat(context, "amount");
 
-        var serverContext = player.level().getServer();
+        var serverContext = player.serverLevel().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
 
         var playerData = abilitySystemServer.getPlayerData(playerUuid);
@@ -362,7 +361,7 @@ public final class AcademyCraftCommand {
             return 0;
         }
 
-        var skill = Registries.SKILLS.get(skillIdentifier).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.getHolder(skillIdentifier).map(reference -> reference.value()).orElse(null);
         if (skill == null || !abilitySystemServer.setPlayerSkillProficiency(playerUuid, skill, amount)) {
             context.getSource().sendFailure(Component.literal("Unable to set proficiency for '" + skillIdentifier + "'."));
             return 0;
@@ -383,9 +382,9 @@ public final class AcademyCraftCommand {
 
         var updated = 0;
         for (var skillKey : learnedSkills) {
-            var identifier = Identifier.tryParse(skillKey);
+            var identifier = ResourceLocation.tryParse(skillKey);
             if (identifier == null) continue;
-            var skill = Registries.SKILLS.get(identifier).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.getHolder(identifier).map(reference -> reference.value()).orElse(null);
             if (skill != null && abilitySystemServer.setPlayerSkillProficiency(
                     playerUuid, skill, SkillData.MAX_PROFICIENCY)) {
                 updated++;
@@ -405,17 +404,16 @@ public final class AcademyCraftCommand {
     }
 
     private static CompletableFuture<Suggestions> suggestAbilityCategories(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        var isGameMaster = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)
-                .test(context.getSource());
+        var isGameMaster = context.getSource().hasPermission(Commands.LEVEL_GAMEMASTERS);
         return SharedSuggestionProvider.suggest(
                 Registries.ABILITY_CATEGORIES.keySet().stream()
                         .filter(identifier -> canSetAbilityCategory(identifier, isGameMaster))
-                        .map(Identifier::toString),
+                        .map(ResourceLocation::toString),
                 builder
         );
     }
 
-    static boolean canSetAbilityCategory(Identifier category, boolean isGameMaster) {
+    static boolean canSetAbilityCategory(ResourceLocation category, boolean isGameMaster) {
         return isGameMaster || SELF_SERVICE_CATEGORY.equals(category);
     }
 
@@ -423,7 +421,7 @@ public final class AcademyCraftCommand {
         try {
             var player = context.getSource().getPlayerOrException();
             var playerUuid = player.getUUID();
-            var serverContext = player.level().getServer();
+            var serverContext = player.serverLevel().getServer();
             var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
             var learnedSkills = abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap();
 
@@ -443,13 +441,13 @@ public final class AcademyCraftCommand {
 
         static LiteralArgumentBuilder<CommandSourceStack> register() {
             return Commands.literal("vectorcompat")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("inspect")
                             .executes(VectorCompatibilityCommands::inspect))
                     .then(Commands.literal("mode")
                             .executes(VectorCompatibilityCommands::showMode)
                             .then(Commands.argument("value", StringArgumentType.word())
-                                    .suggests((_, builder) -> SharedSuggestionProvider.suggest(
+                                    .suggests((unused, builder) -> SharedSuggestionProvider.suggest(
                                             Arrays.stream(VectorCompatibilityMode.values())
                                                     .map(value -> value.name().toLowerCase(Locale.ROOT)),
                                             builder
@@ -627,7 +625,7 @@ public final class AcademyCraftCommand {
 
         private static int set(CommandContext<CommandSourceStack> context, ServerPlayer player, float value, boolean broadcast) {
             var uuid = player.getUUID();
-            var serverContext = player.level().getServer();
+            var serverContext = player.serverLevel().getServer();
             var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
             abilitySystemServer.setPlayerAvailableCP(uuid, value);
 
@@ -638,7 +636,7 @@ public final class AcademyCraftCommand {
 
         private static int setMax(CommandContext<CommandSourceStack> context, ServerPlayer player, float value, boolean broadcast) {
             var uuid = player.getUUID();
-            var serverContext = player.level().getServer();
+            var serverContext = player.serverLevel().getServer();
             var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
             abilitySystemServer.setPlayerMaxCP(uuid, value);
 
@@ -651,7 +649,7 @@ public final class AcademyCraftCommand {
             var uuid = player.getUUID();
             try {
                 var status = AbilityData.Status.valueOf(statusName.toUpperCase());
-                var serverContext = player.level().getServer();
+                var serverContext = player.serverLevel().getServer();
                 var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
                 abilitySystemServer.setPlayerStatus(uuid, status);
                 abilitySystemServer.setPlayerStateTimer(uuid, timer);
@@ -684,7 +682,7 @@ public final class AcademyCraftCommand {
     private static final class ProfileCommands {
         static LiteralArgumentBuilder<CommandSourceStack> register() {
             return Commands.literal("profile")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("start")
                             .executes(ctx -> start(ctx, 1))
                             .then(Commands.argument("interval_ms", IntegerArgumentType.integer(1, 1000))

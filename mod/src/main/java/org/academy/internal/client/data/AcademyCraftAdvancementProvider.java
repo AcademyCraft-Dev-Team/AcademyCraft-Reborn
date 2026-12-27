@@ -3,31 +3,29 @@ package org.academy.internal.client.data;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementType;
-import net.minecraft.advancements.triggers.CriteriaTriggers;
-import net.minecraft.advancements.triggers.ImpossibleTrigger;
-import net.minecraft.advancements.triggers.PlayerTrigger;
+import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.critereon.ImpossibleTrigger;
+import net.minecraft.advancements.critereon.PlayerTrigger;
 import net.minecraft.data.advancements.AdvancementSubProvider;
-import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.advancement.AbilityAdvancements;
 import org.academy.internal.common.world.item.Items;
 
-public final class AcademyCraftAdvancementProvider extends AdvancementSubProvider {
-    public AcademyCraftAdvancementProvider(BootstrapContext<Advancement> output) {
-        super(output);
-    }
+import java.util.function.Consumer;
 
+public final class AcademyCraftAdvancementProvider implements AdvancementSubProvider {
     @Override
-    public void generate() {
+    public void generate(HolderLookup.Provider registries, Consumer<AdvancementHolder> output) {
         var root = Advancement.Builder.advancement()
-                .rootDisplay(
+                .display(
                         Items.ICON.get(),
                         title("root"),
                         description("root"),
-                        AcademyCraft.academy("gui/advancements/ability_background"),
+                        AcademyCraft.academy("textures/gui/advancements/ability_background.png"),
                         AdvancementType.TASK,
                         false,
                         false,
@@ -35,18 +33,19 @@ public final class AcademyCraftAdvancementProvider extends AdvancementSubProvide
                 )
                 .addCriterion("tick", PlayerTrigger.TriggerInstance.tick())
                 .build(AbilityAdvancements.ROOT);
-        root.register(output);
+        output.accept(root);
 
-        branch(root, AbilityAdvancements.ACCELERATOR, net.minecraft.world.item.Items.FEATHER, "accelerator");
-        branch(root, AbilityAdvancements.TELEPORT, net.minecraft.world.item.Items.ENDER_PEARL, "teleport");
-        branch(root, AbilityAdvancements.MELTDOWNER, net.minecraft.world.item.Items.SLIME_BALL, "meltdowner");
-        branch(root, AbilityAdvancements.AEROMANIP, Items.WIND_GEN_FAN_ITEM.get(), "aeromanip");
-        branch(root, AbilityAdvancements.ELECTROMASTER, Items.COIN.get(), "electromaster");
+        branch(output, root, AbilityAdvancements.ACCELERATOR, net.minecraft.world.item.Items.FEATHER, "accelerator");
+        branch(output, root, AbilityAdvancements.TELEPORT, net.minecraft.world.item.Items.ENDER_PEARL, "teleport");
+        branch(output, root, AbilityAdvancements.MELTDOWNER, net.minecraft.world.item.Items.SLIME_BALL, "meltdowner");
+        branch(output, root, AbilityAdvancements.AEROMANIP, Items.WIND_GEN_FAN_ITEM.get(), "aeromanip");
+        branch(output, root, AbilityAdvancements.ELECTROMASTER, Items.COIN.get(), "electromaster");
     }
 
-    private void branch(
+    private static void branch(
+            Consumer<AdvancementHolder> output,
             AdvancementHolder parent,
-            Identifier id,
+            ResourceLocation id,
             Item icon,
             String name
     ) {
@@ -56,6 +55,7 @@ public final class AcademyCraftAdvancementProvider extends AdvancementSubProvide
                         icon,
                         title(name),
                         description(name),
+                        null,
                         AdvancementType.GOAL,
                         true,
                         true,
@@ -65,8 +65,7 @@ public final class AcademyCraftAdvancementProvider extends AdvancementSubProvide
                         AbilityAdvancements.CRITERION,
                         CriteriaTriggers.IMPOSSIBLE.createCriterion(new ImpossibleTrigger.TriggerInstance())
                 )
-                .build(id)
-                .register(output);
+                .save(output, id.toString());
     }
 
     private static Component title(String name) {

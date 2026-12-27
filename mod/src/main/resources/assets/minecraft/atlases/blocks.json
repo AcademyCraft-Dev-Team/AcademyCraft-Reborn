@@ -1,0 +1,15 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:filter",
+      "pattern": {
+        "namespace": "^academy$",
+        "path": "^block/(air|wind_gen_pillar)$"
+      }
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "academy:model/imag_phase_dowsing_rod"
+    }
+  ]
+}

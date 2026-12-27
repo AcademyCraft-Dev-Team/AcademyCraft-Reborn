@@ -1,22 +1,21 @@
 package org.academy.api.client.hud.terminal
 
-import com.mojang.blaze3d.buffers.Std140Builder
-import com.mojang.blaze3d.buffers.Std140SizeCalculator
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
+import org.academy.api.client.render.gpu.Std140SizeCalculator
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.platform.Window
-import com.mojang.blaze3d.resource.RenderTargetDescriptor
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.RenderTargetDescriptor
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.GpuBufferSlice
+import com.mojang.blaze3d.vertex.VertexFormat.Mode as PrimitiveTopology
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.input.CharacterEvent
-import net.minecraft.client.input.PreeditEvent
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
-import net.minecraft.resources.Identifier
+import org.academy.api.client.input.CharacterEvent
+import org.academy.api.client.render.gpu.DynamicGpuData
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.client.event.ScreenEvent
@@ -55,7 +54,7 @@ import org.joml.Matrix4f
 import org.joml.Quaternionf
 import org.joml.Vector3f
 import org.joml.Vector4f
-import org.lwjgl.sdl.SDLMouse
+import org.lwjgl.glfw.GLFW
 import java.nio.ByteBuffer
 import java.util.*
 import java.util.concurrent.atomic.AtomicBoolean
@@ -193,13 +192,13 @@ class TerminalHud private constructor() {
             val height = w.guiScaledHeight
             xPos = width / 2.0
             yPos = height / 2.0
-            SDLMouse.SDL_HideCursor()
+            GLFW.glfwSetInputMode(Minecraft.getInstance().window.window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN)
             mc.mouseHandler.releaseMouse()
             startXPos = m.xpos
             startYPos = m.ypos
             context.get().requestLayout()
         } else {
-            SDLMouse.SDL_ShowCursor()
+            GLFW.glfwSetInputMode(Minecraft.getInstance().window.window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL)
             mc.mouseHandler.grabMouse()
         }
     }
@@ -241,7 +240,7 @@ class TerminalHud private constructor() {
         try {
             uiContext.upload(terminalTarget, false)
 
-            val terminalView = terminalTarget.getColorTextureView() ?: return
+            val terminalView = Graphics.colorView(terminalTarget)
 
             val mc = Minecraft.getInstance()
             val window = mc.window
@@ -253,23 +252,23 @@ class TerminalHud private constructor() {
             val dynamicTransformsSlice: GpuBufferSlice = createDynamicTransformsSlice(viewMatrix)
             val projectionUBSlice: GpuBufferSlice = createProjectionUboSlice(fovY, aspectRatio)
 
-            val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
+            val commandEncoder = Graphics.getDevice().createCommandEncoder()
 
             commandEncoder.createRenderPass(
                 { "Blit Pass to $color $depth" },
                 color, Optional.empty(), depth, OptionalDouble.of(1.0)
             ).use { renderPass ->
-                renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMAGE_STENCIL_PREMULTIPLIED_ALPHA))
+                renderPass.setPipeline(Graphics.getCompiledPipeline(Render.RenderPipelines.IMAGE_STENCIL_PREMULTIPLIED_ALPHA))
                 renderPass.setUniform(
                     "Sampler0",
                     terminalView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                    Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
                 )
                 renderPass.setUniform("Projection", projectionUBSlice)
                 renderPass.setUniform("DynamicTransforms", dynamicTransformsSlice)
 
                 renderPass.setVertexBuffer(0, Render.Buffers.getInstance().fsQuadUvColorVBSDC.slice())
-                val sequentialBuffer = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS)
+                val sequentialBuffer = Graphics.getSequentialBuffer(PrimitiveTopology.QUADS)
                 renderPass.setIndexBuffer(sequentialBuffer.getBuffer(6), sequentialBuffer.type())
                 renderPass.drawIndexed(6, 1, 0, 0, 0)
             }
@@ -319,7 +318,7 @@ class TerminalHud private constructor() {
 
     @MainThread
     @JvmOverloads
-    fun openApp(id: Identifier, target: Identifier? = null): Boolean {
+    fun openApp(id: ResourceLocation, target: ResourceLocation? = null): Boolean {
         val app = LINKS[id] ?: return false
         if (ClientUtil.hasScreen() || (app is App.Conditional && !app.isAvailable())) return false
         if (!isActive) toggleActive()
@@ -368,7 +367,7 @@ class TerminalHud private constructor() {
             }
             if (event.action == InputConstants.PRESS) pendingToggle = null
         }
-        if (isActive && Minecraft.getInstance().gui.screen() == null) {
+        if (isActive && Minecraft.getInstance().screen == null) {
             if (InputSystem.matchesKeyBinding(
                     KEY_NAME_TOGGLE,
                     InputSystem.InputType.MOUSE,
@@ -453,11 +452,6 @@ class TerminalHud private constructor() {
             return
         }
         if (event.action == InputConstants.PRESS) {
-            val vanillaEvent = net.minecraft.client.input.KeyEvent(
-                event.key,
-                event.scanCode,
-                event.modifiers
-            )
             if (event.key == InputConstants.KEY_ESCAPE) {
                 val routed = KeyEvent(
                     EventType.KEY_PRESSED,
@@ -474,7 +468,7 @@ class TerminalHud private constructor() {
                 event.setCanceled(true)
                 return
             }
-            if (Minecraft.getInstance().options.keyInventory.matches(vanillaEvent)) {
+            if (Minecraft.getInstance().options.keyInventory.matches(event.key, event.scanCode)) {
                 toggleActive()
                 event.setCanceled(true)
                 return
@@ -497,7 +491,7 @@ class TerminalHud private constructor() {
         return inputEvent.isConsumed
     }
 
-    private fun onPreeditInput(event: PreeditEvent?): Boolean {
+    private fun onPreeditInput(event: String?): Boolean {
         return !(!isActive || !ClientUtil.hasNoScreen()) && TextInputFocus.handlePreedit(event)
     }
 
@@ -627,7 +621,7 @@ class TerminalHud private constructor() {
         }
 
         @JvmOverloads
-        fun openApp(app: App, target: Identifier? = null) {
+        fun openApp(app: App, target: ResourceLocation? = null) {
             content.isEnabled = false
 
             val fadeOut = animateAlpha(content, 0f, baseDuration = 100)
@@ -829,15 +823,15 @@ class TerminalHud private constructor() {
             return ::INSTANCE.isInitialized && INSTANCE.onCharacterInput(event)
         }
 
-        fun handlePreeditInput(event: PreeditEvent?): Boolean {
+        fun handlePreeditInput(event: String?): Boolean {
             return ::INSTANCE.isInitialized && INSTANCE.onPreeditInput(event)
         }
 
         private val APPS: MutableList<App> = ArrayList<App>()
         private val LAST_APPS: MutableList<App> = ArrayList<App>()
-        private val LINKS = mutableMapOf<Identifier, App>()
+        private val LINKS = mutableMapOf<ResourceLocation, App>()
 
-        fun addApp(id: Identifier, app: App) {
+        fun addApp(id: ResourceLocation, app: App) {
             val previous = LINKS.putIfAbsent(id, app)
             check(previous == null || previous === app) { "Duplicate terminal link: $id" }
             addApp(app)
@@ -865,7 +859,7 @@ class TerminalHud private constructor() {
         }
 
         private fun createDynamicTransformsSlice(viewMatrix: Matrix4f): GpuBufferSlice {
-            return RenderSystem.getDynamicUniforms()
+            return Graphics.getDynamicUniforms()
                 .writeTransform(
                     viewMatrix,
                     Vector4f(1.0f, 1.0f, 1.0f, 1.0f),

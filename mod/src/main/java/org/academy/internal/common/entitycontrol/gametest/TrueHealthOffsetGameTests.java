@@ -1,35 +1,28 @@
 package org.academy.internal.common.entitycontrol.gametest;
 
-import com.mojang.serialization.MapCodec;
-import net.minecraft.core.Holder;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -45,27 +38,23 @@ import org.academy.internal.server.entity.CommittedDeathNotifications;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TrueHealthOffsetGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("true_health_offset_function");
 
     private TrueHealthOffsetGameTests() {
     }
 
-    @SubscribeEvent
-    public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> OffsetTest.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TrueHealthOffsetGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(AcademyCraft.academy("true_health_offset"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(AcademyCraft.academy("true_health_offset"));
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 460, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("true_health_offset"), new OffsetTest(data));
     }
@@ -95,7 +84,7 @@ public final class TrueHealthOffsetGameTests {
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(locked, dm, 20), "DM detonation must share projection");
         close(helper, 60, locked.getHealth(), "DM accumulates from effective health");
 
-        var ordinary = helper.spawn(EntityTypes.COW, 5, 2, 3);
+        var ordinary = helper.spawn(EntityType.COW, 5, 2, 3);
         ordinary.setNoAi(true);
         ordinary.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
         ordinary.setHealth(100);
@@ -103,8 +92,8 @@ public final class TrueHealthOffsetGameTests {
         close(helper, 70, ordinary.getHealth(), "Successful write is not subtracted twice");
         ordinary.heal(10);
         close(helper, 80, ordinary.getHealth(), "Vanilla healing writes through");
-        ordinary.damageCooldownTime = 0;
-        ordinary.hurtServer(level, ordinary.damageSources().generic(), 10);
+        ordinary.invulnerableTime = 0;
+        ordinary.hurt(ordinary.damageSources().generic(), 10);
         close(helper, 70, ordinary.getHealth(), "Ordinary damage uses effective health");
         ordinary.setHealth(100);
         close(helper, 70, ordinary.getHealth(), "Rollback cannot undo committed ordinary damage");
@@ -121,7 +110,7 @@ public final class TrueHealthOffsetGameTests {
         level.addFreshEntity(restored);
         close(helper, 60, restored.getHealth(), "Serialized state restores with a new instance mask");
 
-        var lethal = helper.spawn(EntityTypes.COW, 9, 2, 3);
+        var lethal = helper.spawn(EntityType.COW, 9, 2, 3);
         var deathCount = new AtomicInteger();
         Consumer<LivingDeathEvent> countDeath = event -> {
             if (event.getEntity() == lethal) deathCount.incrementAndGet();
@@ -137,7 +126,7 @@ public final class TrueHealthOffsetGameTests {
         var lethalState = ((HealthOffsetAccess) lethal).academy$getHealthOffset();
         helper.assertTrue(lethalState != null && lethalState.dead, "Death freezes projection");
 
-        var protectedCow = helper.spawn(EntityTypes.COW, 11, 2, 3);
+        var protectedCow = helper.spawn(EntityType.COW, 11, 2, 3);
         protectedCow.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(Items.TOTEM_OF_UNDYING));
         var notifications = new ArrayList<LivingDeathEvent>();
@@ -179,7 +168,7 @@ public final class TrueHealthOffsetGameTests {
             NeoForge.EVENT_BUS.unregister(cancelHeal);
         }
 
-        var opaque = new Cow(EntityTypes.COW, level) {
+        var opaque = new Cow(EntityType.COW, level) {
             @Override
             public float getHealth() {
                 return 100;
@@ -210,7 +199,7 @@ public final class TrueHealthOffsetGameTests {
                 .anyMatch(field -> field.getName().equals("defaultValueSupplier")),
                 "The attachment default supplier must be public at runtime");
 
-        var missed = helper.spawn(EntityTypes.COW, 13, 2, 3);
+        var missed = helper.spawn(EntityType.COW, 13, 2, 3);
         var fallbackCount = new AtomicInteger();
         Consumer<LivingDeathEvent> countFallback = event -> {
             if (event.getEntity() != missed) return;
@@ -252,7 +241,7 @@ public final class TrueHealthOffsetGameTests {
         private boolean locked;
 
         private LockedCow(Level level) {
-            super(EntityTypes.COW, level);
+            super(EntityType.COW, level);
         }
 
         @Override
@@ -267,10 +256,9 @@ public final class TrueHealthOffsetGameTests {
         }
     }
 
-    private static final class OffsetTest extends GameTestInstance {
-        private static final MapCodec<OffsetTest> CODEC = TestData.CODEC.xmap(OffsetTest::new, OffsetTest::info);
+    private static final class OffsetTest extends GameTestData.Instance {
 
-        private OffsetTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+        private OffsetTest(GameTestData info) {
             super(info);
         }
 
@@ -279,14 +267,5 @@ public final class TrueHealthOffsetGameTests {
             verify(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("True health projection");
-        }
     }
 }

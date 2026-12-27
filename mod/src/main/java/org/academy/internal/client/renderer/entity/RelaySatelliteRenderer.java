@@ -1,15 +1,12 @@
 package org.academy.internal.client.renderer.entity;
 
-import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.renderer.GeoEntityRenderer;
-import com.geckolib.renderer.base.GeoRenderState;
+import net.minecraft.client.renderer.MultiBufferSource;
+import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -23,25 +20,11 @@ import org.jspecify.annotations.Nullable;
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_GLOW_ADDITIVE;
 
 public final class RelaySatelliteRenderer
-        extends GeoEntityRenderer<RelaySatelliteEntity, EntityRenderState> {
-    private static final DataTicket<Motion> MOTION = DataTicket.create("academy_relay_sat_motion", Motion.class);
-    private static final Motion IDLE = new Motion(false, false, Vec3.ZERO);
-
+        extends GeoEntityRenderer<RelaySatelliteEntity> {
     public RelaySatelliteRenderer(EntityRendererProvider.Context context) {
         super(context, RelayPlatformGeo.entityModel(AcademyCraft.academy("relay_satellite")));
         withScale(0.85F);
         this.shadowRadius = 0.6f;
-    }
-
-    @Override
-    public void addRenderData(
-            RelaySatelliteEntity animatable,
-            @Nullable Void relatedObject,
-            EntityRenderState renderState,
-            float partialTick
-    ) {
-        super.addRenderData(animatable, relatedObject, renderState, partialTick);
-        Motion.capture(animatable).apply(renderState);
     }
 
     public record Motion(boolean crashing, boolean launching, Vec3 velocity) {
@@ -52,22 +35,16 @@ public final class RelaySatelliteRenderer
             return new Motion(satellite.isCrashing(), launching, velocity);
         }
 
-        public void apply(EntityRenderState state) {
-            asGeo(state).addGeckolibData(MOTION, this);
-        }
     }
 
     @Override
-    public void submit(
-            EntityRenderState state,
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
-            CameraRenderState camera
-    ) {
-        var motion = asGeo(state).getOrDefaultGeckolibData(MOTION, IDLE);
+    public void render(RelaySatelliteEntity satellite, float yaw, float tick, PoseStack poseStack,
+                       MultiBufferSource buffers, int light) {
+        var motion = Motion.capture(satellite);
+        var collector = new SubmitNodeCollector(buffers);
         boolean crashing = motion.crashing();
         boolean launching = motion.launching();
-        float spin = state.ageInTicks * 4.0f;
+        float spin = (satellite.tickCount + tick) * 4.0f;
         Vector3f trail = motion.velocity().toVector3f();
 
         if (crashing) {
@@ -79,15 +56,15 @@ public final class RelaySatelliteRenderer
         poseStack.translate(0.0, 0.15, 0.0);
         if (launching) {
 
-            poseStack.rotate(Axis.YP.rotationDegrees(spin));
+            poseStack.mulPose(Axis.YP.rotationDegrees(spin));
         } else if (crashing) {
 
             alignHeadAlongVelocity(poseStack, trail);
-            poseStack.rotate(Axis.YP.rotationDegrees(spin * 2.5f));
+            poseStack.mulPose(Axis.YP.rotationDegrees(spin * 2.5f));
         } else {
-            poseStack.rotate(Axis.YP.rotationDegrees(spin));
+            poseStack.mulPose(Axis.YP.rotationDegrees(spin));
         }
-        super.submit(state, poseStack, collector, camera);
+        super.render(satellite, yaw, tick, poseStack, buffers, light);
         poseStack.popPose();
     }
 
@@ -100,7 +77,7 @@ public final class RelaySatelliteRenderer
             target.set(velocity).normalize();
         }
         var rotation = new Quaternionf().rotationTo(new Vector3f(0.0f, 1.0f, 0.0f), target);
-        poseStack.rotate(rotation);
+        poseStack.mulPose(rotation);
     }
 
     private static void submitTrail(
@@ -169,7 +146,4 @@ public final class RelaySatelliteRenderer
                 .setColor(red, green, blue, 0.0f);
     }
 
-    private static GeoRenderState asGeo(EntityRenderState state) {
-        return (GeoRenderState) (Object) state;
-    }
 }

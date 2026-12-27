@@ -6,7 +6,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.geometry.MaterialGrid;
@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class ErodedZombieModel {
-    public static final ContextKey<Map<Part, MaterialGrid>> WOUNDS = new ContextKey<>(AcademyCraft.academy("erosion"));
+    public static final LootContextParam<Map<Part, MaterialGrid>> WOUNDS = new LootContextParam<>(AcademyCraft.academy("erosion"));
     private static final Map<ModelPart.Cube, MaterialGrid> GRIDS = new WeakHashMap<>();
     private static final Map<Part, ModelPart.Cube> SKIN = new EnumMap<>(Part.class);
 
@@ -64,11 +64,11 @@ public final class ErodedZombieModel {
             var normal = face.normal();
             ModelPart.Polygon match = null;
             for (var poly : cube.polygons) {
-                var n = poly.normal();
+                var n = poly.normal;
                 if (n.x()*normal.getStepX()+n.y()*normal.getStepY()+n.z()*normal.getStepZ() > .9) { match = poly; break; }
             }
             if (match == null) continue;
-            var uv = match.vertices();
+            var uv = match.vertices;
             var a = normalized(uv[0], cube);
             var s = normalized(uv[1], cube).subtract(a);
             var t = normalized(uv[3], cube).subtract(a);
@@ -78,15 +78,15 @@ public final class ErodedZombieModel {
                 var pos = unit ? p : new Vec3(cube.minX + p.x*(cube.maxX-cube.minX),
                         cube.minY+p.y*(cube.maxY-cube.minY), cube.minZ+p.z*(cube.maxZ-cube.minZ)).scale(1/16.);
                 buffer.addVertex(pose,(float)pos.x,(float)pos.y,(float)pos.z).setColor(ThermalFinish.tint(face.finish(), color, heat))
-                        .setUv((float)(uv[0].u()+u*(uv[1].u()-uv[0].u())+v*(uv[3].u()-uv[0].u())),
-                                (float)(uv[0].v()+u*(uv[1].v()-uv[0].v())+v*(uv[3].v()-uv[0].v())))
+                        .setUv((float)(uv[0].u+u*(uv[1].u-uv[0].u)+v*(uv[3].u-uv[0].u)),
+                                (float)(uv[0].v+u*(uv[1].v-uv[0].v)+v*(uv[3].v-uv[0].v)))
                         .setOverlay(overlay).setLight(ThermalFinish.light(face.finish(), light, heat))
                         .setNormal(pose,normal.getStepX(),normal.getStepY(),normal.getStepZ());
             }
         }
     }
     private static Vec3 normalized(ModelPart.Vertex v, ModelPart.Cube cube) {
-        return new Vec3((v.x()-cube.minX)/(cube.maxX-cube.minX), (v.y()-cube.minY)/(cube.maxY-cube.minY),
-                (v.z()-cube.minZ)/(cube.maxZ-cube.minZ));
+        return new Vec3((v.pos.x()-cube.minX)/(cube.maxX-cube.minX), (v.pos.y()-cube.minY)/(cube.maxY-cube.minY),
+                (v.pos.z()-cube.minZ)/(cube.maxZ-cube.minZ));
     }
 }

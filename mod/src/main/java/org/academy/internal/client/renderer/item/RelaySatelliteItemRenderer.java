@@ -1,7 +1,7 @@
 package org.academy.internal.client.renderer.item;
 
-import com.geckolib.animatable.GeoAnimatable;
-import com.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
 import net.minecraft.world.item.Item;
 import org.academy.AcademyCraft;
 import org.academy.internal.client.renderer.RelayPlatformGeo;

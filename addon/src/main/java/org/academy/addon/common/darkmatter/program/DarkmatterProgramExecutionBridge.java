@@ -1,6 +1,6 @@
 package org.academy.addon.common.darkmatter.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
@@ -19,7 +19,7 @@ import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 public final class DarkmatterProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
-    private static final Map<Identifier, NodeHandler<?>> EXECUTORS = createExecutors();
+    private static final Map<ResourceLocation, NodeHandler<?>> EXECUTORS = createExecutors();
 
     private DarkmatterProgramExecutionBridge() {
     }
@@ -101,16 +101,16 @@ public final class DarkmatterProgramExecutionBridge {
         );
     }
 
-    private static Map<Identifier, NodeHandler<?>> createExecutors() {
-        var result = new HashMap<Identifier, NodeHandler<?>>();
-        put(result, DarkmatterProgramNodeIds.CASTER, (context, _, _) -> data(
+    private static Map<ResourceLocation, NodeHandler<?>> createExecutors() {
+        var result = new HashMap<ResourceLocation, NodeHandler<?>>();
+        put(result, DarkmatterProgramNodeIds.CASTER, (context, unused, unused2) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
-        put(result, DarkmatterProgramNodeIds.LOOK_TARGET, (context, _, _) ->
+        put(result, DarkmatterProgramNodeIds.LOOK_TARGET, (context, unused, unused2) ->
                 runtime(context).lookTarget()
                         .map(value -> data(
                                 "entity", ProgramValueTypes.ENTITY_REFERENCE, value))
                         .orElseGet(() -> ProgramNodeStep.data(Map.of())));
-        put(result, DarkmatterProgramNodeIds.PHASE_STATE, (context, _, _) -> {
+        put(result, DarkmatterProgramNodeIds.PHASE_STATE, (context, unused, unused2) -> {
             var state = runtime(context).phaseState();
             return ProgramNodeStep.data(Map.of(
                     "alpha", new ProgramValue<>(ProgramValueTypes.FLOAT, state.alpha()),
@@ -198,8 +198,8 @@ public final class DarkmatterProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, NodeHandler<?>> result,
-            Identifier id,
+            Map<ResourceLocation, NodeHandler<?>> result,
+            ResourceLocation id,
             NodeHandler<C> executor
     ) {
         if (result.putIfAbsent(id, executor) != null) {

@@ -91,7 +91,7 @@ public final class MisakaArcZapGoal extends Goal {
         if (entity instanceof Player player) {
             return sister.rosterRecord()
                     .map(record -> {
-                        var relation = FavorService.relation(record, player.getGameProfile().name());
+                        var relation = FavorService.relation(record, player.getGameProfile().getName());
                         return relation == MobRelation.HOSTILE || relation == MobRelation.DEADLY_ENEMY;
                     })
                     .orElse(false);

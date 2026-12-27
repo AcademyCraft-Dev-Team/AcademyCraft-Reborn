@@ -1,12 +1,14 @@
 package org.academy.internal.server.terminal;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 
 import java.util.HashMap;
@@ -18,7 +20,7 @@ import java.util.UUID;
 final class ControlTerminalData extends SavedData {
     private static final int MAX_FACTIONS = 32;
     private static final Codec<ControlTerminalData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.unboundedMap(Identifier.CODEC, Codec.intRange(0, ControlTerminal.MAX_RATE))
+            Codec.unboundedMap(ResourceLocation.CODEC, Codec.intRange(0, ControlTerminal.MAX_RATE))
                     .optionalFieldOf("rates", Map.of()).forGetter(data -> data.rates),
             Codec.string(1, 32).listOf().optionalFieldOf("factions", List.of())
                     .forGetter(data -> data.factions()),
@@ -28,29 +30,34 @@ final class ControlTerminalData extends SavedData {
     private static final SavedDataType<ControlTerminalData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("control_terminal"), () -> new ControlTerminalData(Map.of(), List.of(), Map.of()), CODEC);
 
-    private final Map<Identifier, Integer> rates;
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
+
+    private final Map<ResourceLocation, Integer> rates;
     private final TreeSet<String> factions;
     private final Map<UUID, String> members;
 
-    private ControlTerminalData(Map<Identifier, Integer> rates, List<String> factions, Map<UUID, String> members) {
+    private ControlTerminalData(Map<ResourceLocation, Integer> rates, List<String> factions, Map<UUID, String> members) {
         this.rates = new HashMap<>(rates);
         this.factions = new TreeSet<>(factions);
         this.members = new HashMap<>(members);
     }
 
     static ControlTerminalData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
-    Map<Identifier, Integer> rates() {
+    Map<ResourceLocation, Integer> rates() {
         return Map.copyOf(rates);
     }
 
-    int rate(Identifier dimension) {
+    int rate(ResourceLocation dimension) {
         return rates.getOrDefault(dimension, ControlTerminal.NORMAL_RATE);
     }
 
-    void setRate(Identifier dimension, int rate) {
+    void setRate(ResourceLocation dimension, int rate) {
         if (rate == ControlTerminal.NORMAL_RATE) rates.remove(dimension);
         else rates.put(dimension, rate);
         setDirty();

@@ -27,7 +27,7 @@ public final class SovereigntyGate {
     private static final class Client {
         private static boolean protectedSite(String site) {
             var mc = Minecraft.getInstance();
-            if (mc == null || mc.player == null || mc.gui.screen() != null) return false;
+            if (mc == null || mc.player == null || mc.screen != null) return false;
             return site.startsWith("net/minecraft/client/Minecraft.")
                     ? ControlSovereignty.actionReplay(mc.player) : ControlSovereignty.inputGuard(mc.player);
         }

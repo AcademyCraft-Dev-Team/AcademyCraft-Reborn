@@ -1,16 +1,12 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.renderer.GeoBlockRenderer;
-import com.geckolib.renderer.base.GeoRenderState;
+import net.minecraft.client.renderer.MultiBufferSource;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -22,75 +18,36 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 public final class SatelliteLaunchPadRenderer
-        extends GeoBlockRenderer<SatelliteLaunchPadBlockEntity, BlockEntityRenderState> {
-    private static final DataTicket<Boolean> HAS_SATELLITE =
-            DataTicket.create("academy_launch_pad_has_sat", Boolean.class);
-    private static final DataTicket<Float> WATER_FILL =
-            DataTicket.create("academy_launch_pad_water_fill", Float.class);
-    private static final DataTicket<Integer> WATER_COLOR =
-            DataTicket.create("academy_launch_pad_water_color", Integer.class);
-
+        extends GeoBlockRenderer<SatelliteLaunchPadBlockEntity> {
     private static final float WATER_MAX_HEIGHT = 8.0f / 9.0f;
     private static final float WATER_INSET = 0.02f;
     private static final int WATER_ALPHA = 160;
 
-    private final GeoBlockRenderer<SatelliteLaunchPadBlockEntity, BlockEntityRenderState> satelliteRenderer;
+    private final GeoBlockRenderer<SatelliteLaunchPadBlockEntity> satelliteRenderer;
 
     public SatelliteLaunchPadRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, RelayPlatformGeo.blockModel(AcademyCraft.academy("satellite_launch_pad")));
-        this.satelliteRenderer = new GeoBlockRenderer<>(
-                context,
-                RelayPlatformGeo.blockModel(AcademyCraft.academy("relay_satellite"))
-        ) {};
+        super(RelayPlatformGeo.blockModel(AcademyCraft.academy("satellite_launch_pad")));
+        this.satelliteRenderer = new GeoBlockRenderer<>(RelayPlatformGeo.blockModel(AcademyCraft.academy("relay_satellite")));
     }
 
     @Override
-    public void extractRenderState(
-            SatelliteLaunchPadBlockEntity blockEntity,
-            BlockEntityRenderState renderState,
-            float partialTick,
-            Vec3 cameraPos,
-            ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay
-    ) {
-        super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-        var geo = asGeo(renderState);
-        geo.addGeckolibData(HAS_SATELLITE, blockEntity.hasSeatedSatellite());
+    public void render(SatelliteLaunchPadBlockEntity blockEntity, float partialTick, PoseStack poseStack,
+                       MultiBufferSource buffers, int light, int overlay) {
+        super.render(blockEntity, partialTick, poseStack, buffers, light, overlay);
         float fill = blockEntity.getWaterMb() / (float) SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB;
-        geo.addGeckolibData(WATER_FILL, Mth.clamp(fill, 0.0f, 1.0f));
-        int color = 0x3F76E4;
         var level = blockEntity.getLevel();
-        if (level != null) {
-            color = level.getBiome(blockEntity.getBlockPos()).value().getWaterColor();
-        }
-        geo.addGeckolibData(WATER_COLOR, color);
-        satelliteRenderer.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-    }
-
-    @Override
-    public void submit(
-            BlockEntityRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector renderTasks,
-            CameraRenderState cameraRenderState
-    ) {
-        super.submit(renderState, poseStack, renderTasks, cameraRenderState);
-        submitWater(renderState, poseStack, renderTasks);
-        if (Boolean.TRUE.equals(asGeo(renderState).getOrDefaultGeckolibData(HAS_SATELLITE, false))) {
-            satelliteRenderer.submit(renderState, poseStack, renderTasks, cameraRenderState);
+        int color = level == null ? 0x3F76E4 : level.getBiome(blockEntity.getBlockPos()).value().getWaterColor();
+        submitWater(Mth.clamp(fill, 0F, 1F), color, poseStack, new SubmitNodeCollector(buffers));
+        if (blockEntity.hasSeatedSatellite()) {
+            satelliteRenderer.render(blockEntity, partialTick, poseStack, buffers, light, overlay);
         }
     }
 
-    private static void submitWater(
-            BlockEntityRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector renderTasks
-    ) {
-        float fill = asGeo(renderState).getOrDefaultGeckolibData(WATER_FILL, 0.0f);
+    private static void submitWater(float fill, int argb, PoseStack poseStack, SubmitNodeCollector renderTasks) {
         if (fill <= 0.001f) {
             return;
         }
         float height = fill * WATER_MAX_HEIGHT;
-        int argb = asGeo(renderState).getOrDefaultGeckolibData(WATER_COLOR, 0x3F76E4);
         int r = (argb >> 16) & 0xFF;
         int g = (argb >> 8) & 0xFF;
         int b = argb & 0xFF;
@@ -148,7 +105,4 @@ public final class SatelliteLaunchPadRenderer
         return blockEntity.getRenderBoundingBox();
     }
 
-    private static GeoRenderState asGeo(BlockEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
-    }
 }

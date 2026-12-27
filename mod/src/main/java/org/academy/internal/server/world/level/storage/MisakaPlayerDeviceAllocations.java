@@ -1,11 +1,13 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 
 import java.util.HashMap;
@@ -14,8 +16,8 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class MisakaPlayerDeviceAllocations extends SavedData {
-    private static final Codec<Map<Identifier, Integer>> DEVICE_MAP_CODEC =
-            Codec.unboundedMap(Identifier.CODEC, Codec.INT).xmap(
+    private static final Codec<Map<ResourceLocation, Integer>> DEVICE_MAP_CODEC =
+            Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT).xmap(
                     MisakaPlayerDeviceAllocations::sanitizeDeviceMap,
                     map -> map
             );
@@ -32,13 +34,18 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
             CODEC
     );
 
-    private final Map<UUID, Map<Identifier, Integer>> byPlayer;
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
+    private final Map<UUID, Map<ResourceLocation, Integer>> byPlayer;
 
     public MisakaPlayerDeviceAllocations() {
         this.byPlayer = new HashMap<>();
     }
 
-    private MisakaPlayerDeviceAllocations(Map<UUID, Map<Identifier, Integer>> byPlayer) {
+    private MisakaPlayerDeviceAllocations(Map<UUID, Map<ResourceLocation, Integer>> byPlayer) {
         this.byPlayer = new HashMap<>();
         if (byPlayer != null) {
             byPlayer.forEach((uuid, map) -> {
@@ -49,8 +56,8 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
         }
     }
 
-    private static Map<Identifier, Integer> sanitizeDeviceMap(Map<Identifier, Integer> raw) {
-        var out = new LinkedHashMap<Identifier, Integer>();
+    private static Map<ResourceLocation, Integer> sanitizeDeviceMap(Map<ResourceLocation, Integer> raw) {
+        var out = new LinkedHashMap<ResourceLocation, Integer>();
         if (raw == null) {
             return out;
         }
@@ -78,7 +85,7 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
     }
 
     public static MisakaPlayerDeviceAllocations get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public boolean neverConfigured(UUID playerUuid) {
@@ -89,7 +96,7 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
         return map == null || map.isEmpty();
     }
 
-    public int lastPercent(UUID playerUuid, Identifier deviceId) {
+    public int lastPercent(UUID playerUuid, ResourceLocation deviceId) {
         if (playerUuid == null || deviceId == null) {
             return 0;
         }
@@ -100,7 +107,7 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
         return map.getOrDefault(deviceId, 0);
     }
 
-    public Map<Identifier, Integer> lastPercents(UUID playerUuid) {
+    public Map<ResourceLocation, Integer> lastPercents(UUID playerUuid) {
         if (playerUuid == null) {
             return Map.of();
         }
@@ -108,7 +115,7 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
         return map == null ? Map.of() : Map.copyOf(map);
     }
 
-    public void setLastPercents(UUID playerUuid, Map<Identifier, Integer> percents) {
+    public void setLastPercents(UUID playerUuid, Map<ResourceLocation, Integer> percents) {
         if (playerUuid == null) {
             return;
         }
@@ -121,7 +128,7 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
         setDirty();
     }
 
-    public void setLastPercent(UUID playerUuid, Identifier deviceId, int percent) {
+    public void setLastPercent(UUID playerUuid, ResourceLocation deviceId, int percent) {
         if (playerUuid == null || deviceId == null) {
             return;
         }

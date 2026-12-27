@@ -51,9 +51,9 @@ public final class NativeStructureMiningSessions {
                            float progress, int stage, boolean ready) {}
 
     public static Optional<Snapshot> snapshot(ServerPlayer player) {
-        requireThread(player.level().getServer());
+        requireThread(player.serverLevel().getServer());
         synchronized (SERVERS) {
-            var clients = SERVERS.get(player.level().getServer());
+            var clients = SERVERS.get(player.serverLevel().getServer());
             var client = clients == null ? null : clients.get(player.connection);
             var session = client == null ? null : client.session;
             if (session == null || session.player != player) return Optional.empty();
@@ -64,7 +64,7 @@ public final class NativeStructureMiningSessions {
 
     public static void start(ServerPlayer player, long requestId, StructureHit proposed) {
         Objects.requireNonNull(proposed, "proposed");
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         requireThread(server);
         if (requestId <= 0 || player.connection == null) return;
         var client = client(player);
@@ -100,7 +100,7 @@ public final class NativeStructureMiningSessions {
                 var before = handle.world().read(pos);
                 var blockEntity = storage.getBlockEntity(pos);
                 if (!NativeStructureMiningPolicy.canMine(before.state(), blockEntity)
-                        || !hostAllows(player, player.level(), handle, pos)) return;
+                        || !hostAllows(player, player.serverLevel(), handle, pos)) return;
                 var session = new Session(client, player, requestId, handle, storage, hit, before, blockEntity);
                 session.observation = proposed;
                 session.receipt = receipt;
@@ -160,7 +160,7 @@ public final class NativeStructureMiningSessions {
 
     private static void renew(Session session, boolean stop) {
         var player = session.player;
-        long now = tickNumber(player.level().getServer());
+        long now = tickNumber(player.serverLevel().getServer());
         if (session.progress.expired(now)) end(session, Status.ABORTED);
         else {
             if (stop) session.progress.stop();
@@ -255,10 +255,10 @@ public final class NativeStructureMiningSessions {
         float hardness = state.getDestroySpeed(session.storage, session.position);
         if (!Float.isFinite(hardness) || hardness < 0 && session.gameType != GameType.CREATIVE) return false;
         var tool = session.player.getMainHandItem();
-        if (!tool.isEmpty() && !tool.canDestroyBlock(state, session.storage, session.position, session.player)) return false;
+        if (!tool.isEmpty() && !tool.getItem().canAttackBlock(state, session.storage, session.position, session.player)) return false;
         boolean harvest = state.canHarvestBlock(session.storage, session.position, session.player);
 
-        float speed = session.player.getDestroySpeed(state, null);
+        float speed = session.player.getDestroySpeed(state);
         double delta = session.gameType == GameType.CREATIVE ? 1
                 : NativeStructureMiningProgress.increment(hardness, speed, harvest);
         if (session.currentHit() == null || !NativeStructureInteraction.canUseMenu(session.player)) return false;
@@ -290,8 +290,8 @@ public final class NativeStructureMiningSessions {
         if (!NativeStructureInteraction.canMaintainMenu(player) || player.isUsingItem()
                 || player.containerMenu != player.inventoryMenu || !player.connection.isAcceptingMessages()
                 || player.connection.getPlayer() != player || !NativeStructureMiningPolicy.canUseTool(player.getMainHandItem())
-                || !player.getMainHandItem().isItemEnabled(player.level().enabledFeatures())
-                || player.getCooldowns().isOnCooldown(player.getMainHandItem())) return false;
+                || !player.getMainHandItem().isItemEnabled(player.serverLevel().enabledFeatures())
+                || player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem())) return false;
         var gameMode = player.gameMode;
         return !gameMode.isDestroyingBlock && !gameMode.hasDelayedDestroy;
     }
@@ -318,16 +318,16 @@ public final class NativeStructureMiningSessions {
 
     private static Client client(ServerPlayer player) {
         synchronized (SERVERS) {
-            return SERVERS.computeIfAbsent(player.level().getServer(), ignored -> new IdentityHashMap<>())
+            return SERVERS.computeIfAbsent(player.serverLevel().getServer(), ignored -> new IdentityHashMap<>())
                     .computeIfAbsent(player.connection, ignored -> new Client());
         }
     }
 
     private static @Nullable Session matching(ServerPlayer player, long requestId) {
-        requireThread(player.level().getServer());
+        requireThread(player.serverLevel().getServer());
         if (requestId <= 0 || player.connection == null) return null;
         synchronized (SERVERS) {
-            var clients = SERVERS.get(player.level().getServer());
+            var clients = SERVERS.get(player.serverLevel().getServer());
             var client = clients == null ? null : clients.get(player.connection);
             var session = client == null ? null : client.session;
             return session != null && session.player == player && session.requestId == requestId ? session : null;
@@ -433,8 +433,8 @@ public final class NativeStructureMiningSessions {
                         ServerLevel storage, StructureHit hit, StructureBlockData before, @Nullable BlockEntity entity) {
             this.client = client;
             this.player = player;
-            server = player.level().getServer();
-            host = player.level();
+            server = player.serverLevel().getServer();
+            host = player.serverLevel();
             this.requestId = requestId;
             this.handle = handle;
             this.storage = storage;
@@ -445,16 +445,16 @@ public final class NativeStructureMiningSessions {
             contentRevision = NativeStructureChanges.revision(storage);
             tool = player.getMainHandItem();
             expectedTool = tool.copy();
-            selectedSlot = player.getInventory().getSelectedSlot();
+            selectedSlot = player.getInventory().selected;
             gameType = player.gameMode.getGameModeForPlayer();
             progress = new NativeStructureMiningProgress(tickNumber(server));
             lastWorldPoint = hit.worldPoint();
         }
 
         private boolean unchanged() {
-            if (cancelRequested || client.session != this || player.level() != host || !canMaintain(player)
+            if (cancelRequested || client.session != this || player.serverLevel() != host || !canMaintain(player)
                     || player.gameMode.getGameModeForPlayer() != gameType
-                    || player.getInventory().getSelectedSlot() != selectedSlot || player.getMainHandItem() != tool
+                    || player.getInventory().selected != selectedSlot || player.getMainHandItem() != tool
                     || !ItemStack.matches(tool, expectedTool) || !localLoaded(storage, position)
                     || NativeStructureChanges.revision(storage) != contentRevision) return false;
             var runtime = NativeStructureRuntime.backend(server);

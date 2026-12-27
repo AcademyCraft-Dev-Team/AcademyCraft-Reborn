@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.entity.structure;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -12,8 +15,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -83,7 +84,6 @@ public final class BlockStructureEntity extends Entity
     public BlockStructureEntity(EntityType<? extends BlockStructureEntity> type, Level level) {
         super(type, level);
         blocksBuilding = true;
-        setRequiresPrecisePosition(true);
     }
 
     public BlockStructureEntity(ServerLevel level) {
@@ -304,7 +304,7 @@ public final class BlockStructureEntity extends Entity
                     : level.damageSources().generic();
             var source = new DamageSource(
                     original.typeHolder(), this, controller);
-            if (!living.hurtServer(level, source, damage)) return;
+            if (!living.hurt(source, damage)) return;
         }
 
         var knockback = BlockStructureKinetics.collisionKnockback(
@@ -316,7 +316,7 @@ public final class BlockStructureEntity extends Entity
                 .add(0.0, 0.08, 0.0);
         EntityMotionGuard.runWithMotionSource(controller, () -> {
             target.setDeltaMovement(target.getDeltaMovement().add(impulse));
-            target.syncVelocity = true;
+            target.hurtMarked = true;
         });
     }
 
@@ -374,7 +374,7 @@ public final class BlockStructureEntity extends Entity
             }
             entity.setOnGroundWithMovement(true, carriedMovement);
             entity.resetFallDistance();
-            entity.syncVelocity = true;
+            entity.hurtMarked = true;
             retained.add(entity);
             retainedIds.add(entity.getUUID());
         }
@@ -407,7 +407,8 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    protected AABB makeBoundingBox(Vec3 position) {
+    protected AABB makeBoundingBox() {
+        var position = position();
         var snapshot = structure;
         if (snapshot == null || snapshot.isEmpty()) {
             return AABB.ofSize(position.add(0.0, 0.5, 0.0), 1.0, 1.0, 1.0);
@@ -426,7 +427,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     private void refreshStructureBounds() {
-        setBoundingBox(makeBoundingBox(position()));
+        setBoundingBox(makeBoundingBox());
         BlockStructureCollisionRuntime.update(this);
     }
 
@@ -446,8 +447,8 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public boolean canBeCollidedWith(@Nullable Entity other) {
-        return other != this && !isRemoved() && !isTransferPending();
+    public boolean canBeCollidedWith() {
+        return !isRemoved() && !isTransferPending();
     }
 
     @Override
@@ -474,7 +475,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
         return false;
     }
 
@@ -534,7 +535,7 @@ public final class BlockStructureEntity extends Entity
     public void setVelocity(Vec3 velocity) {
         if (pendingTransfer != null) return;
         setDeltaMovement(finiteVelocity(velocity));
-        syncVelocity = true;
+        hurtMarked = true;
     }
 
     @Override
@@ -610,7 +611,7 @@ public final class BlockStructureEntity extends Entity
         if (transfer != null) {
             BlockStructureKineticRuntime.stop(this);
             setDeltaMovement(Vec3.ZERO);
-            syncVelocity = true;
+            hurtMarked = true;
         }
     }
 
@@ -623,7 +624,8 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
         structure = BlockStructureSnapshot.load(input.childOrEmpty("academy_structure"));
         collisionGeometry = BlockStructureCollisionGeometry.create(structure);
         entityData.set(STRUCTURE, structure);
@@ -636,7 +638,8 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
         structure.save(output.child("academy_structure"));
         output.putBoolean("academy_restore_when_settled",
                 entityData.get(RESTORE_WHEN_SETTLED));

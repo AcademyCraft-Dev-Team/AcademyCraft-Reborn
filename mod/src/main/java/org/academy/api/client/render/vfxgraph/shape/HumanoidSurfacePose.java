@@ -46,8 +46,7 @@ public final class HumanoidSurfacePose {
         var matrices = new Matrix4f[parts.length];
         for (var i = 0; i < parts.length; i++) {
             var pose = new PoseStack();
-            model.root().translateAndRotate(pose);
-            parts[i].translateAndRotate(pose);
+                parts[i].translateAndRotate(pose);
             matrices[i] = new Matrix4f(pose.last().pose());
         }
         POSES.put(entityId, matrices);

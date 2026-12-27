@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.upgrade.damage;
 
+import org.academy.api.common.util.ScopedBinding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +24,7 @@ final class DamageAuthorization {
     private final ServerLevel host;
     private final UUID budgetPrincipal;
     record Projected(StructureDamage.ActiveActor actor, ProgramProjection handle) {}
-    static final ScopedValue<Projected> PROJECTION = ScopedValue.newInstance();
+    static final ScopedBinding<Projected> PROJECTION = ScopedBinding.newInstance();
     private final @Nullable ProgramProjection projection;
     private DamageAuthorization(StructureDamage.Authority authority, ServerLevel host, UUID budgetPrincipal) {
         this.authority = authority; this.host = host; this.budgetPrincipal = budgetPrincipal;
@@ -53,7 +54,7 @@ final class DamageAuthorization {
         if (player == null || !player.isAlive() || player.isRemoved() || player.hasDisconnected()
                 || host.getServer().getLevel(host.dimension()) != host) return false;
         if (projection != null) return projection.level() == host && projection.validOrigin(player) && player.mayBuild();
-        return player.level() == host && host.getEntity(player.getUUID()) == player;
+        return player.serverLevel() == host && host.getEntity(player.getUUID()) == player;
     }
     boolean allowed() { return available() && AbilityEffectPolicy.blockDestruction(host) != AbilityEffectPolicy.Decision.DENY; }
     boolean mayBreak(BlockPos world, BlockState block, Optional<SpaceBlockRef> cell) {

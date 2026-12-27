@@ -4,15 +4,13 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.minecraft.client.ScrollWheelHandler;
 import net.minecraft.util.SmoothDouble;
-import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.client.ClientHooks;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import net.minecraft.client.input.MouseButtonInfo;
+import org.academy.api.client.input.MouseButtonInfo;
 import org.academy.api.client.input.InputSystem;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,15 +24,16 @@ public abstract class MixinMouseHandler {
     @Shadow private double accumulatedDY;
     @Shadow @Final private SmoothDouble smoothTurnX;
     @Shadow @Final private SmoothDouble smoothTurnY;
-    @Shadow @Final private ScrollWheelHandler scrollWheelHandler;
+    @Shadow private double accumulatedScrollX;
+    @Shadow private double accumulatedScrollY;
     @Unique private boolean academy$turned;
     @Unique private boolean academy$scrolled;
     @Unique private boolean academy$routedScroll;
 
     @Unique
     private static boolean academy$recoverMouse(Minecraft mc) {
-        return mc.player != null && ControlSovereignty.inputGuard(mc.player) && mc.gui.screen() == null
-                && mc.gui.overlay() == null && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed()
+        return mc.player != null && ControlSovereignty.inputGuard(mc.player) && mc.screen == null
+                && mc.getOverlay() == null && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed()
                 && !TemporalClientRuntime.worldInputFrozen(mc);
     }
 
@@ -70,13 +69,13 @@ public abstract class MixinMouseHandler {
                 }
             }
             mc.getTutorial().onMouse(x, y);
-            mc.player.turn(options.invertMouseX().get() ? -x : x, options.invertMouseY().get() ? -y : y);
+            mc.player.turn(x, options.invertYMouse().get() ? -y : y);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("mouse turn", failure);
         }
     }
 
-    @Inject(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll"))
+    @Inject(method = "onScroll", at = @At(value = "FIELD", target = "Lnet/minecraft/client/MouseHandler;accumulatedScrollX:D", ordinal = 0))
     private void academy$scrollReached(CallbackInfo ci) {
         academy$scrolled = true;
     }
@@ -88,7 +87,7 @@ public abstract class MixinMouseHandler {
         if (academy$scrolled) return;
         try {
             var mc = Minecraft.getInstance();
-            if (!academy$recoverMouse(mc) || handle != mc.getWindow().handle()) return;
+            if (!academy$recoverMouse(mc) || handle != mc.getWindow().getWindow()) return;
             if (!academy$routedScroll) {
                 var callback = new CallbackInfo("onScroll", true);
                 InputSystem.handleMouseScroll(dx, dy, callback);
@@ -98,12 +97,17 @@ public abstract class MixinMouseHandler {
             double scale = mc.options.mouseWheelSensitivity().get();
             double x = (discrete ? Math.signum(dx) : dx) * scale;
             double y = (discrete ? Math.signum(dy) : dy) * scale;
-            var wheel = scrollWheelHandler.onMouseScroll(x, y);
-            if (wheel.x == 0 && wheel.y == 0 || ClientHooks.onMouseScroll(mc.mouseHandler, x, y, wheel)
+            if (Math.signum(x) != Math.signum(accumulatedScrollX)) accumulatedScrollX = 0;
+            if (Math.signum(y) != Math.signum(accumulatedScrollY)) accumulatedScrollY = 0;
+            accumulatedScrollX += x;
+            accumulatedScrollY += y;
+            int scrollX = (int) accumulatedScrollX;
+            int scrollY = (int) accumulatedScrollY;
+            accumulatedScrollX -= scrollX;
+            accumulatedScrollY -= scrollY;
+            if (scrollX == 0 && scrollY == 0 || ClientHooks.onMouseScroll(mc.mouseHandler, x, y)
                     || mc.player == null || mc.player.isSpectator()) return;
-            var inventory = mc.player.getInventory();
-            inventory.setSelectedSlot(ScrollWheelHandler.getNextScrollWheelSelection(
-                    wheel.y == 0 ? -wheel.x : wheel.y, inventory.getSelectedSlot(), Inventory.getSelectionSize()));
+            mc.player.getInventory().swapPaint(scrollY == 0 ? -scrollX : scrollY);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("mouse scroll", failure);
         }
@@ -115,7 +119,7 @@ public abstract class MixinMouseHandler {
         academy$routedScroll = true;
         if (ci.isCancelled()) academy$scrolled = true;
         var minecraft = Minecraft.getInstance();
-        if (TemporalClientRuntime.worldInputFrozen(minecraft) && minecraft.gui.screen() == null) ci.cancel();
+        if (TemporalClientRuntime.worldInputFrozen(minecraft) && minecraft.screen == null) ci.cancel();
     }
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
@@ -123,15 +127,16 @@ public abstract class MixinMouseHandler {
         if (TemporalClientRuntime.worldInputFrozen(Minecraft.getInstance())) ci.cancel();
     }
 
-    @WrapMethod(method = "onButton")
-    private void academy$routeButton(long handle, MouseButtonInfo button, int action, Operation<Void> original) {
+    @WrapMethod(method = "onPress")
+    private void academy$routeButton(long handle, int key, int action, int modifiers, Operation<Void> original) {
+        var button = new MouseButtonInfo(key, modifiers);
         TemporalClientRuntime.routeInputFallback(() -> TemporalClientRuntime.beginMouseInput(handle, button, action),
-                () -> original.call(handle, button, action));
+                () -> original.call(handle, key, action, modifiers));
     }
 
     @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
-    private void onMove(long handle, double xpos, double ypos, double xrel, double yrel, CallbackInfo ci) {
-        if (handle == Minecraft.getInstance().getWindow().handle()) {
+    private void onMove(long handle, double xpos, double ypos, CallbackInfo ci) {
+        if (handle == Minecraft.getInstance().getWindow().getWindow()) {
             InputSystem.handleMouseMove(xpos, ypos, ci);
         }
     }

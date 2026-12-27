@@ -55,7 +55,7 @@ public final class TemporalParticleHistory {
     public static @Nullable Track track(ClientLevel level, @Nullable UUID source, double x, double y, double z) {
         if (!TemporalReplayClient.inLevel(level)) return null;
         if (source != null) {
-            var entity = level.getEntity(source);
+            var entity = level.entityStorage.getEntityGetter().get(source);
             if (entity != null && TemporalReplayClient.immune(entity)) return null;
 
             var owner = TemporalReplayClient.subject(source);
@@ -240,7 +240,7 @@ public final class TemporalParticleHistory {
     public record Sample(double x, double y, double z, double dx, double dy, double dz, int age, int lifetime,
                          boolean onGround, boolean stoppedByCollision, @Nullable Appearance appearance) {}
 
-    public record Appearance(TextureAtlasSprite sprite, float red, float green, float blue, float alpha,
+    public record Appearance(@Nullable TextureAtlasSprite sprite, float red, float green, float blue, float alpha,
                              float roll, float size) {}
 
     public interface Access {

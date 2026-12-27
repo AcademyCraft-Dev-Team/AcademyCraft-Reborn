@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
@@ -21,14 +21,14 @@ import static org.academy.api.common.ability.program.ProgramValueTypes.FLOW;
 import static org.academy.api.common.ability.program.ProgramValueTypes.TEXT;
 
 public final class ProgramPackageNodes {
-    public static final Identifier ARGUMENTS = id("query/package_arguments");
-    public static final Identifier ROUTE = id("flow/package_route");
-    public static final Identifier RETURN = id("flow/package_return");
-    public static final Identifier CALL = id("action/package_call");
-    public static final Identifier QUERY = id("query/package_call");
+    public static final ResourceLocation ARGUMENTS = id("query/package_arguments");
+    public static final ResourceLocation ROUTE = id("flow/package_route");
+    public static final ResourceLocation RETURN = id("flow/package_return");
+    public static final ResourceLocation CALL = id("action/package_call");
+    public static final ResourceLocation QUERY = id("query/package_call");
     private static final Signature EMPTY = new Signature(List.of(), List.of());
     private static final Call DEFAULT_CALL = new Call("package", EMPTY);
-    private static final Codec<ProgramValueType> PORT_TYPE = Identifier.CODEC.xmap(ProgramValueType::new, ProgramValueType::id);
+    private static final Codec<ProgramValueType> PORT_TYPE = ResourceLocation.CODEC.xmap(ProgramValueType::new, ProgramValueType::id);
     private static final Codec<ProgramPackage.Port> PORT = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.fieldOf("name").forGetter(ProgramPackage.Port::name),
             PORT_TYPE.fieldOf("type").forGetter(ProgramPackage.Port::type),
@@ -55,15 +55,15 @@ public final class ProgramPackageNodes {
     private ProgramPackageNodes() {
     }
 
-    public static boolean isCall(Identifier type) {
+    public static boolean isCall(ResourceLocation type) {
         return CALL.equals(type) || QUERY.equals(type);
     }
 
-    public static boolean isBoundary(Identifier type) {
+    public static boolean isBoundary(ResourceLocation type) {
         return ARGUMENTS.equals(type) || RETURN.equals(type) || ROUTE.equals(type);
     }
 
-    public static void registerTypes(Map<Identifier, ProgramNodeType<?>> types) {
+    public static void registerTypes(Map<ResourceLocation, ProgramNodeType<?>> types) {
         types.put(ARGUMENTS, new Type<>(SIGNATURE, ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 signature -> new ProgramNodeSchema(List.of(), dataOutputs(signature.inputs()))));
         types.put(ROUTE, new Type<>(SIGNATURE, ProgramNodeRole.CONTROL, ProgramNodePurity.STATE,
@@ -78,7 +78,7 @@ public final class ProgramPackageNodes {
                         dataOutputs(config.signature().outputs()))));
     }
 
-    static void registerExecutors(Map<Identifier, ProgramNodeExecutor<?>> executors) {
+    static void registerExecutors(Map<ResourceLocation, ProgramNodeExecutor<?>> executors) {
         executors.put(ARGUMENTS, (context, config, inputs) -> ProgramNodeStep.data(context.packageArguments()));
         executors.put(ROUTE, (context, config, inputs) -> {
             var inlet = context.packageInlet();
@@ -103,7 +103,7 @@ public final class ProgramPackageNodes {
         executors.put(QUERY, (context, config, inputs) -> context.invokePackage((Call) config, inputs, true));
     }
 
-    public static JsonObject defaultConfig(Identifier id) {
+    public static JsonObject defaultConfig(ResourceLocation id) {
         if (isCall(id)) return callConfig(DEFAULT_CALL);
         if (isBoundary(id)) return signatureConfig(EMPTY);
         return new JsonObject();
@@ -159,7 +159,7 @@ public final class ProgramPackageNodes {
         return named.stream().map(port -> new ProgramPortDefinition(port.name(), FLOW, false, 1)).toList();
     }
 
-    private static Identifier id(String suffix) {
+    private static ResourceLocation id(String suffix) {
         return AcademyCraft.academy("program/core/" + suffix);
     }
 

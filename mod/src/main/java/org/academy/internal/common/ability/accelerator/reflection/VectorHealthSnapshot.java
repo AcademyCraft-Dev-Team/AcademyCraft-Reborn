@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
@@ -12,12 +12,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
-public record VectorHealthSnapshot(UUID owner, int entityId, Identifier dimension, long generation, long revision,
+public record VectorHealthSnapshot(UUID owner, int entityId, ResourceLocation dimension, long generation, long revision,
                                    boolean active, float health, float maximum, int tick) {
     private static final AtomicLong NEXT_GENERATION = new AtomicLong();
     private static final int CALIBRATION_INTERVAL = 20;
     public static final VectorHealthSnapshot EMPTY = new VectorHealthSnapshot(new UUID(0, 0), -1,
-            Identifier.withDefaultNamespace("overworld"), 0, 0, false, 0, 0, 0);
+            ResourceLocation.withDefaultNamespace("overworld"), 0, 0, false, 0, 0, 0);
 
     public boolean newerThan(VectorHealthSnapshot previous, boolean sameInstance) {
         if (generation <= 0 || revision <= 0 || !Float.isFinite(maximum) || maximum <= 0
@@ -34,7 +34,7 @@ public record VectorHealthSnapshot(UUID owner, int entityId, Identifier dimensio
 
     private boolean matches(LivingEntity entity) {
         return entity.getId() == entityId && entity.getUUID().equals(owner)
-                && entity.level().dimension().identifier().equals(dimension);
+                && entity.level().dimension().location().equals(dimension);
     }
 
     public static VectorHealthSnapshot current(LivingEntity entity) {
@@ -57,7 +57,7 @@ public record VectorHealthSnapshot(UUID owner, int entityId, Identifier dimensio
         int now = player.tickCount;
         if (continuing && active && previous.health == health && previous.maximum == maximum
                 && now - previous.tick >= 0 && now - previous.tick < CALIBRATION_INTERVAL) return;
-        player.setData(type, new VectorHealthSnapshot(player.getUUID(), player.getId(), player.level().dimension().identifier(),
+        player.setData(type, new VectorHealthSnapshot(player.getUUID(), player.getId(), player.serverLevel().dimension().location(),
                 continuing ? previous.generation : NEXT_GENERATION.incrementAndGet(),
                 continuing ? previous.revision + 1 : 1, active && health > 0, health, maximum, now));
     }
@@ -86,7 +86,7 @@ public record VectorHealthSnapshot(UUID owner, int entityId, Identifier dimensio
         public void write(RegistryFriendlyByteBuf buf, VectorHealthSnapshot value, boolean initialSync) {
             buf.writeUUID(value.owner);
             buf.writeVarInt(value.entityId);
-            buf.writeIdentifier(value.dimension);
+            buf.writeResourceLocation(value.dimension);
             buf.writeVarLong(value.generation);
             buf.writeVarLong(value.revision);
             buf.writeBoolean(value.active);
@@ -97,7 +97,7 @@ public record VectorHealthSnapshot(UUID owner, int entityId, Identifier dimensio
         @Override
         public @Nullable VectorHealthSnapshot read(IAttachmentHolder holder, RegistryFriendlyByteBuf buf,
                                                    @Nullable VectorHealthSnapshot previous) {
-            var value = new VectorHealthSnapshot(buf.readUUID(), buf.readVarInt(), buf.readIdentifier(),
+            var value = new VectorHealthSnapshot(buf.readUUID(), buf.readVarInt(), buf.readResourceLocation(),
                     buf.readVarLong(), buf.readVarLong(), buf.readBoolean(), buf.readFloat(), buf.readFloat(),
                     holder instanceof LivingEntity entity ? entity.tickCount : 0);
             if (!(holder instanceof LivingEntity player) || !(player instanceof Receiver receiver)

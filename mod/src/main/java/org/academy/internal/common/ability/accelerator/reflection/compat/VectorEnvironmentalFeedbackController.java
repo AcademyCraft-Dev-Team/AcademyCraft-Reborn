@@ -110,10 +110,10 @@ public final class VectorEnvironmentalFeedbackController {
         var environmentKind = EnvironmentKind.fromDamageType(damageTypeId);
         if (environmentKind == null) return false;
 
-        var now = defender.level().getGameTime();
+        var now = defender.serverLevel().getGameTime();
         var key = new FeedbackKey(
                 defender.getUUID(),
-                defender.level().dimension(),
+                defender.serverLevel().dimension(),
                 redirectKind,
                 damageTypeId
         );
@@ -185,9 +185,9 @@ public final class VectorEnvironmentalFeedbackController {
         var bestDistance = Double.POSITIVE_INFINITY;
 
         for (var pos : BlockPos.betweenClosed(from, to)) {
-            var state = defender.level().getBlockState(pos);
-            if (!environmentKind.matches(defender.level(), pos, state)) continue;
-            var hazardBounds = environmentKind.hazardBounds(defender.level(), pos, state);
+            var state = defender.serverLevel().getBlockState(pos);
+            if (!environmentKind.matches(defender.serverLevel(), pos, state)) continue;
+            var hazardBounds = environmentKind.hazardBounds(defender.serverLevel(), pos, state);
             if (!hazardBounds.intersects(scanBounds)) continue;
             var sourcePoint = closestPoint(hazardBounds, center);
             if (sourcePoint.distanceToSqr(center) < DIRECTION_EPSILON) {

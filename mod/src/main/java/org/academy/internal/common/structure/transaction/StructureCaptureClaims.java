@@ -1,7 +1,7 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -12,10 +12,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 public final class StructureCaptureClaims {
-    private final Map<Identifier, Map<BlockPos, UUID>> claimed = new HashMap<>();
+    private final Map<ResourceLocation, Map<BlockPos, UUID>> claimed = new HashMap<>();
     private final Map<UUID, Claim> byTransaction = new HashMap<>();
 
-    public synchronized boolean tryClaim(Identifier dimension, List<BlockPos> positions, UUID transactionId) {
+    public synchronized boolean tryClaim(ResourceLocation dimension, List<BlockPos> positions, UUID transactionId) {
         Objects.requireNonNull(dimension, "dimension");
         Objects.requireNonNull(positions, "positions");
         Objects.requireNonNull(transactionId, "transactionId");
@@ -35,12 +35,12 @@ public final class StructureCaptureClaims {
         return true;
     }
 
-    public synchronized boolean isClaimed(Identifier dimension, BlockPos position) {
+    public synchronized boolean isClaimed(ResourceLocation dimension, BlockPos position) {
         return claimedBy(dimension, position) != null;
     }
 
     @Nullable
-    public synchronized UUID claimedBy(Identifier dimension, BlockPos position) {
+    public synchronized UUID claimedBy(ResourceLocation dimension, BlockPos position) {
         var within = claimed.get(dimension);
         return within == null ? null : within.get(position);
     }
@@ -65,5 +65,5 @@ public final class StructureCaptureClaims {
         return byTransaction.size();
     }
 
-    private record Claim(Identifier dimension, List<BlockPos> positions) {}
+    private record Claim(ResourceLocation dimension, List<BlockPos> positions) {}
 }

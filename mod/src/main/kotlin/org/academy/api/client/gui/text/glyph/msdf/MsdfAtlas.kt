@@ -1,6 +1,6 @@
 package org.academy.api.client.gui.text.glyph.msdf
 
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import org.academy.AcademyCraft
 import org.academy.nativebridge.msdf.MsdfGenerator
 import org.academy.api.client.gui.text.atlas.*
@@ -12,14 +12,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 
 class MsdfAtlas(
-    private val fontId: Identifier,
+    private val fontId: ResourceLocation,
     private val pageSize: Int,
     private val glyphSize: Int,
     private val pxRange: Float,
     private val padding: Int,
     private val executor: Executor
 ) {
-    constructor(fontId: Identifier, pageSize: Int, glyphSize: Int, pxRange: Float, executor: Executor) :
+    constructor(fontId: ResourceLocation, pageSize: Int, glyphSize: Int, pxRange: Float, executor: Executor) :
             this(fontId, pageSize, glyphSize, pxRange, AtlasSpec.DEFAULT_ATLAS_PADDING, executor)
 
     private val pages = ArrayList<AtlasPage>()

@@ -52,7 +52,7 @@ public final class SurvivalDefenseRuntime {
 
         var origin = CallerAuthority.after(SurvivalDefenseRuntime.class, "acquire", SurvivalDefense.class).origin();
         var contribution = new Contribution(leaseId, profile, origin);
-        var entry = ENTRIES.compute(entity.getUUID(), (_, current) -> {
+        var entry = ENTRIES.compute(entity.getUUID(), (unused, current) -> {
             var result = current == null ? new Entry(entity) : current;
             synchronized (result) {
                 var previous = result.entity.get();
@@ -190,7 +190,7 @@ public final class SurvivalDefenseRuntime {
             entity.deathTime = 0;
             entity.hurtTime = 0;
             entity.hurtDuration = 0;
-            entity.needsSync = false;
+            entity.hasImpulse = false;
             if (entity.getPose() == Pose.DYING) entity.setPose(Pose.STANDING);
             repaired = true;
         }

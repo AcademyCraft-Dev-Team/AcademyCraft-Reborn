@@ -126,9 +126,9 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     occupied.add(BlockStructureOrientedBox.transform(geometry.bounds(), handle.pose()).bounds());
                 }
             }
-            var limits = new AABB(host.getWorldBorder().getMinX(), host.getMinY(), host.getWorldBorder().getMinZ(),
-                    host.getWorldBorder().getMaxX(), host.getMaxY(), host.getWorldBorder().getMaxZ());
-            var bounds = NativeStructureRecoveryBounds.plan(id, host.dimension().identifier(),
+            var limits = new AABB(host.getWorldBorder().getMinX(), host.getMinBuildHeight(), host.getWorldBorder().getMinZ(),
+                    host.getWorldBorder().getMaxX(), (host.getMaxBuildHeight() - 1), host.getWorldBorder().getMaxZ());
+            var bounds = NativeStructureRecoveryBounds.plan(id, host.dimension().location(),
                     expected.getFirst().physicsAttachment().bounds(), occupied, reservations(), limits);
             if (library == null) library = NativePhysicsRuntime.openConfigured();
             candidate = new Region(host, id, bounds);
@@ -252,7 +252,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         }
         for (var region : regions.values()) {
             reservations.add(new NativeStructurePhysicsRegionLayout.Region(region.id,
-                    region.host.dimension().identifier(), region.bounds));
+                    region.host.dimension().location(), region.bounds));
         }
         return reservations;
     }
@@ -281,7 +281,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         if (regions.containsKey(id)) throw new IllegalStateException("This physics region is already open");
 
         var reservations = reservations();
-        reservations.add(new NativeStructurePhysicsRegionLayout.Region(id, host.dimension().identifier(), bounds));
+        reservations.add(new NativeStructurePhysicsRegionLayout.Region(id, host.dimension().location(), bounds));
         try { NativeStructurePhysicsRegionLayout.validate(reservations); }
         catch (IllegalArgumentException conflict) {
             throw new IllegalStateException("Physics region conflicts with live or saved reservations", conflict);
@@ -310,7 +310,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         Objects.requireNonNull(reference, "reference");
         if (closed || regions.values().stream().anyMatch(region -> region.busy)
                 || host.getServer() != server || server.getLevel(host.dimension()) != host
-                || !reference.dimension().equals(host.dimension().identifier())) return Optional.empty();
+                || !reference.dimension().equals(host.dimension().location())) return Optional.empty();
         for (var region : regions.values()) {
             var member = region.members.get(reference);
             if (region.host == host && region.status == StructurePhysicsRegion.Status.READY && !region.closing
@@ -325,7 +325,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(reference, "reference");
         if (closed || host.getServer() != server || server.getLevel(host.dimension()) != host
-                || !reference.dimension().equals(host.dimension().identifier())) return Optional.empty();
+                || !reference.dimension().equals(host.dimension().location())) return Optional.empty();
         for (var region : regions.values()) {
             var member = region.members.get(reference);
             if (region.host == host && !region.closing
@@ -473,7 +473,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
             for (var reservation : reservations()) {
                 if (!reservation.id().equals(id)) layout.add(reservation);
             }
-            layout.add(new NativeStructurePhysicsRegionLayout.Region(id, host.dimension().identifier(), newBounds));
+            layout.add(new NativeStructurePhysicsRegionLayout.Region(id, host.dimension().location(), newBounds));
             try {
                 NativeStructurePhysicsRegionLayout.validate(layout);
             } catch (IllegalArgumentException conflict) {
@@ -485,7 +485,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                 var pose = rebindPose(member.published, member.handle).orElse(null);
                 if (pose == null) return false;
                 var occupied = BlockStructureOrientedBox.transform(member.geometry.bounds(), pose).bounds();
-                if (!contains(newBounds, occupied) || occupied.minY < host.getMinY() || occupied.maxY > host.getMaxY()
+                if (!contains(newBounds, occupied) || occupied.minY < host.getMinBuildHeight() || occupied.maxY > (host.getMaxBuildHeight() - 1)
                         || !host.getWorldBorder().isWithinBounds(BlockPos.containing(occupied.minX, occupied.minY, occupied.minZ))
                         || !host.getWorldBorder().isWithinBounds(BlockPos.containing(occupied.maxX, occupied.maxY, occupied.maxZ))) {
                     return false;
@@ -524,7 +524,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         @Override public void attach(StructureHandle handle) {
             requireMutable();
             Objects.requireNonNull(handle);
-            if (!runtime.physicsAvailable(handle) || !handle.reference().dimension().equals(host.dimension().identifier())) {
+            if (!runtime.physicsAvailable(handle) || !handle.reference().dimension().equals(host.dimension().location())) {
                 throw new IllegalArgumentException("Physics attachment requires the exact active handle in this host");
             }
             if (attached(handle.reference())) throw new IllegalStateException("Structure is already attached");
@@ -1012,7 +1012,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
 
         private void requireContained(AABB localBounds, StructurePose pose) {
             var occupied = BlockStructureOrientedBox.transform(localBounds, pose).bounds();
-            if (!contains(bounds, occupied) || occupied.minY < host.getMinY() || occupied.maxY > host.getMaxY()
+            if (!contains(bounds, occupied) || occupied.minY < host.getMinBuildHeight() || occupied.maxY > (host.getMaxBuildHeight() - 1)
                     || !host.getWorldBorder().isWithinBounds(BlockPos.containing(occupied.minX, occupied.minY, occupied.minZ))
                     || !host.getWorldBorder().isWithinBounds(BlockPos.containing(occupied.maxX, occupied.maxY, occupied.maxZ))) {
                 throw new IllegalStateException("Structure left the bounded physics domain; last published pose retained"

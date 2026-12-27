@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -108,7 +108,7 @@ public final class VectorGuardActionsBinding implements Provider {
                                             BooleanSupplier enabled, VectorOperationAuthority authority,
                                             Consumer<GuardImpact> impacts, Map<LivingEntity, PrecisionTarget> bindings) {
         var selected = Set.copyOf(targets);
-        var guard = (Guard) protect(actor, () -> selected, _ -> true, enabled, authority, impacts, true);
+        var guard = (Guard) protect(actor, () -> selected, unused -> true, enabled, authority, impacts, true);
         guard.coverage = new Coverage(() -> selected, guard.coverage.expires(), Map.copyOf(bindings));
         return guard;
     }
@@ -176,7 +176,7 @@ public final class VectorGuardActionsBinding implements Provider {
         private final BooleanSupplier enabled;
         private final VectorOperationAuthority authority;
         private final Consumer<GuardImpact> impacts;
-        private final Identifier source;
+        private final ResourceLocation source;
         private final Set<LivingEntity> subjects = Collections.newSetFromMap(new IdentityHashMap<>());
         private Coverage coverage;
         private long deflectionTick = Long.MIN_VALUE;
@@ -193,7 +193,7 @@ public final class VectorGuardActionsBinding implements Provider {
             this.enabled = enabled;
             this.authority = authority;
             this.impacts = impacts;
-            source = Identifier.fromNamespaceAndPath("academy", "wing_guard/" + actor.subject().getUUID() + "/" + UUID.randomUUID());
+            source = ResourceLocation.fromNamespaceAndPath("academy", "wing_guard/" + actor.subject().getUUID() + "/" + UUID.randomUUID());
             coverage = new Coverage(targets, level.getGameTime() + VectorGuardActions.DURATION_TICKS, Map.of());
         }
 

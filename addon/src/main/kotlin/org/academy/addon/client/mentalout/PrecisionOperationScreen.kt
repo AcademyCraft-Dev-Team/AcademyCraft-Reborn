@@ -1,5 +1,6 @@
 package org.academy.addon.client.mentalout
 
+import org.lwjgl.glfw.GLFW
 import com.mojang.blaze3d.platform.InputConstants
 import java.util.ArrayDeque
 import java.util.Locale
@@ -11,11 +12,11 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sign
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.input.CharacterEvent
-import net.minecraft.client.input.KeyEvent
-import net.minecraft.client.input.MouseButtonEvent
+import org.academy.api.client.input.CharacterEvent
+import org.academy.api.client.input.KeyEvent
+import org.academy.api.client.gui.event.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import org.academy.AcademyServices.PROGRAM_CATALOGS
 import org.academy.addon.common.mentalout.precision.PrecisionOperationManager
@@ -226,11 +227,11 @@ class PrecisionOperationScreen(
         }
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractBackground(graphics, mouseX, mouseY, a)
+    override fun renderBackground(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
+        super.renderBackground(graphics, mouseX, mouseY, a)
     }
 
-    private fun renderOverlays(graphics: GuiGraphicsExtractor) {
+    private fun renderOverlays(graphics: GuiGraphics) {
         graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, PANEL_BACKGROUND)
         renderInstrumentFrame(graphics, panelX, panelY, panelW, panelH)
         graphics.fill(panelX + 7, panelY + TOP_H, panelX + panelW - 7, panelY + TOP_H + 1, DIVIDER)
@@ -245,7 +246,7 @@ class PrecisionOperationScreen(
         }
     }
 
-    private fun renderDrawerOverlays(graphics: GuiGraphicsExtractor) {
+    private fun renderDrawerOverlays(graphics: GuiGraphics) {
         if (compactLeft && leftDrawerOpen) {
             renderSection(graphics, paletteX(), canvasY, paletteWidth(), canvasH)
         }
@@ -254,8 +255,8 @@ class PrecisionOperationScreen(
         }
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
+        super.render(graphics, mouseX, mouseY, a)
         syncLayout()
         renderOverlays(graphics)
         renderTopBar(graphics, mouseX, mouseY)
@@ -263,7 +264,7 @@ class PrecisionOperationScreen(
         renderDrawerOverlays(graphics)
         renderRails(graphics, mouseX, mouseY)
         if (paletteVisible()) renderPalette(graphics, mouseX, mouseY)
-        if (search!!.visible) search!!.extractRenderState(graphics, mouseX, mouseY, a)
+        if (search!!.visible) search!!.render(graphics, mouseX, mouseY, a)
         if (inspectorVisible()) renderInspector(graphics, mouseX, mouseY)
         syncParameterInput()
         if (parameterInput!!.visible) {
@@ -271,13 +272,13 @@ class PrecisionOperationScreen(
                 graphics, parameterInput!!.x, parameterInput!!.y,
                 parameterInput!!.width, parameterInput!!.isFocused
             )
-            parameterInput!!.extractRenderState(graphics, mouseX, mouseY, a)
+            parameterInput!!.render(graphics, mouseX, mouseY, a)
         }
         renderStatus(graphics)
         renderQuickInsert(graphics, mouseX, mouseY)
     }
 
-    private fun renderTopBar(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderTopBar(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         var x = panelX + 4
         if (panelW >= 620) {
             smallText(graphics, title.string, panelX + 12, panelY + 6, TEXT, 84)
@@ -302,7 +303,7 @@ class PrecisionOperationScreen(
                     TOOL_SIZE.toDouble()
                 )
             ) {
-                graphics.setTooltipForNextFrame(
+                graphics.renderTooltip(font,
                     Component.translatable("screen.academy.precision_operation." + TOOL_LABELS[index]),
                     mouseX, mouseY
                 )
@@ -311,7 +312,7 @@ class PrecisionOperationScreen(
         }
     }
 
-    private fun renderRails(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderRails(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         if (leftRailVisible()) {
             val glyph = if (compactLeft) "N" else "»"
             button(
@@ -319,7 +320,7 @@ class PrecisionOperationScreen(
                 mouseX, mouseY, compactLeft && leftDrawerOpen, false
             )
             if (inside(mouseX.toDouble(), mouseY.toDouble(), (leftX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
-                graphics.setTooltipForNextFrame(
+                graphics.renderTooltip(font,
                     Component.translatable("screen.academy.precision_operation.nodes"), mouseX, mouseY
                 )
             }
@@ -331,14 +332,14 @@ class PrecisionOperationScreen(
                 mouseX, mouseY, compactRight && rightDrawerOpen, false
             )
             if (inside(mouseX.toDouble(), mouseY.toDouble(), (rightX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
-                graphics.setTooltipForNextFrame(
+                graphics.renderTooltip(font,
                     Component.translatable("screen.academy.precision_operation.inspector"), mouseX, mouseY
                 )
             }
         }
     }
 
-    private fun renderPalette(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderPalette(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val x = paletteX()
         val w = paletteWidth()
         smallText(
@@ -365,7 +366,7 @@ class PrecisionOperationScreen(
                     12.0
                 )
             ) {
-                graphics.setTooltipForNextFrame(Component.translatable(groupKey(group)), mouseX, mouseY)
+                graphics.renderTooltip(font, Component.translatable(groupKey(group)), mouseX, mouseY)
             }
         }
         renderInput(graphics, search!!.x, search!!.y, search!!.width, search!!.isFocused)
@@ -394,7 +395,7 @@ class PrecisionOperationScreen(
             smallText(graphics, groupGlyph(kind.group()), x + 8, y + 3, categoryColor(kind.category()), 8)
             smallText(graphics, nodeLabel(kind).string, x + 17, y + 3, TEXT, w - 22)
             if (hover) {
-                graphics.setComponentTooltipForNextFrame(
+                graphics.renderComponentTooltip(
                     font, listOf(
                         nodeLabel(kind),
                         nodeDescription(kind).copy().withColor(DIM)
@@ -413,16 +414,16 @@ class PrecisionOperationScreen(
         }
     }
 
-    private fun renderCanvas(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderCanvas(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         graphics.enableScissor(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH)
         renderCanvasGrid(graphics)
         val pose = graphics.pose()
-        pose.pushMatrix()
-        pose.translate((canvasX + panX).toFloat(), (canvasY + panY).toFloat())
-        pose.scale(zoom.toFloat(), zoom.toFloat())
+        pose.pushPose()
+        pose.translate((canvasX + panX).toFloat(), (canvasY + panY).toFloat(), 0f)
+        pose.scale(zoom.toFloat(), zoom.toFloat(), 1f)
         for (edge in graph.edges()) renderEdge(graphics, edge)
         for (node in graph.nodes()) renderNode(graphics, node, mouseX, mouseY)
-        pose.popMatrix()
+        pose.popPose()
         renderConnectionPreview(graphics, mouseX, mouseY)
         renderPortTooltip(graphics, mouseX, mouseY)
         graphics.disableScissor()
@@ -432,7 +433,7 @@ class PrecisionOperationScreen(
         )
     }
 
-    private fun renderEdge(graphics: GuiGraphicsExtractor, edge: PrecisionGraph.Edge) {
+    private fun renderEdge(graphics: GuiGraphics, edge: PrecisionGraph.Edge) {
         val from = node(edge.fromNode())
         val to = node(edge.toNode())
         if (from == null || to == null) return
@@ -444,7 +445,7 @@ class PrecisionOperationScreen(
         orthogonalLine(graphics, x1, y1, x2, y2, portColor(type), PrecisionEditorGeometry.wireThickness(zoom))
     }
 
-    private fun renderNode(graphics: GuiGraphicsExtractor, node: PrecisionGraph.Node, mouseX: Int, mouseY: Int) {
+    private fun renderNode(graphics: GuiGraphics, node: PrecisionGraph.Node, mouseX: Int, mouseY: Int) {
         val x = (node.x()).roundToInt()
         val y = (node.y()).roundToInt()
         val h = nodeHeight(node)
@@ -500,11 +501,11 @@ class PrecisionOperationScreen(
                 val shown = if (diagnostic != PrecisionGraph.Diagnostic.OK) diagnostic else validation.diagnostic()
                 lines.add(Component.translatable(shown.translationKey()).withColor(ERROR))
             }
-            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY)
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY)
         }
     }
 
-    private fun renderConnectionPreview(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderConnectionPreview(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val current = connection ?: return
         val anchor = endpointScreen(current.endpoint)
         val target =
@@ -516,10 +517,10 @@ class PrecisionOperationScreen(
         orthogonalLine(graphics, anchor.x, anchor.y, endX, endY, color)
     }
 
-    private fun renderPortTooltip(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderPortTooltip(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val endpoint = endpointAt(mouseX.toDouble(), mouseY.toDouble()) ?: return
         if (endpoint.type != PrecisionGraph.PortType.FLOW) return
-        graphics.setComponentTooltipForNextFrame(
+        graphics.renderComponentTooltip(
             font, listOf(
                 flowPortLabel(endpoint),
                 Component.translatable("screen.academy.precision_operation.flow_open_chain_hint").withColor(DIM)
@@ -527,7 +528,7 @@ class PrecisionOperationScreen(
         )
     }
 
-    private fun renderInspector(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderInspector(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val x = inspectorX()
         val w = inspectorWidth()
         smallText(
@@ -569,7 +570,7 @@ class PrecisionOperationScreen(
     }
 
     private fun renderParameterEditor(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         node: PrecisionGraph.Node,
         x: Int,
         y: Int,
@@ -605,7 +606,7 @@ class PrecisionOperationScreen(
         }
     }
 
-    private fun renderStatus(graphics: GuiGraphicsExtractor) {
+    private fun renderStatus(graphics: GuiGraphics) {
         val validation = graph.validate()
         val shown = if (System.currentTimeMillis() < transientUntil) transientDiagnostic
         else if (diagnostic != PrecisionGraph.Diagnostic.OK) diagnostic else validation.diagnostic()
@@ -629,7 +630,7 @@ class PrecisionOperationScreen(
         return intArrayOf(rows, w, h, x, y)
     }
 
-    private fun renderQuickInsert(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+    private fun renderQuickInsert(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val current = quickInsert ?: return
         val bounds = quickInsertBounds(current)
         val rows = bounds[0]
@@ -667,7 +668,7 @@ class PrecisionOperationScreen(
         if (!inside(x, y, input.x.toDouble(), input.y.toDouble(), input.width.toDouble(), 15.0)) return false
         other?.isFocused = false
         input.isFocused = true
-        input.mouseClicked(e, isDoubleClick)
+        input.mouseClicked(e.x(), e.y(), e.button())
         return true
     }
 
@@ -766,11 +767,11 @@ class PrecisionOperationScreen(
 
     override fun keyPressed(e: KeyEvent): Boolean {
         if (search != null && search!!.isFocused) {
-            search!!.keyPressed(e)
+            search!!.keyPressed(e.key(), e.scancode(), e.modifiers())
             return true
         }
         if (parameterInput != null && parameterInput!!.isFocused) {
-            parameterInput!!.keyPressed(e)
+            parameterInput!!.keyPressed(e.key(), e.scancode(), e.modifiers())
             return true
         }
         if (e.key() == InputConstants.KEY_SPACE) {
@@ -794,7 +795,7 @@ class PrecisionOperationScreen(
             deleteSelected()
             return true
         }
-        if ((e.modifiers() and InputConstants.MOD_CONTROL) != 0) {
+        if ((e.modifiers() and GLFW.GLFW_MOD_CONTROL) != 0) {
             if (e.key() == InputConstants.KEY_C) {
                 copySelected()
                 return true
@@ -817,23 +818,23 @@ class PrecisionOperationScreen(
 
     override fun charTyped(e: CharacterEvent): Boolean {
         if (search != null && search!!.isFocused) {
-            search!!.charTyped(e)
+            for (char in Character.toChars(e.codepoint())) search!!.charTyped(char, e.modifiers())
             return true
         }
         if (parameterInput != null && parameterInput!!.isFocused) {
-            parameterInput!!.charTyped(e)
+            for (char in Character.toChars(e.codepoint())) parameterInput!!.charTyped(char, e.modifiers())
             return true
         }
         return super.charTyped(e)
     }
 
-    override fun keyReleased(e: KeyEvent): Boolean {
-        if (e.key() == InputConstants.KEY_SPACE) {
+    override fun keyReleased(event: KeyEvent): Boolean {
+        if (event.key() == InputConstants.KEY_SPACE) {
             spaceDown = false
             panning = false
             return true
         }
-        return super.keyReleased(e)
+        return super.keyReleased(event)
     }
 
     override fun onClose() {
@@ -1735,7 +1736,7 @@ class PrecisionOperationScreen(
     }
 
     private fun smallText(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         value: String,
         x: Int,
         y: Int,
@@ -1744,15 +1745,15 @@ class PrecisionOperationScreen(
     ) {
         val clipped = font.plainSubstrByWidth(value, maxOf(1, (maxWidth / SMALL_TEXT_SCALE).toInt()))
         val pose = graphics.pose()
-        pose.pushMatrix()
-        pose.translate(x.toFloat(), y.toFloat())
-        pose.scale(SMALL_TEXT_SCALE, SMALL_TEXT_SCALE)
-        graphics.text(font, clipped, 0, 0, color, false)
-        pose.popMatrix()
+        pose.pushPose()
+        pose.translate(x.toFloat(), y.toFloat(), 0f)
+        pose.scale(SMALL_TEXT_SCALE, SMALL_TEXT_SCALE, 1f)
+        graphics.drawString(font, clipped, 0, 0, color, false)
+        pose.popPose()
     }
 
     private fun smallWrappedText(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         value: Component,
         x: Int,
         y: Int,
@@ -1760,18 +1761,18 @@ class PrecisionOperationScreen(
     ): Int {
         val lines = font.split(value, maxOf(1, (maxWidth / SMALL_TEXT_SCALE).toInt()))
         val pose = graphics.pose()
-        pose.pushMatrix()
-        pose.translate(x.toFloat(), y.toFloat())
-        pose.scale(SMALL_TEXT_SCALE, SMALL_TEXT_SCALE)
+        pose.pushPose()
+        pose.translate(x.toFloat(), y.toFloat(), 0f)
+        pose.scale(SMALL_TEXT_SCALE, SMALL_TEXT_SCALE, 1f)
         for (index in lines.indices) {
-            graphics.text(font, lines[index], 0, index * 9, DIM, false)
+            graphics.drawString(font, lines[index], 0, index * 9, DIM, false)
         }
-        pose.popMatrix()
+        pose.popPose()
         return ceil(lines.size * 9.0 * SMALL_TEXT_SCALE).toInt()
     }
 
     private fun button(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -1794,7 +1795,7 @@ class PrecisionOperationScreen(
         if (small) {
             smallText(graphics, label.string, x + 3, y + 5, TEXT, width - 6)
         } else {
-            graphics.centeredText(
+            graphics.drawCenteredString(
                 font, font.plainSubstrByWidth(label.string, width - 3),
                 x + width / 2, y + maxOf(1, (height - 8) / 2), TEXT
             )
@@ -1802,7 +1803,7 @@ class PrecisionOperationScreen(
     }
 
     private fun iconButton(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         glyph: String,
@@ -1822,7 +1823,7 @@ class PrecisionOperationScreen(
         smallText(graphics, glyph, x + 4, y + 4, if (disabled) DISABLED else if (hover) TEXT else DIM, 8)
     }
 
-    private fun renderCanvasGrid(graphics: GuiGraphicsExtractor) {
+    private fun renderCanvasGrid(graphics: GuiGraphics) {
         val step = PrecisionEditorGeometry.gridStep(zoom).toDouble()
         val firstColumn = floor(screenToGraphX(canvasX.toDouble()) / step).toInt()
         val lastColumn = ceil(screenToGraphX((canvasX + canvasW).toDouble()) / step).toInt()
@@ -1984,7 +1985,7 @@ class PrecisionOperationScreen(
         }
 
         private fun renderPort(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             centerX: Int,
             centerY: Int,
             color: Int,
@@ -2001,7 +2002,7 @@ class PrecisionOperationScreen(
         private fun outputOffsetY(port: Int): Int = NODE_HEADER_H + 4 + port * PORT_ROW_H
 
         private fun renderInstrumentFrame(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x: Int,
             y: Int,
             width: Int,
@@ -2011,7 +2012,7 @@ class PrecisionOperationScreen(
         }
 
         private fun renderSection(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x: Int,
             y: Int,
             width: Int,
@@ -2023,7 +2024,7 @@ class PrecisionOperationScreen(
         }
 
         private fun renderInput(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x: Int,
             y: Int,
             width: Int,
@@ -2035,7 +2036,7 @@ class PrecisionOperationScreen(
         }
 
         private fun renderControl(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x: Int,
             y: Int,
             width: Int,
@@ -2059,7 +2060,7 @@ class PrecisionOperationScreen(
         }
 
         private fun orthogonalLine(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x1: Int,
             y1: Int,
             x2: Int,
@@ -2074,7 +2075,7 @@ class PrecisionOperationScreen(
         }
 
         private fun line(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x1: Int,
             y1: Int,
             x2: Int,
@@ -2088,7 +2089,7 @@ class PrecisionOperationScreen(
         }
 
         private fun border(
-            graphics: GuiGraphicsExtractor,
+            graphics: GuiGraphics,
             x: Int,
             y: Int,
             width: Int,

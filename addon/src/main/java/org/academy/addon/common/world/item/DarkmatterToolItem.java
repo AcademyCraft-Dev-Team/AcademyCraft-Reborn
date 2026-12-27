@@ -2,8 +2,6 @@ package org.academy.addon.common.world.item;
 
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -30,21 +28,14 @@ public final class DarkmatterToolItem extends DarkmatterEquipmentItem {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (!DarkmatterItemUtil.isOperational(context.getItemInHand())) return InteractionResult.PASS;
-        for (var delegate : new Item[]{
-                Items.NETHERITE_AXE,
-                Items.NETHERITE_SHOVEL,
-                Items.NETHERITE_HOE}) {
-            var result = delegate.useOn(context);
-            if (result.consumesAction()) return result;
-        }
-        return InteractionResult.PASS;
+        return DarkmatterBlockTransformer.useOn(context);
     }
 
     @Override
-    public boolean canPerformAction(ItemInstance stack, ItemAbility action) {
-        if (stack instanceof ItemStack itemStack
-                && !DarkmatterItemUtil.isOperational(itemStack)) return false;
-        return Items.NETHERITE_AXE.canPerformAction(stack, action)
+    public boolean canPerformAction(ItemStack stack, ItemAbility action) {
+        if (!DarkmatterItemUtil.isOperational(stack)) return false;
+        return Items.NETHERITE_PICKAXE.canPerformAction(stack, action)
+                || Items.NETHERITE_AXE.canPerformAction(stack, action)
                 || Items.NETHERITE_SHOVEL.canPerformAction(stack, action)
                 || Items.NETHERITE_HOE.canPerformAction(stack, action)
                 || super.canPerformAction(stack, action);

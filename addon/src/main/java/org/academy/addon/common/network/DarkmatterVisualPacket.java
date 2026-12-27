@@ -1,10 +1,11 @@
 package org.academy.addon.common.network;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.addon.common.darkmatter.Darkmatter;
@@ -46,52 +47,52 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
     private static final Kind[] KINDS = Kind.values();
 
     public static final StreamCodec<ByteBuf, DarkmatterVisualPacket> CODEC = StreamCodec.of((b, p) -> {
-        Identifier.STREAM_CODEC.encode(b, p.dimension);
+        ResourceLocation.STREAM_CODEC.encode(b, p.dimension);
         b.writeByte(p.kind.ordinal());
         ByteBufCodecs.VAR_INT.encode(b, p.entityId);
         b.writeBoolean(p.active);
-        Vec3.STREAM_CODEC.encode(b, p.position);
+        AcademyStreamCodecs.VEC3.encode(b, p.position);
         b.writeFloat(p.width); b.writeFloat(p.height); b.writeFloat(p.range);
         b.writeByte(p.parts); b.writeBoolean(p.finished); b.writeLong(p.seed);
         b.writeBoolean(p.area != null);
         if (p.area != null) {
-            Vec3.STREAM_CODEC.encode(b, p.area.direction());
+            AcademyStreamCodecs.VEC3.encode(b, p.area.direction());
             b.writeDouble(p.area.first().radius()); b.writeDouble(p.area.first().minimumDot());
             b.writeDouble(p.area.second().radius()); b.writeDouble(p.area.second().minimumDot());
         }
         b.writeFloat(p.alpha); b.writeFloat(p.beta); b.writeFloat(p.gamma);
         ByteBufCodecs.VAR_INT.encode(b, p.variant);
-        Vec3.STREAM_CODEC.encode(b, p.direction);
+        AcademyStreamCodecs.VEC3.encode(b, p.direction);
         if (p.kind == Kind.CUT || p.kind == Kind.WING_STRIKE) b.writeFloat(p.roll);
         if (p.kind == Kind.DISASSEMBLE) {
             b.writeBoolean(p.surfaceContact != null);
             if (p.surfaceContact != null) {
-                Vec3.STREAM_CODEC.encode(b, p.surfaceContact.localOffset());
-                Vec3.STREAM_CODEC.encode(b, p.surfaceContact.normal());
+                AcademyStreamCodecs.VEC3.encode(b, p.surfaceContact.localOffset());
+                AcademyStreamCodecs.VEC3.encode(b, p.surfaceContact.normal());
             }
         }
     }, b -> {
-        var dimension = Identifier.STREAM_CODEC.decode(b);
+        var dimension = ResourceLocation.STREAM_CODEC.decode(b);
         int kind = b.readUnsignedByte();
         if (kind >= KINDS.length) throw new IllegalArgumentException("Invalid matter effect kind");
         int entity = ByteBufCodecs.VAR_INT.decode(b);
         boolean active = b.readBoolean();
-        var position = Vec3.STREAM_CODEC.decode(b);
+        var position = AcademyStreamCodecs.VEC3.decode(b);
         float width = b.readFloat(), height = b.readFloat(), range = b.readFloat();
         int parts = b.readUnsignedByte(); boolean finished = b.readBoolean(); long seed = b.readLong();
-        var area = b.readBoolean() ? new DirectionalArea(position, Vec3.STREAM_CODEC.decode(b),
+        var area = b.readBoolean() ? new DirectionalArea(position, AcademyStreamCodecs.VEC3.decode(b),
                 new DirectionalArea.Cone(b.readDouble(), b.readDouble()), new DirectionalArea.Cone(b.readDouble(), b.readDouble())) : null;
         float alpha = b.readFloat(), beta = b.readFloat(), gamma = b.readFloat();
         int variant = ByteBufCodecs.VAR_INT.decode(b);
-        var direction = Vec3.STREAM_CODEC.decode(b);
+        var direction = AcademyStreamCodecs.VEC3.decode(b);
         float roll = KINDS[kind] == Kind.CUT || KINDS[kind] == Kind.WING_STRIKE ? b.readFloat() : 0.0f;
         var contact = KINDS[kind] == Kind.DISASSEMBLE && b.readBoolean()
-                ? new SurfaceContact(Vec3.STREAM_CODEC.decode(b), Vec3.STREAM_CODEC.decode(b)) : null;
+                ? new SurfaceContact(AcademyStreamCodecs.VEC3.decode(b), AcademyStreamCodecs.VEC3.decode(b)) : null;
         return new DarkmatterVisualPacket(dimension, KINDS[kind], entity, active, position,
                 width, height, range, parts, finished, seed, area, alpha, beta, gamma, variant, direction, contact, roll);
     });
 
-    public final Identifier dimension;
+    public final ResourceLocation dimension;
     public final Kind kind;
     public final int entityId;
     public final boolean active, finished;
@@ -106,19 +107,19 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
     public final float roll;
     public final @Nullable SurfaceContact surfaceContact;
 
-    public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
+    public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed) {
         this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed, null);
     }
 
-    public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
+    public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
                                   @Nullable DirectionalArea area) {
         this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed,
                 area, 0.5f, 0.5f, 0, 0, new Vec3(0, 0, 1));
     }
 
-    public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
+    public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
                                   @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction) {
@@ -126,7 +127,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
                 area, alpha, beta, gamma, variant, direction, null);
     }
 
-    public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
+    public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
                                   @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction,
@@ -135,7 +136,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
                 area, alpha, beta, gamma, variant, direction, surfaceContact, 0.0f);
     }
 
-    public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
+    public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
                                   @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction,

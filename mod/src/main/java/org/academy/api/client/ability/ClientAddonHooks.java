@@ -2,10 +2,10 @@ package org.academy.api.client.ability;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.fog.FogData;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Avatar;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.academy.api.client.render.state.CameraRenderState;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.gui.widget.WidgetContainer;
 import org.academy.api.common.ability.WingPose;
@@ -48,7 +48,7 @@ public final class ClientAddonHooks {
     private static final List<BooleanSupplier> HAS_OUTLINED_TARGETS = new CopyOnWriteArrayList<>();
     private static final List<Supplier<List<DirectionalArea>>> INTERFERENCE_AREAS =
             new CopyOnWriteArrayList<>();
-    private static final Map<Identifier, Supplier<String>> CATEGORY_HUD_BADGES = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Supplier<String>> CATEGORY_HUD_BADGES = new ConcurrentHashMap<>();
     private static final Map<String, Supplier<List<String>>> COMBAT_STATUS = new ConcurrentHashMap<>();
 
     public static void registerCombatStatus(String region, Supplier<List<String>> provider) {
@@ -65,14 +65,14 @@ public final class ClientAddonHooks {
     }
     private static final List<AddonHudOverlay> HUD_OVERLAYS = new CopyOnWriteArrayList<>();
 
-    private static final List<BiConsumer<Camera, FogData>> FOG_UPDATES = new CopyOnWriteArrayList<>();
+    private static final List<BiConsumer<Camera, ViewportEvent.RenderFog>> FOG_UPDATES = new CopyOnWriteArrayList<>();
     private static final List<Consumer<CameraRenderState>> CAMERA_CAPTURES = new CopyOnWriteArrayList<>();
 
-    public static void registerFogUpdate(BiConsumer<Camera, FogData> update) {
+    public static void registerFogUpdate(BiConsumer<Camera, ViewportEvent.RenderFog> update) {
         FOG_UPDATES.add(Objects.requireNonNull(update));
     }
 
-    public static void updateFog(Camera camera, FogData fog) {
+    public static void updateFog(Camera camera, ViewportEvent.RenderFog fog) {
         for (var update : FOG_UPDATES) update.accept(camera, fog);
     }
 
@@ -117,7 +117,7 @@ public final class ClientAddonHooks {
         if (!INTERFERENCE_AREAS.contains(provider)) INTERFERENCE_AREAS.add(provider);
     }
 
-    public static void registerCategoryHudBadge(Identifier categoryKey, Supplier<String> badgeSupplier) {
+    public static void registerCategoryHudBadge(ResourceLocation categoryKey, Supplier<String> badgeSupplier) {
         Objects.requireNonNull(categoryKey, "categoryKey");
         Objects.requireNonNull(badgeSupplier, "badgeSupplier");
         CATEGORY_HUD_BADGES.put(categoryKey, badgeSupplier);
@@ -174,13 +174,13 @@ public final class ClientAddonHooks {
         return result;
     }
 
-    public static String categoryHudBadge(@Nullable Identifier categoryKey) {
+    public static String categoryHudBadge(@Nullable ResourceLocation categoryKey) {
         if (categoryKey == null) return "";
         var supplier = CATEGORY_HUD_BADGES.get(categoryKey);
         return supplier == null ? "" : supplier.get();
     }
 
-    public static boolean hasCategoryHudBadge(@Nullable Identifier categoryKey) {
+    public static boolean hasCategoryHudBadge(@Nullable ResourceLocation categoryKey) {
         return categoryKey != null && CATEGORY_HUD_BADGES.containsKey(categoryKey);
     }
 
@@ -199,16 +199,16 @@ public final class ClientAddonHooks {
         return false;
     }
 
-    private static final List<Function<Avatar, @Nullable WingPose>> WING_FLIGHT_POSE_OVERRIDES =
+    private static final List<Function<Player, @Nullable WingPose>> WING_FLIGHT_POSE_OVERRIDES =
             new CopyOnWriteArrayList<>();
 
     public static void registerWingFlightPoseOverride(
-            Function<Avatar, @Nullable WingPose> override
+            Function<Player, @Nullable WingPose> override
     ) {
         WING_FLIGHT_POSE_OVERRIDES.add(Objects.requireNonNull(override));
     }
 
-    public static @Nullable WingPose wingFlightPoseOverride(Avatar avatar) {
+    public static @Nullable WingPose wingFlightPoseOverride(Player avatar) {
         for (var override : WING_FLIGHT_POSE_OVERRIDES) {
             var pose = override.apply(avatar);
             if (pose != null) return pose;

@@ -152,7 +152,7 @@ public final class AcademyCraftServer {
         event.getServer().getAcademyCraftServerConfig();
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void init(ServerStartedEvent event) {
         new AcademyCraftServer(event.getServer());
         AcademyProfiler.registerThread(event.getServer().getRunningThread());
@@ -259,8 +259,8 @@ public final class AcademyCraftServer {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
-                || !player.level().getServer().hasAcademyCraftServer()) return;
-        player.level().getServer().getAcademyCraftServer().requestWorldDataSave();
+                || !player.serverLevel().getServer().hasAcademyCraftServer()) return;
+        player.serverLevel().getServer().getAcademyCraftServer().requestWorldDataSave();
     }
 
     private void requestWorldDataSave() {

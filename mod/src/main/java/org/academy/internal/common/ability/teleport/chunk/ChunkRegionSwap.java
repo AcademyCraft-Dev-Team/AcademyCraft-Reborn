@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
+import org.academy.internal.common.world.ChunkSections;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -171,8 +172,8 @@ final class ChunkRegionSwap {
 
         var lighting = new ArrayList<CompletableFuture<Void>>();
         for (var pair : pairs) {
-            pair.a.markUnsaved();
-            pair.b.markUnsaved();
+            pair.a.setUnsaved(true);
+            pair.b.setUnsaved(true);
             lighting.add(refreshLighting(levelA, pair.a));
             lighting.add(refreshLighting(levelB, pair.b));
         }
@@ -231,8 +232,8 @@ final class ChunkRegionSwap {
                 var sectionsB = chunkB.getSections();
                 if (indexA < 0 || indexA >= sectionsA.length) continue;
                 if (indexB < 0 || indexB >= sectionsB.length) continue;
-                var sectionA = sectionsA[indexA].copy();
-                var sectionB = sectionsB[indexB].copy();
+                var sectionA = ChunkSections.copy(sectionsA[indexA]);
+                var sectionB = ChunkSections.copy(sectionsB[indexB]);
 
                 bufferA.clear();
                 sectionA.write(bufferA);
@@ -301,7 +302,7 @@ final class ChunkRegionSwap {
             lightEngine.queueSectionData(LightLayer.BLOCK, sectionPos, null);
             lightEngine.queueSectionData(LightLayer.SKY, sectionPos, null);
         }
-        for (var sectionY = level.getMinSectionY(); sectionY <= level.getMaxSectionY(); sectionY++) {
+        for (var sectionY = level.getMinSection(); sectionY < level.getMaxSection(); sectionY++) {
             lightEngine.updateSectionStatus(SectionPos.of(pos, sectionY), true);
         }
 
@@ -379,7 +380,7 @@ final class ChunkRegionSwap {
 
     private static void movePlayer(ServerLevel destinationLevel, ServerPlayer player, BlockPos delta,
                                    Set<ServerPlayer> movedPlayers) {
-        if (delta.equals(BlockPos.ZERO) && player.level() == destinationLevel) return;
+        if (delta.equals(BlockPos.ZERO) && player.serverLevel() == destinationLevel) return;
         var target = clampY(player.position().add(delta.getX(), delta.getY(), delta.getZ()), destinationLevel);
         var safe = TeleportSafety.findSafe(player, destinationLevel, target);
         var destination = safe != null ? safe : target;
@@ -390,8 +391,8 @@ final class ChunkRegionSwap {
 
     private static Vec3 clampY(Vec3 position,
                                                          ServerLevel level) {
-        var minY = level.getMinY();
-        var maxY = level.getMaxY() - 1.0;
+        var minY = level.getMinBuildHeight();
+        var maxY = (level.getMaxBuildHeight() - 1) - 1.0;
         if (position.y >= minY && position.y <= maxY) return position;
         return new Vec3(position.x, Math.clamp(position.y, minY, maxY), position.z);
     }

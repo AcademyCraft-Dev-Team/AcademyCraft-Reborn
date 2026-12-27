@@ -148,7 +148,7 @@ public final class MisakaLifecycleGuard {
                         || entry.entityUuid.equals(sister.getUUID())) {
                     if (entry.phase != Phase.TRANSFERRING || entry.transferTarget != level
                             || !entry.entityUuid.equals(sister.getUUID())
-                            || !MisakaCallProvenance.trustedPath(MisakaCallProvenance.stack(), Entity.class, "teleportCrossDimension")) return false;
+                            || !MisakaCallProvenance.trustedPath(MisakaCallProvenance.stack(), Entity.class, "changeDimension")) return false;
                 }
             }
             for (var reservation : OFFLINE.getOrDefault(level.getServer(), Map.of()).entrySet()) {
@@ -186,7 +186,7 @@ public final class MisakaLifecycleGuard {
                 if (previous.entity != entity && previous.entityUuid.equals(entity.getUUID())
                         && previous.world.getServer() == level.getServer()) {
                     if (previous.phase != Phase.TRANSFERRING || previous.transferTarget != level
-                            || !MisakaCallProvenance.trustedPath(frames, Entity.class, "teleportCrossDimension")) return;
+                            || !MisakaCallProvenance.trustedPath(frames, Entity.class, "changeDimension")) return;
                     previous.phase = Phase.RETIRED;
                     REMOVED.put(previous.entity, Entity.RemovalReason.CHANGED_DIMENSION);
                     ENTRIES.remove(previous.entity);
@@ -334,10 +334,10 @@ public final class MisakaLifecycleGuard {
     }
 
     public static void enterLogout(ServerPlayer player, List<Entity> savedPassengers) {
-        if (!player.level().getServer().isSameThread()
+        if (!player.serverLevel().getServer().isSameThread()
                 || !MisakaCallProvenance.trustedPath(MisakaCallProvenance.stack(), PlayerList.class, "remove")) return;
         var passengers = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
-        savedPassengers.stream().filter(entity -> entity.level() == player.level()).forEach(passengers::add);
+        savedPassengers.stream().filter(entity -> entity.level() == player.serverLevel()).forEach(passengers::add);
         LOGOUT.set(new Logout(player, passengers));
     }
 
@@ -440,7 +440,7 @@ public final class MisakaLifecycleGuard {
         if (!(source instanceof MisakaSisterEntity) || !(source.level() instanceof ServerLevel level)
                 || level == destination || !level.getServer().isSameThread()) return;
         var frames = MisakaCallProvenance.stack();
-        boolean path = MisakaCallProvenance.trustedPath(frames, Entity.class, "teleport");
+        boolean path = MisakaCallProvenance.trustedPath(frames, Entity.class, "changeDimension");
         smokeDecision(source, "transfer-begin", path, frames.stream().limit(18).toList().toString());
         if (!path) return;
         synchronized (ENTRIES) {
@@ -448,7 +448,7 @@ public final class MisakaLifecycleGuard {
             if (entry != null && entry.phase == Phase.PRESENT) {
                 entry.transferTarget = destination;
                 entry.transferEquipment.clear();
-                for (var slot : EquipmentSlot.VALUES) entry.transferEquipment.put(slot, entry.entity.getItemBySlot(slot).copy());
+                for (var slot : EquipmentSlot.values()) entry.transferEquipment.put(slot, entry.entity.getItemBySlot(slot).copy());
             }
         }
     }
@@ -459,7 +459,7 @@ public final class MisakaLifecycleGuard {
             var entry = ENTRIES.get(source);
             if (entry == null) return result;
             var frames = MisakaCallProvenance.stack();
-            boolean path = MisakaCallProvenance.trustedPath(frames, Entity.class, "teleport");
+            boolean path = MisakaCallProvenance.trustedPath(frames, Entity.class, "changeDimension");
             smokeDecision(source, "transfer-finish", path, "phase=" + entry.phase + ",result=" + result
                     + ",frames=" + frames.stream().limit(18).toList());
             if (!path) return result;
@@ -578,16 +578,16 @@ public final class MisakaLifecycleGuard {
         return switch (reason) {
             case UNLOADED_TO_CHUNK -> MisakaCallProvenance.trustedPath(frames, PersistentEntitySectionManager.class, "processChunkUnload")
                     && MisakaCallProvenance.contains(frames, PersistentEntitySectionManager.class, "unloadEntity")
-                    && manager(level).academy$getChunkVisibility().get(entity.chunkPosition().pack()) == Visibility.HIDDEN
+                    && manager(level).academy$getChunkVisibility().get(entity.chunkPosition().toLong()) == Visibility.HIDDEN
                     && actualVisibility(level, entity) == Visibility.HIDDEN;
-            case CHANGED_DIMENSION -> MisakaCallProvenance.trustedPath(frames, Entity.class, "teleportCrossDimension")
+            case CHANGED_DIMENSION -> MisakaCallProvenance.trustedPath(frames, Entity.class, "changeDimension")
                     && (MisakaCallProvenance.contains(frames, Entity.class, "removeAfterChangingDimensions")
                     || MisakaCallProvenance.contains(frames, Mob.class, "removeAfterChangingDimensions"))
                     && ENTRIES.get(entity) != null && ENTRIES.get(entity).transferTarget != null;
             case UNLOADED_WITH_PLAYER -> {
                 if (!MisakaCallProvenance.trustedPath(frames, PlayerList.class, "remove")) yield false;
                 var logout = LOGOUT.get();
-                yield logout != null && logout.player.level() == level && logout.passengers.contains(entity);
+                yield logout != null && logout.player.serverLevel() == level && logout.passengers.contains(entity);
             }
             default -> false;
         };
@@ -616,7 +616,7 @@ public final class MisakaLifecycleGuard {
     }
 
     private static Visibility actualVisibility(ServerLevel level, Entity entity) {
-        var holder = level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(entity.chunkPosition().pack());
+        var holder = level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(entity.chunkPosition().toLong());
         return holder == null ? Visibility.HIDDEN : Visibility.fromFullChunkStatus(holder.getFullStatus());
     }
 
@@ -652,8 +652,8 @@ public final class MisakaLifecycleGuard {
     private static boolean visibleTo(MisakaTrackedEntityState tracker, Entity entity, ServerPlayer player, ServerLevel level) {
         var chunkMap = level.getChunkSource().chunkMap;
         double range = Math.min(tracker.academy$effectiveRange(), chunkMap.getPlayerViewDistance(player) * 16);
-        return player.level() == level && !player.hasDisconnected() && !player.isRemoved() && entity.broadcastToPlayer(player)
-                && chunkMap.isChunkTracked(player, entity.chunkPosition().x(), entity.chunkPosition().z())
+        return player.serverLevel() == level && !player.hasDisconnected() && !player.isRemoved() && entity.broadcastToPlayer(player)
+                && chunkMap.isChunkTracked(player, entity.chunkPosition().x, entity.chunkPosition().z)
                 && entity.position().subtract(player.position()).horizontalDistanceSqr() <= range * range;
     }
 

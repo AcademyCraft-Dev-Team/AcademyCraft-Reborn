@@ -1,13 +1,14 @@
 package org.academy.addon.registry;
 
-import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
-import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
-import java.util.Map;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
+import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
+
+import java.util.Map;
 
 import static org.academy.AcademyCraft.MOD_ID;
 
@@ -25,7 +26,7 @@ public final class AddonAttachmentTypes {
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<Long, RealShapingOrigins.Origin>>> REAL_SHAPES =
             REGISTER.register("real_shapes", () -> AttachmentType.<Map<Long, RealShapingOrigins.Origin>>builder(Map::of)
-                    .serialize(RealShapingOrigins.CODEC.fieldOf("origins"))
+                    .serialize(RealShapingOrigins.CODEC.fieldOf("origins").codec())
                     .sync(ByteBufCodecs.fromCodec(RealShapingOrigins.CODEC)).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<SixWingFlightState>> SIX_WING_FLIGHT =
             REGISTER.register("six_wing_flight", () -> AttachmentType.builder(() -> SixWingFlightState.GROUND)

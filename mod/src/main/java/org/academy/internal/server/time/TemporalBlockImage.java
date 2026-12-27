@@ -6,21 +6,22 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTypes;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.academy.api.common.util.BlockUpdateFlags;
 import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Set;
 
 record TemporalBlockImage(BlockState state, @Nullable CompoundTag data) {
-    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | BlockUpdateFlags.UPDATE_SKIP_ALL_SIDEEFFECTS;
     private static final Set<String> DISPLAY_KEYS = Set.of("id", "x", "y", "z", "components",
             "patterns", "CustomName", "front_text", "back_text", "is_waxed");
 
@@ -57,22 +58,21 @@ record TemporalBlockImage(BlockState state, @Nullable CompoundTag data) {
         var entity = chunk.getBlockEntities().get(pos);
         if (entity == null || entity.isRemoved() || entity.getBlockState() != state || !entity.components().isEmpty()) return null;
         var type = entity.getType();
-        if (type != BlockEntityTypes.BANNER && type != BlockEntityTypes.SIGN && type != BlockEntityTypes.HANGING_SIGN) {
+        if (type != BlockEntityType.BANNER && type != BlockEntityType.SIGN && type != BlockEntityType.HANGING_SIGN) {
             return null;
         }
         if (entity instanceof SignBlockEntity sign && !plainSign(sign)) return null;
         var data = entity.saveWithFullMetadata(level.registryAccess());
-        if (!DISPLAY_KEYS.containsAll(data.keySet()) || data.sizeInBytes() > 16 * 1024) return null;
+        if (!DISPLAY_KEYS.containsAll(data.getAllKeys()) || data.sizeInBytes() > 16 * 1024) return null;
         return new TemporalBlockImage(state, data);
     }
 
     private static boolean plainSign(SignBlockEntity sign) {
         if (sign.getPlayerWhoMayEdit() != null) return false;
-        for (var slot : SignTextSlot.values()) {
-            var text = sign.getText(slot);
+        for (var text : List.of(sign.getFrontText(), sign.getBackText())) {
             for (int i = 0; i < 4; i++) {
-                if (text.getMessages(false).get(i).getStyle().getClickEvent() != null
-                        || text.getMessages(true).get(i).getStyle().getClickEvent() != null) return false;
+                if (text.getMessage(i, false).getStyle().getClickEvent() != null
+                        || text.getMessage(i, true).getStyle().getClickEvent() != null) return false;
             }
         }
         return true;

@@ -1,16 +1,13 @@
 package org.academy.internal.common.structure.transaction;
 
-import com.mojang.serialization.MapCodec;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -20,10 +17,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureDynamics;
@@ -36,36 +29,23 @@ import org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRes
 import java.util.List;
 import java.util.UUID;
 
-@EventBusSubscriber
-public final class KineticRestorationGameTests extends GameTestInstance {
-    private static final Identifier TYPE = AcademyCraft.academy("kinetic_restoration");
-    private static final MapCodec<KineticRestorationGameTests> CODEC =
-            TestData.CODEC.xmap(KineticRestorationGameTests::new, KineticRestorationGameTests::info);
+@GameTestHolder("academy")
+public final class KineticRestorationGameTests extends GameTestData.Instance {
+    private static final ResourceLocation TYPE = AcademyCraft.academy("kinetic_restoration");
 
-    private KineticRestorationGameTests(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+    private KineticRestorationGameTests(GameTestData info) {
         super(info);
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(KineticRestorationGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(TYPE, new KineticRestorationGameTests(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(TYPE, new KineticRestorationGameTests(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 2400, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
-    }
-
-    @Override
-    public MapCodec<? extends GameTestInstance> codec() {
-        return CODEC;
-    }
-
-    @Override
-    protected MutableComponent typeDescription() {
-        return Component.literal("Kinetic throw automatic restoration and chunk reload");
     }
 
     @Override

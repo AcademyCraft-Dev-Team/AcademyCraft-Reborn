@@ -1,9 +1,11 @@
 package org.academy.internal.server.misaka;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.academy.AcademyCraft;
@@ -32,6 +34,11 @@ public final class MisakaActiveNetworkData extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     public static final int DEFAULT_SWITCH_COOLDOWN_TICKS = 100;
 
     private final Map<UUID, UUID> activeByPlayer = new HashMap<>();
@@ -46,7 +53,7 @@ public final class MisakaActiveNetworkData extends SavedData {
     }
 
     public static MisakaActiveNetworkData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public Optional<UUID> getActive(UUID playerUuid) {
@@ -63,7 +70,7 @@ public final class MisakaActiveNetworkData extends SavedData {
         if (networkId.equals(current)) {
             return true;
         }
-        int cooldown = switchCooldownTicks(player.level().getServer());
+        int cooldown = switchCooldownTicks(player.serverLevel().getServer());
         Long last = lastSwitchGameTime.get(playerId);
         if (last != null && gameTime - last < cooldown) {
             return false;

@@ -1,5 +1,7 @@
 package org.academy.api.server.world;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -11,7 +13,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -39,6 +41,11 @@ public final class WaterSuppression extends SavedData {
     public static final Codec<WaterSuppression> CODEC = ENTRY_CODEC.listOf().xmap(WaterSuppression::new, WaterSuppression::entries);
     public static final SavedDataType<WaterSuppression> SAVED_DATA_TYPE = new SavedDataType<>(
             AcademyCraft.academy("suppressed_water"), () -> new WaterSuppression(List.of()), CODEC);
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
     private final Map<BlockPos, Entry> journal = new HashMap<>();
     private final Map<UUID, Zone> zones = new HashMap<>();
 
@@ -51,7 +58,7 @@ public final class WaterSuppression extends SavedData {
     }
 
     private static WaterSuppression get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(level.getDataStorage());
     }
 
     public static void refresh(ServerLevel level, UUID source, Vec3 center, double radius) {

@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.level.levelgen.structure;
 
+import net.minecraft.nbt.NbtUtils;
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
@@ -37,14 +39,14 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
 
     ImaginaryDistrictFragmentPiece(CompoundTag tag) {
         super(ImaginaryDistrictStructures.FRAGMENT_PIECE.get(), tag);
-        origin = tag.read("origin", BlockPos.CODEC).orElseThrow();
-        layoutSeed = tag.getLongOr("layout_seed", 0L);
-        layoutVersion = tag.getIntOr("layout_version", LAYOUT_VERSION);
+        origin = NbtUtils.readBlockPos(tag, "origin").orElseThrow();
+        layoutSeed = TagValues.getLong(tag, "layout_seed").orElse(0L);
+        layoutVersion = TagValues.getInt(tag, "layout_version").orElse(LAYOUT_VERSION);
     }
 
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
-        tag.store("origin", BlockPos.CODEC, origin);
+        tag.put("origin", NbtUtils.writeBlockPos(origin));
         tag.putLong("layout_seed", layoutSeed);
         tag.putInt("layout_version", layoutVersion);
     }
@@ -60,7 +62,7 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
             BoundingBox chunkBounds, ChunkPos chunkPos, BlockPos reference
     ) {
         if (layoutVersion != LAYOUT_VERSION || !level.getLevel().dimension().equals(Level.OVERWORLD)) return;
-        var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+        var chunk = level.getChunk(chunkPos.x, chunkPos.z);
         if (chunk.hasData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT)) return;
 
         var layout = new ImaginaryDistrictFragmentLayout(layoutSeed);

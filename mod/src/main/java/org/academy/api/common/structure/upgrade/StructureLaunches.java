@@ -3,7 +3,7 @@ package org.academy.api.common.structure.upgrade;
 import static org.academy.AcademyCraft.STRUCTURES;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -16,16 +16,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class StructureLaunches {
-    public static final Identifier PLAYER_PRESENT = Identifier.parse("academy:player_present_v1");
+    public static final ResourceLocation PLAYER_PRESENT = ResourceLocation.parse("academy:player_present_v1");
     public static final int MAX_LIFETIME_TICKS = 72_000;
     private StructureLaunches() {}
 
-    public static void registerPolicy(MinecraftServer server, Identifier id, int version, Policy policy) {
+    public static void registerPolicy(MinecraftServer server, ResourceLocation id, int version, Policy policy) {
         STRUCTURES.upgrades().registerPolicy(server, id, version, policy);
     }
 
     public static StructureOperation.Result<StructureImpactFeed.LaunchAuthority> issue(
-            StructureOperation.ActorContext actor, Identifier policy, Optional<UUID> owner,
+            StructureOperation.ActorContext actor, ResourceLocation policy, Optional<UUID> owner,
             int lifetimeTicks, Optional<StructureRef> source) {
         return STRUCTURES.upgrades().issue(actor, policy, owner, lifetimeTicks, source);
     }
@@ -41,8 +41,8 @@ public final class StructureLaunches {
         }
     }
 
-    public record Grant(UUID id, Identifier dimension, UUID actorId, Identifier actorType,
-                        Optional<UUID> ownerId, Identifier policyId, int policyVersion,
+    public record Grant(UUID id, ResourceLocation dimension, UUID actorId, ResourceLocation actorType,
+                        Optional<UUID> ownerId, ResourceLocation policyId, int policyVersion,
                         long createdTick, long expiresTick, Optional<Source> source) {
         public Grant {
             Objects.requireNonNull(id); Objects.requireNonNull(dimension); Objects.requireNonNull(actorId);

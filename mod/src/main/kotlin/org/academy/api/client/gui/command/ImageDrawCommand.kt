@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.command
 
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
 

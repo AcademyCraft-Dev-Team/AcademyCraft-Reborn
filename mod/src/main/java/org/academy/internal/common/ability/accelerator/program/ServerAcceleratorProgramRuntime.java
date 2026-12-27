@@ -163,7 +163,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 if (targets.values().isEmpty()) return;
                 subjects = targets.values().stream()
                         .filter(ProgramFactor.Entity.class::isInstance).map(ProgramFactor.Entity.class::cast)
-                        .map(reference -> player.level().getEntity(reference.id()))
+                        .map(reference -> player.serverLevel().getEntity(reference.id()))
                         .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
                 if (!projected.isEmpty()) {
                     if (projected.values().stream().anyMatch(binding -> !binding.valid())) throw ProgramProjection.unavailable();
@@ -235,7 +235,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         if (ProgramSpacePolicy.canProject(player)) {
             if (Double.isNaN(radius) || radius < 0.0) return List.of();
             var effectiveRadius = Double.isInfinite(radius) ? Double.MAX_VALUE : radius;
-            var level = player.level();
+            var level = player.serverLevel();
             var area = ProgramReach.query(player).resolve();
             var localRadius = Math.min(effectiveRadius, Math.max(128.0, area.maximumRadius()));
             var matches = new ArrayList<>(level.getEntitiesOfClass(Projectile.class,
@@ -612,7 +612,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 yield displaceEntity(entity, direction, strength);
             }
             case ProgramFactor.Vector block -> {
-                var address = block.value().position(level().dimension().identifier());
+                var address = block.value().position(level().dimension().location());
                 var proj = actionReach.projection(address);
                 if (proj == null && ProgramSpacePolicy.canProject(player)) {
                     var srcPos = BlockPos.containing(block.value().x(), block.value().y(), block.value().z());
@@ -778,15 +778,15 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             pendingExtraction = VectorStructureService.diagnostic(player)
                     .map(state -> state.reference()).orElse(null);
             pendingExtractionTransaction = VectorStructureService.pendingProgramCapture(player).orElse(null);
-            pendingExtractionHost = (ServerLevel) player.level();
+            pendingExtractionHost = (ServerLevel) player.serverLevel();
             captureMonitor.track(Optional.ofNullable(pendingExtractionTransaction));
             pendingExtractionTier = tier;
-            extractionDeadline = player.level().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
+            extractionDeadline = player.serverLevel().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
             if (pendingExtraction == null && pendingExtractionTransaction == null) {
                 return StructureOperation.rejected("capture_session_unavailable");
             }
         }
-        if (pendingExtractionHost != player.level()) {
+        if (pendingExtractionHost != player.serverLevel()) {
             clearPendingExtraction();
             return StructureOperation.rejected("capture_host_changed");
         }
@@ -796,7 +796,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             return StructureOperation.result(captureFailure.get());
         }
         var state = VectorStructureService.diagnostic(player).orElse(null);
-        if (state == null || player.level().getGameTime() > extractionDeadline
+        if (state == null || player.serverLevel().getGameTime() > extractionDeadline
                 || pendingExtraction != null && !pendingExtraction.equals(state.reference())) {
             clearPendingExtraction();
             return StructureOperation.rejected("capture_session_ended");
@@ -809,7 +809,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         if (reference == null || state.stage() == VectorStructureService.Stage.CAPTURING
                 || state.stage() == VectorStructureService.Stage.AWAITING_PHYSICS
                 || StructureDynamics.motion(
-                        (ServerLevel) player.level(), reference).isEmpty()) {
+                        (ServerLevel) player.serverLevel(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -1168,7 +1168,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     private void setVelocity(Entity entity, Vec3 velocity) {
         EntityMotionGuard.runWithMotionSource(player, () -> entity.setDeltaMovement(velocity));
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
         entity.resetFallDistance();
         if (entity instanceof ServerPlayer targetPlayer) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
@@ -1181,7 +1181,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     private Vec3 requireLocalPosition(ProgramWorldPosition position) {
         Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().identifier())) {
+        if (!position.dimension().equals(level().dimension().location())) {
             throw new IllegalArgumentException("Position is in another dimension");
         }
         var value = new Vec3(position.x(), position.y(), position.z());
@@ -1195,7 +1195,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     private BlockPos requireLocalBlock(ProgramBlockPosition position) {
         Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().identifier())) {
+        if (!position.dimension().equals(level().dimension().location())) {
             throw new IllegalArgumentException("Block is in another dimension");
         }
         return new BlockPos(position.x(), position.y(), position.z());
@@ -1288,11 +1288,11 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     private ProgramWorldPosition worldPosition(Vec3 position) {
         return new ProgramWorldPosition(
-                level().dimension().identifier(), position.x, position.y, position.z);
+                level().dimension().location(), position.x, position.y, position.z);
     }
 
     private ServerLevel level() {
-        return player.level();
+        return player.serverLevel();
     }
 
     private static Vec3 vector(ProgramDirection direction) {

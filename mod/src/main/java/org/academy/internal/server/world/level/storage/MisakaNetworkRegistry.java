@@ -1,12 +1,14 @@
 package org.academy.internal.server.world.level.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 
@@ -55,6 +57,11 @@ public final class MisakaNetworkRegistry extends SavedData {
             CODEC
     );
 
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return SAVED_DATA_TYPE.save(this, tag, registries);
+    }
+
     private int dataVersion = CURRENT_DATA_VERSION;
     private final Map<UUID, NetworkMeta> networks = new HashMap<>();
     private final Map<BlockPos, UUID> nodeBinding = new HashMap<>();
@@ -88,7 +95,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         if (override != null) {
             return override;
         }
-        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+        return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
     public Optional<UUID> get(BlockPos node) {

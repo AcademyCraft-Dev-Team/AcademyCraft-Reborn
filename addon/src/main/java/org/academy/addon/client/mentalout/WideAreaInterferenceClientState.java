@@ -1,10 +1,6 @@
 package org.academy.addon.client.mentalout;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -21,6 +17,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
+import org.academy.api.client.render.gpu.GpuTexture;
+import org.academy.api.client.render.gpu.GpuTextureView;
+import org.academy.api.client.render.gpu.Graphics;
 import org.academy.api.client.renderer.LineBoxRenderer;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.api.common.entitycontrol.BlockWorkRegion;
@@ -28,6 +27,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -89,7 +89,7 @@ public final class WideAreaInterferenceClientState {
         godDistance = godTargetDistance = 24.0;
         godPitch = 62.0f;
         lastFrameNanos = System.nanoTime();
-        originalHudHidden = minecraft.gui.hud.isHidden();
+        originalHudHidden = minecraft.options.hideGui;
         hudVisibilityCaptured = true;
         ensureHudHidden(minecraft);
         mode = Mode.RTS;
@@ -158,7 +158,7 @@ public final class WideAreaInterferenceClientState {
     }
 
     public static void advanceFrame() {
-        if (!(Minecraft.getInstance().gui.screen() instanceof WideAreaInterferenceScreen screen)) return;
+        if (!(Minecraft.getInstance().screen instanceof WideAreaInterferenceScreen screen)) return;
         long now = System.nanoTime();
         double seconds = Math.clamp((now - lastFrameNanos) / 1.0e9, 0, 0.08);
         lastFrameNanos = now;
@@ -195,9 +195,7 @@ public final class WideAreaInterferenceClientState {
         captureTargetEntityId = -1;
         capturePass = CapturePass.NONE;
         frameCameraValid = false;
-        if (hudVisibilityCaptured && minecraft.gui.hud.isHidden() != originalHudHidden) {
-            minecraft.gui.hud.toggle();
-        }
+        if (hudVisibilityCaptured) minecraft.options.hideGui = originalHudHidden;
         hudVisibilityCaptured = false;
     }
 
@@ -220,12 +218,12 @@ public final class WideAreaInterferenceClientState {
     public static @Nullable GpuTextureView targetFrame(UUID targetUuid) {
         var frame = VIEW_FRAMES.get(targetUuid);
         return frame == null || !frame.captured || frame.target == null
-                ? null : frame.target.getColorTextureView();
+                ? null : Graphics.colorView(frame.target);
     }
 
     public static @Nullable GpuTextureView playerFrame() {
         return !playerFrameCaptured || playerFrameDisplay == null
-                ? null : playerFrameDisplay.getColorTextureView();
+                ? null : Graphics.colorView(playerFrameDisplay);
     }
 
     public static boolean hasCameraOverride() {
@@ -353,7 +351,7 @@ public final class WideAreaInterferenceClientState {
     }
 
     private static void ensureHudHidden(Minecraft minecraft) {
-        if (!minecraft.gui.hud.isHidden()) minecraft.gui.hud.toggle();
+        minecraft.options.hideGui = true;
     }
 
     public static void panFromMouse(double deltaX, double deltaY) {
@@ -516,36 +514,27 @@ public final class WideAreaInterferenceClientState {
     }
 
     private static void switchCameraEntity(Minecraft minecraft, Entity entity) {
-        var camera = minecraft.gameRenderer.mainCamera();
+        var camera = minecraft.gameRenderer.getMainCamera();
         if (!(camera instanceof CameraSmoothingBridge bridge)) {
             minecraft.setCameraEntity(entity);
             return;
         }
 
-        var current = camera.entity();
+        var current = camera.getEntity();
         if (current != null) {
             CAMERA_SMOOTHING_STATES.put(current.getUUID(), bridge.academy$captureSmoothingState());
         }
         minecraft.setCameraEntity(entity);
         var state = CAMERA_SMOOTHING_STATES.computeIfAbsent(
                 entity.getUUID(),
-                ignored -> initialCameraState(minecraft, entity)
+                ignored -> initialCameraState(entity)
         );
         bridge.academy$restoreSmoothingState(state);
     }
 
-    private static CameraSmoothingBridge.CameraSmoothingState initialCameraState(
-            Minecraft minecraft,
-            Entity entity
-    ) {
+    private static CameraSmoothingBridge.CameraSmoothingState initialCameraState(Entity entity) {
         var eyeHeight = entity.getEyeHeight();
-        var fovModifier = 1.0f;
-        if (entity instanceof AbstractClientPlayer player) {
-            fovModifier = player.getFieldOfViewModifier(
-                    minecraft.options.getCameraType().isFirstPerson(),
-                    minecraft.options.fovEffectScale().get().floatValue()
-            );
-        }
+        var fovModifier = entity instanceof AbstractClientPlayer player ? player.getFieldOfViewModifier() : 1.0f;
         return new CameraSmoothingBridge.CameraSmoothingState(
                 eyeHeight,
                 eyeHeight,
@@ -558,16 +547,12 @@ public final class WideAreaInterferenceClientState {
         if (mode != Mode.TARGETS || capturePass == CapturePass.NONE) return;
         publishPendingPlayerFrame();
         var minecraft = Minecraft.getInstance();
-        var main = minecraft.gameRenderer.mainRenderTarget();
-        var source = main.getColorTexture();
-        if (source == null) {
-            schedulePlayerCapture(minecraft);
-            return;
-        }
+        var main = minecraft.getMainRenderTarget();
+        var source = Graphics.colorTexture(main);
         if (capturePass == CapturePass.PLAYER) {
             if (minecraft.player != null && minecraft.getCameraEntity() == minecraft.player) {
                 ensurePlayerFrameSize(main.width, main.height);
-                var destination = playerFrameCapture == null ? null : playerFrameCapture.getColorTexture();
+                var destination = playerFrameCapture == null ? null : Graphics.colorTexture(playerFrameCapture);
                 if (destination != null) {
                     copyFrame(source, destination, main.width, main.height);
                     playerFramePending = true;
@@ -581,7 +566,7 @@ public final class WideAreaInterferenceClientState {
         if (frame != null && !frame.invalid && minecraft.getCameraEntity() != null
                 && minecraft.getCameraEntity().getId() == captureTargetEntityId) {
             frame.ensureSize(main.width, main.height);
-            var destination = frame.target == null ? null : frame.target.getColorTexture();
+            var destination = frame.target == null ? null : Graphics.colorTexture(frame.target);
             if (destination != null) {
                 copyFrame(source, destination, main.width, main.height);
                 frame.captured = true;
@@ -590,21 +575,35 @@ public final class WideAreaInterferenceClientState {
         schedulePlayerCapture(minecraft);
     }
 
+    private static TextureTarget newFrame(int width, int height) {
+        var target = new TextureTarget(width, height, false, Minecraft.ON_OSX);
+        target.setFilterMode(GL11.GL_LINEAR);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        return target;
+    }
+
+    private static void resizeFrame(TextureTarget target, int width, int height) {
+        target.resize(width, height, Minecraft.ON_OSX);
+        target.setFilterMode(GL11.GL_LINEAR);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+    }
+
+    private static void destroyFrame(TextureTarget target) {
+        target.destroyBuffers();
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+    }
+
     private static void ensurePlayerFrameSize(int width, int height) {
         if (playerFrameDisplay == null || playerFrameCapture == null) {
             destroyPlayerFrames();
-            playerFrameDisplay = new TextureTarget(
-                    "WideAreaInterference player background display",
-                    width, height, GpuFormat.RGBA8_UNORM, null);
-            playerFrameCapture = new TextureTarget(
-                    "WideAreaInterference player background capture",
-                    width, height, GpuFormat.RGBA8_UNORM, null);
+            playerFrameDisplay = newFrame(width, height);
+            playerFrameCapture = newFrame(width, height);
             playerFrameCaptured = false;
             playerFramePending = false;
         } else if (playerFrameDisplay.width != width || playerFrameDisplay.height != height
                 || playerFrameCapture.width != width || playerFrameCapture.height != height) {
-            playerFrameDisplay.resize(width, height);
-            playerFrameCapture.resize(width, height);
+            resizeFrame(playerFrameDisplay, width, height);
+            resizeFrame(playerFrameCapture, width, height);
             playerFrameCaptured = false;
             playerFramePending = false;
         }
@@ -620,9 +619,9 @@ public final class WideAreaInterferenceClientState {
     }
 
     private static void destroyPlayerFrames() {
-        if (playerFrameDisplay != null) playerFrameDisplay.destroyBuffers();
+        if (playerFrameDisplay != null) destroyFrame(playerFrameDisplay);
         if (playerFrameCapture != null && playerFrameCapture != playerFrameDisplay) {
-            playerFrameCapture.destroyBuffers();
+            destroyFrame(playerFrameCapture);
         }
         playerFrameDisplay = null;
         playerFrameCapture = null;
@@ -634,20 +633,22 @@ public final class WideAreaInterferenceClientState {
             int width,
             int height
     ) {
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+        Graphics.getDevice().createCommandEncoder().copyTextureToTexture(
                 source, destination, 0, 0, 0, 0, 0, width, height);
     }
 
     private static void rebuild(@Nullable Bounds bounds) {
-        var level = Minecraft.getInstance().level;
-        if (level == null || bounds == null) return;
-        level.setSectionRangeDirty(
-                SectionPos.blockToSectionCoord(bounds.minimum.getX() - 1),
-                SectionPos.blockToSectionCoord(bounds.minimum.getY() - 1),
-                SectionPos.blockToSectionCoord(bounds.minimum.getZ() - 1),
-                SectionPos.blockToSectionCoord(bounds.maximum.getX() + 1),
-                SectionPos.blockToSectionCoord(bounds.maximum.getY() + 1),
-                SectionPos.blockToSectionCoord(bounds.maximum.getZ() + 1));
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || bounds == null) return;
+        var min = SectionPos.of(bounds.minimum.offset(-1, -1, -1));
+        var max = SectionPos.of(bounds.maximum.offset(1, 1, 1));
+        for (int x = min.x(); x <= max.x(); x++) {
+            for (int y = min.y(); y <= max.y(); y++) {
+                for (int z = min.z(); z <= max.z(); z++) {
+                    minecraft.levelRenderer.setSectionDirty(x, y, z);
+                }
+            }
+        }
     }
 
     @EventBusSubscriber(Dist.CLIENT)
@@ -704,17 +705,18 @@ public final class WideAreaInterferenceClientState {
         }
 
         @SubscribeEvent
-        public static void onLevelRendered(RenderLevelStageEvent.AfterLevel event) {
+        public static void onLevelRendered(RenderLevelStageEvent event) {
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
             var minecraft = Minecraft.getInstance();
-            if (minecraft.gui.screen() instanceof WideAreaInterferenceScreen) captureCurrentFrame();
+            if (minecraft.screen instanceof WideAreaInterferenceScreen) captureCurrentFrame();
         }
 
         @SubscribeEvent
         public static void onResizeDisplay(ResizeDisplayEvent event) {
             for (var frame : VIEW_FRAMES.values()) frame.resize(event.getWidth(), event.getHeight());
             if (playerFrameDisplay != null && playerFrameCapture != null) {
-                playerFrameDisplay.resize(event.getWidth(), event.getHeight());
-                playerFrameCapture.resize(event.getWidth(), event.getHeight());
+                resizeFrame(playerFrameDisplay, event.getWidth(), event.getHeight());
+                resizeFrame(playerFrameCapture, event.getWidth(), event.getHeight());
                 playerFrameCaptured = false;
                 playerFramePending = false;
             }
@@ -733,23 +735,22 @@ public final class WideAreaInterferenceClientState {
 
         private void ensureSize(int width, int height) {
             if (target == null) {
-                target = new TextureTarget(
-                        "WideAreaInterference target feed", width, height, GpuFormat.RGBA8_UNORM, null);
+                target = newFrame(width, height);
             } else if (target.width != width || target.height != height) {
-                target.resize(width, height);
+                resizeFrame(target, width, height);
                 captured = false;
             }
         }
 
         private void resize(int width, int height) {
             if (target != null) {
-                target.resize(width, height);
+                resizeFrame(target, width, height);
                 captured = false;
             }
         }
 
         private void close() {
-            if (target != null) target.destroyBuffers();
+            if (target != null) destroyFrame(target);
             target = null;
             captured = false;
         }

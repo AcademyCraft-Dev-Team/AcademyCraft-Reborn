@@ -1,6 +1,6 @@
 package org.academy.internal.client.render.effect;
 
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import org.academy.api.client.render.gpu.GpuBufferSlice;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;

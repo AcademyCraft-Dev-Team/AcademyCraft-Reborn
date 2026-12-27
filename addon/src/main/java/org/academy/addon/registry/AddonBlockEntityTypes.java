@@ -15,10 +15,10 @@ public final class AddonBlockEntityTypes {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DarkmatterBlockEntity>> DARKMATTER_BLOCK =
             BLOCK_ENTITY_TYPES.register(
                     "darkmatter_block",
-                    () -> new BlockEntityType<>(
+                    () -> BlockEntityType.Builder.of(
                             DarkmatterBlockEntity::new,
                             AddonBlocks.DARKMATTER_BLOCK.get()
-                    )
+                    ).build(null)
             );
 
     private AddonBlockEntityTypes() {

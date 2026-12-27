@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -9,7 +10,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -85,7 +86,7 @@ public final class ThreateningTeleport extends Skill {
         var hit = level.clip(new ClipContext(eyePosition, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
         var direction = viewDirection.normalize();
         var distance = hit.getType() == HitResult.Type.MISS ? UNTARGETED_RANGE : hit.getLocation().distanceTo(eyePosition);
-        var dimensions = EntityTypes.ITEM.getDimensions();
+        var dimensions = EntityType.ITEM.getDimensions();
         for (; distance > 0; distance -= dimensions.width()) {
             var point = eyePosition.add(direction.scale(distance));
             var block = BlockPos.containing(point);
@@ -107,12 +108,12 @@ public final class ThreateningTeleport extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.end());
     }
 
@@ -243,7 +244,7 @@ public final class ThreateningTeleport extends Skill {
 
             skill.executeActive(player, (ctx, actualCost) -> {
                 if (lockedTarget != null && (!lockedTarget.isAlive()
-                        || lockedTarget.level() != player.level()
+                        || lockedTarget.level() != player.serverLevel()
                         || player.distanceToSqr(lockedTarget) > targetRange * targetRange)) {
                     return;
                 }
@@ -257,8 +258,8 @@ public final class ThreateningTeleport extends Skill {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
 
                 if (lockedTarget == null) {
-                    TeleportedItems.drop(player.level(), player, untargetedDestination, teleported, recall);
-                    SkillSounds.THREATENING_TELEPORT_MISS.play(player.level(), untargetedDestination);
+                    TeleportedItems.drop(player.serverLevel(), player, untargetedDestination, teleported, recall);
+                    SkillSounds.THREATENING_TELEPORT_MISS.play(player.serverLevel(), untargetedDestination);
                     return;
                 }
 
@@ -283,14 +284,14 @@ public final class ThreateningTeleport extends Skill {
                 hit(player, lockedTarget, teleported, recall, effectiveSource, damage);
                 if (coordinated) {
                     var center = lockedTarget.getBoundingBox().getCenter();
-                    for (var nearby : player.level().getEntitiesOfClass(LivingEntity.class,
+                    for (var nearby : player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                             lockedTarget.getBoundingBox().inflate(5.0),
                             e -> e != player && e != lockedTarget && e.isAlive() && !e.isRemoved()
                                     && e.getBoundingBox().getCenter().distanceToSqr(center) <= 25.0
                                     && !CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e)
                                     && !PvpSetting.shouldPrevent(player, e)
                                     && !FriendlyFireSetting.shouldPrevent(player, e))) {
-                        nearby.hurtServer(player.level(), effectiveSource, damage);
+                        nearby.hurt(effectiveSource, damage);
                     }
                 }
                 if (!lockedTarget.isAlive()) {
@@ -304,7 +305,7 @@ public final class ThreateningTeleport extends Skill {
             var reject = TeleportedItems.embed(target, player, paid, recall);
             var applied = false;
             try {
-                applied = target.hurtServer(player.level(), source, damage);
+                applied = target.hurt(source, damage);
             } finally {
                 var killed = !target.isAlive();
                 if (shouldDropTeleportedItem(applied, killed)) {

@@ -1,14 +1,14 @@
 package org.academy.desktop.grapheditor.viewport
 
-import com.mojang.blaze3d.buffers.Std140Builder
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
 import com.mojang.blaze3d.pipeline.TextureTarget
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
-import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.device.GpuDevice
-import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuTexture
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.GpuBuffer
+import org.academy.api.client.render.gpu.GpuDevice
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTexture
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformBinding
@@ -57,7 +57,7 @@ class EditorGlow(
         viewportHeight: Int,
     ) {
         if (buffer.count() == 0 && (arcBuffer == null || arcBuffer.count() == 0)) return
-        val device = RenderSystem.getDevice()
+        val device = Graphics.getDevice()
         if (glowUbo == null) {
             glowUbo = device.createBuffer(
                 { "EditorGlow UBO" },
@@ -67,8 +67,8 @@ class EditorGlow(
         }
         input = ensureTarget(input, "EditorGlow Input", viewportWidth, viewportHeight)
         blurB = ensureTarget(blurB, "EditorGlow BlurB", viewportWidth / 2, viewportHeight / 2)
-        val inputView = input?.getColorTextureView() ?: return
-        val blurBView = blurB?.getColorTextureView() ?: return
+        val inputView = input?.let(Graphics::colorView) ?: return
+        val blurBView = blurB?.let(Graphics::colorView) ?: return
 
         // 1) 发光主体（bloomPass=true：只画 GLOW 输出规格，translucent 层不参与 glow）渲进清黑的输入（additive）
         device.createCommandEncoder().clearColorTexture(inputView.texture(), CLEAR_BLACK)
@@ -80,7 +80,7 @@ class EditorGlow(
 
         // 3) GLOW_BLEND 叠加回视口（Sampler0 = 视口当前内容，模糊层 2/3 用纯黑占位）
         writeGlowUniforms(1f, 1.35f)
-        val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+        val sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
         Render.runBlitPass(
             viewport, Render.RenderPipelines.GLOW_BLEND,
             Render.Buffers.getInstance().fsQuadVBNDC,
@@ -100,7 +100,7 @@ class EditorGlow(
         MemoryStack.stackPush().use { stack ->
             val builder = Std140Builder.onStack(stack, GlowEffect.GlowUniforms.UBO_SIZE)
             GlowEffect.GlowUniforms(radius, intensity).write(builder)
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), builder.get())
+            Graphics.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), builder.get())
         }
     }
 
@@ -124,7 +124,7 @@ class EditorGlow(
         val height = h.coerceAtLeast(64)
         if (cur != null && cur.width == width && cur.height == height) return cur
         cur?.destroyBuffers()
-        return TextureTarget(name, width, height, GpuFormat.RGBA8_UNORM, null)
+        return Graphics.target(name, width, height, false)
     }
 
     companion object {

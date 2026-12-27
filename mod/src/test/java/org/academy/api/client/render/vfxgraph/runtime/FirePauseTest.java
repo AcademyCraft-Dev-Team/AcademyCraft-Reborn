@@ -1,7 +1,7 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.VfxSeriesTestRegistration;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
@@ -35,7 +35,7 @@ class FirePauseTest {
     void fireSurvivesPauseFrames() {
         var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/demo_fire.json");
         var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-        var assetId = Identifier.fromNamespaceAndPath("academy", "vfxgraph/demo_fire");
+        var assetId = ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/demo_fire");
         VfxGraphManager.INSTANCE.registerAsset(assetId, json);
         var effect = VfxGraphManager.INSTANCE.spawn(assetId, new Vector3f());
         // 播放 60 帧

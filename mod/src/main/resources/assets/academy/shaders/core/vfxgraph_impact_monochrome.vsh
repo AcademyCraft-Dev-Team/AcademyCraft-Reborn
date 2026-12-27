@@ -32,10 +32,7 @@ void main() {
     // procedural frame still needs to cover the view even though the physical origin is clipped.
     bool insideViewport = all(lessThanEqual(abs(impactNdc), vec2(1.18)));
 
-    // Screen-space impact frame. Reversed-Z uses 1.0 as the nearest depth, so the frame
-    // stays on top of world geometry while keeping the shared no-depth-write pipeline. The
-    // frame remains full-screen, but its procedural origin comes from the world impact point.
-    gl_Position = vec4(off, 1.0, 1.0);
+    gl_Position = vec4(off, -1.0, 1.0);
     texCoord = Position.xy;
     vertexColor = InstanceColor;
     impactAge = InstanceAge;

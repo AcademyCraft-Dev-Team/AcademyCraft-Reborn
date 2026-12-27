@@ -1,11 +1,14 @@
 package org.academy.internal.client.renderer.item;
 
-import com.geckolib.animatable.GeoAnimatable;
-import com.geckolib.model.DefaultedItemGeoModel;
-import com.geckolib.renderer.GeoItemRenderer;
-import com.geckolib.renderer.base.GeoRenderState;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.resources.Identifier;
+import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.model.DefaultedItemGeoModel;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import software.bernie.geckolib.cache.object.GeoBone;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
@@ -14,11 +17,16 @@ public final class MisakaTowerRenderer<T extends Item & GeoAnimatable> extends G
     public MisakaTowerRenderer() {
         super(new DefaultedItemGeoModel<>(AcademyCraft.academy("misaka_tower")));
         useAlternateGuiLighting();
-        withRenderLayer(OutlineBoneGeoLayer::new);
+        addRenderLayer(new OutlineBoneGeoLayer<>(this));
     }
 
     @Override
-    public @Nullable RenderType getRenderType(GeoRenderState renderState, Identifier texture) {
+    public void renderCubesOfBone(PoseStack pose, GeoBone bone, VertexConsumer vertices, int light, int overlay, int color) {
+        if (!OutlineBoneGeoLayer.isOutline(bone)) super.renderCubesOfBone(pose, bone, vertices, light, overlay, color);
+    }
+
+    @Override
+    public @Nullable RenderType getRenderType(T item, ResourceLocation texture, MultiBufferSource buffers, float tick) {
         return MisakaTowerRenderTypes.body(texture);
     }
 }

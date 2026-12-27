@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,21 +86,21 @@ public final class ChunkLeap extends Skill {
             InputSystem.addScreenKeyBinding(KEY_NAME_OPEN, config.getKeyBinding(
                     KEY_NAME_OPEN,
                     InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
-                            InputConstants.PRESS, InputConstants.MOD_ALT)
+                            InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
             ), ctx -> openMap());
         }
 
         private static void openMap() {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null) return;
-            if (minecraft.gui.screen() instanceof ChunkLeapScreen) {
-                minecraft.gui.setScreen(null);
+            if (minecraft.screen instanceof ChunkLeapScreen) {
+                minecraft.setScreen(null);
                 return;
             }
             if (ClientUtil.hasScreen()) return;
             if (!AbilitySystemClient.canUseSkill(Skills.CHUNK_LEAP.get())) return;
             ChunkMapClientState.clear();
-            minecraft.gui.setScreen(new ChunkLeapScreen());
+            minecraft.setScreen(new ChunkLeapScreen());
             SkillSoundClient.playLocal(SkillSounds.CHUNK_LEAP_MAP);
         }
     }

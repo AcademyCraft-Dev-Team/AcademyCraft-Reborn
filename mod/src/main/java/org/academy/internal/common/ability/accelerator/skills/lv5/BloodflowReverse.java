@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -107,7 +108,7 @@ public class BloodflowReverse extends Skill {
 
     public static @Nullable LivingEntity findCastTarget(Player player, int milestone, float rangeMultiplier) {
         var range = targetRange(player, milestone >= 2 ? 4.0 : 0.0) * rangeMultiplier;
-        return findTargetWithinRange(player, player.getEyePosition(), player.getLookAngle(), range, _ -> true);
+        return findTargetWithinRange(player, player.getEyePosition(), player.getLookAngle(), range, unused -> true);
     }
 
     public static @Nullable LivingEntity findTarget(
@@ -116,7 +117,7 @@ public class BloodflowReverse extends Skill {
             Vec3 viewDirection,
             double additionalRange
     ) {
-        return findTarget(observer, eyePosition, viewDirection, additionalRange, _ -> true);
+        return findTarget(observer, eyePosition, viewDirection, additionalRange, unused -> true);
     }
 
     public static @Nullable LivingEntity findTarget(
@@ -161,14 +162,14 @@ public class BloodflowReverse extends Skill {
 
         var binding = Client.CONFIG.getMaintainedKeyBinding(Client.KEY_NAME,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_RIGHT,
-                        InputSystem.ANY_ACTION, InputConstants.MOD_ALT)
+                        InputSystem.ANY_ACTION, GLFW.GLFW_MOD_ALT)
         );
         AcademyCraftClient.Config.INSTANCE.save();
         InputSystem.addMaintainedKeyBinding(
                 Client.KEY_NAME,
                 binding,
-                _ -> Client.start(),
-                _ -> Client.end()
+                unused -> Client.start(),
+                unused -> Client.end()
         );
     }
 
@@ -314,9 +315,9 @@ public class BloodflowReverse extends Skill {
             AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
             SkillSounds.BLOODFLOW_REVERSE_TOUCH.play(actor);
 
-            target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, amplifier));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
-            target.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, duration, amplifier));
             level.sendParticles(ParticleTypes.BLOOD_SPLASH.get(), target.getX(), target.getY(0.6), target.getZ(),
                     12, 0.4, 0.55, 0.4, 0.12);
             spawnSurfaceBloodSprays(level, actor, target);
@@ -373,8 +374,7 @@ public class BloodflowReverse extends Skill {
         private static int getBloodflowStacks(LivingEntity entity) {
             var data = entity.getPersistentData();
             if (data.contains(EFFECT_KEY)) {
-                var val = data.getInt(EFFECT_KEY);
-                if (val.isPresent()) return val.get();
+                if (data.contains(EFFECT_KEY)) return data.getInt(EFFECT_KEY);
             }
             return 0;
         }

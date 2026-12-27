@@ -1,16 +1,18 @@
 package org.academy.addon.client.model;
 
-import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.util.Mth;
-import org.academy.addon.client.model.DistanceModelPolicy;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCreatureRenderState;
+import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 
-public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatureRenderState> {
+public final class DarkmatterCreatureModel extends HierarchicalModel<DarkmatterBeetle> {
     public static final DistanceModelPolicy DETAIL_POLICY = new DistanceModelPolicy(16, 24, 2, 4);
     private static final String[] LEG_NAMES = {"front", "middle", "rear"};
+    private final ModelPart root;
     private final ModelPart all;
+    private final DarkmatterCreatureRenderState state = new DarkmatterCreatureRenderState();
     private final ModelPart[] heads = new ModelPart[3];
     private final ModelPart[] torsos = new ModelPart[3];
     private final ModelPart[] limbs = new ModelPart[3];
@@ -27,7 +29,7 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
     private final ModelPart dorsalCannon;
 
     public DarkmatterCreatureModel(ModelPart root) {
-        super(root);
+        this.root = root;
         all = root.getChild("all");
         for (var i = 0; i < heads.length; i++) heads[i] = all.getChild("head_" + i);
         for (var i = 0; i < torsos.length; i++) torsos[i] = all.getChild("torso_" + i);
@@ -63,8 +65,18 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
     }
 
     @Override
-    public void setupAnim(DarkmatterCreatureRenderState state) {
+    public ModelPart root() {
+        return root;
+    }
 
+    @Override
+    public void setupAnim(DarkmatterBeetle entity, float walkPosition, float walkSpeed, float ageInTicks,
+                          float headYaw, float headPitch) {
+        state.update(entity, attackTime, walkPosition, walkSpeed, ageInTicks);
+        setupAnim(state);
+    }
+
+    void setupAnim(DarkmatterCreatureRenderState state) {
         resetSelectedPose(state);
         select(heads, state.headModel);
         select(torsos, state.torsoModel);

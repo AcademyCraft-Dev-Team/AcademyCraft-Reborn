@@ -1,31 +1,22 @@
 package org.academy.addon.common.darkmatter.gametest;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -38,13 +29,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
@@ -80,31 +68,25 @@ import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.ABILITY_TESTS;
 import static org.academy.AcademyServices.COMBAT;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class DarkmatterResourceGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE =
-            AcademyCraft.academy("darkmatter_resource_function");
     private static final AtomicInteger NEXT_PLAYER_ID = new AtomicInteger();
 
     private DarkmatterResourceGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TEST_INSTANCE_TYPE,
-                () -> DarkmatterResourceTestInstance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        return GameTestData.suite(DarkmatterResourceGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : Scenario.values()) {
             var environment = event.registerEnvironment(
-                    AcademyCraft.academy("darkmatter/resource/" + scenario.serializedName),
-                    new TestEnvironmentDefinition.AllOf(List.of())
-            );
+                    AcademyCraft.academy("darkmatter/resource/" + scenario.serializedName));
             var data = GameTestData.of(
                     environment,
-                    Identifier.withDefaultNamespace("empty"),
+                    ResourceLocation.withDefaultNamespace("empty"),
                     scenario.maxTicks,
                     0,
                     true,
@@ -137,21 +119,17 @@ public final class DarkmatterResourceGameTests {
                 cookie.clientInformation()
         ) {
             @Override
-            public GameType gameMode() {
-                return GameType.SURVIVAL;
-            }
-
-            @Override
             public boolean canHarmPlayer(Player other) {
                 return allowPvp && super.canHarmPlayer(other);
             }
         };
         var position = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(1, 2, 1)));
-        player.snapTo(position.x, position.y, position.z, 0.0F, 0.0F);
+        player.moveTo(position.x, position.y, position.z, 0.0F, 0.0F);
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        GameType.SURVIVAL.updatePlayerAbilities(player.getAbilities());
+        player.spawnInvulnerableTime = 0;
+        player.setGameMode(GameType.SURVIVAL);
         helper.getLevel().setBlockAndUpdate(
                 player.blockPosition().below(), Blocks.STONE.defaultBlockState());
 
@@ -174,7 +152,7 @@ public final class DarkmatterResourceGameTests {
     }
 
     private static void pinTarget(LivingEntity target, Vec3 position) {
-        target.snapTo(position);
+        target.moveTo(position);
         target.setDeltaMovement(Vec3.ZERO);
     }
 
@@ -198,17 +176,17 @@ public final class DarkmatterResourceGameTests {
                     COMBAT.trySetPvpEnabled(owner, true);
                     COMBAT.trySetPvpEnabled(other, true);
                     ABILITY_TESTS.verifyNormals(helper, owner, List.of(new ServerDarkmatterProgramRuntime(owner)));
-                    var automatic = helper.spawn(EntityTypes.PIG, 3, 2, 3);
-                    automatic.hurtServer(helper.getLevel(), SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CREATION.get()), 0.1f);
+                    var automatic = helper.spawn(EntityType.PIG, 3, 2, 3);
+                    automatic.hurt(SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CREATION.get()), 0.1f);
                     helper.assertTrue(!COMBAT.isHostile(owner, automatic), "Creation must not mark automatically");
-                    for (var target : List.of(other, helper.spawn(EntityTypes.PIG, 4, 2, 4))) {
+                    for (var target : List.of(other, helper.spawn(EntityType.PIG, 4, 2, 4))) {
                         helper.assertTrue(COMBAT.markHostile(owner, target), "Explicit hostile action must mark target");
                         helper.assertTrue(DarkmatterTargeting.isEnemyTarget(owner, target), "Darkmatter must read the mark");
                         helper.assertTrue(PrecisionOperationRuntime.isHostileTo(target, owner), "Mental precision must read the mark");
                         ABILITY_TESTS.verifyPenetration(helper, owner, target, List.of(
                                 new AbilityTests.Hit(COMBAT.mentalDamage(), AddonSkills.MIND_DESTRUCTION.get())));
                         ABILITY_TESTS.resetDamage(target, false, 0);
-                        target.hurtServer(helper.getLevel(), SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CUT.get()), 20);
+                        target.hurt(SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CUT.get()), 20);
                         helper.assertTrue(target.getHealth() > 980 && target.getHealth() < 1000,
                                 "Ordinary darkmatter control must retain armor reduction");
                     }
@@ -300,14 +278,14 @@ public final class DarkmatterResourceGameTests {
                     helper.assertTrue(manager.debugSetPools(player, 10.0f, 0.0f, 0.0f, 0.0f),
                             "Failed to initialize natural MP");
                     player.setHealth(20.0f);
-                    player.setPermanentlyInvulnerable(false);
-                    player.damageCooldownTime = 0;
-                    var attacker = helper.spawn(EntityTypes.ZOMBIE, 2, 2, 1);
+                    player.setInvulnerable(false);
+                    player.invulnerableTime = 0;
+                    var attacker = helper.spawn(EntityType.ZOMBIE, 2, 2, 1);
                     var source = helper.getLevel().damageSources().mobAttack(attacker);
-                    helper.assertTrue(!player.isInvulnerableTo(helper.getLevel(), source),
+                    helper.assertTrue(!player.isInvulnerableTo(source),
                             "Embedded player remained invulnerable to mob damage; creative="
                                     + player.isCreative() + ", spectator=" + player.isSpectator());
-                    helper.assertTrue(player.hurtServer(helper.getLevel(),
+                    helper.assertTrue(player.hurt(
                                     source, 10.0f),
                             "Mob damage was rejected after login invulnerability expired");
                     assertClose(helper, 15.0f, player.getHealth(),
@@ -327,7 +305,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(manager.debugSetPools(player, 7.0f, 3.0f, 6.0f, 0.0f),
                         "Failed to initialize mixed MP pools");
                 helper.runAfterDelay(65, () -> {
-                    player.hurtServer(helper.getLevel(),
+                    player.hurt(
                             helper.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
                     assertClose(helper, 0.0f, manager.getView(player).totalMatter(),
                             "Generic-kill damage did not pass through MP conversion");
@@ -464,7 +442,7 @@ public final class DarkmatterResourceGameTests {
                     var enchantable = new ItemStack(item.value());
                     helper.assertTrue(enchantable.isEnchantable()
                                     && enchantable.supportsEnchantment(darkmatterEnchantment),
-                            "Dark-matter item is not enchantable: " + item.key());
+                            "Dark-matter item is not enchantable: " + item.unwrapKey().orElseThrow());
                 }
                 var sword = new ItemStack(
                         AddonItems.DARKMATTER_SWORD.get());
@@ -493,8 +471,12 @@ public final class DarkmatterResourceGameTests {
                         "Failed to shape the native tool");
                 var tool = player.getMainHandItem();
 
-                helper.assertTrue(tool.has(DataComponents.BLOCK_TRANSFORMER),
-                        "Native tool does not expose the combined block transformer");
+                helper.assertTrue(tool.canPerformAction(ItemAbilities.AXE_STRIP)
+                                && tool.canPerformAction(ItemAbilities.AXE_SCRAPE)
+                                && tool.canPerformAction(ItemAbilities.AXE_WAX_OFF)
+                                && tool.canPerformAction(ItemAbilities.SHOVEL_FLATTEN)
+                                && tool.canPerformAction(ItemAbilities.HOE_TILL),
+                        "Native tool does not expose all block transformations");
                 var enchantments = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
                 var efficiency = enchantments.getOrThrow(Enchantments.EFFICIENCY);
                 var fortune = enchantments.getOrThrow(Enchantments.FORTUNE);
@@ -598,7 +580,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(betaLootTool.getEnchantmentLevel(fortune) == 5,
                         "Level-five beta did not reach effective Fortune V in the real loot tool");
 
-                var alphaTarget = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
+                var alphaTarget = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
                 alphaTarget.setNoAi(true);
                 manager.setAlphaPoints(player, 250);
                 helper.assertTrue(DarkmatterDisassemble.Server.tryAutomatedAttack(
@@ -606,7 +588,7 @@ public final class DarkmatterResourceGameTests {
                         "Alpha entity disassembly was rejected");
                 var alphaRemainingHealth = alphaTarget.getHealth();
 
-                var betaTarget = helper.spawn(EntityTypes.ZOMBIE, 4, 2, 1);
+                var betaTarget = helper.spawn(EntityType.ZOMBIE, 4, 2, 1);
                 betaTarget.setNoAi(true);
                 manager.setAlphaPoints(player, 0);
                 helper.assertTrue(DarkmatterDisassemble.Server.tryAutomatedAttack(
@@ -634,7 +616,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(manager.debugSetPools(player, 300.0f, 0.0f, 0.0f, 0.0f),
                         "Failed to initialize uncapped deconstruction MP");
                 manager.setAlphaPoints(player, 0);
-                var target = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
+                var target = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
                 target.setNoAi(true);
                 target.setHealth(1.0f);
                 var reward = target.getMaxHealth() / 10.0f;
@@ -702,7 +684,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(manager.debugSetPools(player, 100.0f, 0.0f, 0.0f, 0.0f),
                         "Failed to initialize cut MP");
 
-                var alphaTarget = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
+                var alphaTarget = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
                 alphaTarget.setNoAi(true);
                 manager.setAlphaPoints(player, 150);
                 helper.assertTrue(DarkmatterCut.Server.tryCast(
@@ -710,7 +692,7 @@ public final class DarkmatterResourceGameTests {
                         "Alpha cut was rejected");
                 var alphaRemainingHealth = alphaTarget.getHealth();
 
-                var betaTarget = helper.spawn(EntityTypes.ZOMBIE, 4, 2, 1);
+                var betaTarget = helper.spawn(EntityType.ZOMBIE, 4, 2, 1);
                 betaTarget.setNoAi(true);
                 manager.setAlphaPoints(player, 0);
                 helper.assertTrue(DarkmatterCut.Server.tryCast(
@@ -721,7 +703,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(DarkmatterLawMark.isMarkedBy(player, betaTarget),
                         "Beta cut did not apply the shared abnormal-law mark");
 
-                betaTarget.damageCooldownTime = 0;
+                betaTarget.invulnerableTime = 0;
                 helper.assertTrue(DarkmatterDisassemble.Server.tryAutomatedAttack(
                                 player, betaTarget),
                         "Disassemble could not consume the cut law mark");
@@ -739,14 +721,14 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var target = helper.spawn(EntityTypes.COW, 4, 3, 1);
-                var behind = helper.spawn(EntityTypes.COW, 6, 3, 1);
+                var target = helper.spawn(EntityType.COW, 4, 3, 1);
+                var behind = helper.spawn(EntityType.COW, 6, 3, 1);
                 target.setNoAi(true);
                 target.setNoGravity(true);
                 behind.setNoAi(true);
                 behind.setNoGravity(true);
-                helper.assertTrue(target.hurtServer(helper.getLevel(), target.damageSources().generic(), 2)
-                                && target.damageCooldownTime > 10,
+                helper.assertTrue(target.hurt(target.damageSources().generic(), 2)
+                                && target.invulnerableTime > 10,
                         "Feather regression requires an active damage cooldown");
                 float before = target.getHealth(), behindBefore = behind.getHealth();
                 var feather = launchFeather(helper, player, target);
@@ -761,11 +743,11 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(feather.isRemoved(), "Exit effect did not expire");
                 assertClose(helper, before - 1, target.getHealth(), "Feather changed its single-hit damage");
                 assertClose(helper, behindBefore, behind.getHealth(), "Visual exit damaged a second target");
-                target.setInvulnerableTime(12);
+                target.invulnerableTime = 12;
                 var protectedHealth = target.getHealth();
                 var second = launchFeather(helper, player, target);
                 for (var tick = 0; tick < 20 && !second.isRemoved(); tick++) second.tick();
-                helper.assertTrue(second.isRemoved() && target.getInvulnerableTime() == 12,
+                helper.assertTrue(second.isRemoved() && target.invulnerableTime == 12,
                         "Feather must not clear temporary invulnerability");
                 assertClose(helper, protectedHealth, target.getHealth(), "Protected target took feather damage");
                 removePlayer(helper, player);
@@ -788,7 +770,7 @@ public final class DarkmatterResourceGameTests {
                 player.setYHeadRot(-90.0f);
                 player.setXRot(0.0f);
 
-                var alphaTarget = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
+                var alphaTarget = helper.spawn(EntityType.ZOMBIE, 3, 2, 1);
                 alphaTarget.setNoAi(true);
                 manager.setAlphaPoints(player, 150);
                 helper.assertTrue(DarkmatterRadiation.Server.beginChannel(player),
@@ -806,7 +788,7 @@ public final class DarkmatterResourceGameTests {
                                 + feathers.size());
                 alphaTarget.discard();
 
-                var betaTarget = helper.spawn(EntityTypes.ZOMBIE, 4, 2, 1);
+                var betaTarget = helper.spawn(EntityType.ZOMBIE, 4, 2, 1);
                 betaTarget.setNoAi(true);
                 manager.setAlphaPoints(player, 0);
                 var betaPosition = helper.absoluteVec(new Vec3(4.5, 2.0, 1.5));
@@ -870,7 +852,7 @@ public final class DarkmatterResourceGameTests {
 
                 var health = beetle.getHealth();
                 var source = SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CUT.get());
-                helper.assertTrue(!beetle.hurtServer(helper.getLevel(), source, 8.0f),
+                helper.assertTrue(!beetle.hurt(source, 8.0f),
                         "A dark-matter skill damaged a dark-matter network member");
                 helper.assertTrue(!COMBAT.applyDirect(
                                 helper.getLevel(), beetle, source, 8.0f),
@@ -887,15 +869,15 @@ public final class DarkmatterResourceGameTests {
             void run(GameTestHelper helper) {
                 var attacker = createPlayer(helper, 3, false);
                 var target = createPlayer(helper, 1, false);
-                target.snapTo(helper.absoluteVec(new Vec3(3.5, 2.0, 1.5)));
+                target.moveTo(helper.absoluteVec(new Vec3(3.5, 2.0, 1.5)));
                 helper.assertTrue(!attacker.canHarmPlayer(target),
                         "GameTest attacker did not emulate disabled server PVP");
                 helper.assertTrue(DarkmatterTargeting.isEnemyTarget(attacker, target),
                         "A non-team player was omitted from hostile-only dark-matter targeting");
 
                 helper.runAfterDelay(65, () -> {
-                    target.setPermanentlyInvulnerable(false);
-                    target.damageCooldownTime = 0;
+                    target.setInvulnerable(false);
+                    target.invulnerableTime = 0;
                     target.setHealth(20.0f);
                     var source = SkillDamageSource.of(
                             attacker, AddonSkills.DARKMATTER_RADIATION.get());
@@ -951,7 +933,7 @@ public final class DarkmatterResourceGameTests {
                     helper.assertTrue(COMBAT.applyVerifiedTrueHealth(player, cta, 10), "CTA damage failed");
                     helper.assertTrue(COMBAT.applyVerifiedTrueHealth(player, dm, 8), "DM detonation failed");
                     assertClose(helper, 2, player.getHealth(), "CTA and DM must accumulate");
-                    var cow = helper.spawn(EntityTypes.COW, 5, 2, 5);
+                    var cow = helper.spawn(EntityType.COW, 5, 2, 5);
                     Objects.requireNonNull(cow.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
                     cow.setHealth(100);
                     helper.assertTrue(COMBAT.applyVerifiedTrueHealth(cow, cta, 30), "Cow CTA failed");
@@ -1110,16 +1092,6 @@ public final class DarkmatterResourceGameTests {
             }
         };
 
-        private static final Codec<Scenario> CODEC = Codec.STRING.comapFlatMap(
-                name -> {
-                    for (var scenario : values()) {
-                        if (scenario.serializedName.equals(name)) return DataResult.success(scenario);
-                    }
-                    return DataResult.error(() -> "Unknown darkmatter resource scenario: " + name);
-                },
-                scenario -> scenario.serializedName
-        );
-
         private final String serializedName;
         private final int maxTicks;
 
@@ -1131,18 +1103,12 @@ public final class DarkmatterResourceGameTests {
         abstract void run(GameTestHelper helper);
     }
 
-    private static final class DarkmatterResourceTestInstance extends GameTestInstance {
-        private static final MapCodec<DarkmatterResourceTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        Scenario.CODEC.fieldOf("scenario").forGetter(test -> test.scenario),
-                        TestData.CODEC.forGetter(DarkmatterResourceTestInstance::info)
-                ).apply(instance, DarkmatterResourceTestInstance::new));
-
+    private static final class DarkmatterResourceTestInstance extends GameTestData.Instance {
         private final Scenario scenario;
 
         private DarkmatterResourceTestInstance(
                 Scenario scenario,
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
             this.scenario = scenario;
@@ -1154,15 +1120,5 @@ public final class DarkmatterResourceGameTests {
             scenario.run(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Darkmatter resource "
-                    + scenario.name().toLowerCase(Locale.ROOT));
-        }
     }
 }

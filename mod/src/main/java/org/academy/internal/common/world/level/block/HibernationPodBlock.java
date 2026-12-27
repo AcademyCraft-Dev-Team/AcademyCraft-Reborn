@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -39,6 +40,11 @@ public final class HibernationPodBlock extends MultiBlock {
             new Vec3i(0, 1, 0),
             new Vec3i(0, 2, 0)
     );
+
+    @Override
+    protected MapCodec<HibernationPodBlock> codec() {
+        return simpleCodec(HibernationPodBlock::new);
+    }
 
     public HibernationPodBlock(Properties properties) {
         super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).noOcclusion());

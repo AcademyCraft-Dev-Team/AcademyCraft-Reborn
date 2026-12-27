@@ -4,12 +4,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -49,7 +49,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+@EventBusSubscriber
 public final class ChunkSwapService {
 
     public static final int MAX_SWAP_CHUNKS = 9;
@@ -68,7 +68,7 @@ public final class ChunkSwapService {
     public static void onSwapRequest(ServerPlayer player, ChunkLeapPackets.SwapRequestPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) return;
 
         var source = packet.source();
@@ -162,8 +162,8 @@ public final class ChunkSwapService {
                                                  ChunkLeapSelection target, int index) {
         var a = source.chunkAt(index);
         var b = target.chunkAt(index);
-        var chunkA = levelA.getChunkSource().getChunkNow(a.x(), a.z());
-        var chunkB = levelB.getChunkSource().getChunkNow(b.x(), b.z());
+        var chunkA = levelA.getChunkSource().getChunkNow(a.x, a.z);
+        var chunkB = levelB.getChunkSource().getChunkNow(b.x, b.z);
         if (chunkA == null || chunkB == null) throw new ChunkStructureSwap.Refusal("chunk_leap.reason.load_failed");
         return new ChunkRegionSwap.Pair(chunkA, chunkB);
     }
@@ -293,7 +293,7 @@ public final class ChunkSwapService {
     }
 
     private static void resendIfLoaded(ServerLevel level, ChunkPos pos) {
-        var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
+        var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
         if (chunk != null) {
             ChunkRegionSwap.resend(level, chunk);
         }
@@ -307,7 +307,7 @@ public final class ChunkSwapService {
 
     private static void scheduleCarrierResync(ServerPlayer player, long tick, boolean resetCacheCenter) {
         if (player == null) return;
-        var dimension = player.level().dimension();
+        var dimension = player.serverLevel().dimension();
         for (var pass = 1; pass <= CARRIER_RESYNC_PASSES; pass++) {
             CARRIER_RESYNCS.add(new CarrierResync(player, dimension, resetCacheCenter,
                     tick + (long) CARRIER_RESYNC_STEP_TICKS * pass));
@@ -321,21 +321,21 @@ public final class ChunkSwapService {
             var entry = iterator.next();
             if (entry.dueTick() > tick) continue;
             iterator.remove();
-            if (!entry.player().level().dimension().equals(entry.dimension())) continue;
+            if (!entry.player().serverLevel().dimension().equals(entry.dimension())) continue;
             resyncSurroundings(entry.player(), entry.resetCacheCenter());
         }
     }
 
     private static void resyncSurroundings(ServerPlayer player, boolean resetCacheCenter) {
         if (player.isRemoved() || player.hasDisconnected()) return;
-        var level = player.level();
+        var level = player.serverLevel();
         var center = player.chunkPosition();
         if (resetCacheCenter) {
 
-            player.connection.send(new ClientboundSetChunkCacheCenterPacket(center.x(), center.z()));
+            player.connection.send(new ClientboundSetChunkCacheCenterPacket(center.x, center.z));
         }
         for (var pos : carrierResyncOrder(center, CARRIER_RESYNC_RADIUS)) {
-            var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
+            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
             if (chunk != null) {
                 sendWholeChunk(player, level, chunk);
             }
@@ -351,7 +351,7 @@ public final class ChunkSwapService {
             for (var dx = -ring; dx <= ring; dx++) {
                 for (var dz = -ring; dz <= ring; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-                    result.add(new ChunkPos(center.x() + dx, center.z() + dz));
+                    result.add(new ChunkPos(center.x + dx, center.z + dz));
                 }
             }
         }
@@ -361,7 +361,7 @@ public final class ChunkSwapService {
     public static void onEntityTeleport(ServerPlayer player, ChunkLeapPackets.EntityTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) return;
 
         if (packet.structure() == null) {
@@ -369,13 +369,13 @@ public final class ChunkSwapService {
             return;
         }
         var op = packet.opId();
-        var id = Identifier.tryParse(packet.dimensionId());
+        var id = ResourceLocation.tryParse(packet.dimensionId());
         var level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) {
             sendEntityResult(player, op, "chunk_leap.reason.dimension_missing");
             return;
         }
-        if (level != player.level() || !packet.structure().reference().dimension().equals(level.dimension().identifier())) {
+        if (level != player.serverLevel() || !packet.structure().reference().dimension().equals(level.dimension().location())) {
             sendEntityResult(player, op, "chunk_leap.reason.structure_dimension");
             return;
         }
@@ -425,15 +425,15 @@ public final class ChunkSwapService {
             sendEntityResult(player, op, "chunk_leap.reason.entity_missing");
             return;
         }
-        var sourceId = Identifier.tryParse(sourceName);
-        var targetId = Identifier.tryParse(packet.dimensionId());
+        var sourceId = ResourceLocation.tryParse(sourceName);
+        var targetId = ResourceLocation.tryParse(packet.dimensionId());
         var source = sourceId == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, sourceId));
         var target = targetId == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, targetId));
         if (source == null || target == null) {
             sendEntityResult(player, op, "chunk_leap.reason.dimension_missing");
             return;
         }
-        var column = new BlockPos(packet.targetX(), target.getMinY(), packet.targetZ());
+        var column = new BlockPos(packet.targetX(), target.getMinBuildHeight(), packet.targetZ());
         var subject = source.getEntity(uuid);
         var reason = entityAdmission(player, skill, source, target, sourceName, uuid, subject, column);
         if (reason != null) {
@@ -534,10 +534,10 @@ public final class ChunkSwapService {
         if (player.isRemoved() || player.hasDisconnected()) return;
         if (packet.structure() != null) {
             var advertised = ChunkMapViewService.advertisedStructure(player, packet.structure());
-            var access = StructureBackendRouter.orientationAccess(player.level(), packet.structure().reference()).orElse(null);
-            var body = access == null ? null : access.observe(player.level(), packet.structure().reference()).orElse(null);
+            var access = StructureBackendRouter.orientationAccess(player.serverLevel(), packet.structure().reference()).orElse(null);
+            var body = access == null ? null : access.observe(player.serverLevel(), packet.structure().reference()).orElse(null);
             boolean ok = false;
-            if (advertised && level == player.level() && body != null && body.runtimeId().equals(packet.structure().runtimeId())) {
+            if (advertised && level == player.serverLevel() && body != null && body.runtimeId().equals(packet.structure().runtimeId())) {
                 var rotation = structureRotation == null ? body.motion().pose() : structureRotation;
                 var centered = StructureTeleportMath.destination(body.motion().pose(), body.motion().localCenterOfMass(), Vec3.ZERO, rotation);
                 double minimum = body.localBoxes().stream().mapToDouble(box -> TranslationSweep.Box.of(box, centered).bounds().minY).min().orElse(0);
@@ -557,13 +557,13 @@ public final class ChunkSwapService {
 
     private static boolean teleportStructure(ServerPlayer player, ProgramStructureReference target,
                                              Vec3 destinationCenter, @Nullable StructurePose rotation) {
-        if (!target.reference().dimension().equals(player.level().dimension().identifier())) return false;
+        if (!target.reference().dimension().equals(player.serverLevel().dimension().location())) return false;
         var request = new StructureTeleports.Request(target.reference(), target.runtimeId(), destinationCenter,
                 rotation);
-        if (StructureTeleports.check(player.level(), player, request) != StructureTeleports.Result.READY) return false;
+        if (StructureTeleports.check(player.serverLevel(), player, request) != StructureTeleports.Result.READY) return false;
         var moved = new boolean[1];
         Skills.CHUNK_LEAP.get().executeEntityTeleport(player, () -> moved[0] =
-                StructureTeleports.teleport(player.level(), player, request) == StructureTeleports.Result.TELEPORTED);
+                StructureTeleports.teleport(player.serverLevel(), player, request) == StructureTeleports.Result.TELEPORTED);
         if (moved[0]) SkillSounds.CHUNK_LEAP_UNIT.play(player);
         if (moved[0]) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
         return moved[0];
@@ -572,9 +572,9 @@ public final class ChunkSwapService {
     public static void onPlayerTeleport(ServerPlayer player, ChunkLeapPackets.PlayerTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) return;
-        var id = Identifier.tryParse(packet.dimensionId());
+        var id = ResourceLocation.tryParse(packet.dimensionId());
         var level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(
@@ -599,7 +599,7 @@ public final class ChunkSwapService {
     private static void commitPlayerTeleport(ServerPlayer player, ChunkLeap skill, ServerLevel level,
                                              int blockX, int blockZ) {
         var surface = MapTileBuilder.visibleSurfaceY(level, blockX, blockZ);
-        var y = surface >= level.getMinY() ? surface + 1 : level.getMinY();
+        var y = surface >= level.getMinBuildHeight() ? surface + 1 : level.getMinBuildHeight();
         var desired = new Vec3(blockX + 0.5, y, blockZ + 0.5);
         var safe = TeleportSafety.findSafe(player, level, desired);
         if (safe == null) {
@@ -625,9 +625,9 @@ public final class ChunkSwapService {
 
     public static void onInspectRequest(ServerPlayer player, ChunkLeapPackets.InspectRequestPacket packet) {
         if (player == null || packet == null) return;
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) return;
-        var id = Identifier.tryParse(packet.dimensionId());
+        var id = ResourceLocation.tryParse(packet.dimensionId());
         var level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) return;
 
@@ -654,7 +654,7 @@ public final class ChunkSwapService {
 
     private static Vec3 landingPosition(ServerLevel level, BlockPos target) {
         var surface = MapTileBuilder.visibleSurfaceY(level, target.getX(), target.getZ());
-        var y = surface >= level.getMinY() ? surface + 1 : target.getY();
+        var y = surface >= level.getMinBuildHeight() ? surface + 1 : target.getY();
         return new Vec3(target.getX() + 0.5, y, target.getZ() + 0.5);
     }
 
@@ -699,7 +699,7 @@ public final class ChunkSwapService {
     }
 
     private static int clientSlotCount(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         var serverViewDistance = server == null ? 10 : server.getPlayerList().getViewDistance();
         var clientViewRange = Math.clamp(player.requestedViewDistance(), 2, Math.max(2, serverViewDistance));
         return Math.max(2, clientViewRange) + 3;
@@ -715,13 +715,13 @@ public final class ChunkSwapService {
             endGodView(player, packet.dimensionId());
             return;
         }
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) return;
-        var id = Identifier.tryParse(packet.dimensionId());
+        var id = ResourceLocation.tryParse(packet.dimensionId());
         var level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) return;
 
-        var sameDimension = level == player.level();
+        var sameDimension = level == player.serverLevel();
         var chunkX = packet.blockX() >> 4;
         var chunkZ = packet.blockZ() >> 4;
 
@@ -750,7 +750,7 @@ public final class ChunkSwapService {
         runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level, owner, region), () -> {
             var playerId = player.getUUID();
             var stillCurrent = generation.equals(GOD_VIEW_GENERATIONS.get(playerId));
-            if (!stillCurrent || player.isRemoved() || player.hasDisconnected() || player.level() != level) {
+            if (!stillCurrent || player.isRemoved() || player.hasDisconnected() || player.serverLevel() != level) {
 
                 if (GOD_VIEW_GENERATIONS.remove(playerId, generation)) {
                     ChunkTicketLeaseManager.release(owner);
@@ -782,8 +782,8 @@ public final class ChunkSwapService {
     private static void endGodView(ServerPlayer player, String dimensionId) {
         var streamed = STREAMED.remove(player.getUUID());
         invalidateGodView(player);
-        var centerX = player.chunkPosition().x();
-        var centerZ = player.chunkPosition().z();
+        var centerX = player.chunkPosition().x;
+        var centerZ = player.chunkPosition().z;
 
         player.connection.send(new ClientboundSetChunkCacheCenterPacket(centerX, centerZ));
         if (streamed != null) {
@@ -794,15 +794,15 @@ public final class ChunkSwapService {
     }
 
     private static void restoreDisplacedChunks(ServerPlayer player, StreamedView streamed) {
-        var level = player.level();
+        var level = player.serverLevel();
         if (!level.dimension().equals(streamed.dimension)) return;
         var v = streamed.cacheRadius * 2 + 1;
         var center = player.chunkPosition();
         var radius = streamed.cacheRadius;
         for (var dx = -radius; dx <= radius; dx++) {
             for (var dz = -radius; dz <= radius; dz++) {
-                var x = center.x() + dx;
-                var z = center.z() + dz;
+                var x = center.x + dx;
+                var z = center.z + dz;
                 if (!streamed.writtenSlots.contains(slotIndex(x, z, v))) continue;
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk != null) sendWholeChunk(player, level, chunk);
@@ -845,7 +845,7 @@ public final class ChunkSwapService {
                 AcademyCraft.LOGGER.error("Chunk leap preload failed for player {}", player.getUUID(), failure);
                 onFailure.run();
             }
-        }, player.level().getServer()).exceptionally(failure -> {
+        }, player.serverLevel().getServer()).exceptionally(failure -> {
             AcademyCraft.LOGGER.error("Chunk leap operation failed after preload for player {}",
                     player.getUUID(), failure);
             return null;
@@ -862,7 +862,7 @@ public final class ChunkSwapService {
     private static void sendPreload(ServerPlayer player, UUID opId, ChunkLeapRegion region,
                                     int loaded, int total, boolean ready) {
         MisakaNetworkServer.send(player, new ChunkLeapPackets.PreloadStatusPacket(
-                opId, region.dimension().identifier().toString(), ready, loaded, total));
+                opId, region.dimension().location().toString(), ready, loaded, total));
     }
 
     private static void releasePreloadLeases(ServerPlayer player) {
@@ -875,8 +875,8 @@ public final class ChunkSwapService {
     private static int countEntities(ServerLevel level, ChunkLeapSelection selection) {
         var count = 0;
         for (var chunk : selection.chunks()) {
-            var aabb = new AABB(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(),
-                    chunk.getMaxBlockX() + 1.0, level.getMaxY(), chunk.getMaxBlockZ() + 1.0);
+            var aabb = new AABB(chunk.getMinBlockX(), level.getMinBuildHeight(), chunk.getMinBlockZ(),
+                    chunk.getMaxBlockX() + 1.0, (level.getMaxBuildHeight() - 1), chunk.getMaxBlockZ() + 1.0);
             count += level.getEntitiesOfClass(Entity.class, aabb,
                     candidate -> !(candidate instanceof ServerPlayer)).size();
         }

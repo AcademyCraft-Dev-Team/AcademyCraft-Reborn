@@ -50,7 +50,7 @@ public final class AbilitySoundFeedback {
     public static boolean tryAcquire(ServerLevel level, LivingEntity actor, String channelKey, int cooldownTicks) {
         var server = level.getServer();
         return server.isSameThread() && (cooldownTicks <= 0
-                || COOLDOWNS.computeIfAbsent(server, _ -> new AbilitySoundCooldowns(MAX_CHANNELS_PER_SERVER))
+                || COOLDOWNS.computeIfAbsent(server, unused -> new AbilitySoundCooldowns(MAX_CHANNELS_PER_SERVER))
                 .tryAcquire(actor.getUUID(), channelKey, cooldownTicks, Integer.toUnsignedLong(server.getTickCount())));
     }
 }

@@ -17,7 +17,7 @@ public final class ProgramStructureExtraction {
         }
         var handle = StructureCaptureExtractions.owned(actor, reference).orElse(null);
         if (handle == null) return ProgramStructureOperationResult.rejected("extraction_session_foreign_actor");
-        var result = StructureCaptureExtractions.advance((ServerLevel) actor.level(), actor, reference);
+        var result = StructureCaptureExtractions.advance((ServerLevel) actor.serverLevel(), actor, reference);
         if (StructureCaptureExtractions.arrived(result)) {
             StructureCaptureExtractions.release(handle);
             return ProgramStructureOperationResult.completed("extraction_clear", reference);

@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.texture
 
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 
 interface TextureSource : AutoCloseable {
     fun getTextureView(): GpuTextureView?

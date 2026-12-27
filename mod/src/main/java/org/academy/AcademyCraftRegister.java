@@ -15,8 +15,8 @@ import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
-import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
-import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import org.academy.api.common.energy.StackEnergyStorage;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
@@ -32,7 +32,6 @@ import org.academy.internal.common.ability.development.AbilityRegistrationValida
 import org.academy.internal.common.ability.electromaster.skills.lv3.CurrentSymbiosis;
 import org.academy.internal.common.ability.program.AbilityProgramServiceBackend;
 import org.academy.internal.common.ability.program.registry.AbilityProgramNodeTypes;
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapTickets;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.compatibility.MagneticHookCuriosCompat;
 import org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat;
@@ -40,7 +39,6 @@ import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.network.syncher.EntityDataSerializers;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap;
 import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
 import org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap;
@@ -74,7 +72,7 @@ public final class AcademyCraftRegister {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> CREATIVE_MODE_TAB =
             CREATIVE_MODE_TABS.register("all", () -> CreativeModeTab.builder()
                     .icon(() -> new ItemStack(Items.ICON))
-                    .displayItems((_, output) -> {
+                    .displayItems((unused, output) -> {
                         for (var key : Items.ITEMS.getEntries()) {
                             var item = key.get();
                             if (!(item == Items.ICON.get())) {
@@ -88,7 +86,6 @@ public final class AcademyCraftRegister {
 
     public static void register(IEventBus modEventBus) {
         ImaginaryDistrictStructures.register(modEventBus);
-        NativeStructureTickets.TICKET_TYPES.register(modEventBus);
         SubLevelEnhancementBootstrap.register(modEventBus);
         SubLevelPipelineBootstrap.register(modEventBus);
         StructureUpgradeBootstrap.register(modEventBus);
@@ -117,7 +114,6 @@ public final class AcademyCraftRegister {
         PacketTypes.PACKET_TYPES.register(modEventBus);
         org.academy.internal.common.network.PacketTypes.PACKET_TYPES.register(modEventBus);
         Skills.SKILLS.register(modEventBus);
-        ChunkLeapTickets.TICKET_TYPES.register(modEventBus);
         AbilityProgramNodeTypes.REGISTER.register(modEventBus);
 
         DataTypes.SYNC_DATA_TYPES.register(modEventBus);
@@ -144,7 +140,7 @@ public final class AcademyCraftRegister {
         event.enqueueWork(() -> {
             AbilityProgramService.registerBackend(new AbilityProgramServiceBackend());
             SkillTuning.registerProvider(new SkillTuningCore());
-            Skill.registerCastCostModifier((player, skill, _, cost, discrete) ->
+            Skill.registerCastCostModifier((player, skill, unused, cost, discrete) ->
                     discrete ? CurrentSymbiosis.Server.adjustNextCastCost(player, skill, cost) : cost);
             AbilityRegistrationFinalizer.resolve();
             MisakaComputeDevicesBootstrap.registerBuiltins();
@@ -161,30 +157,30 @@ public final class AcademyCraftRegister {
     }
 
     private static void onEntityAttributeModification(EntityAttributeModificationEvent event) {
-        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.MUSCLE_STRENGTH);
-        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.ENDURANCE);
-        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.DEXTERITY);
-        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.PERCEPTION);
-        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.NEURAL_ACTIVITY);
-        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.MUSCLE_STRENGTH);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.ENDURANCE);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.DEXTERITY);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.PERCEPTION);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.NEURAL_ACTIVITY);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
         for (var type : event.getTypes()) {
             if (!event.has(type, PlayerAttributes.TRUE_RESISTANCE)) event.add(type, PlayerAttributes.TRUE_RESISTANCE);
         }
     }
 
     private static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(Capabilities.Item.BLOCK, BlockEntityTypes.MISAKA_DINING_TABLE.get(),
-                (table, side) -> VanillaContainerWrapper.of(table));
-        event.registerBlockEntity(Capabilities.Energy.BLOCK, BlockEntityTypes.WIRELESS_NODE.get(),
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, BlockEntityTypes.MISAKA_DINING_TABLE.get(),
+                (table, side) -> new InvWrapper(table));
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, BlockEntityTypes.WIRELESS_NODE.get(),
                 (node, side) -> node.feOutput());
-        event.registerItem(Capabilities.Energy.ITEM, (_, access) -> new ItemAccessEnergyHandler(
+        event.registerItem(Capabilities.EnergyStorage.ITEM, (access, unused) -> new StackEnergyStorage(
                         access, ItemDataComponents.ENERGY.get(), MisakaEquipmentItem.ENERGY_CAPACITY,
                         MisakaEquipmentItem.ENERGY_CAPACITY, MisakaEquipmentItem.ENERGY_CAPACITY),
                 Items.CALCULATION_ASSIST_ELECTRODE.get(), Items.ELECTROMAGNETIC_LOCKING_GOGGLES.get(),
                 Items.CLOCKWORK_BANDAGE.get());
         event.registerItem(
-                Capabilities.Energy.ITEM,
-                (_, access) -> new ItemAccessEnergyHandler(
+                Capabilities.EnergyStorage.ITEM,
+                (access, unused) -> new StackEnergyStorage(
                         access,
                         ItemDataComponents.ENERGY.get(),
                         AbilityControlTabletItem.ENERGY_CAPACITY,

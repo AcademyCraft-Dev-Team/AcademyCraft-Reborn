@@ -1,17 +1,18 @@
 package org.academy.internal.client.definitions;
 
-import com.geckolib.animation.state.BoneSnapshot;
-import com.geckolib.cache.animation.BakedAnimations;
-import com.geckolib.cache.model.BakedGeoModel;
-import com.geckolib.loading.loader.GeckoLibGsonLoader;
-import com.geckolib.loading.math.MathParser;
-import com.geckolib.renderer.base.GeoRenderState;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
+import software.bernie.geckolib.loading.object.BakedAnimations;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.loading.json.raw.Model;
+import software.bernie.geckolib.loading.json.typeadapter.KeyFramesAdapter;
+import software.bernie.geckolib.loading.object.BakedModelFactory;
+import software.bernie.geckolib.loading.object.GeometryTree;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.internal.client.animation.GeckoPlayerModelAdapter;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
@@ -35,28 +36,27 @@ class WingFlightAnimationsTest {
 
     @BeforeAll
     static void loadAuthoredGeckoResources() throws IOException {
-        var loader = new GeckoLibGsonLoader();
-        rig = loader.bakeGeckoLibModelFile(WingFlightAnimations.RESOURCE,
-                resource("models/entity/wing_flight.geo.json"));
-        clips = loader.bakeGeckoLibAnimationsFile(WingFlightAnimations.RESOURCE,
-                resource("animations/entity/wing_flight.animation.json"), MathParser.create());
+        var gson = KeyFramesAdapter.GEO_GSON;
+        var model = gson.fromJson(resource("geo/entity/wing_flight.geo.json"), Model.class);
+        rig = BakedModelFactory.DEFAULT_FACTORY.constructGeoModel(GeometryTree.fromModel(model));
+        clips = gson.fromJson(resource("animations/entity/wing_flight.animation.json").get("animations"), BakedAnimations.class);
     }
 
     @Test
     void loadsTheCompleteAuthoredRigAndEveryFlightPhase() {
-        assertEquals(9, rig.boneLookup().get().size());
-        assertEquals("body", rig.getBone("rightArm").orElseThrow().parent().name());
-        assertEquals("torso", rig.getBone("body").orElseThrow().parent().name());
-        assertEquals("legs", rig.getBone("ringhtLeg").orElseThrow().parent().name());
+        assertEquals(9, sample("flyingFast", 0.0).size());
+        assertEquals("body", rig.getBone("rightArm").orElseThrow().getParent().getName());
+        assertEquals("torso", rig.getBone("body").orElseThrow().getParent().getName());
+        assertEquals("legs", rig.getBone("ringhtLeg").orElseThrow().getParent().getName());
         assertEquals(5, clips.animations().size());
         for (var phase : WingFlightAnimationTimeline.Phase.values()) {
             var name = WingFlightAnimations.clipName(phase);
             if (phase == WingFlightAnimationTimeline.Phase.IDLE) assertNull(name);
             else assertNotNull(clips.getAnimation(name), phase.name());
         }
-        assertEquals(0.5, clips.getAnimation("startFlyingSlow").length(), EPSILON);
-        assertEquals(1.0, clips.getAnimation("startFlyingFast").length(), EPSILON);
-        assertEquals(0.5, clips.getAnimation("quitFlingFast").length(), EPSILON);
+        assertEquals(0.5, clips.getAnimation("startFlyingSlow").length() / 20, EPSILON);
+        assertEquals(1.0, clips.getAnimation("startFlyingFast").length() / 20, EPSILON);
+        assertEquals(0.5, clips.getAnimation("quitFlingFast").length() / 20, EPSILON);
     }
 
     @Test
@@ -90,21 +90,22 @@ class WingFlightAnimationsTest {
         var model = humanoid();
         model.rightArm.y = 2.5f;
         var fast = sample("flyingFast", 0.0);
-        GeckoPlayerModelAdapter.apply(model, fast);
+        GeckoPlayerModelAdapter.applyLocal(model, fast);
         var angle = Math.toRadians(72.5);
-        assertEquals(24.0 * (1.0 - Math.cos(angle)), model.root().y, EPSILON);
-        assertEquals(13.0 - 24.0 * Math.sin(angle), model.root().z, EPSILON);
         assertEquals(2.75f, model.rightArm.y, EPSILON);
         assertEquals(-4.75f, model.rightArm.x, EPSILON);
         assertEquals(Math.toRadians(25.0), model.rightLeg.xRot, EPSILON);
+        GeckoPlayerModelAdapter.applyRoot(model, fast);
+        assertEquals(24.0 * (1.0 - Math.cos(angle)), model.body.y, EPSILON);
+        assertEquals(13.0 - 24.0 * Math.sin(angle), model.body.z, EPSILON);
     }
 
     @Test
     void preservesIntermediateTorsoAndBodyHierarchy() {
         var model = humanoid();
         var pose = sample("startFlyingSlow", 0.0);
-        pose.get("torso").setTranslation(2.0f, 3.0f, 4.0f);
-        pose.get("body").setTranslation(1.0f, 0.0f, 0.0f);
+        pose.get("torso").updateOffset(2.0f, 3.0f, 4.0f);
+        pose.get("body").updateOffset(1.0f, 0.0f, 0.0f);
         GeckoPlayerModelAdapter.apply(model, pose);
         assertEquals(2.0f, model.head.x, EPSILON);
         assertEquals(-3.0f, model.head.y, EPSILON);
@@ -134,17 +135,17 @@ class WingFlightAnimationsTest {
         }
     }
 
-    private static HumanoidModel<HumanoidRenderState> humanoid() {
+    private static HumanoidModel<LivingEntity> humanoid() {
         return new HumanoidModel<>(LayerDefinition.create(
                 HumanoidModel.createMesh(CubeDeformation.NONE, 0.0f), 64, 64).bakeRoot());
     }
 
     private static Map<String, BoneSnapshot> sample(String name, double seconds) {
-        return WingFlightAnimations.sample(rig, clips.getAnimation(name), seconds, new GeoRenderState.Impl());
+        return WingFlightAnimations.sample(rig, clips.getAnimation(name), seconds);
     }
 
     private static JsonObject resource(String path) throws IOException {
-        try (var stream = WingFlightAnimationsTest.class.getResourceAsStream("/assets/academy/geckolib/" + path)) {
+        try (var stream = WingFlightAnimationsTest.class.getResourceAsStream("/assets/academy/" + path)) {
             assertNotNull(stream, path);
             return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         }

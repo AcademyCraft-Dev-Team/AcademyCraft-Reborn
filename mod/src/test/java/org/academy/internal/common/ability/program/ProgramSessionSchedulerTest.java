@@ -7,7 +7,7 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.junit.jupiter.api.Test;
@@ -21,11 +21,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramSessionSchedulerTest {
-    private static final Identifier CATEGORY = AcademyCraft.academy("precision");
-    private static final Identifier ENTRY = AcademyCraft.academy("test/scheduler_entry");
-    private static final Identifier YIELD = AcademyCraft.academy("test/scheduler_yield");
-    private static final Identifier LOOP = AcademyCraft.academy("test/scheduler_loop");
-    private static final Identifier STOP = AcademyCraft.academy("test/scheduler_stop");
+    private static final ResourceLocation CATEGORY = AcademyCraft.academy("precision");
+    private static final ResourceLocation ENTRY = AcademyCraft.academy("test/scheduler_entry");
+    private static final ResourceLocation YIELD = AcademyCraft.academy("test/scheduler_yield");
+    private static final ResourceLocation LOOP = AcademyCraft.academy("test/scheduler_loop");
+    private static final ResourceLocation STOP = AcademyCraft.academy("test/scheduler_stop");
 
     @Test
     void resumesYieldedProgramAndReportsCompletion() {
@@ -39,7 +39,7 @@ class ProgramSessionSchedulerTest {
                 8,
                 0,
                 10,
-                (_, termination) -> terminations.add(termination)
+                (unused, termination) -> terminations.add(termination)
         ));
 
         scheduler.tick(0);
@@ -75,7 +75,7 @@ class ProgramSessionSchedulerTest {
                 8,
                 101,
                 10,
-                (_, termination) -> terminations.add(termination)
+                (unused, termination) -> terminations.add(termination)
         ));
 
         scheduler.tick(101);
@@ -102,7 +102,7 @@ class ProgramSessionSchedulerTest {
                 2,
                 10,
                 2,
-                (_, termination) -> terminations.add(termination)
+                (unused, termination) -> terminations.add(termination)
         ));
         assertFalse(scheduler.start(
                 "session",
@@ -112,7 +112,7 @@ class ProgramSessionSchedulerTest {
                 2,
                 10,
                 2,
-                (_, _) -> {
+                (unused, unused2) -> {
                 }
         ));
 
@@ -133,17 +133,17 @@ class ProgramSessionSchedulerTest {
         var executions = new AtomicInteger();
         var program = compile(List.of(STOP));
         ProgramExecutorLookup executors = type -> type.equals(STOP)
-                ? (_, _, _) -> {
+                ? (unused, unused2, unused3) -> {
             executions.incrementAndGet();
             return ProgramNodeStep.stop();
         }
                 : null;
         assertTrue(scheduler.start(
                 "first", program, executors, null, 4, 0, 10,
-                (_, _) -> scheduler.cancel("second")
+                (unused, unused2) -> scheduler.cancel("second")
         ));
         assertTrue(scheduler.start(
-                "second", program, executors, null, 4, 0, 10, (_, _) -> {
+                "second", program, executors, null, 4, 0, 10, (unused, unused2) -> {
                 }
         ));
 
@@ -158,11 +158,11 @@ class ProgramSessionSchedulerTest {
         var scheduler = new ProgramSessionScheduler<String>();
         var program = compile(List.of(STOP));
         assertTrue(scheduler.start(
-                "first", program, executors()::get, null, 4, 0, 10, (_, _) -> {
+                "first", program, executors()::get, null, 4, 0, 10, (unused, unused2) -> {
                 }
         ));
         assertTrue(scheduler.start(
-                "second", program, executors()::get, null, 4, 0, 10, (_, _) -> {
+                "second", program, executors()::get, null, 4, 0, 10, (unused, unused2) -> {
                 }
         ));
 
@@ -174,7 +174,7 @@ class ProgramSessionSchedulerTest {
         assertEquals(0, scheduler.size());
     }
 
-    private static CompiledProgram compile(List<Identifier> flowNodes) {
+    private static CompiledProgram compile(List<ResourceLocation> flowNodes) {
         var nodes = new ArrayList<ProgramGraph.Node>();
         var edges = new ArrayList<ProgramGraph.Edge>();
         nodes.add(node(0, ENTRY));
@@ -186,7 +186,7 @@ class ProgramSessionSchedulerTest {
         if (flowNodes.size() == 1 && flowNodes.getFirst().equals(LOOP)) {
             edges.add(edge(1, "flow", 1, "flow"));
         }
-        var types = Map.<Identifier, ProgramNodeType<?>>of(
+        var types = Map.<ResourceLocation, ProgramNodeType<?>>of(
                 ENTRY, type(ProgramNodeRole.ENTRY, false),
                 YIELD, type(ProgramNodeRole.SUSPEND, true),
                 LOOP, type(ProgramNodeRole.ACTION, true),
@@ -201,11 +201,11 @@ class ProgramSessionSchedulerTest {
         return result.program();
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> executors() {
+    private static Map<ResourceLocation, ProgramNodeExecutor<?>> executors() {
         return Map.of(
-                YIELD, (_, _, _) -> ProgramNodeStep.yield("flow", 3),
-                LOOP, (_, _, _) -> ProgramNodeStep.next("flow"),
-                STOP, (_, _, _) -> ProgramNodeStep.stop()
+                YIELD, (unused, unused2, unused3) -> ProgramNodeStep.yield("flow", 3),
+                LOOP, (unused, unused2, unused3) -> ProgramNodeStep.next("flow"),
+                STOP, (unused, unused2, unused3) -> ProgramNodeStep.stop()
         );
     }
 
@@ -257,7 +257,7 @@ class ProgramSessionSchedulerTest {
         };
     }
 
-    private static ProgramGraph.Node node(int id, Identifier type) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 

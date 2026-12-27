@@ -2,7 +2,7 @@ package org.academy.internal.client.render.vfx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,9 +28,9 @@ import java.util.Map;
 public final class AcceleratorVfxClient {
     private static final int MAX_ACTIVE = 48;
     private static final int MAX_SPAWNS_PER_TICK = 8;
-    private static final Identifier GRAPH_KINETIC_LIFT = AcademyCraft.academy("vfxgraph/kinetic_throw_lift");
-    private static final Identifier GRAPH_ABYSS_LOCK = AcademyCraft.academy("vfxgraph/crossing_abyss_lock");
-    private static final Identifier GRAPH_ABYSS_SEVER = AcademyCraft.academy("vfxgraph/crossing_abyss_sever");
+    private static final ResourceLocation GRAPH_KINETIC_LIFT = AcademyCraft.academy("vfxgraph/kinetic_throw_lift");
+    private static final ResourceLocation GRAPH_ABYSS_LOCK = AcademyCraft.academy("vfxgraph/crossing_abyss_lock");
+    private static final ResourceLocation GRAPH_ABYSS_SEVER = AcademyCraft.academy("vfxgraph/crossing_abyss_sever");
 
     private static final Deque<ActiveEffect> ACTIVE = new ArrayDeque<>();
     private static final Map<Integer, ActiveEffect> ABYSS_LOCKS = new HashMap<>();
@@ -54,7 +54,7 @@ public final class AcceleratorVfxClient {
         }
         var level = mc.level;
         if (level != trackedLevel) reset(level);
-        if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
+        if (level == null || !level.dimension().location().equals(packet.dimension)) return;
 
         var graphId = switch (packet.kind) {
             case KINETIC_THROW_LIFT -> GRAPH_KINETIC_LIFT;

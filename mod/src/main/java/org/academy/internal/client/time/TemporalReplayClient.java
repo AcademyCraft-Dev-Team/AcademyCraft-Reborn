@@ -1,8 +1,8 @@
 package org.academy.internal.client.time;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
+import org.academy.api.client.render.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -70,13 +70,13 @@ public final class TemporalReplayClient {
 
         for (var track : TRACKS.subjects.values()) {
             if (track.playing()) continue;
-            var entity = current.getEntity(track.state.subject());
+            var entity = current.entityStorage.getEntityGetter().get(track.state.subject());
             if (entity != null && track(entity) == track) record.accept(entity, track);
         }
     }
 
     static void receive(ClientLevel current, TemporalReplayState state) {
-        if (!current.dimension().identifier().equals(state.dimension())) return;
+        if (!current.dimension().location().equals(state.dimension())) return;
         if (level != current) clear();
         level = current;
         TRACKS.receive(state);

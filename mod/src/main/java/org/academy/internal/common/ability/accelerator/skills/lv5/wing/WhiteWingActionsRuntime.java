@@ -184,7 +184,7 @@ public final class WhiteWingActionsRuntime {
     private static boolean isGuardTarget(ServerPlayer player, LivingEntity target, Map<LivingEntity, PrecisionTarget> bindings) {
         var binding = bindings.get(target);
         if (binding != null) return binding.caster() == player && binding.entity() == target && binding.valid();
-        return target.level() == player.level() && target.isAlive() && !target.isRemoved() && !target.isSpectator();
+        return target.level() == player.serverLevel() && target.isAlive() && !target.isRemoved() && !target.isSpectator();
     }
 
     public static @Nullable AbilityExecutionHandle tryGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {

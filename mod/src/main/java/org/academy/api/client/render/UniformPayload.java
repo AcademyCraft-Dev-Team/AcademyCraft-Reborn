@@ -1,8 +1,8 @@
 package org.academy.api.client.render;
 
-import net.minecraft.client.renderer.DynamicGpuDataStorage;
+import org.academy.api.client.render.gpu.DynamicGpuData;
 
-public record UniformPayload<T extends DynamicGpuDataStorage.DynamicGpuData>(
+public record UniformPayload<T extends DynamicGpuData>(
         String name, Class<T> type, T data, int size
 ) {
 }

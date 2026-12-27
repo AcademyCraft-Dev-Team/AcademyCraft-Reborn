@@ -44,7 +44,7 @@ public final class ProficiencyPolicy {
     }
 
     public static Snapshot server(ServerPlayer player) {
-        return sanitize(player.level().getServer().getAcademyCraftServer()
+        return sanitize(player.serverLevel().getServer().getAcademyCraftServer()
                 .getAbilityConfig().proficiency);
     }
 

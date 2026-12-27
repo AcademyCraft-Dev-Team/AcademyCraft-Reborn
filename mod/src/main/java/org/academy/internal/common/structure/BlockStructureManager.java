@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure;
 
+import org.academy.api.common.util.BlockUpdateFlags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -23,8 +24,8 @@ import static net.minecraft.world.level.block.Block.*;
 public final class BlockStructureManager {
     private static final int BULK_UPDATE_FLAGS = UPDATE_CLIENTS
             | UPDATE_KNOWN_SHAPE
-            | UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
-            | UPDATE_SKIP_ON_PLACE
+            | BlockUpdateFlags.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
+            | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE
             | UPDATE_SUPPRESS_DROPS;
 
     private BlockStructureManager() {

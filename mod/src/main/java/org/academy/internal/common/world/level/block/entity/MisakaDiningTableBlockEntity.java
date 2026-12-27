@@ -1,9 +1,10 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import com.geckolib.animatable.GeoBlockEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.util.GeckoLibUtil;
+import org.academy.api.common.data.TagReader;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -20,8 +21,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.academy.internal.common.world.entity.misaka.MisakaFoodTraits;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
@@ -44,9 +43,9 @@ public final class MisakaDiningTableBlockEntity extends BaseContainerBlockEntity
     public static void tick(Level level, BlockPos pos, BlockState state, MisakaDiningTableBlockEntity table) {
         if (!(level instanceof ServerLevel server) || (level.getGameTime() + pos.hashCode()) % 20 != 0
                 || table.isEmpty()) return;
-        var center = ChunkPos.containing(pos);
-        var bounds = new AABB(center.getMinBlockX() - 16, server.getMinY(), center.getMinBlockZ() - 16,
-                center.getMaxBlockX() + 17, server.getMaxY() + 1, center.getMaxBlockZ() + 17);
+        var center = new ChunkPos(pos);
+        var bounds = new AABB(center.getMinBlockX() - 16, server.getMinBuildHeight(), center.getMinBlockZ() - 16,
+                center.getMaxBlockX() + 17, (server.getMaxBuildHeight() - 1) + 1, center.getMaxBlockZ() + 17);
 
         var sisters = server.getEntitiesOfClass(MisakaSisterEntity.class, bounds,
                 sister -> center.getChessboardDistance(sister.chunkPosition()) <= 1
@@ -104,9 +103,9 @@ public final class MisakaDiningTableBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override
-    public void setItem(int slot, ItemStack stack, boolean insideTransaction) {
+    public void setItem(int slot, ItemStack stack) {
         if (stack.isEmpty() || canPlaceItem(slot, stack)) {
-            super.setItem(slot, stack, insideTransaction);
+            super.setItem(slot, stack);
         }
     }
 
@@ -130,16 +129,17 @@ public final class MisakaDiningTableBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, items, registries);
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         items.clear();
-        ContainerHelper.loadAllItems(input, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         foodVisible = input.getBooleanOr(FOOD_VISIBLE, !isEmpty());
     }
 

@@ -1,12 +1,15 @@
 package org.academy.internal.common.world.entity.misaka;
 
-import com.geckolib.animatable.GeoEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.animation.AnimationController;
-import com.geckolib.animation.RawAnimation;
-import com.geckolib.animation.object.PlayState;
-import com.geckolib.util.GeckoLibUtil;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -33,8 +36,6 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.entity.EntityExecutionService;
@@ -142,7 +143,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>("Movement", test -> {
+        controllers.add(new AnimationController<>(this, "Movement", test -> {
 
             if (isPassenger() && getVehicle() instanceof Player) {
                 return PlayState.STOP;
@@ -371,11 +372,11 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public boolean startSleeping(BlockPos bedPosition) {
+    public void startSleeping(BlockPos bedPosition) {
         getNavigation().stop();
         setTarget(null);
         setJumping(false);
-        return super.startSleeping(bedPosition);
+        super.startSleeping(bedPosition);
     }
 
     @Override
@@ -434,7 +435,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public final void kill(ServerLevel level) {
+    public final void kill() {
         MisakaVitalState.maintain(this);
     }
 
@@ -488,7 +489,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
 
         if ((source instanceof SkillDamageSource
                 || org.academy.internal.common.world.damagesource.DamageTypes.isAcademyDamage(source))
@@ -502,7 +503,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         if (isIncapacitated() && !(source.getEntity() instanceof Player)) {
             return false;
         }
-        return super.hurtServer(level, source, amount);
+        return super.hurt(source, amount);
     }
 
     @Override
@@ -583,7 +584,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         if (record == null) {
             return InteractionResult.PASS;
         }
-        String name = serverPlayer.getGameProfile().name();
+        String name = serverPlayer.getGameProfile().getName();
         ItemStack stack = player.getItemInHand(hand);
 
         if (stack.getItem() instanceof FavorAdjustmentToolItem tool) {
@@ -739,11 +740,11 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     private static InteractionResult handledWithoutItem() {
-        return InteractionResult.SUCCESS_SERVER.withoutItem();
+        return InteractionResult.CONSUME;
     }
 
     private static InteractionResult handledWithoutItemClient() {
-        return InteractionResult.SUCCESS.withoutItem();
+        return InteractionResult.SUCCESS;
     }
 
     private static boolean shouldClientRelayHandInteract(ItemStack stack) {
@@ -787,8 +788,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
-        super.readAdditionalSaveData(input);
+    public void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
+        super.readAdditionalSaveData(tag);
         input.getString("academy_misaka_uuid").ifPresent(value -> {
             try {
                 misakaUuid = UUID.fromString(value);
@@ -801,9 +803,10 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
         MisakaVitalState.maintain(this);
-        super.addAdditionalSaveData(output);
+        super.addAdditionalSaveData(tag);
         if (misakaUuid != null) {
             output.putString("academy_misaka_uuid", misakaUuid.toString());
         }

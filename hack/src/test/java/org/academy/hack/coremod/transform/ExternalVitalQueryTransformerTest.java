@@ -15,7 +15,7 @@ import static org.objectweb.asm.Opcodes.*;
 class ExternalVitalQueryTransformerTest {
     private static final String SOURCE = "Lnet/minecraft/world/damagesource/DamageSource;";
     private static final String PLAYER = "Lnet/minecraft/server/level/ServerPlayer;";
-    private static final String ARGS = "(Lnet/minecraft/server/level/ServerLevel;" + SOURCE;
+    private static final String ARGS = "(" + SOURCE;
     private static final String CALLBACK = "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable";
     private static final String DESC = ARGS + "L" + CALLBACK + ";)V";
 
@@ -54,15 +54,15 @@ class ExternalVitalQueryTransformerTest {
         var handler = new MethodNode(ACC_PRIVATE, "merged", DESC, null, null);
         handler.visitVarInsn(ALOAD, 0);
         handler.visitInsn(ACONST_NULL);
-        handler.visitVarInsn(ALOAD, 2);
+        handler.visitVarInsn(ALOAD, 1);
         handler.visitMethodInsn(INVOKESTATIC, Type.getInternalName(ExternalVitalFlowIndexTest.Commands.class), operation,
                 "(" + PLAYER + PLAYER + SOURCE + ")V", false);
-        handler.visitVarInsn(ALOAD, 3);
+        handler.visitVarInsn(ALOAD, 2);
         handler.visitInsn(result);
         handler.visitMethodInsn(INVOKESTATIC, "java/lang/Boolean", "valueOf", "(Z)Ljava/lang/Boolean;", false);
         handler.visitMethodInsn(INVOKEVIRTUAL, CALLBACK, "setReturnValue", "(Ljava/lang/Object;)V", false);
         handler.visitInsn(RETURN);
-        handler.visitMaxs(3, 4);
+        handler.visitMaxs(3, 3);
         owner.methods.add(handler);
         return owner;
     }

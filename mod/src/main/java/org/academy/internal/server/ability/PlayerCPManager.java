@@ -2,7 +2,7 @@ package org.academy.internal.server.ability;
 
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
@@ -204,7 +204,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         if (isAutomaticSkillDebugPlayer(player.getScoreboardName())) {
             skillDebugPlayers.add(player.getUUID());
         }
-        MisakaComputeIndex.get(player.level().getServer()).putPlayerName(player.getGameProfile().name(), player.getUUID());
+        MisakaComputeIndex.get(player.serverLevel().getServer()).putPlayerName(player.getGameProfile().getName(), player.getUUID());
         refreshCommonSkillBonuses(player.getUUID());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
         ServerMisakaComputeAccess.INSTANCE.tickPlayer(player);
@@ -216,7 +216,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         for (var source : List.copyOf(equipmentMaxCpBonuses.getOrDefault(player.getUUID(), Map.of()).keySet())) {
             setEquipmentMaxCpBonus(player.getUUID(), source, 0);
         }
-        MisakaComputeIndex.get(player.level().getServer()).removePlayerName(player.getGameProfile().name());
+        MisakaComputeIndex.get(player.serverLevel().getServer()).removePlayerName(player.getGameProfile().getName());
         ServerMisakaComputeAccess.INSTANCE.clearPlayer(player.getUUID());
         MisakaComputeUsageTracker.clearPlayer(player.getUUID());
         MisakaOrbitalCharge.clear(player.getUUID());
@@ -240,8 +240,8 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         if (builtin) {
             dirty |= restoreAcademyMaxCp(playerData, debugMaxCpOverrides.get(player.getUUID()), equipmentMaxCpBonus(player.getUUID()));
             dirty |= releaseInvalidOccupations(cpData, occupations, skillId -> {
-                var id = Identifier.tryParse(skillId);
-                return id != null && (PortableAbilityResources.isItemOccupation(id) || Registries.SKILLS.get(id)
+                var id = ResourceLocation.tryParse(skillId);
+                return id != null && (PortableAbilityResources.isItemOccupation(id) || Registries.SKILLS.getHolder(id)
                         .map(reference -> LearningHelper.isSkillAvailableForCategory(category, reference.value()))
                         .orElse(false));
             }, getMaxCP(player.getUUID()));
@@ -420,8 +420,8 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         while (iterator.hasNext()) {
             var occupation = iterator.next();
             if (!occupation.isPermanent()) continue;
-            var id = Identifier.tryParse(occupation.getSkillId());
-            var enabled = id != null && Registries.SKILLS.get(id)
+            var id = ResourceLocation.tryParse(occupation.getSkillId());
+            var enabled = id != null && Registries.SKILLS.getHolder(id)
                     .map(reference -> reference.value().isEnabled(player))
                     .orElse(false);
             if (enabled) continue;
@@ -898,7 +898,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
                 return true;
             }
             @Override public @Nullable Debit debit(double amount) {
-                if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
+                if (!player.serverLevel().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
                 if (!Double.isFinite(amount) || amount < 0 || amount > current() || amount > Float.MAX_VALUE) return null;
                 var data = playerDataManager.getData(uuid);
                 if (data == null || data.getCpData().getStatus() == AbilityData.Status.OVERLOAD) return null;
@@ -994,7 +994,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
 
     @SubscribeEvent
     public void onPlayerEat(LivingEntityUseItemEvent.Finish event) {
-        if (event.getEntity() instanceof ServerPlayer player && !player.level().isClientSide()) {
+        if (event.getEntity() instanceof ServerPlayer player && !player.serverLevel().isClientSide()) {
             var itemStack = event.getItem();
             if (itemStack.has(DataComponents.FOOD)) {
                 var food = itemStack.get(DataComponents.FOOD);
@@ -1014,7 +1014,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
     @SubscribeEvent
     public void onAdvancementEarn(AdvancementEvent.AdvancementEarnEvent event) {
         var display = event.getAdvancement().value().display().orElse(null);
-        if (display != null && display.type() == AdvancementType.CHALLENGE) {
+        if (display != null && display.getType() == AdvancementType.CHALLENGE) {
             var uuid = event.getEntity().getUUID();
             var playerData = playerDataManager.getData(uuid);
             if (playerData != null && playerData.addChallengeCpBonus(5.0f)) {
@@ -1084,7 +1084,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         var categoryId = playerData.getAbilityCategory();
         if (categoryId == null) return 1f;
 
-        var categoryRef = Registries.ABILITY_CATEGORIES.get(Identifier.parse(categoryId));
+        var categoryRef = Registries.ABILITY_CATEGORIES.getHolder(ResourceLocation.parse(categoryId));
         if (categoryRef.isEmpty()) return 1f;
 
         return LearningHelper.getAbilityExpRequirement(categoryRef.get().value(), getLevel(uuid));
@@ -1105,7 +1105,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
             var mul = 1.0f;
             var categoryId = playerData.getAbilityCategory();
             if (categoryId != null) {
-                var categoryRef = Registries.ABILITY_CATEGORIES.get(Identifier.parse(categoryId));
+                var categoryRef = Registries.ABILITY_CATEGORIES.getHolder(ResourceLocation.parse(categoryId));
                 if (categoryRef.isPresent()) {
                     mul = categoryRef.get().value().getProgIncrRate();
                 }
@@ -1337,9 +1337,9 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
 
         var skillBonus = 0.0f;
         for (var entry : playerData.getSkillDataMap().entrySet()) {
-            var id = Identifier.tryParse(entry.getKey());
+            var id = ResourceLocation.tryParse(entry.getKey());
             if (id == null) continue;
-            var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.getHolder(id).map(reference -> reference.value()).orElse(null);
             if (skill == null || !LearningHelper.isSkillAvailableForCategory(category, skill)) continue;
             skillBonus += CommonSkillBonuses.reachedProficiencyThresholds(
                     entry.getValue().getProficiency()
@@ -1430,18 +1430,18 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
     ) {
     }
 
-    private final Map<UUID, Map<Identifier, Float>> equipmentMaxCpBonuses = new HashMap<>();
+    private final Map<UUID, Map<ResourceLocation, Float>> equipmentMaxCpBonuses = new HashMap<>();
     private float equipmentMaxCpBonus(UUID uuid) {
         float total = 0;
         for (float bonus : equipmentMaxCpBonuses.getOrDefault(uuid, Map.of()).values()) total += bonus;
         return total;
     }
 
-    public void setEquipmentMaxCpBonus(UUID uuid, Identifier source, float bonus) {
+    public void setEquipmentMaxCpBonus(UUID uuid, ResourceLocation source, float bonus) {
         setEquipmentMaxCpBonuses(uuid, Map.of(source, bonus));
     }
 
-    public void setEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> requested) {
+    public void setEquipmentMaxCpBonuses(UUID uuid, Map<ResourceLocation, Float> requested) {
         if (playerDataManager.hasMissingCategory(uuid)) return;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return;

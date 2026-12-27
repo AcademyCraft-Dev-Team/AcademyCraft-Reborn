@@ -16,10 +16,10 @@ import static org.objectweb.asm.Opcodes.*;
 final class ExternalVitalQueryTransformer {
     private static final Logger LOGGER = LoggerFactory.getLogger(ExternalVitalQueryTransformer.class);
     private static final String CALLBACK = "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable";
-    private static final String QUERY_ARGS = "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;";
+    private static final String QUERY_ARGS = "(Lnet/minecraft/world/damagesource/DamageSource;";
     private static final String HANDLER = QUERY_ARGS + "L" + CALLBACK + ";)V";
     private static final String SCOPE = "org/academy/internal/common/ability/accelerator/reflection/VectorAttackScope";
-    private static final Set<String> TARGETS = Set.of("net/minecraft/world/entity/player/Player",
+    static final Set<String> TARGETS = Set.of("net/minecraft/world/entity/player/Player",
             "net/minecraft/server/level/ServerPlayer", "net/minecraft/world/entity/LivingEntity");
 
     private ExternalVitalQueryTransformer() {}
@@ -65,7 +65,7 @@ final class ExternalVitalQueryTransformer {
                 || method.instructions.size() > 2048 || method.maxLocals > 512) return false;
         for (var instruction : method.instructions) {
             if (instruction instanceof MethodInsnNode call && call.owner.equals(SCOPE)) return false;
-            if (instruction instanceof VarInsnNode store && store.var == 3 && store.getOpcode() == ASTORE) return false;
+            if (instruction instanceof VarInsnNode store && store.var == 2 && store.getOpcode() == ASTORE) return false;
             if (instruction.getOpcode() == MONITORENTER || instruction.getOpcode() == MONITOREXIT) return false;
         }
         return true;
@@ -98,7 +98,7 @@ final class ExternalVitalQueryTransformer {
     }
 
     private static boolean rejectsAfter(MethodInsnNode hit) {
-        if (!(next(hit) instanceof VarInsnNode info) || info.getOpcode() != ALOAD || info.var != 3) return false;
+        if (!(next(hit) instanceof VarInsnNode info) || info.getOpcode() != ALOAD || info.var != 2) return false;
         var constant = next(info);
         if (constant == null) return false;
         AbstractInsnNode boxed = constant;

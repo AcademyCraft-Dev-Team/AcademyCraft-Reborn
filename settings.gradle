@@ -18,6 +18,7 @@ plugins {
 rootProject.name = "AcademyCraft-Reborn"
 
 include(":native")
+include(":misaka-network")
 include(":mod")
 include(":editor")
 include(":hack")

@@ -1,16 +1,15 @@
 package org.academy.addon.common.world.level.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -28,7 +27,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
@@ -51,6 +49,21 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 
 public final class DarkmatterConfigurableBlock extends FallingBlock implements EntityBlock {
+    private static final MapCodec<DarkmatterConfigurableBlock> CODEC = simpleCodec(DarkmatterConfigurableBlock::new);
+
+    @Override
+    protected MapCodec<DarkmatterConfigurableBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (!state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) {
+            block.removeEndpoint();
+        }
+        super.onRemove(state, level, pos, next, moving);
+    }
+
     public static final BooleanProperty GRAVITY = BooleanProperty.create("gravity");
     public static final BooleanProperty CUSTOM_APPEARANCE = BooleanProperty.create("custom_appearance");
     public static final BooleanProperty WEATHER_COVER = BooleanProperty.create("weather_cover");
@@ -98,18 +111,16 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, LevelReader level,
-                                     ScheduledTickAccess scheduledTicks, BlockPos pos,
-                                     Direction direction, BlockPos neighborPos,
-                                     BlockState neighborState, RandomSource random) {
-        if (state.getValue(GRAVITY)) scheduledTicks.scheduleTick(pos, this, getDelayAfterPlace());
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (state.getValue(GRAVITY)) level.scheduleTick(pos, this, getDelayAfterPlace());
         return state;
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!state.getValue(GRAVITY) || !isFree(level.getBlockState(pos.below()))
-                || pos.getY() < level.getMinY()) return;
+                || pos.getY() < level.getMinBuildHeight()) return;
         var blockEntity = level.getBlockEntity(pos);
         var data = blockEntity == null ? null
                 : blockEntity.saveWithoutMetadata(level.registryAccess());
@@ -147,7 +158,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
 
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor,
-                                   @Nullable Orientation orientation, boolean isMoving) {
+                                   BlockPos neighborPos, boolean isMoving) {
         if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) {
             var powered = level.hasNeighborSignal(pos);
             if (block.powerChanged(powered) && powered) DarkmatterBlocks.fire(server, pos, block, Trigger.REDSTONE, null, null);
@@ -155,7 +166,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                          Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand == InteractionHand.MAIN_HAND) fire(level, pos, Trigger.INTERACT, player, null);
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
@@ -179,9 +190,9 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     public void onLand(Level level, BlockPos pos, BlockState state, BlockState replaced, FallingBlockEntity falling) {
         if (level instanceof ServerLevel server && falling.blockData != null) {
             var data = falling.blockData;
-            var owner = data.read("owner", UUIDUtil.CODEC).orElse(null);
-            var endpoint = data.read("endpoint", UUIDUtil.CODEC).orElse(null);
-            var behavior = data.read("profile", DarkmatterBlockProfile.CODEC).orElse(DarkmatterBlockProfile.DEFAULT).behavior();
+            var owner = data.hasUUID("owner") ? data.getUUID("owner") : null;
+            var endpoint = data.hasUUID("endpoint") ? data.getUUID("endpoint") : null;
+            var behavior = DarkmatterBlockEntity.readProfile(data).orElse(DarkmatterBlockProfile.DEFAULT).behavior();
             var hit = level.getEntitiesOfClass(LivingEntity.class,
                             falling.getBoundingBox().inflate(.1), Entity::isAlive).stream()
                     .min(Comparator.comparingInt(Entity::getId)).orElse(null);
@@ -193,9 +204,9 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     public void onBrokenAfterFall(Level level, BlockPos pos, FallingBlockEntity falling) {
         if (level instanceof ServerLevel server && falling.blockData != null) {
             var data = falling.blockData;
-            data.read("owner", UUIDUtil.CODEC).ifPresent(owner -> data.read("endpoint", UUIDUtil.CODEC)
-                    .ifPresent(endpoint -> DarkmatterEntanglementData
-                            .get(server.getServer()).remove(owner, endpoint)));
+            if (data.hasUUID("owner") && data.hasUUID("endpoint")) {
+                DarkmatterEntanglementData.get(server.getServer()).remove(data.getUUID("owner"), data.getUUID("endpoint"));
+            }
         }
     }
 
@@ -219,7 +230,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
                 .orElseGet(() -> super.getShape(state, level, pos, context));
     }
 
-    public static Optional<BlockState> resolveTemplate(Identifier id) {
+    public static Optional<BlockState> resolveTemplate(ResourceLocation id) {
         return BuiltInRegistries.BLOCK.getOptional(id)
                 .filter(block -> !(block instanceof DarkmatterConfigurableBlock))
                 .map(Block::defaultBlockState)
@@ -238,7 +249,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         if (hardness == 0.0f) return 1.0f;
         var divisor = EventHooks.doPlayerHarvestCheck(
                 player, state, level, pos) ? 30.0f : 100.0f;
-        return player.getDestroySpeed(state, pos) / hardness / divisor;
+        return player.getDigSpeed(state, pos) / hardness / divisor;
     }
 
     @Override
@@ -248,10 +259,10 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
+    protected void onExplosionHit(BlockState state, Level level, BlockPos pos,
                                   Explosion explosion,
                                   BiConsumer<ItemStack, BlockPos> onHit) {
-        if (state.isAir() || explosion.getBlockInteraction()
+        if (!(level instanceof ServerLevel server) || state.isAir() || explosion.getBlockInteraction()
                 == Explosion.BlockInteraction.TRIGGER_BLOCK) return;
         var blockProfile = profile(level, pos);
         if (state.canDropFromExplosion(level, pos, explosion)) {
@@ -260,7 +271,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         var snapshot = level.getBlockEntity(pos);
         state.onBlockExploded(level, pos, explosion);
         if (snapshot instanceof DarkmatterBlockEntity block) {
-            DarkmatterBlocks.fire(level, pos, block, Trigger.BREAK, explosion.getIndirectSourceEntity(), null);
+            DarkmatterBlocks.fire(server, pos, block, Trigger.BREAK, explosion.getIndirectSourceEntity(), null);
         }
     }
 
@@ -270,7 +281,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    public void playerDestroy(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state,
+    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                               @Nullable BlockEntity blockEntity, ItemStack tool) {
         player.awardStat(Stats.BLOCK_MINED.get(this));
         player.causeFoodExhaustion(0.005f);
@@ -285,8 +296,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
 
     @Override
     @Deprecated
-    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
-                                          boolean includeData) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         return configuredStack(profile(level, pos));
     }
 

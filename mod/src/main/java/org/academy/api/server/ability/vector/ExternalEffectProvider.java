@@ -1,6 +1,6 @@
 package org.academy.api.server.ability.vector;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.ability.vector.EffectDescriptor;
 import org.academy.api.server.ability.AbilityActorContext;
@@ -9,7 +9,7 @@ import org.academy.api.server.ability.AbilityExecutionHandle;
 import java.util.Optional;
 
 public interface ExternalEffectProvider {
-    Identifier id();
+    ResourceLocation id();
     default int priority() { return 0; }
     Optional<EffectDescriptor> describe(Projectile projectile);
 

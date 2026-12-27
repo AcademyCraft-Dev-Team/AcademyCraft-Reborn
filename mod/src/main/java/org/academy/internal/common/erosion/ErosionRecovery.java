@@ -68,7 +68,7 @@ public final class ErosionRecovery {
         }
         if (migrated != null) {
             chunk.setData(AttachmentTypes.ERODED_CELLS, new ErodedBlocks.ChunkData(Map.copyOf(migrated), data.lastChange()));
-            chunk.markUnsaved();
+            chunk.setUnsaved(true);
         }
     }
 
@@ -88,7 +88,7 @@ public final class ErosionRecovery {
             var pos = BlockPos.of(repair.pos);
             var cell = ErodedBlocks.at(level, pos);
             if (cell == null || cell.repairAt() > now) continue;
-            var restored = BeamErosion.original(cell.state()).shape().move(pos);
+            var restored = BeamErosion.original(cell.state()).shape().move(pos.getX(), pos.getY(), pos.getZ());
             boolean occupied = level.getEntitiesOfClass(Player.class,
                     restored.bounds(), player -> !player.isSpectator() && player.isAlive()).stream().anyMatch(player ->
                     Shapes.joinIsNotEmpty(restored,

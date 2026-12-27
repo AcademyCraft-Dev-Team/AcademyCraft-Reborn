@@ -16,7 +16,7 @@ public final class TemporalSpatialPresentation {
     private TemporalSpatialPresentation() {}
 
     static void receive(ClientLevel current, TemporalVisualFields packet) {
-        if (!current.dimension().identifier().equals(packet.dimension())) return;
+        if (!current.dimension().location().equals(packet.dimension())) return;
         level = current;
         fields = packet.fields().toArray(TemporalVisualFields.Field[]::new);
     }
@@ -46,7 +46,7 @@ public final class TemporalSpatialPresentation {
         if (emitter != null && TemporalReplayClient.active()) {
             var track = TemporalReplayClient.track(x, y, z);
             if (track != null && track.playing()) {
-                var source = current.getEntity(emitter);
+                var source = current.entityStorage.getEntityGetter().get(emitter);
                 if (source != null && TemporalReplayClient.immune(source)) {
                     return scale(fields, TemporalVisualFields.PARTICLE, x, y, z, track::matches);
                 }

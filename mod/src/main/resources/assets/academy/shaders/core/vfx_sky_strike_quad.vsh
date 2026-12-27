@@ -22,7 +22,7 @@ layout(location = 0) out vec2 texCoord0;
 layout(location = 1) out vec4 vertexColor;
 
 void main() {
-    int c = gl_VertexIndex;
+    int c = gl_VertexID;
     vec3 p = c == 0 ? Corner0Pos : (c == 1 ? Corner1Pos : (c == 2 ? Corner2Pos : Corner3Pos));
     vec2 uv = c == 0 ? Corner0Uv : (c == 1 ? Corner1Uv : (c == 2 ? Corner2Uv : Corner3Uv));
     vec4 col = c == 0 ? Corner0Color : (c == 1 ? Corner1Color : (c == 2 ? Corner2Color : Corner3Color));

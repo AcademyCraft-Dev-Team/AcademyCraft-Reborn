@@ -1,7 +1,7 @@
 package org.academy.api.server.ability;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -99,12 +99,12 @@ public final class PortableAbilityResources {
         return AcademyCraft.academy(OCCUPATION_PREFIX + id.getNamespace() + "/" + id.getPath()).toString();
     }
 
-    public static boolean isItemOccupation(Identifier id) {
+    public static boolean isItemOccupation(ResourceLocation id) {
         if (!id.getNamespace().equals(AcademyCraft.MOD_ID) || !id.getPath().startsWith(OCCUPATION_PREFIX)) return false;
         String[] parts = id.getPath().substring(OCCUPATION_PREFIX.length()).split("/", 2);
         if (parts.length != 2) return false;
-        var itemId = Identifier.tryParse(parts[0] + ":" + parts[1]);
-        return itemId != null && BuiltInRegistries.ITEM.getValue(itemId) instanceof AbilityResourceItem;
+        var itemId = ResourceLocation.tryParse(parts[0] + ":" + parts[1]);
+        return itemId != null && BuiltInRegistries.ITEM.get(itemId) instanceof AbilityResourceItem;
     }
 
     public interface Provider {

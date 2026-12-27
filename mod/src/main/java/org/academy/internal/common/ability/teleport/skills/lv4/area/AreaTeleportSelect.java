@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -79,22 +80,22 @@ public final class AreaTeleportSelect extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_SETUP, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_SETUP,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.setup());
         InputSystem.addKeyBinding(Client.KEY_NAME_TRANSFORM, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TRANSFORM,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y,
-                        InputConstants.PRESS, InputConstants.MOD_SHIFT | InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.transform());
         InputSystem.addKeyBinding(Client.KEY_NAME_SWAP, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_SWAP,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y,
-                        InputConstants.PRESS, InputConstants.MOD_CONTROL | InputConstants.MOD_ALT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)
         ), ctx -> Client.toggleSwap());
         InputSystem.addKeyBinding(Client.KEY_NAME_RUN, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_RUN,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y,
-                        InputConstants.PRESS, InputConstants.MOD_SHIFT)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT)
         ), ctx -> Client.run());
     }
 
@@ -159,7 +160,7 @@ public final class AreaTeleportSelect extends Skill {
             if (previews.isEmpty()) return;
             var minecraft = Minecraft.getInstance();
             if (minecraft.level == null) return;
-            var dimension = minecraft.level.dimension().identifier().toString();
+            var dimension = minecraft.level.dimension().location().toString();
             for (var preview : previews) {
                 if (!dimension.equals(preview.dimension)) continue;
                 var box = new AABB(preview.min.getX(), preview.min.getY(), preview.min.getZ(),
@@ -197,10 +198,10 @@ public final class AreaTeleportSelect extends Skill {
             if (pos == null) return;
             var uuid = player.getUUID();
             if (!AreaTeleportState.hasPending(uuid)) {
-                AreaTeleportState.setFirstCorner(uuid, player.level().dimension(), pos);
-            } else if (AreaTeleportState.complete(uuid, player.level().dimension(), pos,
+                AreaTeleportState.setFirstCorner(uuid, player.serverLevel().dimension(), pos);
+            } else if (AreaTeleportState.complete(uuid, player.serverLevel().dimension(), pos,
                     maximumAxis(player)) == null) {
-                AreaTeleportState.setFirstCorner(uuid, player.level().dimension(), pos);
+                AreaTeleportState.setFirstCorner(uuid, player.serverLevel().dimension(), pos);
             }
             (AreaTeleportState.hasPending(uuid) ? SkillSounds.AREA_TELEPORT_SELECT_FIRST : SkillSounds.AREA_TELEPORT_SELECT_SECOND).play(player);
             sync(player);
@@ -223,7 +224,7 @@ public final class AreaTeleportSelect extends Skill {
             var snapshot = AreaTeleportState.snapshot(player.getUUID());
             var previews = new ArrayList<Preview>(3);
             if (snapshot.pending() != null && snapshot.dimension() != null) {
-                previews.add(new Preview(snapshot.dimension().identifier().toString(),
+                previews.add(new Preview(snapshot.dimension().location().toString(),
                         snapshot.pending(), snapshot.pending(), 0));
             }
             addRegion(previews, snapshot.selected(), 1);
@@ -232,7 +233,7 @@ public final class AreaTeleportSelect extends Skill {
         }
 
         private static void addRegion(List<Preview> previews, AreaTeleportState.@Nullable Region region, int color) {
-            if (region != null) previews.add(new Preview(region.dimension().identifier().toString(),
+            if (region != null) previews.add(new Preview(region.dimension().location().toString(),
                     region.min(), region.max(), color));
         }
     }

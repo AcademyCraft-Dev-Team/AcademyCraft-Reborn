@@ -1,5 +1,6 @@
 package org.academy.internal.common.network;
 
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -110,10 +111,14 @@ public final class PacketTypes {
     public static final class TemporalPayloads {
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
-            event.registrar("3").playToClient(TemporalEntityState.TYPE, TemporalEntityState.CODEC);
-            event.registrar("2").playToClient(TemporalReplayState.TYPE, TemporalReplayState.CODEC);
-            event.registrar("1").playToClient(TemporalVisualFields.TYPE, TemporalVisualFields.CODEC)
-                    .playToClient(TemporalClockState.TYPE, TemporalClockState.CODEC);
+            event.registrar("3").playToClient(TemporalEntityState.TYPE, TemporalEntityState.CODEC,
+                    (packet, context) -> TemporalEntityPresentation.handle(packet, context));
+            event.registrar("2").playToClient(TemporalReplayState.TYPE, TemporalReplayState.CODEC,
+                    (packet, context) -> TemporalEntityPresentation.handle(packet, context));
+            event.registrar("1").playToClient(TemporalVisualFields.TYPE, TemporalVisualFields.CODEC,
+                    (packet, context) -> TemporalEntityPresentation.handle(packet, context))
+                    .playToClient(TemporalClockState.TYPE, TemporalClockState.CODEC,
+                    (packet, context) -> TemporalEntityPresentation.handle(packet, context));
         }
     }
 

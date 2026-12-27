@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.control;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,7 +25,7 @@ import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class MentalControlRuntime {
-    static final Identifier IMPRESSION_GUARD_SOURCE = AcademyCraft.academy("impression_guard_target");
+    static final ResourceLocation IMPRESSION_GUARD_SOURCE = AcademyCraft.academy("impression_guard_target");
     static final int IMPRESSION_GUARD_PRIORITY = Integer.MIN_VALUE;
     static final long IMPRESSION_GUARD_DURATION_TICKS = 100L;
     static final long RETALIATION_DURATION_TICKS = 100L;
@@ -117,8 +117,8 @@ public final class MentalControlRuntime {
                     request.scopeId(),
                     request.priority(),
                     request.expiresAt(),
-                    controller.level().dimension().identifier(),
-                    subject.level().dimension().identifier(),
+                    controller.level().dimension().location(),
+                    subject.level().dimension().location(),
                     directives,
                     selections,
                     guardianRelationLeaseId
@@ -165,7 +165,7 @@ public final class MentalControlRuntime {
         return handle;
     }
 
-    public static void registerAdapter(Identifier id, int priority, MentalControlAdapter adapter) {
+    public static void registerAdapter(ResourceLocation id, int priority, MentalControlAdapter adapter) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(adapter, "adapter");
         synchronized (ADAPTER_LOCK) {
@@ -802,11 +802,10 @@ public final class MentalControlRuntime {
 
         if (mob instanceof NeutralMob neutral) {
             var angerReference = neutral.getPersistentAngerTarget();
-            var angerTarget = EntityReference.getLivingEntity(angerReference, level);
-            if (angerReference == null || angerTarget == null
+            if (angerReference == null || !(level.getEntity(angerReference) instanceof LivingEntity angerTarget)
                     || attackDecision(mob, angerTarget) == AttackDecision.DENY) {
                 neutral.setPersistentAngerTarget(null);
-                neutral.setPersistentAngerEndTime(NeutralMob.NO_ANGER_END_TIME);
+                neutral.setRemainingPersistentAngerTime(0);
             }
         }
 
@@ -840,9 +839,9 @@ public final class MentalControlRuntime {
                 var subject = findLivingEntity(server, lease.subjectId());
                 var bypassProtection = controller != null && COMBAT.bypassesMentalProtection(controller, lease.source());
                 if (controller == null || !controller.isAlive()
-                        || !controller.level().dimension().identifier().equals(lease.controllerDimension())
+                        || !controller.level().dimension().location().equals(lease.controllerDimension())
                         || subject == null || !subject.isAlive() || subject.isRemoved()
-                        || !subject.level().dimension().identifier().equals(lease.subjectDimension())
+                        || !subject.level().dimension().location().equals(lease.subjectDimension())
                         || state.projections.containsKey(lease.id()) && !state.projections.get(lease.id()).permits(controller, subject, true)
                         || !bypassProtection && MentalControlProtection.rejectionReason(subject) != null
                         || lease.source().equals(IMPRESSION_GUARD_SOURCE)
@@ -1079,7 +1078,7 @@ public final class MentalControlRuntime {
     public static void releaseByControllerSourceAndSubject(
             MinecraftServer server,
             UUID controllerId,
-            Identifier source,
+            ResourceLocation source,
             UUID subjectId
     ) {
         Objects.requireNonNull(server, "server");
@@ -1334,7 +1333,7 @@ public final class MentalControlRuntime {
         switch (destination) {
             case ControlDestination.Entity entity -> validateTarget(server, subject, entity.uuid(), capability);
             case ControlDestination.Position position -> {
-                if (!subject.level().dimension().identifier().equals(position.dimension())) {
+                if (!subject.level().dimension().location().equals(position.dimension())) {
                     throw new ControlApplyException(
                             ControlRejectionReason.INVALID_DIRECTIVE,
                             capability,
@@ -1549,7 +1548,7 @@ public final class MentalControlRuntime {
     private static @Nullable LivingEntity getRawTarget(Mob mob) {
         return mob instanceof MentalControlMobAccess access
                 ? access.academy$getRawMentalControlTarget()
-                : mob.getTargetUnchecked();
+                : mob.getTarget();
     }
 
     private static ServerState state(MinecraftServer server) {
@@ -1577,7 +1576,7 @@ public final class MentalControlRuntime {
         }
     }
 
-    record AdapterRegistration(Identifier id, int priority, MentalControlAdapter adapter) {
+    record AdapterRegistration(ResourceLocation id, int priority, MentalControlAdapter adapter) {
     }
 
     record CapabilityCandidate(
@@ -1606,7 +1605,7 @@ public final class MentalControlRuntime {
     }
 
     private record AdapterSelection(
-            Identifier id,
+            ResourceLocation id,
             int priority,
             ControlSupport support,
             MentalControlAdapter adapter
@@ -1837,12 +1836,12 @@ public final class MentalControlRuntime {
     record LeaseInput(
             UUID controllerId,
             UUID subjectId,
-            Identifier source,
+            ResourceLocation source,
             UUID scopeId,
             int priority,
             long expiresAt,
-            Identifier controllerDimension,
-            Identifier subjectDimension,
+            ResourceLocation controllerDimension,
+            ResourceLocation subjectDimension,
             EnumMap<ControlDomain, ControlDirective> directives,
             Map<ControlCapability, AdapterSelection> selections,
             @Nullable UUID guardianRelationLeaseId
@@ -1861,12 +1860,12 @@ public final class MentalControlRuntime {
         LeaseInput(
                 UUID controllerId,
                 UUID subjectId,
-                Identifier source,
+                ResourceLocation source,
                 UUID scopeId,
                 int priority,
                 long expiresAt,
-                Identifier controllerDimension,
-                Identifier subjectDimension,
+                ResourceLocation controllerDimension,
+                ResourceLocation subjectDimension,
                 EnumMap<ControlDomain, ControlDirective> directives
         ) {
             this(
@@ -1887,11 +1886,11 @@ public final class MentalControlRuntime {
         LeaseInput(
                 UUID controllerId,
                 UUID subjectId,
-                Identifier source,
+                ResourceLocation source,
                 int priority,
                 long expiresAt,
-                Identifier controllerDimension,
-                Identifier subjectDimension,
+                ResourceLocation controllerDimension,
+                ResourceLocation subjectDimension,
                 EnumMap<ControlDomain, ControlDirective> directives
         ) {
             this(
@@ -1912,11 +1911,11 @@ public final class MentalControlRuntime {
         LeaseInput(
                 UUID controllerId,
                 UUID subjectId,
-                Identifier source,
+                ResourceLocation source,
                 int priority,
                 long expiresAt,
-                Identifier controllerDimension,
-                Identifier subjectDimension,
+                ResourceLocation controllerDimension,
+                ResourceLocation subjectDimension,
                 EnumMap<ControlDomain, ControlDirective> directives,
                 @Nullable UUID guardianRelationLeaseId
         ) {
@@ -1940,10 +1939,10 @@ public final class MentalControlRuntime {
             UUID id,
             UUID controllerId,
             UUID subjectId,
-            Identifier source,
+            ResourceLocation source,
             UUID scopeId,
-            Identifier controllerDimension,
-            Identifier subjectDimension,
+            ResourceLocation controllerDimension,
+            ResourceLocation subjectDimension,
             Set<UUID> referencedTargets,
             @Nullable UUID guardianRelationLeaseId
     ) {
@@ -2147,7 +2146,7 @@ public final class MentalControlRuntime {
 
         synchronized RemovalResult removeByControllerSourceSubject(
                 UUID controllerId,
-                Identifier source,
+                ResourceLocation source,
                 UUID subjectId
         ) {
             var ids = leasesBySubject.getOrDefault(subjectId, Set.of()).stream()
@@ -2369,7 +2368,7 @@ public final class MentalControlRuntime {
     private record EffectiveDirective(
             UUID leaseId,
             UUID controllerId,
-            Identifier source,
+            ResourceLocation source,
             UUID scopeId,
             int priority,
             long expiresAt,
@@ -2409,7 +2408,7 @@ public final class MentalControlRuntime {
     private record DomainLease(
             UUID leaseId,
             UUID controllerId,
-            Identifier source,
+            ResourceLocation source,
             UUID scopeId,
             int priority,
             long sequence,
@@ -2418,7 +2417,7 @@ public final class MentalControlRuntime {
     ) {
     }
 
-    private record ReplacementKey(UUID controllerId, Identifier source, UUID scopeId) {
+    private record ReplacementKey(UUID controllerId, ResourceLocation source, UUID scopeId) {
     }
 
     private record ExpiryEntry(long expiresAt, long sequence, UUID leaseId)

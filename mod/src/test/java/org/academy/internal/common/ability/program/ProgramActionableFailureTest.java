@@ -4,7 +4,7 @@ import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramVmResult;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
@@ -71,7 +71,7 @@ class ProgramActionableFailureTest {
     @Test
     void entityDistanceSortRequiresAPositionEvenWithOneMember() {
         var origin = new ProgramWorldPosition(
-                Identifier.withDefaultNamespace("overworld"), 0, 64, 0);
+                ResourceLocation.withDefaultNamespace("overworld"), 0, 64, 0);
         var resolver = new ForwardingProgramTargetResolver() {
             @Override public ProgramTargetResolver targetResolver() {
                 throw new AssertionError("distance sorting should only query position");
@@ -124,7 +124,7 @@ class ProgramActionableFailureTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static ProgramNodeStep run(Identifier node, Object configuration, ProgramInputView inputs) {
+    private static ProgramNodeStep run(ResourceLocation node, Object configuration, ProgramInputView inputs) {
         var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.executors().get(node);
         return executor.execute(null, configuration, inputs);
     }

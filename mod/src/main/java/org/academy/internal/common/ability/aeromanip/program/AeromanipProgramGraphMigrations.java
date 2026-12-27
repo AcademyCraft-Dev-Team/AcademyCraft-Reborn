@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.aeromanip.program;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
@@ -21,7 +21,7 @@ public final class AeromanipProgramGraphMigrations {
     public static ProgramGraphMigrator create() {
         return ProgramGraphMigrator.builder()
                 .rewrite(new ProgramGraphMigrator.NodeRewrite() {
-                    @Override public Identifier legacyId() {
+                    @Override public ResourceLocation legacyId() {
                         return AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
                     }
 
@@ -37,7 +37,7 @@ public final class AeromanipProgramGraphMigrations {
                 })
                 .audit(ProgramGraphMigrator.audit(
                         AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
-                        _ -> LEGACY_UNPARSEABLE_CONFIGURATION))
+                        unused -> LEGACY_UNPARSEABLE_CONFIGURATION))
                 .build();
     }
 
@@ -114,7 +114,7 @@ public final class AeromanipProgramGraphMigrations {
         var graph = program.graph();
         var ids = new HashMap<Integer, ProgramGraph.Node>();
         graph.nodes().forEach(node -> ids.put(node.id(), node));
-        var replacements = new HashMap<Integer, Identifier>();
+        var replacements = new HashMap<Integer, ResourceLocation>();
         var repairedControls = new HashSet<Integer>();
         for (var edge : graph.edges()) {
             var extract = ids.get(edge.from().nodeId());

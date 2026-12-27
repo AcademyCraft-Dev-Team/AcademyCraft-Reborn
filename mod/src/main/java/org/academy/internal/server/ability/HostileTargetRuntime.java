@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import org.academy.internal.common.world.damagesource.DamageCompletionDeclaration;
 import org.academy.api.common.ability.AbilityExtensions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,7 +35,7 @@ public final class HostileTargetRuntime {
 
     public static boolean mark(LivingEntity attacker, LivingEntity target) {
         if (!canMark(attacker, target)) return false;
-        MARKS.computeIfAbsent(attacker, _ -> new WeakHashMap<>())
+        MARKS.computeIfAbsent(attacker, unused -> new WeakHashMap<>())
                 .put(target, now(attacker) + HostileTargets.MARK_DURATION_TICKS);
         return true;
     }
@@ -72,7 +73,7 @@ public final class HostileTargetRuntime {
 
     @SubscribeEvent
     public static void onDamage(LivingDamageEvent.Post event) {
-        if (!(event.getInflictedDamage() > 0.0f) || !Float.isFinite(event.getInflictedDamage())) return;
+        if (!(DamageCompletionDeclaration.inflicted(event) > 0.0f) || !Float.isFinite(DamageCompletionDeclaration.inflicted(event))) return;
         var attacker = PvpSetting.resolveAttacker(event.getSource());
         if (attacker == null || MagneticWeaponAttackContext.shouldSuppressExhaustion(attacker)
                 || !isIntentional(event.getSource())) return;

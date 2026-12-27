@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.ability.program.ProgramEditors;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.api.common.ability.program.ProgramCatalogs.Entry;
@@ -48,8 +48,8 @@ class ProgramPaletteCatalogTest {
         org.academy.addon.AddonProgramTestSetup.setup();
     }
     private static final Function<String, String> KEYS = Function.identity();
-    private static final Identifier FACTOR_VARIABLE = Identifier.parse("academy:program/core/query/factor_shared_variable");
-    private static final Identifier VECTOR_OPERATION = Identifier.parse("academy:program/core/spatial/factor_vector_operation");
+    private static final ResourceLocation FACTOR_VARIABLE = ResourceLocation.parse("academy:program/core/query/factor_shared_variable");
+    private static final ResourceLocation VECTOR_OPERATION = ResourceLocation.parse("academy:program/core/spatial/factor_vector_operation");
 
     @Test
     void advancedListsOnlyAvailableEntriesFromTheRealCatalog() {
@@ -78,10 +78,10 @@ class ProgramPaletteCatalogTest {
         }
         for (var definition : PROGRAM_CATALOGS.all()) {
             var entries = definition.editorCatalog().entries();
-            var expected = new ArrayList<Identifier>();
+            var expected = new ArrayList<ResourceLocation>();
             for (var item : orderedNodes.entrySet()) {
                 var id = item.getKey().equals("entry/on_cast") ? manualEntry(definition.category())
-                        : Identifier.parse("academy:program/" + item.getKey());
+                        : ResourceLocation.parse("academy:program/" + item.getKey());
                 var entry = definition.editorCatalog().entry(id);
                 if (entry == null || !entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE) continue;
                 assertEquals(item.getValue(), entry.group(), id.toString());
@@ -133,9 +133,9 @@ class ProgramPaletteCatalogTest {
 
     @Test
     void currentRechargeOnlyOffersTheThreeModeNodeForNewGraphs() {
-        var catalog = PROGRAM_CATALOGS.require(Identifier.parse("academy:electromaster")).editorCatalog();
-        var retired = Identifier.parse("academy:program/electromaster/action/current_recharge");
-        var current = Identifier.parse("academy:program/core/action/factor_current_recharge");
+        var catalog = PROGRAM_CATALOGS.require(ResourceLocation.parse("academy:electromaster")).editorCatalog();
+        var retired = ResourceLocation.parse("academy:program/electromaster/action/current_recharge");
+        var current = ResourceLocation.parse("academy:program/core/action/factor_current_recharge");
         assertEquals(PresentationStatus.RETIRED, catalog.entry(retired).presentationStatus());
         for (var layer : ProgramEditors.Layer.values()) {
             var entries = catalog.entries();
@@ -150,7 +150,7 @@ class ProgramPaletteCatalogTest {
     }
 
     private static void assertAbilityActions(String category, String... expected) {
-        var entries = PROGRAM_CATALOGS.require(Identifier.parse("academy:" + category)).editorCatalog().entries();
+        var entries = PROGRAM_CATALOGS.require(ResourceLocation.parse("academy:" + category)).editorCatalog().entries();
         var actions = members(cards(entries, allCapabilities(entries), ProgramEditors.Layer.ADVANCED, "")).stream()
                 .filter(entry -> entry.group() == Group.ACTION).toList();
         var scoped = actions.stream().dropWhile(entry -> !entry.categoryRestricted()).toList();
@@ -160,7 +160,7 @@ class ProgramPaletteCatalogTest {
                 .map(entry -> entry.id().getPath().substring("program/".length())).toList(), category);
     }
 
-    private static Identifier manualEntry(Identifier category) {
+    private static ResourceLocation manualEntry(ResourceLocation category) {
         return category.getPath().equals("mentalout") ? PrecisionProgramNodeIds.ON_CAST
                 : PROGRAM_RUNTIME.entryId(category);
     }
@@ -179,15 +179,15 @@ class ProgramPaletteCatalogTest {
             assertTrue(members(common).size() < entries.stream().filter(Entry::visible).count() / 2,
                     "Common families must not merely relocate the complete palette");
         }
-        var definition = PROGRAM_CATALOGS.require(Identifier.parse("academy:accelerator"));
+        var definition = PROGRAM_CATALOGS.require(ResourceLocation.parse("academy:accelerator"));
         var entries = definition.editorCatalog().entries();
         var common = cards(entries, allCapabilities(entries), ProgramEditors.Layer.COMMON, "");
         assertEquals(List.of(Group.TARGET, Group.COLLECTION, Group.FLOW, Group.ACTION, Group.VALUE),
                 common.stream().map(ProgramEditors.Card::group).distinct().toList());
         assertEquals(List.of("union", "intersection", "difference", "at", "single", "empty").stream()
-                        .map(operation -> Identifier.parse("academy:program/core/collection/factor_" + operation)).toList(),
+                        .map(operation -> ResourceLocation.parse("academy:program/core/collection/factor_" + operation)).toList(),
                 family(common, "collections").members().stream().map(Entry::id).toList());
-        assertEquals(List.of(Identifier.parse("academy:program/core/action/accelerator_center_motion")),
+        assertEquals(List.of(ResourceLocation.parse("academy:program/core/action/accelerator_center_motion")),
                 family(common, "structure_move").members().stream().map(Entry::id).toList());
         assertEquals(List.of(AcceleratorProgramNodeIds.STRUCTURE_EXTRACT),
                 family(common, "structure_extract").members().stream().map(Entry::id).toList());
@@ -260,7 +260,7 @@ class ProgramPaletteCatalogTest {
 
     @Test
     void commonSearchFindsAdvancedIdsButNeverHiddenOrUnreleasedEntries() {
-        var entries = PROGRAM_CATALOGS.require(Identifier.parse("academy:accelerator")).editorCatalog().entries();
+        var entries = PROGRAM_CATALOGS.require(ResourceLocation.parse("academy:accelerator")).editorCatalog().entries();
         var capabilities = allCapabilities(entries);
         var advanced = cards(entries, capabilities, ProgramEditors.Layer.COMMON,
                 FACTOR_VARIABLE.toString());
@@ -310,7 +310,7 @@ class ProgramPaletteCatalogTest {
         var preset = PROGRAM_CATALOGS.entry(original.id(), original.type(), configuration,
                 catalog.schema(original.id(), configuration), original.group(), original.displayName(),
                 original.translationKey(), original.portTranslationPrefix(), original.visible(), original.metadata());
-        var extension = PROGRAM_CATALOGS.entry(Identifier.parse("thirdparty:program/query/custom"), original.type(),
+        var extension = PROGRAM_CATALOGS.entry(ResourceLocation.parse("thirdparty:program/query/custom"), original.type(),
                 original.defaultConfiguration(), original.defaultSchema(), original.group(), "Plugin choice",
                 "thirdparty.node.custom", original.portTranslationPrefix(), true, null);
         var entries = List.of(original, preset, extension);
@@ -357,8 +357,8 @@ class ProgramPaletteCatalogTest {
     @Test
     void extensionFamiliesAndTheirLocalizedSearchRespectEachMembersPermissions() {
         var key = Optional.of("screen.fixture.family");
-        var base = Identifier.parse("fixture:base");
-        var extra = Identifier.parse("fixture:extra");
+        var base = ResourceLocation.parse("fixture:base");
+        var extra = ResourceLocation.parse("fixture:extra");
         var unlocked = extension("fixture:a", Group.ACTION, key, true, base);
         var locked = extension("fixture:b", Group.ACTION, key, true, base, extra);
         var hidden = extension("fixture:c", Group.ACTION, key, false, base);
@@ -381,11 +381,11 @@ class ProgramPaletteCatalogTest {
     }
 
     private static Entry extension(String id, Group group, Optional<String> family, boolean visible,
-                                   Identifier... capabilities) {
+                                   ResourceLocation... capabilities) {
         var metadata = new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.valueOf(group.name()),
                 "fixture.node." + id, "fixture.port.", visible, Map.of());
         var type = new PaletteExtension(metadata, new ProgramNodeScope(Set.of(), Set.of(capabilities)), family);
-        return PROGRAM_CATALOGS.entry(Identifier.parse(id), type, metadata.defaultConfiguration(), type.schema(false), group,
+        return PROGRAM_CATALOGS.entry(ResourceLocation.parse(id), type, metadata.defaultConfiguration(), type.schema(false), group,
                 id, metadata.translationKey(), metadata.portTranslationPrefix(), visible, metadata);
     }
 
@@ -401,7 +401,7 @@ class ProgramPaletteCatalogTest {
         @Override public ProgramNodePurity purity() {
             return role() == ProgramNodeRole.ACTION ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY;
         }
-        @Override public ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
+        @Override public ProgramNodeExecution<Boolean> execution() { return (unused, unused2, unused3) -> ProgramNodeStep.data(Map.of()); }
     }
 
     @Test
@@ -431,7 +431,7 @@ class ProgramPaletteCatalogTest {
         return cards.stream().filter(card -> card.id().equals("family." + id)).findFirst().orElseThrow();
     }
 
-    private static List<ProgramEditors.Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities,
+    private static List<ProgramEditors.Card> cards(List<? extends Entry> entries, Set<ResourceLocation> capabilities,
                                                          ProgramEditors.Layer layer, String query) {
         return PROGRAM_EDITORS.cards(entries, capabilities, false, layer, query, KEYS);
     }
@@ -442,7 +442,7 @@ class ProgramPaletteCatalogTest {
         return List.copyOf(result);
     }
 
-    private static Set<Identifier> allCapabilities(List<? extends Entry> entries) {
+    private static Set<ResourceLocation> allCapabilities(List<? extends Entry> entries) {
         return entries.stream().flatMap(entry -> entry.type().scope().requiredCapabilities().stream())
                 .collect(Collectors.toSet());
     }

@@ -1,13 +1,13 @@
 package org.academy.mixin.common;
 
-import net.minecraft.advancements.triggers.ItemUsedOnLocationTrigger;
+import net.minecraft.advancements.critereon.ItemUsedOnLocationTrigger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemInstance;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,8 +28,8 @@ public abstract class MixinBlockItemNativeStructurePlacement {
     }
 
     @Redirect(method = "place", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"))
-    private void academy$deferNativePlacementSound(Level level, Entity except, BlockPos position, SoundEvent sound,
+            target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"))
+    private void academy$deferNativePlacementSound(Level level, Player except, BlockPos position, SoundEvent sound,
                                                   SoundSource source, float volume, float pitch,
                                                   BlockPlaceContext context) {
         if (context instanceof NativeStructurePlaceContext nativeContext) {
@@ -40,9 +40,9 @@ public abstract class MixinBlockItemNativeStructurePlacement {
     }
 
     @Redirect(method = "place", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/advancements/triggers/ItemUsedOnLocationTrigger;trigger(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemInstance;)V"))
+            target = "Lnet/minecraft/advancements/critereon/ItemUsedOnLocationTrigger;trigger(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V"))
     private void academy$avoidHostCriterionAtLocalCoordinates(ItemUsedOnLocationTrigger trigger, ServerPlayer player,
-                                                             BlockPos position, ItemInstance item,
+                                                             BlockPos position, ItemStack item,
                                                              BlockPlaceContext context) {
 
         if (context instanceof NativeStructurePlaceContext

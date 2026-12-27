@@ -1,5 +1,7 @@
 package org.academy.addon.common.world.entity.projectile;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -8,12 +10,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -96,7 +96,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         this.exposureBurstDamage = Math.max(
                 0.0f, Float.isFinite(exposureBurstDamage) ? exposureBurstDamage : 0.0f);
         this.outputAdjustmentBypassed = outputAdjustmentBypassed;
-        snapTo(owner.getX(), owner.getEyeY() - 0.15, owner.getZ(),
+        moveTo(owner.getX(), owner.getEyeY() - 0.15, owner.getZ(),
                 owner.getYRot(), owner.getXRot());
         var initial = target == null
                 ? direction
@@ -110,12 +110,12 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
 
     @Override
     public void tick() {
-        if (!level().isClientSide() && hasPassedTarget() && --exitTicks <= 0) {
+        if (level() instanceof ServerLevel server && hasPassedTarget() && --exitTicks <= 0) {
             discard();
             return;
         }
-        if (!level().isClientSide() && !hasPassedTarget() && targetId != null) {
-            if (!(level().getEntity(targetId) instanceof LivingEntity target)
+        if (level() instanceof ServerLevel server && !hasPassedTarget() && targetId != null) {
+            if (!(server.getEntity(targetId) instanceof LivingEntity target)
                     || !target.isAlive() || target.isRemoved()) {
 
                 discard();
@@ -131,7 +131,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
             }
         }
         super.tick();
-        if (!level().isClientSide() && tickCount >= maximumLifetime) discard();
+        if (level() instanceof ServerLevel server && tickCount >= maximumLifetime) discard();
     }
 
     @Override
@@ -148,7 +148,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         }
         var source = SkillDamageSource.of(owner, owner instanceof ServerPlayer
                 ? AddonSkills.DARKMATTER_RADIATION.get() : AddonSkills.DARKMATTER_SHAPING.get());
-        target.damageCooldownTime = 0;
+        target.invulnerableTime = 0;
         var hit = outputAdjustmentBypassed
                 ? SKILL_ACTIONS.callWithoutOutputAdjustment(() -> hurtTarget(
                 level, target, source, damage, exposureBurstDamage))
@@ -177,7 +177,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     ) {
         var hit = damage > 0.0f && DarkmatterTargeting.hurt(level, target, source, damage);
         if (exposureBurstDamage > 0.0f && target.isAlive()) {
-            target.damageCooldownTime = 0;
+            target.invulnerableTime = 0;
             hit |= DarkmatterLawMark.damageDetonation(target, source, exposureBurstDamage);
         }
         return hit;
@@ -199,27 +199,26 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        input.getString("academy_target").ifPresent(value -> {
+        if (input.contains("academy_target", Tag.TAG_STRING)) {
+            var value = input.getString("academy_target");
             try {
                 targetId = UUID.fromString(value);
             } catch (IllegalArgumentException ignored) {
                 targetId = null;
             }
-        });
-        damage = input.getIntOr("academy_damage_milli", 1_000) / 1_000.0f;
-        exposureBurstDamage = input.getIntOr(
-                "academy_exposure_burst_milli", 0) / 1_000.0f;
-        maximumLifetime = Math.max(5, input.getIntOr("academy_maximum_lifetime", 40));
-        outputAdjustmentBypassed = input.getIntOr(
-                "academy_output_adjustment_bypassed", 0) != 0;
-        exitTicks = Math.clamp(input.getIntOr("academy_exit_ticks", 0), 0, 16);
+        }
+        damage = (input.contains("academy_damage_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_damage_milli") : 1_000) / 1_000.0f;
+        exposureBurstDamage = input.getInt("academy_exposure_burst_milli") / 1_000.0f;
+        maximumLifetime = Math.max(5, (input.contains("academy_maximum_lifetime", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_maximum_lifetime") : 40));
+        outputAdjustmentBypassed = input.getInt("academy_output_adjustment_bypassed") != 0;
+        exitTicks = Math.clamp(input.getInt("academy_exit_ticks"), 0, 16);
         entityData.set(PASSED_TARGET, exitTicks > 0);
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         if (targetId != null) output.putString("academy_target", targetId.toString());
         output.putInt("academy_damage_milli", Math.round(damage * 1_000.0f));

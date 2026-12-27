@@ -35,11 +35,10 @@ class SubtreeCache(
          * 由 [Canvas.addRecomposed] 每次调用预计算一次.
          */
         fun recomposePose(worldPose: PoseStack.Pose, current: Matrix4f, invRecordOrigin: Matrix4f): PoseStack.Pose {
-            val result = PoseStack.Pose()
+            val result = worldPose.copy()
             val local = Matrix4f()
             invRecordOrigin.mul(worldPose.pose(), local)
             current.mul(local, result.pose())
-            result.normal().set(worldPose.normal())
             return result
         }
 

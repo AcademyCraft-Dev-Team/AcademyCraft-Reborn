@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.precision;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime;
@@ -21,7 +21,7 @@ import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 final class PrecisionProgramExecutionBridge {
     private static final int MAX_FUEL = PrecisionGraph.MAX_NODES * PrecisionGraph.MAX_NODES + 1;
-    private static final Map<Identifier, NodeHandler<?>> PRECISION_EXECUTORS =
+    private static final Map<ResourceLocation, NodeHandler<?>> PRECISION_EXECUTORS =
             createPrecisionExecutors();
 
     private PrecisionProgramExecutionBridge() {
@@ -159,12 +159,12 @@ final class PrecisionProgramExecutionBridge {
         return ReplayResult.failure(diagnostic, result.nodeId(), result.diagnostic());
     }
 
-    private static Map<Identifier, NodeHandler<?>> createPrecisionExecutors() {
-        var result = new HashMap<Identifier, NodeHandler<?>>();
+    private static Map<ResourceLocation, NodeHandler<?>> createPrecisionExecutors() {
+        var result = new HashMap<ResourceLocation, NodeHandler<?>>();
         result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
-                (context, _, inputs) -> ProgramImmunityFilter.execute(inputs,
+                (context, unused, inputs) -> ProgramImmunityFilter.execute(inputs,
                         target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
-        result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, _, inputs) -> {
+        result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, unused, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
             var env = frame.environment(NativeEnvironment.class).orElse(null);
             if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
@@ -184,7 +184,7 @@ final class PrecisionProgramExecutionBridge {
             }
             return ProgramNodeStep.next("flow");
         });
-        result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, _, inputs) -> {
+        result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, unused, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
             var env = frame.environment(NativeEnvironment.class).orElse(null);
             if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {

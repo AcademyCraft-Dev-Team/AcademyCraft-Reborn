@@ -128,7 +128,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
     }
 
     public void markUsed(ServerPlayer player) {
-        lastUseTicks.put(player.getUUID(), player.level().getGameTime());
+        lastUseTicks.put(player.getUUID(), player.serverLevel().getGameTime());
     }
 
     public boolean isInUse(ServerPlayer player) {
@@ -156,14 +156,14 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
             changed = true;
         }
 
-        var gameTime = player.level().getGameTime();
+        var gameTime = player.serverLevel().getGameTime();
         var canRecover = allowRecovery
                 && !isInUse(player)
                 && lastUseTicks.getOrDefault(player.getUUID(), Long.MIN_VALUE) < gameTime
                 && AirAccessResolver.hasAmbientAir(player);
         var recovered = recover(
                 cpData.getCurrMP(), capacity, configuredRecovery(player)
-                        * (WaterSuppression.suppliesAir(player.level(), player.getEyePosition()) ? 0.5f : 1.0f), canRecover);
+                        * (WaterSuppression.suppliesAir(player.serverLevel(), player.getEyePosition()) ? 0.5f : 1.0f), canRecover);
         if (recovered > cpData.getCurrMP() + EPSILON) {
             cpData.setCurrMP(recovered);
             changed = true;

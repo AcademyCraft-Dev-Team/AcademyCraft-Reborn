@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 
 import net.minecraft.sounds.SoundSource;
@@ -141,7 +142,7 @@ public class VectorDeviation extends Skill {
 
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
-                        InputConstants.PRESS, InputConstants.MOD_CONTROL)
+                        InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL)
         ), ctx -> Client.onToggle());
     }
 
@@ -462,8 +463,8 @@ public class VectorDeviation extends Skill {
                     player, VectorDefenseCpBudget.Channel.DAMAGE, result.baseCpCost());
             var executed = skill.executeContinuous(
                     player,
-                    _ -> budgetedCost,
-                    (_, actualCost) -> {
+                    unused -> budgetedCost,
+                    (unused, actualCost) -> {
                         VectorDefenseCpBudget.record(
                                 player, VectorDefenseCpBudget.Channel.DAMAGE, actualCost);
                         VectorEnvironmentalFeedbackController.emitRefraction(
@@ -478,7 +479,7 @@ public class VectorDeviation extends Skill {
             );
             if (!executed) return VectorIncomingDamageResult.passThrough(incomingDamage);
             VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
-            player.damageCooldownTime = 0;
+            player.invulnerableTime = 0;
             if (result.isFull()) {
                 VectorDefenseFeedbackTickets.commitFull(player, source);
                 return VectorIncomingDamageResult.fullRedirect();
@@ -515,7 +516,7 @@ public class VectorDeviation extends Skill {
                     direction,
                     player.getBoundingBox().getCenter()
             );
-            player.damageCooldownTime = 0;
+            player.invulnerableTime = 0;
             VectorDefenseFeedbackTickets.commitFull(player, source);
             return true;
         }
@@ -561,8 +562,8 @@ public class VectorDeviation extends Skill {
                     player, VectorDefenseCpBudget.Channel.DAMAGE, result.baseCpCost());
             var executed = skill.executeContinuous(
                     player,
-                    _ -> budgetedCost,
-                    (_, actualCost) -> {
+                    unused -> budgetedCost,
+                    (unused, actualCost) -> {
                         VectorDefenseCpBudget.record(
                                 player, VectorDefenseCpBudget.Channel.DAMAGE, actualCost);
                         if (emitFeedback) {
@@ -583,8 +584,8 @@ public class VectorDeviation extends Skill {
             var skill = Skills.VECTOR_DEVIATION.get();
             var executed = skill.executeContinuous(
                     player,
-                    _ -> VectorReflection.Server.projectileReflectionCost(0.0),
-                    (_, _) -> playDeviationSound(player),
+                    unused -> VectorReflection.Server.projectileReflectionCost(0.0),
+                    (unused, unused2) -> playDeviationSound(player),
                     true
             );
             if (executed) VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
@@ -628,7 +629,7 @@ public class VectorDeviation extends Skill {
                     VectorDefenseCpBudget.Channel.PROJECTILE,
                     Math.max(1.0f, (float) speed)
             );
-            var executed = skill.executeContinuous(player, _ -> budgetedCost, (_, actualCost) -> {
+            var executed = skill.executeContinuous(player, unused -> budgetedCost, (unused, actualCost) -> {
                 VectorDefenseCpBudget.record(
                         player, VectorDefenseCpBudget.Channel.PROJECTILE, actualCost);
                 VectorProjectileRedirects.mark(projectile, player, VectorRedirectKind.REFRACTION);
@@ -669,7 +670,7 @@ public class VectorDeviation extends Skill {
             ControlSovereignty.maintain(player, skill.getKey(), true);
             VectorReflection.Server.maintainProtection(player);
             var box = player.getBoundingBox().inflate(INTERCEPT_MARGIN);
-            for (var projectile : player.level().getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {
+            for (var projectile : player.serverLevel().getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {
                 if (VectorProjectileInterceptionService.intercept(player, projectile)) break;
             }
         }

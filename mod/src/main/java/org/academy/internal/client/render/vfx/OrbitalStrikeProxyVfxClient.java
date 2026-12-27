@@ -2,9 +2,9 @@ package org.academy.internal.client.render.vfx;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -32,13 +32,13 @@ import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_N
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class OrbitalStrikeProxyVfxClient {
-    private static final Identifier FIRE = AcademyCraft.academy("vfxgraph/demo_fire");
-    private static final Identifier MIST_FIELD = AcademyCraft.academy("vfxgraph/aeromanip_mist_field");
-    private static final Identifier MIST_STREAM = AcademyCraft.academy("vfxgraph/aeromanip_mist_stream");
-    private static final Identifier MIST_BURST = AcademyCraft.academy("vfxgraph/aeromanip_mist_burst");
-    private static final Identifier MIST_RING = AcademyCraft.academy("vfxgraph/aeromanip_mist_ring");
-    private static final Identifier SPARK = AcademyCraft.academy("vfxgraph/spark");
-    private static final Identifier BURST = AcademyCraft.academy("vfxgraph/demo_burst");
+    private static final ResourceLocation FIRE = AcademyCraft.academy("vfxgraph/demo_fire");
+    private static final ResourceLocation MIST_FIELD = AcademyCraft.academy("vfxgraph/aeromanip_mist_field");
+    private static final ResourceLocation MIST_STREAM = AcademyCraft.academy("vfxgraph/aeromanip_mist_stream");
+    private static final ResourceLocation MIST_BURST = AcademyCraft.academy("vfxgraph/aeromanip_mist_burst");
+    private static final ResourceLocation MIST_RING = AcademyCraft.academy("vfxgraph/aeromanip_mist_ring");
+    private static final ResourceLocation SPARK = AcademyCraft.academy("vfxgraph/spark");
+    private static final ResourceLocation BURST = AcademyCraft.academy("vfxgraph/demo_burst");
 
     private static final int PULSE_INTERVAL = 5;
     private static final float FIRE_SCALE = 1.15f;
@@ -259,7 +259,7 @@ public final class OrbitalStrikeProxyVfxClient {
         }
     }
 
-    private static ActiveEffect spawn(Identifier asset, Vector3f pos, float scale, boolean alwaysVisible) {
+    private static ActiveEffect spawn(ResourceLocation asset, Vector3f pos, float scale, boolean alwaysVisible) {
         var effect = VfxGraphManager.INSTANCE.spawn(asset, pos);
         effect.setScale(scale);
         effect.setAlwaysVisible(alwaysVisible);
@@ -267,7 +267,7 @@ public final class OrbitalStrikeProxyVfxClient {
         return effect;
     }
 
-    private static void spawnOneShot(Identifier asset, Vector3f pos, float scale, float lifeSeconds) {
+    private static void spawnOneShot(ResourceLocation asset, Vector3f pos, float scale, float lifeSeconds) {
         try {
             var effect = spawn(asset, pos, scale, true);
             effect.setLifetimeSeconds(lifeSeconds);

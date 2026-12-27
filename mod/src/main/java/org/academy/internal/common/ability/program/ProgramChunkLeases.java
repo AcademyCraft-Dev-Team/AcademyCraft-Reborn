@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import java.util.Comparator;
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
@@ -15,8 +16,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
@@ -33,21 +32,13 @@ public final class ProgramChunkLeases {
     static final int LEASE_TICKS = 200;
     static final int COOLDOWN_TICKS = 40;
     static final int RADIUS = 2;
-    static final TicketType TICKET = new TicketType(LEASE_TICKS + 1,
-            TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE
-                    | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED);
+    static final TicketType<ChunkPos> TICKET = TicketType.create("academy:phase_load_chunk",
+            Comparator.comparingLong(ChunkPos::toLong), LEASE_TICKS + 1);
     private static final Map<Slot, Lease> ACTIVE = new HashMap<>();
     private static final Map<Slot, Integer> RELEASED = new HashMap<>();
     private static final Budget BUDGET = new Budget();
 
     private ProgramChunkLeases() {}
-
-    @SubscribeEvent
-    public static void register(RegisterEvent event) {
-        if (ProgramSpacePolicy.crossingSkill().isPresent()) {
-            event.register(Registries.TICKET_TYPE, AcademyCraft.academy("phase_load_chunk"), () -> TICKET);
-        }
-    }
 
     static boolean prepare(ProgramVmContext vm, ProgramWorldPosition address) {
         var frame = vm.attachment(ProgramExecutionFrame.class).orElseThrow();
@@ -99,13 +90,13 @@ public final class ProgramChunkLeases {
         if (!ProgramSpacePolicy.hasCrossed(player)) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.PHASE_CHUNK_LOCKED, null);
         }
-        var level = player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
+        var level = player.serverLevel().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
         if (level == null) throw new ProgramActionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, "dimension", null);
         var pos = BlockPos.containing(address.x(), address.y(), address.z());
         if (!permitted(level, player, pos)) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "position", null);
         }
-        return new Slot(player.getUUID(), level, ChunkPos.containing(pos));
+        return new Slot(player.getUUID(), level, new ChunkPos(pos));
     }
 
     private static boolean permitted(ServerLevel level, ServerPlayer player, BlockPos pos) {
@@ -186,10 +177,10 @@ public final class ProgramChunkLeases {
         }
 
         boolean ticking() {
-            return slot.level.getChunkSource().getChunkNow(slot.chunk.x(), slot.chunk.z()) != null
-                    && slot.level.areEntitiesActuallyLoadedAndTicking(slot.chunk)
+            return slot.level.getChunkSource().getChunkNow(slot.chunk.x, slot.chunk.z) != null
+                    && slot.level.areEntitiesLoaded(slot.chunk.toLong())
                     && slot.level.isPositionEntityTicking(pos)
-                    && slot.level.isPositionTickingWithEntitiesLoaded(slot.chunk.pack());
+                    && slot.level.isPositionTickingWithEntitiesLoaded(slot.chunk.toLong());
         }
 
         void advance() {
@@ -206,7 +197,7 @@ public final class ProgramChunkLeases {
                     close();
                     return;
                 }
-                slot.level.getChunkSource().addTicketWithRadius(TICKET, slot.chunk, RADIUS);
+                slot.level.getChunkSource().addRegionTicket(TICKET, slot.chunk, RADIUS, slot.chunk, true);
                 ticketed = true;
             }
             if (ticking()) ready = true;
@@ -220,7 +211,7 @@ public final class ProgramChunkLeases {
 
             if (ticketed && ACTIVE.values().stream().noneMatch(other -> other.ticketed
                     && other.slot.level == slot.level && other.slot.chunk.equals(slot.chunk))) {
-                slot.level.getChunkSource().removeTicketWithRadius(TICKET, slot.chunk, RADIUS);
+                slot.level.getChunkSource().removeRegionTicket(TICKET, slot.chunk, RADIUS, slot.chunk, true);
             }
         }
     }

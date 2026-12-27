@@ -1,5 +1,6 @@
 package org.academy.internal.client.ability.aeromanip;
 
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.api.distmarker.Dist;
@@ -7,7 +8,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
@@ -24,7 +25,7 @@ public final class VacuumVisualClient {
     public static int count() { return ACTIVE.size(); }
     public static void receive(VacuumVisuals.Update packet) {
         world();
-        if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
+        if (level == null || !level.dimension().location().equals(packet.dimension)) return;
         var previous = ACTIVE.get(packet.owner);
         if (!packet.active) { if (previous != null) previous.effect.stop(); ACTIVE.remove(packet.owner); return; }
         if (previous == null && ACTIVE.size() >= 64) {
@@ -33,7 +34,7 @@ public final class VacuumVisualClient {
         var effect = previous == null || previous.effect.isStopped() ? VfxGraphManager.INSTANCE.spawn(
                 AcademyCraft.academy("vfxgraph/aeromanip_vacuum_sustained"), packet.position.toVector3f()) : previous.effect;
         effect.setScale(packet.radius);
-        effect.bindReplaySubject(level.getEntity(packet.owner));
+        effect.bindReplaySubject(level.entityStorage.getEntityGetter().get(packet.owner));
         effect.bindFrame((active, camera, partial) -> {
             if (level == null) return false;
             var owner = level.getEntity(packet.ownerId);
@@ -59,5 +60,10 @@ public final class VacuumVisualClient {
         });
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); level = null; }
-    @SubscribeEvent public static void resources(ClientResourceLoadFinishedEvent event) { clear(); }
+    @SubscribeEvent
+    public static void resources(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
+            clear();
+        });
+    }
 }

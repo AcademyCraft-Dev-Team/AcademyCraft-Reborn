@@ -1,5 +1,6 @@
 package org.academy.internal.common.sublevel;
 
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -75,7 +76,7 @@ class SubLevelManifestTest {
         assertThrows(Exception.class, () -> SubLevelManifest.decode(wrong));
 
         var duplicate = SubLevelManifest.encode(List.of(entry)).copy();
-        var list = duplicate.getList("entries").orElseThrow();
+        var list = duplicate.getList("entries", Tag.TAG_COMPOUND);
         list.add(list.get(0).copy());
         duplicate.put("entries", list);
         assertThrows(Exception.class, () -> SubLevelManifest.decode(duplicate));

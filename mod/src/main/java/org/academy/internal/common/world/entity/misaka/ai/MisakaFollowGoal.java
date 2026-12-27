@@ -78,7 +78,7 @@ public final class MisakaFollowGoal extends Goal {
         return sister.level().getEntitiesOfClass(
                 ServerPlayer.class,
                 sister.getBoundingBox().inflate(FOLLOW_RANGE),
-                player -> player.getGameProfile().name().equals(privilege)
+                player -> player.getGameProfile().getName().equals(privilege)
         ).stream().findFirst().orElse(null);
     }
 }

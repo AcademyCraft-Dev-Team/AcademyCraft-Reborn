@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -20,22 +21,22 @@ public final class VectorRedirectEffectPacket
         extends Packet<ClientPacketListener, VectorRedirectEffectPacket> {
     public static final StreamCodec<ByteBuf, VectorRedirectEffectPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
-                Vec3.STREAM_CODEC.encode(buffer, packet.mirrorPoint);
-                Vec3.STREAM_CODEC.encode(buffer, packet.direction);
+                AcademyStreamCodecs.VEC3.encode(buffer, packet.mirrorPoint);
+                AcademyStreamCodecs.VEC3.encode(buffer, packet.direction);
                 ByteBufCodecs.FLOAT.encode(buffer, packet.length);
                 ByteBufCodecs.FLOAT.encode(buffer, packet.radius);
                 ByteBufCodecs.VAR_INT.encode(buffer, packet.kind.ordinal());
                 ByteBufCodecs.VAR_INT.encode(buffer, packet.style.ordinal());
-                ByteBufCodecs.LONG.encode(buffer, packet.seed);
+                AcademyStreamCodecs.LONG.encode(buffer, packet.seed);
             },
             buffer -> new VectorRedirectEffectPacket(
-                    Vec3.STREAM_CODEC.decode(buffer),
-                    Vec3.STREAM_CODEC.decode(buffer),
+                    AcademyStreamCodecs.VEC3.decode(buffer),
+                    AcademyStreamCodecs.VEC3.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
                     enumValue(VectorRedirectKind.values(), ByteBufCodecs.VAR_INT.decode(buffer), VectorRedirectKind.REFLECTION),
                     enumValue(VectorVisualStyle.values(), ByteBufCodecs.VAR_INT.decode(buffer), VectorVisualStyle.ENERGY),
-                    ByteBufCodecs.LONG.decode(buffer)
+                    AcademyStreamCodecs.LONG.decode(buffer)
             )
     );
     private static boolean clientInitialized;
@@ -90,7 +91,7 @@ public final class VectorRedirectEffectPacket
                 plan.attack().executionPolicy().visualStyle(),
                 plan.attack().fingerprint()
         );
-        var level = plan.redirector().level();
+        var level = plan.redirector().serverLevel();
         for (var observer : level.players()) {
             if (observer.distanceToSqr(plan.mirrorPoint()) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(observer, packet);

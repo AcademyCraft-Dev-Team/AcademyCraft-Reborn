@@ -2,7 +2,7 @@ package org.academy.internal.server.misaka;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class MisakaOrbitalCharge {
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
-    private static final Identifier DESIGNATOR_ID = AcademyCraft.academy("laser_designator");
+    private static final ResourceLocation DESIGNATOR_ID = AcademyCraft.academy("laser_designator");
     private static final float GRANT_EPS = 1.0e-4f;
 
     public static void clearRuntime() {
@@ -63,7 +63,7 @@ public final class MisakaOrbitalCharge {
             return;
         }
         clear(player.getUUID());
-        sync(player, false, 0.0f, chargeNeed(player.level().getServer()), 0.0f, "");
+        sync(player, false, 0.0f, chargeNeed(player.serverLevel().getServer()), 0.0f, "");
     }
 
     public static boolean tickCharge(
@@ -71,7 +71,7 @@ public final class MisakaOrbitalCharge {
             UUID satelliteId,
             InteractionContext aim
     ) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null || satelliteId == null) {
             clear(player);
             return false;
@@ -144,7 +144,7 @@ public final class MisakaOrbitalCharge {
             entry.strikeTerrainTarget = target.terrain();
         }
         clear(player);
-        player.sendOverlayMessage(Component.translatable(MisakaOrbitalStrikeSupport.messageKey(result)));
+        player.displayClientMessage(Component.translatable(MisakaOrbitalStrikeSupport.messageKey(result)), true);
         return result == MisakaOrbitalStrikeSupport.BeginResult.OK;
     }
 
@@ -154,14 +154,14 @@ public final class MisakaOrbitalCharge {
 
     public static void onReleased(ServerPlayer player) {
         var session = SESSIONS.remove(player.getUUID());
-        sync(player, false, 0.0f, chargeNeed(player.level().getServer()), 0.0f, "");
+        sync(player, false, 0.0f, chargeNeed(player.serverLevel().getServer()), 0.0f, "");
         if (session != null && session.charge > 1.0e-3f) {
-            player.sendOverlayMessage(Component.translatable("message.academy.laser_designator_charge_cancel"));
+            player.displayClientMessage(Component.translatable("message.academy.laser_designator_charge_cancel"), true);
         }
     }
 
     private static void softBlock(ServerPlayer player, Session session, float need, String statusKey) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server != null) {
             session.touch(server.getTickCount());
         }
@@ -172,7 +172,7 @@ public final class MisakaOrbitalCharge {
         if (isActiveNetwork(player, networkId)) {
             return false;
         }
-        var governance = MisakaNetworkGovernance.get(player.level().getServer());
+        var governance = MisakaNetworkGovernance.get(player.serverLevel().getServer());
         if (!governance.hasPermissionOrOpen(
                 player,
                 networkId,
@@ -183,13 +183,13 @@ public final class MisakaOrbitalCharge {
         )) {
             return false;
         }
-        MisakaActiveNetworkData.get(player.level().getServer())
+        MisakaActiveNetworkData.get(player.serverLevel().getServer())
                 .forceSetActive(player.getUUID(), networkId, gameTime);
         return true;
     }
 
     private static boolean isActiveNetwork(ServerPlayer player, UUID networkId) {
-        var active = MisakaActiveNetworkData.get(player.level().getServer()).getActive(player).orElse(null);
+        var active = MisakaActiveNetworkData.get(player.serverLevel().getServer()).getActive(player).orElse(null);
         return networkId.equals(active);
     }
 

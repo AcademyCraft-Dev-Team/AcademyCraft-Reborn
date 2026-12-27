@@ -1,12 +1,13 @@
 package org.academy.internal.client.renderer.blockentity;
 
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.BlockEntityRenderer;
+import org.academy.api.client.render.state.BlockEntityRenderState;
+
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -30,7 +31,7 @@ public final class SolarGenRenderer implements BlockEntityRenderer<SolarGenBlock
     }
 
     @Override
-    public void extractRenderState(SolarGenBlockEntity blockEntity, SolarGenRenderState renderState, float partialTick, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+    public void extractRenderState(SolarGenBlockEntity blockEntity, SolarGenRenderState renderState, float partialTick, Vec3 cameraPosition, BlockEntityRenderState.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPosition, breakProgress);
         renderState.ageInTicks = blockEntity.ticks + partialTick;
         renderState.facing = blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -47,13 +48,12 @@ public final class SolarGenRenderer implements BlockEntityRenderer<SolarGenBlock
 
         poseStack.pushPose();
         poseStack.translate(0.5f, 1.5f, 0.5f);
-        poseStack.rotate(Axis.XP.rotationDegrees(180));
-        poseStack.rotate(Axis.YP.rotationDegrees(yRot));
+        poseStack.mulPose(Axis.XP.rotationDegrees(180));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
 
         MODEL.setupAnim(renderState);
-        nodeCollector.submitModel(MODEL, renderState, poseStack, RenderTypes.entityCutout(R.textures.model.solar_gen), packedLight, packedOverlay, 0);
+        nodeCollector.submitModel(MODEL, renderState, poseStack, RenderType.entityCutoutNoCull(R.textures.model.solar_gen), packedLight, packedOverlay, 0);
         if (renderState.breakProgress != null) {
-            nodeCollector.submitCrumblingOverlay(MODEL, renderState, poseStack, RenderTypes.entityCutout(R.textures.model.solar_gen), packedLight, packedOverlay, 0, renderState.breakProgress);
         }
 
         poseStack.popPose();

@@ -2,7 +2,7 @@ package org.academy.api.client.render.vfxgraph.shape;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.client.resources.PlayerSkin;
 import org.academy.api.client.render.vfxgraph.curve.MeshDistance;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -42,7 +42,7 @@ public final class HumanoidSurfaceSampler implements SurfaceSampler {
         this.entityId = entityId;
         var level = Minecraft.getInstance().level;
         this.slim = level != null && level.getEntity(entityId) instanceof AbstractClientPlayer player
-                && player.getSkin().model() == PlayerModelType.SLIM;
+                && player.getSkin().model() == PlayerSkin.Model.SLIM;
     }
 
     @Override
@@ -143,9 +143,9 @@ public final class HumanoidSurfaceSampler implements SurfaceSampler {
         if (level == null) return false;
         var entity = level.getEntity(entityId);
         if (entity == null) return false;
-        var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
         var position = entity.getPosition(partialTick);
-        var camera = minecraft.gameRenderer.mainCamera().position();
+        var camera = minecraft.gameRenderer.getMainCamera().getPosition();
         adjustedRoot.set(root);
         adjustedRoot.m30(adjustedRoot.m30() + (float) (camera.x - position.x));
         adjustedRoot.m31(adjustedRoot.m31() + (float) (camera.y - position.y));

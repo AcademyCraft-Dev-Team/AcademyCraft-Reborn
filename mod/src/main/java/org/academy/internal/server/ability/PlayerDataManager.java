@@ -1,7 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.core.Holder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
@@ -62,9 +61,8 @@ public final class PlayerDataManager implements AbilitySubsystem, AbilityPlayers
     private Optional<AbilityCategory> registeredCategory(UUID uuid) {
         return Optional.ofNullable(getData(uuid))
                 .map(PlayerData::getAbilityCategory)
-                .map(Identifier::tryParse)
-                .flatMap(Registries.ABILITY_CATEGORIES::get)
-                .map(Holder::value);
+                .map(ResourceLocation::tryParse)
+                .map(Registries.ABILITY_CATEGORIES::get);
     }
 
     public void setPlayerAbilityCategory(UUID uuid, AbilityCategory abilityCategory) {

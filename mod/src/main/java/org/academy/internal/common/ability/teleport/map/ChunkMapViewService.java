@@ -2,11 +2,11 @@ package org.academy.internal.common.ability.teleport.map;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
@@ -87,7 +87,7 @@ public final class ChunkMapViewService {
 
     public static void onViewRequest(ServerPlayer player, ChunkLeapPackets.ViewRequestPacket packet) {
         if (player == null || packet == null || packet.region() == null) return;
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         if (server == null) return;
         var region = boundByViewDistance(player, packet.region());
         var level = server.getLevel(region.dimension());
@@ -146,7 +146,7 @@ public final class ChunkMapViewService {
             return;
         }
 
-        var id = Identifier.tryParse(packet.dimensionId());
+        var id = ResourceLocation.tryParse(packet.dimensionId());
         if (id != null) {
             ChunkTicketLeaseManager.cancelViewLease(ChunkTicketLeaseManager.viewOwner(player.getUUID(),
                     ResourceKey.create(Registries.DIMENSION, id)));
@@ -178,10 +178,10 @@ public final class ChunkMapViewService {
 
     public static void invalidateChunks(ServerLevel level, ChunkLeapRegion changed) {
         if (level == null || changed == null) return;
-        var dimensionId = level.dimension().identifier().toString();
+        var dimensionId = level.dimension().location().toString();
         for (var session : SESSIONS.values()) {
             if (session.dimension == null || session.region == null) continue;
-            if (!session.dimension.identifier().toString().equals(dimensionId)) continue;
+            if (!session.dimension.location().toString().equals(dimensionId)) continue;
             var overlap = intersect(session.region, changed);
             if (overlap == null) continue;
             for (var x = overlap.minChunkX(); x <= overlap.maxChunkX(); x++) {
@@ -243,7 +243,7 @@ public final class ChunkMapViewService {
             var entry = iterator.next();
             checked++;
             var pos = entry.getKey();
-            if (level.hasChunk(pos.x(), pos.z())) {
+            if (level.hasChunk(pos.x, pos.z)) {
                 iterator.remove();
                 session.pending.add(pos);
             } else if (tick - entry.getValue() > MAX_RETRY_TICKS) {
@@ -271,8 +271,8 @@ public final class ChunkMapViewService {
                 && attempts < RETRY_BUDGET_PER_TICK) {
             var pos = session.pending.poll();
             attempts++;
-            if (MapTileBuilder.sampleChunk(level, pos.x(), pos.z(), texels)) {
-                tiles.add(new ChunkLeapPackets.Tile(pos.x(), pos.z(), texels.clone()));
+            if (MapTileBuilder.sampleChunk(level, pos.x, pos.z, texels)) {
+                tiles.add(new ChunkLeapPackets.Tile(pos.x, pos.z, texels.clone()));
             } else {
 
                 session.awaiting.putIfAbsent(pos, tick);
@@ -281,7 +281,7 @@ public final class ChunkMapViewService {
         }
         if (!tiles.isEmpty()) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.TilesPacket(
-                    session.dimension.identifier().toString(), session.epoch, tiles));
+                    session.dimension.location().toString(), session.epoch, tiles));
         }
     }
 
@@ -290,8 +290,8 @@ public final class ChunkMapViewService {
         session.lastEntityTick = tick;
 
         var region = session.region;
-        var aabb = new AABB(region.minBlockX(), level.getMinY(), region.minBlockZ(),
-                region.maxBlockX() + 1.0, level.getMaxY(), region.maxBlockZ() + 1.0);
+        var aabb = new AABB(region.minBlockX(), level.getMinBuildHeight(), region.minBlockZ(),
+                region.maxBlockX() + 1.0, (level.getMaxBuildHeight() - 1), region.maxBlockZ() + 1.0);
         var markers = new ArrayList<ChunkLeapPackets.Marker>();
         for (var entity : level.getEntitiesOfClass(Entity.class, aabb, candidate -> !candidate.isRemoved())) {
             if (markers.size() >= ChunkLeapPackets.EntitiesPacket.MAX_MARKERS) break;
@@ -328,7 +328,7 @@ public final class ChunkMapViewService {
             }
         } catch (IllegalStateException unavailable) { session.advertisedStructures.clear(); }
         session.structureMarkerIds.keySet().retainAll(session.advertisedStructures.keySet());
-        var dimensionId = level.dimension().identifier().toString();
+        var dimensionId = level.dimension().location().toString();
         MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, markers));
         rememberEntityAdvertisements(player.getUUID(), dimensionId, markers, tick);
     }
@@ -353,7 +353,7 @@ public final class ChunkMapViewService {
         var advertisements = ADVERTISED_ENTITIES.get(player.getUUID());
         if (advertisements == null) return false;
         var advertisedAt = advertisements.get(new EntityAdvertisement(dimensionId, entityUuid));
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         return advertisedAt != null && server != null
                 && server.getTickCount() - advertisedAt < ENTITY_ADVERTISEMENT_TTL_TICKS;
     }
@@ -362,7 +362,7 @@ public final class ChunkMapViewService {
             ProgramStructureReference target) {
         var session = SESSIONS.get(player.getUUID());
         return session != null && session.dimension != null
-                && session.dimension.identifier().equals(target.reference().dimension())
+                && session.dimension.location().equals(target.reference().dimension())
                 && target.runtimeId().equals(session.advertisedStructures.get(target.reference()));
     }
 
@@ -394,7 +394,7 @@ public final class ChunkMapViewService {
             }
         }
         MisakaNetworkServer.send(player, new ChunkLeapPackets.ViewStatusPacket(
-                session.dimension.identifier().toString(), loaded, total));
+                session.dimension.location().toString(), loaded, total));
     }
 
     private static void releaseSession(ViewSession session) {

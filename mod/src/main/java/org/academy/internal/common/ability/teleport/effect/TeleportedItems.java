@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -57,7 +56,7 @@ public final class TeleportedItems {
         if (!merged) {
             if (stacks.size() >= MAX_STACKS) {
 
-                drop(caster.level(), caster, target.position(), item, recall);
+                drop(caster.serverLevel(), caster, target.position(), item, recall);
                 return () -> {};
             }
             stacks.add(new Deposit(caster.getUUID(), item.copy(), recall));
@@ -69,7 +68,7 @@ public final class TeleportedItems {
             if (target.getExistingDataOrNull(AttachmentTypes.TELEPORTED_ITEMS) != reserved) return;
             if (previous.isEmpty()) target.removeData(AttachmentTypes.TELEPORTED_ITEMS);
             else target.setData(AttachmentTypes.TELEPORTED_ITEMS, previous);
-            drop(caster.level(), caster, target.position(), item, recall);
+            drop(caster.serverLevel(), caster, target.position(), item, recall);
         };
     }
 
@@ -105,7 +104,7 @@ public final class TeleportedItems {
                 return;
             }
             destination = Vec3.atCenterOf(level.getWorldBorder().clampToBounds(
-                    destination.x, Math.clamp(destination.y, level.getMinY(), level.getMaxY() - 1), destination.z));
+                    destination.x, Math.clamp(destination.y, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1) - 1), destination.z));
         }
         var dropped = new ItemEntity(level, destination.x, destination.y, destination.z, stack.copy());
         dropped.setDeltaMovement(Vec3.ZERO);
@@ -131,8 +130,8 @@ public final class TeleportedItems {
     private static void returnToCaster(ServerPlayer player, ItemStack stack) {
         if (player.isAlive() && !player.hasDisconnected()) player.getInventory().add(stack);
         if (stack.isEmpty()) return;
-        if (player.drop(stack, false, Prediction.SERVER_ONLY) == null && !stack.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
+        if (player.drop(stack, false) == null && !stack.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(stack);
         }
     }
 }

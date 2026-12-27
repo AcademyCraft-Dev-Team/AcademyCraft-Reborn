@@ -28,8 +28,8 @@ public final class AbilityCastPresentation {
             label = stages > 1 ? Component.translatable("hud.academy.charge.stage",
                     ticks * stages / fullTicks, stages, percent) : Component.literal(percent);
         }
-        player.sendOverlayMessage(Component.translatable("hud.academy.aeromanip_charge",
-                Component.translatable(skill.getDescriptionId()), label));
+        player.displayClientMessage(Component.translatable("hud.academy.aeromanip_charge",
+                Component.translatable(skill.getDescriptionId()), label), true);
     }
 
     public static void triggerPose(LivingEntity actor, SkillCastPoseId pose, int durationTicks) {

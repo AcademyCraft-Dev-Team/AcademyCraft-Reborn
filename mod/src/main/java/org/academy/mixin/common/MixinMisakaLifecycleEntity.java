@@ -2,24 +2,27 @@ package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.RelativeMovement;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityInLevelCallback;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaProtectionRuntime;
 import org.jspecify.annotations.Nullable;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.player.Player;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import net.minecraft.world.level.entity.EntityInLevelCallback;
-import net.minecraft.world.level.portal.TeleportTransition;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.Set;
 
 @Mixin(Entity.class)
 public abstract class MixinMisakaLifecycleEntity {
@@ -28,12 +31,6 @@ public abstract class MixinMisakaLifecycleEntity {
         if (passenger instanceof MisakaSisterEntity && (Object) this instanceof Player player) {
             cir.setReturnValue(player.getPassengers().isEmpty());
         }
-    }
-
-    @WrapOperation(method = "startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/EntityType;canSerialize()Z"))
-    private boolean academy$misakaMount(EntityType<?> type, Operation<Boolean> original) {
-        return (Object) this instanceof MisakaSisterEntity && type == EntityTypes.PLAYER || original.call(type);
     }
 
     @Inject(method = "setRemoved", at = @At("HEAD"), cancellable = true)
@@ -57,27 +54,45 @@ public abstract class MixinMisakaLifecycleEntity {
         return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.removalReason((Entity) (Object) this, reason) : reason;
     }
 
-    @WrapOperation(method = "teleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;teleportCrossDimension(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity;"))
-    private @Nullable Entity academy$completeMisakaTransfer(Entity instance, ServerLevel oldLevel, ServerLevel newLevel,
-                                                   TeleportTransition transition, Operation<Entity> original) {
-        MisakaLifecycleGuard.beginTransfer(instance, newLevel);
+    @WrapMethod(method = "teleportTo(Lnet/minecraft/server/level/ServerLevel;DDDLjava/util/Set;FF)Z")
+    private boolean academy$transferSister(ServerLevel destination, double x, double y, double z,
+                                           Set<RelativeMovement> relatives, float yaw, float pitch,
+                                           Operation<Boolean> original) {
+        var instance = (Entity) (Object) this;
+        if (!(instance instanceof MisakaSisterEntity) || instance.level() == destination) {
+            return original.call(destination, x, y, z, relatives, yaw, pitch);
+        }
+        var rotation = Mth.clamp(pitch, -90.0F, 90.0F);
+        var arrived = instance.changeDimension(new DimensionTransition(destination, new Vec3(x, y, z),
+                instance.getDeltaMovement(), yaw, rotation, DimensionTransition.DO_NOTHING));
+        if (arrived == null || arrived.level() != destination) return false;
+        arrived.setXRot(rotation);
+        arrived.setYHeadRot(yaw);
+        return true;
+    }
+
+    @WrapMethod(method = "changeDimension")
+    private @Nullable Entity academy$completeMisakaTransfer(DimensionTransition transition, Operation<@Nullable Entity> original) {
+        var instance = (Entity) (Object) this;
+        if (!(instance instanceof MisakaSisterEntity) || instance.level() == transition.newLevel()) {
+            return original.call(transition);
+        }
+        MisakaLifecycleGuard.beginTransfer(instance, transition.newLevel());
         Entity result = null;
-        boolean completed = false;
         try {
-            result = original.call(instance, oldLevel, newLevel, transition);
-            completed = true;
+            result = original.call(transition);
         } finally {
-            Entity repaired = MisakaLifecycleGuard.finishTransfer(instance, result);
-            if (completed) result = repaired;
+            result = MisakaLifecycleGuard.finishTransfer(instance, result);
         }
         return result;
     }
+
     @Inject(method = "setLevelCallback", at = @At("HEAD"), cancellable = true)
     private void academy$guardMisakaCallback(EntityInLevelCallback callback, CallbackInfo ci) {
         if (!MisakaLifecycleGuard.allowLevelCallback((Entity) (Object) this, callback)) ci.cancel();
     }
 
-    @Inject(method = "onRemoval", at = @At("RETURN"))
+    @Inject(method = "setRemoved", at = @At("RETURN"))
     private void academy$finishMisakaRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
         MisakaLifecycleGuard.onRemoval((Entity) (Object) this, reason);
     }

@@ -44,12 +44,12 @@ public final class MisakaEquipmentCharging {
             sync(player);
             return;
         }
-        MisakaEquipmentChargingData.get(player.level().getServer()).configure(player.getUUID(), network, enabled);
+        MisakaEquipmentChargingData.get(player.serverLevel().getServer()).configure(player.getUUID(), network, enabled);
         sync(player);
     }
 
     public static MisakaEquipmentEnergyPacket status(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         var settings = MisakaEquipmentChargingData.get(server).settings(player.getUUID());
         var equipment = EquipmentEnergy.snapshot(player);
         UUID network = settings.networkId().orElse(null);

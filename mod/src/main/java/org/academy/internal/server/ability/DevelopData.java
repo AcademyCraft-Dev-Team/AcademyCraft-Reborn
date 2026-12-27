@@ -86,7 +86,7 @@ public class DevelopData {
     public void tick(ServerPlayer player) {
         if (!isDeveloping() || action == null || developerSource == null) return;
         if (developerSource instanceof DevelopmentSource.BlockDevelopmentSource
-                && (developerDimension == null || !developerDimension.equals(player.level().dimension()))) {
+                && (developerDimension == null || !developerDimension.equals(player.serverLevel().dimension()))) {
             fail("Wrong dimension");
             return;
         }

@@ -1,13 +1,14 @@
 package org.academy.api.client.gui.screen
 
+import org.academy.api.client.gui.GuiRenderTarget
+import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.pipeline.RenderTarget
-import com.mojang.blaze3d.pipeline.TextureTarget
-import com.mojang.renderpearl.api.GpuFormat
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.client.event.ScreenEvent
-import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent
+import net.neoforged.neoforge.event.GameShuttingDownEvent
 import net.neoforged.neoforge.common.NeoForge
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.environment.UiEnvironment
@@ -16,7 +17,6 @@ import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.render.post.BackdropBlurEngine
 import org.academy.api.client.thread.RenderThread
-import org.academy.api.client.vanilla.RenderLoopEvent
 import org.academy.api.client.vanilla.ResizeDisplayEvent
 import org.academy.api.client.vanilla.WorldCompositeEvent
 
@@ -28,50 +28,42 @@ class ScreenDispatcher private constructor() {
 
     init {
         val window = Minecraft.getInstance().window
-        renderTarget = TextureTarget("Screen", window.width, window.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
+        renderTarget = Graphics.target("Screen", window.width, window.height, true)
         aboveTarget =
-            TextureTarget("Screen-above", window.width, window.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
+            Graphics.target("Screen-above", window.width, window.height, true)
         uiContext = UiContext()
     }
 
     @SubscribeEvent
     fun onResizeDisplay(event: ResizeDisplayEvent) {
-        renderTarget.resize(event.width, event.height)
-        aboveTarget.resize(event.width, event.height)
+        renderTarget.resize(event.width, event.height, Minecraft.ON_OSX)
+        aboveTarget.resize(event.width, event.height, Minecraft.ON_OSX)
     }
 
     @SubscribeEvent
     fun onScreenRenderPre(event: ScreenEvent.Render.Pre) {
         val mc = Minecraft.getInstance()
-        val screen = mc.gui.screen()
+        val screen = mc.screen
         if (screen == null || screen !== event.screen || screen !is RenderRoot) return
         val w = mc.window
         uiContext.perform(
             screen.root,
-            mc.mouseHandler.getScaledXPos(w), mc.mouseHandler.getScaledYPos(w),
-            mc.deltaTracker.gameTimeDeltaTicks
+            mc.mouseHandler.xpos() * w.guiScaledWidth / w.screenWidth, mc.mouseHandler.ypos() * w.guiScaledHeight / w.screenHeight,
+            mc.timer.gameTimeDeltaTicks
         )
-    }
-
-    @SubscribeEvent
-    fun onRenderLoop(@Suppress("unused") event: RenderLoopEvent) {
-        val mc = Minecraft.getInstance()
-        val screen = mc.gui.screen()
-        if (screen is RenderRoot) {
-            val env = UiEnvironment.get()
-            uiContext.uploadSplit(
-                renderTarget, true,
-                env.physicalWidth / env.guiScale, env.physicalHeight / env.guiScale,
-                aboveTarget, uiContext.blurRegions(), backdropBlur
-            )
-        }
+        val env = UiEnvironment.get()
+        uiContext.uploadSplit(
+            renderTarget, true,
+            env.physicalWidth / env.guiScale, env.physicalHeight / env.guiScale,
+            aboveTarget, uiContext.blurRegions(), backdropBlur
+        )
     }
 
     @SubscribeEvent
     fun onWorldComposite(@Suppress("unused") event: WorldCompositeEvent) {
         val mc = Minecraft.getInstance()
-        val mainTarget = mc.gameRenderer.mainRenderTarget()
-        val screen = mc.gui.screen() as? RenderRoot
+        val mainTarget = mc.mainRenderTarget
+        val screen = mc.screen as? RenderRoot
         if (screen != null) renderImGuiInspector(screen)
         ImGuiUtilApi.endFrame(mainTarget)
     }
@@ -91,7 +83,7 @@ class ScreenDispatcher private constructor() {
     }
 
     @SubscribeEvent
-    fun onClientStopped(@Suppress("unused") event: ClientStoppedEvent) {
+    fun onClientStopped(@Suppress("unused") event: GameShuttingDownEvent) {
         uiContext.close()
         backdropBlur.close()
         renderTarget.destroyBuffers()
@@ -106,6 +98,10 @@ class ScreenDispatcher private constructor() {
         fun init() {
             INSTANCE = ScreenDispatcher()
             NeoForge.EVENT_BUS.register(INSTANCE)
+        }
+
+        internal fun draw(graphics: GuiGraphics) {
+            GuiRenderTarget.blit(graphics, getRenderTarget(), 0, 0, graphics.guiWidth(), graphics.guiHeight())
         }
 
         fun getRenderTarget(): RenderTarget {

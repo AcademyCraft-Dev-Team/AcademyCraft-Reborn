@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:aerospace_signal_cabin"
+        "recipe": "academy:aerospace_signal_cabin"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

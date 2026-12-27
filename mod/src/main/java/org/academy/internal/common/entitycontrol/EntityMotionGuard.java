@@ -40,13 +40,13 @@ public final class EntityMotionGuard {
     private static final ThreadLocal<@Nullable ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
     private static final Set<String> GUARDED_ENTRY_METHODS = Set.of(
             "move", "setDeltaMovement", "addDeltaMovement", "lerpMotion",
-            "teleport", "teleportTo", "teleportRelative", "teleportSetPosition",
-            "absSnapTo", "snapTo", "setPos", "setPosRaw", "copyPosition",
+            "changeDimension", "teleportTo", "teleportRelative",
+            "absMoveTo", "moveTo", "setPos", "setPosRaw", "copyPosition",
             "randomTeleport"
     );
     private static final Set<String> FORCED_PLAYER_METHODS = Set.of(
             "knockback", "push", "teleport", "teleportTo", "teleportRelative",
-            "teleportSetPosition", "absSnapTo", "snapTo", "copyPosition",
+            "changeDimension", "absMoveTo", "moveTo", "copyPosition",
             "setPosRaw", "randomTeleport", "lerpMotion", "lerpPositionAndRotationStep"
     );
 
@@ -243,14 +243,14 @@ public final class EntityMotionGuard {
         });
         applyImprisonmentEffects(entity, durationTicks);
         runInternalCorrection(entity, () -> entity.setDeltaMovement(Vec3.ZERO));
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
     }
 
     private static void applyImprisonmentEffects(LivingEntity entity, long durationTicks) {
         var effectDuration = visibleEffectDuration(durationTicks);
         entity.addEffect(visibleImprisonedEffect(effectDuration));
         entity.addEffect(new MobEffectInstance(
-                MobEffects.MINING_FATIGUE,
+                MobEffects.DIG_SLOWDOWN,
                 effectDuration,
                 0,
                 false,
@@ -300,12 +300,12 @@ public final class EntityMotionGuard {
         runInternalCorrection(entity, () -> {
             entity.setDeltaMovement(Vec3.ZERO);
             if (entity.position().distanceToSqr(state.anchor) > POSITION_EPSILON_SQUARED) {
-                entity.absSnapTo(state.anchor.x, state.anchor.y, state.anchor.z,
+                entity.absMoveTo(state.anchor.x, state.anchor.y, state.anchor.z,
                         entity.getYRot(), entity.getXRot());
             }
         });
         entity.resetFallDistance();
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
     }
 
     public static boolean correctImprisonedPlayer(ServerPlayer player, float yRot, float xRot) {
@@ -322,14 +322,14 @@ public final class EntityMotionGuard {
                         safeYRot, safeXRot
                 );
             } else {
-                player.absSnapTo(
+                player.absMoveTo(
                         state.anchor.x, state.anchor.y, state.anchor.z,
                         safeYRot, safeXRot
                 );
             }
         });
         player.resetFallDistance();
-        player.syncVelocity = true;
+        player.hurtMarked = true;
         return true;
     }
 
@@ -531,7 +531,7 @@ public final class EntityMotionGuard {
     }
 
     private static String dimensionId(Entity entity) {
-        return entity.level().dimension().identifier().toString();
+        return entity.level().dimension().location().toString();
     }
 
     private static void noteAttemptedPosition(Entity entity, Vec3 destination) {

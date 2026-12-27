@@ -1,9 +1,10 @@
 package org.academy.internal.common.structure.transaction;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -63,7 +64,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         if (body == null || !runtime.storage().loadedEntities(body.plot()).map(List::isEmpty).orElse(false)) return Optional.empty();
         var bounds = body.localBounds();
         if (!SubLevelGrowth.valid(bounds,
-                runtime.storage().level().getMinY(), runtime.storage().level().getMaxY())) return Optional.empty();
+                runtime.storage().level().getMinBuildHeight(), (runtime.storage().level().getMaxBuildHeight() - 1))) return Optional.empty();
         var cells = new ArrayList<RestorationCell>();
         for (var position : BlockPos.betweenClosed((int) Math.floor(bounds.minX), (int) Math.floor(bounds.minY),
                 (int) Math.floor(bounds.minZ), (int) Math.ceil(bounds.maxX) - 1,
@@ -114,18 +115,18 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
     public boolean retireRestored(StructureRef target, CompoundTag evidence) {
 
         for (var level : server.getAllLevels()) {
-            if (!level.dimension().identifier().equals(target.dimension())) continue;
+            if (!level.dimension().location().equals(target.dimension())) continue;
             var runtime = SubLevelServer.runtime(level).orElse(null);
             if (runtime == null) return false;
             var id = new SubLevelId(target.id());
             var body = runtime.get(id).orElse(null);
 
             if (body == null) return !runtime.hasPersisted(id);
-            var images = evidence.getList("cells").orElseThrow();
+            var images = TagValues.getList(evidence, "cells").orElseThrow();
             var cells = new LinkedHashMap<BlockPos, StructureBlockData>();
             for (var item : images) {
                 if (!(item instanceof CompoundTag image)) return false;
-                var local = new BlockPos(image.getInt("x").orElseThrow(), image.getInt("y").orElseThrow(), image.getInt("z").orElseThrow());
+                var local = new BlockPos(TagValues.getInt(image, "x").orElseThrow(), TagValues.getInt(image, "y").orElseThrow(), TagValues.getInt(image, "z").orElseThrow());
                 cells.put(local, StructureCellPayload.decode(runtime.host(), image));
             }
 
@@ -326,17 +327,17 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         }
     }
 
-    @Override public Identifier backendId() { return SubLevelStructureRefs.BACKEND; }
+    @Override public ResourceLocation backendId() { return SubLevelStructureRefs.BACKEND; }
 
     private @Nullable SubLevelRuntime runtime(StructureRef target) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel capture requires the server thread");
         if (!SubLevelStructureRefs.isSubLevel(target)) return null;
         return SubLevelServer.runtime(server, new SubLevelId(target.id()))
-                .filter(value -> value.host().dimension().identifier().equals(target.dimension())).orElse(null);
+                .filter(value -> value.host().dimension().location().equals(target.dimension())).orElse(null);
     }
 
     private static StructureHandle handle(SubLevelRuntime runtime, SubLevel value) {
-        return new SubLevelStructureHandle(value, runtime.storage(), runtime.host().dimension().identifier());
+        return new SubLevelStructureHandle(value, runtime.storage(), runtime.host().dimension().location());
     }
 
     private static boolean inside(SubLevel value, BlockPos local) {

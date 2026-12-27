@@ -1,8 +1,9 @@
 package org.academy.internal.client.render.vfx;
 
+import org.academy.api.client.render.state.CameraRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.GlowEffect;
@@ -58,7 +59,7 @@ public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
         history.beginFrame();
-        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
+        var camera = CameraRenderState.current().pos;
         var iterator = cuts.iterator();
         while (iterator.hasNext()) {
             var instance = iterator.next();

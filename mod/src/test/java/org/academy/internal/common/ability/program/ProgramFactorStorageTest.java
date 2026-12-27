@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.ability.program.ProgramSharedVariables;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramFactorStorage;
 import org.academy.api.common.ability.program.ProgramStructureReference;
@@ -23,8 +23,8 @@ class ProgramFactorStorageTest {
 
     @Test
     void allKindsRoundTripThroughTheSharedVariableEnvelope() {
-        var structure = new StructureRef(new UUID(3, 4), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native"), Long.MAX_VALUE);
+        var structure = new StructureRef(new UUID(3, 4), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:native"), Long.MAX_VALUE);
         var values = List.of(TEXT, NUMBER, ENTITY, ProgramFactor.Empty.INSTANCE,
                 new ProgramFactor.Logical(true), new ProgramFactor.Vector(new ProgramVector(0, -3.4, 5.7)),
                 new ProgramFactor.Structure(new ProgramStructureReference(structure, new UUID(5, 6))),

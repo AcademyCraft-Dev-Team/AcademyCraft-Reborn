@@ -1,5 +1,6 @@
 package org.academy.internal.client.ability.program
 
+import org.lwjgl.glfw.GLFW
 import org.academy.api.client.ability.program.ModularProgramEditorSession
 import org.academy.api.client.ability.program.ProgramWindow
 import org.academy.api.client.ability.program.ProgramEditors
@@ -11,12 +12,12 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonPrimitive
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.input.CharacterEvent
-import net.minecraft.client.input.KeyEvent
-import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.client.gui.GuiGraphics
+import org.academy.api.client.input.CharacterEvent
+import org.academy.api.client.input.KeyEvent
+import org.academy.api.client.gui.event.MouseButtonEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.locale.Language
 import org.academy.api.client.ability.program.ProgramNodePalette
 import org.academy.api.client.gui.environment.UiEnvironment
@@ -66,7 +67,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     ProgramWindow(session.title()) {
     private val definition: AbilityProgramDefinition
     private val catalog: ProgramEditorNodeCatalog
-    private val capabilities: Set<Identifier>
+    private val capabilities: Set<ResourceLocation>
     private val accentColor: Int
     private var document: ProgramEditorDocument
     private var revision: Long
@@ -436,8 +437,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
     }
 
-    override fun extractRenderState(
-        graphics: GuiGraphicsExtractor,
+    override fun render(
+        graphics: GuiGraphics,
         mouseX: Int,
         mouseY: Int,
         a: Float
@@ -447,7 +448,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         syncPackageInput()
         editorSurface?.invalidate()
         tooltipSurface?.invalidate()
-        super.extractRenderState(graphics, mouseX, mouseY, a)
+        super.render(graphics, mouseX, mouseY, a)
         val guide = precisionGuide ?: return
         val chrome = precisionChrome ?: return
         if (packageDialog != null || numericUpgradePreview != null || quickInsert != null ||
@@ -484,8 +485,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     syncLayout()
                     val minecraft = Minecraft.getInstance()
                     val window = minecraft.window
-                    val mouseX = renderMouseCoordinate(minecraft.mouseHandler.getScaledXPos(window))
-                    val mouseY = renderMouseCoordinate(minecraft.mouseHandler.getScaledYPos(window))
+                    val mouseX = renderMouseCoordinate(minecraft.mouseHandler.xpos() * window.guiScaledWidth / window.screenWidth)
+                    val mouseY = renderMouseCoordinate(minecraft.mouseHandler.ypos() * window.guiScaledHeight / window.screenHeight)
                     val graphics = ProgramUiGraphics(context)
                     renderStructure(graphics)
                     val chrome = precisionChrome
@@ -514,8 +515,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             if (numericUpgradePreview != null || packageDialog != null) return
             val minecraft = Minecraft.getInstance()
             val window = minecraft.window
-            val mouseX = renderMouseCoordinate(minecraft.mouseHandler.getScaledXPos(window))
-            val mouseY = renderMouseCoordinate(minecraft.mouseHandler.getScaledYPos(window))
+            val mouseX = renderMouseCoordinate(minecraft.mouseHandler.xpos() * window.guiScaledWidth / window.screenWidth)
+            val mouseY = renderMouseCoordinate(minecraft.mouseHandler.ypos() * window.guiScaledHeight / window.screenHeight)
             val graphics = ProgramUiGraphics(context)
             val chrome = precisionChrome
             if (chrome != null && precisionMoreOpen) renderPrecisionMenu(graphics, chrome, mouseX, mouseY)
@@ -2216,7 +2217,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     if (packageState.selection != null) confirmPackage()
                     else insertPackage(packageState.selected)
                 }
-                InputConstants.KEY_E -> if ((e.modifiers() and InputConstants.MOD_CONTROL) != 0
+                InputConstants.KEY_E -> if ((e.modifiers() and GLFW.GLFW_MOD_CONTROL) != 0
                     && packageControlEnabled(packageState, "edit")) editPackage(packageState.selected)
                     else if (packageState.selection != null) dispatchTextInputKey(e)
                 InputConstants.KEY_UP -> scrollPackages(-1)
@@ -2225,10 +2226,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             }
             return true
         }
-        if (e.key() == InputConstants.KEY_G && (e.modifiers() and InputConstants.MOD_CONTROL) != 0
+        if (e.key() == InputConstants.KEY_G && (e.modifiers() and GLFW.GLFW_MOD_CONTROL) != 0
             && session.supportsPackages() && numericUpgradePreview == null && quickInsert == null
         ) {
-            if ((e.modifiers() and InputConstants.MOD_SHIFT) != 0 || packageEdit != null) openPackageLibrary()
+            if ((e.modifiers() and GLFW.GLFW_MOD_SHIFT) != 0 || packageEdit != null) openPackageLibrary()
             else openPackageSelection()
             return true
         }
@@ -2269,7 +2270,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     if (quick.selected in entries.indices) insertQuickEntry(quick, entries[quick.selected])
                 }
                 InputConstants.KEY_V -> {
-                    if ((e.modifiers() and InputConstants.MOD_CONTROL) != 0) {
+                    if ((e.modifiers() and GLFW.GLFW_MOD_CONTROL) != 0) {
                         quick.query = (quick.query + UiEnvironment.get().clipboard())
                             .filter { !Character.isISOControl(it) }.take(64)
                         quick.selected = 0
@@ -2313,14 +2314,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             deleteSelected()
             return true
         }
-        if ((e.modifiers() and InputConstants.MOD_CONTROL) != 0) {
+        if ((e.modifiers() and GLFW.GLFW_MOD_CONTROL) != 0) {
             if (e.key() == InputConstants.KEY_C) {
-                if ((e.modifiers() and InputConstants.MOD_SHIFT) != 0) exportProgram()
+                if ((e.modifiers() and GLFW.GLFW_MOD_SHIFT) != 0) exportProgram()
                 else copySelected()
                 return true
             }
             if (e.key() == InputConstants.KEY_V) {
-                if ((e.modifiers() and InputConstants.MOD_SHIFT) != 0) importProgram()
+                if ((e.modifiers() and GLFW.GLFW_MOD_SHIFT) != 0) importProgram()
                 else pasteClipboard()
                 return true
             }
@@ -2382,14 +2383,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         )
     }
 
-    override fun keyReleased(e: KeyEvent): Boolean {
+    override fun keyReleased(event: KeyEvent): Boolean {
         if (numericUpgradePreview != null) return true
-        if (e.key() == InputConstants.KEY_SPACE) {
+        if (event.key() == InputConstants.KEY_SPACE) {
             spaceDown = false
             panning = false
             return true
         }
-        return super.keyReleased(e)
+        return super.keyReleased(event)
     }
 
     override fun onClose() {
@@ -2719,7 +2720,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     }
 
     private fun numericUpgradeIdentityCurrent(plan: ProgramNumericUpgrades.Plan): Boolean =
-        Minecraft.getInstance().gui.screen() === this && slot == numericUpgradeSlot
+        Minecraft.getInstance().screen === this && slot == numericUpgradeSlot
             && revision == numericUpgradeRevision && session.revision() == numericUpgradeSessionRevision
             && ProgramNodeExtensionIndex.snapshot(plan.source().category()) === numericUpgradeExtensions
 
@@ -3041,8 +3042,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     return
                 }
                 val client = Minecraft.getInstance()
-                val hover = picker.rowAt(client.mouseHandler.getScaledXPos(client.window),
-                    client.mouseHandler.getScaledYPos(client.window), panel.scrollY)
+                val hover = picker.rowAt(client.mouseHandler.xpos() * client.window.guiScaledWidth / client.window.screenWidth,
+                    client.mouseHandler.ypos() * client.window.guiScaledHeight / client.window.screenHeight, panel.scrollY)
                 val first = (panel.scrollY / rowHeight).toInt()
                 for (i in first..minOf(first + picker.visibleRows, picker.matches.lastIndex)) {
                     val y = i * rowHeight
@@ -4745,7 +4746,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         fun renderMouseCoordinate(value: Double): Int = if (value.isFinite()) value.roundToInt() else -1
 
         @JvmStatic
-        fun categoryAccent(category: Identifier): Int = when (category.path) {
+        fun categoryAccent(category: ResourceLocation): Int = when (category.path) {
             AbilityCategoryNames.ACCELERATOR -> 0xFFD4DCE2.toInt()
             AbilityCategoryNames.MELTDOWNER -> 0xFF59D68A.toInt()
             AbilityCategoryNames.AEROMANIP -> 0xFF8EDCF3.toInt()
@@ -4775,7 +4776,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             else -> PrecisionGraph.Diagnostic.MALFORMED
         }
 
-        private fun configurationFieldLabel(id: Identifier, field: String): Component =
+        private fun configurationFieldLabel(id: ResourceLocation, field: String): Component =
             if (id == CommonProgramNodeIds.THROW_HELD_BLOCK && field == "impact_damage")
                 Component.translatable("screen.academy.program.configuration.field.toggle_damage")
             else Component.translatable("screen.academy.program.configuration.field.$field")
@@ -4879,8 +4880,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             )
         }
 
-        private fun categoryName(category: Identifier): Component {
-            val registered = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.getValue(category)
+        private fun categoryName(category: ResourceLocation): Component {
+            val registered = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.get(category)
             return Component.translatable(
                 registered?.descriptionId
                     ?: "ability_category.${category.namespace}.${category.path}"

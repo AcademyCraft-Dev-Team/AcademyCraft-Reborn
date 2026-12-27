@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skystrike;
 
+import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.phys.Vec3;
@@ -28,8 +29,8 @@ class SkyStrikeVisualPacketTest {
     @Test
     void unknownProfileFallsBackToLightweightStorm() {
         var buffer = Unpooled.buffer();
-        Vec3.STREAM_CODEC.encode(buffer, Vec3.ZERO);
-        ByteBufCodecs.LONG.encode(buffer, 9L);
+        AcademyStreamCodecs.VEC3.encode(buffer, Vec3.ZERO);
+        AcademyStreamCodecs.LONG.encode(buffer, 9L);
         buffer.writeByte(127);
 
         var decoded = SkyStrikeVisualPacket.CODEC.decode(buffer);

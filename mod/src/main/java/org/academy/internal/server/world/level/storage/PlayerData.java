@@ -3,7 +3,7 @@ package org.academy.internal.server.world.level.storage;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityLevel;
@@ -88,7 +88,7 @@ public final class PlayerData implements AbilityPlayerData {
     private @Nullable Map<String, JsonElement> legacyStates;
     @SerializedName("addonStates")
     private @Nullable Map<String, JsonElement> addonStates = new HashMap<>();
-    private transient @Nullable Map<Identifier, Object> runtimeExtensions;
+    private transient @Nullable Map<ResourceLocation, Object> runtimeExtensions;
     @SerializedName("electromasterMigrated")
     private boolean electromasterMigrated;
     @SerializedName("ironSandInitialized")
@@ -153,9 +153,9 @@ public final class PlayerData implements AbilityPlayerData {
     }
 
     private static int resolveMaxSkillLevel(String skillId) {
-        var id = Identifier.tryParse(skillId);
+        var id = ResourceLocation.tryParse(skillId);
         if (id == null) return 3;
-        return Registries.SKILLS.get(id)
+        return Registries.SKILLS.getHolder(id)
                 .map(reference -> reference.value().getMaxSkillLevel())
                 .orElse(3);
     }
@@ -280,7 +280,7 @@ public final class PlayerData implements AbilityPlayerData {
         return addonStates;
     }
 
-    private Map<Identifier, Object> runtimeExtensions() {
+    private Map<ResourceLocation, Object> runtimeExtensions() {
         if (runtimeExtensions == null) runtimeExtensions = new HashMap<>();
         return runtimeExtensions;
     }
@@ -360,7 +360,7 @@ public final class PlayerData implements AbilityPlayerData {
     public void setProgramSharedVariable(
             String category, String name, ProgramSharedVariables.SavedValue value
     ) {
-        sharedVariables().computeIfAbsent(category, _ -> new HashMap<>()).put(name, value);
+        sharedVariables().computeIfAbsent(category, unused -> new HashMap<>()).put(name, value);
         markDirty();
     }
 
@@ -521,7 +521,7 @@ public final class PlayerData implements AbilityPlayerData {
             return true;
         }
         return abilityProgramBooks.entrySet().removeIf(entry ->
-                Identifier.tryParse(entry.getKey()) == null
+                ResourceLocation.tryParse(entry.getKey()) == null
                         || entry.getValue().isBlank());
     }
 

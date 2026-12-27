@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.space;
 
+import net.minecraft.world.level.Level;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.dedicated.DedicatedServer;
@@ -62,7 +63,7 @@ final class VectorTranslation {
         if (!(actor instanceof ServerPlayer) && !EventHooks.canEntityGrief(level, actor)) return failure(PROTECTED);
         var transfer = BlockTransferRuntime.directTranslation(actor, source, BlockPos.containing(offset),
                 (world, cell) -> world == level && VectorSpaceRuntime.live(actor, context.level())
-                        && level.areEntitiesLoaded(ChunkPos.pack(cell)) && allowed.test(Vec3.atCenterOf(cell))
+                        && level.areEntitiesLoaded(ChunkPos.asLong(cell)) && allowed.test(Vec3.atCenterOf(cell))
                         && (actor instanceof ServerPlayer || !protectedSpawn(level, cell))
                         && VectorSpaceRuntime.editable(actor, level, cell), execute);
         return switch (transfer.status()) {
@@ -77,11 +78,11 @@ final class VectorTranslation {
 
     private static boolean protectedSpawn(ServerLevel level, BlockPos cell) {
         if (!level.getServer().isDedicatedServer() || !(level.getServer() instanceof DedicatedServer server)
-                || server.spawnProtectionRadius() <= 0 || server.getPlayerList().getOps().isEmpty()) return false;
-        var spawn = level.getRespawnData();
-        if (spawn.dimension() != level.dimension()) return false;
-        return Math.max(Math.abs(cell.getX() - spawn.pos().getX()), Math.abs(cell.getZ() - spawn.pos().getZ()))
-                <= server.spawnProtectionRadius();
+                || server.getSpawnProtectionRadius() <= 0 || server.getPlayerList().getOps().isEmpty()) return false;
+        var spawn = level.getSharedSpawnPos();
+        if (level.dimension() != Level.OVERWORLD) return false;
+        return Math.max(Math.abs(cell.getX() - spawn.getX()), Math.abs(cell.getZ() - spawn.getZ()))
+                <= server.getSpawnProtectionRadius();
     }
 
     static Translation entity(AbilityActorContext context, LivingEntity target, Vec3 offset, Predicate<Vec3> allowed,
@@ -101,7 +102,7 @@ final class VectorTranslation {
         var destination = body.move(offset);
         var area = self ? destination : body.expandTowards(offset);
         if (!ProgramProjection.loadedArea(level, area.inflate(1))
-                || !level.areEntitiesLoaded(ChunkPos.pack(BlockPos.containing(end)))) return failure(UNLOADED);
+                || !level.areEntitiesLoaded(ChunkPos.asLong(BlockPos.containing(end)))) return failure(UNLOADED);
         if (!self && !VectorTimeRuntime.canTranslateMob(level, target)) return failure(IMMUNE);
         var admission = new EntitySpatialTransfers.Admission(entity -> entity == target
                 && VectorSpaceRuntime.live(actor, context.level()) && VectorSpaceRuntime.live(target, level)
@@ -130,7 +131,7 @@ final class VectorTranslation {
 
         if (!target.getDeltaMovement().equals(velocity)) {
             EntityMotionGuard.runWithMotionSource(actor, () -> target.setDeltaMovement(velocity));
-            target.syncVelocity = true;
+            target.hurtMarked = true;
         }
         if (target instanceof ServerPlayer player) player.connection.send(new ClientboundSetEntityMotionPacket(player));
         return new Translation(OK, target.position());

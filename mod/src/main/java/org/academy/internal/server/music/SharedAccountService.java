@@ -151,7 +151,7 @@ public final class SharedAccountService {
         var ok = true;
         switch (packet.action()) {
             case UPLOAD, CLEAR -> {
-                if (!Commands.LEVEL_GAMEMASTERS.check(player.permissions())) {
+                if (!player.hasPermissions(Commands.LEVEL_GAMEMASTERS)) {
                     sendStatus(player, provider, "message.academy.music_account.no_permission", false);
                     return;
                 }
@@ -160,7 +160,7 @@ public final class SharedAccountService {
                         upload(provider, packet.payload());
                         messageKey = "message.academy.music_account.uploaded";
                         AcademyCraft.LOGGER.info("Shared music account '{}' uploaded by {}",
-                                provider, player.getGameProfile().name());
+                                provider, player.getGameProfile().getName());
                     } catch (IllegalArgumentException exception) {
                         ok = false;
                         messageKey = "message.academy.music_account.payload_invalid";

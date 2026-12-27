@@ -1,12 +1,12 @@
 package org.academy.internal.common.world.item;
 
-import com.geckolib.animatable.GeoItem;
-import com.geckolib.animatable.client.GeoRenderProvider;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.renderer.GeoItemRenderer;
-import com.geckolib.util.GeckoLibUtil;
-import net.minecraft.resources.Identifier;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.renderer.GeoItemRenderer;
+import software.bernie.geckolib.util.GeckoLibUtil;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
 import org.academy.internal.client.renderer.item.GeoBlockItemRenderer;
@@ -16,22 +16,22 @@ import java.util.function.Consumer;
 
 public class GeoBlockItem extends BlockItem implements GeoItem {
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
-    private final Identifier geoModelId;
+    private final ResourceLocation geoModelId;
     private final float renderScale;
     private final boolean sharedRelayPlatformTexture;
 
-    public GeoBlockItem(Block block, Properties properties, Identifier geoModelId) {
+    public GeoBlockItem(Block block, Properties properties, ResourceLocation geoModelId) {
         this(block, properties, geoModelId, 1.0F, false);
     }
 
-    public GeoBlockItem(Block block, Properties properties, Identifier geoModelId, float renderScale) {
+    public GeoBlockItem(Block block, Properties properties, ResourceLocation geoModelId, float renderScale) {
         this(block, properties, geoModelId, renderScale, false);
     }
 
     public GeoBlockItem(
             Block block,
             Properties properties,
-            Identifier geoModelId,
+            ResourceLocation geoModelId,
             float renderScale,
             boolean sharedRelayPlatformTexture
     ) {

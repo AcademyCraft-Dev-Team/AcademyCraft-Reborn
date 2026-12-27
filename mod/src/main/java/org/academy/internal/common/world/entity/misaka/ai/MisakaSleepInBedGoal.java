@@ -115,6 +115,6 @@ public final class MisakaSleepInBedGoal extends Goal {
     private static boolean isAvailable(ServerLevel level, BlockPos pos) {
         if (!level.isPositionEntityTicking(pos)) return false;
         var state = level.getBlockState(pos);
-        return state.is(BlockTags.BEDS) && !state.getValueOrElse(BedBlock.OCCUPIED, true);
+        return state.is(BlockTags.BEDS) && !state.getOptionalValue(BedBlock.OCCUPIED).orElse(true);
     }
 }

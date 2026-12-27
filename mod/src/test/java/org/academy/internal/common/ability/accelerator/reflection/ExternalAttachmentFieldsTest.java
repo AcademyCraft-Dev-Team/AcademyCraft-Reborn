@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.jspecify.annotations.Nullable;
@@ -139,10 +139,10 @@ class ExternalAttachmentFieldsTest {
 
     @Test
     void extractsAttachmentIdDirectlyFromFieldId() {
-        var fieldId = Identifier.parse("fixture:attachment/living_props/radiation");
-        assertEquals(Identifier.parse("fixture:living_props"), ExternalAttachmentFields.attachmentIdOf(fieldId));
-        var nested = Identifier.parse("fixture:attachment/sub/living_props/rad__level");
-        assertEquals(Identifier.parse("fixture:sub/living_props"), ExternalAttachmentFields.attachmentIdOf(nested));
-        assertNull(ExternalAttachmentFields.attachmentIdOf(Identifier.parse("minecraft:poison")));
+        var fieldId = ResourceLocation.parse("fixture:attachment/living_props/radiation");
+        assertEquals(ResourceLocation.parse("fixture:living_props"), ExternalAttachmentFields.attachmentIdOf(fieldId));
+        var nested = ResourceLocation.parse("fixture:attachment/sub/living_props/rad__level");
+        assertEquals(ResourceLocation.parse("fixture:sub/living_props"), ExternalAttachmentFields.attachmentIdOf(nested));
+        assertNull(ExternalAttachmentFields.attachmentIdOf(ResourceLocation.parse("minecraft:poison")));
     }
 }

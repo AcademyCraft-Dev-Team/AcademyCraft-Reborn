@@ -32,17 +32,17 @@ public final class NativeStructurePhysicsGeometry {
 
     private static final Set<Class<?>> STATE_SHAPES = Set.of(Block.class, RotatedPillarBlock.class,
             SlabBlock.class, StairBlock.class, FenceBlock.class, WallBlock.class, GrassBlock.class,
-            SnowyBlock.class, MyceliumBlock.class, SandBlock.class, ColoredFallingBlock.class,
-            FarmlandBlock.class, PathBlock.class, MudBlock.class, DropExperienceBlock.class, RedStoneOreBlock.class,
+            SnowyDirtBlock.class, MyceliumBlock.class, ColoredFallingBlock.class,
+            FarmBlock.class, DirtPathBlock.class, MudBlock.class, DropExperienceBlock.class, RedStoneOreBlock.class,
             RedstoneLampBlock.class, FurnaceBlock.class, BlastFurnaceBlock.class, SmokerBlock.class,
             DispenserBlock.class, DropperBlock.class, HopperBlock.class, LeverBlock.class,
-            LeavesBlock.class, TintedParticleLeavesBlock.class, UntintedParticleLeavesBlock.class,
+            LeavesBlock.class, CherryLeavesBlock.class,
             MangroveLeavesBlock.class);
 
     private static final Set<Class<?>> EMPTY_TERRAIN_PLANTS = Set.of(TallGrassBlock.class,
             DoublePlantBlock.class, FlowerBlock.class, TallFlowerBlock.class, SaplingBlock.class, MushroomBlock.class,
-            DryVegetationBlock.class, ShortDryGrassBlock.class, TallDryGrassBlock.class,
-            BushBlock.class, FlowerBedBlock.class, LeafLitterBlock.class,
+            DeadBushBlock.class,
+            BushBlock.class, PinkPetalsBlock.class,
             CropBlock.class, CarrotBlock.class, PotatoBlock.class, BeetrootBlock.class, TorchflowerCropBlock.class,
             StemBlock.class, AttachedStemBlock.class, NetherWartBlock.class, SugarCaneBlock.class,
             SweetBerryBushBlock.class);
@@ -80,7 +80,7 @@ public final class NativeStructurePhysicsGeometry {
             for (int index = 0; index < sections.length; index++) {
                 var section = sections[index];
                 if (section.hasOnlyAir()) continue;
-                int baseY = storage.getMinY() + index * 16;
+                int baseY = storage.getMinBuildHeight() + index * 16;
                 for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
                     if (section.getBlockState(x, y, z).isAir()) continue;
                     if (++nonAir > MAX_STRUCTURE_CELLS) {
@@ -177,10 +177,10 @@ public final class NativeStructurePhysicsGeometry {
             throw denied(Failure.INVALID_BOUNDS, "Invalid terrain region or collision budget");
         }
         int minX = floor(worldBounds.minX) - 1;
-        int minY = Math.max(host.getMinY(), floor(worldBounds.minY) - 1);
+        int minY = Math.max(host.getMinBuildHeight(), floor(worldBounds.minY) - 1);
         int minZ = floor(worldBounds.minZ) - 1;
         int maxX = floor(worldBounds.maxX) + 1;
-        int maxY = Math.min(host.getMaxY(), floor(worldBounds.maxY) + 1);
+        int maxY = Math.min((host.getMaxBuildHeight() - 1), floor(worldBounds.maxY) + 1);
         int maxZ = floor(worldBounds.maxZ) + 1;
         requireCellBudget(minX, minY, minZ, maxX, maxY, maxZ);
         return new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
@@ -451,7 +451,7 @@ public final class NativeStructurePhysicsGeometry {
 
         @Override public FluidState getFluidState(BlockPos position) { return getBlockState(position).getFluidState(); }
         @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
+        @Override public int getMinBuildHeight() { return level.getMinBuildHeight(); }
     }
 
     private static boolean validBounds(AABB bounds) {

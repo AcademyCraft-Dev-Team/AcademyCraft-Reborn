@@ -1,10 +1,9 @@
 package org.academy.api.common.geometry;
 
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
-import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Zombie;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +30,6 @@ public final class EntityMaterialProfiles {
         var registered = REGISTERED.get(target.getType());
         if (registered != null) return registered;
         if (target instanceof AbstractSkeleton || target instanceof Zombie) return HUMANOID;
-        return target.getType() == EntityTypes.CREEPER ? CREEPER : MaterialGrid.FULL;
+        return target.getType() == EntityType.CREEPER ? CREEPER : MaterialGrid.FULL;
     }
 }

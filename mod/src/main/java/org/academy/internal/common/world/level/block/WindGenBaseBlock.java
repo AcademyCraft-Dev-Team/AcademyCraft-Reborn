@@ -1,5 +1,9 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import com.mojang.serialization.MapCodec;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.core.BlockPos;
@@ -50,6 +54,22 @@ public final class WindGenBaseBlock extends MultiBlock {
     );
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
+    @Override
+    protected MapCodec<WindGenBaseBlock> codec() {
+        return simpleCodec(WindGenBaseBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof Container container && (!(container instanceof MultiBlockEntity part) || part.isMain())) {
+                Containers.dropContents(level, pos, container);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
+
     public WindGenBaseBlock(Properties properties) {
         super(properties.noOcclusion());
     }
@@ -72,13 +92,13 @@ public final class WindGenBaseBlock extends MultiBlock {
                 if (mainPos == null) return InteractionResult.FAIL;
                 poseStack.translate(mainPos.getX(), mainPos.getY(), mainPos.getZ());
                 poseStack.translate(0.5f, 1.5f, 0.5f);
-                poseStack.rotate(Axis.XP.rotationDegrees(180));
+                poseStack.mulPose(Axis.XP.rotationDegrees(180));
 
                 var yRot = state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite().toYRot();
-                poseStack.rotate(Axis.YP.rotationDegrees(yRot));
+                poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
 
                 poseStack.translate(0, 0.3075f, 0.625f);
-                poseStack.rotate(Axis.XP.rotationDegrees(17.5f));
+                poseStack.mulPose(Axis.XP.rotationDegrees(17.5f));
 
                 var matrix = poseStack.last().pose();
 
@@ -120,16 +140,16 @@ public final class WindGenBaseBlock extends MultiBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         if (stack.is(Items.WIND_GEN_PILLAR.get())) {
-            return InteractionResult.PASS;
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(TYPE) == MultiBlockType.SUBJECT ? cube(8.8692435136, 16, 8.8692435136) : super.getShape(state, level, pos, context);
+        return state.getValue(TYPE) == MultiBlockType.SUBJECT ? box(3.5653782432, 0, 3.5653782432, 12.4346217568, 16, 12.4346217568) : super.getShape(state, level, pos, context);
     }
 
     @Override
@@ -161,7 +181,7 @@ public final class WindGenBaseBlock extends MultiBlock {
     public @Nullable MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof WindGenBaseBlockEntity windGenBaseBlockEntity) {
             if (windGenBaseBlockEntity.getMain() instanceof WindGenBaseBlockEntity windGenBaseBlock) {
-                return new SimpleMenuProvider((containerId, playerInventory, _) -> new WindGenMenu(containerId, playerInventory, ContainerLevelAccess.create(level, pos), windGenBaseBlock), Component.empty());
+                return new SimpleMenuProvider((containerId, playerInventory, unused) -> new WindGenMenu(containerId, playerInventory, ContainerLevelAccess.create(level, pos), windGenBaseBlock), Component.empty());
             }
         }
         return null;

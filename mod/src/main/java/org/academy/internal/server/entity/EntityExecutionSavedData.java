@@ -1,10 +1,12 @@
 package org.academy.internal.server.entity;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.world.level.storage.MisakaSavedDataCodecs;
 
@@ -31,6 +33,11 @@ public final class EntityExecutionSavedData extends SavedData {
             EntityExecutionSavedData::new, data -> List.copyOf(data.tombstones.values()));
     public static final SavedDataType<EntityExecutionSavedData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("entity_execution"), EntityExecutionSavedData::new, CODEC);
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
     private final Map<UUID, Tombstone> tombstones = new HashMap<>();
 
     public EntityExecutionSavedData() {
@@ -41,7 +48,7 @@ public final class EntityExecutionSavedData extends SavedData {
     }
 
     public static EntityExecutionSavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     public boolean contains(UUID targetId) {

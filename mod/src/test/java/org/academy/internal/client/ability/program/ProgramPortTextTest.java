@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
@@ -28,7 +28,7 @@ class ProgramPortTextTest {
     @Test
     void everyBuiltinDataPortHasALocalizedPurposeAndTypeInBothLanguages() throws IOException {
         var languages = Map.of("zh_cn", language("zh_cn"), "en_us", language("en_us"));
-        var seen = new HashSet<Identifier>();
+        var seen = new HashSet<ResourceLocation>();
         for (var definition : AbilityProgramDefinitions.all()) {
             for (var entry : definition.editorCatalog().entries()) {
                 if (!seen.add(entry.id())) continue;
@@ -59,7 +59,7 @@ class ProgramPortTextTest {
         var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
         var zh = language("zh_cn");
         var en = language("en_us");
-        for (var id : new Identifier[]{CommonProgramNodeIds.CHAT_TEXT, CommonProgramNodeIds.CHAT_TRIGGER_MESSAGE,
+        for (var id : new ResourceLocation[]{CommonProgramNodeIds.CHAT_TEXT, CommonProgramNodeIds.CHAT_TRIGGER_MESSAGE,
                 ProgramFactorCatalog.variant(CommonProgramNodeIds.CHAT_READ)}) {
             var entry = catalog.entry(id);
             var labels = new ProgramPortText(entry, entry.defaultConfiguration());

@@ -7,6 +7,7 @@ import org.academy.internal.common.authority.CallerAuthority;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
 import java.lang.invoke.MethodType;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -69,12 +70,12 @@ public final class TemporalControlProvenance {
         var type = caller.declaringClass();
         var name = caller.merged() ? MIXIN_SOURCES.get(type).get(caller.method() + caller.descriptor()) : type.getName();
         if (name == null || !name.startsWith("org.academy.addon.")) return false;
-        var mods = FMLLoader.getCurrent().getLoadingModList();
+        var mods = FMLLoader.getLoadingModList();
         var addon = mods.getModFileById("academy_addon");
         var path = name.replace('.', '/') + ".class";
-        return addon != null && addon.getFile().getContents().containsFile(path)
+        return addon != null && Files.isRegularFile(addon.getFile().findResource(path))
                 && mods.getModFiles().stream().noneMatch(file -> file.getFile() != addon.getFile()
-                        && file.getFile().getContents().containsFile(path));
+                        && Files.isRegularFile(file.getFile().findResource(path)));
     }
 
     private static boolean infrastructure(StackWalker.StackFrame frame) {

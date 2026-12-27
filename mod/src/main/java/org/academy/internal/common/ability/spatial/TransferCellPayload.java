@@ -1,11 +1,13 @@
 package org.academy.internal.common.ability.spatial;
 
+import org.academy.api.common.data.TagValues;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -13,8 +15,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import org.academy.api.common.structure.SavedBlockState;
 import org.academy.api.server.ability.spatial.TransferBlockData;
 import org.jspecify.annotations.Nullable;
@@ -85,18 +85,18 @@ public final class TransferCellPayload {
     }
 
     public static CompoundTag encode(ServerLevel level, TransferBlockData data) {
-        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        var output = new TagWriter(level.registryAccess());
         output.store("state", BlockState.CODEC, data.state());
-        var result = output.buildResult();
+        var result = output.tag();
         var entity = normalize(data).blockEntityData();
         if (entity != null) result.put("block_entity", entity);
         return result;
     }
 
     public static TransferBlockData decode(ServerLevel level, CompoundTag tag) {
-        var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
+        var input = new TagReader(level.registryAccess(), tag);
         var state = input.read("state", SavedBlockState.CODEC).orElseThrow();
-        var entity = tag.getCompound("block_entity").orElse(null);
+        var entity = TagValues.getCompound(tag, "block_entity").orElse(null);
         if (state.hasBlockEntity() != (entity != null)) throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new TransferBlockData(state, entity));
     }
@@ -123,7 +123,7 @@ public final class TransferCellPayload {
     private static String canonical(Tag tag) {
         if (tag instanceof CompoundTag compound) {
             var out = new StringBuilder("{");
-            for (var key : new TreeSet<>(compound.keySet())) out.append(key.length()).append(':').append(key).append(canonical(compound.get(key)));
+            for (var key : new TreeSet<>(compound.getAllKeys())) out.append(key.length()).append(':').append(key).append(canonical(compound.get(key)));
             return out.append('}').toString();
         }
         if (tag instanceof ListTag list) {

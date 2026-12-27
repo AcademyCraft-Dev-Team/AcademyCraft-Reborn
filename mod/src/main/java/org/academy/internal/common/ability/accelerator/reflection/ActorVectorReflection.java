@@ -73,14 +73,14 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         if (actor.resource().current() <= 1e-5 || entity.isRemoved() || entity.level() != actor.level()) return false;
         SurvivalDefense.repairNow(entity);
         VectorHealthLedger.repair(entity);
-        entity.damageCooldownTime = 0;
+        entity.invulnerableTime = 0;
         entity.hurtTime = entity.hurtDuration = entity.deathTime = 0;
-        entity.syncVelocity = false;
+        entity.hurtMarked = false;
         entity.clearFire();
         entity.setTicksFrozen(0);
         entity.setAirSupply(entity.getMaxAirSupply());
         if (entity.tickCount % 20 == 0 && actor.level().getEntity(entity.getUUID()) == entity
-                && !actor.level().getChunkSource().hasEntityWithId(entity.getId()))
+                && !actor.level().getChunkSource().chunkMap.entityMap.containsKey(entity.getId()))
             actor.level().getChunkSource().addEntity(entity);
         for (var effect : List.copyOf(entity.getActiveEffects())) {
             if (blocksEffect(entity, effect)) entity.removeEffect(effect.getEffect());
@@ -149,7 +149,7 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         var quote = session.quote(damage);
         if (quote.processedDamage() > 0 && session.pay(VectorDefenseCpBudget.Channel.DAMAGE, quote.baseCpCost())) {
             VectorReflection.Server.applyReflection(defender, session.actor.level(), source, quote.processedDamage());
-            defender.damageCooldownTime = 0;
+            defender.invulnerableTime = 0;
             session.releaseIfDepleted();
             return active(defender) ? 0 : quote.remainingDamage();
         }

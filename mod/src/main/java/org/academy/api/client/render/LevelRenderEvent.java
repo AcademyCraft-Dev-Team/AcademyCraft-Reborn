@@ -1,9 +1,10 @@
 package org.academy.api.client.render;
 
+import org.academy.api.client.render.state.PoseTransforms;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.Event;
 import org.jspecify.annotations.Nullable;
@@ -82,14 +83,14 @@ public class LevelRenderEvent extends Event {
         submitNodeCollector.submitCustomGeometry(
                 poseStack,
                 renderType,
-                (_, vertexConsumer) -> renderer.accept(snapshot, vertexConsumer)
+                (unused, vertexConsumer) -> renderer.accept(snapshot, vertexConsumer)
         );
     }
 
     public void submitPoseGeometry(PoseStack pose, RenderType renderType,
                                    SubmitNodeCollector.CustomGeometryRenderer renderer) {
         var transform = new PoseStack();
-        transform.last().set(pose.last());
+        PoseTransforms.copy(transform.last(), pose.last());
         submitPoseGeometry(renderType, (ignored, buffer) -> renderer.render(transform.last(), buffer));
     }
 

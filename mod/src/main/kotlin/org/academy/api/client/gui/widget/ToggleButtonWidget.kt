@@ -2,7 +2,7 @@ package org.academy.api.client.gui.widget
 
 import com.mojang.blaze3d.platform.InputConstants
 
-import net.minecraft.util.ARGB
+import net.minecraft.util.FastColor.ARGB32
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ValueAnimator
 import org.academy.api.client.gui.command.FillRectDrawCommand
@@ -44,13 +44,13 @@ open class ToggleButtonWidget : AbstractWidget() {
         val track = if (isChecked) checkedTrackColor else trackColor
         val thumb = if (isChecked) checkedThumbColor else thumbColor
 
-        val trackAlpha = ARGB.alpha(track) / 255.0f
+        val trackAlpha = ARGB32.alpha(track) / 255.0f
         context.submit(
             FillRectDrawCommand(
                 width, height,
-                ARGB.red(track) / 255.0f,
-                ARGB.green(track) / 255.0f,
-                ARGB.blue(track) / 255.0f,
+                ARGB32.red(track) / 255.0f,
+                ARGB32.green(track) / 255.0f,
+                ARGB32.blue(track) / 255.0f,
                 trackAlpha * context.accumulatedAlpha
             )
         )
@@ -64,10 +64,10 @@ open class ToggleButtonWidget : AbstractWidget() {
             context.submit(
                 FillRectDrawCommand(
                     thumbSize, thumbSize,
-                    ARGB.red(thumb) / 255.0f,
-                    ARGB.green(thumb) / 255.0f,
-                    ARGB.blue(thumb) / 255.0f,
-                    ARGB.alpha(thumb) / 255.0f * context.accumulatedAlpha
+                    ARGB32.red(thumb) / 255.0f,
+                    ARGB32.green(thumb) / 255.0f,
+                    ARGB32.blue(thumb) / 255.0f,
+                    ARGB32.alpha(thumb) / 255.0f * context.accumulatedAlpha
                 )
             )
         }

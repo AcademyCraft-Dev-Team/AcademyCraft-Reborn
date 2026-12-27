@@ -1,5 +1,6 @@
 package org.academy.addon.common.darkmatter.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -78,7 +79,7 @@ public final class DarkmatterRepair extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_U,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT)
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
         ), context -> Client.toggle());
     }
 
@@ -219,7 +220,7 @@ public final class DarkmatterRepair extends Skill {
                 return false;
             }
             var productive = new boolean[1];
-            var executed = skill.executeContinuous(player, _ -> 0.0f, (context, _) -> {
+            var executed = skill.executeContinuous(player, unused -> 0.0f, (context, unused) -> {
                 var outputMultiplier = 1.0f;
                 if (phase.gamma() > 0.0f) {
                     outputMultiplier *= DarkmatterSixWings.Server.gammaMagnitudeMultiplier(player);
@@ -285,7 +286,7 @@ public final class DarkmatterRepair extends Skill {
 
         private static List<ItemStack> findDamagedEquipment(ServerPlayer player) {
             var result = new ArrayList<ItemStack>();
-            for (var stack : player.getInventory().getNonEquipmentItems()) {
+            for (var stack : player.getInventory().items) {
                 if (DarkmatterItemUtil.isNativeEquipment(stack)
                         && DarkmatterItemUtil.integrity(stack) < 0.99999f) result.add(stack);
             }

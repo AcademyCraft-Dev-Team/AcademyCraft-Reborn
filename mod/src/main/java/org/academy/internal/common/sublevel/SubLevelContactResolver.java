@@ -1,7 +1,8 @@
 package org.academy.internal.common.sublevel;
 
+import org.academy.internal.common.structure.BlockStructureCollisionGeometry;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -39,10 +40,10 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         var sweep = box.expandTowards(requested).inflate(Math.max(0.6, entity.maxUpStep()) + 0.15);
         var entries = index.query(sweep);
         if (entries.isEmpty()) return vanilla;
-        var obstacles = obstacles(entries, sweep, level.dimension().identifier());
+        var obstacles = obstacles(entries, sweep, level.dimension().location());
         if (obstacles.isEmpty()) return vanilla;
 
-        var hostShapes = Entity.collectAllColliders(entity, level, sweep);
+        var hostShapes = hostColliders(entity, level, sweep);
         var result = clipMovement(box, requested, obstacles, hostShapes,
                 entity.maxUpStep(), entity.onGround(), 0, true);
         return result.movement();
@@ -63,7 +64,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         for (var entry : entries) {
             if (result.size() >= limitsValue.candidateStructures()) break;
             result.add(new Candidate(new StructureRef(entry.id().value(),
-                    host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0),
+                    host.dimension().location(), SubLevelStructureRefs.BACKEND, 0),
                     entry.geometryRevision(), entry.poseRevision(), entry.previousPose(), entry.pose(),
                     entry.localBoxes(), entry.worldBounds()));
         }
@@ -91,7 +92,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         var sweep = entity.getBoundingBox().expandTowards(requestedMovement)
                 .inflate(Math.max(0.6, entity.maxUpStep()) + 0.15);
         var result = clipMovement(entity.getBoundingBox(), requestedMovement, obstacles,
-                Entity.collectAllColliders(entity, host, sweep), entity.maxUpStep(),
+                hostColliders(entity, host, sweep), entity.maxUpStep(),
                 entity.onGround(), Math.max(0, limitsValue.shapePairs()), true);
         Contact support = null;
         for (var contact : result.contacts()) {
@@ -154,7 +155,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         var maximum = limits == null ? DEFAULT_MAX_CORRECTION : Math.max(0, limits.maxCorrection());
         if (move.lengthSqr() > Math.max(MAX_CARRY_DISTANCE_SQUARED, maximum * maximum * 4)) return Vec3.ZERO;
 
-        var hostShapes = Entity.collectAllColliders(entity, host, entity.getBoundingBox().expandTowards(move));
+        var hostShapes = hostColliders(entity, host, entity.getBoundingBox().expandTowards(move));
         move = clipHostMovement(entity.getBoundingBox(), move, hostShapes);
         if (move.lengthSqr() <= 1.0E-10) return Vec3.ZERO;
         carried(entity, move, applied);
@@ -253,12 +254,16 @@ public final class SubLevelContactResolver implements StructureContactResolver {
 
     static Vec3 clipHostMovement(AABB box, Vec3 movement, List<VoxelShape> shapes) {
         var resolved = Vec3.ZERO;
-        for (var axis : Direction.axisStepOrder(movement)) {
+        for (var axis : BlockStructureCollisionGeometry.axisStepOrder(movement)) {
             double delta = movement.get(axis);
             if (Math.abs(delta) <= EPSILON) continue;
             resolved = resolved.with(axis, Shapes.collide(axis, box.move(resolved), shapes, delta));
         }
         return resolved;
+    }
+
+    private static List<VoxelShape> hostColliders(Entity entity, Level level, AABB sweep) {
+        return Entity.collectColliders(entity, level, level.getEntityCollisions(entity, sweep), sweep);
     }
 
     private static double[] stepHeights(List<Obstacle> obstacles, List<VoxelShape> hostShapes,
@@ -294,7 +299,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     private static List<Obstacle> obstacles(List<SubLevelCollisionIndex.Entry> entries, AABB sweep,
-                                             Identifier dimension) {
+                                             ResourceLocation dimension) {
         var result = new ArrayList<Obstacle>();
         for (var entry : entries) {
             var localQuery = inverseBounds(sweep, entry.pose());

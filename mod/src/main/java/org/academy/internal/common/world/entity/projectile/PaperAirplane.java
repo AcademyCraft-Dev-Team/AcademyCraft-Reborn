@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.entity.projectile;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -9,11 +12,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -79,7 +80,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         boosterUuid = booster.getUUID();
         entityData.set(BOOSTED, true);
         setNoPhysics(false);
-        setInGround(false);
+        inGround = false;
         setNoGravity(true);
         setDeltaMovement(resolvedDirection.scale(BOOSTED_SPEED));
         return true;
@@ -127,8 +128,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
                 var damage = BOOSTED_DAMAGE
                         * AbilitySystemServer.getSystem(booster)
                         .getPlayerDamageMultiplier(booster.getUUID());
-                target.hurtServer(serverLevel,
-                        SkillDamageSource.of(booster, Skills.AIRFLOW_JET.get()), damage);
+                target.hurt(SkillDamageSource.of(booster, Skills.AIRFLOW_JET.get()), damage);
             }
         }
         attachTo(target, result.getLocation());
@@ -143,7 +143,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         entityData.set(ATTACHMENT_Z, (float) offset.z);
         pickup = Pickup.DISALLOWED;
         setNoPhysics(true);
-        setInGround(false);
+        inGround = false;
         setDeltaMovement(Vec3.ZERO);
     }
 
@@ -171,7 +171,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
 
     private void dropAndDiscard() {
         if (level() instanceof ServerLevel serverLevel) {
-            spawnAtLocation(serverLevel, getDefaultPickupItem(), 0.1f);
+            spawnAtLocation(getDefaultPickupItem(), 0.1f);
         }
         discard();
     }
@@ -187,8 +187,9 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
-        super.readAdditionalSaveData(input);
+    public void readAdditionalSaveData(CompoundTag tag) {
+        var input = new TagReader(registryAccess(), tag);
+        super.readAdditionalSaveData(tag);
         input.getString("academy_attached_entity").ifPresent(value ->
                 attachedEntityUuid = parseUuid(value));
         input.getString("academy_booster").ifPresent(value -> boosterUuid = parseUuid(value));
@@ -200,8 +201,9 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
-        super.addAdditionalSaveData(output);
+    public void addAdditionalSaveData(CompoundTag tag) {
+        var output = new TagWriter(registryAccess(), tag);
+        super.addAdditionalSaveData(tag);
         if (attachedEntityUuid != null) output.putString("academy_attached_entity", attachedEntityUuid.toString());
         if (boosterUuid != null) output.putString("academy_booster", boosterUuid.toString());
         var offset = attachmentOffset();

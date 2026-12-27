@@ -4,11 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
@@ -128,12 +128,12 @@ public final class FirstPersonCastRenderer {
                 side, snap.weight(), entryRise
         );
 
-        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof AvatarRenderer<?> renderer)) return false;
-        PlayerModel model = renderer.getModel();
+        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
+        PlayerModel<?> model = renderer.getModel();
         ModelPart armPart = isRight ? model.rightArm : model.leftArm;
         ModelPart sleevePart = isRight ? model.rightSleeve : model.leftSleeve;
         boolean showSleeve = player.isModelPartShown(isRight ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE);
-        var skin = player.getSkin().body().texturePath();
+        var skin = player.getSkin().texture();
 
         List<ModelPart.Cube> armCubes = armPart.cubes;
         List<ModelPart.Cube> sleeveCubes = showSleeve
@@ -150,7 +150,7 @@ public final class FirstPersonCastRenderer {
             poseStack.mulPose(solved.armMatrix());
             poseStack.translate(-armCenterX / 16.0f, 0.0f, 0.0f);
 
-            var renderType = RenderTypes.entityTranslucent(skin);
+            var renderType = RenderType.entityTranslucent(skin);
             collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
                 ArticulatedLimbDeformer.compileDeformed(
                         armCubes, bendField, pose, consumer, packedLight, OverlayTexture.NO_OVERLAY, -1
@@ -398,9 +398,9 @@ public final class FirstPersonCastRenderer {
         float pz = ITEM_PIVOT_Z;
 
         poseStack.translate(px, py, pz);
-        poseStack.rotate(Axis.YP.rotationDegrees(side * dYaw));
-        poseStack.rotate(Axis.XP.rotationDegrees(dPitch));
-        poseStack.rotate(Axis.ZP.rotationDegrees(side * dRoll));
+        poseStack.mulPose(Axis.YP.rotationDegrees(side * dYaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(dPitch));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(side * dRoll));
         poseStack.translate(-px, -py, -pz);
 
         float thrustZ = pose.shoulderOffsetZ() * 0.80f * w + bendFactor * 0.07f;

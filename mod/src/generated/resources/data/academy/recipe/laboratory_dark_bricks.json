@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "key": {
-    "B": "minecraft:stone_bricks",
-    "D": "minecraft:black_dye"
+    "B": {
+      "item": "minecraft:stone_bricks"
+    },
+    "D": {
+      "item": "minecraft:black_dye"
+    }
   },
   "pattern": [
     " B ",

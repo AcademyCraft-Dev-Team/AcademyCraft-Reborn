@@ -186,7 +186,7 @@ public final class WingFlightSupport {
                         var pull = origin.subtract(targetCenter);
                         if (pull.lengthSqr() > 1.0E-6) {
                             target.setDeltaMovement(target.getDeltaMovement().add(pull.normalize().scale(0.75)));
-                            target.needsSync = true;
+                            target.hasImpulse = true;
                         }
                     } else {
                         TimedSkillEffectRuntime.put(
@@ -213,7 +213,7 @@ public final class WingFlightSupport {
         if (!skill.hasProficiencyMilestone(player, 2) || player.tickCount % 20 != 0) return;
         var look = player.getLookAngle();
         var center = player.getBoundingBox().getCenter();
-        var projectile = player.level().getEntitiesOfClass(
+        var projectile = player.serverLevel().getEntitiesOfClass(
                 Projectile.class,
                 player.getBoundingBox().inflate(6.0),
                 candidate -> candidate.isAlive()
@@ -249,7 +249,7 @@ public final class WingFlightSupport {
                 -24.0f + random.nextFloat() * 48.0f,
                 -8.0f + random.nextFloat() * 16.0f
         );
-        for (var other : player.level().players()) {
+        for (var other : player.serverLevel().players()) {
             if (other.distanceToSqr(player) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(other, packet);
             }
@@ -258,7 +258,7 @@ public final class WingFlightSupport {
 
     static void broadcastBlackToWhiteTransition(ServerPlayer player) {
         var packet = new AdvancedWingTransitionPacket(player.getId());
-        for (var other : player.level().players()) {
+        for (var other : player.serverLevel().players()) {
             if (other.distanceToSqr(player) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(other, packet);
             }

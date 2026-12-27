@@ -2,7 +2,7 @@ package org.academy.api.server.entity;
 
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.entity.PartEntity;
@@ -13,9 +13,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class AnalyzedShieldPools {
-    public static final Identifier POOL = AcademyCraft.academy("analyzed_entity_shield");
+    public static final ResourceLocation POOL = AcademyCraft.academy("analyzed_entity_shield");
     public static final ShieldPoolAdapter ADAPTER = new ShieldPoolAdapter() {
-        @Override public Identifier id() { return POOL; }
+        @Override public ResourceLocation id() { return POOL; }
         @Override public boolean supports(Entity subject) { return accessor(canonicalSubject(subject)).isPresent(); }
         @Override public Entity canonicalSubject(Entity subject) {
             return subject instanceof PartEntity<?> part ? part.getParent() : subject;

@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -23,7 +23,7 @@ public final class SkillCastPosePacket extends Packet<ClientPacketListener, Skil
     public static final int MAX_DURATION_TICKS = 200;
 
     public static final StreamCodec<ByteBuf, SkillCastPosePacket> CODEC = StreamCodec.of((buf, packet) -> {
-        Identifier.STREAM_CODEC.encode(buf, packet.dimension);
+        ResourceLocation.STREAM_CODEC.encode(buf, packet.dimension);
         ByteBufCodecs.VAR_INT.encode(buf, packet.actorEntityId);
         buf.writeByte(packet.pose.ordinal());
         buf.writeByte(packet.flags);
@@ -31,7 +31,7 @@ public final class SkillCastPosePacket extends Packet<ClientPacketListener, Skil
         buf.writeFloat(packet.rollRadians);
         buf.writeByte(encodeChargeByte(packet.chargeProgress));
     }, buf -> {
-        var dimension = Identifier.STREAM_CODEC.decode(buf);
+        var dimension = ResourceLocation.STREAM_CODEC.decode(buf);
         int actorEntityId = ByteBufCodecs.VAR_INT.decode(buf);
         int ordinal = buf.readUnsignedByte();
         var pose = SkillCastPoseId.fromOrdinal(ordinal);
@@ -40,7 +40,7 @@ public final class SkillCastPosePacket extends Packet<ClientPacketListener, Skil
                 ByteBufCodecs.VAR_INT.decode(buf), buf.readFloat(), decodeChargeByte(buf.readUnsignedByte()));
     });
 
-    public final Identifier dimension;
+    public final ResourceLocation dimension;
     public final int actorEntityId;
     public final SkillCastPoseId pose;
     public final byte flags;
@@ -48,12 +48,12 @@ public final class SkillCastPosePacket extends Packet<ClientPacketListener, Skil
     public final float rollRadians;
     public final float chargeProgress;
 
-    public SkillCastPosePacket(Identifier dimension, int actorEntityId, SkillCastPoseId pose, byte flags,
+    public SkillCastPosePacket(ResourceLocation dimension, int actorEntityId, SkillCastPoseId pose, byte flags,
                                int durationTicks, float rollRadians) {
         this(dimension, actorEntityId, pose, flags, durationTicks, rollRadians, 0.0f);
     }
 
-    public SkillCastPosePacket(Identifier dimension, int actorEntityId, SkillCastPoseId pose, byte flags,
+    public SkillCastPosePacket(ResourceLocation dimension, int actorEntityId, SkillCastPoseId pose, byte flags,
                                int durationTicks, float rollRadians, float chargeProgress) {
         if (actorEntityId < 0 || durationTicks < 0 || durationTicks > MAX_DURATION_TICKS
                 || (flags & ~ALL_FLAGS) != 0 || !Float.isFinite(rollRadians)

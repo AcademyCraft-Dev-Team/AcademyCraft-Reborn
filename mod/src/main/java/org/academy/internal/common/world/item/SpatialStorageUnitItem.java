@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.item;
 
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.minecraft.world.InteractionResultHolder;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,15 +12,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.internal.server.storage.SpatialStorageSavedData;
 import org.academy.internal.server.storage.SpatialStorageService;
 
-import java.util.function.Consumer;
 
 public final class SpatialStorageUnitItem extends Item {
     public SpatialStorageUnitItem(Properties properties) {
@@ -35,9 +35,9 @@ public final class SpatialStorageUnitItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) toggle(serverPlayer, player.getItemInHand(hand));
-        return InteractionResult.SUCCESS;
+        return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
     @Override
@@ -51,17 +51,15 @@ public final class SpatialStorageUnitItem extends Item {
         var pos = context.getClickedPos();
         if (player == null || !level.mayInteract(player, pos)
                 || !player.mayUseItemAt(pos, context.getClickedFace(), stack)) return InteractionResult.FAIL;
-        var destination = level.getCapability(Capabilities.Item.BLOCK, pos, context.getClickedFace());
+        var destination = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, context.getClickedFace());
         if (destination == null) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
-            var data = SpatialStorageSavedData.get(serverPlayer.level().getServer());
+            var data = SpatialStorageSavedData.get(serverPlayer.serverLevel().getServer());
             var moved = data.transfer(SpatialStorageService.id(stack), Integer.MAX_VALUE, (resource, count) -> {
-                int accepted;
-                try (var transaction = Transaction.openRoot()) {
-                    accepted = destination.insert(resource, (int) Math.min(count, Integer.MAX_VALUE), transaction);
-                    transaction.commit();
-                }
-                return accepted;
+                var offered = resource.toStack();
+                var amount = (int) Math.min(count, Integer.MAX_VALUE);
+                offered.setCount(amount);
+                return amount - ItemHandlerHelper.insertItem(destination, offered, false).getCount();
             });
             serverPlayer.sendSystemMessage(Component.translatable(
                     "item.academy.spatial_storage_unit.transferred", moved,
@@ -80,13 +78,12 @@ public final class SpatialStorageUnitItem extends Item {
     // No replacement exists in this snapshot; ItemStack still routes tooltips through this method.
     @SuppressWarnings("deprecation")
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable(isEnabled(stack)
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable(isEnabled(stack)
                         ? "item.academy.spatial_storage_unit.enabled" : "item.academy.spatial_storage_unit.disabled")
                 .withStyle(isEnabled(stack) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         for (var line = 1; line <= 4; line++)
-            tooltip.accept(Component.translatable(
+            tooltip.add(Component.translatable(
                     "item.academy.spatial_storage_unit.tooltip." + line).withStyle(ChatFormatting.GRAY));
     }
 }

@@ -1,32 +1,22 @@
 package org.academy.internal.server.world.imaginarydistrict;
 
-import com.mojang.serialization.MapCodec;
+import net.minecraft.server.level.ServerLevel;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
@@ -38,21 +28,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class ImaginaryDistrictExplosionGameTests {
-    private static final Identifier ID = AcademyCraft.academy("imaginary_district_explosion");
+    private static final ResourceLocation ID = AcademyCraft.academy("imaginary_district_explosion");
 
     private ImaginaryDistrictExplosionGameTests() {}
 
-    @SubscribeEvent
-    public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, ID, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(ImaginaryDistrictExplosionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(ID, new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(ID);
+        var data = GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(ID, new Instance(data));
     }
@@ -70,13 +59,18 @@ public final class ImaginaryDistrictExplosionGameTests {
             var id = entry.getId();
             helper.assertTrue(block.asItem() instanceof BlockItem item && item.getBlock() == block, "Missing item for " + id);
             helper.assertTrue(pickaxe.isCorrectToolForDrops(block.defaultBlockState()), "Wrong tool for " + id);
-            ResourceKey<Recipe<?>> recipe = ResourceKey.create(Registries.RECIPE, id);
-            helper.assertTrue(level.recipeAccess().byKey(recipe).isPresent(), "Missing recipe for " + id);
+            helper.assertTrue(level.getRecipeManager().byKey(id).isPresent(), "Missing recipe for " + id);
             var category = id.getPath().equals("laboratory_metal_trapdoor") ? "redstone" : "building_blocks";
             var advancement = level.getServer().getAdvancements().get(id.withPrefix("recipes/" + category + "/"));
-            helper.assertTrue(advancement != null && advancement.value().rewards().recipes().contains(recipe),
+            helper.assertTrue(advancement != null && advancement.value().rewards().recipes().contains(id),
                     "Missing recipe unlock for " + id);
         }
+    }
+
+    private static void detonate(ServerLevel level, Explosion explosion, List<BlockPos> targets) {
+        explosion.getToBlow().clear();
+        explosion.getToBlow().addAll(targets);
+        EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), 8.0);
     }
 
     private static void verify(GameTestHelper helper) {
@@ -95,7 +89,7 @@ public final class ImaginaryDistrictExplosionGameTests {
         var fragments = AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get();
         var oldTemplates = chunk.getExistingDataOrNull(templates);
         var oldFragment = chunk.getExistingDataOrNull(fragments);
-        var explosion = new ServerExplosion(level, null, null, null, Vec3.atCenterOf(template), 4.0F, false,
+        var explosion = new Explosion(level, null, template.getX() + 0.5, template.getY() + 0.5, template.getZ() + 0.5, 4.0F, false,
                 Explosion.BlockInteraction.DESTROY);
         var protectedBlocks = List.of(template, visible, pool, iron, field);
         var original = List.of(Blocks.DIRT, Blocks.DIRT, Blocks.WATER, phaseIron, phaseField);
@@ -111,17 +105,17 @@ public final class ImaginaryDistrictExplosionGameTests {
                 level.getBlockState(pos).onExplosionHit(level, pos, explosion, (stack, cell) -> drops.add(stack));
             }
             helper.assertTrue(drops.isEmpty(), "Protected blocks produced explosion drops");
-            EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), List.of());
-            EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), List.of(normal));
-            var keep = new ServerExplosion(level, null, null, null, Vec3.atCenterOf(iron), 4.0F, false,
+            detonate(level, explosion, List.of());
+            detonate(level, explosion, List.of(normal));
+            var keep = new Explosion(level, null, iron.getX() + 0.5, iron.getY() + 0.5, iron.getZ() + 0.5, 4.0F, false,
                     Explosion.BlockInteraction.KEEP);
-            EventHooks.onExplosionDetonate(level, keep, new ArrayList<>(), List.of(iron));
+            detonate(level, keep, List.of(iron));
             helper.assertTrue(!ImaginaryDistrictPhase.blocksChange(level, iron), "Non-destructive explosion locked phase iron");
             var snapshot = List.of(template, visible, pool, iron, normal);
-            EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), snapshot);
+            detonate(level, explosion, snapshot);
             helper.assertTrue(!ImaginaryDistrictPhase.isProtected(level, iron), "Explosion changed permanent protection");
             helper.assertTrue(!ImaginaryDistrictPhase.blocksChange(level, field), "Unrelated phase block was locked");
-            EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), Arrays.asList(normal, field));
+            detonate(level, explosion, Arrays.asList(normal, field));
             for (int i = 0; i < protectedBlocks.size(); i++) {
                 var pos = protectedBlocks.get(i);
                 helper.assertTrue(!level.destroyBlock(pos, true), "Explosion destroyed a protected block");
@@ -130,8 +124,8 @@ public final class ImaginaryDistrictExplosionGameTests {
             }
             var targets = new ArrayList<>(protectedBlocks);
             targets.add(normal);
-            EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), targets);
-            helper.assertTrue(targets.equals(List.of(normal)), "Mutable event did not preserve only the ordinary block");
+            detonate(level, explosion, targets);
+            helper.assertTrue(explosion.getToBlow().equals(List.of(normal)), "Mutable event did not preserve only the ordinary block");
             level.getBlockState(normal).onExplosionHit(level, normal, explosion, (stack, pos) -> drops.add(stack));
             helper.assertTrue(level.getBlockState(normal).isAir() && !drops.isEmpty(), "Ordinary explosion was suppressed");
         } finally {
@@ -146,11 +140,8 @@ public final class ImaginaryDistrictExplosionGameTests {
         });
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Imaginary district explosion protection"); }
     }
 }

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
@@ -15,7 +15,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureSelectionNodesTest {
-    private static final Identifier WORLD = Identifier.parse("minecraft:overworld");
+    private static final ResourceLocation WORLD = ResourceLocation.parse("minecraft:overworld");
     private static final ProgramWorldPosition POINT = new ProgramWorldPosition(WORLD, 0, 64, 0);
     private static final ProgramStructureReference NEAR = reference(1), FAR = reference(2), STALE = reference(3);
     private static final CommonProgramNodeCatalog.CollectionDomain DOMAIN = CommonProgramNodeCatalog.CollectionDomain.STRUCTURE;
@@ -69,7 +69,7 @@ class ProgramStructureSelectionNodesTest {
 
     @Test void allThreeCategoryGraphsRoundTripStoreSetsAndIterateEachStructureOnce() {
         for (var category : List.of("accelerator", "electromaster", "aeromanip")) {
-            var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
+            var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:" + category));
             var point = new JsonObject(); point.addProperty("dimension", WORLD.toString());
             point.addProperty("x", 0); point.addProperty("y", 64); point.addProperty("z", 0);
             var radius = new JsonObject(); radius.addProperty("value", 8);
@@ -102,13 +102,13 @@ class ProgramStructureSelectionNodesTest {
                     CommonProgramNodeIds.NEAREST_STRUCTURE_TO_POSITION, CommonProgramNodeIds.FILTER_STRUCTURE_DISTANCE, DOMAIN.id("foreach"))) {
                 assertTrue(definition.editorCatalog().entry(id).visible());
             }
-            var control = Identifier.parse("academy:program/" + category + "/action/structure/control");
+            var control = ResourceLocation.parse("academy:program/" + category + "/action/structure/control");
             assertEquals(ProgramValueTypes.STRUCTURE_REFERENCE, definition.editorCatalog().schema(control, new JsonObject())
                     .input("structure").orElseThrow().type());
         }
     }
 
-    private static ProgramNodeStep execute(Identifier id, ProgramInputView inputs, Object resolver) {
+    private static ProgramNodeStep execute(ResourceLocation id, ProgramInputView inputs, Object resolver) {
         var type = CommonProgramNodeCatalog.INSTANCE.find(id);
         var configuration = type.configurationCodec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
         @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
@@ -125,10 +125,10 @@ class ProgramStructureSelectionNodesTest {
         return new ProgramInputView(values);
     }
     private static ProgramStructureReference reference(int id) {
-        return new ProgramStructureReference(new StructureRef(new UUID(0, id), WORLD, Identifier.parse("academy:native_sublevel"), 1), new UUID(1, id));
+        return new ProgramStructureReference(new StructureRef(new UUID(0, id), WORLD, ResourceLocation.parse("academy:native_sublevel"), 1), new UUID(1, id));
     }
-    private static ProgramGraph.Node node(int id, Identifier type, JsonObject configuration) { return new ProgramGraph.Node(id, type, 1, configuration); }
-    private static ProgramGraph.Node variable(int id, Identifier node, String name, ProgramValueType type) {
+    private static ProgramGraph.Node node(int id, ResourceLocation type, JsonObject configuration) { return new ProgramGraph.Node(id, type, 1, configuration); }
+    private static ProgramGraph.Node variable(int id, ResourceLocation node, String name, ProgramValueType type) {
         var config = new JsonObject(); config.addProperty("name", name); config.addProperty("type", type.id().toString());
         return node(id, node, config);
     }

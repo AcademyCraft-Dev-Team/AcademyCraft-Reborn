@@ -12,12 +12,17 @@ public final class DarkmatterTridentItem extends TridentItem implements Darkmatt
     }
 
     @Override
+    public int getEnchantmentValue() {
+        return DarkmatterNativeItemSupport.ENCHANTABILITY;
+    }
+
+    @Override
     public DarkmatterShape darkmatterShape() {
         return DarkmatterShape.TRIDENT;
     }
 
     @Override
-    public boolean isCombineRepairable(ItemStack stack) {
+    public boolean isRepairable(ItemStack stack) {
         return false;
     }
 

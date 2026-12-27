@@ -1,8 +1,8 @@
 package org.academy.api.client.hud.ability
 
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.renderpearl.api.textures.GpuSampler
-import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.FillRectDrawCommand

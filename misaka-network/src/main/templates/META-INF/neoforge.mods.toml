@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "misaka_network"
+version = "${mod_version}"
+displayName = "MisakaNetwork"
+authors = "AcademyCraft-Dev-Team, LovelyCane"
+description = '''Network Lib'''
+logoFile = "icon.png"
+
+[[mixins]]
+config = "misaka-network.mixins.json"
+
+[[dependencies."misaka_network"]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."misaka_network"]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"

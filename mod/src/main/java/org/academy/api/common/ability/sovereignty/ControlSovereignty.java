@@ -1,7 +1,7 @@
 package org.academy.api.common.ability.sovereignty;
 
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
@@ -62,14 +62,14 @@ public final class ControlSovereignty {
         }
     }
 
-    public static SovereigntyLease grant(Player player, Identifier source) {
+    public static SovereigntyLease grant(Player player, ResourceLocation source) {
         if (!(player instanceof ServerPlayer serverPlayer) || !canGrant(serverPlayer)) return () -> {};
         var lease = player.getData(Attachments.LEASES.get()).grant(source);
-        var server = serverPlayer.level().getServer();
+        var server = serverPlayer.serverLevel().getServer();
         return () -> server.execute(lease::release);
     }
 
-    public static void maintain(ServerPlayer player, Identifier source, boolean active) {
+    public static void maintain(ServerPlayer player, ResourceLocation source, boolean active) {
         if (active && canGrant(player)) {
             player.getData(Attachments.LEASES.get()).maintain(source, true);
         } else {
@@ -79,7 +79,7 @@ public final class ControlSovereignty {
     }
 
     private static boolean canGrant(ServerPlayer player) {
-        return policy.enabled && player.level().getServer().isSameThread() && player.isAlive()
+        return policy.enabled && player.serverLevel().getServer().isSameThread() && player.isAlive()
                 && !player.isRemoved() && !player.hasDisconnected();
     }
 

@@ -8,7 +8,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -86,7 +86,7 @@ public final class ReflectionFilter extends Skill {
 
     public static boolean isRestorableExternalField(@Nullable String raw) {
         if (raw == null || raw.isBlank() || raw.length() > MAX_FIELD_ID_LENGTH) return false;
-        var id = Identifier.tryParse(raw.strip());
+        var id = ResourceLocation.tryParse(raw.strip());
         return id != null && ExternalAttachmentFields.isFieldId(id);
     }
 
@@ -169,7 +169,7 @@ public final class ReflectionFilter extends Skill {
 
     private static @Nullable String normalizeEffectId(String raw, boolean allowUnknownFields) {
         if (raw.isBlank() || raw.length() > MAX_FIELD_ID_LENGTH) return null;
-        var id = Identifier.tryParse(raw.strip());
+        var id = ResourceLocation.tryParse(raw.strip());
         if (id == null || !(allowUnknownFields && ExternalAttachmentFields.isFieldId(id)
                 || ExternalStatusFilters.contains(id) || BuiltInRegistries.MOB_EFFECT.keySet().contains(id))) {
             return null;
@@ -223,7 +223,7 @@ public final class ReflectionFilter extends Skill {
         var openKey = Client.CONFIG.getKeyBinding(Client.KEY_NAME_OPEN, defaultOpenKey());
         AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
         AcademyCraftClient.Config.INSTANCE.save();
-        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, _ -> Client.open());
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, unused -> Client.open());
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
@@ -260,7 +260,7 @@ public final class ReflectionFilter extends Skill {
     }
 
     public static final class Data extends SkillData {
-        public static final Identifier ID = AcademyCraft.academy("reflection_filter");
+        public static final ResourceLocation ID = AcademyCraft.academy("reflection_filter");
         private String mode = Mode.REFLECT_ALL.name();
         private List<String> whitelist = new ArrayList<>();
         private List<String> blacklist = new ArrayList<>();
@@ -322,7 +322,7 @@ public final class ReflectionFilter extends Skill {
         }
 
         @Override
-        public Identifier getType() {
+        public ResourceLocation getType() {
             return ID;
         }
     }
@@ -354,7 +354,7 @@ public final class ReflectionFilter extends Skill {
             var existingRules = data.blacklist;
             data.blacklist = normalizeEffectIds(packet.blacklist, true);
             data.blacklist.removeIf(key -> {
-                var id = Identifier.parse(key);
+                var id = ResourceLocation.parse(key);
                 return ExternalAttachmentFields.isFieldId(id)
                         && !catalog.contains(key) && !existingRules.contains(key);
             });
@@ -383,13 +383,13 @@ public final class ReflectionFilter extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.REFLECTION_FILTER.get();
             if (!skill.isEnabled(player) || !isRestorableExternalField(packet.fieldId)) return;
-            long now = player.level().getGameTime();
+            long now = player.serverLevel().getGameTime();
             var last = LAST_RESTORE_TICK.get(player);
             if (!canRestore(now, last)) return;
             LAST_RESTORE_TICK.put(player, now);
             var outcome = ExternalAttachmentFields.restoreField(player, packet.fieldId);
             if (outcome == ExternalAttachmentFields.RestoreOutcome.UNAVAILABLE) return;
-            var normalizedId = Identifier.parse(packet.fieldId.strip()).toString();
+            var normalizedId = ResourceLocation.parse(packet.fieldId.strip()).toString();
             sync(player, getOrCreateData(player), normalizedId);
             if (outcome == ExternalAttachmentFields.RestoreOutcome.RESTORED) {
                 skill.reportTrigger(player);
@@ -469,20 +469,20 @@ public final class ReflectionFilter extends Skill {
         private static void open() {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null
-                    || minecraft.gui.screen() != null
+                    || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.REFLECTION_FILTER.get())) {
                 return;
             }
             restoredField = "";
             var screen = new ReflectionFilterScreen(localData.copy(), externalFields);
             lastScreen = screen;
-            minecraft.gui.setScreen(screen);
+            minecraft.setScreen(screen);
             MisakaNetworkClient.send(RequestPacket.INSTANCE);
         }
 
         @SubscribePacket
         public static void handleTagSync(ReflectionTags.SyncPacket packet) {
-            if (Minecraft.getInstance().gui.screen() instanceof ReflectionFilterScreen screen) {
+            if (Minecraft.getInstance().screen instanceof ReflectionFilterScreen screen) {
                 screen.setTags(packet.view);
             }
         }
@@ -499,7 +499,7 @@ public final class ReflectionFilter extends Skill {
             externalFields = packet.externalFields;
             restoredField = packet.restoredField;
             var screen = lastScreen;
-            if (screen != null && Minecraft.getInstance().gui.screen() == screen) {
+            if (screen != null && Minecraft.getInstance().screen == screen) {
                 screen.setData(localData.copy(), externalFields, restoredField);
             }
         }

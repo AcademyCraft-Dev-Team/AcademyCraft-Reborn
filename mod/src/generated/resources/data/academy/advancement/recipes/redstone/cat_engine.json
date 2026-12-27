@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:cat_engine"
+        "recipe": "academy:cat_engine"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

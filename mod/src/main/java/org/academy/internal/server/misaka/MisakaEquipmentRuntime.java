@@ -1,7 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -40,7 +40,7 @@ public final class MisakaEquipmentRuntime {
 
     public static void requestTick(ServerPlayer player) {
         var state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
-        long tick = player.level().getServer().getTickCount();
+        long tick = player.serverLevel().getServer().getTickCount();
         if (state.requestedTick == tick) return;
         state.requestedTick = tick;
         state.pending.clear();
@@ -62,12 +62,12 @@ public final class MisakaEquipmentRuntime {
     public static void finalizeTick(ServerPlayer player) {
         var state = STATES.get(player.getUUID());
         if (state == null) return;
-        long tick = player.level().getServer().getTickCount();
+        long tick = player.serverLevel().getServer().getTickCount();
         if (state.settledTick == tick) return;
         state.settledTick = tick;
-        var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
-        float ratio = MisakaComputeContribution.cpPerMsk(player.level().getServer());
-        var cpBonuses = new HashMap<Identifier, Float>();
+        var ability = player.serverLevel().getServer().getAcademyCraftServer().getAbilitySystemServer();
+        float ratio = MisakaComputeContribution.cpPerMsk(player.serverLevel().getServer());
+        var cpBonuses = new HashMap<ResourceLocation, Float>();
         for (var kind : MisakaEquipmentItem.Kind.values()) {
             var stack = state.pending.getOrDefault(kind, ItemStack.EMPTY);
             float rate = ServerMisakaComputeAccess.INSTANCE.grantedThisTick(player, kind.id) * 20;
@@ -91,9 +91,9 @@ public final class MisakaEquipmentRuntime {
         }
         EquipmentEffects.setCpCapacities(player, cpBonuses);
         if (state.rates.getOrDefault(MisakaEquipmentItem.Kind.GOGGLES, 0f) <= 0
-                || state.target != null && (state.target.level() != player.level()
+                || state.target != null && (state.target.level() != player.serverLevel()
                 || !EquipmentTargeting.canLock(player, state.target, lockRange(state)))) state.target = null;
-        if (player.level().getServer().getTickCount() % 5 == 0) sync(player);
+        if (player.serverLevel().getServer().getTickCount() % 5 == 0) sync(player);
     }
 
     private static double lockRange(State state) {
@@ -103,7 +103,7 @@ public final class MisakaEquipmentRuntime {
     public static void action(ServerPlayer player, int action, boolean enabled, float yaw, float pitch) {
         if (!allowed(player)) return;
         var state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
-        long tick = player.level().getServer().getTickCount();
+        long tick = player.serverLevel().getServer().getTickCount();
         if (action >= 3 && state.lastActionTick == tick) return;
         if (action >= 3) state.lastActionTick = tick;
         if (action >= 0 && action < MisakaEquipmentItem.Kind.values().length) {
@@ -113,7 +113,7 @@ public final class MisakaEquipmentRuntime {
             if (!Float.isFinite(yaw) || !Float.isFinite(pitch) || pitch < -90 || pitch > 90) return;
             var range = lockRange(state);
             if (range <= 0) {
-                player.sendOverlayMessage(Component.translatable("message.academy.equipment.lock_unpowered"));
+                player.displayClientMessage(Component.translatable("message.academy.equipment.lock_unpowered"), true);
                 return;
             }
             var look = Vec3.directionFromRotation(pitch, Mth.wrapDegrees(yaw));
@@ -125,12 +125,12 @@ public final class MisakaEquipmentRuntime {
                 cycle.sort(Comparator.comparingInt(LivingEntity::getId));
                 state.target = cycle.get((cycle.indexOf(state.target) + 1) % cycle.size());
             }
-            player.sendOverlayMessage(state.target == null
+            player.displayClientMessage(state.target == null
                     ? Component.translatable("message.academy.equipment.lock_no_target")
-                    : Component.translatable("message.academy.equipment.lock_target", state.target.getDisplayName()));
+                    : Component.translatable("message.academy.equipment.lock_target", state.target.getDisplayName()), true);
         } else if (action == 4) {
             state.target = null;
-            player.sendOverlayMessage(Component.translatable("message.academy.equipment.lock_clear"));
+            player.displayClientMessage(Component.translatable("message.academy.equipment.lock_clear"), true);
         }
         sync(player);
     }

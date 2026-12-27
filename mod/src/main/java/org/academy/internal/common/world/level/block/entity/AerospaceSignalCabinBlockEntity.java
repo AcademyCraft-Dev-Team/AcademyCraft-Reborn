@@ -1,11 +1,13 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import com.geckolib.animatable.GeoBlockEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.animation.AnimationController;
-import com.geckolib.animation.RawAnimation;
-import com.geckolib.util.GeckoLibUtil;
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -22,8 +24,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.common.wireless.WirelessUser;
@@ -261,7 +261,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             boolean powered = registry.isReceivingPower(entry.satelliteId);
             rows.add(new ManagedSatRow(
                     i,
-                    entry.dimension.identifier().getPath(),
+                    entry.dimension.location().getPath(),
                     entry.phase.name(),
                     powered,
                     entry.hyper,
@@ -607,7 +607,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>("radar", state -> state.setAndContinue(SPINNING)));
+        controllers.add(new AnimationController<>(this, "radar", state -> state.setAndContinue(SPINNING)));
     }
 
     @Override
@@ -676,8 +676,9 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var output = new TagWriter(registries, tag);
+        super.saveAdditional(tag, registries);
         output.putInt("energy_stored", energyStored);
         output.putInt("selected_satellite", selectedSatelliteIndex);
         output.putInt("selectable_laser_count", selectableLaserCount);
@@ -692,8 +693,9 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        var input = new TagReader(registries, tag);
+        super.loadAdditional(tag, registries);
         energyStored = input.getIntOr("energy_stored", 0);
         selectedSatelliteIndex = input.getIntOr("selected_satellite", 0);
         selectableLaserCount = input.getIntOr("selectable_laser_count", 0);
@@ -706,7 +708,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         loadOpsSnapshot(input);
     }
 
-    private void loadOpsSnapshot(ValueInput input) {
+    private void loadOpsSnapshot(TagReader input) {
         var satChildren = input.childrenList(OPS_MANAGED_SATS);
         if (satChildren.isEmpty()) {
             managedSatelliteList = List.of();

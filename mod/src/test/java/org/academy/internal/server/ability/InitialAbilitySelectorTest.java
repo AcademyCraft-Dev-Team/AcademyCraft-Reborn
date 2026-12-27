@@ -1,6 +1,6 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.internal.common.ability.accelerator.Accelerator;
@@ -32,10 +32,10 @@ class InitialAbilitySelectorTest {
     @Test
     void zeroValuesTreatAllProfiledCategoriesAsTied() {
         var categories = activeCategories();
-        var best = InitialAbilitySelector.bestCandidates(categories, _ -> 0.0);
+        var best = InitialAbilitySelector.bestCandidates(categories, unused -> 0.0);
 
         assertEquals(categories, best);
-        assertTrue(categories.contains(InitialAbilitySelector.choose(categories, _ -> 0.0)));
+        assertTrue(categories.contains(InitialAbilitySelector.choose(categories, unused -> 0.0)));
     }
 
     @Test
@@ -43,7 +43,7 @@ class InitialAbilitySelectorTest {
         var profiled = new TestCategory(0.1f, AbilityDevelopmentProfiles.RESERVED_A);
         var categories = List.of(new Level0(), new TestCategory(0.1f, null), profiled);
 
-        assertEquals(List.of(profiled), InitialAbilitySelector.bestCandidates(categories, _ -> 0.0));
+        assertEquals(List.of(profiled), InitialAbilitySelector.bestCandidates(categories, unused -> 0.0));
     }
 
     private static List<AbilityCategory> activeCategories() {
@@ -62,8 +62,8 @@ class InitialAbilitySelectorTest {
         }
 
         @Override
-        public Identifier getIcon() {
-            return Identifier.parse("academy:test");
+        public ResourceLocation getIcon() {
+            return ResourceLocation.parse("academy:test");
         }
 
         @Override

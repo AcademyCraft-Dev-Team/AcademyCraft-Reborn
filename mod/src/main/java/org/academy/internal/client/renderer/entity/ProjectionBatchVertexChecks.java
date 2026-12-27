@@ -2,8 +2,7 @@ package org.academy.internal.client.renderer.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.render.state.QuadData;
 import org.academy.internal.client.renderer.entity.state.NativeStructureProjectionRenderState;
 
 import java.util.ArrayList;
@@ -23,14 +22,16 @@ public final class ProjectionBatchVertexChecks {
             var quad = batch.quads.get(index);
             for (int vertex = 0; vertex < 4; vertex++) {
                 var actual = buffer.vertices.get(offset++);
-                float u = UVPair.unpackU(quad.packedUV(vertex));
-                float v = UVPair.unpackV(quad.packedUV(vertex));
+                float u = QuadData.u(quad, vertex);
+                float v = QuadData.v(quad, vertex);
                 asymmetricUv |= Float.compare(u, v) != 0;
                 require(Float.compare(actual.u, u) == 0 && Float.compare(actual.v, v) == 0,
                         "Submitted atlas UV must match vanilla U/V order");
-                require(actual.light == LightCoordsUtil.lightCoordsWithEmission(batch.vertexLight(index, vertex),
-                        quad.materialInfo().lightEmission()), "Submitted vertex light must retain vanilla emission");
-                var position = quad.position(vertex);
+                int baked = quad.getVertices()[vertex * QuadData.STRIDE + 6];
+                int sample = batch.vertexLight(index, vertex);
+                int expected = Math.max(baked & 0xFFFF, sample & 0xFFFF) | Math.max(baked >>> 16, sample >>> 16) << 16;
+                require(actual.light == expected, "Submitted vertex light must retain vanilla emission");
+                var position = QuadData.position(quad, vertex);
                 require(actual.x == position.x() && actual.y == position.y() && actual.z == position.z(),
                         "Submitted position must retain the translated local model vertex");
             }
@@ -61,7 +62,6 @@ public final class ProjectionBatchVertexChecks {
     }
 
     private static final class RecordingConsumer implements VertexConsumer {
-        @Override public VertexConsumer setUv3(float u, float v) { return this; }
 
         private final ArrayList<Vertex> vertices = new ArrayList<>();
         private Vertex current;
@@ -82,6 +82,5 @@ public final class ProjectionBatchVertexChecks {
         @Override public VertexConsumer setUv1(int u, int v) { return this; }
         @Override public VertexConsumer setUv2(int u, int v) { current.light = u | v << 16; return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
-        @Override public VertexConsumer setLineWidth(float width) { return this; }
     }
 }

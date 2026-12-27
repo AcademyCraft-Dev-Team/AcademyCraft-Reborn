@@ -6,7 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -15,10 +15,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -101,8 +100,8 @@ public final class PropsManager implements AbilitySubsystem {
 
         mirrorAttributes(player, storedPlayer);
         activity.put(player.getUUID(), ActivitySnapshot.capture(player));
-        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
-        lastFullSyncTick.put(player.getUUID(), player.level().getGameTime());
+        lastSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
+        lastFullSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.PROPS_DATA);
     }
 
@@ -121,12 +120,12 @@ public final class PropsManager implements AbilitySubsystem {
     public void tick(ServerPlayer player) {
         var storedPlayer = playerDataManager.getData(player.getUUID());
         if (storedPlayer != null) mirrorAttributes(player, storedPlayer);
-        var snapshot = activity.computeIfAbsent(player.getUUID(), _ -> ActivitySnapshot.capture(player));
+        var snapshot = activity.computeIfAbsent(player.getUUID(), unused -> ActivitySnapshot.capture(player));
         tickActivity(player, snapshot);
 
-        var gameTime = player.level().getGameTime();
+        var gameTime = player.serverLevel().getGameTime();
         if (storedPlayer != null && storedPlayer.getPropsData().isStarted()
-                && snapshot.structures.shouldCheck(gameTime, player.level().dimension().identifier(),
+                && snapshot.structures.shouldCheck(gameTime, player.serverLevel().dimension().location(),
                 player.blockPosition().asLong(), player.getUUID().hashCode())) {
             checkStructures(player);
         }
@@ -135,8 +134,8 @@ public final class PropsManager implements AbilitySubsystem {
             curingPlayers.entrySet().removeIf(entry -> entry.getValue().expiresAt < gameTime);
         }
 
-        var lastSync = lastSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
-        var lastFullSync = lastFullSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
+        var lastSync = lastSyncTick.computeIfAbsent(player.getUUID(), unused -> gameTime);
+        var lastFullSync = lastFullSyncTick.computeIfAbsent(player.getUUID(), unused -> gameTime);
         boolean fullSync = gameTime < lastFullSync || gameTime - lastFullSync >= FULL_SYNC_INTERVAL_TICKS;
         if (fullSync
                 || dirtySync.contains(player.getUUID())
@@ -154,11 +153,11 @@ public final class PropsManager implements AbilitySubsystem {
         MisakaNetworkServer.send(player, new PropsPackets.SyncPacket(
                 data.copyValues(), data.getLockedMask(), data.isStarted()
         ));
-        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
+        lastSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
     }
 
     public void requestSync(ServerPlayer player, PropsPackets.SyncPacket clientState) {
-        long now = player.level().getServer().getTickCount();
+        long now = player.serverLevel().getServer().getTickCount();
         var previous = lastRequestedSyncTick.get(player.getUUID());
         if (previous != null && now >= previous && now - previous < 40) return;
         lastRequestedSyncTick.put(player.getUUID(), now);
@@ -177,7 +176,7 @@ public final class PropsManager implements AbilitySubsystem {
         PlayerAttributeRuntime.syncPlayer(player);
         player.connection.send(new ClientboundUpdateAttributesPacket(
                 player.getId(), player.getAttributes().getSyncableAttributes()));
-        lastFullSyncTick.put(player.getUUID(), player.level().getGameTime());
+        lastFullSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
     }
 
     public void start(ServerPlayer player) {
@@ -235,7 +234,7 @@ public final class PropsManager implements AbilitySubsystem {
         if (storedPlayer == null) return;
         mirrorAttributes(player, storedPlayer);
         dirtySync.remove(player.getUUID());
-        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
+        lastSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.PROPS_DATA);
     }
 
@@ -273,7 +272,7 @@ public final class PropsManager implements AbilitySubsystem {
         }
 
         var completedJumps = PropsAcquisition.statIncrease(jumps, snapshot.jumpStat);
-        var gameTime = player.level().getGameTime();
+        var gameTime = player.serverLevel().getGameTime();
         if (PropsAcquisition.canRewardJump(completedJumps, gameTime, snapshot.lastJumpRewardTick)) {
             award(player, AbilityFactor.DEXTERITY, 0.1, false);
             snapshot.lastJumpRewardTick = gameTime;
@@ -284,14 +283,14 @@ public final class PropsManager implements AbilitySubsystem {
     private void checkStructures(ServerPlayer player) {
         var storedPlayer = playerDataManager.getData(player.getUUID());
         if (storedPlayer == null || !storedPlayer.getPropsData().isStarted()) return;
-        var level = player.level();
+        var level = player.serverLevel();
         var pos = player.blockPosition();
         var chunks = level.getChunkSource();
         var currentChunk = chunks.getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (currentChunk == null) return;
         var structures = currentChunk.getAllReferences();
         if (structures.isEmpty()) return;
-        var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         var data = storedPlayer.getPropsData();
         var changed = false;
 
@@ -300,12 +299,12 @@ public final class PropsManager implements AbilitySubsystem {
             var id = registry.getKey(structure);
             if (id == null) continue;
             for (var reference : entry.getValue()) {
-                var chunkPos = ChunkPos.unpack(reference);
-                var key = level.dimension().identifier() + "|" + id + "|" + chunkPos.x() + "," + chunkPos.z();
+                var chunkPos = new ChunkPos(reference);
+                var key = level.dimension().location() + "|" + id + "|" + chunkPos.x + "," + chunkPos.z;
                 if (data.hasVisitedStructure(key)) continue;
                 // StructureManager.getStructureAt synchronously loads referenced start chunks.
                 // Discovery is optional: skip missing chunks and retry on a later scheduled check.
-                var startChunk = chunks.getChunkNow(chunkPos.x(), chunkPos.z());
+                var startChunk = chunks.getChunkNow(chunkPos.x, chunkPos.z);
                 if (startChunk == null) continue;
                 var start = startChunk.getStartForStructure(structure);
                 if (start == null || !start.isValid() || !start.getBoundingBox().isInside(pos)) continue;
@@ -324,7 +323,7 @@ public final class PropsManager implements AbilitySubsystem {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onDamagePre(LivingDamageEvent.Pre event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        healthBeforeDamage.computeIfAbsent(player.getUUID(), _ -> new ArrayDeque<>())
+        healthBeforeDamage.computeIfAbsent(player.getUUID(), unused -> new ArrayDeque<>())
                 .push(player.getHealth());
     }
 
@@ -334,7 +333,7 @@ public final class PropsManager implements AbilitySubsystem {
             var healthBefore = popHealthBeforeDamage(victim);
             var healthLost = PropsAcquisition.healthLost(
                     healthBefore == null ? victim.getMaxHealth() : healthBefore,
-                    event.getHealthDamage()
+                    event.getNewDamage()
             );
             if (healthLost > 0.0) {
                 award(victim, AbilityFactor.ENDURANCE, healthLost * 0.5, false);
@@ -343,7 +342,7 @@ public final class PropsManager implements AbilitySubsystem {
 
         var attacker = resolvePlayer(event.getSource());
         if (attacker == null || attacker == event.getEntity()) return;
-        var reward = PropsAcquisition.damageReward(event.getHealthDamage());
+        var reward = PropsAcquisition.damageReward(event.getNewDamage());
         if (reward > 0.0) {
             award(attacker, AbilityFactor.MUSCLE_STRENGTH, reward, false);
         }
@@ -423,7 +422,7 @@ public final class PropsManager implements AbilitySubsystem {
                 || !event.getItemStack().is(Items.GOLDEN_APPLE)
                 || !zombieVillager.hasEffect(MobEffects.WEAKNESS)) return;
         curingPlayers.put(zombieVillager.getUUID(), new CureAttribution(
-                player.getUUID(), player.level().getGameTime() + 12_000
+                player.getUUID(), player.serverLevel().getGameTime() + 12_000
         ));
     }
 
@@ -457,9 +456,9 @@ public final class PropsManager implements AbilitySubsystem {
     }
 
     private static @Nullable Milestone specialMilestone(EntityType<?> type) {
-        if (type == EntityTypes.ELDER_GUARDIAN) return new Milestone(ELDER_GUARDIAN_MILESTONE, 100.0);
-        if (type == EntityTypes.WITHER) return new Milestone(WITHER_MILESTONE, 500.0);
-        if (type == EntityTypes.ENDER_DRAGON) return new Milestone(ENDER_DRAGON_MILESTONE, 300.0);
+        if (type == EntityType.ELDER_GUARDIAN) return new Milestone(ELDER_GUARDIAN_MILESTONE, 100.0);
+        if (type == EntityType.WITHER) return new Milestone(WITHER_MILESTONE, 500.0);
+        if (type == EntityType.ENDER_DRAGON) return new Milestone(ENDER_DRAGON_MILESTONE, 300.0);
         return null;
     }
 
@@ -475,7 +474,7 @@ public final class PropsManager implements AbilitySubsystem {
         return null;
     }
 
-    private static int stat(ServerPlayer player, Identifier id) {
+    private static int stat(ServerPlayer player, ResourceLocation id) {
         return player.getStats().getValue(Stats.CUSTOM.get(id));
     }
 

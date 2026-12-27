@@ -1,35 +1,24 @@
 package org.academy.internal.server.ability.gametest;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -59,22 +48,20 @@ import java.util.UUID;
 /**
  * Exercises the live damage mixins, beam resolver and server magnetic movement.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class ShieldAndMagneticRegressionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("shield_magnetic_regression_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("shield_magnetic_regression_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(ShieldAndMagneticRegressionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of("shield_paths", "beam_probe", "resistance_damage", "magnetic_flight", "sovereignty")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("shield_magnetic/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("shield_magnetic/" + scenario));
             event.registerTest(AcademyCraft.academy("shield_magnetic_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), 100, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -85,18 +72,18 @@ public final class ShieldAndMagneticRegressionGameTests {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        GameTestData.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.connection.markClientLoaded();
+        player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
         var position = helper.absoluteVec(new Vec3(x, y, z));
-        player.snapTo(position.x, position.y, position.z, 0, 0);
+        player.moveTo(position.x, position.y, position.z, 0, 0);
         player.setNoGravity(true);
         return player;
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
-        helper.assertTrue(condition, Component.literal(message));
+        helper.assertTrue(condition, message);
     }
 
     private static void sovereignty(GameTestHelper helper, ServerPlayer player) {
@@ -129,7 +116,7 @@ public final class ShieldAndMagneticRegressionGameTests {
         for (var skill : List.of(Skills.ARC_GENERATE.get(), Skills.THUNDER_LANCE.get(),
                 Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get())) {
             var payload = LinearAttackPayload.builder(attacker, skill, SkillDamageSource.of(attacker, skill), 0.125f)
-                    .damage(_ -> 1000.0f).build();
+                    .damage(unused -> 1000.0f).build();
             var resolved = LinearReflectionResolver.resolve(helper.getLevel(), segment, payload);
             check(helper, resolved.isRefracted(), skill.getKeyString() + " must refract");
             check(helper, resolved.reflectionCandidate().orElseThrow().reflector() == defender,
@@ -154,7 +141,7 @@ public final class ShieldAndMagneticRegressionGameTests {
     private static void beamProbe(GameTestHelper helper, ServerPlayer attacker, ServerPlayer defender)
             throws ReflectiveOperationException {
         defender.setData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get(), true);
-        var pig = helper.spawn(EntityTypes.PIG, 5, 3, 5);
+        var pig = helper.spawn(EntityType.PIG, 5, 3, 5);
         pig.setNoAi(true);
         var before = pig.getHealth();
         var beam = new HighSpeedElectronBeam(
@@ -162,7 +149,7 @@ public final class ShieldAndMagneticRegressionGameTests {
                 helper.getLevel());
         beam.configure(attacker, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(), 2.0f, 0, 1, false, false);
         var start = attacker.getBoundingBox().getCenter();
-        beam.snapTo(start.x, start.y, start.z, -90, 0);
+        beam.moveTo(start.x, start.y, start.z, -90, 0);
         beam.setBeamLength(12);
         // Invoke the firing entry directly so the test is independent of learned skills/charge time.
         var fire = HighSpeedElectronBeam.class.getDeclaredMethod("fire",
@@ -180,21 +167,21 @@ public final class ShieldAndMagneticRegressionGameTests {
         resistance.setBaseValue(2);
         var melt = SkillDamageSource.of(attacker, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
         var meltBefore = defender.getHealth();
-        defender.hurtServer(helper.getLevel(), melt, 2);
+        defender.hurt(melt, 2);
         check(helper, Math.abs(defender.getHealth() - (meltBefore - 2)) < 0.01,
                 "Melt damage explicitly bypasses true resistance");
         defender.setHealth(defender.getMaxHealth());
         var source = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
         for (var points : new double[]{2, 6, 8}) {
             resistance.setBaseValue(points);
-            defender.damageCooldownTime = 0;
+            defender.invulnerableTime = 0;
             var before = defender.getHealth();
-            defender.hurtServer(helper.getLevel(), source, 2);
+            defender.hurt(source, 2);
             check(helper, Math.abs(defender.getHealth() - (before - 2 * (1 - points * 0.1))) < 0.01,
                     "Server damage must apply true resistance exactly once: resistance=" + points + ", before=" + before + ", after=" + defender.getHealth());
         }
-        defender.damageCooldownTime = 0;
-        defender.hurtServer(helper.getLevel(), source, 1000);
+        defender.invulnerableTime = 0;
+        defender.hurt(source, 1000);
         check(helper, defender.getHealth() == 0 && defender.isDeadOrDying(),
                 "Lethal damage must leave zero health and complete the death flow");
     }
@@ -203,7 +190,7 @@ public final class ShieldAndMagneticRegressionGameTests {
             throws ReflectiveOperationException {
         for (var pos : BlockPos.betweenClosed(1, 2, 1, 14, 2, 14)) helper.setBlock(pos, Blocks.STONE);
         var feet = helper.absoluteVec(new Vec3(4.5, 6, 4.5));
-        subject.snapTo(feet.x, feet.y, feet.z, 0, 0);
+        subject.moveTo(feet.x, feet.y, feet.z, 0, 0);
         var movement = new MagneticLevitation();
         check(helper, movement.supported(subject, 4), "Stone must support levitation without magnetism");
         var initialZ = subject.getZ();
@@ -220,14 +207,10 @@ public final class ShieldAndMagneticRegressionGameTests {
         check(helper, !subject.isNoGravity(), "Release restores original gravity");
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -255,14 +238,5 @@ public final class ShieldAndMagneticRegressionGameTests {
             }
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Shield and magnetic movement regression");
-        }
     }
 }

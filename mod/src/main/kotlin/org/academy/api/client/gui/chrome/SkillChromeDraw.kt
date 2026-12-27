@@ -1,7 +1,7 @@
 package org.academy.api.client.gui.chrome
 
-import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.util.ARGB
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.util.FastColor.ARGB32
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.render.Canvas
@@ -56,7 +56,7 @@ object SkillChromeDraw {
     @JvmStatic
     @JvmOverloads
     fun strokeRectExact(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -127,7 +127,7 @@ object SkillChromeDraw {
     @JvmStatic
     @JvmOverloads
     fun drawTerminalFrame(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -174,7 +174,7 @@ object SkillChromeDraw {
 
     @JvmStatic
     fun drawTitleAccentTick(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         height: Int,
@@ -234,7 +234,7 @@ object SkillChromeDraw {
     @JvmStatic
     @JvmOverloads
     fun drawPlaneControl(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -292,7 +292,7 @@ object SkillChromeDraw {
     @JvmStatic
     @JvmOverloads
     fun drawUnderlineInput(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -350,7 +350,7 @@ object SkillChromeDraw {
     @JvmStatic
     @JvmOverloads
     fun drawToggleSwitch(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -396,7 +396,7 @@ object SkillChromeDraw {
     @JvmStatic
     @JvmOverloads
     fun drawScrollBar(
-        graphics: GuiGraphicsExtractor,
+        graphics: GuiGraphics,
         x: Int,
         y: Int,
         width: Int,
@@ -417,10 +417,10 @@ object SkillChromeDraw {
             FillRectDrawCommand(
                 w,
                 h,
-                ARGB.red(color) / 255f,
-                ARGB.green(color) / 255f,
-                ARGB.blue(color) / 255f,
-                (ARGB.alpha(color) / 255f) * context.accumulatedAlpha
+                ARGB32.red(color) / 255f,
+                ARGB32.green(color) / 255f,
+                ARGB32.blue(color) / 255f,
+                (ARGB32.alpha(color) / 255f) * context.accumulatedAlpha
             )
         )
         context.pose().popPose()

@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program.registry;
 
 import com.google.gson.JsonElement;
 import com.google.gson.internal.LazilyParsedNumber;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
@@ -27,7 +27,7 @@ final class ProgramCompilationCache {
     private static final Set<Class<?>> IMMUTABLE_LEAVES = Set.of(
             String.class, Boolean.class, Byte.class, Short.class, Integer.class, Long.class,
             Float.class, Double.class, Character.class, BigInteger.class, BigDecimal.class,
-            Identifier.class, ProgramTag.class, ProgramValueType.class);
+            ResourceLocation.class, ProgramTag.class, ProgramValueType.class);
 
     private static final Set<Class<?>> CONFIGURATIONS = Set.of(
             CommonProgramNodeCatalog.BooleanConfiguration.class,
@@ -133,7 +133,7 @@ final class ProgramCompilationCache {
     }
 
     ProgramCompileResult compile(ProgramGraph graph, ProgramCompileContext context,
-                                 Map<Identifier, ProgramNodeType<?>> categoryTypes,
+                                 Map<ResourceLocation, ProgramNodeType<?>> categoryTypes,
                                  Supplier<ProgramCompileResult> compiler) {
         if (graph.nodes().isEmpty() || graph.nodes().size() > context.limits().maxNodes()
                 || graph.edges().size() > context.limits().maxEdges() || !knownNodes(graph, categoryTypes)) {
@@ -181,13 +181,13 @@ final class ProgramCompilationCache {
             while (entries.size() >= maxEntries || weight + entryWeight > maxWeight) evict();
             entries.put(key, new Entry(result, entryWeight, graph));
             weight += entryWeight;
-            var use = identities.computeIfAbsent(graph, _ -> inspected);
+            var use = identities.computeIfAbsent(graph, unused -> inspected);
             use.references++;
             return result;
         }
     }
 
-    private static boolean knownNodes(ProgramGraph graph, Map<Identifier, ProgramNodeType<?>> categoryTypes) {
+    private static boolean knownNodes(ProgramGraph graph, Map<ResourceLocation, ProgramNodeType<?>> categoryTypes) {
         for (var node : graph.nodes()) {
             var type = categoryTypes.get(node.type());
             if (type == null) type = CommonProgramNodeCatalog.INSTANCE.find(node.type());
@@ -309,9 +309,9 @@ final class ProgramCompilationCache {
     synchronized Stats stats() { return new Stats(entries.size(), weight, identities.size(), maxEntries, maxWeight); }
 
     record Stats(int entries, long weight, int identityGraphs, int maxEntries, long maxWeight) {}
-    private record Key(Structure graph, Set<Identifier> capabilities) {}
+    private record Key(Structure graph, Set<ResourceLocation> capabilities) {}
     private record Structure(List<NodeKey> nodes, List<ProgramGraph.Edge> edges) {}
-    private record NodeKey(int id, Identifier type, int version, String configuration) {}
+    private record NodeKey(int id, ResourceLocation type, int version, String configuration) {}
     private record Entry(ProgramCompileResult result, long weight, ProgramGraph identityGraph) {}
     private static final class GraphUse {
         private final long weight;

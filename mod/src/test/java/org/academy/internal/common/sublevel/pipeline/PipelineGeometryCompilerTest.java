@@ -1,7 +1,7 @@
 package org.academy.internal.common.sublevel.pipeline;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePipeline;
 import org.academy.api.common.structure.StructureRef;
@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PipelineGeometryCompilerTest {
     private static final StructureRef REF = new StructureRef(UUID.randomUUID(),
-            Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-            Identifier.fromNamespaceAndPath("academy", "sublevel"), 1);
+            ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+            ResourceLocation.fromNamespaceAndPath("academy", "sublevel"), 1);
     private static final StructurePipeline.Epoch EPOCH = new StructurePipeline.Epoch(REF, UUID.randomUUID(), 1);
     private static final StructurePipeline.WorkLimit LIMIT =
             new StructurePipeline.WorkLimit(1_000_000_000L, 10_000, 1);

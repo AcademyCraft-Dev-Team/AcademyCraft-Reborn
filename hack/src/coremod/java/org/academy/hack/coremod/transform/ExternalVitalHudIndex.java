@@ -10,7 +10,7 @@ import java.util.*;
 import static org.objectweb.asm.Opcodes.*;
 
 final class ExternalVitalHudIndex {
-    private static final String IDENTIFIER = "Lnet/minecraft/resources/Identifier;";
+    private static final String IDENTIFIER = "Lnet/minecraft/resources/ResourceLocation;";
     private static final String LEVEL = "(Lnet/minecraft/client/multiplayer/ClientLevel;";
     private static final String VECTOR = "Lnet/minecraft/world/phys/Vec3;";
     private static final List<String> AXES = List.of("x", "y", "z");

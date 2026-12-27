@@ -212,7 +212,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 var level = activeProjection == null ? targets.level() : activeProjection.level();
                 var source = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
                 if (damage > 0.0f && !ProgramDamage.hurt(ProgramDamage.capture(), target, source, damage, 0, activeProjection,
-                        () -> target.hurtServer(level, source, damage))) {
+                        () -> target.hurt(source, damage))) {
                     throw new IllegalStateException("Arc discharge target rejected damage");
                 }
                 ElectromasterArcEffects.spawnChainArc(
@@ -256,7 +256,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                         && raw.isAlive() && !raw.isRemoved() && raw.level() instanceof ServerLevel rawLevel) {
                     var destVec = new Vec3(destination.x(), destination.y(), destination.z());
                     if (rawLevel != targets.level()
-                            || !destination.dimension().equals(targets.level().dimension().identifier())
+                            || !destination.dimension().equals(targets.level().dimension().location())
                             || !actionReach.contains(raw.position())
                             || !actionReach.permitsStep(raw.getBoundingBox().getCenter(), destVec)) {
                         activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
@@ -465,15 +465,15 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                     .map(state -> state.reference()).orElse(null);
             pendingCaptureOperation = MagneticStructureService.pendingProgramCapture(player).orElse(null);
             captureMonitor.track(Optional.ofNullable(pendingCaptureOperation));
-            extractionHost = (ServerLevel) player.level();
+            extractionHost = (ServerLevel) player.serverLevel();
             pendingForceMagnetize = forceMagnetize;
-            extractionDeadline = player.level().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
+            extractionDeadline = player.serverLevel().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
             if (pendingExtraction == null && pendingCaptureOperation == null) {
                 clearPendingExtraction(true);
                 return StructureOperation.rejected("capture_session_unavailable");
             }
         }
-        if (extractionHost != player.level()) {
+        if (extractionHost != player.serverLevel()) {
             clearPendingExtraction(true);
             return StructureOperation.rejected("capture_host_changed");
         }
@@ -484,7 +484,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         }
         var state = MagneticStructureService.programSession(player).orElse(null);
         if (state == null || pendingExtraction != null && !pendingExtraction.equals(state.reference())
-                || player.level().getGameTime() > extractionDeadline) {
+                || player.serverLevel().getGameTime() > extractionDeadline) {
             clearPendingExtraction(true);
             return StructureOperation.rejected("capture_session_ended");
         }
@@ -498,7 +498,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         if (state.stage() == MagneticStructureService.Stage.CAPTURING
                 || state.stage() == MagneticStructureService.Stage.AWAITING_PHYSICS
                 || StructureDynamics.motion(
-                        (ServerLevel) player.level(), reference).isEmpty()) {
+                        (ServerLevel) player.serverLevel(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -738,10 +738,10 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             var boundedSq = bounded * bounded;
             var minimum = BlockPos.containing(origin.add(-bounded, -bounded, -bounded));
             var maximum = BlockPos.containing(origin.add(bounded, bounded, bounded));
-            int minY = Math.max(minimum.getY(), level.getMinY());
-            int maxY = Math.min(maximum.getY(), level.getMaxY() - 1);
+            int minY = Math.max(minimum.getY(), level.getMinBuildHeight());
+            int maxY = Math.min(maximum.getY(), (level.getMaxBuildHeight() - 1) - 1);
             var result = new ArrayList<ProgramBlockPosition>();
-            var dimension = level.dimension().identifier();
+            var dimension = level.dimension().location();
             var mutable = new BlockPos.MutableBlockPos();
             int inspected = 0;
             final int inspectionBudget = 16_384;
@@ -756,7 +756,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                     int z0 = Math.max(minimum.getZ(), cz << 4);
                     int z1 = Math.min(maximum.getZ(), (cz << 4) + 15);
                     for (int baseY = minY & ~15; baseY <= maxY; baseY += 16) {
-                        var section = sections[(baseY - level.getMinY()) >> 4];
+                        var section = sections[(baseY - level.getMinBuildHeight()) >> 4];
                         if (section.hasOnlyAir()) continue;
                         int y0 = Math.max(baseY, minY);
                         int y1 = Math.min(baseY + 15, maxY);
@@ -786,7 +786,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         var minimum = BlockPos.containing(origin.add(-bounded, -bounded, -bounded));
         var maximum = BlockPos.containing(origin.add(bounded, bounded, bounded));
         var result = new ArrayList<ProgramBlockPosition>();
-        var dimension = level.dimension().identifier();
+        var dimension = level.dimension().location();
         for (var pos : BlockPos.betweenClosed(minimum, maximum)) {
             if (result.size() >= MAX_QUERY_RESULTS) break;
             if (Vec3.atCenterOf(pos).distanceToSqr(origin) > bounded * bounded
@@ -856,7 +856,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     public ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
                                                                   boolean redstone, int parameter) {
         if (ProgramSpacePolicy.canProject(player)) {
-            boolean anyRemote = blocks.stream().anyMatch(block -> !block.dimension().equals(targets.level().dimension().identifier())
+            boolean anyRemote = blocks.stream().anyMatch(block -> !block.dimension().equals(targets.level().dimension().location())
                     || !actionReach.contains(new Vec3(block.x() + 0.5, block.y() + 0.5, block.z() + 0.5)));
             if (anyRemote) {
                 var handles = blocks.stream()
@@ -1049,13 +1049,13 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     private BlockPos requireLocalBlock(Object value) {
         if (!(value instanceof ProgramBlockPosition(var dimension, var x, var y, var z))
-                || !dimension.equals(targets.level().dimension().identifier())) {
+                || !dimension.equals(targets.level().dimension().location())) {
             throw new IllegalArgumentException("Block target is in another dimension");
         }
         var position = new BlockPos(x, y, z);
         if (!targets.level().hasChunkAt(position)
-                || position.getY() < targets.level().getMinY()
-                || position.getY() >= targets.level().getMaxY()
+                || position.getY() < targets.level().getMinBuildHeight()
+                || position.getY() >= (targets.level().getMaxBuildHeight() - 1)
                 || !actionReach.contains(Vec3.atCenterOf(position))) {
             throw new IllegalArgumentException("Block target is outside program range");
         }
@@ -1141,7 +1141,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     }
 
     private Map<String, Entity> controlled() {
-        return CONTROLLED.computeIfAbsent(player.getUUID(), _ -> new HashMap<>());
+        return CONTROLLED.computeIfAbsent(player.getUUID(), unused -> new HashMap<>());
     }
 
     private static String entityKey(Entity entity) {
@@ -1192,7 +1192,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 var handle = projection == null ? null : ProgramProjection.target(player, level, origin, living);
                 if (projection != null && handle == null) continue;
                 ProgramDamage.hurt(ProgramDamage.capture(), living, source, damage, 0, handle,
-                        () -> living.hurtServer(level, source, damage));
+                        () -> living.hurt(source, damage));
             }
         }
     }
@@ -1226,7 +1226,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             roster.entrySet().removeIf(targetEntry -> {
                 var target = targetEntry.getValue();
                 var invalid = !target.isAlive()
-                        || (control.projection() == null ? target.level() != controller.level()
+                        || (control.projection() == null ? target.level() != controller.serverLevel()
                         : !control.projection().permitsMovement(controller, target, control.destination(), true))
                         || !MagnetManipulation.isMagnetic(target)
                         || !EntityMotionGuard.canApplyMotionFrom(controller, target);
@@ -1297,7 +1297,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     private static void setVelocity(ServerPlayer controller, Entity entity, Vec3 velocity) {
         EntityMotionGuard.runWithMotionSource(controller, () -> entity.setDeltaMovement(velocity));
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
         entity.resetFallDistance();
         if (entity instanceof ServerPlayer targetPlayer) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));

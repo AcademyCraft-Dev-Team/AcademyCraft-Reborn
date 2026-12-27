@@ -24,7 +24,7 @@ public final class ProgramImpulseAccumulator {
 
     public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed,
                                               @Nullable ProgramProjection projection) {
-        var tick = caster.level().getGameTime();
+        var tick = caster.serverLevel().getGameTime();
         beginSlice(tick);
         var id = target.getUUID();
         var previousVelocity = target.getDeltaMovement();
@@ -39,7 +39,7 @@ public final class ProgramImpulseAccumulator {
         }
         var now = new Applied(unclamped, target.getDeltaMovement());
         accumulated.put(id, now);
-        target.syncVelocity = true;
+        target.hurtMarked = true;
         return () -> {
             if (sliceTick != tick || accumulated.get(id) != now || !target.isAlive()
                     || !target.getDeltaMovement().equals(now.velocity())) return;

@@ -2,10 +2,10 @@ package org.academy.internal.client.renderer.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.RandomSource;
 import org.academy.api.client.render.Render;
@@ -35,7 +35,7 @@ public class LightOrbRenderer extends EntityRenderer<LightOrb, LightOrbRenderSta
         var additiveBuilder = GlowEffect.getAfter().getBuffer(Render.RenderTypes.POS_COLOR_TRANGLES_GLOW_ADDITIVE);
 
         random.setSeed(System.currentTimeMillis() / 40);
-        var cameraRotation = Minecraft.getInstance().gameRenderer.mainCamera().rotation();
+        var cameraRotation = Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
 
         poseStack.pushPose();
         poseStack.scale(scale, scale, scale);
@@ -44,8 +44,9 @@ public class LightOrbRenderer extends EntityRenderer<LightOrb, LightOrbRenderSta
                 poseStack,
                 Render.RenderTypes.POS_COLOR_TRANGLES,
                 (pose, vertexConsumer) -> {
-                    pose.rotate(cameraRotation);
-                    pose.scale(0.35f, 0.35f, 0.35f);
+                    pose.pose().rotate(cameraRotation);
+                pose.normal().rotate(cameraRotation);
+                    pose.pose().scale(0.35f, 0.35f, 0.35f);
                     BallRenderer.renderBall(
                             pose,
                             vertexConsumer,
@@ -59,7 +60,7 @@ public class LightOrbRenderer extends EntityRenderer<LightOrb, LightOrbRenderSta
 
         // 内层辉光
         poseStack.pushPose();
-        poseStack.rotate(cameraRotation);
+        poseStack.mulPose(cameraRotation);
         var pulse = 1.0f + random.nextFloat() * 0.1f;
         poseStack.scale(0.7f * pulse, 0.7f * pulse, 0.7f * pulse);
         BallRenderer.renderBall(
@@ -71,7 +72,7 @@ public class LightOrbRenderer extends EntityRenderer<LightOrb, LightOrbRenderSta
 
         // 中层辉光
         poseStack.pushPose();
-        poseStack.rotate(cameraRotation);
+        poseStack.mulPose(cameraRotation);
         poseStack.scale(1.5f, 1.5f, 1.5f);
         BallRenderer.renderBall(
                 poseStack.last(), additiveBuilder, HEAD_BUFFER,
@@ -82,7 +83,7 @@ public class LightOrbRenderer extends EntityRenderer<LightOrb, LightOrbRenderSta
 
         // 外层辉光
         poseStack.pushPose();
-        poseStack.rotate(cameraRotation);
+        poseStack.mulPose(cameraRotation);
         var outerScale = 3.0f + random.nextFloat() * 0.5f;
         poseStack.scale(outerScale, outerScale, outerScale);
         BallRenderer.renderBall(

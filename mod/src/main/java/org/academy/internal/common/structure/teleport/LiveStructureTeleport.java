@@ -1,5 +1,6 @@
 package org.academy.internal.common.structure.teleport;
 
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -112,7 +113,7 @@ public final class LiveStructureTeleport {
                                 @Nullable CarriedTerrain carriedTerrain) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure teleport requires the server thread");
         if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
-                || !host.dimension().identifier().equals(request.reference().dimension())) return Plan.failure(Result.UNAVAILABLE);
+                || !host.dimension().location().equals(request.reference().dimension())) return Plan.failure(Result.UNAVAILABLE);
         if (StructureDirectControl.occupied(request.reference(), request.runtimeId())) return Plan.failure(Result.OCCUPIED);
         var probe = StructureBackendRouter.probeDirectControl(host, request.reference());
         if (probe.state() == StructureDirectControl.Probe.State.OCCUPIED) return Plan.failure(Result.OCCUPIED);
@@ -126,7 +127,7 @@ public final class LiveStructureTeleport {
                 request.destinationCenter(), request.rotation());
         var boxes = body.localBoxes().stream().map(box -> TranslationSweep.Box.of(box, destination)).toList();
         var bounds = boxes.stream().map(TranslationSweep.Box::bounds).reduce(AABB::minmax).orElseThrow();
-        if (bounds.minY < host.getMinY() || bounds.maxY > host.getMaxY()
+        if (bounds.minY < host.getMinBuildHeight() || bounds.maxY > (host.getMaxBuildHeight() - 1)
                 || !host.getWorldBorder().isWithinBounds(bounds)) return Plan.failure(Result.BLOCKED);
         var sourceBounds = body.localBoxes().stream().map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds())
                 .reduce(AABB::minmax).orElseThrow();
@@ -181,7 +182,7 @@ public final class LiveStructureTeleport {
             }
         }
         for (var pos : BlockPos.betweenClosed(min, max)) {
-            if (!actor.mayInteract(host, pos) || !host.mayInteract(actor, pos)) return Result.DENIED;
+            if (!actor.mayInteract(host, pos) || (actor instanceof Player actingPlayer && !host.mayInteract(actingPlayer, pos))) return Result.DENIED;
         }
         return Result.READY;
     }

@@ -21,7 +21,7 @@ class SovereigntyTransformerTest {
     private static final String CI = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
     private static final String ENTITY = "net/minecraft/world/entity/Entity";
     private static final String LIVING = "net/minecraft/world/entity/LivingEntity";
-    private static final String CLIENT_INPUT = "net/minecraft/client/player/ClientInput";
+    private static final String CLIENT_INPUT = "net/minecraft/client/player/Input";
     private static final String MAPPING = "net/minecraft/client/KeyMapping";
     private final InputFieldOwnership fields = new InputFieldOwnership(name -> {
         throw new ClassNotFoundException(name);
@@ -101,8 +101,8 @@ class SovereigntyTransformerTest {
     void filtersInheritedAndMergedWritesWithoutTouchingUnrelatedFields() {
         var node = owner(CLIENT_INPUT);
         var method = merged(node, "example.Setter", "()V");
-        method.visitFieldInsn(Opcodes.PUTFIELD, CLIENT_INPUT, "keyPresses", "Lnet/minecraft/world/entity/player/Input;");
-        method.visitFieldInsn(Opcodes.PUTFIELD, CLIENT_INPUT, "moveVector", "Lnet/minecraft/world/phys/Vec2;");
+        method.visitFieldInsn(Opcodes.PUTFIELD, CLIENT_INPUT, "jumping", "Z");
+        method.visitFieldInsn(Opcodes.PUTFIELD, CLIENT_INPUT, "forwardImpulse", "F");
         method.visitFieldInsn(Opcodes.PUTFIELD, MAPPING, "clickCount", "I");
         method.visitFieldInsn(Opcodes.PUTFIELD, MAPPING, "isDown", "Z");
         method.visitFieldInsn(Opcodes.PUTFIELD, "example/Other", "clickCount", "I");

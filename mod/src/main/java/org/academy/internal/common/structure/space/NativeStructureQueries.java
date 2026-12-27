@@ -87,9 +87,9 @@ public final class NativeStructureQueries {
             for (var snapshot : snapshots) {
                 var localFrom = snapshot.pose.worldToLocalPoint(worldFrom);
                 var localTo = snapshot.pose.worldToLocalPoint(worldTo);
-                var bounds = new AABB(NativeStructureDimensions.MIN_COORDINATE, snapshot.level.getMinY(),
+                var bounds = new AABB(NativeStructureDimensions.MIN_COORDINATE, snapshot.level.getMinBuildHeight(),
                         NativeStructureDimensions.MIN_COORDINATE, NativeStructureDimensions.MAX_COORDINATE_EXCLUSIVE,
-                        snapshot.level.getMaxY() + 1.0, NativeStructureDimensions.MAX_COORDINATE_EXCLUSIVE);
+                        (snapshot.level.getMaxBuildHeight() - 1) + 1.0, NativeStructureDimensions.MAX_COORDINATE_EXCLUSIVE);
                 if (!bounds.contains(localFrom) && bounds.clip(localFrom, localTo).isEmpty()) continue;
                 var hit = StructureContexts.call(snapshot.handle, ignored ->
                         new LoadedBlockGetter(snapshot.level, true, null).clip(context(localFrom, localTo, shape)));
@@ -129,7 +129,7 @@ public final class NativeStructureQueries {
         validateRay(host, trustedWorldFrom, trustedWorldTo);
         Objects.requireNonNull(proposed, "proposed");
         var reference = proposed.block().structure();
-        if (!reference.dimension().equals(host.dimension().identifier())) {
+        if (!reference.dimension().equals(host.dimension().location())) {
             return StructureHitValidation.failure(StructureHitValidation.Status.NOT_AVAILABLE);
         }
         try {
@@ -182,7 +182,7 @@ public final class NativeStructureQueries {
         try {
             var handle = runtime.resolve(proposed.block().structure()).orElse(null);
             if (handle == null || !handle.runtimeId().equals(proposed.runtimeId())
-                    || !proposed.block().structure().dimension().equals(host.dimension().identifier())
+                    || !proposed.block().structure().dimension().equals(host.dimension().location())
                     || !runtime.isPresented(handle.reference())) {
                 return StructureHitValidation.failure(StructureHitValidation.Status.NOT_AVAILABLE);
             }
@@ -330,7 +330,7 @@ public final class NativeStructureQueries {
         }
 
         @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
+        @Override public int getMinBuildHeight() { return level.getMinBuildHeight(); }
     }
 
     private static final class HostObservations {

@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "P": "academy:imag_phase_polymer"
+    "P": {
+      "item": "academy:imag_phase_polymer"
+    }
   },
   "pattern": [
     "PP",

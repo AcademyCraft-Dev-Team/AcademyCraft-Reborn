@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.spatial;
 
+import org.academy.api.common.data.TagWriter;
+import org.academy.api.common.data.TagReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -7,8 +9,6 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.academy.api.common.structure.SavedBlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -198,7 +198,7 @@ public final class BlockTransferState {
                 && Objects.equals(actual.blockEntityData, expected.blockEntityData);
     }
 
-    public void save(ValueOutput output) {
+    public void save(TagWriter output) {
         output.putBoolean("discard_after_rollback", discardAfterRollback);
         output.putInt("image_version", imageVersion);
         output.putBoolean("rollback_blocked", rollbackBlocked);
@@ -221,7 +221,7 @@ public final class BlockTransferState {
         }
     }
 
-    public static BlockTransferState load(ValueInput input) {
+    public static BlockTransferState load(TagReader input) {
         var result = new BlockTransferState(input.getBooleanOr("discard_after_rollback", false));
         result.imageVersion = input.getIntOr("image_version", 0);
         result.rollbackBlocked = input.getBooleanOr("rollback_blocked", false);

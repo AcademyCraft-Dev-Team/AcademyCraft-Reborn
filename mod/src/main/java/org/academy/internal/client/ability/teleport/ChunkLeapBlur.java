@@ -1,17 +1,8 @@
 package org.academy.internal.client.ability.teleport;
 
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import org.academy.api.client.render.gpu.*;
 import net.minecraft.client.Minecraft;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
@@ -22,7 +13,6 @@ import org.lwjgl.system.MemoryStack;
 
 import java.util.List;
 
-@EventBusSubscriber(Dist.CLIENT)
 public final class ChunkLeapBlur {
     private static final RenderPipeline BLUR = RenderPipeline.builder(Render.RenderPipelines.BLIT_SCREEN_SNIPPET)
             .withLocation(AcademyCraft.academy("pipeline/chunk_leap"))
@@ -36,22 +26,17 @@ public final class ChunkLeapBlur {
 
     private ChunkLeapBlur() {}
 
-    @SubscribeEvent
-    public static void register(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(BLUR);
-    }
-
     static boolean capture() {
 
         var scene = PostEffect.MAIN_SCENE;
-        var source = scene.getColorTexture();
+        var source = Graphics.colorTexture(scene);
         if (source == null || scene.width < 1 || scene.height < 1) return false;
         try {
-            departure = new TextureTarget("Chunk leap departure", scene.width, scene.height, GpuFormat.RGBA8_UNORM, null);
-            var device = RenderSystem.getDevice();
+            departure = Graphics.target("Chunk leap departure", scene.width, scene.height, GpuFormat.RGBA8_UNORM, null);
+            var device = Graphics.getDevice();
             uniform = device.createBuffer(() -> "Chunk leap transition",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16);
-            device.createCommandEncoder().copyTextureToTexture(source, departure.getColorTexture(),
+            device.createCommandEncoder().copyTextureToTexture(source, Graphics.colorTexture(departure),
                     0, 0, 0, 0, 0, scene.width, scene.height);
             return true;
         } catch (RuntimeException error) {
@@ -62,17 +47,17 @@ public final class ChunkLeapBlur {
     }
 
     static void draw(float strength, float reveal, float seconds) {
-        var target = Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView();
-        var current = PostEffect.MAIN_SCENE.getColorTextureView();
+        var target = Graphics.colorView(Minecraft.getInstance().getMainRenderTarget());
+        var current = Graphics.colorView(PostEffect.MAIN_SCENE);
         if (target == null || current == null || departure == null) return;
         try (var stack = MemoryStack.stackPush()) {
             var data = Std140Builder.onStack(stack, 16);
             data.putVec4(strength, reveal, seconds, 0);
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(uniform.slice(), data.get());
+            Graphics.getDevice().createCommandEncoder().writeToBuffer(uniform.slice(), data.get());
         }
-        var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         Render.runBlitPass(target, BLUR, Render.Buffers.getInstance().getFSQuadVBNDC(),
-                List.of(new TextureBinding("Departure", departure.getColorTextureView(), sampler),
+                List.of(new TextureBinding("Departure", Graphics.colorView(departure), sampler),
                         new TextureBinding("Arrival", current, sampler)),
                 List.of(new UniformBinding("Transition", uniform.slice())), false);
     }

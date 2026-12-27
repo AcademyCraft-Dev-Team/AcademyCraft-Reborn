@@ -21,7 +21,7 @@ final class SubLevelMiningRules {
         if (player.blockActionRestricted(storage, position, player.gameMode.getGameModeForPlayer())) return false;
         var tool = player.getMainHandItem();
 
-        if (!tool.isEmpty() && !tool.canDestroyBlock(state, storage, position, player)) return false;
+        if (!tool.isEmpty() && !tool.getItem().canAttackBlock(state, storage, position, player)) return false;
         return state.hasBlockEntity() ? blockEntity != null && !blockEntity.isRemoved()
                 && blockEntity.getType().isValid(state) : blockEntity == null;
     }

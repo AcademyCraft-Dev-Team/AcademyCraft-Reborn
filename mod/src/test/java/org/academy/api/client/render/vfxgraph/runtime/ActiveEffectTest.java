@@ -42,7 +42,7 @@ class ActiveEffectTest {
             var active = new ActiveEffect("magnetic", system, vfxRegistry, blocks,
                     new VfxOperatorRegistry(), new Vector3f());
             boolean[] visible = {true};
-            active.bindArcs("paths", (out, _) -> {
+            active.bindArcs("paths", (out, unused) -> {
                 if (visible[0]) {
                     ArcCurveBuilder.blueWhiteLine(out, 0, 0, 0, 0, 2, 0,
                             0.01f, 4, 1f, 1f, 42L, 0, 0, 0, 0, 0);

@@ -39,7 +39,7 @@ public final class ProgramDamageGameTests {
         DamagePenetrationGameTests.reset(player, false, 0);
         DamagePenetrationGameTests.reset(target, true, 50);
         DamagePenetrationGameTests.reset(defender, true, 50);
-        defender.snapTo(target.position());
+        defender.moveTo(target.position());
         var victim = defender.getUUID();
         system.setPlayerAbilityCategory(victim, AbilityCategories.ACCELERATOR.get());
         system.setPlayerLevel(victim, 4);

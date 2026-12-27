@@ -41,7 +41,7 @@ public final class SubLevelDamageAccess {
 
         Domain(SubLevelRuntime runtime, SubLevel body) {
             this.runtime = runtime; this.body = body; this.plot = body.plot();
-            handle = new SubLevelStructureHandle(body, runtime.storage(), runtime.host().dimension().identifier());
+            handle = new SubLevelStructureHandle(body, runtime.storage(), runtime.host().dimension().location());
         }
         public StructureHandle handle() { return handle; }
         public ServerLevel storage() { return runtime.storage().level(); }

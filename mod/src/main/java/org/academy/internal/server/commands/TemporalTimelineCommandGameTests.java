@@ -1,47 +1,38 @@
 package org.academy.internal.server.commands;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
 
-import java.util.List;
-
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalTimelineCommandGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("temporal_timeline_commands");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("temporal_timeline_commands");
     private static final String PREFIX = "academy debug tick timeline ";
 
     private TemporalTimelineCommandGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalTimelineCommandGameTests::registerTests);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("time_timeline_commands"), new Instance(org.academy.api.common.gametest.GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
+        event.registerTest(AcademyCraft.academy("time_timeline_commands"), new Instance(GameTestData.of(
+                environment, ResourceLocation.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -53,7 +44,7 @@ public final class TemporalTimelineCommandGameTests {
         var first = helper.absolutePos(new BlockPos(1, 2, 1));
         var second = first.offset(3, 0, 0);
         var source = server.createCommandSourceStack().withLevel(level).withPosition(Vec3.atCenterOf(first))
-                .withPermission(PermissionSet.ALL_PERMISSIONS).withSuppressedOutput();
+                .withPermission(4).withSuppressedOutput();
         var ids = dispatcher.parse(PREFIX + "id ", source);
         helper.assertTrue(dispatcher.getCompletionSuggestions(ids).join().isEmpty(), "Expected a clean test dimension");
         try {
@@ -96,11 +87,8 @@ public final class TemporalTimelineCommandGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Timeline debug controls"); }
     }
 }

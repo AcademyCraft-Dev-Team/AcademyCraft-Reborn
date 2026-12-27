@@ -2,7 +2,7 @@ package org.academy.internal.common.structure.upgrade.launch;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,7 +37,7 @@ public final class LiveStructureLaunches {
     private static boolean checking;
     private LiveStructureLaunches() {}
 
-    public static void registerPolicy(MinecraftServer server, Identifier id, int version, StructureLaunches.Policy policy) {
+    public static void registerPolicy(MinecraftServer server, ResourceLocation id, int version, StructureLaunches.Policy policy) {
         requireThread(server);
         if (version < 1) throw new IllegalArgumentException("Invalid policy version");
         if (state(server).policies.putIfAbsent(Objects.requireNonNull(id), new Registered(version, Objects.requireNonNull(policy))) != null) {
@@ -46,7 +46,7 @@ public final class LiveStructureLaunches {
     }
 
     public static StructureOperation.Result<StructureImpactFeed.LaunchAuthority> issue(
-            StructureOperation.ActorContext context, Identifier policyId, Optional<UUID> owner,
+            StructureOperation.ActorContext context, ResourceLocation policyId, Optional<UUID> owner,
             int lifetimeTicks, Optional<StructureRef> source) {
         var host = context.host(); requireThread(host.getServer());
         if (checking || lifetimeTicks < 1 || lifetimeTicks > StructureLaunches.MAX_LIFETIME_TICKS || !present(host, context.actor())) return denied("launch_invalid_issuer");
@@ -55,13 +55,13 @@ public final class LiveStructureLaunches {
         Optional<StructureLaunches.Source> binding = Optional.empty();
         if (source.isPresent()) {
             var ref = source.orElseThrow();
-            if (!ref.dimension().equals(host.dimension().identifier()) || LiveStructureProvenance.liveReference(host.getServer(), ref).isEmpty()) return denied("launch_source_unavailable");
+            if (!ref.dimension().equals(host.dimension().location()) || LiveStructureProvenance.liveReference(host.getServer(), ref).isEmpty()) return denied("launch_source_unavailable");
             var metadata = LiveStructureProvenance.metadata(host.getServer(), ref).orElse(null);
             if (metadata == null || !metadata.ownerId().equals(owner)) return denied("launch_source_creation_owner");
             binding = Optional.of(new StructureLaunches.Source(ref, metadata.creationOperationId()));
         }
         long now = host.getGameTime();
-        var grant = new StructureLaunches.Grant(UUID.randomUUID(), host.dimension().identifier(), context.actor().getUUID(),
+        var grant = new StructureLaunches.Grant(UUID.randomUUID(), host.dimension().location(), context.actor().getUUID(),
                 BuiltInRegistries.ENTITY_TYPE.getKey(context.actor().getType()), owner, policyId, policy.version,
                 now, Math.addExact(now, lifetimeTicks), binding);
         if (!check(() -> policy.policy.mayIssue(context, grant)) || !present(host, context.actor())
@@ -86,7 +86,7 @@ public final class LiveStructureLaunches {
         if (entry == null || entry.revoked()) return Optional.empty();
         var grant = entry.grant(); var policy = state.policies.get(claim.policyId());
         long now = host.getGameTime();
-        if (!grant.dimension().equals(host.dimension().identifier()) || !grant.ownerId().equals(claim.ownerId())
+        if (!grant.dimension().equals(host.dimension().location()) || !grant.ownerId().equals(claim.ownerId())
                 || !grant.policyId().equals(claim.policyId()) || policy == null || policy.version != grant.policyVersion()
                 || now < grant.createdTick() || now >= grant.expiresTick() || !sourceCurrent(host, grant)) return Optional.empty();
         var actor = actor(host, grant);
@@ -131,7 +131,7 @@ public final class LiveStructureLaunches {
     public static boolean revoke(ServerLevel host, UUID id) {
         requireThread(host.getServer()); var ledger = state(host.getServer()).ledger(host.getServer());
         var entry = ledger == null ? null : ledger.find(id).orElse(null);
-        if (entry == null || !entry.grant().dimension().equals(host.dimension().identifier())) return false;
+        if (entry == null || !entry.grant().dimension().equals(host.dimension().location())) return false;
         try { return ledger.revoke(id); }
         catch (IOException | RuntimeException failure) { AcademyCraft.LOGGER.error("Launch revocation was not durably acknowledged", failure); return false; }
     }
@@ -170,7 +170,7 @@ public final class LiveStructureLaunches {
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) { SERVERS.remove(event.getServer()); }
     private record Registered(int version, StructureLaunches.Policy policy) {}
     private static final class State {
-        final Map<Identifier, Registered> policies = new HashMap<>();
+        final Map<ResourceLocation, Registered> policies = new HashMap<>();
         boolean loaded;
         @Nullable StructureLaunchLedger ledger;
         State() {

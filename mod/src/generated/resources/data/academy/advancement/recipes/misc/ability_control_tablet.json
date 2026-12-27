@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:ability_control_tablet"
+        "recipe": "academy:ability_control_tablet"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

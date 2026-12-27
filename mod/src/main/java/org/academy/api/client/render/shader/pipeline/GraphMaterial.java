@@ -1,6 +1,6 @@
 package org.academy.api.client.render.shader.pipeline;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
+import org.academy.api.client.render.gpu.Std140Builder;
 import org.academy.api.client.render.graph.model.GraphParameter;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;

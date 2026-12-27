@@ -1,15 +1,17 @@
 package org.academy.internal.client.renderer.effect;
 
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.context.ContextKey;
-import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import org.academy.api.client.resources.R;
@@ -18,12 +20,12 @@ import org.joml.Matrix4f;
 
 import static org.academy.AcademyCraft.academy;
 
-public final class LightShieldEffectRenderer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    public static final ContextKey<Boolean> CONTEXT_KEY = new ContextKey<>(academy("light_shield"));
+public final class LightShieldEffectRenderer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+    public static final LootContextParam<Boolean> CONTEXT_KEY = new LootContextParam<>(academy("light_shield"));
     private static final float THIRD_PERSON_HALF_SIZE = 1.55f;
     private static final float FIRST_PERSON_HALF_SIZE = 2.25f;
 
-    public LightShieldEffectRenderer(RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
+    public LightShieldEffectRenderer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer) {
         super(renderer);
     }
 
@@ -31,7 +33,7 @@ public final class LightShieldEffectRenderer extends RenderLayer<AvatarRenderSta
                                      int packedLight, float halfSize) {
         collector.submitCustomGeometry(
                 poseStack,
-                RenderTypes.entityTranslucent(R.textures.light_shield_effect),
+                RenderType.entityTranslucent(R.textures.light_shield_effect),
                 (pose, consumer) -> addDoubleSidedQuad(consumer, pose.pose(), packedLight, halfSize)
         );
     }
@@ -68,13 +70,14 @@ public final class LightShieldEffectRenderer extends RenderLayer<AvatarRenderSta
     }
 
     @Override
-    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int packedLight,
-                       AvatarRenderState state, float yRot, float xRot) {
-        if (!state.getRenderDataOrDefault(CONTEXT_KEY, false)) return;
+    public void render(PoseStack poseStack, MultiBufferSource buffers, int packedLight, AbstractClientPlayer player,
+                       float walk, float speed, float partialTick, float age, float yaw, float xRot) {
+        if (!player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) return;
+        var collector = new SubmitNodeCollector(buffers);
         poseStack.pushPose();
         poseStack.translate(0, -0.25, -1.4);
-        poseStack.rotate(Axis.XP.rotationDegrees(-xRot));
-        poseStack.rotate(Axis.ZP.rotationDegrees(state.ageInTicks * 12.0f));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-xRot));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 12.0f));
         submitShield(poseStack, collector, packedLight, THIRD_PERSON_HALF_SIZE);
         poseStack.popPose();
     }
@@ -84,7 +87,7 @@ public final class LightShieldEffectRenderer extends RenderLayer<AvatarRenderSta
         if (!player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) return;
         poseStack.pushPose();
         poseStack.translate(0, 0, -1.5);
-        poseStack.rotate(Axis.ZP.rotationDegrees((player.tickCount + partialTick) * 12.0f));
+        poseStack.mulPose(Axis.ZP.rotationDegrees((player.tickCount + partialTick) * 12.0f));
         submitShield(poseStack, collector, packedLight, FIRST_PERSON_HALF_SIZE);
         poseStack.popPose();
     }

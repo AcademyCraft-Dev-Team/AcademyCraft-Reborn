@@ -5,7 +5,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -48,7 +48,7 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
     private final boolean active;
 
     public AeromanipFieldSyncPacket(AirflowField field, boolean active) {
-        this(field.id(), field.ownerId(), field.dimension().identifier().toString(), field.type().ordinal(), field.shape().ordinal(),
+        this(field.id(), field.ownerId(), field.dimension().location().toString(), field.type().ordinal(), field.shape().ordinal(),
                 field.center().x, field.center().y, field.center().z,
                 field.direction().x, field.direction().y, field.direction().z,
                 field.radius(), field.length(), field.strength(), field.durationTicks(), field.proficiencyMilestone(), active);
@@ -87,13 +87,13 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
     }
 
     public static void sendToTracking(ServerPlayer owner, AirflowField field, boolean active) {
-        var server = owner.level().getServer();
+        var server = owner.serverLevel().getServer();
         if (server == null) return;
         var packet = new AeromanipFieldSyncPacket(field, active);
         var trackingRadius = Math.max(32.0, field.radius() + field.length() + 8.0);
         var center = field.center();
         for (var viewer : server.getPlayerList().getPlayers()) {
-            if (viewer != owner && !viewer.level().dimension().equals(field.dimension())) continue;
+            if (viewer != owner && !viewer.serverLevel().dimension().equals(field.dimension())) continue;
             if (viewer == owner || viewer.distanceToSqr(center) <= trackingRadius * trackingRadius)
                 packet.sendTo(viewer);
         }
@@ -103,7 +103,7 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
         var safeType = Math.clamp(type, 0, AirflowField.Type.values().length - 1);
         var safeShape = Math.clamp(shape, 0, AirflowField.Shape.values().length - 1);
         return new AirflowField(fieldId, ownerId,
-                ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)),
+                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimension)),
                 AirflowField.Type.values()[safeType], AirflowField.Shape.values()[safeShape],
                 new Vec3(x, y, z), new Vec3(dx, dy, dz),
                 radius, length, strength, durationTicks, proficiencyMilestone);

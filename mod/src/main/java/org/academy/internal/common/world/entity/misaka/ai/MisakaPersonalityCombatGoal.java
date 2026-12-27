@@ -101,7 +101,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
         sister.getNavigation().moveTo(target, 1.1);
         if (sister.tickCount % 20 == 0 && isHostile(target) && sister.distanceToSqr(target) <= MELEE_RANGE * MELEE_RANGE
                 && sister.level() instanceof ServerLevel serverLevel) {
-            sister.doHurtTarget(serverLevel, target);
+            sister.doHurtTarget(target);
         }
     }
 
@@ -133,7 +133,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
 
     private boolean isIndifferentPlayer(Player player) {
         return sister.rosterRecord()
-                .map(record -> FavorService.relation(record, player.getGameProfile().name()) == MobRelation.INDIFFERENT)
+                .map(record -> FavorService.relation(record, player.getGameProfile().getName()) == MobRelation.INDIFFERENT)
                 .orElse(false);
     }
 

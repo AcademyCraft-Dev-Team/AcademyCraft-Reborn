@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.ChunkPos;
@@ -129,7 +129,7 @@ public final class ChunkLeapPackets {
                 (buf, packet) -> {
                     writeUuid(buf, packet.opId);
 
-                    ByteBufCodecs.STRING_UTF8.encode(buf, packet.source.dimension().identifier().toString());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, packet.source.dimension().location().toString());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.source.originChunkX());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.source.originChunkZ());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.source.count());
@@ -138,7 +138,7 @@ public final class ChunkLeapPackets {
                         ByteBufCodecs.VAR_INT.encode(buf, offset.dz());
                     }
 
-                    ByteBufCodecs.STRING_UTF8.encode(buf, packet.targetDimension.identifier().toString());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, packet.targetDimension.location().toString());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.targetOriginX);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.targetOriginZ);
                     ByteBufCodecs.BOOL.encode(buf, packet.movePlayers);
@@ -640,17 +640,17 @@ public final class ChunkLeapPackets {
         public enum Phase { BEGIN, BEGIN_SWAP, TERRAIN_SENT, CANCEL }
 
         public static final StreamCodec<ByteBuf, TravelPacket> CODEC = StreamCodec.composite(
-                Identifier.STREAM_CODEC, TravelPacket::destination,
+                ResourceLocation.STREAM_CODEC, TravelPacket::destination,
                 ByteBufCodecs.idMapper(i -> Phase.values()[i], Phase::ordinal), TravelPacket::phase, TravelPacket::new);
-        private final Identifier destination;
+        private final ResourceLocation destination;
         private final Phase phase;
 
-        public TravelPacket(Identifier destination, Phase phase) {
+        public TravelPacket(ResourceLocation destination, Phase phase) {
             this.destination = destination;
             this.phase = phase;
         }
 
-        public Identifier destination() {
+        public ResourceLocation destination() {
             return destination;
         }
 
@@ -1126,8 +1126,8 @@ public final class ChunkLeapPackets {
         if (structure == null) return;
         var reference = structure.reference();
         writeUuid(buf, reference.id());
-        Identifier.STREAM_CODEC.encode(buf, reference.dimension());
-        Identifier.STREAM_CODEC.encode(buf, reference.backend());
+        ResourceLocation.STREAM_CODEC.encode(buf, reference.dimension());
+        ResourceLocation.STREAM_CODEC.encode(buf, reference.backend());
         buf.writeLong(reference.generation());
         writeUuid(buf, structure.runtimeId());
     }
@@ -1135,8 +1135,8 @@ public final class ChunkLeapPackets {
     private static @Nullable ProgramStructureReference readStructure(ByteBuf buf) {
         if (!buf.readBoolean()) return null;
         var id = readUuid(buf);
-        var dimension = Identifier.STREAM_CODEC.decode(buf);
-        var backend = Identifier.STREAM_CODEC.decode(buf);
+        var dimension = ResourceLocation.STREAM_CODEC.decode(buf);
+        var backend = ResourceLocation.STREAM_CODEC.decode(buf);
         return new ProgramStructureReference(new StructureRef(id, dimension, backend, buf.readLong()), readUuid(buf));
     }
 

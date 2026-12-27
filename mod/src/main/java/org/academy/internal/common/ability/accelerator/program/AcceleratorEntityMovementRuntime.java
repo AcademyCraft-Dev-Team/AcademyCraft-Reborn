@@ -45,7 +45,7 @@ public final class AcceleratorEntityMovementRuntime {
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(destination, "destination");
         if (!(target.level() instanceof ServerLevel level)
-                || (projection == null ? controller.level() != level
+                || (projection == null ? controller.serverLevel() != level
                 : !projection.permitsMovement(controller, target, destination, true))
                 || !target.isAlive()
                 || target.isRemoved()
@@ -108,7 +108,7 @@ public final class AcceleratorEntityMovementRuntime {
             if (!active) return;
             if (controller.hasDisconnected()
                     || !controller.isAlive()
-                    || (projection == null ? controller.level() != level
+                    || (projection == null ? controller.serverLevel() != level
                     : !Skills.VECTOR_ACCEL.get().isEnabled(controller)
                     || !projection.permitsMovement(controller, target, destination, true))
                     || target.level() != level
@@ -168,7 +168,7 @@ public final class AcceleratorEntityMovementRuntime {
         if (controller == null) target.setDeltaMovement(velocity);
         else EntityMotionGuard.runWithMotionSource(
                 controller, () -> target.setDeltaMovement(velocity));
-        target.syncVelocity = true;
+        target.hurtMarked = true;
         target.resetFallDistance();
         if (target instanceof ServerPlayer targetPlayer) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));

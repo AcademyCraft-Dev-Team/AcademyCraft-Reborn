@@ -1,69 +1,49 @@
 package org.academy.internal.server.time.gametest;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
 import org.academy.api.common.gametest.GameTestData;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
  * End-to-end validation for NeoForge tick-event interoperability.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class TemporalTickEventCompatibilityGameTests {
-    private static final Identifier TEST_INSTANCE_TYPE = AcademyCraft.academy(
-            "temporal_tick_event_compatibility_function"
-    );
 
     private TemporalTickEventCompatibilityGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerTestInstanceType(RegisterEvent event) {
-        event.register(
-                Registries.TEST_INSTANCE_TYPE,
-                TEST_INSTANCE_TYPE,
-                () -> TemporalTickEventCompatibilityTestInstance.CODEC
-        );
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(TemporalTickEventCompatibilityGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/tick_event_compatibility"),
-                new TestEnvironmentDefinition.AllOf(List.of())
-        );
+                AcademyCraft.academy("time/tick_event_compatibility"));
         var data = GameTestData.of(
                 environment,
-                Identifier.withDefaultNamespace("empty"),
+                ResourceLocation.withDefaultNamespace("empty"),
                 60,
                 0,
                 true,
@@ -81,7 +61,7 @@ public final class TemporalTickEventCompatibilityGameTests {
     }
 
     private static void runCompatibilityTest(GameTestHelper helper) {
-        var target = new ArmorStand(EntityTypes.ARMOR_STAND, helper.getLevel());
+        var target = new ArmorStand(EntityType.ARMOR_STAND, helper.getLevel());
         target.setPos(helper.absoluteVec(new Vec3(1, 2, 1)));
         new CompatibilitySession(helper, target).start();
     }
@@ -267,19 +247,10 @@ public final class TemporalTickEventCompatibilityGameTests {
     }
 
     private static final class TemporalTickEventCompatibilityTestInstance
-            extends GameTestInstance {
-        private static final MapCodec<TemporalTickEventCompatibilityTestInstance>
-                CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(
-                        TemporalTickEventCompatibilityTestInstance::info
-                )
-        ).apply(
-                instance,
-                TemporalTickEventCompatibilityTestInstance::new
-        ));
+            extends GameTestData.Instance {
 
         private TemporalTickEventCompatibilityTestInstance(
-                TestData<Holder<TestEnvironmentDefinition<?>>> info
+                GameTestData info
         ) {
             super(info);
         }
@@ -289,15 +260,5 @@ public final class TemporalTickEventCompatibilityGameTests {
             runCompatibilityTest(helper);
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Temporal tick event compatibility"
-                    .toLowerCase(Locale.ROOT));
-        }
     }
 }

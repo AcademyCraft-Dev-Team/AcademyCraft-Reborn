@@ -1,18 +1,15 @@
 package org.academy.internal.common.sublevel;
 
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
@@ -24,13 +21,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureBlockData;
@@ -45,23 +38,22 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class SubLevelMiningDropsGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("sublevel_mining_drops_function");
+    private static final ResourceLocation TYPE = AcademyCraft.academy("sublevel_mining_drops_function");
 
     private SubLevelMiningDropsGameTests() {
     }
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(SubLevelMiningDropsGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
+    private static void registerTests(GameTestData.Suite event) {
+        var environment = event.registerEnvironment(TYPE);
         event.registerTest(AcademyCraft.academy("sublevel_mining_drops"),
-                new Instance(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+                new Instance(GameTestData.of(environment, ResourceLocation.withDefaultNamespace("empty"),
                         100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -82,12 +74,12 @@ public final class SubLevelMiningDropsGameTests {
             var position = plotStorage.worldPosition(lease.plot(), local);
             var world = helper.absoluteVec(new Vec3(5.5, 4.5, 5.5));
             var pose = StructurePose.identity(world.subtract(Vec3.atCenterOf(local)));
-            var reference = new StructureRef(UUID.randomUUID(), host.dimension().identifier(),
+            var reference = new StructureRef(UUID.randomUUID(), host.dimension().location(),
                     SubLevelStructureRefs.BACKEND, 0);
             var hit = new StructureHit(new SpaceBlockRef(reference, local), UUID.randomUUID(), 0, pose,
                     Direction.UP, Vec3.atCenterOf(local), world, false);
-            var storageBounds = new AABB(origin.getX(), storage.getMinY(), origin.getZ(),
-                    origin.getX() + 32, storage.getMaxY() + 1.0, origin.getZ() + 32);
+            var storageBounds = new AABB(origin.getX(), storage.getMinBuildHeight(), origin.getZ(),
+                    origin.getX() + 32, (storage.getMaxBuildHeight() - 1) + 1.0, origin.getZ() + 32);
             for (var around : BlockPos.betweenClosed(BlockPos.containing(world).offset(-3, 0, -3),
                     BlockPos.containing(world).offset(3, 0, 3))) host.getChunkAt(around);
             var search = new AABB(world, world).inflate(3);
@@ -183,15 +175,15 @@ public final class SubLevelMiningDropsGameTests {
         var protectedPosition = storage.worldPosition(subLevel.plot(), protectedGrass);
         var state = Blocks.IRON_BLOCK.defaultBlockState();
         var activation = SubLevelActivationRegistry.activation(id);
-        var reference = SubLevelStructureRefs.of(subLevel, helper.getLevel().dimension().identifier(),
+        var reference = SubLevelStructureRefs.of(subLevel, helper.getLevel().dimension().location(),
                 activation.generation());
         var hit = new StructureHit(new SpaceBlockRef(reference, BlockPos.ZERO), activation.runtimeId(),
                 0, pose, Direction.UP, new Vec3(0.5, 0.5, 0.5),
                 pose.localToWorldPoint(new Vec3(0.5, 0.5, 0.5)), false);
-        var bounds = new AABB(origin.getX(), level.getMinY(), origin.getZ(),
-                origin.getX() + 32, level.getMaxY() + 1.0, origin.getZ() + 32);
+        var bounds = new AABB(origin.getX(), level.getMinBuildHeight(), origin.getZ(),
+                origin.getX() + 32, (level.getMaxBuildHeight() - 1) + 1.0, origin.getZ() + 32);
         int[] grassEvents = {0};
-        Consumer<BreakBlockEvent> protection = event -> {
+        Consumer<BreakEvent> protection = event -> {
             if (event.getLevel() == level && event.getPos().equals(protectedPosition)) event.setCanceled(true);
         };
         Consumer<BlockDropsEvent> drops = event -> {
@@ -245,13 +237,8 @@ public final class SubLevelMiningDropsGameTests {
         }
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+    private static final class Instance extends GameTestData.Instance {
+        private Instance(GameTestData info) { super(info); }
         @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() {
-            return Component.literal("SubLevel vanilla mining and global drop event regression");
-        }
     }
 }

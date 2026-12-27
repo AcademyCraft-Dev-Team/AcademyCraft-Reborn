@@ -1,13 +1,12 @@
 package org.academy.api.client.render.post;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.Graphics;
 import org.joml.Vector4f;
 
 import java.util.List;
@@ -19,8 +18,8 @@ public final class PostEffect {
 
     static {
         var mc = Minecraft.getInstance();
-        var mainRenderTarget = mc.gameRenderer.mainRenderTarget();
-        MAIN_SCENE = new TextureTarget(
+        var mainRenderTarget = mc.getMainRenderTarget();
+        MAIN_SCENE = Graphics.target(
                 null, mainRenderTarget.width, mainRenderTarget.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT
         );
     }
@@ -29,22 +28,22 @@ public final class PostEffect {
     }
 
     public static void resize(int width, int height) {
-        MAIN_SCENE.resize(width, height);
+        MAIN_SCENE.resize(width, height, Minecraft.ON_OSX);
     }
 
     public static void pre() {
         var mc = Minecraft.getInstance();
-        var mainRenderTarget = mc.gameRenderer.mainRenderTarget();
-        var sceneColorView = MAIN_SCENE.getColorTextureView();
-        var sceneDepthView = MAIN_SCENE.getDepthTextureView();
-        var main = mainRenderTarget.getColorTextureView();
+        var mainRenderTarget = mc.getMainRenderTarget();
+        var sceneColorView = Graphics.colorView(MAIN_SCENE);
+        var sceneDepthView = Graphics.depthView(MAIN_SCENE);
+        var main = Graphics.colorView(mainRenderTarget);
         if (main == null || sceneColorView == null || sceneDepthView == null) return;
 
-        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(sceneColorView.texture(), new Vector4f(0), sceneDepthView.texture(), 1);
+        Graphics.getDevice().createCommandEncoder().clearColorAndDepthTextures(sceneColorView.texture(), new Vector4f(0), sceneDepthView.texture(), 1);
         Render.runBlitPass(
                 sceneColorView, Render.RenderPipelines.BLIT_SCREEN_WITHOUT_BLEND,
                 Render.Buffers.getInstance().getFSQuadVBNDC(),
-                List.of(new TextureBinding("Sampler0", main, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST))),
+                List.of(new TextureBinding("Sampler0", main, Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST))),
                 List.of(),
                 false
         );

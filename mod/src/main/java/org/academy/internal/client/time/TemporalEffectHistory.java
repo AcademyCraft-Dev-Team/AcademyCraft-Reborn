@@ -111,7 +111,7 @@ public final class TemporalEffectHistory {
             if (actor == null) return true;
             var level = Minecraft.getInstance().level;
             if (level == null) return false;
-            var entity = level.getEntity(actor);
+            var entity = level.entityStorage.getEntityGetter().get(actor);
             if (entity == null || entity.isRemoved()) {
                 var owner = TemporalReplayClient.subject(actor);
                 return owner != null ? owner == track : track.spatial();

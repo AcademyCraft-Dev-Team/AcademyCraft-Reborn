@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -85,10 +86,10 @@ public final class MineDetect extends Skill {
                                 InputSystem.InputType.KEYBOARD,
                                 InputConstants.KEY_M,
                                 InputConstants.RELEASE,
-                                InputConstants.MOD_ALT
+                                GLFW.GLFW_MOD_ALT
                         )
                 ),
-                _ -> Client.toggle()
+                unused -> Client.toggle()
         );
         NeoForge.EVENT_BUS.register(Client.class);
     }

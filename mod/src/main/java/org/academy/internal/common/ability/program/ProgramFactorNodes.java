@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
@@ -33,7 +33,7 @@ public final class ProgramFactorNodes {
         default -> DataResult.error(() -> "Unknown factor target kind");
     }).optionalFieldOf("kind").xmap(value -> value.orElse("any"), Optional::of).codec();
     private static final Codec<String> SKILL = Codec.STRING.validate(name ->
-            Identifier.tryParse(name) != null ? DataResult.success(name)
+            ResourceLocation.tryParse(name) != null ? DataResult.success(name)
                     : DataResult.error(() -> "Invalid skill identifier")).fieldOf("skill").codec();
 
     private static final List<Entry<?>> ENTRIES = List.of(
@@ -94,7 +94,7 @@ public final class ProgramFactorNodes {
             new Entry<>("query/dimension_id", UNIT, VoidConfig.INSTANCE,
                     ignored -> schema(List.of(), output("value", TEXT)), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                     (context, config, inputs) -> ProgramNodeStep.data(Map.of("value", new ProgramValue<>(TEXT,
-                            BridgeKind.level(context).dimension().identifier().toString())))),
+                            BridgeKind.level(context).dimension().location().toString())))),
             new Entry<>("state/factor_sample", UNIT, VoidConfig.INSTANCE,
                     ignored -> schema(List.of(flowInput(), requiredInput("value", FACTOR)),
                             flowOutput("flow"), output("value", FACTOR)),
@@ -163,7 +163,7 @@ public final class ProgramFactorNodes {
                     ignored -> schema(List.of(flowInput(), optionalInput("skill", TEXT)), flowOutput("flow")),
                     ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, (context, config, inputs) -> {
                         var player = player(context);
-                        var skill = Identifier.parse(inputs.first("skill").map(value -> (String) value.value()).orElse(config));
+                        var skill = ResourceLocation.parse(inputs.first("skill").map(value -> (String) value.value()).orElse(config));
                         frame(context).stage(context, () -> {
                             if (!ProgramSkillCasting.tryCast(player, skill)) {
                                 throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
@@ -178,22 +178,22 @@ public final class ProgramFactorNodes {
     private ProgramFactorNodes() {
     }
 
-    public static void registerTypes(Map<Identifier, ProgramNodeType<?>> types) {
+    public static void registerTypes(Map<ResourceLocation, ProgramNodeType<?>> types) {
         for (var entry : ENTRIES) types.put(entry.id(), entry);
     }
 
-    static void registerExecutors(Map<Identifier, ProgramNodeExecutor<?>> executors) {
+    static void registerExecutors(Map<ResourceLocation, ProgramNodeExecutor<?>> executors) {
         for (var entry : ENTRIES) executors.put(entry.id(), entry.executor());
     }
 
-    public static JsonObject defaultConfiguration(Identifier id) {
+    public static JsonObject defaultConfiguration(ResourceLocation id) {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) return entry.encodeDefault();
         }
         return new JsonObject();
     }
 
-    public static boolean selectsTargetKind(Identifier id) {
+    public static boolean selectsTargetKind(ResourceLocation id) {
         return switch (id.getPath()) {
             case "program/core/collection/factor_at", "program/core/collection/factor_foreach",
                  "program/core/collection/factor_random", "program/core/collection/factor_nearest_point",
@@ -348,7 +348,7 @@ public final class ProgramFactorNodes {
         var resolver = context.targetResolver().orElseThrow();
         var level = BridgeKind.level(context);
         var caster = selecting ? player(context) : null;
-        var dimension = level.dimension().identifier();
+        var dimension = level.dimension().location();
         var address = origin.position(dimension);
         var area = caster == null ? null : ProgramReach.query(caster).resolve();
         if (area != null && ProgramProjection.remote(caster, address, area)) {
@@ -460,7 +460,7 @@ public final class ProgramFactorNodes {
                         var handle = ProgramProjection.resolve(context, phase);
                         if (handle.isEntityProjection()) {
                             var entity = handle.requireEntity(player(context));
-                            yield new ProgramWorldPosition(entity.level().dimension().identifier(),
+                            yield new ProgramWorldPosition(entity.level().dimension().location(),
                                     entity.getX(), entity.getY(), entity.getZ());
                         }
                         if (!handle.blockAvailable(player(context), false)) {
@@ -476,7 +476,7 @@ public final class ProgramFactorNodes {
                         if (handle.isEntityProjection()) {
                             var entity = handle.requireEntity(player(context));
                             yield ProgramBlockPosition.containing(new ProgramWorldPosition(
-                                    entity.level().dimension().identifier(), entity.getX(), entity.getY(), entity.getZ()));
+                                    entity.level().dimension().location(), entity.getX(), entity.getY(), entity.getZ()));
                         }
                         if (!handle.blockAvailable(player(context), false)) {
                             throw ProgramProjection.unavailable();
@@ -492,7 +492,7 @@ public final class ProgramFactorNodes {
                             && projectedAction(node.getPath())) {
                         var candidate = findEntity(actor, ref.id());
                         if (candidate != null && ProgramSpacePolicy.canProject(actor)
-                                && (candidate.level() != actor.level() || !ProgramReach.action(actor).contains(candidate.position()))
+                                && (candidate.level() != actor.serverLevel() || !ProgramReach.action(actor).contains(candidate.position()))
                                 && candidate.level() instanceof ServerLevel targetLevel) {
                             var projection = ProgramProjection.targetAny(actor, targetLevel, candidate.position(), candidate);
                             if (projection == null) throw ProgramProjection.unavailable();
@@ -527,11 +527,11 @@ public final class ProgramFactorNodes {
         }
 
         private static @Nullable Entity findEntity(ServerPlayer actor, UUID id) {
-            var local = actor.level().getEntity(id);
+            var local = actor.serverLevel().getEntity(id);
             if (local != null) return local;
             if (!ProgramSpacePolicy.canProject(actor)) return null;
-            for (var other : actor.level().getServer().getAllLevels()) {
-                if (other == actor.level()) continue;
+            for (var other : actor.serverLevel().getServer().getAllLevels()) {
+                if (other == actor.serverLevel()) continue;
                 var candidate = other.getEntity(id);
                 if (candidate != null) return candidate;
             }
@@ -558,7 +558,7 @@ public final class ProgramFactorNodes {
         }
 
         private static ProgramFactor fromPosition(ProgramVmContext context, ProgramWorldPosition position) {
-            if (!level(context).dimension().identifier().equals(position.dimension())) {
+            if (!level(context).dimension().location().equals(position.dimension())) {
                 ProgramProjection.requirePoint(player(context), position);
                 return new ProgramFactor.Vector(ProgramVector.addressed(position));
             }
@@ -567,7 +567,7 @@ public final class ProgramFactorNodes {
 
         private static ProgramWorldPosition position(ProgramVmContext context, ProgramFactor factor) {
             var vector = require(factor, ProgramFactor.Vector.class).value();
-            return vector.position(level(context).dimension().identifier());
+            return vector.position(level(context).dimension().location());
         }
 
         static ServerLevel level(ProgramVmContext context) {
@@ -599,7 +599,7 @@ public final class ProgramFactorNodes {
             this(path, configurationCodec, defaultValue, schemas, role, purity, executor, ProgramNodeScope.COMMON);
         }
 
-        public Identifier id() {
+        public ResourceLocation id() {
             return AcademyCraft.academy("program/core/" + path);
         }
 

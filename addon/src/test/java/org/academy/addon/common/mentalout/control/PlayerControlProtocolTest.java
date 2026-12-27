@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class PlayerControlProtocolTest {
+class PlayerControlProtocolTest implements ItemStackTest {
     @Test
     void serverFallbackStartsWithoutSubjectHandshakeOrAfterAppliedFramesStall() {
         assertFalse(PlayerControlSessionManager.shouldUseServerFallback(false, 2L, 1L));

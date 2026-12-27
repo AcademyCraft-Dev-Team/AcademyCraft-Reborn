@@ -33,7 +33,7 @@ public final class VectorDefenseCpBudget {
                                       float intensity, float capacity) {
         var playerId = player.getUUID();
         var gameTime = player.level().getGameTime();
-        var window = WINDOWS.computeIfAbsent(new BudgetKey(playerId, channel), _ -> new Window());
+        var window = WINDOWS.computeIfAbsent(new BudgetKey(playerId, channel), unused -> new Window());
         var spentActualCp = window.spentSince(gameTime, gameTime - WINDOW_TICKS + 1L);
         return limitBaseCost(
                 requestedBaseCost,
@@ -65,7 +65,7 @@ public final class VectorDefenseCpBudget {
     public static void record(LivingEntity player, Channel channel, float actualCpCost) {
         if (player == null || channel == null
                 || !(actualCpCost > 0.0f) || !Float.isFinite(actualCpCost)) return;
-        WINDOWS.computeIfAbsent(new BudgetKey(player.getUUID(), channel), _ -> new Window())
+        WINDOWS.computeIfAbsent(new BudgetKey(player.getUUID(), channel), unused -> new Window())
                 .record(player.level().getGameTime(), actualCpCost);
     }
 

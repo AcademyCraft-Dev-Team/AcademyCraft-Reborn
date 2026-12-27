@@ -1,10 +1,10 @@
 package org.academy.api.common.ability.program;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 
-public record ProgramWorldPosition(Identifier dimension, double x, double y, double z) {
+public record ProgramWorldPosition(ResourceLocation dimension, double x, double y, double z) {
     public ProgramWorldPosition {
         Objects.requireNonNull(dimension, "dimension");
         requireFinite(x, "x");

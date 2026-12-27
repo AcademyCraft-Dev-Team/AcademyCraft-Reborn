@@ -1,6 +1,6 @@
 package org.academy.api.server.ability;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +18,7 @@ import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
 
 public interface Combat {
-    void syncTrueResistanceModifier(Player player, Identifier id, double amount, boolean enabled);
+    void syncTrueResistanceModifier(Player player, ResourceLocation id, double amount, boolean enabled);
 
     int electricalInterruptionTicks(LivingEntity target);
 
@@ -78,7 +78,7 @@ public interface Combat {
 
     <T> ProtectedResult<T> protectDeath(LivingEntity subject, float remainingHealth, Supplier<T> action);
 
-    void setLossGuard(LivingEntity subject, Identifier source, AbilityResourceAccount account, double costPerHealth, boolean enabled);
+    void setLossGuard(LivingEntity subject, ResourceLocation source, AbilityResourceAccount account, double costPerHealth, boolean enabled);
 
     float previewHealth(LivingEntity subject, float current, float requested);
 
@@ -88,7 +88,7 @@ public interface Combat {
 
     boolean areAllied(Entity first, Entity second);
 
-    boolean bypassesMentalProtection(ServerPlayer actor, Identifier source);
+    boolean bypassesMentalProtection(ServerPlayer actor, ResourceLocation source);
 
     ResourceKey<DamageType> darkmatterDamage();
 

@@ -1,8 +1,8 @@
 package org.academy.internal.client.render.erosion;
 
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
@@ -114,7 +114,7 @@ public final class MaterialSurface {
         groups.forEach((id, tris) -> {
             var type = surface.materials().get(id);
             out.submitCustomGeometry(pose,type,(transform, buffer) -> {
-                for (var tri : tris) for (int i=0; i<(type.primitiveTopology() == PrimitiveTopology.QUADS ? 4 : 3); i++) {
+                for (var tri : tris) for (int i=0; i<(type.mode() == VertexFormat.Mode.QUADS ? 4 : 3); i++) {
                     var v = i == 0 ? tri.a() : i == 1 ? tri.b() : tri.c();
                     var p = v.position(); var n = v.normal();
                     buffer.addVertex(transform,(float)p.x,(float)p.y,(float)p.z).setColor(v.color()).setUv(v.u(),v.v())

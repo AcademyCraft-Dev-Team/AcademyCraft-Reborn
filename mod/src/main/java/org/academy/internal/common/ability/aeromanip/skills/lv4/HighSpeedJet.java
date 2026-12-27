@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -139,7 +140,7 @@ public final class HighSpeedJet extends Skill {
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_H,
                 InputConstants.RELEASE,
-                InputConstants.MOD_SHIFT
+                GLFW.GLFW_MOD_SHIFT
         );
     }
 
@@ -153,12 +154,12 @@ public final class HighSpeedJet extends Skill {
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_H,
                 InputSystem.ANY_ACTION,
-                InputConstants.MOD_ALT);
+                GLFW.GLFW_MOD_ALT);
         var placementBinding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_PLACE,
                 defaultPlacementBinding,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G,
-                        InputSystem.ANY_ACTION, InputConstants.MOD_ALT));
+                        InputSystem.ANY_ACTION, GLFW.GLFW_MOD_ALT));
         if (placementBinding.action() != InputSystem.ANY_ACTION) {
             placementBinding = new InputSystem.KeyCombination(
                     placementBinding.type(), placementBinding.keys(), InputSystem.ANY_ACTION,
@@ -170,8 +171,8 @@ public final class HighSpeedJet extends Skill {
         InputSystem.addMaintainedKeyBinding(
                 Client.KEY_NAME_PLACE,
                 placementBinding,
-                _ -> Client.startPlacement(),
-                _ -> Client.finishPlacement());
+                unused -> Client.startPlacement(),
+                unused -> Client.finishPlacement());
         var defaultActivationBinding = InputSystem.combo(
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_H,
@@ -181,11 +182,11 @@ public final class HighSpeedJet extends Skill {
                 Client.KEY_NAME_ACTIVATE,
                 defaultActivationBinding,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H,
-                        InputConstants.RELEASE, InputConstants.MOD_ALT));
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
         InputSystem.addKeyBinding(
                 Client.KEY_NAME_ACTIVATE,
                 activationBinding,
-                _ -> Client.activate(false));
+                unused -> Client.activate(false));
         var defaultStructureLaunchBinding = defaultStructureLaunchBinding();
         var structureLaunchBinding = Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_LAUNCH_STRUCTURE,
@@ -193,7 +194,7 @@ public final class HighSpeedJet extends Skill {
         InputSystem.addKeyBinding(
                 Client.KEY_NAME_LAUNCH_STRUCTURE,
                 structureLaunchBinding,
-                _ -> Client.activate(true));
+                unused -> Client.activate(true));
     }
 
     @Override
@@ -264,7 +265,7 @@ public final class HighSpeedJet extends Skill {
                 }
                 var target = updateTarget(event.getPartialTick());
                 if (!(target instanceof BlockPlacement block)) return;
-                var camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+                var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
                 var matrices = event.getMatrixStack();
                 matrices.pushPose();
                 matrices.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
@@ -290,7 +291,7 @@ public final class HighSpeedJet extends Skill {
             }
 
             private boolean hasTarget() {
-                var partialTick = Minecraft.getInstance().getDeltaTracker()
+                var partialTick = Minecraft.getInstance().getTimer()
                         .getGameTimeDeltaPartialTick(false);
                 return updateTarget(partialTick) != null;
             }
@@ -330,7 +331,7 @@ public final class HighSpeedJet extends Skill {
         public static void handlePlace(PlacePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.HIGH_SPEED_JET.get();
-            if (!(player.level() instanceof ServerLevel level) || !skill.isEnabled(player)) return;
+            if (!(player.serverLevel() instanceof ServerLevel level) || !skill.isEnabled(player)) return;
             var target = resolvePlacementTarget(player, 0.0f);
             if (target == null) return;
             var loaded = ownedNozzles(level, player);
@@ -355,7 +356,7 @@ public final class HighSpeedJet extends Skill {
         public static void handleActivate(ActivatePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.HIGH_SPEED_JET.get();
-            if (!(player.level() instanceof ServerLevel level) || !skill.isEnabled(player)) return;
+            if (!(player.serverLevel() instanceof ServerLevel level) || !skill.isEnabled(player)) return;
             if (packet.launchStructure()) {
                 var target = resolvePlacementTarget(player, 0.0f);
                 if (target instanceof EntityPlacement entity
@@ -364,8 +365,8 @@ public final class HighSpeedJet extends Skill {
                             .filter(nozzle -> nozzle.isAttachedTo(projectile))
                             .toList();
                     if (!activateNozzles(player, skill, projectileNozzles)) {
-                        player.sendOverlayMessage(Component.translatable(
-                                "message.academy.high_speed_jet.projectile_launch_rejected"));
+                        player.displayClientMessage(Component.translatable(
+                                "message.academy.high_speed_jet.projectile_launch_rejected"), true);
                     }
                     return;
                 }
@@ -373,14 +374,14 @@ public final class HighSpeedJet extends Skill {
                     var nozzles = ownedNozzles(level, player).stream()
                             .filter(nozzle -> nozzle.isAttachedTo(mounted.hit().block().structure())).toList();
                     if (!activateNozzles(player, skill, nozzles)) {
-                        player.sendOverlayMessage(Component.translatable(
-                                "message.academy.high_speed_jet.structure_launch_rejected"));
+                        player.displayClientMessage(Component.translatable(
+                                "message.academy.high_speed_jet.structure_launch_rejected"), true);
                     }
                     return;
                 }
                 if (!(target instanceof BlockPlacement block)) {
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.academy.high_speed_jet.structure_target_required"));
+                    player.displayClientMessage(Component.translatable(
+                            "message.academy.high_speed_jet.structure_target_required"), true);
                     return;
                 }
                 var duration = Math.max(1, Math.round(
@@ -402,8 +403,8 @@ public final class HighSpeedJet extends Skill {
                 );
                 if (launched.isPresent()) SkillSounds.HIGH_SPEED_JET_LAUNCH.play(player);
                 if (launched.isEmpty()) {
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.academy.high_speed_jet.structure_launch_rejected"));
+                    player.displayClientMessage(Component.translatable(
+                            "message.academy.high_speed_jet.structure_launch_rejected"), true);
                 }
                 return;
             }
@@ -428,9 +429,9 @@ public final class HighSpeedJet extends Skill {
                             player, SkillNames.HIGH_SPEED_JET)));
             return skill.executeActiveWithResource(
                     player,
-                    _ -> activationCpCost(count),
-                    _ -> activationAirCost(count),
-                    (_, _) -> {
+                    unused -> activationCpCost(count),
+                    unused -> activationAirCost(count),
+                    (unused, unused2) -> {
                         resolvedNozzles.forEach(nozzle -> nozzle.activate(duration));
                         SkillSounds.HIGH_SPEED_JET_IGNITE.play(player);
                         showJetPose(player);
@@ -481,7 +482,7 @@ public final class HighSpeedJet extends Skill {
                 float costMultiplier
         ) {
             if (support == null || !support.isAlive() || support.isRemoved()
-                    || support.level() != player.level()
+                    || support.level() != player.serverLevel()
                     || support instanceof HighSpeedJetNozzle) {
                 throw new IllegalArgumentException("Entity cannot support a temporary jet nozzle");
             }
@@ -499,7 +500,7 @@ public final class HighSpeedJet extends Skill {
         public static List<HighSpeedJetNozzle> activateOwnedNozzles(
                 ServerPlayer player, int durationTicks, float costMultiplier, double maximumDistance
         ) {
-            var level = player.level();
+            var level = player.serverLevel();
             var nozzles = Double.isFinite(maximumDistance) ? ownedNozzles(level, player, maximumDistance)
                     : ownedNozzles(level, player);
             return activateOwnedNozzles(player, durationTicks, costMultiplier, nozzles);
@@ -508,7 +509,7 @@ public final class HighSpeedJet extends Skill {
         public static List<HighSpeedJetNozzle> activateOwnedNozzles(
                 ServerPlayer player, int durationTicks, float costMultiplier, List<HighSpeedJetNozzle> candidates
         ) {
-            if (!(player.level() instanceof ServerLevel level)
+            if (!(player.serverLevel() instanceof ServerLevel level)
                     || !Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
                 throw new IllegalStateException("High-Speed Jet is unavailable");
             }
@@ -524,10 +525,10 @@ public final class HighSpeedJet extends Skill {
             var skill = Skills.HIGH_SPEED_JET.get();
             var activated = skill.executeActiveWithResource(
                     player,
-                    _ -> activationCpCost(nozzles.size())
+                    unused -> activationCpCost(nozzles.size())
                             * costMultiplier,
-                    _ -> activationAirCost(nozzles.size()),
-                    (_, _) -> nozzles.forEach(nozzle -> nozzle.activate(durationTicks)));
+                    unused -> activationAirCost(nozzles.size()),
+                    (unused, unused2) -> nozzles.forEach(nozzle -> nozzle.activate(durationTicks)));
             if (!activated) throw new IllegalStateException("Jet activation was rejected");
             showJetPose(player);
             return nozzles;
@@ -546,9 +547,9 @@ public final class HighSpeedJet extends Skill {
             if (!skill.isEnabled(player)) return false;
             return skill.executeActiveWithResource(
                     player,
-                    _ -> cpCost,
-                    _ -> airCost,
-                    (_, _) -> action.run()
+                    unused -> cpCost,
+                    unused -> airCost,
+                    (unused, unused2) -> action.run()
             );
         }
 
@@ -575,11 +576,11 @@ public final class HighSpeedJet extends Skill {
 
         private static @Nullable HighSpeedJetNozzle tryPlaceNozzle(ServerPlayer player, PlacementTarget target,
                 boolean temporary, float costMultiplier, @Nullable ProgramProjection projection) {
-            var level = projection == null ? player.level() : projection.level();
+            var level = projection == null ? player.serverLevel() : projection.level();
             if (!Skills.HIGH_SPEED_JET.get().isEnabled(player)
                     || target == null) return null;
             requireCostMultiplier(costMultiplier);
-            var loaded = new LinkedHashSet<>(ownedNozzles(player.level(), player));
+            var loaded = new LinkedHashSet<>(ownedNozzles(player.serverLevel(), player));
             loaded.addAll(projectedNozzles(player));
             if (loaded.stream().anyMatch(nozzle -> nozzle.level() == level && matches(nozzle, target))) return null;
             if (loaded.size() >= resolvedMaximumNozzles(
@@ -595,9 +596,9 @@ public final class HighSpeedJet extends Skill {
             var skill = Skills.HIGH_SPEED_JET.get();
             var executed = skill.executeActiveWithResource(
                     player,
-                    _ -> 18.0f * costMultiplier,
-                    _ -> 12.0f,
-                    (_, _) -> {
+                    unused -> 18.0f * costMultiplier,
+                    unused -> 12.0f,
+                    (unused, unused2) -> {
                         var nozzle = new HighSpeedJetNozzle(
                                 EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), level);
                         if (target instanceof BlockPlacement block) {

@@ -172,9 +172,9 @@ public final class MisakaCallProvenance {
 
     private static Map<Class<?>, Set<String>> engineMethods() {
         var result = new HashMap<Class<?>, Set<String>>();
-        add(result, "net.minecraft.world.entity.Entity", Set.of("setRemoved", "remove", "onRemoval", "setLevelCallback",
-                "removeAfterChangingDimensions", "teleportCrossDimension", "teleport", "setPosRaw", "setPos", "move", "onAddedToLevel"));
-        add(result, "net.minecraft.world.entity.LivingEntity", Set.of("remove", "onRemoval"));
+        add(result, "net.minecraft.world.entity.Entity", Set.of("setRemoved", "remove", "setLevelCallback",
+                "removeAfterChangingDimensions", "changeDimension", "setPosRaw", "setPos", "move", "onAddedToLevel"));
+        add(result, "net.minecraft.world.entity.LivingEntity", Set.of("remove"));
         add(result, "net.minecraft.world.entity.Mob", Set.of("removeAfterChangingDimensions"));
         add(result, "net.minecraft.world.level.entity.PersistentEntitySectionManager", Set.of("addEntity", "addNewEntity",
                 "addEntityWithoutEvent", "addNewEntityWithoutEvent", "addEntityUuid",
@@ -213,7 +213,7 @@ public final class MisakaCallProvenance {
     }
 
     private static void addClient(Map<Class<?>, Set<String>> result, String name, Set<String> methodNames) {
-        if (FMLEnvironment.getDist() != Dist.CLIENT) return;
+        if (FMLEnvironment.dist != Dist.CLIENT) return;
         add(result, name, methodNames);
     }
 

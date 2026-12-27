@@ -3,7 +3,7 @@ package org.academy.internal.common.compatibility;
 import com.wintercogs.beyonddimensions.api.dimensionnet.DimensionsNet;
 import com.wintercogs.beyonddimensions.api.storage.key.impl.ItemStackKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.academy.api.common.data.ItemResource;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 

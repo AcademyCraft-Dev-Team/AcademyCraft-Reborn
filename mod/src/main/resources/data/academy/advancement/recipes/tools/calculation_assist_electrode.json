@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "academy:calculation_assist_electrode"
+        "recipe": "academy:calculation_assist_electrode"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

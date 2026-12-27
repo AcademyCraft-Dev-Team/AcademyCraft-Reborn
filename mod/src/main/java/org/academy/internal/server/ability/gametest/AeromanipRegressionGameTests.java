@@ -1,21 +1,15 @@
 package org.academy.internal.server.ability.gametest;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Collection;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -26,10 +20,6 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.world.WaterSuppression;
 import org.academy.internal.common.ability.aeromanip.AirMobility;
@@ -41,22 +31,19 @@ import java.util.UUID;
 /**
  * Runtime checks for block restoration, fluid mixins and movement priority.
  */
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class AeromanipRegressionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("aeromanip_regression_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> gameTests() {
+        return GameTestData.suite(AeromanipRegressionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of("water_overlap", "water_flow", "water_reload", "movement_priority")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("aeromanip/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("aeromanip/" + scenario));
             event.registerTest(AcademyCraft.academy("aeromanip_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 80, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), 80, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -71,17 +58,17 @@ public final class AeromanipRegressionGameTests {
         var second = UUID.randomUUID();
         WaterSuppression.refresh(level, first, Vec3.atCenterOf(pos), 2.0);
         WaterSuppression.refresh(level, second, Vec3.atCenterOf(pos), 2.0);
-        helper.assertTrue(!level.getBlockState(pos).getValue(BlockStateProperties.WATERLOGGED), Component.literal("Slab must be drained"));
+        helper.assertTrue(!level.getBlockState(pos).getValue(BlockStateProperties.WATERLOGGED), "Slab must be drained");
         WaterSuppression.release(level, first);
-        helper.assertTrue(level.getFluidState(pos).isEmpty(), Component.literal("One lease must not restore another bubble's water"));
+        helper.assertTrue(level.getFluidState(pos).isEmpty(), "One lease must not restore another bubble's water");
         // A player edit made inside the bubble must survive restoration.
         level.setBlockAndUpdate(pos.east(), Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(BlockStateProperties.SLAB_TYPE,
                 SlabType.TOP));
         WaterSuppression.release(level, second);
         helper.assertTrue(level.getBlockState(pos).equals(waterlogged.setValue(BlockStateProperties.SLAB_TYPE,
-                SlabType.TOP)), Component.literal("Original waterlogged slab must return"));
-        helper.assertTrue(level.getBlockState(pos.east()).is(Blocks.STONE), Component.literal("Restoration must preserve player edits"));
+                SlabType.TOP)), "Original waterlogged slab must return");
+        helper.assertTrue(level.getBlockState(pos.east()).is(Blocks.STONE), "Restoration must preserve player edits");
         helper.succeed();
     }
 
@@ -107,18 +94,18 @@ public final class AeromanipRegressionGameTests {
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Cannot exercise the runtime fluid-spread entry point", exception);
         }
-        helper.assertTrue(level.getFluidState(pos.east()).isEmpty(), Component.literal("Fluid spread mixin must reject incoming water immediately"));
+        helper.assertTrue(level.getFluidState(pos.east()).isEmpty(), "Fluid spread mixin must reject incoming water immediately");
         for (var tick = 1; tick <= 15; tick++) {
             helper.runAfterDelay(tick, () -> WaterSuppression.refresh(level, lease, Vec3.atCenterOf(pos), 1.0));
         }
         helper.runAfterDelay(12, () -> {
-            helper.assertTrue(level.getFluidState(pos.east()).isEmpty(), Component.literal("Neighbouring water must not flow into the dry pocket"));
-            helper.assertTrue(WaterSuppression.suppliesAir(level, Vec3.atCenterOf(pos)), Component.literal("Displaced water must count as artificial air"));
+            helper.assertTrue(level.getFluidState(pos.east()).isEmpty(), "Neighbouring water must not flow into the dry pocket");
+            helper.assertTrue(WaterSuppression.suppliesAir(level, Vec3.atCenterOf(pos)), "Displaced water must count as artificial air");
         });
         // Stop renewing: abandoned leases must restore water without a live owner.
         helper.runAfterDelay(22, () -> {
-            helper.assertTrue(level.getBlockState(pos).is(Blocks.WATER), Component.literal("Expired bubble must restore its source water"));
-            helper.assertTrue(!WaterSuppression.contains(level, pos), Component.literal("Expired lease must stop blocking water"));
+            helper.assertTrue(level.getBlockState(pos).is(Blocks.WATER), "Expired bubble must restore its source water");
+            helper.assertTrue(!WaterSuppression.contains(level, pos), "Expired lease must stop blocking water");
             helper.succeed();
         });
     }
@@ -129,39 +116,35 @@ public final class AeromanipRegressionGameTests {
         var original = Blocks.OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
         level.setBlockAndUpdate(pos, original);
         WaterSuppression.refresh(level, UUID.randomUUID(), Vec3.atCenterOf(pos), 2.0);
-        var data = level.getDataStorage().computeIfAbsent(WaterSuppression.SAVED_DATA_TYPE);
+        var data = WaterSuppression.SAVED_DATA_TYPE.get(level.getDataStorage());
         var encoded = WaterSuppression.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
         var reloaded = WaterSuppression.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow();
-        level.getDataStorage().set(WaterSuppression.SAVED_DATA_TYPE, reloaded);
+        WaterSuppression.SAVED_DATA_TYPE.set(level.getDataStorage(), reloaded);
         helper.runAfterDelay(2, () -> {
-            helper.assertTrue(level.getBlockState(pos).equals(original), Component.literal("Reloaded restoration journal must restore the original slab without an owner"));
+            helper.assertTrue(level.getBlockState(pos).equals(original), "Reloaded restoration journal must restore the original slab without an owner");
             helper.succeed();
         });
     }
 
     private static void movement(GameTestHelper helper) {
-        var entity = helper.spawn(EntityTypes.ARMOR_STAND, 3, 4, 3);
+        var entity = helper.spawn(EntityType.ARMOR_STAND, 3, 4, 3);
         entity.setOnGround(false);
         entity.setDeltaMovement(1.5, -0.9, -0.75);
         AirMobility.setSupport(entity, AirMobility.HOVER, entity.getY());
         AirMobility.applySupport(entity);
-        helper.assertTrue(entity.getDeltaMovement().equals(new Vec3(1.5, 0.0, -0.75)), Component.literal("Hover must retain horizontal movement"));
+        helper.assertTrue(entity.getDeltaMovement().equals(new Vec3(1.5, 0.0, -0.75)), "Hover must retain horizontal movement");
         AirMobility.prioritizePropulsion(entity, 20);
         entity.setDeltaMovement(1.5, -2.0, -0.75);
         AirMobility.setSupport(entity, AirMobility.SLOW_FALL, 0.0);
         AirMobility.applySupport(entity);
-        helper.assertTrue(entity.getDeltaMovement().y == -2.0, Component.literal("Slow fall must not brake active propulsion"));
+        helper.assertTrue(entity.getDeltaMovement().y == -2.0, "Slow fall must not brake active propulsion");
         helper.succeed();
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -177,14 +160,5 @@ public final class AeromanipRegressionGameTests {
             }
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Aeromanipulation regression");
-        }
     }
 }

@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 
 import java.util.List;
@@ -31,17 +31,17 @@ public final class ProgramSamplingNodes {
         return ProgramNodeStep.next("flow", Map.of("value", value));
     }
 
-    public record Configuration(Identifier typeId) {
-        private static final Codec<Identifier> TYPE_CODEC = Codec.STRING.comapFlatMap(value -> {
+    public record Configuration(ResourceLocation typeId) {
+        private static final Codec<ResourceLocation> TYPE_CODEC = Codec.STRING.comapFlatMap(value -> {
             try {
-                var id = Identifier.tryParse(value);
+                var id = ResourceLocation.tryParse(value);
                 if (id == null) return DataResult.error(() -> "Invalid program snapshot type " + value);
                 ProgramValueSnapshots.requireType(id);
                 return DataResult.success(id);
             } catch (IllegalArgumentException failure) {
                 return DataResult.error(() -> "Unsupported program snapshot type " + value);
             }
-        }, Identifier::toString);
+        }, ResourceLocation::toString);
         public static final Codec<Configuration> CODEC = TYPE_CODEC.fieldOf("type")
                 .xmap(Configuration::new, Configuration::typeId).codec();
 

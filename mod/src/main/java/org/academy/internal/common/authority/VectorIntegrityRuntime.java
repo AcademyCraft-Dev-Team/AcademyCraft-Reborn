@@ -30,7 +30,7 @@ public final class VectorIntegrityRuntime {
         if (source instanceof SkillDamageSource skillSource
                 && skillSource.getSkill().getCategory() == AbilityCategories.ACCELERATOR.get()) return true;
         ServerPlayer actor = PvpSetting.resolveAttacker(source);
-        if (actor == null || !(actor.level().getServer() instanceof MinecraftServerContext context)
+        if (actor == null || !(actor.serverLevel().getServer() instanceof MinecraftServerContext context)
                 || !context.hasAcademyCraftServer()) return false;
         return CrossingTheAbyss.Server.isActive(actor);
     }

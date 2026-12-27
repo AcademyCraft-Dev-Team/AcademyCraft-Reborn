@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VectorHealthSnapshotTest {
     private static final UUID OWNER = UUID.randomUUID();
-    private static final Identifier LEVEL = Identifier.withDefaultNamespace("overworld");
+    private static final ResourceLocation LEVEL = ResourceLocation.withDefaultNamespace("overworld");
 
     private static VectorHealthSnapshot value(long generation, long revision, boolean active, float hp) {
         return new VectorHealthSnapshot(OWNER, 15, LEVEL, generation, revision, active, hp, 20, 50);
@@ -26,7 +26,7 @@ class VectorHealthSnapshotTest {
         assertFalse(hurt.newerThan(full, false));
         assertFalse(new VectorHealthSnapshot(UUID.randomUUID(), 15, LEVEL, 1, 4, true, 20, 20, 51)
                 .newerThan(full, true));
-        assertFalse(new VectorHealthSnapshot(OWNER, 15, Identifier.withDefaultNamespace("the_end"), 1, 4, true, 20, 20, 51)
+        assertFalse(new VectorHealthSnapshot(OWNER, 15, ResourceLocation.withDefaultNamespace("the_end"), 1, 4, true, 20, 20, 51)
                 .newerThan(full, true));
     }
 

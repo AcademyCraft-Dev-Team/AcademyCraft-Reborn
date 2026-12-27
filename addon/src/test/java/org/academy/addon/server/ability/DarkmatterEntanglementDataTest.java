@@ -2,7 +2,7 @@ package org.academy.addon.server.ability;
 
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -59,8 +59,8 @@ class DarkmatterEntanglementDataTest {
 
     @Test
     void unloadedLocationRetainsItsDimensionAndOwnerAfterReload() {
-        var overworld = new DarkmatterEntanglementData.Location(Identifier.parse("minecraft:overworld"), BlockPos.ZERO);
-        var nether = new DarkmatterEntanglementData.Location(Identifier.parse("minecraft:the_nether"), BlockPos.ZERO);
+        var overworld = new DarkmatterEntanglementData.Location(ResourceLocation.parse("minecraft:overworld"), BlockPos.ZERO);
+        var nether = new DarkmatterEntanglementData.Location(ResourceLocation.parse("minecraft:the_nether"), BlockPos.ZERO);
         var data = new DarkmatterEntanglementData();
         data.connect(OWNER, FIRST, 0, overworld);
         data.connect(OWNER, THIRD, 0, nether);

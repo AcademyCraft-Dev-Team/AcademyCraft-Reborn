@@ -1,5 +1,6 @@
 package org.academy.internal.client.misaka;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -35,12 +36,12 @@ public final class MisakaEquipmentClient {
                 context -> sendLockAction(false));
         InputSystem.addConfiguredKeyBinding("equipment.clear_target",
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_GRAVE,
-                        InputConstants.PRESS, InputConstants.MOD_SHIFT), context -> sendLockAction(true));
+                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT), context -> sendLockAction(true));
     }
 
     private static void sendLockAction(boolean clear) {
         var client = Minecraft.getInstance();
-        if (client.player == null || client.gui.screen() != null || TerminalHud.Companion.isActive()
+        if (client.player == null || client.screen != null || TerminalHud.Companion.isActive()
                 || !client.isWindowActive()
                 || MisakaEquipmentSlots.equipped(client.player, MisakaEquipmentItem.Kind.GOGGLES).isEmpty()) return;
         var player = client.player;
@@ -78,7 +79,7 @@ public final class MisakaEquipmentClient {
             state = empty();
             return;
         }
-        if (client.gui.screen() != null || TerminalHud.Companion.isActive() || !client.isWindowActive()
+        if (client.screen != null || TerminalHud.Companion.isActive() || !client.isWindowActive()
                 || !player.isAlive() || player.isSpectator() || System.nanoTime() - receivedAt > 1_000_000_000L) return;
         var target = lockedTarget();
         if (target == null) return;

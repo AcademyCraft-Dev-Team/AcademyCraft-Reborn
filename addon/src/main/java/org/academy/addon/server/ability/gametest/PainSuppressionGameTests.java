@@ -1,24 +1,13 @@
 package org.academy.addon.server.ability.gametest;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.skills.lv4.PainSuppression;
 import org.academy.addon.registry.AddonAbilityCategories;
@@ -28,6 +17,7 @@ import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gametest.GameTestData;
 
+import java.util.Collection;
 import java.util.List;
 
 import static org.academy.AcademyServices.ABILITIES;
@@ -35,22 +25,19 @@ import static org.academy.AcademyServices.ABILITY_TESTS;
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.SKILL_ACTIONS;
 
-@EventBusSubscriber
+@GameTestHolder("academy")
 public final class PainSuppressionGameTests {
-    private static final Identifier TYPE = AcademyCraft.academy("pain_suppression_test_function");
 
-    @SubscribeEvent
-    private static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        return GameTestData.suite(PainSuppressionGameTests::registerTests);
     }
 
-    @SubscribeEvent
-    private static void registerTests(RegisterGameTestsEvent event) {
+    private static void registerTests(GameTestData.Suite event) {
         for (var scenario : List.of("toggle", "damage", "cooldown", "direct", "insufficient_cp")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("pain_suppression/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
+            var environment = event.registerEnvironment(AcademyCraft.academy("pain_suppression/" + scenario));
             event.registerTest(AcademyCraft.academy("pain_suppression_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 80, 0, true,
+                    environment, ResourceLocation.withDefaultNamespace("empty"), 80, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -99,7 +86,7 @@ public final class PainSuppressionGameTests {
     }
 
     private static void independentHit(GameTestHelper helper, ServerPlayer target, Runnable action, float expectedDamage) {
-        target.damageCooldownTime = 0;
+        target.invulnerableTime = 0;
         hit(helper, target, action, expectedDamage);
     }
 
@@ -115,28 +102,28 @@ public final class PainSuppressionGameTests {
 
     private static void damage(GameTestHelper helper, ServerPlayer target) {
         var source = target.damageSources().generic();
-        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 10), 2);
-        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 15), 3);
-        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 200), 40);
+        independentHit(helper, target, () -> target.hurt(source, 10), 2);
+        independentHit(helper, target, () -> target.hurt(source, 15), 3);
+        independentHit(helper, target, () -> target.hurt(source, 200), 40);
         target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(20);
         target.setAbsorptionAmount(20);
-        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 5), 0);
+        independentHit(helper, target, () -> target.hurt(source, 5), 0);
         ABILITY_TESTS.check(helper, target.getAbsorptionAmount() < 20, "Absorption must actually intercept the hit");
     }
 
     private static void cooldown(GameTestHelper helper, ServerPlayer target) {
         var source = target.damageSources().generic();
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 10), 2);
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 15), 1);
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 35), 4);
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 35), 0);
+        hit(helper, target, () -> target.hurt(source, 10), 2);
+        hit(helper, target, () -> target.hurt(source, 15), 1);
+        hit(helper, target, () -> target.hurt(source, 35), 4);
+        hit(helper, target, () -> target.hurt(source, 35), 0);
     }
 
     private static void direct(GameTestHelper helper, ServerPlayer target, ServerPlayer attacker) {
         var arc = SkillDamageSource.of(attacker, SKILL_ACTIONS.arcGenerate());
-        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), arc, 15), 3);
+        independentHit(helper, target, () -> target.hurt(arc, 15), 3);
         var melt = SkillDamageSource.of(attacker, SKILL_ACTIONS.singleHighSpeedElectronBeam());
-        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), melt, 10), 10);
+        independentHit(helper, target, () -> target.hurt(melt, 10), 10);
         var cta = SkillDamageSource.of(attacker, AddonSkills.MIND_DESTRUCTION.get(), COMBAT.ctaDamage());
         independentHit(helper, target, () -> COMBAT.applyVerifiedTrueHealth(target, cta, 20), 7.2f);
     }
@@ -144,21 +131,17 @@ public final class PainSuppressionGameTests {
     private static void insufficientCp(GameTestHelper helper, ServerPlayer target) {
         var system = ABILITIES.system(target);
         system.getPlayerData(target.getUUID()).getCpData().setAvailableCP(1);
-        target.hurtServer(helper.getLevel(), target.damageSources().generic(), 15);
+        target.hurt(target.damageSources().generic(), 15);
         ABILITY_TESTS.check(helper, !AddonSkills.PAIN_SUPPRESSION.get().isEnabled(target), "Unaffordable damage charge must disable the skill");
         ABILITY_TESTS.check(helper, !ControlSovereignty.isSovereign(target), "Failed payment releases control immediately");
         near(helper, 0, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Failed payment must remove resistance immediately");
         near(helper, 1 + 40 * intensity(target), cp(target), "Failed payment must release maintenance without creating negative CP");
     }
 
-    private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+    private static final class Instance extends GameTestData.Instance {
         private final String scenario;
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {
+        private Instance(GameTestData info, String scenario) {
             super(info);
             this.scenario = scenario;
         }
@@ -185,14 +168,5 @@ public final class PainSuppressionGameTests {
             }
         }
 
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            return CODEC;
-        }
-
-        @Override
-        protected MutableComponent typeDescription() {
-            return Component.literal("Pain suppression final damage regression");
-        }
     }
 }

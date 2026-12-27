@@ -2,11 +2,13 @@ package org.academy.addon.common.world.entity.ability;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -34,11 +36,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -81,7 +80,7 @@ public final class DarkmatterBeetle extends Monster {
     private static final String ADDITIONAL_WEAPON_KEY = DarkmatterCreatureRegistries.ADDITIONAL_WEAPON.toString();
     private static final String MODULE_GUARD_KEY = DarkmatterCreatureRegistries.MODULE_GUARD.toString();
     private static final String MODULE_FOCUS_KEY = DarkmatterCreatureRegistries.MODULE_FOCUS.toString();
-    private static final Identifier PENETRATION_ID =
+    private static final ResourceLocation PENETRATION_ID =
             AcademyCraft.academy("darkmatter_creature_penetration");
     private static final int MAX_CARGO_SLOTS = 27;
     private static final EntityDataAccessor<Integer> HEAD_MODEL = SynchedEntityData.defineId(
@@ -112,9 +111,9 @@ public final class DarkmatterBeetle extends Monster {
     private int limbsAlpha = 25;
     private int additionalAlpha = 25;
     private List<String> modules = List.of();
-    private @Nullable Identifier headKey = DarkmatterCreatureRegistries.HEAD_JAW;
+    private @Nullable ResourceLocation headKey = DarkmatterCreatureRegistries.HEAD_JAW;
     private int cachedHeadModel;
-    private List<Identifier> moduleKeys = List.of();
+    private List<ResourceLocation> moduleKeys = List.of();
     private float averageGammaPower;
     private int outOfRangeTicks;
     private int outOfCombatTicks;
@@ -210,13 +209,13 @@ public final class DarkmatterBeetle extends Monster {
     private void configureNavigation() {
         if (torso.equals(TORSO_FLY_KEY)) {
             navigation = new FlyingPathNavigation(this, level());
-            moveControl = new FlyingMoveControl<>(this, 35, true);
+            moveControl = new FlyingMoveControl(this, 35, true);
         } else if (torso.equals(TORSO_SWIM_KEY)) {
             navigation = new AmphibiousPathNavigation(this, level());
-            moveControl = new MoveControl<>(this);
+            moveControl = new MoveControl(this);
         } else {
             navigation = new GroundPathNavigation(this, level());
-            moveControl = new MoveControl<>(this);
+            moveControl = new MoveControl(this);
         }
     }
 
@@ -228,9 +227,9 @@ public final class DarkmatterBeetle extends Monster {
 
     private void syncModels() {
 
-        headKey = Identifier.tryParse(head);
+        headKey = ResourceLocation.tryParse(head);
         cachedHeadModel = modelId(headKey, DarkmatterCreaturePartType.BodySlot.HEAD);
-        moduleKeys = modules.stream().map(Identifier::tryParse).filter(Objects::nonNull).toList();
+        moduleKeys = modules.stream().map(ResourceLocation::tryParse).filter(Objects::nonNull).toList();
         entityData.set(HEAD_MODEL, cachedHeadModel);
         entityData.set(TORSO_MODEL, modelId(torso, DarkmatterCreaturePartType.BodySlot.TORSO));
         entityData.set(LIMBS_MODEL, modelId(limbs, DarkmatterCreaturePartType.BodySlot.LIMBS));
@@ -241,16 +240,16 @@ public final class DarkmatterBeetle extends Monster {
                         || modelId(limbs, DarkmatterCreaturePartType.BodySlot.LIMBS) < 0
                         || modelId(additional, DarkmatterCreaturePartType.BodySlot.ADDITIONAL) < 0
                         || modules.stream().anyMatch(module -> {
-                    var id = Identifier.tryParse(module);
+                    var id = ResourceLocation.tryParse(module);
                     return id == null || DarkmatterCreatureRegistries.module(id).isEmpty();
                 }));
     }
 
     private static int modelId(String raw, DarkmatterCreaturePartType.BodySlot slot) {
-        return modelId(Identifier.tryParse(raw), slot);
+        return modelId(ResourceLocation.tryParse(raw), slot);
     }
 
-    private static int modelId(@Nullable Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
+    private static int modelId(@Nullable ResourceLocation id, DarkmatterCreaturePartType.BodySlot slot) {
         return id == null ? -1 : DarkmatterCreatureRegistries.part(id)
                 .filter(type -> type.slot() == slot).map(DarkmatterCreaturePartType::clientModelId).orElse(-1);
     }
@@ -354,7 +353,7 @@ public final class DarkmatterBeetle extends Monster {
         if (owner.level() != level()) {
             if (owner.level() instanceof ServerLevel destination) {
                 teleportTo(destination, owner.getX(), owner.getY(), owner.getZ(),
-                        Set.of(), getYRot(), getXRot(), false);
+                        Set.of(), getYRot(), getXRot());
             }
             return;
         }
@@ -392,7 +391,7 @@ public final class DarkmatterBeetle extends Monster {
             if (head.equals(HEAD_JAW_KEY)
                     && tickCount >= nextHeadAttackTick
                     && distanceToSqr(combatTarget) <= meleeReachSqr(combatTarget)) {
-                doHurtTarget(serverLevel, combatTarget);
+                doHurtTarget(combatTarget);
                 nextHeadAttackTick = tickCount + meleeCooldownTicks();
             }
         }
@@ -579,7 +578,7 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     private void assistOwnerExcavation(ServerLevel level, ServerPlayer owner) {
-        if (tickCount < nextExcavationTick || !owner.isSwinging() || owner.level() != level) return;
+        if (tickCount < nextExcavationTick || !owner.swinging || owner.level() != level) return;
         var start = owner.getEyePosition();
         var end = start.add(owner.getLookAngle().scale(6.0));
         var hit = level.clip(new ClipContext(
@@ -667,8 +666,7 @@ public final class DarkmatterBeetle extends Monster {
                 + (additional.equals(ADDITIONAL_WEAPON_KEY)
                 ? 0.06f * betaPower(additionalAlpha) : 0.0f));
         var projectile = AddonEntityTypes
-                .DARKMATTER_CREATURE_PROJECTILE.get().create(
-                        level, EntitySpawnReason.MOB_SUMMONED);
+                .DARKMATTER_CREATURE_PROJECTILE.get().create(level);
         if (projectile == null) return false;
         var homing = head.equals(HEAD_HOMING_KEY);
         var projectileSpeed = (homing ? 0.95f : 1.25f) + 0.12f * alpha;
@@ -676,7 +674,7 @@ public final class DarkmatterBeetle extends Monster {
                 (float) (base * multiplier), penetration, beta, projectileSpeed,
                 outputAdjustmentBypassed);
         if (!level.addFreshEntity(projectile)) return false;
-        swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        swing(InteractionHand.MAIN_HAND, true);
         if (!gammaRepeat) scheduleRepeat(target);
         return true;
     }
@@ -709,7 +707,8 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     @Override
-    public boolean doHurtTarget(ServerLevel level, Entity entity) {
+    public boolean doHurtTarget(Entity entity) {
+        if (!(level() instanceof ServerLevel level)) return false;
         if (!(entity instanceof LivingEntity target)) return false;
         var owner = getOwnerPlayer();
         if (owner == null || !isCommandedTarget(owner, target)) return false;
@@ -748,7 +747,7 @@ public final class DarkmatterBeetle extends Monster {
                 penetration
         );
         if (hurt) {
-            swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            swing(InteractionHand.MAIN_HAND, true);
             if (beta > 0.0f) target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
                     20 + Math.round(10 * beta), 0, false, false));
             scheduleRepeat(target);
@@ -798,14 +797,14 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
         if (DarkmatterTargeting.isDarkmatterDamage(source)) return false;
         var reduction = gammaCatalyzed() ? Math.min(0.75f, 0.03f * averageGammaPower) : 0.0f;
         if (torso.equals(TORSO_FLY_KEY)) {
             reduction = Math.min(0.80f, reduction + Math.min(0.20f,
                     0.04f * alphaPower(torsoAlpha)));
         }
-        return super.hurtServer(level, source, amount * (1.0f - reduction));
+        return super.hurt(source, amount * (1.0f - reduction));
     }
 
     @Override
@@ -852,41 +851,46 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        input.getString("academy_owner").ifPresent(value -> {
+        if (input.contains("academy_owner", Tag.TAG_STRING)) {
+            var value = input.getString("academy_owner");
             try {
                 setOwnerUUID(UUID.fromString(value));
             } catch (IllegalArgumentException ignored) {
             }
-        });
-        blueprintVersion = input.getIntOr("academy_blueprint_version", DarkmatterCreatureBlueprint.VERSION);
-        blueprintSlot = Math.clamp(input.getIntOr("academy_blueprint_slot", 0), 0, 3);
-        investment = Math.max(5, input.getIntOr("academy_investment", 5));
-        abilityLevel = Math.clamp(input.getIntOr("academy_ability_level", 1), 1, 5);
-        proficiencyMilestone = Math.clamp(input.getIntOr("academy_milestone", 0), 0, 3);
-        head = input.getString("academy_head").orElse(head);
-        torso = input.getString("academy_torso").orElse(torso);
-        limbs = input.getString("academy_limbs").orElse(limbs);
-        additional = input.getString("academy_additional").orElse(additional);
-        headAlpha = input.getIntOr("academy_head_alpha", abilityLevel * 25);
-        torsoAlpha = input.getIntOr("academy_torso_alpha", abilityLevel * 25);
-        limbsAlpha = input.getIntOr("academy_limbs_alpha", abilityLevel * 25);
-        additionalAlpha = input.getIntOr("academy_additional_alpha", abilityLevel * 25);
-        averageGammaPower = input.getIntOr("academy_gamma_power_milli", 0) / 1000.0f;
-        outputAdjustmentBypassed = input.getIntOr(
-                "academy_output_adjustment_bypassed", 0) != 0;
-        entityData.set(GAMMA_CATALYZED, input.getIntOr("academy_gamma_catalyzed", 0) != 0);
-        modules = parseModules(input.getString("academy_modules").orElse(""));
+        }
+        blueprintVersion = input.contains("academy_blueprint_version", Tag.TAG_ANY_NUMERIC)
+                ? input.getInt("academy_blueprint_version") : DarkmatterCreatureBlueprint.VERSION;
+        blueprintSlot = Math.clamp(input.getInt("academy_blueprint_slot"), 0, 3);
+        investment = Math.max(5, (input.contains("academy_investment", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_investment") : 5));
+        abilityLevel = Math.clamp((input.contains("academy_ability_level", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_ability_level") : 1), 1, 5);
+        proficiencyMilestone = Math.clamp(input.getInt("academy_milestone"), 0, 3);
+        if (input.contains("academy_head", Tag.TAG_STRING)) head = input.getString("academy_head");
+        if (input.contains("academy_torso", Tag.TAG_STRING)) torso = input.getString("academy_torso");
+        if (input.contains("academy_limbs", Tag.TAG_STRING)) limbs = input.getString("academy_limbs");
+        if (input.contains("academy_additional", Tag.TAG_STRING)) additional = input.getString("academy_additional");
+        headAlpha = input.contains("academy_head_alpha", Tag.TAG_ANY_NUMERIC)
+                ? input.getInt("academy_head_alpha") : abilityLevel * 25;
+        torsoAlpha = input.contains("academy_torso_alpha", Tag.TAG_ANY_NUMERIC)
+                ? input.getInt("academy_torso_alpha") : abilityLevel * 25;
+        limbsAlpha = input.contains("academy_limbs_alpha", Tag.TAG_ANY_NUMERIC)
+                ? input.getInt("academy_limbs_alpha") : abilityLevel * 25;
+        additionalAlpha = input.contains("academy_additional_alpha", Tag.TAG_ANY_NUMERIC)
+                ? input.getInt("academy_additional_alpha") : abilityLevel * 25;
+        averageGammaPower = input.getInt("academy_gamma_power_milli") / 1000.0f;
+        outputAdjustmentBypassed = input.getInt("academy_output_adjustment_bypassed") != 0;
+        entityData.set(GAMMA_CATALYZED, input.getInt("academy_gamma_catalyzed") != 0);
+        modules = parseModules(input.getString("academy_modules"));
         cargo = NonNullList.withSize(MAX_CARGO_SLOTS, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input.childOrEmpty("academy_cargo"), cargo);
+        ContainerHelper.loadAllItems(input.getCompound("academy_cargo"), cargo, registryAccess());
         syncModels();
         configureNavigation();
         applyDegradedName();
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         getOwnerUUID().ifPresent(uuid -> output.putString("academy_owner", uuid.toString()));
         output.putInt("academy_blueprint_version", blueprintVersion);
@@ -907,7 +911,7 @@ public final class DarkmatterBeetle extends Monster {
         output.putInt(
                 "academy_output_adjustment_bypassed", outputAdjustmentBypassed ? 1 : 0);
         output.putString("academy_modules", String.join(";", modules));
-        ContainerHelper.saveAllItems(output.child("academy_cargo"), cargo, false);
+        output.put("academy_cargo", ContainerHelper.saveAllItems(new CompoundTag(), cargo, false, registryAccess()));
     }
 
     private static List<String> parseModules(String raw) {

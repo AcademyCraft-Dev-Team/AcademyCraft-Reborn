@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.control;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -10,11 +10,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.animal.allay.Allay;
-import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -26,7 +25,7 @@ import org.academy.api.common.entitycontrol.PlayerControlFrame;
 import org.jspecify.annotations.Nullable;
 
 final class MobDirectControlBinding implements ControlBinding {
-    private static final Identifier HORSE_SPRINT_SPEED_ID =
+    private static final ResourceLocation HORSE_SPRINT_SPEED_ID =
             AcademyCraft.academy("mental_control_horse_sprint");
     private static final double HORSE_SPRINT_SPEED_BONUS = 0.30;
     private final Mob mob;
@@ -133,7 +132,7 @@ final class MobDirectControlBinding implements ControlBinding {
         if (vertical != 0.0) {
             var movement = mob.getDeltaMovement();
             mob.setDeltaMovement(movement.x, vertical, movement.z);
-            mob.syncVelocity = true;
+            mob.hurtMarked = true;
         }
         mob.setAggressive(frame.attack());
     }
@@ -205,9 +204,9 @@ final class MobDirectControlBinding implements ControlBinding {
         if (mob instanceof RangedAttackMob rangedMob) {
             rangedMob.performRangedAttack(target, 1.0f);
         } else {
-            mob.doHurtTarget(level, target);
+            mob.doHurtTarget(target);
         }
-        mob.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        mob.swing(InteractionHand.MAIN_HAND, true);
     }
 
     private @Nullable LivingEntity raycast(double range) {

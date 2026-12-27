@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.precision;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,7 +37,7 @@ import static org.academy.AcademyServices.*;
 public final class PrecisionOperationRuntime {
     public static final int PRIORITY = 200;
     private static final float UNLOCKED_DYNAMIC_COST_MULTIPLIER = 0.9f;
-    private static final Identifier CONTROL_SOURCE = AcademyCraft.academy("precision_operation");
+    private static final ResourceLocation CONTROL_SOURCE = AcademyCraft.academy("precision_operation");
     private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
     private static final int AUTOMATIC_FUEL_PER_TICK = 128;
     private static Reach actionReach(ServerPlayer player) {
@@ -90,7 +90,7 @@ public final class PrecisionOperationRuntime {
         if (!Float.isFinite(costMultiplier) || costMultiplier <= 0.0f) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
         }
-        var slots = ACTIVE.computeIfAbsent(player.getUUID(), _ -> new ActiveContext[SLOT_COUNT]);
+        var slots = ACTIVE.computeIfAbsent(player.getUUID(), unused -> new ActiveContext[SLOT_COUNT]);
         var previous = slots[slot];
         if (ABILITIES.system(player).getPlayerLevel(player.getUUID()) < 5) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.SKILL_UNAVAILABLE);
@@ -133,7 +133,7 @@ public final class PrecisionOperationRuntime {
                     AUTOMATIC_FUEL_PER_TICK,
                     now + 1L,
                     ProgramRuntime.MAX_LIFETIME_TICKS,
-                    (_, termination) -> {
+                    (unused, termination) -> {
                         if (termination.kind() != TerminationKind.COMPLETED) {
                             var aborted = transaction.abort();
                             var phase = switch (termination.kind()) {
@@ -515,7 +515,7 @@ public final class PrecisionOperationRuntime {
             throw exception;
         }
         if (subjectHandles.isEmpty() && fixedCost <= 0.0f && intrusionSession == null) return null;
-        subjectCosts.replaceAll((_, cost) -> cost * costMultiplier);
+        subjectCosts.replaceAll((unused, cost) -> cost * costMultiplier);
         fixedCost *= costMultiplier;
         return new ActiveAction(
                 action.nodeId,
@@ -1549,7 +1549,7 @@ public final class PrecisionOperationRuntime {
                     "destination", null);
         }
         if (projectedPosition(player, position)) return destination;
-        if (!position.dimension().equals(player.level().dimension().identifier())) {
+        if (!position.dimension().equals(player.level().dimension().location())) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
                     "destination", null);
         }
@@ -1567,9 +1567,9 @@ public final class PrecisionOperationRuntime {
                 var target = projection.requireEntity(player);
                 return target instanceof LivingEntity living
                         ? new ControlDestination.Entity(living.getUUID())
-                        : new ControlDestination.Position(target.level().dimension().identifier(), target.position());
+                        : new ControlDestination.Position(target.level().dimension().location(), target.position());
             }
-            return new ControlDestination.Position(projection.level().dimension().identifier(), projection.origin());
+            return new ControlDestination.Position(projection.level().dimension().location(), projection.origin());
         }
         return requireDestination(value);
     }
@@ -1582,7 +1582,7 @@ public final class PrecisionOperationRuntime {
         if (value instanceof Entity entity) {
             requireUsable(entity);
             return new ControlDestination.Position(
-                    entity.level().dimension().identifier(), entity.position());
+                    entity.level().dimension().location(), entity.position());
         }
         if (value instanceof ProgramWorldPosition(var dimension, var x, var y, var z)) {
             return new ControlDestination.Position(
@@ -1600,7 +1600,7 @@ public final class PrecisionOperationRuntime {
     private static ResolvedPosition resolvedPosition(Object value, ServerPlayer player) {
         if (value instanceof Entity entity) {
             requireUsable(entity);
-            return new ResolvedPosition(entity.level().dimension().identifier(), entity.position());
+            return new ResolvedPosition(entity.level().dimension().location(), entity.position());
         }
         if (value instanceof ControlDestination.Position(var dimension1, var value1)) {
             return new ResolvedPosition(dimension1, value1);
@@ -1621,7 +1621,7 @@ public final class PrecisionOperationRuntime {
                 if (target != null) break;
             }
             requireUsable(target);
-            return new ResolvedPosition(target.level().dimension().identifier(), target.position());
+            return new ResolvedPosition(target.level().dimension().location(), target.position());
         }
         throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_EFFECTIVE_TARGET);
     }
@@ -1685,7 +1685,7 @@ public final class PrecisionOperationRuntime {
     }
 
     private static boolean projectedPosition(ServerPlayer player, ResolvedPosition position) {
-        if (position.dimension().equals(player.level().dimension().identifier())
+        if (position.dimension().equals(player.level().dimension().location())
                 && actionReach(player).contains(position.value())) return false;
         if (!ProgramSpacePolicy.canProject(player)) return false;
         var p = position.value();
@@ -1697,10 +1697,10 @@ public final class PrecisionOperationRuntime {
         if (action.entity != null) requireActionRange(player, action.entity);
         if (action.destination != null) requireActionRange(player, action.destination);
         var dimension = action.destination != null ? resolvedPosition(action.destination, player).dimension()
-                : action.entity == null ? null : action.entity.level().dimension().identifier();
+                : action.entity == null ? null : action.entity.level().dimension().location();
         for (var subject : action.entities) {
             requireActionRange(player, subject);
-            if (dimension != null && !dimension.equals(subject.level().dimension().identifier()))
+            if (dimension != null && !dimension.equals(subject.level().dimension().location()))
                 throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION, "destination", null);
         }
     }
@@ -1724,7 +1724,7 @@ public final class PrecisionOperationRuntime {
     ) {
         var resolved = resolvedPosition(destination, player);
         if (projectedPosition(player, resolved)) return;
-        if (!resolved.dimension().equals(player.level().dimension().identifier())
+        if (!resolved.dimension().equals(player.level().dimension().location())
                 || !actionReach(player).contains(resolved.value())) {
             throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
         }
@@ -1953,7 +1953,7 @@ public final class PrecisionOperationRuntime {
                     expiresAt,
                     List.of(directive)
             ));
-            subjectHandles.computeIfAbsent(subject.getUUID(), _ -> new ArrayList<>()).add(handle);
+            subjectHandles.computeIfAbsent(subject.getUUID(), unused -> new ArrayList<>()).add(handle);
             subjectCosts.merge(subject.getUUID(), actionCost(player, subject, kind), Float::sum);
         }
     }
@@ -2010,7 +2010,7 @@ public final class PrecisionOperationRuntime {
         }
     }
 
-    private record ResolvedPosition(Identifier dimension, Vec3 value) {
+    private record ResolvedPosition(ResourceLocation dimension, Vec3 value) {
     }
 
     private static void applyPerception(
@@ -2037,7 +2037,7 @@ public final class PrecisionOperationRuntime {
                     PRIORITY,
                     expiresAt
             );
-            subjectHandles.computeIfAbsent(observer.getUUID(), _ -> new ArrayList<>()).add(handle);
+            subjectHandles.computeIfAbsent(observer.getUUID(), unused -> new ArrayList<>()).add(handle);
             subjectCosts.merge(observer.getUUID(), cost, Float::sum);
         }
     }

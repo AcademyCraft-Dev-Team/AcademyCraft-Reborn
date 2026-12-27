@@ -1,39 +1,32 @@
 package org.academy;
 
-import com.google.common.reflect.TypeToken;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.resources.model.sprite.Material;
+import org.academy.api.client.render.state.AvatarRenderState;
+import org.academy.api.client.render.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.fluid.FluidTintSources;
-import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
-import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.gui.environment.UiEnvironment;
@@ -57,8 +50,8 @@ import org.academy.api.client.sync.ClientSyncManager;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.api.common.ability.AbilityDescriptionFormatter;
 import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.api.common.network.PlayerInput;
 import org.academy.api.common.util.FileUtil;
-import org.academy.api.common.util.UncheckedUtil;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.client.ability.ProficiencySkillSettingsClient;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
@@ -91,7 +84,6 @@ import org.academy.internal.client.profiler.ProfilerClientHooks;
 import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.client.render.entitycut.EntityCutClient;
 import org.academy.internal.client.render.erosion.ErodedZombieModel;
-import org.academy.internal.client.render.fluid.ImagPhaseFluidRenderer;
 import org.academy.internal.client.render.vfx.*;
 import org.academy.internal.client.renderer.blockentity.WindGenPillarRenderer;
 import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
@@ -116,7 +108,6 @@ import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.MultiBlock;
-import org.academy.internal.common.world.level.material.Fluids;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -126,7 +117,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.function.BiConsumer;
 
 import static org.academy.AcademyCraft.academy;
 import static org.academy.AcademyCraft.vanilla;
@@ -136,6 +126,8 @@ import static org.academy.AcademyCraft.vanilla;
 public final class AcademyCraftClient {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static boolean renderInitialized = false;
+    private static @Nullable LocalPlayer inputPlayer;
+    private static PlayerInput lastSentInput = PlayerInput.EMPTY;
 
     public static boolean isUiDebugEnvironment() {
         return Dev.HAS_IM_GUI && Boolean.parseBoolean(System.getenv("IS_DEV"));
@@ -226,8 +218,11 @@ public final class AcademyCraftClient {
         return renderInitialized;
     }
 
-    @SubscribeEvent
-    public static void onClientStarted(ClientStartedEvent event) {
+    public static void onResourceLoadFinished() {
+        if (renderInitialized) {
+            SpacialExcision.Client.Vfx.releaseTransientResources();
+            return;
+        }
         ImGuiUtilInternal.INSTANCE.bootstrap();
         ImGuiUtilApi.INSTANCE.init();
         initMain();
@@ -236,9 +231,28 @@ public final class AcademyCraftClient {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        synchronizePlayerInput();
         InputSystem.tickMaintainedKeyBindings();
         AbilityControlTabletSpecialRenderer.tickHeldItems();
         ImagPhaseDowsingRodClient.tick();
+    }
+
+    private static void synchronizePlayerInput() {
+        var minecraft = Minecraft.getInstance();
+        var player = minecraft.player;
+        if (player == null || player.isRemoved() || !player.connection.hasChannel(PlayerInput.TYPE)) {
+            inputPlayer = null;
+            return;
+        }
+        var keys = player.input;
+        var input = !player.isAlive() || TemporalClientRuntime.isPlayerSimulationPaused(player)
+                ? PlayerInput.EMPTY
+                : new PlayerInput(keys.up, keys.down, keys.left, keys.right, keys.jumping,
+                        keys.shiftKeyDown, minecraft.options.keySprint.isDown());
+        if (inputPlayer == player && input.equals(lastSentInput)) return;
+        PacketDistributor.sendToServer(input);
+        inputPlayer = player;
+        lastSentInput = input;
     }
 
     @SubscribeEvent
@@ -274,21 +288,21 @@ public final class AcademyCraftClient {
                         )
                         .then(Commands.literal("debug")
                                 .then(Commands.literal("skillgui")
-                                        .executes(_ -> setSkillGuiDebug(AbilityDeveloperLayoutEditor.toggleDebugMode()))
+                                        .executes(unused -> setSkillGuiDebug(AbilityDeveloperLayoutEditor.toggleDebugMode()))
                                         .then(Commands.literal("on")
-                                                .executes(_ -> setSkillGuiDebug(true)))
+                                                .executes(unused -> setSkillGuiDebug(true)))
                                         .then(Commands.literal("off")
-                                                .executes(_ -> setSkillGuiDebug(false)))
+                                                .executes(unused -> setSkillGuiDebug(false)))
                                         .then(Commands.literal("toggle")
-                                                .executes(_ -> setSkillGuiDebug(AbilityDeveloperLayoutEditor.toggleDebugMode())))
+                                                .executes(unused -> setSkillGuiDebug(AbilityDeveloperLayoutEditor.toggleDebugMode())))
                                         .then(Commands.literal("reset")
-                                                .executes(_ -> {
+                                                .executes(unused -> {
                                                     AbilityDeveloperLayoutEditor.resetSession();
                                                     notifyClient("Skill GUI layout reset to built-in defaults.");
                                                     return 1;
                                                 }))
                                         .then(Commands.literal("export")
-                                                .executes(_ -> {
+                                                .executes(unused -> {
                                                     try {
                                                         var path = AbilityDeveloperLayoutEditor.exportAll();
                                                         notifyClient("Skill GUI layout exported to " + path.toAbsolutePath());
@@ -307,25 +321,25 @@ public final class AcademyCraftClient {
                                                                 ctx.getArgument("text", String.class)
                                                         )))))
                                 .then(Commands.literal("atlasdump")
-                                        .executes(_ -> atlasDump("all"))
+                                        .executes(unused -> atlasDump("all"))
                                         .then(Commands.literal("all")
-                                                .executes(_ -> atlasDump("all")))
+                                                .executes(unused -> atlasDump("all")))
                                         .then(Commands.literal("bitmap")
-                                                .executes(_ -> atlasDump("bitmap")))
+                                                .executes(unused -> atlasDump("bitmap")))
                                         .then(Commands.literal("msdf")
-                                                .executes(_ -> atlasDump("msdf"))))
+                                                .executes(unused -> atlasDump("msdf"))))
                                 .then(Commands.literal("font")
-                                        .executes(_ -> fontDump(""))
+                                        .executes(unused -> fontDump(""))
                                         .then(Commands.argument("text", StringArgumentType.greedyString())
                                                 .executes(ctx -> fontDump(ctx.getArgument("text", String.class)))))
                                 .then(Commands.literal("imgui")
-                                        .executes(_ -> setImGuiDebug(ImGuiUIDebugger.INSTANCE.toggle()))
+                                        .executes(unused -> setImGuiDebug(ImGuiUIDebugger.INSTANCE.toggle()))
                                         .then(Commands.literal("on")
-                                                .executes(_ -> setImGuiDebug(true)))
+                                                .executes(unused -> setImGuiDebug(true)))
                                         .then(Commands.literal("off")
-                                                .executes(_ -> setImGuiDebug(false)))
+                                                .executes(unused -> setImGuiDebug(false)))
                                         .then(Commands.literal("toggle")
-                                                .executes(_ -> setImGuiDebug(ImGuiUIDebugger.INSTANCE.toggle())))))
+                                                .executes(unused -> setImGuiDebug(ImGuiUIDebugger.INSTANCE.toggle())))))
         );
         ClientProfileCommand.register(event.getDispatcher());
         ClientMusicCommand.register(event.getDispatcher());
@@ -353,12 +367,12 @@ public final class AcademyCraftClient {
             notifyClient("No world loaded.");
             return 0;
         }
-        var assetId = Identifier.fromNamespaceAndPath("academy", "vfxgraph/" + graph);
+        var assetId = ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/" + graph);
         Vector3f target;
         if (position != null) {
             target = position;
         } else if (mc.getCameraEntity() != null) {
-            var eye = mc.getCameraEntity().getEyePosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+            var eye = mc.getCameraEntity().getEyePosition(mc.getTimer().getGameTimeDeltaPartialTick(false));
             target = new Vector3f((float) eye.x, (float) eye.y, (float) eye.z);
         } else {
             target = new Vector3f(0f, 64f, 0f);
@@ -501,119 +515,92 @@ public final class AcademyCraftClient {
 
     @SubscribeEvent
     public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        inputPlayer = null;
+        lastSentInput = PlayerInput.EMPTY;
         TemporalClientRuntime.reset();
     }
 
     @SubscribeEvent
-    public static void onExtractBlockOutlineRenderState(ExtractBlockOutlineRenderStateEvent event) {
-        var state = event.getBlockState();
+    public static void onFogUpdate(ViewportEvent.RenderFog event) {
+        ClientAddonHooks.updateFog(event.getCamera(), event);
+    }
+
+    @SubscribeEvent
+    public static void onBlockOutline(RenderHighlightEvent.Block event) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        var pos = event.getTarget().getBlockPos();
+        var state = level.getBlockState(pos);
         var pillar = state.getBlock() == Blocks.WIND_GEN_PILLAR.get();
         var base = state.getBlock() == Blocks.WIND_GEN_BASE.get();
         var top = state.getBlock() == Blocks.WIND_GEN_TOP.get();
-        if (pillar || base || top) {
-            event.addCustomRenderer((
-                    blockOutlineRenderState,
-                    bufferSource,
-                    poseStack,
-                    levelRenderState
-            ) -> {
-                poseStack.pushPose();
-                var pos = blockOutlineRenderState.pos();
-                var cam = levelRenderState.cameraRenderState.pos;
-                var camX = cam.x;
-                var camY = cam.y;
-                var camZ = cam.z;
-                poseStack.translate(pos.getX() - camX + 0.5f, pos.getY() - camY, pos.getZ() - camZ + 0.5f);
-                if (top) poseStack.scale(1, 1f / 16f, 1);
-                if (base && state.getValue(MultiBlock.TYPE) == MultiBlock.MultiBlockType.MAIN) {
-                    poseStack.scale(1, 15 / 16f, 1);
-                    poseStack.translate(0, 1 / 16f, 0);
-                }
-                poseStack.rotate(Axis.YN.rotationDegrees(22.5f));
-                bufferSource.submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, buffer) -> {
-                    var ps = new PoseStack();
-                    ps.last().set(pose);
-                    CylinderRenderer.renderCylinderWireframe(
-                            ps,
-                            buffer,
-                            WindGenPillarRenderer.PILLAR_OUTLINE_VERTEX_BUFFER,
-                            0, 0, 0, 0.4f
-                    );
-                });
+        if (!pillar && !base && !top) return;
 
-                poseStack.popPose();
-                return pillar || (
-                        base && (state.getValue(MultiBlock.TYPE) == MultiBlock.MultiBlockType.SUBJECT)
-                );
-            });
+        var poseStack = event.getPoseStack();
+        var cam = event.getCamera().getPosition();
+        poseStack.pushPose();
+        try {
+            poseStack.translate(pos.getX() - cam.x + 0.5f, pos.getY() - cam.y, pos.getZ() - cam.z + 0.5f);
+            if (top) poseStack.scale(1, 1f / 16f, 1);
+            if (base && state.getValue(MultiBlock.TYPE) == MultiBlock.MultiBlockType.MAIN) {
+                poseStack.scale(1, 15 / 16f, 1);
+                poseStack.translate(0, 1 / 16f, 0);
+            }
+            poseStack.mulPose(Axis.YN.rotationDegrees(22.5f));
+            CylinderRenderer.renderCylinderWireframe(
+                    poseStack, event.getMultiBufferSource().getBuffer(RenderType.lines()),
+                    WindGenPillarRenderer.PILLAR_OUTLINE_VERTEX_BUFFER, 0, 0, 0, 0.4f
+            );
+        } finally {
+            poseStack.popPose();
+        }
+        if (pillar || base && state.getValue(MultiBlock.TYPE) == MultiBlock.MultiBlockType.SUBJECT) {
+            event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onEntityRenderersAddLayers(EntityRenderersEvent.AddLayers event) {
         for (var skin : event.getSkins()) {
-            var renderer = event.getPlayerRenderer(skin);
-            if (renderer != null) renderer.addLayer(new LightShieldEffectRenderer(renderer));
+            PlayerRenderer renderer = event.getSkin(skin);
+            if (renderer == null) continue;
+            renderer.addLayer(new LightShieldEffectRenderer(renderer));
+            addAbilityLayers(renderer);
         }
         for (var type : event.getEntityTypes()) {
-            var renderer = event.getRenderer(type);
-            if (renderer instanceof LivingEntityRenderer<?, ?, ?>) {
-                addAbilityLayers(UncheckedUtil.uncheckedCast(renderer));
+            if (event.getRenderer(type) instanceof LivingEntityRenderer<?, ?> renderer) {
+                addAbilityLayers(renderer);
             }
         }
     }
 
-    private static <T extends LivingEntity, S extends LivingEntityRenderState, M extends EntityModel<? super S>>
-    void addAbilityLayers(
-            LivingEntityRenderer<T, S, M> renderer
-    ) {
+    private static <T extends LivingEntity, M extends EntityModel<T>> void addAbilityLayers(LivingEntityRenderer<T, M> renderer) {
         renderer.addLayer(new QuantumInterferenceLayer<>(renderer));
         renderer.addLayer(new CloudroomLayer<>(renderer));
     }
 
-    @SubscribeEvent
-    public static void onRegisterRenderStateModifiers(RegisterRenderStateModifiersEvent event) {
-        event.registerAvatarEntityModifier(new AvatarRenderStateModifier() {
-            @Override
-            public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState renderState) {
-                AbilityDeveloperSleepClient.extract(avatar, renderState);
-                if (!TemporalAnimationHistory.playing(avatar)) {
-                    WingFlightAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
-                    SkillCastAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
-                }
-                renderState.setRenderData(LightShieldEffectRenderer.CONTEXT_KEY,
-                        avatar.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()));
-                renderState.setRenderData(CloudroomLayer.VISIBLE,
-                        CloudroomLayer.shouldReveal(avatar));
+    public static void extractRenderState(LivingEntity entity, LivingEntityRenderState state) {
+        if (entity instanceof AbstractClientPlayer avatar && state instanceof AvatarRenderState playerState) {
+            AbilityDeveloperSleepClient.extract(avatar, playerState);
+            if (!TemporalAnimationHistory.playing(avatar)) {
+                WingFlightAnimationClient.prepareRenderState(avatar, playerState, state.partialTick);
+                SkillCastAnimationClient.prepareRenderState(avatar, playerState, state.partialTick);
             }
-        });
-        event.registerEntityModifier(
-                new TypeToken<LivingEntityRenderer<LivingEntity, LivingEntityRenderState, ?>>() {
-                },
-                living()
-        );
-    }
-
-    private static BiConsumer<LivingEntity, LivingEntityRenderState> living() {
-        return (livingEntity, livingEntityRenderState) -> {
-            if (livingEntity instanceof Zombie) {
-                livingEntityRenderState.setRenderData(ErodedZombieModel.WOUNDS,
-                        livingEntity.getExistingDataOrNull(AttachmentTypes.ZOMBIE_EROSION.get()));
-            }
-            livingEntityRenderState.setRenderData(
-                    QuantumInterferenceLayer.CONTEXT_KEY,
-                    livingEntity.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get())
-            );
-            livingEntityRenderState.setRenderData(CloudroomLayer.VISIBLE,
-                    CloudroomLayer.shouldReveal(livingEntity));
-        };
+            state.setRenderData(LightShieldEffectRenderer.CONTEXT_KEY, avatar.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()));
+        }
+        if (entity instanceof Zombie) {
+            state.setRenderData(ErodedZombieModel.WOUNDS, entity.getExistingDataOrNull(AttachmentTypes.ZOMBIE_EROSION.get()));
+        }
+        state.setRenderData(QuantumInterferenceLayer.CONTEXT_KEY, entity.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get()));
+        state.setRenderData(CloudroomLayer.VISIBLE, CloudroomLayer.shouldReveal(entity));
     }
 
     @SubscribeEvent
     public static void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ParticleTypes.IMAG_PHASE_LEAVES.get(), ImagPhaseLeavesParticle.Provider::new);
         event.registerSpriteSet(ParticleTypes.IMAG_PHASE_FLUID.get(), sprites ->
-                (_, level, x, y, z, xSpeed, ySpeed, zSpeed, random) -> {
+                (unused, level, x, y, z, xSpeed, ySpeed, zSpeed) -> {
+                    var random = level.getRandom();
                     var particle = new ImagPhaseFluidParticle(
                             level, sprites, x, y, z, xSpeed, ySpeed, zSpeed, random
                     );
@@ -637,60 +624,17 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onRegisterSpecialModelRenderer(RegisterSpecialModelRendererEvent event) {
-        event.register(
-                academy("wireless_node"),
-                WirelessNodeSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("ability_control_tablet"),
-                AbilityControlTabletSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("omni_crafting_table"),
-                OmniCraftingTableSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("solar_gen"),
-                SolarGenSpecialRenderer.Unbaked.MAP_CODEC
-        );
-        event.register(
-                academy("imag_phase_dowsing_rod"),
-                ImagPhaseDowsingRodSpecialRenderer.Unbaked.MAP_CODEC
-        );
-    }
-
-    @SubscribeEvent
     public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(new IClientItemExtensions() {
+        event.registerItem(new SpecialItemExtension(() -> WirelessNodeSpecialRenderer.INSTANCE), Items.WIRELESS_NODE.get());
+        event.registerItem(new SpecialItemExtension(() -> AbilityControlTabletSpecialRenderer.INSTANCE), Items.ABILITY_CONTROL_TABLET.get());
+        event.registerItem(new SpecialItemExtension(() -> OmniCraftingTableSpecialRenderer.INSTANCE), Items.OMNI_CRAFTING_TABLE.get());
+        event.registerItem(new SpecialItemExtension(() -> SolarGenSpecialRenderer.INSTANCE), Items.SOLAR_GEN.get());
+        event.registerItem(new SpecialItemExtension(() -> ImagPhaseDowsingRodSpecialRenderer.INSTANCE) {
             @Override
-            public HumanoidModel.ArmPose getArmPose(
-                    LivingEntity entity,
-                    InteractionHand hand,
-                    ItemStack stack
-            ) {
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
                 return HumanoidModel.ArmPose.CROSSBOW_HOLD;
             }
         }, Items.IMAG_PHASE_DOWSING_ROD.get());
-    }
-
-    @SubscribeEvent
-    public static void onRegisterFluidModels(RegisterFluidModelsEvent event) {
-        var still = new Material(vanilla("block/water_still"));
-        var flowing = new Material(vanilla("block/water_flow"));
-        var overlay = new Material(vanilla("block/water_overlay"));
-        var model = new FluidModel.Unbaked(
-                still,
-                flowing,
-                overlay,
-                FluidTintSources.constant(0x9908050D),
-                ImagPhaseFluidRenderer.INSTANCE
-        );
-        event.register(
-                model,
-                Fluids.IMAG_PHASE,
-                Fluids.FLOWING_IMAG_PHASE
-        );
     }
 
     public static final class Config {

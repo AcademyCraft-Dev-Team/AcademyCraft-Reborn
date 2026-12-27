@@ -1,13 +1,14 @@
 package org.academy.internal.common.structure.space;
 
+import org.academy.api.common.data.TagValues;
+import org.academy.api.common.data.TagWriter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -15,8 +16,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gamerules.GameRules;
-import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
@@ -45,9 +45,9 @@ public final class NativeStructureBreakDrops {
     public static Scope open(ServerLevel host, ServerLevel storage, StructureHit hit,
                              StructureBlockData before, @Nullable BlockEntity oldBlockEntity) {
         return open(host, storage, hit, before, oldBlockEntity, BlockPos.ZERO,
-                new AABB(NativeStructureDimensions.MIN_COORDINATE, storage.getMinY(),
+                new AABB(NativeStructureDimensions.MIN_COORDINATE, storage.getMinBuildHeight(),
                         NativeStructureDimensions.MIN_COORDINATE, NativeStructureDimensions.MAX_COORDINATE_EXCLUSIVE,
-                        storage.getMaxY() + 1.0, NativeStructureDimensions.MAX_COORDINATE_EXCLUSIVE));
+                        (storage.getMaxBuildHeight() - 1) + 1.0, NativeStructureDimensions.MAX_COORDINATE_EXCLUSIVE));
     }
 
     public static Scope open(ServerLevel host, ServerLevel storage, StructureHit hit,
@@ -104,7 +104,7 @@ public final class NativeStructureBreakDrops {
         var scope = CURRENT.get();
         if (scope == null || scope.storage != level) return false;
         scope.guard(() -> {
-            if (stack.isEmpty() || !scope.storage.getGameRules().get(GameRules.BLOCK_DROPS)
+            if (stack.isEmpty() || !scope.storage.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)
                     || scope.storage.restoringBlockSnapshots) return;
             var entity = entityFactory.get();
             entity.setDefaultPickUpDelay();
@@ -218,7 +218,7 @@ public final class NativeStructureBreakDrops {
                     || orb.isAddedToLevel() || orb.isRemoved() || orb.isPassenger() || orb.isVehicle()) {
                 throw new IllegalStateException("Unsupported native experience orb output");
             }
-            long count = saveEntity(orb).getInt("Count").orElse(1);
+            long count = TagValues.getInt(saveEntity(orb), "Count").orElse(1);
             experienceTotal += count * orb.getValue();
             if (count < 1 || orb.getValue() < 1 || experienceTotal > MAX_EXPERIENCE) {
                 throw new IllegalStateException("Native experience output budget exceeded");
@@ -242,12 +242,12 @@ public final class NativeStructureBreakDrops {
                 if (stage.rawItems.size() > MAX_OUTPUTS) throw new IllegalStateException("Native loot stack budget exceeded");
                 for (var stack : stage.rawItems) {
 
-                    double halfHeight = EntityTypes.ITEM.getHeight() / 2.0;
+                    double halfHeight = EntityType.ITEM.getHeight() / 2.0;
                     var random = storage.getRandom();
                     double x = position.getX() + 0.5 + Mth.nextDouble(random, -0.25, 0.25);
                     double y = position.getY() + 0.5 + Mth.nextDouble(random, -0.25, 0.25) - halfHeight;
                     double z = position.getZ() + 0.5 + Mth.nextDouble(random, -0.25, 0.25);
-                    if (stack.isEmpty() || !storage.getGameRules().get(GameRules.BLOCK_DROPS)
+                    if (stack.isEmpty() || !storage.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)
                             || storage.restoringBlockSnapshots) continue;
                     var item = new ItemEntity(storage, x, y, z, stack);
                     item.setDefaultPickUpDelay();
@@ -285,7 +285,8 @@ public final class NativeStructureBreakDrops {
                 Entity entity = output.entity;
                 if (entity == null) {
 
-                    entity = new ExperienceOrb(host, world, velocity, output.experience);
+                    entity = new ExperienceOrb(host, world.x, world.y, world.z, output.experience);
+                entity.setDeltaMovement(velocity);
                     entity.setUUID(output.id);
                     output.entity = entity;
                 } else {
@@ -353,7 +354,7 @@ public final class NativeStructureBreakDrops {
             result.putBoolean("manual_recovery_only", true);
             result.putString("structure_id", hit.block().structure().id().toString());
             result.putString("runtime_id", hit.runtimeId().toString());
-            result.putString("host_dimension", host.dimension().identifier().toString());
+            result.putString("host_dimension", host.dimension().location().toString());
             result.put("storage_origin", vector(storageOrigin));
             result.putLong("local_position", hit.block().localPosition().asLong());
             result.putBoolean("completed", completed);
@@ -363,11 +364,7 @@ public final class NativeStructureBreakDrops {
             if (before.blockEntityData() != null) original.put("block_entity", Objects.requireNonNull(before.blockEntityData()));
             result.put("before_cell_observation_do_not_restore", original);
             if (oldBlockEntity != null) {
-                var reporter = new ProblemReporter.Collector();
-                var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
-                oldBlockEntity.saveWithFullMetadata(output);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode remaining native block entity: " + reporter.getReport());
-                result.put("remaining_block_entity", output.buildResult());
+                result.put("remaining_block_entity", oldBlockEntity.saveWithFullMetadata(storage.registryAccess()));
             }
             var outputs = new ListTag();
             for (var entry : ledger.entries()) {
@@ -403,11 +400,9 @@ public final class NativeStructureBreakDrops {
                 var items = new ListTag();
                 for (var entity : stage.entities) if (!capturedEntities.containsKey(entity)) items.add(saveEntity(entity));
                 row.put("unsubmitted_entities", items);
-                var reporter = new ProblemReporter.Collector();
-                var raw = TagValueOutput.createWithContext(reporter, storage.registryAccess());
+                var raw = new TagWriter(storage.registryAccess());
                 raw.store("items", ItemStack.OPTIONAL_CODEC.listOf(), stage.rawItems);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode unfinished native loot: " + reporter.getReport());
-                row.put("raw_loot_observation_do_not_replay", raw.buildResult());
+                row.put("raw_loot_observation_do_not_replay", raw.tag());
                 unsubmittedLoot.add(row);
             }
             result.put("unfinished_loot_stages", unsubmittedLoot);
@@ -418,12 +413,10 @@ public final class NativeStructureBreakDrops {
         }
 
         private CompoundTag saveEntity(Entity entity) {
-            var reporter = new ProblemReporter.Collector();
-            var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
-            output.putString("id", entity.typeHolder().getRegisteredName());
-            entity.saveWithoutId(output);
-            if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode native output: " + reporter.getReport());
-            return output.buildResult();
+            var output = new TagWriter(storage.registryAccess());
+            output.putString("id", entity.getType().builtInRegistryHolder().getRegisteredName());
+            entity.saveWithoutId(output.tag());
+            return output.tag();
         }
 
         @Override public void close() {

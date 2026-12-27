@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.lwjgl.glfw.GLFW;
 import org.academy.api.common.ability.WingPose;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -90,9 +91,9 @@ public final class StormWing extends Skill {
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_N,
                         InputConstants.RELEASE,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.toggle());
+        ), unused -> Client.toggle());
         ToggleStatusHud.Companion.registerStateProvider(Skills.STORM_WING.get(), () -> {
             var player = Minecraft.getInstance().player;
             return player != null && player.getData(AttachmentTypes.ACTIVATED_STORM_WING.get());
@@ -245,7 +246,7 @@ public final class StormWing extends Skill {
             sync(player);
             if (!isActive(player)) return;
             WingFlightRuntime.tick(player, skill);
-            var now = player.level().getGameTime();
+            var now = player.serverLevel().getGameTime();
             var boosting = player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingPose.FAST;
             (boosting ? SkillSounds.STORM_WING_FLY : SkillSounds.STORM_WING_BOOST).stop(player);
                 (boosting ? SkillSounds.STORM_WING_BOOST : SkillSounds.STORM_WING_FLY).loop(player);
@@ -254,7 +255,7 @@ public final class StormWing extends Skill {
 
         private static void tickTurbulence(ServerPlayer player, long now, boolean boosting) {
             var skill = Skills.STORM_WING.get();
-            var trails = TRAILS.computeIfAbsent(player.getUUID(), _ -> new ArrayDeque<>());
+            var trails = TRAILS.computeIfAbsent(player.getUUID(), unused -> new ArrayDeque<>());
             trails.removeIf(point -> point.expiresAt() <= now);
             if (boosting && skill.hasProficiencyMilestone(player, 3) && player.tickCount % 2 == 0) {
                 trails.addLast(new TrailPoint(player.position(), player.getLookAngle(), now + 40));
@@ -267,7 +268,7 @@ public final class StormWing extends Skill {
             var turbulenceRadius = skill.scaledRange(player, 1.5f);
             for (var point : trails) {
                 var area = new AABB(point.position(), point.position()).inflate(turbulenceRadius);
-                for (var ally : player.level().getEntitiesOfClass(
+                for (var ally : player.serverLevel().getEntitiesOfClass(
                         LivingEntity.class,
                         area,
                         entity -> entity != player && entity.isAlive()
@@ -278,10 +279,10 @@ public final class StormWing extends Skill {
                     if (TimedSkillEffectRuntime.put(
                             player, ally.getUUID(), skill, "turbulence_ally", 20, 0.0f)) {
                         ally.setDeltaMovement(ally.getDeltaMovement().add(point.direction().scale(0.2)));
-                        ally.syncVelocity = true;
+                        ally.hurtMarked = true;
                     }
                 }
-                for (var projectile : player.level().getEntitiesOfClass(
+                for (var projectile : player.serverLevel().getEntitiesOfClass(
                         Projectile.class,
                         area,
                         entity -> entity.isAlive() && entity.getOwner() != player)) {
@@ -292,7 +293,7 @@ public final class StormWing extends Skill {
                             player, projectile.getUUID(), skill,
                             "turbulence_projectile", 20, 0.0f)) {
                         projectile.setDeltaMovement(projectile.getDeltaMovement().scale(0.6));
-                        projectile.syncVelocity = true;
+                        projectile.hurtMarked = true;
                     }
                 }
             }

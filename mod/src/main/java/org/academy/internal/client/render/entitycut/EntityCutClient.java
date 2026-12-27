@@ -1,12 +1,13 @@
 package org.academy.internal.client.render.entitycut;
 
+import org.academy.api.client.render.state.PoseTransforms;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -14,7 +15,7 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -95,7 +96,7 @@ public final class EntityCutClient {
     public static void handle(EntityCutEffectPacket packet) {
         updateScene();
         var request = packet.request();
-        if (scene == null || !scene.dimension().identifier().equals(request.dimension())
+        if (scene == null || !scene.dimension().location().equals(request.dimension())
                 || request.expiresAtGameTime() < scene.getGameTime() || FINISHED.containsKey(request.sessionId())) return;
         switch (request.phase()) {
             case PREPARE -> {
@@ -290,9 +291,9 @@ public final class EntityCutClient {
         var origin = state.position().subtract(event.getCameraPosition());
         var center = half.body.centerOfMassLocal();
         var pose = new PoseStack();
-        pose.last().set(event.poseStack().last());
+        PoseTransforms.copy(pose.last(), event.poseStack().last());
         pose.translate(origin.x, origin.y, origin.z);
-        pose.rotate(state.orientation());
+        pose.mulPose(state.orientation());
         pose.translate(-center.x, -center.y, -center.z);
         float alpha = Math.clamp((8 - age) / 0.75f, 0, 1);
         for (int index = 0; index < half.groups.size(); index++) {
@@ -363,9 +364,9 @@ public final class EntityCutClient {
     }
 
     @SubscribeEvent
-    public static void reload(AddClientReloadListenersEvent event) {
-        event.addListener(AcademyCraft.academy("entity_cut_snapshots"),
-                (shared, preparation, barrier, apply) -> barrier.wait(null).thenRunAsync(EntityCutClient::clear, apply));
+    public static void reload(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((barrier, manager, prepProfiler, applyProfiler, preparation, apply) ->
+                barrier.wait(null).thenRunAsync(EntityCutClient::clear, apply));
     }
 
     public static void clear() { PENDING.clear(); ACTIVE.clear(); FINISHED.clear(); RETAINED.clear(); }
@@ -395,7 +396,7 @@ public final class EntityCutClient {
             if (mesh.isEmpty()) throw new IllegalArgumentException("An entity cut half must contain geometry");
             var grouped = new LinkedHashMap<Integer, List<CutTriangle>>();
             for (var triangle : mesh.triangles()) {
-                grouped.computeIfAbsent(triangle.materialId(), _ -> new ArrayList<>()).add(triangle);
+                grouped.computeIfAbsent(triangle.materialId(), unused -> new ArrayList<>()).add(triangle);
             }
             var groups = new ArrayList<MaterialGroup>(grouped.size());
             for (var entry : grouped.entrySet()) {
@@ -403,16 +404,15 @@ public final class EntityCutClient {
                 var material = cap ? Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE : snapshot.materials().get(entry.getKey());
                 if (material == null) throw new IllegalArgumentException("Missing entity cut material " + entry.getKey());
                 for (var element : material.format().getElements()) {
-                    var supported = DefaultVertexFormat.ENTITY.getElement(element.name());
-                    if (supported == null || !supported.format().equals(element.format())) {
-                        throw new IllegalArgumentException("Unsupported entity cut vertex attribute " + element.name());
+                    if (!DefaultVertexFormat.NEW_ENTITY.contains(element)) {
+                        throw new IllegalArgumentException("Unsupported entity cut vertex attribute " + element);
                     }
                 }
-                var topology = material.primitiveTopology();
-                if (topology != PrimitiveTopology.QUADS && topology != PrimitiveTopology.TRIANGLES) {
+                var topology = material.mode();
+                if (topology != VertexFormat.Mode.QUADS && topology != VertexFormat.Mode.TRIANGLES) {
                     throw new IllegalArgumentException("Unsupported entity cut primitive topology " + topology);
                 }
-                groups.add(new MaterialGroup(material, cap, topology == PrimitiveTopology.QUADS, entry.getValue()));
+                groups.add(new MaterialGroup(material, cap, topology == VertexFormat.Mode.QUADS, entry.getValue()));
             }
             return new HalfGeometry(FragmentBody.create(mesh, snapshot.origin(), snapshot.velocity()), groups);
         }

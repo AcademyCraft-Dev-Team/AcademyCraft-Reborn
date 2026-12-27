@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.ability.program.ProgramActionTransaction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.junit.jupiter.api.Test;
 
@@ -11,8 +11,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramRunStatusTrackerTest {
-    private static final Identifier DIMENSION = Identifier.withDefaultNamespace("overworld");
-    private static final Identifier CATEGORY = Identifier.fromNamespaceAndPath("academy", "accelerator");
+    private static final ResourceLocation DIMENSION = ResourceLocation.withDefaultNamespace("overworld");
+    private static final ResourceLocation CATEGORY = ResourceLocation.fromNamespaceAndPath("academy", "accelerator");
     private static final ProgramRunStatus.Target TARGET = new ProgramRunStatus.Target(DIMENSION, CATEGORY, 0, new UUID(1, 2), 3);
 
     @Test void noSubscriptionDoesNotCreateAStatusAndIdentityChangesCannotReuseIt() {
@@ -107,7 +107,7 @@ class ProgramRunStatusTrackerTest {
 
     @Test void dtoBoundsUtf8AndDoesNotExposeOverlongNodeTypeOrControlCharacters() {
         var dto = new ProgramRunStatus(UUID.randomUUID(), TARGET, 1, 1, ProgramRunStatus.Phase.WAITING,
-                ProgramRunStatus.WaitKind.RETRY, 1, 1, Identifier.fromNamespaceAndPath("fixture", "a".repeat(129)),
+                ProgramRunStatus.WaitKind.RETRY, 1, 1, ResourceLocation.fromNamespaceAndPath("fixture", "a".repeat(129)),
                 1, 2, 10000, 3, "字".repeat(100), "口".repeat(100), "\n😀".repeat(100), false);
         assertNull(dto.nodeType());
         assertTrue(dto.diagnosticCode().getBytes(StandardCharsets.UTF_8).length <= 64);

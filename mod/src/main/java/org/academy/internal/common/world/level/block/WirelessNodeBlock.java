@@ -1,5 +1,8 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -37,6 +40,23 @@ public final class WirelessNodeBlock extends BaseEntityBlock {
     public static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final IntegerProperty ENERGY = IntegerProperty.create("energy_cost", 0, 4);
+
+    @Override
+    protected MapCodec<WirelessNodeBlock> codec() {
+        return simpleCodec(WirelessNodeBlock::new);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!state.is(replacement.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof WirelessNodeBlockEntity entity) entity.onBlockRemoved(pos);
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                Containers.dropContents(level, pos, container);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
 
     public WirelessNodeBlock(Properties properties) {
         super(properties.noOcclusion());
@@ -102,7 +122,7 @@ public final class WirelessNodeBlock extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
-        return (_, pos, _, blockEntity) -> {
+        return (unused, pos, unused2, blockEntity) -> {
             if (blockEntity instanceof WirelessNodeBlockEntity wirelessNodeBlockEntity) {
                 wirelessNodeBlockEntity.ticks++;
                 if (wirelessNodeBlockEntity.getLevel() instanceof ServerLevel serverLevel) {
@@ -115,7 +135,7 @@ public final class WirelessNodeBlock extends BaseEntityBlock {
     @Override
     public @Nullable MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof WirelessNodeBlockEntity wirelessNodeBlockEntity) {
-            return new SimpleMenuProvider((containerId, playerInventory, _) ->
+            return new SimpleMenuProvider((containerId, playerInventory, unused) ->
                     new WirelessNodeMenu(containerId, playerInventory, ContainerLevelAccess.create(level, pos), wirelessNodeBlockEntity), Component.empty());
         }
         return null;

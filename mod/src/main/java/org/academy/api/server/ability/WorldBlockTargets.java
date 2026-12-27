@@ -86,12 +86,12 @@ public final class WorldBlockTargets {
                     structure.isEmpty() ? null : structure.get().worldPoint());
             if (result.source() == Source.TERRAIN) {
                 var pos = hostHit.getBlockPos();
-                var normal = host.hasChunkAt(pos) ? hostHit.getDirection().getUnitVec3() : null;
+                var normal = host.hasChunkAt(pos) ? net.minecraft.world.phys.Vec3.atLowerCornerOf(hostHit.getDirection().getNormal()) : null;
                 return new Target(result.position(), true, Source.TERRAIN, pos, normal);
             }
             if (result.source() == Source.STRUCTURE) {
                 var hit = structure.orElseThrow();
-                var normal = hit.pose().localToWorldDirection(hit.localFace().getUnitVec3()).normalize();
+                var normal = hit.pose().localToWorldDirection(net.minecraft.world.phys.Vec3.atLowerCornerOf(hit.localFace().getNormal())).normalize();
                 return new Target(result.position(), true, Source.STRUCTURE, null, normal);
             }
         }
@@ -128,7 +128,7 @@ public final class WorldBlockTargets {
 
     private record HostBlocks(ServerLevel host) implements BlockGetter {
         @Override public BlockState getBlockState(BlockPos pos) {
-            if (pos.getY() < getMinY() || pos.getY() >= getMinY() + getHeight()) return Blocks.AIR.defaultBlockState();
+            if (pos.getY() < getMinBuildHeight() || pos.getY() >= getMinBuildHeight() + getHeight()) return Blocks.AIR.defaultBlockState();
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? Blocks.BARRIER.defaultBlockState() : chunk.getBlockState(pos);
         }
@@ -138,6 +138,6 @@ public final class WorldBlockTargets {
         }
         @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
         @Override public int getHeight() { return host.getHeight(); }
-        @Override public int getMinY() { return host.getMinY(); }
+        @Override public int getMinBuildHeight() { return host.getMinBuildHeight(); }
     }
 }

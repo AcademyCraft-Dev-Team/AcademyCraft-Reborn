@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.network.codec.ByteBufCodecs;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -82,7 +83,7 @@ public class LightningStorm extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
                         Client.KEY_NAME_USE,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                                InputConstants.PRESS, InputConstants.MOD_ALT))
+                                InputConstants.PRESS, GLFW.GLFW_MOD_ALT))
                 , ctx -> Client.onUse());
     }
 
@@ -143,7 +144,7 @@ public class LightningStorm extends Skill {
 
         public static void onUse() {
             var mc = Minecraft.getInstance();
-            if (mc.player == null || mc.gui.screen() != null
+            if (mc.player == null || mc.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.LIGHTNING_STORM.get())) return;
             MisakaNetworkClient.send(new ActivatePacket(CONFIG.ignite));
         }
@@ -204,9 +205,9 @@ public class LightningStorm extends Skill {
             var skill = Skills.LIGHTNING_STORM.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var center = player.pick(milestone >= 2 ? 60.0 : 50.0, 1.0f, false).getLocation();
-            if (!player.level().isLoaded(BlockPos.containing(center))) return;
+            if (!player.serverLevel().isLoaded(BlockPos.containing(center))) return;
             skill.executeActive(player,
-                    (context, _) -> {
+                    (context, unused) -> {
                         AbilitySystemServer.registerContext(new Context(player, center, context.milestone(), packet.ignite));
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 14);
                         SkillSounds.LIGHTNING_STORM_FRONT.play(player);

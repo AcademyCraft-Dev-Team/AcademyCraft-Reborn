@@ -1,11 +1,11 @@
 package org.academy.internal.client.renderer.entity;
 
+import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.item.ItemModelResolver;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.academy.internal.client.renderer.entity.state.MagneticWeaponBladeRenderState;
@@ -14,11 +14,9 @@ import org.academy.internal.common.world.entity.skill.MagneticWeaponBlade;
 
 public final class MagneticWeaponBladeRenderer
         extends EntityRenderer<MagneticWeaponBlade, MagneticWeaponBladeRenderState> {
-    private final ItemModelResolver itemModelResolver;
 
     public MagneticWeaponBladeRenderer(EntityRendererProvider.Context context) {
         super(context);
-        itemModelResolver = context.getItemModelResolver();
         shadowRadius = 0.0f;
     }
 
@@ -32,12 +30,7 @@ public final class MagneticWeaponBladeRenderer
                                    MagneticWeaponBladeRenderState state,
                                    float partialTick) {
         super.extractRenderState(entity, state, partialTick);
-        itemModelResolver.updateForNonLiving(
-                state.weapon,
-                entity.getWeapon(),
-                ItemDisplayContext.FIXED,
-                entity
-        );
+        state.weapon = entity.getWeapon();
         state.attacking = entity.isAttacking();
         var transform = entity.transform(partialTick);
         state.x = transform.position().x;
@@ -56,14 +49,10 @@ public final class MagneticWeaponBladeRenderer
         if (state.weapon.isEmpty()) return;
 
         poseStack.pushPose();
-        poseStack.rotate(BladeGeometry.rotation(state.yRot, state.xRot, state.roll));
-        state.weapon.submit(
-                poseStack,
-                collector,
-                state.lightCoords,
-                OverlayTexture.NO_OVERLAY,
-                state.outlineColor
-        );
+        poseStack.mulPose(BladeGeometry.rotation(state.yRot, state.xRot, state.roll));
+        var minecraft = Minecraft.getInstance();
+        minecraft.getItemRenderer().renderStatic(state.weapon, ItemDisplayContext.FIXED, state.lightCoords,
+                OverlayTexture.NO_OVERLAY, poseStack, collector.buffers(), minecraft.level, state.id);
         poseStack.popPose();
         super.submit(state, poseStack, collector, cameraState);
     }

@@ -11,6 +11,12 @@
     "maghook": "academy:item/magnetic_hook",
     "particle": "#maghook"
   },
+  "overrides": [
+    {
+      "predicate": { "custom_model_data": 1 },
+      "model": "academy:item/magnetic_hook_open"
+    }
+  ],
   "display": {
     "thirdperson_righthand": {
       "rotation": [0, 90, 180],

@@ -1,5 +1,6 @@
 package org.academy.addon.common.mentalout.skills.lv2;
 
+import org.lwjgl.glfw.GLFW;
 import org.academy.addon.registry.AddonSkillNames;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.registry.AddonSkills;
@@ -53,9 +54,9 @@ public final class SensoryDistortion extends Skill {
                         InputSystem.InputType.KEYBOARD,
                         InputConstants.KEY_G,
                         InputConstants.PRESS,
-                        InputConstants.MOD_ALT
+                        GLFW.GLFW_MOD_ALT
                 )
-        ), _ -> Client.use());
+        ), unused -> Client.use());
     }
 
     @Override

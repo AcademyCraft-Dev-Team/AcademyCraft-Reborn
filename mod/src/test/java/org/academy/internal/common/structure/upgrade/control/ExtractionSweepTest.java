@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.upgrade.control;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -47,8 +47,8 @@ class ExtractionSweepTest {
 
     private static OrientationBackendAccess.Body body() {
         var pose = StructurePose.identity(Vec3.ZERO);
-        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:test"), 0), UUID.randomUUID(), 0, 0,
+        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),
+                ResourceLocation.parse("academy:test"), 0), UUID.randomUUID(), 0, 0,
                 new OrientationController.State(pose, new Vec3(.5, .5, .5), Vec3.ZERO, 1),
                 Vec3.ZERO, new Vec3(0, -9.81, 0), List.of(new AABB(0, 0, 0, 1, 1, 1)),
                 new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);

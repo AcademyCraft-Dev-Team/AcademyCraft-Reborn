@@ -1,7 +1,7 @@
 package org.academy.api.common.ability.sovereignty;
 
 import com.google.gson.Gson;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -15,8 +15,8 @@ class ControlSovereigntyTest {
     void independentLeasesSurviveRepeatedReleaseAndInvalidation() {
         var transitions = new ArrayList<Boolean>();
         var book = new LeaseBook(transitions::add);
-        var source = Identifier.parse("academy:control");
-        var other = Identifier.parse("academy:shield");
+        var source = ResourceLocation.parse("academy:control");
+        var other = ResourceLocation.parse("academy:shield");
         var first = book.grant(source);
         var second = book.grant(source);
         book.maintain(other, true);

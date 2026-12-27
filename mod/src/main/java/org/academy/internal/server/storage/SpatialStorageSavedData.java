@@ -1,5 +1,7 @@
 package org.academy.internal.server.storage;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -7,8 +9,8 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.academy.api.common.data.SavedDataType;
+import org.academy.api.common.data.ItemResource;
 import org.academy.AcademyCraft;
 
 import java.util.*;
@@ -38,6 +40,11 @@ public final class SpatialStorageSavedData extends SavedData {
             SpatialStorageSavedData::new, SpatialStorageSavedData::units);
     public static final SavedDataType<SpatialStorageSavedData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("spatial_storage"), SpatialStorageSavedData::new, CODEC);
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
     private final Map<UUID, LinkedHashMap<ItemResource, Long>> contents = new LinkedHashMap<>();
     private final Set<UUID> transferring = new HashSet<>();
 
@@ -53,7 +60,7 @@ public final class SpatialStorageSavedData extends SavedData {
     }
 
     public static SpatialStorageSavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     private List<Unit> units() {

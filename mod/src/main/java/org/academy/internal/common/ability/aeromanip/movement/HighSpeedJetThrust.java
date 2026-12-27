@@ -31,7 +31,7 @@ public final class HighSpeedJetThrust {
 
     public static void push(ServerPlayer owner, Entity target, Vec3 direction, double acceleration,
                             @Nullable ProgramProjection projection) {
-        var level = projection == null ? owner.level() : projection.level();
+        var level = projection == null ? owner.serverLevel() : projection.level();
         if (target.level() != level || !EntityMotionGuard.canApplyMotionFrom(owner, target)) return;
         if (projection != null && (!projection.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
                 || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(1))
@@ -50,7 +50,7 @@ public final class HighSpeedJetThrust {
         targets.forEach((target, pending) -> {
             var thrust = pending.thrust;
             if (!target.isAlive() || target.level() != level
-                    || (pending.projection == null ? pending.owner.level() != level : !pending.projection.validOrigin(pending.owner))
+                    || (pending.projection == null ? pending.owner.serverLevel() != level : !pending.projection.validOrigin(pending.owner))
                     || thrust.delta.lengthSqr() <= 1.0e-8) return;
             EntityMotionGuard.runWithMotionSource(pending.owner, () -> {
                 var limit = thrust.speedLimit();

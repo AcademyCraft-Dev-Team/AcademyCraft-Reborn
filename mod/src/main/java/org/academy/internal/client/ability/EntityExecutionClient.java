@@ -54,7 +54,7 @@ public final class EntityExecutionClient {
     public static void accept(EntityExecutionStatePacket packet) {
         var level = Minecraft.getInstance().level;
         var terminal = mirror(level).terminal;
-        if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
+        if (level == null || !level.dimension().location().equals(packet.dimension)) return;
         if (packet.phase == EntityExecutionStatePacket.PREPARING) {
             FrozenExecutionClient.prepare(packet.executionId, packet.targetId, packet.entityId, packet.delayTicks);
         } else if (packet.phase == EntityExecutionStatePacket.CANCELLED) {
@@ -100,7 +100,7 @@ public final class EntityExecutionClient {
         var ticks = storage.tickingEntities;
         ticks.active.values().forEach(collect);
         ticks.passive.values().forEach(collect);
-        for (var part : level.dragonParts()) collect.accept(part.getParent());
+        for (var part : level.getPartEntities()) collect.accept(part.getParent());
         return subjects;
     }
 
@@ -121,7 +121,7 @@ public final class EntityExecutionClient {
         EntityExecutionWorldCleanup.cleanLookup(manager.entityStorage, target);
         EntityExecutionWorldCleanup.cleanSections(manager.sectionStorage, target);
         EntityExecutionWorldCleanup.cleanTickList(storage.tickingEntities, target);
-        level.dragonParts().removeIf(part -> part.getParent() == target);
+        level.getPartEntities().removeIf(part -> part.getParent() == target);
         target.removalReason = Entity.RemovalReason.KILLED;
     }
 }

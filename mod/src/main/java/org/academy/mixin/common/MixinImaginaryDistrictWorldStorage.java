@@ -28,7 +28,6 @@ abstract class MixinImaginaryDistrictWorldStorage {
         var active = new LinkedHashMap<>(dimensions);
         active.remove(academy$legacyDistrict);
         var migrated = new WorldGenSettings(settings.options(), new WorldDimensions(Collections.unmodifiableMap(active)));
-        migrated.setDirty();
         return migrated;
     }
 }

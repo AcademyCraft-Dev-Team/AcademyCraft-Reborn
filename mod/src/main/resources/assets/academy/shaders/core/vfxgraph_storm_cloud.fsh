@@ -24,7 +24,7 @@ void main() {
     float alpha = density * vertexColor.a * (0.72 + n * 0.28);
     alpha *= 0.95 + texture(Sampler0, texCoord * 0.3 + pSeed).r * 0.05;
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
-    alpha *= smoothstep(0.0, 0.001, gl_FragCoord.z - texture(Sampler1, screenUv).r);
+    alpha *= smoothstep(0.0, 0.001, texture(Sampler1, screenUv).r - gl_FragCoord.z);
     if (alpha < 0.004) discard;
     float light = 0.65 + n * 0.7 + (1.0 - texCoord.y) * 0.12;
     fragColor = vec4(vertexColor.rgb * light, alpha);

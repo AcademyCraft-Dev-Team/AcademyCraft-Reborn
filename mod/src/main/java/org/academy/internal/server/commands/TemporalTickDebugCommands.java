@@ -12,14 +12,14 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.coordinates.Coordinates;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -85,9 +85,9 @@ final class TemporalTickDebugCommands {
                                 .executes(TemporalTickDebugCommands::inspectTargets)))
                 .then(LiteralArgumentBuilder.<CommandSourceStack>literal("position")
                         .then(RequiredArgumentBuilder
-                                .<CommandSourceStack, Identifier>argument(
+                                .<CommandSourceStack, ResourceLocation>argument(
                                         "dimension",
-                                        IdentifierArgument.id()
+                                        ResourceLocationArgument.id()
                                 )
                                 .then(RequiredArgumentBuilder
                                         .<CommandSourceStack, Coordinates>argument(
@@ -174,9 +174,9 @@ final class TemporalTickDebugCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> addDimensionField() {
         return LiteralArgumentBuilder.<CommandSourceStack>literal("dimension")
                 .then(RequiredArgumentBuilder
-                        .<CommandSourceStack, Identifier>argument(
+                        .<CommandSourceStack, ResourceLocation>argument(
                                 "dimension",
-                                IdentifierArgument.id()
+                                ResourceLocationArgument.id()
                         )
                         .then(scaleAndChannels(
                                 TemporalTickDebugCommands::dimensionScope
@@ -186,9 +186,9 @@ final class TemporalTickDebugCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> addSphereField() {
         return LiteralArgumentBuilder.<CommandSourceStack>literal("sphere")
                 .then(RequiredArgumentBuilder
-                        .<CommandSourceStack, Identifier>argument(
+                        .<CommandSourceStack, ResourceLocation>argument(
                                 "dimension",
-                                IdentifierArgument.id()
+                                ResourceLocationArgument.id()
                         )
                         .then(RequiredArgumentBuilder
                                 .<CommandSourceStack, Coordinates>argument(
@@ -693,7 +693,7 @@ final class TemporalTickDebugCommands {
     private static ServerLevel dimensionLevel(
             CommandContext<CommandSourceStack> context
     ) throws CommandSyntaxException {
-        var identifier = IdentifierArgument.getId(context, "dimension");
+        var identifier = ResourceLocationArgument.getId(context, "dimension");
         var level = context.getSource().getServer().getLevel(
                 ResourceKey.create(Registries.DIMENSION, identifier)
         );

@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.level.block;
 
+import net.minecraft.world.ItemInteractionResult;
+import com.mojang.serialization.MapCodec;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -47,6 +49,11 @@ public final class AbilityDeveloperBlock extends MultiBlock {
     );
     public static final String ABILITY_DEVELOPER_SCREEN = "ability_developer_screen";
 
+    @Override
+    protected MapCodec<AbilityDeveloperBlock> codec() {
+        return simpleCodec(AbilityDeveloperBlock::new);
+    }
+
     public AbilityDeveloperBlock(Properties properties) {
         super(properties.noOcclusion());
     }
@@ -82,7 +89,7 @@ public final class AbilityDeveloperBlock extends MultiBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(
+    protected ItemInteractionResult useItemOn(
             ItemStack stack,
             BlockState state,
             Level level,
@@ -91,9 +98,11 @@ public final class AbilityDeveloperBlock extends MultiBlock {
             InteractionHand hand,
             BlockHitResult hitResult
     ) {
-        return player.isShiftKeyDown()
-                ? interact(level, pos, player)
-                : super.useItemOn(stack, state, level, pos, player, hand, hitResult);
+        if (player.isShiftKeyDown()) {
+            interact(level, pos, player);
+            return ItemInteractionResult.CONSUME;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
     }
 
     private InteractionResult interact(Level level, BlockPos pos, Player player) {

@@ -41,7 +41,7 @@ public final class TeleportPlacement extends BlockPlaceContext {
 
     private static BlockHitResult hit(BlockPos target, ServerPlayer player, @Nullable ProgramDirection direction) {
         var look = direction == null ? player.getLookAngle() : new Vec3(direction.x(), direction.y(), direction.z());
-        var face = Direction.getApproximateNearest(look).getOpposite();
+        var face = Direction.getNearest(look).getOpposite();
         var point = Vec3.atCenterOf(target).relative(face.getOpposite(), .5);
         if (face.getAxis().isHorizontal()) point = point.add(0, look.y > 0 ? .25 : -.25, 0);
         return new BlockHitResult(point, face, target, false);
@@ -69,7 +69,7 @@ public final class TeleportPlacement extends BlockPlaceContext {
         if (direction == null) return super.getNearestLookingDirections();
         var look = new Vec3(direction.x(), direction.y(), direction.z());
         var order = Direction.values();
-        Arrays.sort(order, Comparator.comparingDouble(d -> -look.dot(d.getUnitVec3())));
+        Arrays.sort(order, Comparator.comparingDouble(d -> -look.dot(net.minecraft.world.phys.Vec3.atLowerCornerOf(d.getNormal()))));
         return order;
     }
 

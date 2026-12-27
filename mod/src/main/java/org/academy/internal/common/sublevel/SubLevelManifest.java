@@ -1,7 +1,8 @@
 package org.academy.internal.common.sublevel;
 
+import org.academy.api.common.data.TagValues;
 import net.minecraft.nbt.*;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
@@ -78,18 +79,18 @@ public final class SubLevelManifest {
         return file;
     }
 
-    public static Path directoryForHost(Path root, Identifier host) {
+    public static Path directoryForHost(Path root, ResourceLocation host) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(host, "host");
-        if (host.equals(Identifier.fromNamespaceAndPath("minecraft", "overworld"))) return root;
+        if (host.equals(ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"))) return root;
 
         return root.resolve("hosts").resolve(HexFormat.of().formatHex(
                 host.toString().getBytes(StandardCharsets.UTF_8)));
     }
 
-    public static Map<Identifier, SubLevelManifest> loadHosts(Path root, Collection<Identifier> liveHosts) throws IOException {
-        var manifests = new LinkedHashMap<Identifier, SubLevelManifest>();
-        var overworld = Identifier.fromNamespaceAndPath("minecraft", "overworld");
+    public static Map<ResourceLocation, SubLevelManifest> loadHosts(Path root, Collection<ResourceLocation> liveHosts) throws IOException {
+        var manifests = new LinkedHashMap<ResourceLocation, SubLevelManifest>();
+        var overworld = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
         manifests.put(overworld, new SubLevelManifest(root));
         var hostsDirectory = root.resolve("hosts");
         if (Files.exists(hostsDirectory)) {
@@ -98,9 +99,9 @@ public final class SubLevelManifest {
                     if (Files.isSymbolicLink(child) || !Files.isDirectory(child)) {
                         throw new IOException("Invalid SubLevel host manifest directory: " + child);
                     }
-                    Identifier host;
+                    ResourceLocation host;
                     try {
-                        host = Identifier.parse(new String(HexFormat.of().parseHex(child.getFileName().toString()),
+                        host = ResourceLocation.parse(new String(HexFormat.of().parseHex(child.getFileName().toString()),
                                 StandardCharsets.UTF_8));
                     } catch (IllegalArgumentException invalid) {
                         throw new IOException("Invalid SubLevel host identifier: " + child, invalid);
@@ -163,9 +164,9 @@ public final class SubLevelManifest {
 
     public static Map<SubLevelId, Entry> decode(CompoundTag root) throws IOException {
         requireType(root, "version", Tag.TAG_INT);
-        if (root.getInt("version").orElseThrow() != VERSION) throw new IOException("Unknown SubLevel manifest version");
+        if (TagValues.getInt(root, "version").orElseThrow() != VERSION) throw new IOException("Unknown SubLevel manifest version");
         requireType(root, "entries", Tag.TAG_LIST);
-        var list = root.getList("entries").orElseThrow();
+        var list = TagValues.getList(root, "entries").orElseThrow();
         if (list.size() > MAX_ENTRIES) throw new IOException("Too many SubLevel entries");
         var decoded = new LinkedHashMap<SubLevelId, Entry>();
         for (var value : list) {
@@ -179,20 +180,20 @@ public final class SubLevelManifest {
             requireType(tag, "state", Tag.TAG_STRING);
             requireType(tag, "revision", Tag.TAG_LONG);
             SubLevelId id;
-            try { id = new SubLevelId(UUID.fromString(tag.getString("id").orElseThrow())); }
+            try { id = new SubLevelId(UUID.fromString(TagValues.getString(tag, "id").orElseThrow())); }
             catch (IllegalArgumentException invalid) { throw new IOException("Invalid SubLevel UUID", invalid); }
-            var plot = new PlotPos(tag.getInt("plot_x").orElseThrow(), tag.getInt("plot_z").orElseThrow());
-            var bounds = new AABB(tag.getDouble("min_x").orElseThrow(), tag.getDouble("min_y").orElseThrow(),
-                    tag.getDouble("min_z").orElseThrow(), tag.getDouble("max_x").orElseThrow(),
-                    tag.getDouble("max_y").orElseThrow(), tag.getDouble("max_z").orElseThrow());
-            var pose = new StructurePose(new Vec3(tag.getDouble("x").orElseThrow(),
-                    tag.getDouble("y").orElseThrow(), tag.getDouble("z").orElseThrow()),
-                    tag.getDouble("rotation_x").orElseThrow(), tag.getDouble("rotation_y").orElseThrow(),
-                    tag.getDouble("rotation_z").orElseThrow(), tag.getDouble("rotation_w").orElseThrow());
+            var plot = new PlotPos(TagValues.getInt(tag, "plot_x").orElseThrow(), TagValues.getInt(tag, "plot_z").orElseThrow());
+            var bounds = new AABB(TagValues.getDouble(tag, "min_x").orElseThrow(), TagValues.getDouble(tag, "min_y").orElseThrow(),
+                    TagValues.getDouble(tag, "min_z").orElseThrow(), TagValues.getDouble(tag, "max_x").orElseThrow(),
+                    TagValues.getDouble(tag, "max_y").orElseThrow(), TagValues.getDouble(tag, "max_z").orElseThrow());
+            var pose = new StructurePose(new Vec3(TagValues.getDouble(tag, "x").orElseThrow(),
+                    TagValues.getDouble(tag, "y").orElseThrow(), TagValues.getDouble(tag, "z").orElseThrow()),
+                    TagValues.getDouble(tag, "rotation_x").orElseThrow(), TagValues.getDouble(tag, "rotation_y").orElseThrow(),
+                    TagValues.getDouble(tag, "rotation_z").orElseThrow(), TagValues.getDouble(tag, "rotation_w").orElseThrow());
             SubLevelState state;
-            try { state = SubLevelState.valueOf(tag.getString("state").orElseThrow()); }
+            try { state = SubLevelState.valueOf(TagValues.getString(tag, "state").orElseThrow()); }
             catch (IllegalArgumentException invalid) { throw new IOException("Unknown SubLevel state", invalid); }
-            var entry = new Entry(id, plot, bounds, pose, state, tag.getLong("revision").orElseThrow());
+            var entry = new Entry(id, plot, bounds, pose, state, TagValues.getLong(tag, "revision").orElseThrow());
             if (decoded.putIfAbsent(id, entry) != null) throw new IOException("Duplicate SubLevel identity");
         }
         return Map.copyOf(decoded);

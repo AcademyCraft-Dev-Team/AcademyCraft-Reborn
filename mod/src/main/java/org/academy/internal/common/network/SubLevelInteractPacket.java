@@ -99,9 +99,9 @@ public final class SubLevelInteractPacket extends Packet<ServerGamePacketListene
         @SubscribePacket public static void handle(SubLevelInteractPacket packet) {
             ServerPlayer player = packet.getPacketListener().getPlayer();
             if (player == null || player.isSpectator()) return;
-            var server = player.level().getServer();
+            var server = player.serverLevel().getServer();
             if (server == null || !server.isSameThread()) return;
-            var runtime = SubLevelServer.runtime(player.level()).orElse(null);
+            var runtime = SubLevelServer.runtime(player.serverLevel()).orElse(null);
             if (runtime == null) return;
             var subLevel = runtime.get(packet.id()).orElse(null);
             if (subLevel == null) return;
@@ -127,7 +127,7 @@ public final class SubLevelInteractPacket extends Packet<ServerGamePacketListene
                     .find(packet.id()).orElse(null);
             if (activation == null) return null;
             var reference = SubLevelStructureRefs.of(subLevel,
-                    player.level().dimension().identifier(), activation.generation());
+                    player.serverLevel().dimension().location(), activation.generation());
             var localPoint = subLevel.pose().worldToLocalPoint(packet.point());
             return new StructureHit(
                     new SpaceBlockRef(reference, packet.local()),

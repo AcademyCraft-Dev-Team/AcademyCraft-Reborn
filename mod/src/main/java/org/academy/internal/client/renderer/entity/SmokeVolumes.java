@@ -2,7 +2,7 @@ package org.academy.internal.client.renderer.entity;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,8 +22,8 @@ public final class SmokeVolumes {
     private SmokeVolumes() {
     }
 
-    public static Identifier smokeAsset() {
-        return Identifier.fromNamespaceAndPath("academy", "vfxgraph/entity_smoke");
+    public static ResourceLocation smokeAsset() {
+        return ResourceLocation.fromNamespaceAndPath("academy", "vfxgraph/entity_smoke");
     }
 
     public static void spawn(SkillVfxState.Smoke state) {
@@ -34,7 +34,7 @@ public final class SmokeVolumes {
         effect.setCullingSphere(state.position().toVector3f(), state.size() * 2f);
         effect.bind("smoke_size", () -> Value.of(state.size()));
         effect.bind("smoke_alpha", () -> Value.of(state.alphaAt(playback.age
-                + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false))));
+                + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))));
         effect.bind("smoke_frame", () -> Value.of((float) state.frame()));
         LOCAL.put(effect, playback);
     }

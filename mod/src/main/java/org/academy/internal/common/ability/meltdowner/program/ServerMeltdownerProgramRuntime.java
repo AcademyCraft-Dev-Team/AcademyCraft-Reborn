@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.meltdowner.program;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -98,7 +98,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             case BOOKMARK -> index >= 1 && index <= profile.marks().size() ? profile.marks().get(index - 1).point() : null;
             case LANDING -> Point.of(ZeroDimensionTransferServer.landingAddress(player, settings));
         };
-        return Optional.ofNullable(address).map(p -> new ProgramWorldPosition(Identifier.parse(p.dimension()), p.x(), p.y(), p.z()));
+        return Optional.ofNullable(address).map(p -> new ProgramWorldPosition(ResourceLocation.parse(p.dimension()), p.x(), p.y(), p.z()));
     }
 
     @Override
@@ -394,12 +394,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         var targetBlock = legacyTarget;
         var projection = origin == null ? null : actionReach.projection(origin);
         var level = projection == null ? targets.level() : projection.level();
-        if (!targetBlock.dimension().equals(level.dimension().identifier())) {
+        if (!targetBlock.dimension().equals(level.dimension().location())) {
             throw new IllegalArgumentException("Mining target is in another dimension");
         }
         var position = new BlockPos(targetBlock.x(), targetBlock.y(), targetBlock.z());
-        if (position.getY() < level.getMinY()
-                || position.getY() >= level.getMaxY()
+        if (position.getY() < level.getMinBuildHeight()
+                || position.getY() >= (level.getMaxBuildHeight() - 1)
                 || !level.hasChunkAt(position)) {
             throw new IllegalArgumentException("Mining target is outside loaded world bounds");
         }
@@ -432,7 +432,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         }
         if (projection == null && canProject && distance > maximumRange) {
             projection = ProgramProjection.requirePoint(player, new ProgramWorldPosition(
-                    level.dimension().identifier(), eye.x, eye.y, eye.z));
+                    level.dimension().location(), eye.x, eye.y, eye.z));
         }
         return new MiningPlan(eye, offset.scale(1.0 / distance), distance, projection);
     }
@@ -449,7 +449,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         Vec3 direction;
         if (requestedTarget != null) {
             var level = projection == null ? targets.level() : projection.level();
-            if (!requestedTarget.dimension().equals(level.dimension().identifier()))
+            if (!requestedTarget.dimension().equals(level.dimension().location()))
                 throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "target_position", null);
             var target = new Vec3(requestedTarget.x(), requestedTarget.y(), requestedTarget.z());
             direction = target.subtract(origin);
@@ -464,7 +464,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 effectiveLength = distance;
                 if (projection == null) {
                     projection = ProgramProjection.requirePoint(player, new ProgramWorldPosition(
-                            level.dimension().identifier(), origin.x, origin.y, origin.z));
+                            level.dimension().location(), origin.x, origin.y, origin.z));
                 }
             }
         } else if (requestedDirection != null) {
@@ -622,7 +622,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     private static void setVelocity(ServerPlayer controller, Entity entity, Vec3 velocity) {
         EntityMotionGuard.runWithMotionSource(
                 controller, () -> entity.setDeltaMovement(velocity));
-        entity.syncVelocity = true;
+        entity.hurtMarked = true;
         entity.resetFallDistance();
         if (entity instanceof ServerPlayer targetPlayer) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));

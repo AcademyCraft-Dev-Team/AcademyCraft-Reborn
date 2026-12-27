@@ -1,7 +1,7 @@
 package org.academy.api.client.render.shader.pipeline;
 
-import com.mojang.renderpearl.api.pipeline.ShaderType;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.gpu.ShaderType;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +37,7 @@ class DynamicShaderSourceTest {
     @Test
     void getReturnsNullForUnknown() {
         var source = new DynamicShaderSource();
-        assertNull(source.getShader(Identifier.fromNamespaceAndPath("academy", "missing"),
+        assertNull(source.getShader(ResourceLocation.fromNamespaceAndPath("academy", "missing"),
                 ShaderType.FRAGMENT));
     }
 }

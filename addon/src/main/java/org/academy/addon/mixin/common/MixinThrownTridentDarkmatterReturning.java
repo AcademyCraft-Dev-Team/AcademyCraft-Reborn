@@ -1,6 +1,6 @@
 package org.academy.addon.mixin.common;
 
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import org.academy.addon.common.darkmatter.DarkmatterModifiers;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;

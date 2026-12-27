@@ -6,8 +6,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.internal.common.network.ControlTerminalPackets.Action;
 import org.academy.internal.common.network.ControlTerminalPackets.Request;
 import org.academy.internal.common.network.ControlTerminalPackets.RewindState;
@@ -18,30 +17,28 @@ import org.academy.internal.common.world.item.Items;
 public final class ControlTerminalClient {
     private ControlTerminalClient() {}
 
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(State.TYPE, (state, context) -> {
-            var gui = Minecraft.getInstance().gui;
-            if (state.open()) gui.setScreen(new ControlTerminalScreen(state));
-            else if (gui.screen() instanceof ControlTerminalScreen screen) screen.update(state);
-        });
-        event.register(RewindState.TYPE, (state, context) -> {
-            if (Minecraft.getInstance().gui.screen() instanceof ControlTerminalScreen screen) screen.update(state);
-        });
+    public static void handle(State state) {
+        var client = Minecraft.getInstance();
+        if (state.open()) client.setScreen(new ControlTerminalScreen(state));
+        else if (client.screen instanceof ControlTerminalScreen screen) screen.update(state);
+    }
+
+    public static void handle(RewindState state) {
+        if (Minecraft.getInstance().screen instanceof ControlTerminalScreen screen) screen.update(state);
     }
 
     @SubscribeEvent
     public static void interact(InputEvent.InteractionKeyMappingTriggered event) {
         var client = Minecraft.getInstance();
         var player = client.player;
-        if (player == null || client.gui.screen() != null || !player.isAlive()
-                || !Commands.LEVEL_GAMEMASTERS.check(player.permissions())
+        if (player == null || client.screen != null || !player.isAlive()
+                || !player.hasPermissions(Commands.LEVEL_GAMEMASTERS)
                 || !event.isAttack() && !event.isUseItem()) return;
         if (!player.getMainHandItem().is(Items.ACADEMY_CONTROL_TERMINAL)
                 && !player.getOffhandItem().is(Items.ACADEMY_CONTROL_TERMINAL)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
         var action = event.isAttack() ? Action.LEFT : client.options.keyShift.isDown() ? Action.OPEN : Action.RIGHT;
-        ClientPacketDistributor.sendToServer(Request.click(action));
+        PacketDistributor.sendToServer(Request.click(action));
     }
 }

@@ -60,7 +60,7 @@ public final class TrueDamageCompatibility {
         var probe = new HurtProbe(target, source);
         HURT_PROBE.set(probe);
         try {
-            HealthLossGuards.maintenance(target, () -> target.hurtServer(level, source, amount));
+            HealthLossGuards.maintenance(target, () -> target.hurt(source, amount));
         } catch (Throwable error) {
             LOGGER.warn(
                     "Custom true-damage hurt notification failed for {}",
@@ -128,15 +128,15 @@ public final class TrueDamageCompatibility {
         if (CommonHooks.onLivingDeath(target, source)) return false;
         try {
             var credit = target.getKillCredit();
-            if (credit != null) credit.awardKillScore(target, source);
+            if (credit != null) credit.awardKillScore(target, target.deathScore, source);
             if (target.isSleeping()) target.stopSleeping();
             target.stopUsingItem();
 
-            target.handleKillingBlow();
+            target.dead = true;
             target.getCombatTracker().recheckStatus();
 
             var killer = source.getEntity();
-            if (killer == null || !killer.killedEntity(level, target, source)) {
+            if (killer == null || killer.killedEntity(level, target)) {
                 target.gameEvent(GameEvent.ENTITY_DIE);
                 target.dropAllDeathLoot(level, source);
             }

@@ -84,7 +84,7 @@ public final class DarkmatterShaping extends Skill {
                 configured.type(), configured.keys(), InputConstants.PRESS,
                 configured.modifiers(), true, configured.unbound());
         Client.CONFIG.setKeyBinding(Client.KEY_NAME_CAST, configured);
-        InputSystem.addScreenKeyBinding(Client.KEY_NAME_CAST, configured, _ -> Client.cast());
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_CAST, configured, unused -> Client.cast());
         MisakaNetworkClient.NETWORK_MANAGER.register(ClientPackets.class);
     }
 
@@ -111,10 +111,10 @@ public final class DarkmatterShaping extends Skill {
         private static void cast() {
             if (!AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_SHAPING.get())) return;
             var minecraft = Minecraft.getInstance();
-            var current = minecraft.gui.screen();
+            var current = minecraft.screen;
             if (current instanceof DarkmatterShapingScreen) return;
             if (current == null) {
-                minecraft.gui.setScreen(new DarkmatterShapingScreen());
+                minecraft.setScreen(new DarkmatterShapingScreen());
                 SkillSoundClient.playLocal(AddonSkillSounds.DARKMATTER_SHAPING_OPEN);
                 return;
             }
@@ -207,7 +207,7 @@ public final class DarkmatterShaping extends Skill {
 
         public static boolean constructBlock(ServerPlayer player, BlockPos position,
                                              DarkmatterBlockProfile profile, float costMultiplier, Direction face) {
-            return constructBlock(player.level(), player, position, profile, costMultiplier, face);
+            return constructBlock(player.serverLevel(), player, position, profile, costMultiplier, face);
         }
 
         public static boolean constructBlock(ServerLevel level, ServerPlayer player,
@@ -233,7 +233,7 @@ public final class DarkmatterShaping extends Skill {
 
         public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerPlayer player, BlockPos position,
                                                                       DarkmatterLiquid liquid, float multiplier) {
-            return constructLiquid(player.level(), player, position, liquid, multiplier);
+            return constructLiquid(player.serverLevel(), player, position, liquid, multiplier);
         }
 
         public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerLevel level,
@@ -572,11 +572,11 @@ public final class DarkmatterShaping extends Skill {
         @SubscribePacket
         public static void handle(ResultPacket packet) {
             var minecraft = Minecraft.getInstance();
-            if (minecraft.gui.screen() instanceof DarkmatterShapingScreen screen) {
+            if (minecraft.screen instanceof DarkmatterShapingScreen screen) {
                 screen.acceptServerResult(packet.result());
             } else if (minecraft.player != null) {
-                minecraft.player.sendOverlayMessage(Component.translatable(
-                        packet.result().translationKey()));
+                minecraft.player.displayClientMessage(Component.translatable(
+                        packet.result().translationKey()), true);
             }
         }
     }

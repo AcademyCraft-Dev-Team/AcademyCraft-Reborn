@@ -1,6 +1,8 @@
 package org.academy.addon.common.world.entity.projectile;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -10,13 +12,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ItemSupplier;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -36,7 +36,7 @@ import java.util.UUID;
 import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 public final class DarkmatterCreatureProjectile extends AbstractArrow implements ItemSupplier {
-    private static final Identifier PENETRATION_ID =
+    private static final ResourceLocation PENETRATION_ID =
             AcademyCraft.academy("darkmatter_creature_projectile_penetration");
 
     private @Nullable UUID creatorId;
@@ -69,7 +69,7 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         this.outputAdjustmentBypassed = outputAdjustmentBypassed;
         maximumLifetime = Math.max(20, Math.round(48.0f / this.speed));
         var muzzle = muzzle(creator.position(), target.getBoundingBox().getCenter());
-        snapTo(muzzle.x, muzzle.y, muzzle.z, creator.getYRot(), creator.getXRot());
+        moveTo(muzzle.x, muzzle.y, muzzle.z, creator.getYRot(), creator.getXRot());
         var direction = target.getBoundingBox().getCenter().subtract(position());
         if (direction.lengthSqr() < 1.0e-8) direction = creator.getLookAngle();
         setDeltaMovement(direction.normalize().scale(this.speed));
@@ -90,14 +90,15 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
     }
 
     private static boolean clear(DarkmatterBeetle creator, Vec3 start, Vec3 end) {
-        return creator.level().clipIncludingBorder(new ClipContext(start, end, ClipContext.Block.COLLIDER,
+        return creator.level().getWorldBorder().isWithinBounds(end)
+                && creator.level().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, creator)).getType() == HitResult.Type.MISS;
     }
 
     @Override
     public void tick() {
-        if (!level().isClientSide() && homing && targetId != null) {
-            if (!(level().getEntity(targetId) instanceof LivingEntity target)
+        if (level() instanceof ServerLevel server && homing && targetId != null) {
+            if (!(server.getEntity(targetId) instanceof LivingEntity target)
                     || !target.isAlive() || target.isRemoved()) {
                 discard();
                 return;
@@ -111,7 +112,7 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
             }
         }
         super.tick();
-        if (!level().isClientSide() && tickCount >= maximumLifetime) discard();
+        if (level() instanceof ServerLevel server && tickCount >= maximumLifetime) discard();
     }
 
     @Override
@@ -186,22 +187,21 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        creatorId = parseUuid(input.getString("academy_creator").orElse(""));
-        targetId = parseUuid(input.getString("academy_target").orElse(""));
-        homing = input.getIntOr("academy_homing", 0) != 0;
-        damage = input.getIntOr("academy_damage_milli", 1_000) / 1_000.0f;
-        penetration = input.getIntOr("academy_penetration_milli", 0) / 1_000.0f;
-        betaPower = input.getIntOr("academy_beta_milli", 0) / 1_000.0f;
-        speed = input.getIntOr("academy_speed_milli", 1_200) / 1_000.0f;
-        maximumLifetime = Math.max(20, input.getIntOr("academy_lifetime", 60));
-        outputAdjustmentBypassed = input.getIntOr(
-                "academy_output_adjustment_bypassed", 0) != 0;
+        creatorId = parseUuid(input.getString("academy_creator"));
+        targetId = parseUuid(input.getString("academy_target"));
+        homing = input.getInt("academy_homing") != 0;
+        damage = (input.contains("academy_damage_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_damage_milli") : 1_000) / 1_000.0f;
+        penetration = input.getInt("academy_penetration_milli") / 1_000.0f;
+        betaPower = input.getInt("academy_beta_milli") / 1_000.0f;
+        speed = (input.contains("academy_speed_milli", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_speed_milli") : 1_200) / 1_000.0f;
+        maximumLifetime = Math.max(20, (input.contains("academy_lifetime", Tag.TAG_ANY_NUMERIC) ? input.getInt("academy_lifetime") : 60));
+        outputAdjustmentBypassed = input.getInt("academy_output_adjustment_bypassed") != 0;
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         if (creatorId != null) output.putString("academy_creator", creatorId.toString());
         if (targetId != null) output.putString("academy_target", targetId.toString());

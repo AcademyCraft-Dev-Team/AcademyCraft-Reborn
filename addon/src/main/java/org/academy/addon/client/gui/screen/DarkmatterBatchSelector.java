@@ -25,7 +25,7 @@ final class DarkmatterBatchSelector extends FrameLayoutWidget {
         label.setLayoutParams(new LayoutParams().size(36, 16).gravity(Gravity.CENTER_LEFT));
         addChild("label", label);
         minus.setLayoutParams(new LayoutParams().size(16, 16).gravity(Gravity.CENTER_LEFT).marginLeft(40));
-        minus.setOnClickListener(_ -> step(-1));
+        minus.setOnClickListener(unused -> step(-1));
         addChild("minus", minus);
         input.setText(value);
         input.setTextSize(SkillGuiTokens.FONT_BODY);
@@ -35,10 +35,10 @@ final class DarkmatterBatchSelector extends FrameLayoutWidget {
         input.setTooltipText("1 - " + MAX);
         input.setInputValidator(text -> text.chars().allMatch(c -> c >= '0' && c <= '9'));
         input.setLayoutParams(new LayoutParams().size(26, 16).gravity(Gravity.CENTER_LEFT).marginLeft(58));
-        input.setOnTextChanged(_ -> changed.run());
+        input.setOnTextChanged(unused -> changed.run());
         addChild("count", input);
         plus.setLayoutParams(new LayoutParams().size(16, 16).gravity(Gravity.CENTER_RIGHT));
-        plus.setOnClickListener(_ -> step(1));
+        plus.setOnClickListener(unused -> step(1));
         addChild("plus", plus);
     }
 

@@ -1,6 +1,6 @@
 package org.academy.internal.common.world.item;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.common.network.misaka.MisakaPacketCodecs;
 import org.academy.internal.server.world.level.storage.MisakaSavedDataCodecs;
 import com.mojang.serialization.Codec;
@@ -47,10 +47,10 @@ public final class ItemDataComponents {
     private ItemDataComponents() {
     }
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Identifier>>
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>>
             RELAY_TARGET_DIMENSION = DATA_COMPONENTS.registerComponentType(
             "relay_target_dimension", builder -> builder
-                    .persistent(Identifier.CODEC)
-                    .networkSynchronized(Identifier.STREAM_CODEC));
+                    .persistent(ResourceLocation.CODEC)
+                    .networkSynchronized(ResourceLocation.STREAM_CODEC));
 
 }

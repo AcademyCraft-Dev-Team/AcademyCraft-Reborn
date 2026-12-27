@@ -34,10 +34,10 @@ public final class NativeStructurePlaceContext extends BlockPlaceContext {
                                        ItemStack item, StructureHit hit) {
         super(storage, actor, hand, item, new BlockHitResult(hit.localPoint(), hit.localFace(),
                 hit.block().localPosition(), hit.inside()));
-        host = actor.level();
+        host = actor.serverLevel();
         pose = hit.pose();
         directions = new NativeStructurePlacementDirections(pose, actor.getLookAngle(),
-                Vec3.atLowerCornerOf(actor.getDirection().getUnitVec3i()));
+                Vec3.atLowerCornerOf(actor.getDirection().getNormal()));
     }
 
     @Override public Direction getHorizontalDirection() { return directions.horizontal(); }

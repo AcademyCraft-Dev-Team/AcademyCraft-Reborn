@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -129,7 +129,7 @@ public final class ProgramFactorAlgebra {
                             "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                     (context, config, inputs) -> {
                         var selector = text(inputs, "selectors", config).strip();
-                        var id = Identifier.tryParse(selector.startsWith("#") ? selector.substring(1) : selector);
+                        var id = ResourceLocation.tryParse(selector.startsWith("#") ? selector.substring(1) : selector);
                         if (id == null || selector.isBlank() || selector.equals("#")) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "selectors", null);
                         }
@@ -138,21 +138,21 @@ public final class ProgramFactorAlgebra {
                             context.selection.state(state -> state.is(tag));
                             return collection(List.of());
                         }
-                        return ProgramFactorSpatialNodes.filterBlocks(context, inputs, target -> target.state().is(tag), _ -> false);
+                        return ProgramFactorSpatialNodes.filterBlocks(context, inputs, target -> target.state().is(tag), unused -> false);
                     })
     );
 
     private ProgramFactorAlgebra() {}
 
-    public static void registerTypes(Map<Identifier, ProgramNodeType<?>> types) {
+    public static void registerTypes(Map<ResourceLocation, ProgramNodeType<?>> types) {
         ENTRIES.forEach(entry -> types.put(entry.id(), entry));
     }
 
-    static void registerExecutors(Map<Identifier, ProgramNodeExecutor<?>> executors) {
+    static void registerExecutors(Map<ResourceLocation, ProgramNodeExecutor<?>> executors) {
         ENTRIES.forEach(entry -> executors.put(entry.id(), entry.executor()));
     }
 
-    public static JsonObject defaultConfiguration(Identifier id) {
+    public static JsonObject defaultConfiguration(ResourceLocation id) {
         return ENTRIES.stream().filter(entry -> entry.id().equals(id)).findFirst()
                 .map(ProgramFactorNodes.Entry::encodeDefault).orElseGet(JsonObject::new);
     }

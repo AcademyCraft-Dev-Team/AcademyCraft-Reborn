@@ -1,6 +1,6 @@
 package org.academy.internal.client.renderer.entity.state;
 
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import org.academy.api.client.render.state.LivingEntityRenderState;
 import net.minecraft.world.phys.Vec3;
 
 public class RailgunRayRenderState extends LivingEntityRenderState {

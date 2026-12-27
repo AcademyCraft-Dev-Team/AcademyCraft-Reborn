@@ -5,11 +5,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.Model;
+import net.minecraft.client.model.AgeableListModel;
 import org.academy.internal.client.animation.ArticulatedRenderScope;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(Model.class)
+@Mixin(AgeableListModel.class)
 public abstract class MixinModel {
     @WrapMethod(method = "renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V")
     private void academy$wrapHumanoidCurvedPass(

@@ -79,11 +79,11 @@ public final class PvpSetting {
     }
 
     public static int remainingSwitchCooldownTicks(ServerPlayer player) {
-        return PvpCooldownData.get(player.level().getServer()).remainingTicks(player.getUUID());
+        return PvpCooldownData.get(player.serverLevel().getServer()).remainingTicks(player.getUUID());
     }
 
     public static void startSwitchCooldown(ServerPlayer player) {
-        PvpCooldownData.get(player.level().getServer()).startOrRefresh(
+        PvpCooldownData.get(player.serverLevel().getServer()).startOrRefresh(
                 player.getUUID(), SWITCH_COOLDOWN_TICKS);
     }
 
@@ -107,8 +107,8 @@ public final class PvpSetting {
             startSwitchCooldown(player);
         } else if (result == ChangeResult.COOLDOWN) {
             var remainingSeconds = Math.max(1, (remainingTicks + 19) / 20);
-            player.sendOverlayMessage(Component.translatable(
-                    "message.academy.pvp.switch_cooldown", remainingSeconds));
+            player.displayClientMessage(Component.translatable(
+                    "message.academy.pvp.switch_cooldown", remainingSeconds), true);
         }
         syncState(player);
         return result;
@@ -181,12 +181,12 @@ public final class PvpSetting {
     }
 
     private static void notifyBlocked(ServerPlayer player, ProtectionReason reason) {
-        var now = player.level().getGameTime();
+        var now = player.serverLevel().getGameTime();
         var previous = FEEDBACK_STATES.get(player);
         if (previous != null && previous.reason == reason
                 && now - previous.gameTime < FEEDBACK_COOLDOWN_TICKS) return;
         FEEDBACK_STATES.put(player, new FeedbackState(reason, now));
-        player.sendOverlayMessage(Component.translatable(reason.feedbackKey));
+        player.displayClientMessage(Component.translatable(reason.feedbackKey), true);
     }
 
     public enum ProtectionReason {
@@ -264,7 +264,7 @@ public final class PvpSetting {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            PvpCooldownData.get(player.level().getServer()).tickOnline(player.getUUID());
+            PvpCooldownData.get(player.serverLevel().getServer()).tickOnline(player.getUUID());
         }
     }
 

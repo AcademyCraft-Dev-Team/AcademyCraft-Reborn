@@ -69,7 +69,7 @@ public final class CaptureSoftClearance {
                     || host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
                 return rejected("capture_source_unloaded_or_out_of_world");
             }
-            if (!actor.mayInteract(host, position) || !host.mayInteract(actor, position)
+            if (!actor.mayInteract(host, position) || (actor instanceof Player actingPlayer && !host.mayInteract(actingPlayer, position))
                     || !capture.permission().test(host, position)) return rejected("capture_source_permission_denied");
             var state = host.getBlockState(position);
             if (state.isAir()) continue;
@@ -228,7 +228,7 @@ public final class CaptureSoftClearance {
             if (excluded.contains(position)) continue;
             if (host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) return 0;
             if (!SubLevelTerrainBreaker.canClearObstacle(host, actor, position)) continue;
-            if (!actor.mayInteract(host, position) || !host.mayInteract(actor, position)) continue;
+            if (!actor.mayInteract(host, position) || (actor instanceof Player actingPlayer && !host.mayInteract(actingPlayer, position))) continue;
             try {
                 var state = view.getBlockState(position);
                 var shapes = LoadedChunkView.inspectShape(() -> state.getShape(view, position).toAabbs());

@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramVmResult;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.ProgramRunStatus;
@@ -20,12 +20,12 @@ public final class ProgramRunObservations {
 
     public static boolean subscribe(ServerPlayer player, UUID token, ProgramRunStatus.Target target) {
         try {
-            var server = player.level().getServer();
-            if (!server.isSameThread() || !player.level().dimension().identifier().equals(target.dimension())) return false;
-            var tracker = TRACKERS.computeIfAbsent(server, _ -> new ProgramRunStatusTracker());
+            var server = player.serverLevel().getServer();
+            if (!server.isSameThread() || !player.serverLevel().dimension().location().equals(target.dimension())) return false;
+            var tracker = TRACKERS.computeIfAbsent(server, unused -> new ProgramRunStatusTracker());
             long now = tick(server);
             boolean renewed = tracker.matches(player.getUUID(), token, target, now);
-            if (!tracker.subscribe(player.getUUID(), token, target, now, player.level().getGameTime())) return false;
+            if (!tracker.subscribe(player.getUUID(), token, target, now, player.serverLevel().getGameTime())) return false;
             if (!renewed) {
                 var active = ServerProgramScheduler.observation(server, new ServerProgramScheduler.SessionKey(
                         player.getUUID(), target.category(), target.programId(), target.slot()));
@@ -39,27 +39,27 @@ public final class ProgramRunObservations {
     }
 
     public static boolean unsubscribe(ServerPlayer player, UUID token) {
-        var tracker = TRACKERS.get(player.level().getServer());
+        var tracker = TRACKERS.get(player.serverLevel().getServer());
         return tracker != null && tracker.unsubscribe(player.getUUID(), token);
     }
 
-    public static void begin(ServerPlayer player, Identifier category, int slot, UUID programId,
+    public static void begin(ServerPlayer player, ResourceLocation category, int slot, UUID programId,
                              long bookRevision, ProgramInvocationContext invocation) {
         try {
             if (invocation.slot() != slot || !invocation.programId().equals(programId)) return;
-            invocation.observationDimension = player.level().dimension().identifier();
+            invocation.observationDimension = player.serverLevel().dimension().location();
             invocation.observationCategory = category; invocation.observationBookRevision = bookRevision;
             invocation.observation = null;
-            var tracker = TRACKERS.get(player.level().getServer());
-            if (tracker == null || tracker.target(player.getUUID(), tick(player.level().getServer())) == null) return;
+            var tracker = TRACKERS.get(player.serverLevel().getServer());
+            if (tracker == null || tracker.target(player.getUUID(), tick(player.serverLevel().getServer())) == null) return;
             bind(player, tracker, new ProgramRunStatus.Target(invocation.observationDimension, category, slot, programId, bookRevision), invocation);
         } catch (RuntimeException ignored) { }
     }
 
     private static void bind(ServerPlayer player, ProgramRunStatusTracker tracker, ProgramRunStatus.Target target,
                              ProgramInvocationContext invocation) {
-        var handle = tracker.begin(player.getUUID(), target, tick(player.level().getServer()), player.level().getGameTime());
-        invocation.observation = handle == null ? null : new Binding(player.level().getServer(), handle);
+        var handle = tracker.begin(player.getUUID(), target, tick(player.serverLevel().getServer()), player.serverLevel().getGameTime());
+        invocation.observation = handle == null ? null : new Binding(player.serverLevel().getServer(), handle);
     }
 
     static void vmSlice(ProgramVm.Session session, ProgramVmResult result, ProgramExecutionFrame frame) {
@@ -115,7 +115,7 @@ public final class ProgramRunObservations {
                 if (target == null) continue;
                 var player = server.getPlayerList().getPlayer(owner);
                 var category = player == null ? null : AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(owner);
-                if (player == null || player.hasDisconnected() || !player.level().dimension().identifier().equals(target.dimension())
+                if (player == null || player.hasDisconnected() || !player.serverLevel().dimension().location().equals(target.dimension())
                         || category == null || !category.getKey().equals(target.category())) { tracker.invalidate(owner); continue; }
                 var status = tracker.poll(owner, tick(server));
                 if (status != null) sender.accept(player, status);
@@ -124,7 +124,7 @@ public final class ProgramRunObservations {
     }
 
     public static void invalidate(ServerPlayer player) {
-        var tracker = TRACKERS.get(player.level().getServer());
+        var tracker = TRACKERS.get(player.serverLevel().getServer());
         if (tracker != null) tracker.invalidate(player.getUUID());
     }
     public static void clear(MinecraftServer server) { TRACKERS.remove(server); }

@@ -383,7 +383,7 @@ public final class MisakaVitalState {
         AttributeInstance baseline = entry.attributeBaseline;
         if (Double.compare(attribute.getBaseValue(), baseline.getBaseValue()) == 0
                 && attribute.getModifiers().equals(baseline.getModifiers())
-                && attribute.getPermanentModifiers().equals(baseline.getPermanentModifiers())
+                && attribute.permanentModifiers.equals(baseline.permanentModifiers)
                 && Double.compare(attribute.getValue(), baseline.getValue()) == 0) return;
         entry.attributeRepair = true;
         try { attribute.replaceFrom(baseline); }
@@ -432,9 +432,9 @@ public final class MisakaVitalState {
             default -> "";
         };
         String descriptor = switch (operation) {
-            case "damage" -> "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V";
+            case "damage" -> "(Lnet/minecraft/world/damagesource/DamageSource;F)V";
             case "heal" -> "(F)V";
-            case "load" -> "(Lnet/minecraft/world/level/storage/ValueInput;)V";
+            case "load" -> "(Lnet/minecraft/nbt/CompoundTag;)V";
             default -> "";
         };
         return WALKER.walk(frames -> {
@@ -512,7 +512,7 @@ public final class MisakaVitalState {
                         || type == MobEffect.class) continue;
                 if (type == LivingEntity.class) {
                     return switch (method) {
-                        case "onEffectAdded", "onEffectUpdated", "onEffectsRemoved", "collectEquipmentChanges",
+                        case "onEffectAdded", "onEffectUpdated", "onEffectRemoved", "collectEquipmentChanges",
                                 "stopLocationBasedEffects" -> true;
                         case "readAdditionalSaveData" -> !entry.live;
                         default -> method.startsWith("lambda$collectEquipmentChanges$")

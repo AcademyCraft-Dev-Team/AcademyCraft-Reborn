@@ -1,7 +1,7 @@
 package org.academy.internal.client.render.erosion;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.cut.CutMesh;
@@ -33,7 +33,7 @@ public final class AnimatedMaterialSurface {
     private AnimatedMaterialSurface() {}
 
     public static CutMesh animate(Object actor, CutMesh posed, Frame frame, MaterialGrid remaining, MaterialGrid original, double now) {
-        return animate(actor, posed, frame, remaining, original, now, (_, _) -> {});
+        return animate(actor, posed, frame, remaining, original, now, (unused, unused2) -> {});
     }
 
     private record Ember(CutTriangle triangle, int color) {}
@@ -42,7 +42,7 @@ public final class AnimatedMaterialSurface {
                               MaterialGrid original, double now, PoseStack pose, SubmitNodeCollector output) {
         var embers = new ArrayList<Ember>();
         var mesh = animate(actor, raw.mesh(), frame, remaining, original, now, (triangle, heat) -> {
-            if (raw.materials().get(triangle.materialId()).hasBlending()) return;
+            if (raw.materials().get(triangle.materialId()).sortOnUpload()) return;
             var color = ThermalFinish.tint(MaterialGrid.Finish.MOLTEN, -1, heat);
             embers.add(new Ember(triangle, Math.round(210 * heat) << 24 | (color & 0xffffff)));
         });

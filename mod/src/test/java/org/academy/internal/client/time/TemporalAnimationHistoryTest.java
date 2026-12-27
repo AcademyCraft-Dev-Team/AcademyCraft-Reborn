@@ -1,9 +1,11 @@
 package org.academy.internal.client.time;
 
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
-import net.minecraft.client.renderer.state.level.CameraEntityRenderState;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
+import org.academy.api.client.render.state.ArmedEntityRenderState;
+import org.academy.api.client.render.state.CameraRenderState.CameraEntityRenderState;
+import org.academy.api.client.render.state.HumanoidRenderState;
 import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.client.time.TemporalAnimationHistory.CameraPose;
 import org.academy.internal.client.time.TemporalAnimationHistory.Frame;
@@ -52,8 +54,7 @@ class TemporalAnimationHistoryTest {
         var history = new History();
         var pose = new HumanoidRenderState();
         pose.mainArm = HumanoidArm.RIGHT;
-        pose.currentSwing = new net.minecraft.world.entity.LivingEntity.SwingDescription(
-                net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, 6);
+        pose.currentSwing = new ArmedEntityRenderState.SwingDescription(InteractionHand.OFF_HAND);
         pose.pose = Pose.CROUCHING;
         pose.isCrouching = true;
         pose.ageInTicks = 40;
@@ -86,7 +87,7 @@ class TemporalAnimationHistoryTest {
         assertEquals(9, output.walkAnimationPos);
         assertEquals(0.625F, output.walkAnimationSpeed);
         assertEquals(0.3F, output.swingAnimation, 1.0E-6F);
-        assertEquals(HumanoidArm.LEFT, output.currentSwing.hand().asArm(output.mainArm));
+        assertEquals(HumanoidArm.LEFT, output.currentSwing.asArm(output.mainArm));
         assertEquals(Pose.CROUCHING, output.pose);
         assertTrue(output.isCrouching);
         assertTrue(output.hasRedOverlay);

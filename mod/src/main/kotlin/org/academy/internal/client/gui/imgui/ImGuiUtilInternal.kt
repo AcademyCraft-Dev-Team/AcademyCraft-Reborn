@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft
 import org.academy.Dev
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.jetbrains.annotations.ApiStatus
-import org.lwjgl.sdl.SDL_Event
 
 @ApiStatus.Internal
 object ImGuiUtilInternal {
@@ -29,10 +28,7 @@ object ImGuiUtilInternal {
 
     fun init() {
         val minecraft = Minecraft.getInstance()
-        backend = ImGuiBackend(
-            minecraft.window.handle(),
-            ImGuiImplSdl(),
-        ).also { it.init() }
+        backend = ImGuiBackend(minecraft.window.window).also { it.init() }
     }
 
     fun render(renderTarget: RenderTarget, renderCommand: () -> Unit) {
@@ -57,10 +53,6 @@ object ImGuiUtilInternal {
 
     fun clearEventsQueue() {
         backend?.clearEventsQueue()
-    }
-
-    fun onSdlEvent(event: SDL_Event) {
-        backend?.onSdlEvent(event)
     }
 
     fun wantCaptureMouse(): Boolean = backend?.wantCaptureMouse() ?: false

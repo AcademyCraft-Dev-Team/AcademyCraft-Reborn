@@ -1,6 +1,6 @@
 package org.academy.internal.server.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,8 +32,8 @@ class VitalSuppressionStateTest {
         assertEquals(Float.POSITIVE_INFINITY, state.ceiling(1_000_000));
     }
 
-    private static final Identifier FIRST = Identifier.fromNamespaceAndPath("academy", "first");
-    private static final Identifier SECOND = Identifier.fromNamespaceAndPath("academy", "second");
+    private static final ResourceLocation FIRST = ResourceLocation.fromNamespaceAndPath("academy", "first");
+    private static final ResourceLocation SECOND = ResourceLocation.fromNamespaceAndPath("academy", "second");
 
     @Test
     void readsAndDuplicateReceiptsDoNotChargeTheLossAgain() {

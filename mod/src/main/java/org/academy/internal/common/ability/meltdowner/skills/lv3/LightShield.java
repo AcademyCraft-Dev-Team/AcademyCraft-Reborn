@@ -6,7 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -69,7 +69,7 @@ public final class LightShield extends Skill {
     static final int ATTACK_INTERVAL_TICKS = 4;
     static final double ATTACK_RADIUS = 3.5;
     static final float BASE_DAMAGE = 3.0f;
-    private static final Identifier TRUE_RESISTANCE_MODIFIER_ID =
+    private static final ResourceLocation TRUE_RESISTANCE_MODIFIER_ID =
             AcademyCraft.academy("light_shield_true_resistance");
     private static final String LEGACY_ELECTRON_BARRIER = "academy:electron_barrier";
     private static final List<String> REMOVED_SKILLS = List.of(
@@ -112,11 +112,11 @@ public final class LightShield extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H, InputConstants.PRESS, 0)
-        ), _ -> Client.start());
+        ), unused -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H, InputConstants.RELEASE, 0)
-        ), _ -> Client.stop());
+        ), unused -> Client.stop());
     }
 
     @Override
@@ -256,7 +256,7 @@ public final class LightShield extends Skill {
 
         private Context(ServerPlayer player) {
             super(player);
-            initialLevel = player.level();
+            initialLevel = player.serverLevel();
             player.setData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get(), true);
             player.syncData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get());
             PlayerAttributeRuntime.syncTrueResistanceModifier(
@@ -280,7 +280,7 @@ public final class LightShield extends Skill {
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
             var skill = Skills.LIGHT_SHIELD.get();
-            if (player.level() != initialLevel
+            if (player.serverLevel() != initialLevel
                     || !skill.isEnabled(player)
                     || !player.isAlive()
                     || player.hasDisconnected()) {
@@ -298,7 +298,7 @@ public final class LightShield extends Skill {
                 end();
                 return;
             }
-            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 10, 1, false, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 10, 1, false, false, true));
             destroyIncomingProjectiles();
             var abilityPower = system.getPlayerAbilityPowerMultiplier(player.getUUID());
             var playerMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
@@ -363,7 +363,7 @@ public final class LightShield extends Skill {
                     target.push(direction.x, 0.25, direction.z);
                 }
                 SkillSounds.LIGHT_SHIELD_REPEL.pulse(player, target.position(), 4);
-                target.hurtServer(initialLevel, source, damage);
+                target.hurt(source, damage);
             }
         }
 

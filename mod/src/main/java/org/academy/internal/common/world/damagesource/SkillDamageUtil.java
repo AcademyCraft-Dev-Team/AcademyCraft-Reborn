@@ -1,6 +1,6 @@
 package org.academy.internal.common.world.damagesource;
 
-import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +54,7 @@ public final class SkillDamageUtil {
             return applyDirectDamage(level, attacker, target, skill, source, scaledAmount);
         }
         return HealthDamageObservations.dispatch(target, source, scaledAmount,
-                () -> target.hurtServer(level, source, scaledAmount));
+                () -> target.hurt(source, scaledAmount));
     }
 
     public static boolean apply(ServerPlayer attacker, LivingEntity target, Skill skill,
@@ -76,7 +76,7 @@ public final class SkillDamageUtil {
                         : DamageTypes.usesDirectActuallyHurt(source)
                         ? applyDirectDamage(level, attacker, target, skill, source, scaledAmount)
                         : HealthDamageObservations.dispatch(target, source, scaledAmount,
-                                () -> target.hurtServer(level, source, scaledAmount)));
+                                () -> target.hurt(source, scaledAmount)));
     }
 
     public static boolean applyDirect(ServerLevel level, LivingEntity target,
@@ -189,7 +189,7 @@ public final class SkillDamageUtil {
         containers.push(container);
 
         try {
-            invoker.actuallyHurt(level, source, amount);
+            invoker.actuallyHurt(source, amount);
         } catch (Throwable error) {
             LOGGER.warn(
                     "Direct actuallyHurt failed for {}; preserving any damage already committed",
@@ -234,8 +234,8 @@ public final class SkillDamageUtil {
     public static void completeDamageFeedback(LivingEntity target, DamageSource source, boolean lethal) {
         if (!(target.level() instanceof ServerLevel level)
                 || !HealthDamageObservations.claimDamageFeedback(target, source)) return;
-        target.damageCooldownTime = 0;
-        target.needsSync = true;
+        target.invulnerableTime = 0;
+        target.hasImpulse = true;
         if (!VectorGuardActions.suppressesHurtFeedback(target)) {
             target.hurtDuration = 10;
             target.hurtTime = target.hurtDuration;
@@ -250,7 +250,6 @@ public final class SkillDamageUtil {
             } else {
                 invoker.playHurtSound(source);
             }
-            invoker.playSecondaryHurtSound(source);
         });
     }
 
@@ -268,7 +267,8 @@ public final class SkillDamageUtil {
         HealthDamageObservations.recordDamageLifecycle(target, source);
         var invoker = target;
         if (attacker != null) {
-            target.setLastHurtByPlayer(attacker, 100);
+            target.setLastHurtByPlayer(attacker);
+            target.lastHurtByPlayerTime = 100;
             target.setLastHurtByMob(attacker);
         } else if (source.getEntity() instanceof LivingEntity livingAttacker) {
             target.setLastHurtByMob(livingAttacker);
@@ -299,16 +299,13 @@ public final class SkillDamageUtil {
 
         notifyCompletedDamage(target, () -> {
             for (var effect : List.copyOf(target.getActiveEffects())) {
-                notifyCompletedDamage(target, () -> effect.onMobHurt(level, target, source, inflictedAmount));
+                notifyCompletedDamage(target, () -> effect.onMobHurt(target, source, inflictedAmount));
             }
         });
 
         var completion = new DamageContainer(source, originalAmount);
         completion.setNewDamage(inflictedAmount);
-        completion.captureInflictedDamage();
-        completion.setNewDamage(inflictedAmount);
         completion.setPostAttackInvulnerabilityTicks(0);
-        completion.setShouldCauseSideEffects(false);
         if (!HealthDamageObservations.deferDamageCompletion(target, completion, true)) {
             notifyCompletedDamage(target, () -> target.onDamageTaken(completion));
         }

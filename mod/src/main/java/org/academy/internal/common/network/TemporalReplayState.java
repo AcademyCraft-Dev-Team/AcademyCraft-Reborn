@@ -4,7 +4,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalTimeline.Profile;
@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.UUID;
 
-public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimeline.Mode mode,
+public record TemporalReplayState(ResourceLocation dimension, UUID id, TemporalTimeline.Mode mode,
                                   long firstTick, double time, @Nullable UUID subject, Vec3 center, double radius,
                                   Profile profile)
         implements CustomPacketPayload {
@@ -22,7 +22,7 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
     public static final StreamCodec<FriendlyByteBuf, TemporalReplayState> CODEC =
             StreamCodec.of((buf, state) -> state.write(buf), TemporalReplayState::read);
 
-    public TemporalReplayState(Identifier dimension, UUID id, TemporalTimeline.Mode mode,
+    public TemporalReplayState(ResourceLocation dimension, UUID id, TemporalTimeline.Mode mode,
                                long firstTick, double time, @Nullable UUID subject, Vec3 center, double radius) {
         this(dimension, id, mode, firstTick, time, subject, center, radius, Profile.MOTION);
     }
@@ -42,7 +42,7 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
     }
 
     private void write(FriendlyByteBuf buf) {
-        buf.writeIdentifier(dimension);
+        buf.writeResourceLocation(dimension);
         UUIDUtil.STREAM_CODEC.encode(buf, id);
         buf.writeEnum(mode);
         buf.writeVarLong(firstTick);
@@ -60,7 +60,7 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
     }
 
     private static TemporalReplayState read(FriendlyByteBuf buf) {
-        var dimension = buf.readIdentifier();
+        var dimension = buf.readResourceLocation();
         var id = UUIDUtil.STREAM_CODEC.decode(buf);
         var mode = buf.readEnum(TemporalTimeline.Mode.class);
         long first = buf.readVarLong();

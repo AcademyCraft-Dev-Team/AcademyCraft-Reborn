@@ -1,10 +1,11 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import org.academy.api.client.render.gpu.Graphics;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.academy.api.client.render.gpu.GpuTextureView;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.resources.Identifier;
+import org.academy.api.client.render.state.CameraRenderState;
+import net.minecraft.resources.ResourceLocation;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
@@ -18,7 +19,7 @@ public final class FirstPersonVfxEffect implements AutoCloseable {
     private final VfxGraphRenderer renderer = new VfxGraphRenderer();
     private long lastNanos;
 
-    public FirstPersonVfxEffect(Identifier assetId, String samplerName, SurfaceSampler sampler) {
+    public FirstPersonVfxEffect(ResourceLocation assetId, String samplerName, SurfaceSampler sampler) {
         effect = VfxGraphManager.INSTANCE.createDetached(assetId, new Vector3f());
         effect.bindSurfaceSampler(samplerName, sampler);
     }
@@ -45,7 +46,7 @@ public final class FirstPersonVfxEffect implements AutoCloseable {
     private static Matrix4f hudProjection(CameraRenderState state) {
         var window = Minecraft.getInstance().getWindow();
         var aspect = (float) window.getWidth() / Math.max(1, window.getHeight());
-        var zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+        var zeroToOne = Graphics.getDevice().getDeviceInfo().isZZeroToOne();
         return new Matrix4f().setPerspective((float) Math.toRadians(state.hudFov), aspect,
                 state.depthFar, NEAR_PLANE, zeroToOne);
     }

@@ -1,6 +1,6 @@
 package org.academy.api.common.entitycontrol;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -34,11 +34,11 @@ final class MentalControlApiStandaloneTest {
         assertDoesNotThrow(() -> MentalControlApi.releaseBySubject(null, UUID.randomUUID()));
         assertDoesNotThrow(() -> MentalControlApi.clearResistance(null));
         assertDoesNotThrow(() -> MentalControlApi.releaseByControllerSourceAndSubject(
-                null, UUID.randomUUID(), Identifier.fromNamespaceAndPath("academy", "test"), UUID.randomUUID()));
+                null, UUID.randomUUID(), ResourceLocation.fromNamespaceAndPath("academy", "test"), UUID.randomUUID()));
 
         assertTrue(GroupControlApi.inspect(null).isEmpty());
         assertDoesNotThrow(() -> GroupControlApi.cancelByControllerAndSource(
-                UUID.randomUUID(), Identifier.fromNamespaceAndPath("academy", "test")));
+                UUID.randomUUID(), ResourceLocation.fromNamespaceAndPath("academy", "test")));
         assertTrue(MentalControlRosterApi.subjects(null).isEmpty());
         assertEquals(0, MentalControlRosterApi.release(null, Set.of(UUID.randomUUID())));
         assertEquals(0, MentalControlRosterApi.enroll(null, List.of()).added());

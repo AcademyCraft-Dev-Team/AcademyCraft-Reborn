@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.electromaster.skills.lv1;
 
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -70,7 +71,7 @@ public class ElectricalContact extends Skill {
 
         var defaultBinding = InputSystem.combo(
                 InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y,
-                InputConstants.PRESS, InputConstants.MOD_ALT);
+                InputConstants.PRESS, GLFW.GLFW_MOD_ALT);
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE,
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE, defaultBinding),
                 ctx -> Client.onToggle());
@@ -147,9 +148,9 @@ public class ElectricalContact extends Skill {
             }
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var interval = milestone >= 2 ? 15 : DAMAGE_INTERVAL;
-            if (player.level().getGameTime() % interval != 0) return;
+            if (player.serverLevel().getGameTime() % interval != 0) return;
 
-            var level = player.level();
+            var level = player.serverLevel();
             var radius = skill.scaledRange(player, milestone >= 2 ? 3.0f : RADIUS);
             var box = player.getBoundingBox().inflate(radius);
             var targets = level.getEntitiesOfClass(LivingEntity.class, box,
@@ -185,7 +186,7 @@ public class ElectricalContact extends Skill {
             if (attacker instanceof LivingEntity livingAttacker && livingAttacker != player
                     && !TeamRelations.areAllied(player, livingAttacker)
                     && !PvpSetting.shouldPrevent(player, livingAttacker)) {
-                if (player.level() instanceof ServerLevel serverLevel) {
+                if (player.serverLevel() instanceof ServerLevel serverLevel) {
                     DamageRecursionGuard.runGuarded(RETALIATION_RECURSION_GUARD, () -> {
                         var system = AbilitySystemServer.getSystem(player);
                         var damage = calculateDamage(
@@ -193,8 +194,7 @@ public class ElectricalContact extends Skill {
                                 system.getPlayerDamageMultiplier(player.getUUID())
                         );
                         SkillSounds.ELECTRICAL_CONTACT_COUNTER.pulse(player, livingAttacker.position(), 3);
-                        livingAttacker.hurtServer(serverLevel,
-                                SkillDamageSource.of(player, skill,
+                        livingAttacker.hurt(SkillDamageSource.of(player, skill,
                                         DamageTypes.ELECTRO_DAMAGE),
                                 damage);
                         if (skill.hasProficiencyMilestone(player, 3)) {
@@ -214,8 +214,8 @@ public class ElectricalContact extends Skill {
                     || skillSource.getSkill().getCategory() != AbilityCategories.ELECTROMASTER.get()) return;
             var markSkill = Skills.ELECTRICAL_CONTACT.get();
             if (TimedSkillEffectRuntime.consume(attacker.getUUID(), target.getUUID(), markSkill,
-                    "conductive", attacker.level().getGameTime()).isEmpty()) return;
-            if (!(attacker.level() instanceof ServerLevel level)) return;
+                    "conductive", attacker.serverLevel().getGameTime()).isEmpty()) return;
+            if (!(attacker.serverLevel() instanceof ServerLevel level)) return;
             var chained = level.getEntitiesOfClass(LivingEntity.class,
                             target.getBoundingBox().inflate(markSkill.scaledRange(attacker, 4.0f)),
                             candidate -> candidate != target && candidate != attacker && candidate.isAlive()

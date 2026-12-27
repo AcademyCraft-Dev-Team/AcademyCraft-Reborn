@@ -4,7 +4,7 @@ import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
@@ -27,7 +27,7 @@ import org.academy.internal.server.damage.HealthLossGuards;
 import java.util.*;
 
 public final class IronSandResourceManager implements AbilitySubsystem, IronSandResourceService {
-    public static final Identifier DEFENSE_SOURCE = AcademyCraft.academy("iron_sand_defense");
+    public static final ResourceLocation DEFENSE_SOURCE = AcademyCraft.academy("iron_sand_defense");
     public static final TagKey<Biome> RICH_BIOMES = TagKey.create(Registries.BIOME, AcademyCraft.academy("iron_sand_rich"));
     private final PlayerDataManager dataManager;
     private final PlayerCPManager cpManager;
@@ -81,11 +81,11 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
             }
             return;
         }
-        var now = (long) player.level().getServer().getTickCount();
+        var now = (long) player.serverLevel().getServer().getTickCount();
         var previous = recoveryTicks.put(player.getUUID(), now);
         if (previous == null || previous != now) {
             account(player).recover(IronSandTuning.recoveryPerTick(cpManager.getAbilityPowerMultiplier(player.getUUID()),
-                    player.level().getBiome(player.blockPosition()).is(RICH_BIOMES)));
+                    player.serverLevel().getBiome(player.blockPosition()).is(RICH_BIOMES)));
         }
         if (isDefenseActive(player)) {
             if (!maintainDefense(player)) setDefense(player, false);
