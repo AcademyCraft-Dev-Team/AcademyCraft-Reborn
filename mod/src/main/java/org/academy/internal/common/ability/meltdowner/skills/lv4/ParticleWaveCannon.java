@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -161,6 +162,7 @@ public final class ParticleWaveCannon extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            SkillSounds.PARTICLE_WAVE_CANNON_CHARGE.start(player);
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                     ParticleWaveCannon.class, 0f);
         }
@@ -236,6 +238,7 @@ public final class ParticleWaveCannon extends Skill {
                 lastPaidTick = ticks;
             }
 
+            SkillSounds.PARTICLE_WAVE_CANNON_STREAM.loop(player);
             var start = visual.position();
             var end = start.add(visual.getLookAngle().scale(visual.getBeamLength()));
             var damageTick = ticks % DAMAGE_INTERVAL_TICKS == 0;
@@ -334,6 +337,8 @@ public final class ParticleWaveCannon extends Skill {
 
         private void beginBeam() {
             beaming = true;
+            SkillSounds.PARTICLE_WAVE_CANNON_CHARGE.stop(player);
+            SkillSounds.PARTICLE_WAVE_CANNON_FIRE.play(player);
             visual = ContinuousBeam.spawnFromMainHand(initialLevel, player, 3.0f, maximumLength);
             ContinuousBeam.followFromMainHand(player, visual, maximumLength, 0.2f);
         }
@@ -348,6 +353,13 @@ public final class ParticleWaveCannon extends Skill {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
             AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ParticleWaveCannon.class);
+            if (beaming) {
+                    SkillSounds.PARTICLE_WAVE_CANNON_STREAM.stop(player);
+                    SkillSounds.PARTICLE_WAVE_CANNON_STOP.play(player);
+                } else {
+                    SkillSounds.PARTICLE_WAVE_CANNON_CHARGE.stop(player);
+                    SkillSounds.PARTICLE_WAVE_CANNON_CANCEL.play(player);
+                }
             ContinuousBeam.kill(visual);
         }
     }

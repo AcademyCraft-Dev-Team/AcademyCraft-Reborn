@@ -44,6 +44,7 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -253,7 +254,7 @@ public final class BlackWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
-                WingFlightSupport.playDeploySound(player);
+                SkillSounds.BLACK_WING_OPEN.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(),

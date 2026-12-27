@@ -14,7 +14,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -38,6 +37,7 @@ import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -47,7 +47,6 @@ import org.academy.api.common.ability.data.SkillDataSerializer;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -187,6 +186,7 @@ public final class WideAreaInterference extends Skill {
             if (minecraft.player == null || minecraft.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(AddonSkills.WIDE_AREA_INTERFERENCE.get())) return;
             minecraft.gui.setScreen(new WideAreaInterferenceScreen());
+            SkillSoundClient.playLocal(AddonSkillSounds.WIDE_AREA_INTERFERENCE_OPEN);
         }
 
         public static final class Config extends KeyBindingConfig {
@@ -577,7 +577,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         private static void playCommandSound(ServerPlayer player) {
-            AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AddonSkillSounds.WIDE_AREA_INTERFERENCE_SEND.pulse(player, player.position(), 3);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
             MentaloutVisualEffects.remotePulse(player);
         }

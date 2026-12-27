@@ -39,6 +39,7 @@ import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTarget
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -154,12 +155,14 @@ public final class ZeroDimensionPoint extends Skill {
                     if (target.isAlive()) EntityControlApi.banHealTemporarily(
                             target, target.getHealth(), SUPPRESSION_TICKS);
                     end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));
+                    SkillSounds.ZERO_DIMENSION_POINT_SEVER.play(target);
                 }
                 SkillVfxRuntime.emit(level, new SkillVfxState.DimensionCut(end, origin, across, 18));
                 var neutralAcross = bladeAcross(forward, null, player.getYRot());
                 var roll = neutralAcross == null ? 0f : (float) Math.atan2(
                         forward.dot(neutralAcross.cross(across)), neutralAcross.dot(across));
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_ZERO_POINT_CUT, 12, roll, false);
+                SkillSounds.ZERO_DIMENSION_POINT_SLICE.play(player);
             });
         }
 

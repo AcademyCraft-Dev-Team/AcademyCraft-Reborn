@@ -22,6 +22,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -114,11 +115,13 @@ public class Cloudroom extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            SkillSounds.CLOUDROOM_OPEN.play(player);
         }
     }
 
     public static final class Context extends ServerContext {
         private boolean ended;
+        private boolean revealed;
 
         private Context(ServerPlayer player) {
             super(player);
@@ -137,12 +140,21 @@ public class Cloudroom extends Skill {
                 end();
                 return;
             }
+            if (!revealed && player.tickCount % 10 == 0) {
+                    var milestone = skill.getEffectiveProficiencyMilestone(player);
+                    var bounds = player.getBoundingBox().inflate(detectionRadius(milestone));
+                    revealed = !level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, bounds,
+                            target -> target != player && target.isAlive() && !target.isSpectator()
+                                    && (milestone >= 3 || !target.isInvisibleTo(player))).isEmpty();
+                    if (revealed) SkillSounds.CLOUDROOM_REVEAL.play(player);
+                }
         }
 
         private void end() {
             if (ended) return;
             ended = true;
             Server.CONTEXT_MAP.remove(player);
+            SkillSounds.CLOUDROOM_CLOSE.play(player);
             unregister();
         }
     }

@@ -25,6 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.skills.lv5.WideAreaInterference;
+import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.api.client.ability.program.ProgramUiGraphics;
 import org.academy.api.client.gui.chrome.SkillChromeDraw;
 import org.academy.api.client.gui.chrome.SkillGuiTokens;
@@ -38,6 +39,7 @@ import org.academy.api.client.gui.widget.TextInputWidget;
 import org.academy.api.client.gui.widget.TextWidget;
 import org.academy.api.client.gui.widget.Widget;
 import org.academy.api.client.render.Render;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.common.entitycontrol.BlockWorkRegion;
 import org.academy.api.common.entitycontrol.MentalRosterRole;
 import org.academy.api.common.entitycontrol.WorkSelection;
@@ -1372,6 +1374,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void toggleViewMode() {
+        SkillSoundClient.playLocal(AddonSkillSounds.WIDE_AREA_INTERFERENCE_GRID);
         cancelGesture();
         releaseCameraKeys();
         workOpen = false;
@@ -1918,6 +1921,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     @Override
     public void removed() {
+        SkillSoundClient.playLocal(AddonSkillSounds.WIDE_AREA_INTERFERENCE_CLOSE);
         WorkOrderClientState.clear();
         WideAreaInterferenceClientState.close();
         super.removed();

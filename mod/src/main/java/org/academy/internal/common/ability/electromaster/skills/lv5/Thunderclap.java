@@ -44,6 +44,7 @@ import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEff
 import org.academy.internal.common.ability.electromaster.arc.VanillaLightningEffects;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.damage.AbilityDamageService;
@@ -262,6 +263,8 @@ public class Thunderclap extends Skill {
 
         private static void strike(ServerPlayer player, ServerLevel level, Vec3 targetPos, int milestone, boolean ignite) {
             ElectromasterArcEffects.spawnSkyStrike(level, targetPos, SkyStrikeProfile.THUNDERCLAP);
+            SkillSounds.THUNDERCLAP_BOLT.play(level, targetPos);
+            SkillSounds.THUNDERCLAP_RING.play(level, targetPos);
             VanillaLightningEffects.trigger(level, targetPos, player, ignite);
 
             var system = AbilitySystemServer.getSystem(player);

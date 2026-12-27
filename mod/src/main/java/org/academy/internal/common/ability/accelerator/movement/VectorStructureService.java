@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -33,6 +32,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureBackendRouter;
@@ -851,6 +851,8 @@ public final class VectorStructureService {
         }
 
         if (expired && angularControl) return;
+        if (held.stage == Stage.LIFTING && held.lifted) SkillSounds.KINETIC_THROW_HOVER.loop(player);
+            if (held.stage == Stage.FLYING) SkillSounds.KINETIC_THROW_TRAVEL.loop(player);
         switch (held.stage) {
             case AWAITING_PHYSICS -> tickAwaitingPhysics(player, held);
             case LIFTING -> tickLifting(player, held);
@@ -1537,7 +1539,8 @@ public final class VectorStructureService {
 
         held.enhancedFlight = true;
         if (StructureProjectileFlight.observeKinetic(player, held.reference, held.tier)) {
-            playKineticCue(player.level(), player.position());
+            SkillSounds.KINETIC_THROW_HOVER.stop(player);
+            SkillSounds.KINETIC_THROW_THROW.play(player);
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, false);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
             return true;
@@ -1732,7 +1735,7 @@ public final class VectorStructureService {
         level.playSound(
                 null,
                 center.x, center.y, center.z,
-                SoundEvents.GENERIC_EXPLODE,
+                SkillSounds.KINETIC_THROW_SMASH.event(),
                 SoundSource.BLOCKS,
                 4.0f,
                 0.8f + level.getRandom().nextFloat() * 0.2f

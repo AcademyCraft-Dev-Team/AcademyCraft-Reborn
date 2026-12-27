@@ -32,6 +32,7 @@ import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcAct
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -240,6 +241,7 @@ _ -> Client.handler());
                 var target = candidates.get(index);
                 if (!ElectromasterArcActions.strikeChain(
                         level, player, source, origin, target, damage * factors[index])) break;
+                SkillSounds.ARC_GENERATE_CHAIN.play(target);
                 origin = target;
             }
         }

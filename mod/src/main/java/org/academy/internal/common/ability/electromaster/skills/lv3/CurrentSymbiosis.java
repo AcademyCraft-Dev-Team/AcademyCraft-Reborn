@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
@@ -127,7 +128,11 @@ public final class CurrentSymbiosis extends Skill {
 
         @SubscribePacket
         public static void handle(TogglePacket packet) {
-            Skills.CURRENT_SYMBIOSIS.get().toggle(packet.getPacketListener().getPlayer());
+            var player = packet.getPacketListener().getPlayer();
+                var skill = Skills.CURRENT_SYMBIOSIS.get();
+                var wasEnabled = skill.isEnabled(player);
+                skill.toggle(player);
+                if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.CURRENT_SYMBIOSIS_OFF : SkillSounds.CURRENT_SYMBIOSIS_ON).play(player);
         }
 
         public static float adjustNextCastCost(ServerPlayer player, Skill castSkill, float amount) {

@@ -44,6 +44,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
@@ -212,6 +213,12 @@ public final class StormWing extends Skill {
             if (wasActive != active) {
                 player.setData(type, active);
                 player.syncData(type);
+                if (active) SkillSounds.STORM_WING_OPEN.play(player);
+                    else {
+                        SkillSounds.STORM_WING_FLY.stop(player);
+                        SkillSounds.STORM_WING_BOOST.stop(player);
+                        SkillSounds.STORM_WING_FOLD.play(player);
+                    }
             }
             if (!active) {
                 // This path runs for every player tick. Never clear fall distance here.
@@ -240,6 +247,8 @@ public final class StormWing extends Skill {
             WingFlightRuntime.tick(player, skill);
             var now = player.level().getGameTime();
             var boosting = player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingPose.FAST;
+            (boosting ? SkillSounds.STORM_WING_FLY : SkillSounds.STORM_WING_BOOST).stop(player);
+                (boosting ? SkillSounds.STORM_WING_BOOST : SkillSounds.STORM_WING_FLY).loop(player);
             tickTurbulence(player, now, boosting);
         }
 

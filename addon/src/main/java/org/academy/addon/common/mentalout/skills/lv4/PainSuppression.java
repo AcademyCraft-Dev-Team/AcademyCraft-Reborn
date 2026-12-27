@@ -140,9 +140,11 @@ public final class PainSuppression extends Skill {
             var skill = AddonSkills.PAIN_SUPPRESSION.get();
             var wasEnabled = skill.isEnabled(player);
             if (wasEnabled != active) skill.toggle(player);
+            if (wasEnabled && !skill.isEnabled(player)) AddonSkillSounds.PAIN_SUPPRESSION_CLEAR.play(player);
             sync(player);
             if (!wasEnabled && skill.isEnabled(player)) {
-                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                AddonSkillSounds.PAIN_SUPPRESSION_KEY.play(player);
+                AddonSkillSounds.PAIN_SUPPRESSION_ON.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
             }
         }

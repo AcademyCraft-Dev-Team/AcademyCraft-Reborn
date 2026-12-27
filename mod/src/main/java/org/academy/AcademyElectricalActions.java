@@ -17,7 +17,7 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
 
@@ -50,7 +50,8 @@ public final class AcademyElectricalActions {
         var resolved = LinearReflectionResolver.resolve(level, new LinearSegment(start, end), payload);
         ElectromasterGraphEffects.spawnBolt(level, resolved.outbound().start(), resolved.outbound().end(), style);
         resolved.returnSegment().ifPresent(segment -> ElectromasterGraphEffects.spawnBolt(level, segment.start(), segment.end(), style));
-        caster.playSound(SoundEvents.ARC_WEAK.get(), 1, 1);
+        var sound = style == ElectromasterGraphEffects.BoltStyle.LANCE ? SkillSounds.THUNDER_LANCE_BOLT : SkillSounds.ARC_GENERATE_ZAP;
+            sound.play(caster);
         return LinearAttackExecutor.execute(level, resolved, payload);
     }
 

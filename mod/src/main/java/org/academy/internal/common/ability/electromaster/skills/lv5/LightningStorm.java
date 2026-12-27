@@ -39,6 +39,7 @@ import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEff
 import org.academy.internal.common.ability.electromaster.arc.VanillaLightningEffects;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -208,6 +209,7 @@ public class LightningStorm extends Skill {
                     (context, _) -> {
                         AbilitySystemServer.registerContext(new Context(player, center, context.milestone(), packet.ignite));
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 14);
+                        SkillSounds.LIGHTNING_STORM_FRONT.play(player);
                     });
         }
     }
@@ -269,6 +271,13 @@ public class LightningStorm extends Skill {
                 var topPos = serverLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, strikePos);
                 var impact = Vec3.atBottomCenterOf(topPos);
                 ElectromasterArcEffects.spawnSkyStrike(serverLevel, impact, SkyStrikeProfile.LIGHTNING_STORM);
+                var strike = switch (strikeIndex % 3) {
+                        case 1 -> SkillSounds.LIGHTNING_STORM_STRIKE1;
+                        case 2 -> SkillSounds.LIGHTNING_STORM_STRIKE2;
+                        default -> SkillSounds.LIGHTNING_STORM_STRIKE3;
+                    };
+                    strike.play(serverLevel, impact);
+                    if (strikesLeft == 0) SkillSounds.LIGHTNING_STORM_TAIL.play(serverLevel, impact);
                 VanillaLightningEffects.trigger(serverLevel, impact, player, ignite);
 
                 var targets = AreaEffectTargets.inSphere(serverLevel, impact,

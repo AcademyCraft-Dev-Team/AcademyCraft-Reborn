@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -40,7 +39,7 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -202,6 +201,7 @@ public final class TailwindField extends Skill {
         private static final class ChargeContext extends AeromanipChargeContext {
             private ChargeContext(ServerPlayer player) {
                 super(player, Skills.TAILWIND_FIELD.get());
+                SkillSounds.TAILWIND_FIELD_CHARGE.start(player);
             }
 
             @Override
@@ -227,9 +227,7 @@ public final class TailwindField extends Skill {
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
-                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_FIELD.get(),
-                        SoundSource.PLAYERS, 0.55f,
-                        tier == AeromanipChargeTier.FULL ? 1.45f : 1.2f);
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.TAILWIND_FIELD_FULL : SkillSounds.TAILWIND_FIELD_HALF).play(player);
                 AeromanipVfx.ring(player.level(),
                         player.position().add(0.0, 0.2, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.4 : 0.8);
@@ -237,12 +235,19 @@ public final class TailwindField extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.TAILWIND_FIELD_CHARGE.stop(player);
                 CHARGES.remove(player, this);
             }
         }
 
         private static void createField(ServerPlayer player, TailwindField skill, Mode mode) {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_PALM_PUSH, 10);
+            var sound = switch (mode) {
+                    case PLACED_DIRECTIONAL -> SkillSounds.TAILWIND_FIELD_LINE;
+                    case FOLLOW_DIRECTIONAL -> SkillSounds.TAILWIND_FIELD_FOLLOW;
+                    case FOLLOW_RADIAL -> SkillSounds.TAILWIND_FIELD_RADIAL;
+                };
+                sound.play(player);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = BASE_RADIUS * (milestone >= 1 ? 1.2 : 1.0)
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.TAILWIND_FIELD);

@@ -51,6 +51,7 @@ import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
@@ -193,9 +194,10 @@ public final class CrossingTheAbyss extends Skill {
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
             if (!wasEnabled && skill.isEnabled(player)) {
-                AbilitySoundFeedback.play(player, SoundEvents.CROSSING_THE_ABYSS.get(), SoundSource.PLAYERS, 0.8f, 0.95f);
+                SkillSounds.CROSSING_THE_ABYSS_LOCK.play(player);
             }
             sync(player, skill.isEnabled(player));
+            if (wasEnabled && !skill.isEnabled(player)) SkillSounds.CROSSING_THE_ABYSS_END.play(player);
             if (!skill.isEnabled(player)) clearForAttacker(player);
         }
 
@@ -457,6 +459,7 @@ public final class CrossingTheAbyss extends Skill {
                 var receipt = handle.receipt();
                 if (receipt != null && receipt.deathSettled()) {
                     AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_ABYSS_SEVER, 11);
+                    SkillSounds.CROSSING_THE_ABYSS_FINISH.play(actor);
                 }
                 return true;
             });

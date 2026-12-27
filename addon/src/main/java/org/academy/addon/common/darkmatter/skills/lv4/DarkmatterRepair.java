@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -38,7 +37,6 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -152,6 +150,7 @@ public final class DarkmatterRepair extends Skill {
             if (!before && enabled) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
             }
+            if (enabled != before) (enabled ? AddonSkillSounds.DARKMATTER_REPAIR_ON : AddonSkillSounds.DARKMATTER_REPAIR_END).play(player);
             return enabled != before;
         }
 
@@ -227,9 +226,11 @@ public final class DarkmatterRepair extends Skill {
                 }
                 var pulse = PRODUCTIVE_PULSES.getOrDefault(player.getUUID(), 0) + 1;
                 var changed = false;
+                boolean healed = false;
+                boolean cleansed = false;
                 int visualParts = 0;
                 if (missingHealth > 0.0f) {
-                    boolean healed = COMBAT.restoreHealth(player, healingAmount(
+                    healed = COMBAT.restoreHealth(player, healingAmount(
                             snapshot.alphaRatio(), milestone, outputMultiplier, player.getMaxHealth())) > 0.0f;
                     changed |= healed;
                     if (healed) visualParts |= RepairVisualParts.BODY;
@@ -255,7 +256,7 @@ public final class DarkmatterRepair extends Skill {
                     changed |= player.getAbsorptionAmount() > before;
                 }
                 if (hasBetaWork && harmful != null) {
-                    boolean cleansed = removesHarmfulEffect(pulse, milestone)
+                    cleansed = removesHarmfulEffect(pulse, milestone)
                             ? player.removeEffect(harmful.getEffect())
                             : shortenEffect(player, harmful, effectReductionTicks(phase.beta(), milestone));
                     changed |= cleansed;
@@ -274,8 +275,9 @@ public final class DarkmatterRepair extends Skill {
                 PRODUCTIVE_PULSES.put(player.getUUID(), pulse);
                 productive[0] = true;
                 DarkmatterGraphEffects.repair(player, visualParts);
-                AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_repair", 20,
-                        AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 0.5f, 1.2f);
+                if (healed) AddonSkillSounds.DARKMATTER_REPAIR_HEAL.pulse(player, player.position(), 20);
+                    if (repaired) AddonSkillSounds.DARKMATTER_REPAIR_FIX.pulse(player, player.position(), 20);
+                    if (cleansed) AddonSkillSounds.DARKMATTER_REPAIR_CLEAN.pulse(player, player.position(), 20);
                 player.getInventory().setChanged();
             }, true);
             return executed && productive[0];

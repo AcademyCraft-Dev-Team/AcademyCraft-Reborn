@@ -36,6 +36,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -227,6 +228,7 @@ public final class VectorBlast extends Skill {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
                 }
                 if (!movable.test(target)) continue;
+                SkillSounds.VECTOR_BLAST_HIT.pulse(player, target.position(), 3);
                 var impulse = blastImpulse(direction, target.getBoundingBox().getCenter().distanceTo(origin), range);
                 EntityMotionGuard.runWithMotionSource(player, () -> target.setDeltaMovement(
                         target.getDeltaMovement().scale(0.25).add(impulse)));

@@ -12,7 +12,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -52,7 +51,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -580,8 +579,7 @@ public class PlasmaGeneration extends Skill {
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                     PlasmaGeneration.class, 0.0f);
             skill.reportTrigger(player);
-            level.playSound(null, player.blockPosition(), SoundEvents.PLASMA_GENERATION.get(),
-                    SoundSource.PLAYERS, 1.0f, 1.0f);
+            SkillSounds.PLASMA_GENERATION_GATHER.start(player);
             return true;
         }
 
@@ -604,10 +602,12 @@ public class PlasmaGeneration extends Skill {
             var fullTicks = fullChargeTicks(player);
             var stage = calculateStage((long) chargeTicks * MAX_CHARGE_TICKS / fullTicks);
             if (stage == 0) {
+                SkillSounds.PLASMA_GENERATION_ABORT.play(player);
                 plasma.discard();
                 return;
             }
             launch(player, plasma, stage, PlasmaChargeVisuals.formation(Math.min(1f, (float) chargeTicks / fullTicks)));
+            SkillSounds.PLASMA_GENERATION_LAUNCH.play(plasma);
             AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                     PlasmaGeneration.class, SkillCastPoseId.VECTOR_PALM_SNAP, 11);
         }
@@ -692,6 +692,19 @@ public class PlasmaGeneration extends Skill {
                 }
             }
             var fullTicks = fullChargeTicks(player);
+            SkillSounds.PLASMA_GENERATION_BUILD.loop(player);
+                var stageTicks = fullTicks / MAX_STAGE;
+                if (state.chargeTicks <= fullTicks && state.chargeTicks % stageTicks == 0) {
+                    var stageSound = switch (state.chargeTicks / stageTicks) {
+                        case 1 -> SkillSounds.PLASMA_GENERATION_TIER1;
+                        case 2 -> SkillSounds.PLASMA_GENERATION_TIER2;
+                        case 3 -> SkillSounds.PLASMA_GENERATION_TIER3;
+                        case 4 -> SkillSounds.PLASMA_GENERATION_TIER4;
+                        case 5 -> SkillSounds.PLASMA_GENERATION_TIER5;
+                        default -> SkillSounds.PLASMA_GENERATION_TIER6;
+                    };
+                    stageSound.play(player);
+                }
             AbilityCastPresentation.showCharge(player, skill, state.chargeTicks, fullTicks, MAX_STAGE);
             var progress = Math.min(1f, (float) state.chargeTicks / fullTicks);
             plasma.setGatherProgress(Math.max(0.01f, progress));
@@ -720,6 +733,7 @@ public class PlasmaGeneration extends Skill {
             var state = CHARGE_STATES.remove(player.getUUID());
             endChargePose(player);
             if (state == null) return;
+            if (player.isAlive() && !player.hasDisconnected()) SkillSounds.PLASMA_GENERATION_ABORT.play(player);
             var level = player.level().getServer().getLevel(state.dimension);
             if (level != null && level.getEntity(state.plasmaEntityId) instanceof Plasma plasma) {
                 plasma.discard();
@@ -728,6 +742,8 @@ public class PlasmaGeneration extends Skill {
 
         private static void endChargePose(ServerPlayer player) {
             AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, PlasmaGeneration.class);
+            SkillSounds.PLASMA_GENERATION_GATHER.stop(player);
+            SkillSounds.PLASMA_GENERATION_BUILD.stop(player);
         }
 
         private static final class ChargeState {

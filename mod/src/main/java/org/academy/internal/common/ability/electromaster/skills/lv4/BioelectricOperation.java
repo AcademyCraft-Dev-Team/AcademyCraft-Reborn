@@ -50,6 +50,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.BioelectricSurgeData;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -333,6 +334,7 @@ public final class BioelectricOperation extends Skill {
             var skill = Skills.BIOELECTRIC_OPERATION.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
+            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.BIOELECTRIC_OPERATION_OFF : SkillSounds.BIOELECTRIC_OPERATION_ON).play(player);
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_BIO_OVERDRIVE, 10);
             }

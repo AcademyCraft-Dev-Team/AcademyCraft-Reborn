@@ -44,7 +44,6 @@ import org.academy.api.common.entitycontrol.ControlRequest;
 import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
@@ -138,9 +137,12 @@ public final class MindDestruction extends Skill {
             if (controller == null || target == null || !target.isAlive() || target.isRemoved()
                     || controller.level() != target.level() || now > effect.expiresAt
                     || MentalResistanceManager.isAutomaticallyResistant(target)) {
+                if (target != null) AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
+                    if (controller != null && !controller.hasDisconnected()) AddonSkillSounds.MIND_DESTRUCTION_END.pulse(controller, controller.position(), 4);
                 close(effect);
                 continue;
             }
+            AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.loop(target);
             MentalResistanceManager.markTaggedAffected(controller, target);
             if (target instanceof ServerPlayer subject
                     && effect.stupor != null && !effect.stupor.isClosed()) {
@@ -169,21 +171,24 @@ public final class MindDestruction extends Skill {
             );
             var result = MentaloutEffects.resolveMentalHit(controller, target, true, pulse);
             if (result.preventedDeath()) {
-                AbilitySoundFeedback.play(target, AddonSoundEvents.MENTAL_MIND_DESTRUCTION.get(),
-                        SoundSource.PLAYERS, 1.0f, 0.75f);
+                AddonSkillSounds.MIND_DESTRUCTION_COLLAPSE.play(target);
+                AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
                 close(effect);
                 continue;
             }
             var damaged = result.value();
             if (damaged) {
-                AbilitySoundFeedback.playThrottled(controller, target.position(), "academy:mind_destruction_pulse", 20,
-                        AddonSoundEvents.MENTAL_MIND_DESTRUCTION.get(), SoundSource.PLAYERS, 0.55f, 1.05f);
+                AddonSkillSounds.MIND_DESTRUCTION_PULSE.pulse(controller, target.position(), 10);
             }
             if (damaged && target.getHealth() < healthBeforePulse && target.isAlive() && effect.reaction == null) {
                 effect.reaction = ReactionSlowdown.acquire(target);
             }
             emitPulseIfDue(effect, controller, target, now);
-            if (effect.pulsesRemaining <= 0) close(effect);
+            if (effect.pulsesRemaining <= 0) {
+                    AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
+                    AddonSkillSounds.MIND_DESTRUCTION_END.play(target);
+                    close(effect);
+                }
         }
     }
 

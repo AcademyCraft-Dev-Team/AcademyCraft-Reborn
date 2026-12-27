@@ -36,6 +36,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.ElectromagneticShieldData;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
@@ -175,6 +176,7 @@ public final class ElectromagneticShield extends Skill {
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
             if (wasEnabled != skill.isEnabled(player)) {
+                (wasEnabled ? SkillSounds.ELECTROMAGNETIC_SHIELD_OFF : SkillSounds.ELECTROMAGNETIC_SHIELD_START).play(player);
                 setShieldState(player, 0, currentCapacity(player));
                 if (!wasEnabled) {
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 10);
@@ -238,6 +240,7 @@ public final class ElectromagneticShield extends Skill {
                 );
             }
 
+            if (result.remainingDamage() < event.getAmount()) SkillSounds.ELECTROMAGNETIC_SHIELD_ABSORB.pulse(player, player.position(), 3);
             event.setAmount(result.remainingDamage());
             if (result.remainingDamage() <= 0) {
                 event.setCanceled(true);
@@ -245,6 +248,7 @@ public final class ElectromagneticShield extends Skill {
             if (skill.hasProficiencyMilestone(player, 3)
                     && data.getAbsorbedDamage() < capacity && result.storedDamage() >= capacity) {
                 triggerOverloadPulse(player, event.getSource().getEntity());
+                SkillSounds.ELECTROMAGNETIC_SHIELD_BREAK.play(player);
             }
         }
 

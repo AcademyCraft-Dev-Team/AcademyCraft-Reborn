@@ -20,6 +20,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.network.SkillVfxState;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.Nullable;
@@ -340,6 +341,10 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
                 new MeltdownerBeamActions.Pulse(sourceSkill, baseDamage, targetMaxHealthDamageRatio,
                         abilityPower, playerDamageMultiplier, powerScaledBase, radiationEnabled, destroysBlocks(),
                         destroysProjectiles, proficiencyMilestone, ignoredTargetId));
+        if (sourceSkill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
+                SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FORM.stop(this);
+                SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FIRE.play(this);
+            }
         setBeamLength((float) attack.original().length());
         if (attack.isRedirected()) {
             setReflection(

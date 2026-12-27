@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
@@ -34,7 +33,7 @@ import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTarget
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
@@ -289,10 +288,9 @@ public final class SingleHighSpeedElectronBeam extends Skill {
                 beam.setXRot((float) (Mth.atan2(-direction.y,
                         direction.horizontalDistance())) * Mth.RAD_TO_DEG);
                 if (level.addFreshEntity(beam)) {
+                    if (delay > 0) SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FORM.start(beam);
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
                 }
-                level.playSound(null, player, SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
             });
         }
 

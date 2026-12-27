@@ -38,7 +38,7 @@ public final class AcademyAddonRegister {
         ABILITIES.registerRestriction(
                 AddonSkillNames.MENTAL_TAKEOVER,
                 policy -> !policy.allowMentalTakeoverExtendedControls());
-        AddonSoundEvents.SOUND_EVENTS.register(bus);
+        AddonSkillSounds.register(bus);
         ServerAddonHooks.registerTemporalProtection((level, pos) ->
                 RealShapingOrigins.get(level, pos) != null);
         ServerAddonHooks.registerChunkObserver(

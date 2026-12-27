@@ -3,6 +3,7 @@ package org.academy.addon.common.darkmatter.damage;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
@@ -37,7 +38,7 @@ public final class DarkmatterLawMark {
 
     public static float detonate(ServerPlayer owner, LivingEntity target) {
         if (owner == null || target == null) return 0.0f;
-        return TimedSkillEffectRuntime.consume(
+        var damage = TimedSkillEffectRuntime.consume(
                         owner.getUUID(),
                         target.getUUID(),
                         AddonSkills.DARKMATTER_CUT.get(),
@@ -45,6 +46,8 @@ public final class DarkmatterLawMark {
                         target.level().getGameTime())
                 .map(entry -> 1.0f + 0.8f * entry.value())
                 .orElse(0.0f);
+                if (damage > 0.0f) AddonSkillSounds.DARKMATTER_CUT_BURST.pulse(owner, target.position(), 4);
+                return damage;
     }
 
     public static boolean damageDetonation(LivingEntity target,

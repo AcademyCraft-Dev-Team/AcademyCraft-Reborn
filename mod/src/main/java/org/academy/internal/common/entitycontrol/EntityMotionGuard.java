@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviatio
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.server.ability.VectorDefenseProtection;
@@ -230,6 +231,7 @@ public final class EntityMotionGuard {
                 current = new Imprisonment(entity, entity.position(), dimensionId(entity));
             }
             current.expirations.merge(sourceId, now + durationTicks, Math::max);
+            if (sourceId.startsWith("shackle:")) current.shackled = true;
             if (forcedDisplacementReaction != null && forcedDisplacementThreshold > 0.0) {
                 current.reactions.put(sourceId, new DisplacementReaction(
                         now + durationTicks,
@@ -277,6 +279,7 @@ public final class EntityMotionGuard {
         if (entity == null || entity.level().isClientSide() || sourceId == null) return;
         IMPRISONMENTS.computeIfPresent(entity.getUUID(), (ignored, state) -> {
             state.expirations.remove(sourceId);
+            state.updateShackle(entity);
             state.reactions.remove(sourceId);
             return state.expirations.isEmpty() ? null : state;
         });
@@ -292,6 +295,7 @@ public final class EntityMotionGuard {
         if (entity == null || entity.level().isClientSide()) return;
         var state = activeState(entity);
         if (state == null || ignoresImprisonment(entity)) return;
+        if (state.shackled) SkillSounds.SHACKLE_HOLD.loop(entity);
         triggerDisplacementReactions(entity, state, entity.position());
         runInternalCorrection(entity, () -> {
             entity.setDeltaMovement(Vec3.ZERO);
@@ -512,7 +516,9 @@ public final class EntityMotionGuard {
             return null;
         }
         var now = gameTime(entity);
-        state.expirations.entrySet().removeIf(entry -> entry.getValue() <= now);
+        if (state.expirations.entrySet().removeIf(entry -> entry.getValue() <= now)) {
+                state.updateShackle(entity);
+            }
         state.reactions.entrySet().removeIf(entry -> entry.getValue().expiration <= now
                 || !state.expirations.containsKey(entry.getKey()));
         if (!state.expirations.isEmpty()) return state;
@@ -562,6 +568,14 @@ public final class EntityMotionGuard {
         private final String dimensionId;
         private final Map<String, Long> expirations = new HashMap<>();
         private final Map<String, DisplacementReaction> reactions = new HashMap<>();
+        private boolean shackled;
+
+            private void updateShackle(LivingEntity target) {
+                if (!shackled || expirations.keySet().stream().anyMatch(id -> id.startsWith("shackle:"))) return;
+                shackled = false;
+                SkillSounds.SHACKLE_HOLD.stop(target);
+                SkillSounds.SHACKLE_RELEASE.play(target);
+            }
 
         private Imprisonment(LivingEntity entity, Vec3 anchor, String dimensionId) {
             this.entity = new WeakReference<>(entity);

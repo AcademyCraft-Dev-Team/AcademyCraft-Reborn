@@ -47,6 +47,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.projectile.PaperAirplane;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -278,6 +279,7 @@ public final class AirflowJet extends Skill {
 
             private ChargeContext(ServerPlayer player, AirflowJet skill) {
                 super(player, skill);
+                SkillSounds.AIRFLOW_JET_CHARGE.start(player);
                 this.skill = skill;
             }
 
@@ -304,9 +306,8 @@ public final class AirflowJet extends Skill {
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.AIRFLOW_JET_FULL : SkillSounds.AIRFLOW_JET_HALF).play(player);
                 if (tier != AeromanipChargeTier.HALF) return;
-                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                        SoundSource.PLAYERS, 0.45f, 1.2f);
                 AeromanipVfx.ring(player.level(), player.position().add(0.0, 0.15, 0.0), 0.7);
             }
 
@@ -346,6 +347,7 @@ public final class AirflowJet extends Skill {
                 recordMaceMomentum(player);
                 player.resetFallDistance();
                 skill.reportActivity(player, true);
+                SkillSounds.AIRFLOW_JET_THRUST.loop(player);
                 if (propulsionTicks % 6 == 0) {
                     AeromanipVfx.stream(player.level(),
                             player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
@@ -356,7 +358,12 @@ public final class AirflowJet extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.AIRFLOW_JET_CHARGE.stop(player);
                 AbilityCastPresentation.endChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, AirflowJet.class);
+                if (propulsionTicks > 0) {
+                    SkillSounds.AIRFLOW_JET_THRUST.stop(player);
+                    SkillSounds.AIRFLOW_JET_STOP.play(player);
+                }
                 CHARGES.remove(player, this);
             }
 
@@ -433,8 +440,7 @@ public final class AirflowJet extends Skill {
             AeromanipVfx.stream(player.level(),
                     player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
                     direction, 4.5);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                    SoundSource.PLAYERS, 0.8f, 1.0f);
+            SkillSounds.AIRFLOW_JET_JUMP.play(player);
         }
 
         private static void startFull(ServerPlayer player) {
@@ -461,8 +467,7 @@ public final class AirflowJet extends Skill {
             }
             AeromanipVfx.burst(level, center, range * 0.72);
             AeromanipVfx.ring(level, center, range);
-            level.playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                    SoundSource.PLAYERS, 1.0f, 0.8f);
+            SkillSounds.AIRFLOW_JET_REPEL.play(player);
         }
     }
 

@@ -9,7 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -32,7 +31,6 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -274,10 +272,10 @@ public final class DarkmatterPhaseTuning extends Skill {
             return TUNING.containsKey(player.getUUID());
         }
 
-        private static void playTuningSound(ServerPlayer player) {
-            AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_phase_tuning", 20,
-                    AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-        }
+        private static void finishSound(ServerPlayer player) {
+                AddonSkillSounds.DARKMATTER_PHASE_TUNING_TURN.stop(player);
+                AddonSkillSounds.DARKMATTER_PHASE_TUNING_SET.play(player);
+            }
 
         public static void tick(ServerPlayer player) {
             var state = TUNING.get(player.getUUID());
@@ -307,7 +305,7 @@ public final class DarkmatterPhaseTuning extends Skill {
                 if (Math.abs(remaining) <= delta) {
                     if (resource.setAlphaPoints(player, goal)) {
                         skill.reportActivity(player, true);
-                        playTuningSound(player);
+                        if (!state.visualActive) AddonSkillSounds.DARKMATTER_PHASE_TUNING_SET.play(player);
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
                     }
                     clear(player);
@@ -321,7 +319,8 @@ public final class DarkmatterPhaseTuning extends Skill {
             if (changed) {
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MATTER_WEAVE, DarkmatterPhaseTuning.class, true);
                 skill.reportActivity(player, true);
-                playTuningSound(player);
+                if (!state.visualActive) (delta > 0 ? AddonSkillSounds.DARKMATTER_PHASE_TUNING_ALPHA : AddonSkillSounds.DARKMATTER_PHASE_TUNING_BETA).play(player);
+                    AddonSkillSounds.DARKMATTER_PHASE_TUNING_TURN.loop(player);
                 if (!state.visualActive || now - state.lastVisualTick >= 4) {
                     DarkmatterGraphEffects.phaseTuning(player);
                     state.visualActive = true;
@@ -329,6 +328,7 @@ public final class DarkmatterPhaseTuning extends Skill {
                 }
             } else if (state.visualActive) {
                 DarkmatterGraphEffects.stopPhaseTuning(player);
+                finishSound(player);
                 state.visualActive = false;
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MATTER_WEAVE, DarkmatterPhaseTuning.class, false);
             }
@@ -349,7 +349,9 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         static void clear(ServerPlayer player) {
-            if (TUNING.remove(player.getUUID()) != null) {
+            var state = TUNING.remove(player.getUUID());
+                if (state != null) {
+                    if (state.visualActive) finishSound(player);
                 DarkmatterGraphEffects.stopPhaseTuning(player);
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MATTER_WEAVE, DarkmatterPhaseTuning.class, false);
             }

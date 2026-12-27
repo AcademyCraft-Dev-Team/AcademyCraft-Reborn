@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -326,17 +327,21 @@ public final class CurrentRecharge extends Skill {
         }
 
         final void setChanneling(boolean active) {
+            if (active) SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             if (channeling == active) return;
             channeling = active;
             var count = CHANNELS.getOrDefault(player, 0);
             if (active) {
                 CHANNELS.put(player, count + 1);
                 if (count == 0) {
+                    SkillSounds.CURRENT_RECHARGE_LINK.play(player);
                     AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                             CurrentRecharge.class, true);
                 }
             } else if (count <= 1) {
                 CHANNELS.remove(player);
+                SkillSounds.CURRENT_RECHARGE_POWER.stop(player);
+                SkillSounds.CURRENT_RECHARGE_END.play(player);
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                         CurrentRecharge.class, false);
             } else {
@@ -458,6 +463,7 @@ public final class CurrentRecharge extends Skill {
 
         @SubscribeEvent
         public void tick(ServerTickEvent.Pre event) {
+            SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             if (level.getGameTime() >= expires || player.hasDisconnected() || !player.isAlive()
                     || (projections.isEmpty() ? player.level() != level
                     : projections.stream().anyMatch(handle -> !handle.blockAvailable(player, true))
@@ -508,6 +514,7 @@ public final class CurrentRecharge extends Skill {
                 unregister();
                 return;
             }
+            SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             if (entity != null) {
                 if (!entity.isAlive() || entity.level() != startedLevel) {
                     unregister();

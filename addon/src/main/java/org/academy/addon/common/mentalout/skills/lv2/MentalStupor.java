@@ -7,7 +7,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
@@ -26,7 +25,6 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -142,7 +140,8 @@ public final class MentalStupor extends Skill {
             var wasActive = context.isStuporEnabled();
             var result = context.toggleStupor();
             if (!result.insufficientCp() && (wasActive != result.active() || result.applied() > 0)) {
-                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 0.95f);
+                AddonSkillSounds.MENTAL_STUPOR_KEY.play(player);
+                (result.active() ? AddonSkillSounds.MENTAL_STUPOR_STOP : AddonSkillSounds.MENTAL_STUPOR_CLEAR).play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
                 MentaloutVisualEffects.remotePulse(player);
             }

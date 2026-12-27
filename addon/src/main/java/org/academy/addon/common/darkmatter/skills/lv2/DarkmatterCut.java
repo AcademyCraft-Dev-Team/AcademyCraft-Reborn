@@ -8,7 +8,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -310,8 +309,8 @@ public final class DarkmatterCut extends Skill {
                         float rollRadians = nextSlashRollRadians(player.getUUID(), player.getRandom());
                         var normal = CutPlane.fromForwardAndRoll(origin, visualDirection, rollRadians).normal();
                         spawnSlash(player, visualDirection, phase.gamma() > 0.0f ? 2.0f : 1.0f, 1, rollRadians);
-                        level.playSound(null, player.blockPosition(), AddonSoundEvents.DARKMATTER_CUT.get(),
-                                SoundSource.PLAYERS, 1.0f, 1.0f);
+                        var slashSound = phase.beta() > phase.alpha() ? AddonSkillSounds.DARKMATTER_CUT_BETA : AddonSkillSounds.DARKMATTER_CUT_ALPHA;
+                        slashSound.play(player);
                         var system = ABILITIES.system(player);
                         var damage = directDamage(phase.alpha(), phase.beta())
                                 * system.getPlayerAbilityPowerMultiplier(player.getUUID())
@@ -340,8 +339,7 @@ public final class DarkmatterCut extends Skill {
                                     context.milestone() >= 3 ? 4 : 8, () -> {
                                         if (!player.isAlive() || player.level() != level) return;
                                         spawnSlash(player, visualDirection, 1.5f, -1, -rollRadians);
-                                        level.playSound(null, player.blockPosition(), AddonSoundEvents.DARKMATTER_CUT.get(),
-                                                SoundSource.PLAYERS, 1.0f, 1.18f);
+                                        slashSound.play(player);
                                         var reverseNormal = CutPlane.fromForwardAndRoll(
                                                 origin, visualDirection, -rollRadians).normal();
                                         for (var targetId : mirroredTargets) {

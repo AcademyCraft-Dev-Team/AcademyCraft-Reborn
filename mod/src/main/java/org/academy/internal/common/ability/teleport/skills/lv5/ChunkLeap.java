@@ -8,6 +8,7 @@ import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -24,6 +25,7 @@ import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportSelect;
 
 import java.util.List;
+import org.academy.internal.common.sounds.SkillSounds;
 
 public final class ChunkLeap extends Skill {
     public ChunkLeap() {
@@ -98,6 +100,7 @@ public final class ChunkLeap extends Skill {
             if (!AbilitySystemClient.canUseSkill(Skills.CHUNK_LEAP.get())) return;
             ChunkMapClientState.clear();
             minecraft.gui.setScreen(new ChunkLeapScreen());
+            SkillSoundClient.playLocal(SkillSounds.CHUNK_LEAP_MAP);
         }
     }
 }

@@ -75,6 +75,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.effect.SpacialExcisionMath;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -2723,6 +2724,7 @@ public final class SpacialExcision extends Skill {
                 ACTIVE.put(player, context);
                 AbilitySystemServer.registerContext(context);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
+                SkillSounds.SPACIAL_EXCISION_ON.play(player);
             });
         }
 
@@ -2824,6 +2826,7 @@ public final class SpacialExcision extends Skill {
 
         private void tickCombat(long now) {
             if (ended) return;
+            if (!segments.isEmpty()) SkillSounds.SPACIAL_EXCISION_RIFT.loop(player);
             for (var segment : List.copyOf(segments)) {
                 if (ended) break;
                 querySegment(now, segment);
@@ -2868,6 +2871,7 @@ public final class SpacialExcision extends Skill {
                             (float) Field.PERSISTENT_DAMAGE));
                     if (damaged) {
                         segment.persistentLastHitAges().put(target.getUUID(), age);
+                        SkillSounds.SPACIAL_EXCISION_PULSE.pulse(player, target.position(), 5);
                     }
                 }
                 if (isAttractionTarget(target)) {
@@ -2931,6 +2935,7 @@ public final class SpacialExcision extends Skill {
                     new HashMap<>()
             );
             segments.add(segment);
+            SkillSounds.SPACIAL_EXCISION_TEAR.play(player);
             var packet = new SegmentPacket(
                     sessionId, startTick, segment.createdTick(), endTick,
                     segment.dimension(), segment.start(), segment.end(),
@@ -2968,6 +2973,8 @@ public final class SpacialExcision extends Skill {
             pending.clear();
             teleportExecutions.clear();
             segments.clear();
+            SkillSounds.SPACIAL_EXCISION_RIFT.stop(player);
+            SkillSounds.SPACIAL_EXCISION_CLOSE.play(player);
             queryCandidates.clear();
             var packet = new EndPacket(sessionId);
             for (var observer : List.copyOf(observers)) {

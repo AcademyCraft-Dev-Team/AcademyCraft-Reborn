@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.*;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
@@ -91,6 +92,8 @@ public final class MeltdownerBeamActions {
                 .onHit((target, ignored, hurt) -> {
                     if (!hurt) return;
                     hitIndex.incrementAndGet();
+                    if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_HIT.pulse(owner, target.position(), 3);
+                        if (skill == Skills.SCATTER_BOMB.get()) SkillSounds.SCATTER_BOMB_HIT.pulse(owner, target.position(), 2);
                     if (pulse.radiationEnabled() && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(owner, living, level.getGameTime());
                     }
@@ -256,6 +259,9 @@ public final class MeltdownerBeamActions {
                     );
                 })
                 .onHit((target, reflected, hurt) -> {
+                    if (hurt && skill == Skills.PARTICLE_WAVE_CANNON.get()) {
+                            SkillSounds.PARTICLE_WAVE_CANNON_BURN.pulse(player, target.position(), 6);
+                        }
                     if (hurt && radiationEnabled && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(player, living, level.getGameTime());
                     }

@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -41,7 +40,7 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -203,6 +202,7 @@ public final class RejectingWind extends Skill {
         private static final class ChargeContext extends AeromanipChargeContext {
             private ChargeContext(ServerPlayer player) {
                 super(player, Skills.REJECTING_WIND.get());
+                SkillSounds.REJECTING_WIND_CHARGE.start(player);
             }
 
             @Override
@@ -227,9 +227,7 @@ public final class RejectingWind extends Skill {
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
-                player.level().playSound(null, player.blockPosition(),
-                        SoundEvents.AIRFLOW_IMPACT.get(), SoundSource.PLAYERS,
-                        0.7f, tier == AeromanipChargeTier.FULL ? 0.65f : 0.85f);
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.REJECTING_WIND_FULL : SkillSounds.REJECTING_WIND_HALF).play(player);
                 AeromanipVfx.burst(player.level(),
                         player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.35 : 0.82);
@@ -237,6 +235,7 @@ public final class RejectingWind extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.REJECTING_WIND_CHARGE.stop(player);
                 CHARGES.remove(player, this);
             }
         }
@@ -297,8 +296,12 @@ public final class RejectingWind extends Skill {
                     }
                 }
             }
-            level.playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_IMPACT.get(),
-                    SoundSource.PLAYERS, 1.1f, tier == AeromanipChargeTier.FULL ? 0.55f : 0.8f);
+            var sound = switch (tier) {
+                case INSTANT -> SkillSounds.REJECTING_WIND_PULSE;
+                case HALF -> SkillSounds.REJECTING_WIND_LIFT;
+                case FULL -> SkillSounds.REJECTING_WIND_WAVE;
+            };
+            sound.play(level, center);
             AeromanipVfx.burst(level, center, radius * 0.62);
             AeromanipVfx.ring(level, center, radius);
         }

@@ -64,5 +64,389 @@
     "sounds": [
       "academy:ability/mentalout/skill/sensory_distortion"
     ]
+  },
+  "mental_intervention_clear": {
+    "subtitle": "skill.academy.mental_intervention",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_intervention/clear"
+    ]
+  },
+  "mental_intervention_link": {
+    "subtitle": "skill.academy.mental_intervention",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_intervention/link"
+    ]
+  },
+  "target_misidentification_key": {
+    "subtitle": "skill.academy.target_misidentification",
+    "sounds": [
+      "academy:ability/mentalout/skill/target_misidentification/key"
+    ]
+  },
+  "target_misidentification_clear": {
+    "subtitle": "skill.academy.target_misidentification",
+    "sounds": [
+      "academy:ability/mentalout/skill/target_misidentification/clear"
+    ]
+  },
+  "target_misidentification_invert": {
+    "subtitle": "skill.academy.target_misidentification",
+    "sounds": [
+      "academy:ability/mentalout/skill/target_misidentification/invert"
+    ]
+  },
+  "mental_stupor_key": {
+    "subtitle": "skill.academy.mental_stupor",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_stupor/key"
+    ]
+  },
+  "mental_stupor_clear": {
+    "subtitle": "skill.academy.mental_stupor",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_stupor/clear"
+    ]
+  },
+  "mental_stupor_stop": {
+    "subtitle": "skill.academy.mental_stupor",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_stupor/stop"
+    ]
+  },
+  "impression_manipulation_key": {
+    "subtitle": "skill.academy.impression_manipulation",
+    "sounds": [
+      "academy:ability/mentalout/skill/impression_manipulation/key"
+    ]
+  },
+  "impression_manipulation_clear": {
+    "subtitle": "skill.academy.impression_manipulation",
+    "sounds": [
+      "academy:ability/mentalout/skill/impression_manipulation/clear"
+    ]
+  },
+  "impression_manipulation_ally": {
+    "subtitle": "skill.academy.impression_manipulation",
+    "sounds": [
+      "academy:ability/mentalout/skill/impression_manipulation/ally"
+    ]
+  },
+  "mental_intrusion_key": {
+    "subtitle": "skill.academy.mental_intrusion",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_intrusion/key"
+    ]
+  },
+  "mental_intrusion_clear": {
+    "subtitle": "skill.academy.mental_intrusion",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_intrusion/clear"
+    ]
+  },
+  "mental_intrusion_observe": {
+    "subtitle": "skill.academy.mental_intrusion",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_intrusion/observe"
+    ]
+  },
+  "pain_suppression_key": {
+    "subtitle": "skill.academy.pain_suppression",
+    "sounds": [
+      "academy:ability/mentalout/skill/pain_suppression/key"
+    ]
+  },
+  "pain_suppression_clear": {
+    "subtitle": "skill.academy.pain_suppression",
+    "sounds": [
+      "academy:ability/mentalout/skill/pain_suppression/clear"
+    ]
+  },
+  "pain_suppression_on": {
+    "subtitle": "skill.academy.pain_suppression",
+    "sounds": [
+      "academy:ability/mentalout/skill/pain_suppression/on"
+    ]
+  },
+  "mental_takeover_key": {
+    "subtitle": "skill.academy.mental_takeover",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_takeover/key"
+    ]
+  },
+  "mental_takeover_clear": {
+    "subtitle": "skill.academy.mental_takeover",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_takeover/clear"
+    ]
+  },
+  "mental_takeover_hijack": {
+    "subtitle": "skill.academy.mental_takeover",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_takeover/hijack"
+    ]
+  },
+  "mental_takeover_escape": {
+    "subtitle": "skill.academy.mental_takeover",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_takeover/escape"
+    ]
+  },
+  "sensory_distortion_key": {
+    "subtitle": "skill.academy.sensory_distortion",
+    "sounds": [
+      "academy:ability/mentalout/skill/sensory_distortion/key"
+    ]
+  },
+  "sensory_distortion_clear": {
+    "subtitle": "skill.academy.sensory_distortion",
+    "sounds": [
+      "academy:ability/mentalout/skill/sensory_distortion/clear"
+    ]
+  },
+  "command_positioning_key": {
+    "subtitle": "skill.academy.command_positioning",
+    "sounds": [
+      "academy:ability/mentalout/skill/command_positioning/key"
+    ]
+  },
+  "command_positioning_move": {
+    "subtitle": "skill.academy.command_positioning",
+    "sounds": [
+      "academy:ability/mentalout/skill/command_positioning/move"
+    ]
+  },
+  "command_positioning_follow": {
+    "subtitle": "skill.academy.command_positioning",
+    "sounds": [
+      "academy:ability/mentalout/skill/command_positioning/follow"
+    ]
+  },
+  "mind_destruction_pressure": {
+    "subtitle": "skill.academy.mind_destruction",
+    "sounds": [
+      "academy:ability/mentalout/skill/mind_destruction/pressure"
+    ]
+  },
+  "mind_destruction_pulse": {
+    "subtitle": "skill.academy.mind_destruction",
+    "sounds": [
+      "academy:ability/mentalout/skill/mind_destruction/pulse"
+    ]
+  },
+  "mind_destruction_collapse": {
+    "subtitle": "skill.academy.mind_destruction",
+    "sounds": [
+      "academy:ability/mentalout/skill/mind_destruction/collapse"
+    ]
+  },
+  "mind_destruction_end": {
+    "subtitle": "skill.academy.mind_destruction",
+    "sounds": [
+      "academy:ability/mentalout/skill/mind_destruction/end"
+    ]
+  },
+  "wide_area_interference_open": {
+    "subtitle": "skill.academy.wide_area_interference",
+    "sounds": [
+      "academy:ability/mentalout/skill/wide_area_interference/open"
+    ]
+  },
+  "wide_area_interference_grid": {
+    "subtitle": "skill.academy.wide_area_interference",
+    "sounds": [
+      "academy:ability/mentalout/skill/wide_area_interference/grid"
+    ]
+  },
+  "wide_area_interference_send": {
+    "subtitle": "skill.academy.wide_area_interference",
+    "sounds": [
+      "academy:ability/mentalout/skill/wide_area_interference/send"
+    ]
+  },
+  "wide_area_interference_close": {
+    "subtitle": "skill.academy.wide_area_interference",
+    "sounds": [
+      "academy:ability/mentalout/skill/wide_area_interference/close"
+    ]
+  },
+  "darkmatter_generation_create": {
+    "subtitle": "skill.academy.darkmatter_generation",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_generation/create"
+    ]
+  },
+  "darkmatter_generation_erase": {
+    "subtitle": "skill.academy.darkmatter_generation",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_generation/erase"
+    ]
+  },
+  "darkmatter_generation_close": {
+    "subtitle": "skill.academy.darkmatter_generation",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_generation/close"
+    ]
+  },
+  "darkmatter_shaping_open": {
+    "subtitle": "skill.academy.darkmatter_shaping",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_shaping/open"
+    ]
+  },
+  "darkmatter_shaping_set": {
+    "subtitle": "skill.academy.darkmatter_shaping",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_shaping/set"
+    ]
+  },
+  "darkmatter_shaping_material": {
+    "subtitle": "skill.academy.darkmatter_shaping",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_shaping/material"
+    ]
+  },
+  "darkmatter_phase_tuning_alpha": {
+    "subtitle": "skill.academy.darkmatter_phase_tuning",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_phase_tuning/alpha"
+    ]
+  },
+  "darkmatter_phase_tuning_beta": {
+    "subtitle": "skill.academy.darkmatter_phase_tuning",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_phase_tuning/beta"
+    ]
+  },
+  "darkmatter_phase_tuning_turn": {
+    "subtitle": "skill.academy.darkmatter_phase_tuning",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_phase_tuning/turn"
+    ]
+  },
+  "darkmatter_disassemble_sphere": {
+    "subtitle": "skill.academy.darkmatter_disassemble",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_disassemble/sphere"
+    ]
+  },
+  "darkmatter_disassemble_recover": {
+    "subtitle": "skill.academy.darkmatter_disassemble",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_disassemble/recover"
+    ]
+  },
+  "darkmatter_cut_beta": {
+    "subtitle": "skill.academy.darkmatter_cut",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_cut/beta"
+    ]
+  },
+  "darkmatter_cut_burst": {
+    "subtitle": "skill.academy.darkmatter_cut",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_cut/burst"
+    ]
+  },
+  "darkmatter_interference_open": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/open"
+    ]
+  },
+  "darkmatter_interference_wind": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/wind"
+    ]
+  },
+  "darkmatter_interference_edge": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/edge"
+    ]
+  },
+  "darkmatter_interference_veil": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/veil"
+    ]
+  },
+  "darkmatter_interference_pulse": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/pulse"
+    ]
+  },
+  "darkmatter_interference_burst": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/burst"
+    ]
+  },
+  "darkmatter_interference_end": {
+    "subtitle": "skill.academy.darkmatter_interference",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_interference/end"
+    ]
+  },
+  "darkmatter_repair_on": {
+    "subtitle": "skill.academy.darkmatter_repair",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_repair/on"
+    ]
+  },
+  "darkmatter_repair_fix": {
+    "subtitle": "skill.academy.darkmatter_repair",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_repair/fix"
+    ]
+  },
+  "darkmatter_repair_heal": {
+    "subtitle": "skill.academy.darkmatter_repair",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_repair/heal"
+    ]
+  },
+  "darkmatter_repair_clean": {
+    "subtitle": "skill.academy.darkmatter_repair",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_repair/clean"
+    ]
+  },
+  "darkmatter_repair_end": {
+    "subtitle": "skill.academy.darkmatter_repair",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_repair/end"
+    ]
+  },
+  "darkmatter_creation_blueprint": {
+    "subtitle": "skill.academy.darkmatter_creation",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_creation/blueprint"
+    ]
+  },
+  "darkmatter_creation_build": {
+    "subtitle": "skill.academy.darkmatter_creation",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_creation/build"
+    ]
+  },
+  "darkmatter_creation_spawn": {
+    "subtitle": "skill.academy.darkmatter_creation",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_creation/spawn"
+    ]
+  },
+  "darkmatter_six_wings_fly": {
+    "subtitle": "skill.academy.darkmatter_six_wings",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_six_wings/fly"
+    ]
+  },
+  "darkmatter_six_wings_fold": {
+    "subtitle": "skill.academy.darkmatter_six_wings",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_six_wings/fold"
+    ]
   }
 }

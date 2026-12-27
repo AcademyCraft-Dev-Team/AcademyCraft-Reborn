@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -43,7 +42,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
@@ -195,6 +194,7 @@ public final class VortexPull extends Skill {
         private static final class ChargeContext extends AeromanipChargeContext {
             private ChargeContext(ServerPlayer player) {
                 super(player, Skills.VORTEX_PULL.get());
+                SkillSounds.VORTEX_PULL_CHARGE.start(player);
             }
 
             @Override
@@ -219,9 +219,7 @@ public final class VortexPull extends Skill {
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
-                player.level().playSound(null, player.blockPosition(),
-                        SoundEvents.AIRFLOW_FIELD.get(), SoundSource.PLAYERS,
-                        0.65f, tier == AeromanipChargeTier.FULL ? 0.6f : 0.8f);
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.VORTEX_PULL_FULL : SkillSounds.VORTEX_PULL_HALF).play(player);
                 AeromanipVfx.vortex(player.level(),
                         player.position().add(0.0, 0.3, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.4 : 0.82);
@@ -229,6 +227,7 @@ public final class VortexPull extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.VORTEX_PULL_CHARGE.stop(player);
                 CHARGES.remove(player, this);
             }
         }
@@ -278,6 +277,12 @@ public final class VortexPull extends Skill {
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
                 Predicate<Vec3> effectReach, @Nullable ProgramProjection handle) {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, 11);
+            var sound = switch (tier) {
+                case INSTANT -> SkillSounds.VORTEX_PULL_PULL;
+                case HALF -> SkillSounds.VORTEX_PULL_FUNNEL;
+                case FULL -> SkillSounds.VORTEX_PULL_STORM;
+            };
+            sound.play(player.level(), center);
             var level = handle == null ? player.level() : handle.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = baseRadius(tier)

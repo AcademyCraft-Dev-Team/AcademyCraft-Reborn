@@ -10,7 +10,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -71,7 +70,7 @@ import org.academy.internal.common.ability.shared.linear.LinearReflectionResolve
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sync.DataTypes;
 import org.academy.internal.common.sync.SyncKeys;
 import org.academy.internal.common.util.LevelUtil;
@@ -564,6 +563,10 @@ public final class Railgun extends Skill {
             var context = new Context(player, renderHand);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            if (previewAmmo != null) {
+                    if (previewAmmo.kind() == AmmoKind.COIN) SkillSounds.RAILGUN_FAST.start(player);
+                    else SkillSounds.RAILGUN_CHARGE.start(player);
+                }
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class, 0f);
         }
 
@@ -626,6 +629,7 @@ public final class Railgun extends Skill {
             @Nullable
             private AmmoKind readyHintAmmo;
             private boolean chargePoseSaturated;
+            private boolean discharged;
             private boolean ended;
 
             public Context(ServerPlayer player, InteractionHand hand) {
@@ -660,6 +664,12 @@ public final class Railgun extends Skill {
             protected void onUnregistered() {
                 ended = true;
                 CONTEXT_MAP.remove(player, this);
+                SkillSounds.RAILGUN_FAST.stop(player);
+                    SkillSounds.RAILGUN_CHARGE.stop(player);
+                    SkillSounds.RAILGUN_HOLD.stop(player);
+                    if (!discharged && ticks > 0 && player.isAlive() && !player.hasDisconnected()) {
+                        SkillSounds.RAILGUN_CANCEL.play(player);
+                    }
                 AbilityCastPresentation.endChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class);
                 player.removeData(AttachmentTypes.RAILGUN_DATA);
                 if (chargingSyncManager != null) {
@@ -702,11 +712,15 @@ public final class Railgun extends Skill {
                     chargePoseSaturated = ratio >= 1.0f;
                 }
                 if (kind == null || kind == AmmoKind.COIN || ticks < requiredTicks) {
+                    if (readyHintAmmo != null) SkillSounds.RAILGUN_HOLD.stop(player);
                     readyHintAmmo = null;
                     return;
                 }
+                SkillSounds.RAILGUN_HOLD.loop(player);
                 if (readyHintAmmo == kind) return;
                 readyHintAmmo = kind;
+                SkillSounds.RAILGUN_CHARGE.stop(player);
+                SkillSounds.RAILGUN_READY.play(player);
                 flashCoinReturnHint();
             }
 
@@ -747,6 +761,12 @@ public final class Railgun extends Skill {
                 skill.reportActivity(player, true);
 
                 var profile = ammo.kind();
+                discharged = true;
+                    var shot = switch (profile) {
+                        case COIN, IRON_INGOT -> SkillSounds.RAILGUN_SHOT;
+                        case IRON_BLOCK, ANVIL -> SkillSounds.RAILGUN_HEAVY;
+                    };
+                    shot.play(player.level(), startPos);
                 var damageRadius = profile.damageRadius();
                 var destructionRadius = profile.destructionRadius();
                 var coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
@@ -793,6 +813,7 @@ public final class Railgun extends Skill {
                             return baseHit;
                         })
                         .onHit((target, _, hurt) -> {
+                            if (hurt) SkillSounds.RAILGUN_IMPACT.pulse(player, target.position(), 3);
                             if (hurt && proficiencyMilestone >= 3 && shockTriggered.compareAndSet(false, true)) {
                                 triggerImpactShock(player, target.position(), damage * 0.25f, target);
                             }
@@ -836,16 +857,6 @@ public final class Railgun extends Skill {
                         resolved,
                         payload,
                         outboundResult
-                );
-                railgunRay.level().playSound(
-                        null,
-                        startPos.x,
-                        startPos.y,
-                        startPos.z,
-                        SoundEvents.RAILGUN.get(),
-                        SoundSource.PLAYERS,
-                        1.0f,
-                        1.0f
                 );
             }
 

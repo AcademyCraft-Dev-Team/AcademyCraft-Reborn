@@ -22,7 +22,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
@@ -71,7 +70,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.TemporalVisualFields;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -833,8 +832,8 @@ public class DirStrike extends Skill {
                 var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
                 var targetRadius = rangeScale * radius;
                 var look = horizontalLook(player);
-                level.playSound(null, playerPos, SoundEvents.DIR_STRIKE.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
+                (airborne ? SkillSounds.DIR_STRIKE_AIR : SkillSounds.DIR_STRIKE_STOMP).play(player);
+                SkillSounds.DIR_STRIKE_SPREAD.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 12);
                 DirStrikeVisualPacket.broadcast(
                         level, player.position(), playerPos, radius, airborne, look);
@@ -949,8 +948,8 @@ public class DirStrike extends Skill {
                 var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
                 var targetRadius = skill.scaledRange(player, radius);
                 var look = horizontalLook(player);
-                level.playSound(null, playerPos, SoundEvents.DIR_STRIKE.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
+                (airborne ? SkillSounds.DIR_STRIKE_AIR : SkillSounds.DIR_STRIKE_STOMP).play(player);
+                SkillSounds.DIR_STRIKE_SPREAD.play(player);
                 DirStrikeVisualPacket.broadcast(
                         level, player.position(), playerPos, radius, airborne, look);
 

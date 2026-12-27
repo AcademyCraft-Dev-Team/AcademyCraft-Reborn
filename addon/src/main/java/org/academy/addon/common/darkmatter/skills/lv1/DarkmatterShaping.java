@@ -15,7 +15,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.academy.AcademyCraftClient;
@@ -32,13 +31,13 @@ import org.academy.addon.server.ability.darkmatter.RealShaping;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -116,6 +115,7 @@ public final class DarkmatterShaping extends Skill {
             if (current instanceof DarkmatterShapingScreen) return;
             if (current == null) {
                 minecraft.gui.setScreen(new DarkmatterShapingScreen());
+                SkillSoundClient.playLocal(AddonSkillSounds.DARKMATTER_SHAPING_OPEN);
                 return;
             }
             if (!(current instanceof AbstractContainerScreen<?> screen)
@@ -416,12 +416,13 @@ public final class DarkmatterShaping extends Skill {
             player.inventoryMenu.broadcastChanges();
             skill.reportTrigger(player);
             DarkmatterGraphEffects.shaping(player, DarkmatterShape.BLOCK.ordinal(), .5f);
-            playShapingSound(player);
+            AddonSkillSounds.DARKMATTER_SHAPING_MATERIAL.play(player);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
             return Result.MATERIAL;
         }
 
         private static void playShapingSound(ServerPlayer player) {
-            AbilitySoundFeedback.play(player, AddonSoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AddonSkillSounds.DARKMATTER_SHAPING_SET.play(player);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
         }
 

@@ -75,7 +75,7 @@ import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
 import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
@@ -386,7 +386,11 @@ public class KineticEnergyApplied extends Skill {
 
         @SubscribePacket
         public static void handleToggle(TogglePacket packet) {
-            Skills.KINETIC_ENERGY_APPLIED.get().toggle(packet.getPacketListener().getPlayer());
+            var player = packet.getPacketListener().getPlayer();
+                var skill = Skills.KINETIC_ENERGY_APPLIED.get();
+                var wasEnabled = skill.isEnabled(player);
+                skill.toggle(player);
+                if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.KINETIC_ENERGY_APPLIED_OFF : SkillSounds.KINETIC_ENERGY_APPLIED_ON).play(player);
         }
 
         @SubscribePacket
@@ -742,8 +746,13 @@ public class KineticEnergyApplied extends Skill {
                     level, center, normalized, Math.min(radius, MAX_VISUAL_RADIUS), impactLevel);
 
             var soundPosition = player.level() == level ? audiblePosition(player, center) : center;
+            var wave = switch (impactLevel) {
+                    case 1 -> SkillSounds.KINETIC_ENERGY_APPLIED_WAVE1;
+                    case 2 -> SkillSounds.KINETIC_ENERGY_APPLIED_WAVE2;
+                    default -> SkillSounds.KINETIC_ENERGY_APPLIED_WAVE3;
+                };
             level.playSound(null, soundPosition.x, soundPosition.y, soundPosition.z,
-                    SoundEvents.KINETIC_SHOCKWAVE.get(), SoundSource.PLAYERS,
+                    wave.event(), SoundSource.PLAYERS,
                     Mth.clamp(0.75f + impactLevel * 0.08f, 0.75f, 1.25f),
                     Mth.clamp(1.08f - impactLevel * 0.025f, 0.9f, 1.08f));
         }
